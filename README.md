@@ -1,36 +1,90 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# L2 - Language Learning App
 
-## Getting Started
+A modern, PWA-enabled language learning application built with Next.js, Firebase, and Gemini AI.
 
-First, run the development server:
+## Features
 
-```bash
+- **Google Authentication**: Secure login via Firebase Auth.
+- **AI Translation**: Automatically translates terms and context phrases using Gemini Flash Lite.
+- **Spaced Repetition System (SRS)**: Smart practice algorithm prioritizing terms aimed for review.
+- **PWA Support**: Installable on mobile devices.
+- **Dark Mode**: Sleek dark interface.
+- **Bulk Import**: Import Terms from CSV.
+
+## Setup
+
+### 1. Prerequisites
+
+- Node.js 18+
+- Firebase Project
+- Google Cloud API Key (for Gemini)
+
+### 2. Environment Variables
+
+Create a \`.env.local\` file in the root directory:
+
+\`\`\`bash
+# Firebase Client Config (Get these from Firebase Console > Project Settings)
+NEXT_PUBLIC_FIREBASE_API_KEY=...
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
+NEXT_PUBLIC_FIREBASE_APP_ID=...
+
+# Gemini API Key (Get from Google AI Studio)
+GEMINI_API_KEY=...
+\`\`\`
+
+### 3. Firebase Setup
+
+1. Go to [Firebase Console](https://console.firebase.google.com/).
+2. Create a new project.
+3. Enable **Authentication** and add **Google** provider.
+4. Enable **Firestore Database** in **production mode**.
+   - Set security rules allows read/write for authenticated users:
+     \`\`\`
+     rules_version = '2';
+     service cloud.firestore {
+       match /databases/{database}/documents {
+         match /users/{userId}/{document=**} {
+           allow read, write: if request.auth != null && request.auth.uid == userId;
+         }
+       }
+     }
+     \`\`\`
+
+### 4. Running Locally
+
+\`\`\`bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+\`\`\`
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Visit \`http://localhost:3000\`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## PWA
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The app is configured as a PWA. To test installability, run the production build:
 
-## Learn More
+\`\`\`bash
+npm run build
+npm start
+\`\`\`
 
-To learn more about Next.js, take a look at the following resources:
+## Import Data
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+To import the `lingqs.csv` file:
+1. Login to the app.
+2. Navigate to \`/import\`.
+3. Select the CSV file.
+4. Click "Start Import".
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Tech Stack
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Next.js 15 (App Router)
+- Tailwind CSS + shadcn/ui
+- Firebase (Auth, Firestore)
+- @google/genai (Gemini 1.5/2.0)
+- next-pwa
+# l2
