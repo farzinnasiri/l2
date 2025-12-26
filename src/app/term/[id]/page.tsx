@@ -18,6 +18,7 @@ import { LevelSlider } from "@/components/level-slider";
 import { MagicWandPicker } from "@/components/magic-wand-picker";
 import { MeaningsEditor } from "@/components/meanings-editor";
 import { MeaningSuggestion } from "@/lib/gemini";
+import { TTSPlayButton } from "@/components/tts-play-button";
 
 export default function TermDetail() {
     const { id } = useParams<{ id: string }>();
@@ -153,7 +154,10 @@ export default function TermDetail() {
             <div className="space-y-6">
                 <div className="grid gap-2">
                     <Label>Term</Label>
-                    <Input value={termText} onChange={e => setTermText(e.target.value)} className="text-lg font-medium" />
+                    <div className="flex items-center gap-2">
+                        <TTSPlayButton text={termText} />
+                        <Input value={termText} onChange={e => setTermText(e.target.value)} className="text-lg font-medium" />
+                    </div>
                 </div>
 
                 {/* Meanings section */}

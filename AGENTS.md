@@ -7,11 +7,16 @@
   - **Dashboard**: List of terms with levels.
   - **Add Term**: AI-powered auto-translation and context generation (Gemini).
   - **Practice**: Review terms based on status.
-  - **Lazy Loading**: Term list uses buffered pagination (50 items/batch).
+  - **Lazy Loading**: Term list uses buffered pagination (20 items/batch).
   - **Swipe to Delete**: Interaction pattern for quick management.
   - **Level Indicators**: 
     - **Dashboard**: Circular `LevelProgressRing` with icons (Star, Zap, Activity, GraduationCap, Check). Fills 25% per level.
     - **Detail/Add**: Highly visual `LevelSlider` with progressive fill and color-shifting labels.
+  - **TTS (Text-to-Speech)**: Gemini-powered pronunciation.
+    - **Caching**: In-memory caching for repeat plays (50 entries).
+    - **Optimized Prompts**: Specific prompts for single words vs. phrases for better pronunciation accuracy.
+    - **Lifecycle Aware**: Automatically stops playback on navigation or tab switch.
+    - **Concurrency Safe**: Handles rapid clicks without overlapping audio or race conditions.
 
 ## Tech Stack
 - **Framework**: Next.js 16 (App Router)
@@ -49,7 +54,7 @@
 ### 3. Data & State
 - **Firestore**: Use generic client-side SDK.
   - **Collections**: `users/{uid}/terms` (or dynamic collection name via `LanguageContext`).
-  - **Pagination**: Use `startAfter` cursor-based pagination. Buffer size = 50.
+  - **Pagination**: Use `startAfter` cursor-based pagination. Buffer size = 20.
   - **Search**: Client-side filtering of *all* downloaded docs (fallback for complex queries like "translation contains X").
 
 ### 4. File Structure
@@ -62,6 +67,7 @@
 - **Vanishing Dialogs**: Native `window.confirm` interacts poorly with some React/Touch events. Always use controlled Shadcn `AlertDialog` components.
 - **Swipe Click-Through**: Swiping a card can trigger the `onClick` navigation. Use a `useRef` based lock (`isDragging`) to prevent this.
 - **Gemini Response**: The `response.text` is a getter/property in the installed SDK version, not a function.
+- **TTS Loop/Slowness**: Resolved by implementing request ID tracking and in-memory caching. Single-word vs phrase prompts specifically tuned to prevent "INVALID_ARGUMENT" from Gemini TTS model.
 
 ## Roadmap / Future Context
 - **Multi-language**: Foundation exists (`LanguageContext`), but verified fully only for switching collections.

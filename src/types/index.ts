@@ -28,3 +28,8 @@ export interface Term {
 export type TermInput = Omit<Term, "id" | "uid" | "createdAt" | "updatedAt" | "lastReviewedAt" | "reviewCount"> & {
     notes?: string;
 };
+
+export enum Speed {
+    Slow = "slow",
+    Normal = "normal"
+}

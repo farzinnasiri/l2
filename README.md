@@ -9,6 +9,7 @@ A modern, PWA-enabled language learning application built with Next.js, Firebase
 - **Spaced Repetition System (SRS)**: Smart practice algorithm prioritizing terms aimed for review.
 - **PWA Support**: Installable on mobile devices.
 - **Dynamic Level Indicators**: Color-coded sliders and circular progress rings with level-specific icons to track proficiency visually.
+- **Text-to-Speech (TTS)**: Instant pronunciation for terms and phrases with optimized prompt engineering and in-memory caching.
 - **Swipe to Delete**: Mobile-first interaction for managing your vocabulary list.
 
 ## Setup

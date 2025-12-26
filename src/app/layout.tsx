@@ -6,6 +6,7 @@ import { AuthProvider } from "@/components/auth-context";
 import { Toaster } from "@/components/ui/sonner";
 import { FilterProvider } from "@/components/filter-context";
 import { LanguageProvider } from "@/components/language-context";
+import { TTSProvider } from "@/components/tts-context";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -32,10 +33,12 @@ export default function RootLayout({
           <AuthProvider>
             <FilterProvider>
               <LanguageProvider>
-                <main className="min-h-screen bg-background text-foreground">
-                  {children}
-                </main>
-                <Toaster />
+                <TTSProvider>
+                  <main className="min-h-screen bg-background text-foreground">
+                    {children}
+                  </main>
+                  <Toaster />
+                </TTSProvider>
               </LanguageProvider>
             </FilterProvider>
           </AuthProvider>

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Plus, X, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { TTSPlayButton } from "@/components/tts-play-button";
 
 interface MeaningsEditorProps {
     meanings: TermMeaning[];
@@ -78,12 +79,11 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                             )}
                         >
                             <div className="flex items-start justify-between gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => toggleExpand(index)}
-                                    className="flex-1 text-left"
-                                >
-                                    <div className="flex items-center gap-2">
+                                <div className="flex-1 text-left">
+                                    <div
+                                        onClick={() => toggleExpand(index)}
+                                        className="flex items-center gap-2 cursor-pointer"
+                                    >
                                         <span className="font-medium">{meaning.translation}</span>
                                         {meaning.grammaticalContext && (
                                             <span className="text-xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
@@ -97,11 +97,17 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                                         )}
                                     </div>
                                     {meaning.contextPhrase && (
-                                        <p className="text-xs text-muted-foreground mt-1 line-clamp-1">
-                                            "{meaning.contextPhrase}"
-                                        </p>
+                                        <div className="flex items-center gap-1 mt-1">
+                                            <TTSPlayButton text={meaning.contextPhrase} className="h-5 w-5" />
+                                            <p
+                                                className="text-xs text-muted-foreground line-clamp-1 cursor-pointer"
+                                                onClick={() => toggleExpand(index)}
+                                            >
+                                                "{meaning.contextPhrase}"
+                                            </p>
+                                        </div>
                                     )}
-                                </button>
+                                </div>
                                 <div className="flex items-center gap-1">
                                     <Button
                                         type="button"

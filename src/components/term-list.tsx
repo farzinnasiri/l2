@@ -45,7 +45,7 @@ export function TermList({ uid }: { uid: string }) {
     } = useFilter();
 
     const ITEMS_PER_PAGE = 10;
-    const BUFFER_SIZE = 50; // Load 5 pages at a time
+    const BUFFER_SIZE = 20; // Load 2 pages at a time
 
     const { getCollectionName } = useLanguage();
 
@@ -211,7 +211,7 @@ export function TermList({ uid }: { uid: string }) {
     // if currentPage > available pages in buffer, we wait for lazy load?
     // The UI should prevent going to a page if it's not loaded yet?
     // Actually, 'totalItems' might typically be larger than 'terms.length'.
-    // If user clicks Page 100, and we only have 50 items loaded... Problem.
+    // If user clicks Page 100, and we only have 20 items loaded... Problem.
     // Solution: Limit "Next" button to what is reachable or loaded?
     // Better: Infinite Scroll style "Load More" would be easier, but user wanted "Pages".
     // Hybrid: We allow clicking "Next" if:
