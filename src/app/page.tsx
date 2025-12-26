@@ -25,7 +25,7 @@ export default function Home() {
   return (
     <main className="container mx-auto p-4 max-w-2xl min-h-screen pb-24">
       <header className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">L2 Library</h1>
+        <h1 className="text-2xl font-bold">L2</h1>
         <div className="flex gap-2 items-center">
           <SettingsDialog />
           <Button variant="outline" size="sm" onClick={() => router.push("/practice")}>

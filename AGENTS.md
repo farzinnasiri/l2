@@ -1,0 +1,64 @@
+# AGENTS.md
+
+## Project Context
+**L2** is a language learning application designed to help users learn new vocabulary with context. It uses a Spaced Repetition System (simplified "levels") to track progress.
+- **Goal**: A personal, fast, and beautiful vocabulary manager.
+- **Core Features**:
+  - **Dashboard**: List of terms with levels.
+  - **Add Term**: AI-powered auto-translation and context generation (Gemini).
+  - **Practice**: Review terms based on status.
+  - **Lazy Loading**: Term list uses buffered pagination (50 items/batch).
+  - **Swipe to Delete**: Interaction pattern for quick management.
+
+## Tech Stack
+- **Framework**: Next.js 16 (App Router)
+- **Language**: TypeScript
+- **Styling**: Tailwind CSS v4, Shadcn/UI (Radix Primitives)
+- **Backend**: Firebase (Client SDK + Firestore)
+- **AI**: @google/genai (Gemini Flash Lite)
+- **State/Animations**: generic React state, `framer-motion` for gestures.
+
+## Setup & Commands
+- **Install**: `npm install`
+- **Dev**: `npm run dev` (Runs on localhost:3000)
+- **Deploy**: `firebase deploy --only hosting`
+- **Lint**: `npm run lint`
+
+## Codebase Conventions
+
+### 1. UI & Styling
+- **Components**: Use `src/components/ui` (Shadcn) for base elements.
+- **Theme**: Supports System/Dark/Light via `next-themes`.
+- **Aesthetics**: "Premium" feel. Use `glassmorphism`, subtle borders, and smooth transitions.
+- **Dark Mode**: Avoid transparent backgrounds on stacked cards (composite color issues). Use `bg-card` for overlaying elements (like swipeable cards) to prevent "grey box" glitches.
+
+### 2. Interaction Patterns
+- **Swipe Actions**: Use `framer-motion` for generic swipe-to-reveal.
+  - **Delete**: Action is **immediate** on click (no confirmation dialog required for swipe actions).
+- **Dialogs**: Use `DeleteAlertDialog` (shared component) for critical destructive actions in full-page views (e.g., Term Detail).
+
+### 3. Data & State
+- **Firestore**: Use generic client-side SDK.
+  - **Collections**: `users/{uid}/terms` (or dynamic collection name via `LanguageContext`).
+  - **Pagination**: Use `startAfter` cursor-based pagination. Buffer size = 50.
+  - **Search**: Client-side filtering of *all* downloaded docs (fallback for complex queries like "translation contains X").
+
+### 4. File Structure
+- `src/app`: Routes.
+- `src/components`: Reusable UI & Logical components.
+- `src/lib`: Utilities (firebase init, gemini client).
+- `src/types`: Shared TypeScript interfaces (`Term`).
+
+## Known Issues / History
+- **Vanishing Dialogs**: Native `window.confirm` interacts poorly with some React/Touch events. Always use controlled Shadcn `AlertDialog` components.
+- **Swipe Click-Through**: Swiping a card can trigger the `onClick` navigation. Use a `useRef` based lock (`isDragging`) to prevent this.
+- **Gemini Response**: The `response.text` is a getter/property in the installed SDK version, not a function.
+
+## Roadmap / Future Context
+- **Multi-language**: Foundation exists (`LanguageContext`), but verified fully only for switching collections.
+- **Mobile**: PWA is configured (`next-pwa`). Ensure touch targets are large enough (44px+).
+
+## Rules for Agents
+1.  **Aesthetics First**: If the user asks for a UI change, prioritize visual polish (animations, spacing, colors).
+2.  **Verify**: Always verify complex interactions (like Swipe) with a Plan -> Execute -> Browser Test loop.
+3.  **Refactor**: If a component grows too large (like `TermList`), suggest splitting (e.g., extract `FetchLogic` hook).

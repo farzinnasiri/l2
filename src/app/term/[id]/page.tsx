@@ -91,8 +91,13 @@ export default function TermDetail() {
         }
     }
 
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+
+    // Import dynamically or normally - page is client anyway
+    const { DeleteAlertDialog } = require("@/components/delete-alert-dialog");
+
+
     const handleDelete = async () => {
-        if (!confirm("Delete this term?")) return;
         if (!user || !id) return;
         await deleteDoc(doc(db, "users", user.uid, getCollectionName(), id));
         router.push("/");
@@ -103,12 +108,18 @@ export default function TermDetail() {
 
     return (
         <div className="container mx-auto p-4 max-w-2xl min-h-screen">
+            <DeleteAlertDialog
+                open={deleteDialogOpen}
+                setOpen={setDeleteDialogOpen}
+                onConfirm={handleDelete}
+            />
+
             <div className="flex items-center justify-between mb-6">
                 <Button variant="ghost" onClick={() => router.push("/")} className="p-0 hover:bg-transparent">
                     <ArrowLeft className="mr-2 h-4 w-4" /> Back
                 </Button>
                 <div className="flex gap-2">
-                    <Button variant="destructive" size="icon" onClick={handleDelete}><Trash2 className="h-4 w-4" /></Button>
+                    <Button variant="destructive" size="icon" onClick={() => setDeleteDialogOpen(true)}><Trash2 className="h-4 w-4" /></Button>
                 </div>
             </div>
 
@@ -144,7 +155,7 @@ export default function TermDetail() {
                 </div>
 
                 <div className="grid gap-2">
-                    <Label>Status</Label>
+                    <Label>Level</Label>
                     <Tabs value={status} onValueChange={setStatus}>
                         <TabsList className="grid w-full grid-cols-5">
                             {[0, 1, 2, 3, 4].map(s => <TabsTrigger key={s} value={s.toString()}>{s}</TabsTrigger>)}

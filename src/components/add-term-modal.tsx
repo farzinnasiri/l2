@@ -101,7 +101,7 @@ export function AddTermModal({ uid }: { uid: string }) {
                         />
                     </div>
                     <div className="space-y-2">
-                        <Label>Initial Status (0-4)</Label>
+                        <Label>Initial Level (0-4)</Label>
                         <Tabs value={status} onValueChange={setStatus} className="w-full">
                             <TabsList className="grid w-full grid-cols-5">
                                 <TabsTrigger value="0">0</TabsTrigger>
