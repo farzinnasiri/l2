@@ -12,9 +12,9 @@ export async function translate(term: string, contextPhrase?: string) {
     }
 }
 
-export async function generateMeanings(term: string): Promise<MeaningSuggestion[]> {
+export async function generateMeanings(term: string, language: string): Promise<MeaningSuggestion[]> {
     try {
-        return await generateMeaningSuggestions(term);
+        return await generateMeaningSuggestions(term, language);
     } catch (error) {
         console.error("Meaning generation error:", error);
         const errorMessage = error instanceof Error ? error.message : String(error);

@@ -96,7 +96,7 @@ export function MagicWandPicker({
 
             <div
                 ref={scrollContainerRef}
-                className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide scroll-smooth"
+                className="flex gap-3 overflow-x-auto py-2 px-1 -mx-1 scrollbar-hide scroll-smooth"
                 style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
             >
                 {suggestions.map((suggestion, index) => {
@@ -108,7 +108,7 @@ export function MagicWandPicker({
                             onClick={() => toggleSelection(suggestion)}
                             className={cn(
                                 "relative flex-shrink-0 w-64 p-4 rounded-xl border-2 text-left transition-all duration-200",
-                                "hover:shadow-md hover:scale-[1.02]",
+                                "hover:shadow-lg hover:scale-[1.01] hover:z-10",
                                 isActive
                                     ? "border-primary bg-primary/5 shadow-sm"
                                     : "border-border bg-card hover:border-primary/50"

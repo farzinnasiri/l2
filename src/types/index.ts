@@ -17,6 +17,7 @@ export interface Term {
     meanings: TermMeaning[];
 
     notes?: string;
+    favorite?: boolean;
     status: number; // 0..4
     reviewCount: number;
     lastReviewedAt: Timestamp | null;

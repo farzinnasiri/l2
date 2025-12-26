@@ -34,10 +34,12 @@ import { db } from "@/lib/firebase";
 export function SettingsDialog() {
     const { theme, setTheme } = useTheme();
     const { language, setLanguage } = useLanguage();
-    const { voice, setVoice, speed, setSpeed, play } = useTTS();
+    const { voice, setVoice, speed, setSpeed, play, clearCache, getCacheStats } = useTTS();
     const { user } = useAuth();
     const [open, setOpen] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [cacheStats, setCacheStats] = useState<{ count: number; estimatedSize: number }>({ count: 0, estimatedSize: 0 });
+    const [clearingCache, setClearingCache] = useState(false);
 
     // Initial state to revert to if canceled
     const [initialTheme, setInitialTheme] = useState<string | undefined>(undefined);
@@ -73,8 +75,10 @@ export function SettingsDialog() {
             setInitialLanguage(language);
             setInitialVoice(voice);
             setInitialSpeed(speed);
+            // Load cache stats
+            getCacheStats().then(setCacheStats);
         }
-    }, [open]);
+    }, [open, theme, language, voice, speed, getCacheStats]);
 
     const handleCancel = () => {
         // Revert immediate changes
@@ -236,6 +240,39 @@ export function SettingsDialog() {
                                     size="sm"
                                 >
                                     <Rabbit className="h-4 w-4 mr-2" /> Normal
+                                </Button>
+                            </div>
+                        </div>
+
+                        {/* Cache Management */}
+                        <div className="space-y-3 pt-2 border-t">
+                            <Label className="text-sm font-medium">Audio Cache</Label>
+                            <div className="bg-secondary/20 p-3 rounded-lg space-y-2">
+                                <div className="flex justify-between text-xs">
+                                    <span className="text-muted-foreground">Cached Pronunciations:</span>
+                                    <span className="font-medium">{cacheStats.count}</span>
+                                </div>
+                                <div className="flex justify-between text-xs">
+                                    <span className="text-muted-foreground">Storage Used:</span>
+                                    <span className="font-medium">
+                                        {(cacheStats.estimatedSize / 1024 / 1024).toFixed(2)} MB
+                                    </span>
+                                </div>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="w-full mt-2"
+                                    onClick={async () => {
+                                        setClearingCache(true);
+                                        await clearCache();
+                                        const newStats = await getCacheStats();
+                                        setCacheStats(newStats);
+                                        toast.success("Cache cleared");
+                                        setClearingCache(false);
+                                    }}
+                                    disabled={clearingCache || cacheStats.count === 0}
+                                >
+                                    {clearingCache ? "Clearing..." : "Clear Cache"}
                                 </Button>
                             </div>
                         </div>

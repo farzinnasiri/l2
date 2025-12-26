@@ -8,6 +8,7 @@ import { generateSpeech } from "@/app/tts-actions";
 import { decodeBase64ToBytes, decodeAudioData, GEMINI_SAMPLE_RATE } from "@/lib/audio-utils";
 import { useLanguage, LANGUAGES } from "@/components/language-context";
 import { toast } from "sonner";
+import { ttsCache } from "@/lib/tts-cache";
 
 interface TTSContextType {
     voice: string;
@@ -16,17 +17,14 @@ interface TTSContextType {
     setSpeed: (speed: Speed) => void;
     play: (text: string) => Promise<void>;
     stop: () => void;
+    clearCache: () => Promise<void>;
+    getCacheStats: () => Promise<{ count: number; estimatedSize: number }>;
     isPlaying: boolean;
     isLoading: boolean;
     currentText: string | null;
 }
 
 const TTSContext = createContext<TTSContextType | undefined>(undefined);
-
-// Simple in-memory cache for audio data
-// Key format: `${text}|${voice}|${speed}|${language}`
-const audioCache = new Map<string, string>();
-const MAX_CACHE_SIZE = 50;
 
 function getCacheKey(text: string, voice: string, speed: Speed, language: string): string {
     return `${text}|${voice}|${speed}|${language}`;
@@ -134,18 +132,15 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             const languageName = LANGUAGES[language].label;
             const cacheKey = getCacheKey(text, voice, speed, languageName);
 
-            let base64Audio = audioCache.get(cacheKey);
+            // Try to get from IndexedDB cache
+            let base64Audio = await ttsCache.get(cacheKey);
 
             if (!base64Audio) {
                 // Cache miss - fetch from API
                 base64Audio = await generateSpeech(text, speed, voice, languageName);
 
-                // Store in cache (with simple LRU eviction)
-                if (audioCache.size >= MAX_CACHE_SIZE) {
-                    const firstKey = audioCache.keys().next().value;
-                    if (firstKey) audioCache.delete(firstKey);
-                }
-                audioCache.set(cacheKey, base64Audio);
+                // Store in cache (IndexedDB handles eviction automatically)
+                await ttsCache.set(cacheKey, base64Audio);
             }
 
             // Check if this request is still the active one
@@ -194,6 +189,14 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
         }
     }, [speed, voice, language, getAudioContext, stop]);
 
+    const clearCache = useCallback(async () => {
+        await ttsCache.clear();
+    }, []);
+
+    const getCacheStats = useCallback(async () => {
+        return await ttsCache.getStats();
+    }, []);
+
     // Cleanup on unmount
     useEffect(() => {
         return () => {
@@ -205,7 +208,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
     }, [stop]);
 
     return (
-        <TTSContext.Provider value={{ voice, speed, setVoice, setSpeed, play, stop, isPlaying, isLoading, currentText }}>
+        <TTSContext.Provider value={{ voice, speed, setVoice, setSpeed, play, stop, clearCache, getCacheStats, isPlaying, isLoading, currentText }}>
             {children}
         </TTSContext.Provider>
     );

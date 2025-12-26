@@ -5,24 +5,33 @@ import { Card, CardContent } from "@/components/ui/card";
 import { LevelProgressRing, levelConfig } from "@/components/level-progress-ring";
 import { useRouter } from "next/navigation";
 import { motion, PanInfo, useAnimation, useMotionValue, useTransform } from "framer-motion";
-import { Trash2 } from "lucide-react";
+import { Trash2, Star } from "lucide-react";
 import { useState, useRef } from "react";
 import { TTSPlayButton } from "@/components/tts-play-button";
 
-export function TermCard({ term, onDelete }: { term: Term, onDelete?: (id: string) => void }) {
+interface TermCardProps {
+    term: Term;
+    onDelete?: (id: string) => void;
+    onFavorite?: (id: string, favorite: boolean) => void;
+}
+
+export function TermCard({ term, onDelete, onFavorite }: TermCardProps) {
     const router = useRouter();
     const controls = useAnimation();
-    const [swiped, setSwiped] = useState(false);
+    const [swiped, setSwiped] = useState<"left" | "right" | null>(null);
     // Track if a drag is occurring to prevent click
     const isDragging = useRef(false);
 
     // Motion values for smooth reveal
     const x = useMotionValue(0);
-    // Transform x position to background width (0 to 120px as card moves from 0 to -100)
-    const deleteWidth = useTransform(x, [0, -100], [0, 120], { clamp: true });
-    // Transform x position to opacity (0 to 1 as card moves from -30 to -60)
-    // Delayed start (-30) ensures no red peek at rest or during small jiggles
+
+    // Delete action (swipe left - negative x)
+    const deleteWidth = useTransform(x, [0, -100], [0, 80], { clamp: true });
     const deleteOpacity = useTransform(x, [0, -40, -60], [0, 0, 1], { clamp: true });
+
+    // Favorite action (swipe right - positive x)
+    const favoriteWidth = useTransform(x, [0, 100], [0, 80], { clamp: true });
+    const favoriteOpacity = useTransform(x, [0, 40, 60], [0, 0, 1], { clamp: true });
 
     const handleDragStart = () => {
         isDragging.current = true;
@@ -34,22 +43,44 @@ export function TermCard({ term, onDelete }: { term: Term, onDelete?: (id: strin
             isDragging.current = false;
         }, 50);
 
-        // If dragged significantly to left, snap open
+        // Swipe left (delete)
         if (info.offset.x < -60) {
-            controls.start({ x: -100 });
-            setSwiped(true);
-        } else {
-            // Otherwise snap back
-            controls.start({ x: 0 });
-            setSwiped(false);
+            controls.start({ x: -80 });
+            setSwiped("left");
         }
+        // Swipe right (favorite)
+        else if (info.offset.x > 60) {
+            controls.start({ x: 80 });
+            setSwiped("right");
+        }
+        // Otherwise snap back
+        else {
+            controls.start({ x: 0 });
+            setSwiped(null);
+        }
+    };
+
+    const handleFavorite = () => {
+        if (isDragging.current) return;
+        setTimeout(() => {
+            if (onFavorite) onFavorite(term.id, !term.favorite);
+            controls.start({ x: 0 });
+            setSwiped(null);
+        }, 10);
+    };
+
+    const handleDelete = () => {
+        if (isDragging.current) return;
+        setTimeout(() => {
+            if (onDelete) onDelete(term.id);
+        }, 10);
     };
 
     return (
         <div className="relative mb-3 rounded-lg group">
-            {/* Background Action Layer - revealed dynamically as user swipes */}
+            {/* Background Action Layer - DELETE (right side, revealed on swipe left) */}
             <motion.div
-                className="absolute inset-y-0 right-0 bg-[#7a0115] flex justify-end items-center pr-4 rounded-lg z-0"
+                className="absolute inset-y-0 right-0 bg-[#7a0115] flex justify-center items-center rounded-lg z-0"
                 style={{
                     width: deleteWidth,
                     opacity: deleteOpacity
@@ -59,25 +90,40 @@ export function TermCard({ term, onDelete }: { term: Term, onDelete?: (id: strin
                     type="button"
                     onClick={(e) => {
                         e.stopPropagation();
-                        // Prevent multi-clicks
-                        if (isDragging.current) return;
-
-                        setTimeout(() => {
-                            if (onDelete) onDelete(term.id);
-                        }, 10);
+                        handleDelete();
                     }}
-                    className="flex items-center text-white font-medium whitespace-nowrap"
-                    tabIndex={swiped ? 0 : -1}
+                    className="flex items-center justify-center text-white"
+                    tabIndex={swiped === "left" ? 0 : -1}
                 >
-                    <Trash2 className="h-5 w-5 mr-1" />
-                    Delete
+                    <Trash2 className="h-5 w-5" />
+                </button>
+            </motion.div>
+
+            {/* Background Action Layer - FAVORITE (left side, revealed on swipe right) */}
+            <motion.div
+                className="absolute inset-y-0 left-0 bg-[#b8860b] flex justify-center items-center rounded-lg z-0"
+                style={{
+                    width: favoriteWidth,
+                    opacity: favoriteOpacity
+                }}
+            >
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        handleFavorite();
+                    }}
+                    className="flex items-center justify-center text-white"
+                    tabIndex={swiped === "right" ? 0 : -1}
+                >
+                    <Star className={`h-5 w-5 ${term.favorite ? "fill-current" : ""}`} />
                 </button>
             </motion.div>
 
             {/* Swipeable Foreground */}
             <motion.div
                 drag="x"
-                dragConstraints={{ left: -100, right: 0 }}
+                dragConstraints={{ left: -80, right: 80 }}
                 dragElastic={0.05}
                 dragMomentum={false}
                 onDragStart={handleDragStart}
@@ -103,7 +149,7 @@ export function TermCard({ term, onDelete }: { term: Term, onDelete?: (id: strin
                         // If swiped open, close it on click instead of navigating
                         if (swiped) {
                             controls.start({ x: 0 });
-                            setSwiped(false);
+                            setSwiped(null);
                         } else {
                             router.push(`/term/${term.id}`);
                         }
@@ -113,7 +159,12 @@ export function TermCard({ term, onDelete }: { term: Term, onDelete?: (id: strin
                         <div className="flex items-center gap-3">
                             <TTSPlayButton text={term.term} />
                             <div>
-                                <h3 className="font-medium text-lg">{term.term}</h3>
+                                <h3 className="font-medium text-lg flex items-center gap-1.5">
+                                    {term.favorite && (
+                                        <Star className="h-3.5 w-3.5 text-[#eab308] fill-current" />
+                                    )}
+                                    {term.term}
+                                </h3>
                                 <p className="text-muted-foreground">
                                     {term.meanings?.[0]?.translation || "No translation"}
                                     {term.meanings && term.meanings.length > 1 && (

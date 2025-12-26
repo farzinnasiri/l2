@@ -6,7 +6,7 @@ import { doc, getDoc, updateDoc, serverTimestamp, deleteDoc } from "firebase/fir
 import { db } from "@/lib/firebase";
 import { Term, TermMeaning } from "@/types";
 import { useAuth } from "@/components/auth-context";
-import { useLanguage } from "@/components/language-context";
+import { useLanguage, LANGUAGES } from "@/components/language-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +24,7 @@ export default function TermDetail() {
     const { id } = useParams<{ id: string }>();
     const { user } = useAuth();
     const router = useRouter();
-    const { getCollectionName } = useLanguage();
+    const { getCollectionName, language } = useLanguage();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
@@ -71,7 +71,7 @@ export default function TermDetail() {
         setLoadingSuggestions(true);
         setShowPicker(true);
         try {
-            const result = await generateMeanings(termText);
+            const result = await generateMeanings(termText, LANGUAGES[language].label);
             setSuggestions(result);
         } catch (error) {
             console.error(error);

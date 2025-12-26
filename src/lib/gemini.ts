@@ -61,18 +61,19 @@ Return the result strictly as JSON.
 };
 
 export const generateMeaningSuggestions = async (
-    term: string
+    term: string,
+    language: string
 ): Promise<MeaningSuggestion[]> => {
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
 
     const prompt = `
-For the word "${term}", provide 3-5 of the most common meanings/usages in English.
+For the ${language} word "${term}", provide 3-5 of the most common meanings/usages in English.
 Focus on the 80/20 rule - the most frequently used meanings that cover most real-world usage.
 
 For each meaning, include:
 - grammaticalContext: The grammatical role and form (e.g., "Verb (Past Participle)", "Noun (Masculine Singular)", "Adjective (Plural Feminine)", "Imperative (Plural)")
 - translation: The English translation for this specific meaning
-- contextPhrase: An example sentence in the source language demonstrating this usage
+- contextPhrase: An example sentence in ${language} demonstrating this usage
 - contextTranslation: English translation of the example sentence
 
 Return as a JSON array.

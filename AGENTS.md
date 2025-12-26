@@ -5,10 +5,13 @@
 - **Goal**: A personal, fast, and beautiful vocabulary manager.
 - **Core Features**:
   - **Dashboard**: List of terms with levels.
-  - **Add Term**: AI-powered auto-translation and context generation (Gemini).
+  - **Add Term**: AI-powered auto-translation and context generation (Gemini). **Language Aware**: Automatically injects source language from context to ensure accurate suggestions (e.g., Italian vs English "locale").
   - **Practice**: Review terms based on status.
   - **Lazy Loading**: Term list uses buffered pagination (20 items/batch).
   - **Swipe to Delete**: Interaction pattern for quick management.
+  - **Favorites**: Swipe right to star terms. Favorites shown in dedicated tab with gold star indicator.
+  - **Tabs**: Smooth **Sliding Pill** interaction using `framer-motion` layout animations. 
+  - **Flicker-Free Filters**: Optimized data fetching to prevent skeleton "flashes" when switching tabs or changing sort/search filters.
   - **Level Indicators**: 
     - **Dashboard**: Circular `LevelProgressRing` with icons (Star, Zap, Activity, GraduationCap, Check). Fills 25% per level.
     - **Detail/Add**: Highly visual `LevelSlider` with progressive fill and color-shifting labels.

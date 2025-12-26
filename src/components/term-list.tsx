@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
-import { collection, query, orderBy, getDocs, limit, startAfter, getCountFromServer, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
+import { collection, query, orderBy, getDocs, limit, startAfter, getCountFromServer, DocumentData, QueryDocumentSnapshot, doc, updateDoc, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Term } from "@/types";
 import { TermCard } from "./term-card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { ArrowUp, ArrowDown, Loader2 } from "lucide-react";
+import { ArrowUp, ArrowDown, Loader2, List, Star } from "lucide-react";
 import {
     Select,
     SelectContent,
@@ -22,19 +22,24 @@ import {
     PaginationNext,
     PaginationPrevious,
 } from "@/components/ui/pagination"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLanguage } from "@/components/language-context";
 
 import { DeleteAlertDialog } from "@/components/delete-alert-dialog";
 import { toast } from "sonner";
 import { useFilter } from "@/components/filter-context";
+import { motion } from "framer-motion";
 
 export function TermList({ uid }: { uid: string }) {
     const [terms, setTerms] = useState<Term[]>([]);
+    const [favorites, setFavorites] = useState<Term[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadingFavorites, setLoadingFavorites] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [termToDelete, setTermToDelete] = useState<string | null>(null);
+    const [activeTab, setActiveTab] = useState<"all" | "favorites">("all");
 
     // Filter Context
     const {
@@ -57,37 +62,29 @@ export function TermList({ uid }: { uid: string }) {
     // Search Mode State
     const isSearchMode = search.length > 0;
 
-    // Reset pagination when sort changes
-    useEffect(() => {
-        // Reset local state for fresh fetch
-        setTerms([]);
-        setLastDoc(null);
-        setHasMore(true);
-        setCurrentPage(1);
-        setLoading(true);
-        // Trigger fetch via dependency change (handled by effect below)
-    }, [sortBy, sortDir, uid, getCollectionName]); // Note: Search change is handled differently
-
-    // Main Data Fetch Effect
+    // Main Data Fetch Effect - handles initial load, sort changes, and search
     useEffect(() => {
         async function fetchData() {
+            // Only show loading skeleton on initial load (no data yet)
+            const isInitialLoad = terms.length === 0;
+            if (isInitialLoad) {
+                setLoading(true);
+            }
+
             try {
                 const collectionRef = collection(db, "users", uid, getCollectionName());
 
-                // 1. Get Total Count (only on first load or refresh to keep UI stable)
-                // In a real app, you might memoize this or only fetch once.
-                if (terms.length === 0 && !isSearchMode) {
+                // Get Total Count on initial load
+                if (isInitialLoad && !isSearchMode) {
                     const countSnap = await getCountFromServer(collectionRef);
                     setTotalItems(countSnap.data().count);
                 }
 
-                // 2. Query Configuration
+                // Query Configuration
                 let q;
 
                 if (isSearchMode) {
                     // SEARCH MODE: Fallback to downloading all for client-side functionality.
-                    // Ideally, we'd use a server-side search engine.
-                    // For now, we fetch ALL to maintain feature parity (search by translation etc).
                     q = query(collectionRef, orderBy("createdAt", "desc"));
                 } else {
                     // BROWSE MODE: Buffered Lazy Loading
@@ -109,13 +106,15 @@ export function TermList({ uid }: { uid: string }) {
                     );
                     setTerms(filtered);
                     setTotalItems(filtered.length);
-                    setHasMore(false); // No lazy loading in search mode
+                    setHasMore(false);
                 } else {
                     setTerms(data);
                     setLastDoc(snapshot.docs[snapshot.docs.length - 1] || null);
                     setHasMore(snapshot.docs.length === BUFFER_SIZE);
                 }
 
+                // Reset pagination on filter change
+                setCurrentPage(1);
                 setLoading(false);
             } catch (e) {
                 console.error(e);
@@ -124,18 +123,39 @@ export function TermList({ uid }: { uid: string }) {
             }
         }
 
-        // Debounce search slightly if desired, but here we just rely on effect
-        // Only run if terms is empty (initial) OR if search/sort changed to trigger reset above
-        // Actually, we need to run this when the "Reset" effect finishes?
-        // Let's combine logic or simplify.
-
         fetchData();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [uid, getCollectionName, sortBy, sortDir, isSearchMode, search]);
-    // ^ Re-run when Search/Sort changes. Note: "search" dependency will refetch all if looking for "a".
     // This effectively implements "Server Side Search" trigger (although we download all).
 
+    // Fetch favorites when tab is active or when activeTab changes to favorites
+    const fetchFavorites = useCallback(async (showLoading = true) => {
+        if (showLoading) setLoadingFavorites(true);
+        try {
+            const collectionRef = collection(db, "users", uid, getCollectionName());
+            // Simple query without orderBy to avoid needing multiple composite indexes
+            // Sorting is done client-side based on user's sort preference
+            const q = query(
+                collectionRef,
+                where("favorite", "==", true)
+            );
+            const snapshot = await getDocs(q);
+            const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Term));
+            setFavorites(data);
+        } catch (e) {
+            console.error("Error fetching favorites", e);
+        } finally {
+            if (showLoading) setLoadingFavorites(false);
+        }
+    }, [uid, getCollectionName]);
 
+    // Fetch favorites when switching to favorites tab
+    useEffect(() => {
+        if (activeTab === "favorites") {
+            fetchFavorites(favorites.length === 0);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeTab, fetchFavorites]);
     // Lazy Loading Trigger
     const fetchNextBatch = useCallback(async () => {
         if (!hasMore || loadingMore || isSearchMode) return;
@@ -245,128 +265,247 @@ export function TermList({ uid }: { uid: string }) {
         )
     }
 
+    // Filter for favorites tab
+    const tabFilteredTerms = activeTab === "favorites"
+        ? displayTerms.filter(t => t.favorite)
+        : displayTerms;
+
+    const tabTotalItems = activeTab === "favorites"
+        ? tabFilteredTerms.length
+        : totalItems;
+
+    const tabTotalPages = Math.ceil(tabTotalItems / ITEMS_PER_PAGE);
+
+    const tabPaginatedView = tabFilteredTerms.slice(
+        (currentPage - 1) * ITEMS_PER_PAGE,
+        currentPage * ITEMS_PER_PAGE
+    );
+
+    // Handle favorite toggle
+    const handleFavorite = async (id: string, favorite: boolean) => {
+        try {
+            await updateDoc(doc(db, "users", uid, getCollectionName(), id), { favorite });
+            // Update main terms state
+            setTerms(prev => prev.map(t => t.id === id ? { ...t, favorite } : t));
+            // Update favorites state
+            if (favorite) {
+                const term = terms.find(t => t.id === id);
+                if (term) setFavorites(prev => [...prev, { ...term, favorite: true }]);
+            } else {
+                setFavorites(prev => prev.filter(t => t.id !== id));
+            }
+            toast.success(favorite ? "Added to favorites" : "Removed from favorites");
+        } catch (e) {
+            console.error(e);
+            toast.error("Failed to update favorite");
+        }
+    };
+
     return (
         <div className="space-y-4">
-            {/* Controls Header */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center justify-between bg-card p-3 rounded-lg border shadow-sm">
-                <Input
-                    placeholder="Search terms..."
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    className="max-w-xs bg-background"
-                />
+            {/* Tabs - Primary Selector */}
+            <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v as "all" | "favorites"); setCurrentPage(1); }}>
+                <TabsList className="w-full h-12 bg-muted p-1 rounded-lg border-0">
+                    <TabsTrigger value="all" className="rounded-md relative data-[state=active]:bg-transparent data-[state=active]:shadow-none transition-none">
+                        {activeTab === "all" && (
+                            <motion.div
+                                layoutId="active-pill"
+                                className="absolute inset-0 bg-background rounded-md shadow-sm"
+                                transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                            />
+                        )}
+                        <span className="relative z-10 flex items-center gap-2">
+                            <List className="h-4 w-4" />
+                            All
+                        </span>
+                    </TabsTrigger>
+                    <TabsTrigger value="favorites" className="rounded-md relative data-[state=active]:bg-transparent data-[state=active]:shadow-none transition-none">
+                        {activeTab === "favorites" && (
+                            <motion.div
+                                layoutId="active-pill"
+                                className="absolute inset-0 bg-background rounded-md shadow-sm"
+                                transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                            />
+                        )}
+                        <span className="relative z-10 flex items-center gap-2">
+                            <Star className="h-4 w-4" />
+                            Favorites
+                        </span>
+                    </TabsTrigger>
+                </TabsList>
 
-                <div className="flex items-center gap-2">
-                    <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
-                        <SelectTrigger className="w-[140px]">
-                            <SelectValue placeholder="Sort by" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="createdAt">Date Created</SelectItem>
-                            <SelectItem value="status">Level</SelectItem>
-                            <SelectItem value="reviewCount">Review Count</SelectItem>
-                        </SelectContent>
-                    </Select>
-
-                    <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={() => setSortDir(prev => prev === 'asc' ? 'desc' : 'asc')}
-                        title={`Sort ${sortDir === 'asc' ? 'Ascending' : 'Descending'}`}
-                    >
-                        {sortDir === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
-                    </Button>
-                </div>
-            </div>
-
-            {/* List */}
-            {/* List */}
-            {displayTerms.length === 0 ? (
-                <div className="text-center py-12 text-muted-foreground bg-secondary/20 rounded-lg border border-dashed">
-                    <p>No terms found</p>
-                </div>
-            ) : (
-                <div className="space-y-2 relative">
-                    <DeleteAlertDialog
-                        open={!!termToDelete}
-                        setOpen={(v) => !v && setTermToDelete(null)}
-                        onConfirm={async () => {
-                            if (!termToDelete) return;
-                            try {
-                                const { deleteDoc, doc } = await import("firebase/firestore");
-                                await deleteDoc(doc(db, "users", uid, getCollectionName(), termToDelete));
-
-                                setTerms(prev => prev.filter(t => t.id !== termToDelete));
-                                setTotalItems(prev => prev - 1);
-                                toast.success("Term deleted");
-                            } catch (e) {
-                                console.error(e);
-                                toast.error("Failed to delete");
-                            } finally {
-                                setTermToDelete(null);
-                            }
-                        }}
+                {/* Search and Sort Controls */}
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center justify-between bg-card/50 p-2 rounded-lg border mt-4">
+                    <Input
+                        placeholder="Search terms..."
+                        value={search}
+                        onChange={e => setSearch(e.target.value)}
+                        className="sm:w-[200px] bg-background"
                     />
+                    <div className="flex items-center gap-2">
+                        <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
+                            <SelectTrigger className="w-[140px]">
+                                <SelectValue placeholder="Sort by" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="createdAt">Date Created</SelectItem>
+                                <SelectItem value="status">Level</SelectItem>
+                                <SelectItem value="reviewCount">Review Count</SelectItem>
+                            </SelectContent>
+                        </Select>
 
-                    {paginatedView.map(term => (
-                        <TermCard
-                            key={term.id}
-                            term={term}
-                            onDelete={async (id) => {
-                                // Immediate delete as per user request (swipe is confirmation)
-                                try {
-                                    const { deleteDoc, doc } = await import("firebase/firestore");
-                                    await deleteDoc(doc(db, "users", uid, getCollectionName(), id));
+                        <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setSortDir(prev => prev === 'asc' ? 'desc' : 'asc')}
+                            title={`Sort ${sortDir === 'asc' ? 'Ascending' : 'Descending'}`}
+                        >
+                            {sortDir === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
+                        </Button>
+                    </div>
+                </div>
 
-                                    setTerms(prev => prev.filter(t => t.id !== id));
-                                    setTotalItems(prev => prev - 1);
-                                    toast.success("Term deleted");
-                                } catch (e) {
-                                    console.error(e);
-                                    toast.error("Failed to delete");
-                                }
-                            }}
-                        />
-                    ))}
-                    {loadingMore && (
-                        <div className="absolute bottom-0 left-0 w-full flex justify-center p-2 bg-gradient-to-t from-background to-transparent">
-                            <Loader2 className="animate-spin h-6 w-6 text-primary" />
+                {/* List */}
+                <TabsContent value="all" className="mt-0 data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-left-4 duration-300">
+                    {tabPaginatedView.length === 0 ? (
+                        <div className="text-center py-12 text-muted-foreground bg-secondary/20 rounded-lg border border-dashed">
+                            <p>No terms found</p>
+                        </div>
+                    ) : (
+                        <div className="space-y-2 relative">
+                            <DeleteAlertDialog
+                                open={!!termToDelete}
+                                setOpen={(v) => !v && setTermToDelete(null)}
+                                onConfirm={async () => {
+                                    if (!termToDelete) return;
+                                    try {
+                                        const { deleteDoc, doc } = await import("firebase/firestore");
+                                        await deleteDoc(doc(db, "users", uid, getCollectionName(), termToDelete));
+
+                                        setTerms(prev => prev.filter(t => t.id !== termToDelete));
+                                        setTotalItems(prev => prev - 1);
+                                        toast.success("Term deleted");
+                                    } catch (e) {
+                                        console.error(e);
+                                        toast.error("Failed to delete");
+                                    } finally {
+                                        setTermToDelete(null);
+                                    }
+                                }}
+                            />
+
+                            {tabPaginatedView.map(term => (
+                                <TermCard
+                                    key={term.id}
+                                    term={term}
+                                    onFavorite={handleFavorite}
+                                    onDelete={async (id) => {
+                                        // Immediate delete as per user request (swipe is confirmation)
+                                        try {
+                                            const { deleteDoc, doc } = await import("firebase/firestore");
+                                            await deleteDoc(doc(db, "users", uid, getCollectionName(), id));
+
+                                            setTerms(prev => prev.filter(t => t.id !== id));
+                                            setTotalItems(prev => prev - 1);
+                                            toast.success("Term deleted");
+                                        } catch (e) {
+                                            console.error(e);
+                                            toast.error("Failed to delete");
+                                        }
+                                    }}
+                                />
+                            ))}
+                            {loadingMore && (
+                                <div className="absolute bottom-0 left-0 w-full flex justify-center p-2 bg-gradient-to-t from-background to-transparent">
+                                    <Loader2 className="animate-spin h-6 w-6 text-primary" />
+                                </div>
+                            )}
                         </div>
                     )}
-                </div>
-            )}
+                </TabsContent>
 
-            {/* Pagination Controls */}
-            {totalItems > ITEMS_PER_PAGE && (
-                <Pagination>
-                    <PaginationContent>
-                        <PaginationItem>
-                            <PaginationPrevious
-                                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                                className={currentPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                            />
-                        </PaginationItem>
-
-                        {/* Page X of Y */}
-                        <div className="flex items-center text-sm font-medium mx-2 min-w-[3rem] justify-center">
-                            {currentPage} / {totalPagesDisplay > 0 ? totalPagesDisplay : "?"}
+                <TabsContent value="favorites" className="mt-0 data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-right-4 duration-300">
+                    {loadingFavorites ? (
+                        <div className="space-y-3">
+                            {[1, 2, 3].map(i => <Skeleton key={i} className="h-24 w-full rounded-xl" />)}
                         </div>
+                    ) : favorites.length === 0 ? (
+                        <div className="text-center py-12 text-muted-foreground bg-secondary/20 rounded-lg border border-dashed">
+                            <Star className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                            <p>No favorites yet</p>
+                            <p className="text-sm mt-1">Swipe right on a term to add it to favorites</p>
+                        </div>
+                    ) : (
+                        <div className="space-y-2 relative">
+                            {[...favorites]
+                                // Apply search filter
+                                .filter(t =>
+                                    !search ||
+                                    t.term.toLowerCase().includes(search.toLowerCase()) ||
+                                    t.meanings?.some(m => m.translation.toLowerCase().includes(search.toLowerCase()))
+                                )
+                                // Apply sort
+                                .sort((a, b) => {
+                                    let diff = 0;
+                                    if (sortBy === 'createdAt') {
+                                        const dateA = a.createdAt ? new Date((a.createdAt as any).seconds * 1000).getTime() : 0;
+                                        const dateB = b.createdAt ? new Date((b.createdAt as any).seconds * 1000).getTime() : 0;
+                                        diff = dateA - dateB;
+                                    } else {
+                                        diff = ((a as any)[sortBy] || 0) - ((b as any)[sortBy] || 0);
+                                    }
+                                    return sortDir === 'asc' ? diff : -diff;
+                                }).map(term => (
+                                    <TermCard
+                                        key={term.id}
+                                        term={term}
+                                        onFavorite={handleFavorite}
+                                        onDelete={async (id) => {
+                                            try {
+                                                const { deleteDoc, doc } = await import("firebase/firestore");
+                                                await deleteDoc(doc(db, "users", uid, getCollectionName(), id));
 
-                        <PaginationItem>
-                            <PaginationNext
-                                onClick={() => setCurrentPage(p => Math.min(totalPagesDisplay, p + 1))}
-                                // Disable Next if:
-                                // 1. We're at the last known page (totalPagesDisplay)
-                                // 2. OR We are viewing the last cached items AND we have no more to load (already handled by totalPagesDisplay if accurate)
-                                // Note: totalPagesDisplay is based on SERVER count. So if server has 100 items (10 pages), we allow clicking up to page 10.
-                                // Our buffer logic should ensure data is there.
-                                className={currentPage >= totalPagesDisplay ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                            />
-                        </PaginationItem>
-                    </PaginationContent>
-                </Pagination>
-            )}
+                                                setTerms(prev => prev.filter(t => t.id !== id));
+                                                setFavorites(prev => prev.filter(t => t.id !== id));
+                                                setTotalItems(prev => prev - 1);
+                                                toast.success("Term deleted");
+                                            } catch (e) {
+                                                console.error(e);
+                                                toast.error("Failed to delete");
+                                            }
+                                        }}
+                                    />
+                                ))}
+                        </div>
+                    )}
+                </TabsContent>
 
+                {/* Pagination Controls */}
+                {tabTotalItems > ITEMS_PER_PAGE && (
+                    <Pagination>
+                        <PaginationContent>
+                            <PaginationItem>
+                                <PaginationPrevious
+                                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                    className={currentPage === 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                                />
+                            </PaginationItem>
+
+                            {/* Page X of Y */}
+                            <div className="flex items-center text-sm font-medium mx-2 min-w-[3rem] justify-center">
+                                {currentPage} / {tabTotalPages > 0 ? tabTotalPages : "?"}
+                            </div>
+
+                            <PaginationItem>
+                                <PaginationNext
+                                    onClick={() => setCurrentPage(p => Math.min(tabTotalPages, p + 1))}
+                                    className={currentPage >= tabTotalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                                />
+                            </PaginationItem>
+                        </PaginationContent>
+                    </Pagination>
+                )}
+            </Tabs>
         </div>
     )
 }

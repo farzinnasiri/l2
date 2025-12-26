@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useLanguage } from "@/components/language-context";
+import { useLanguage, LANGUAGES } from "@/components/language-context";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +32,7 @@ export function AddTermModal({ uid }: { uid: string }) {
     const [loadingSuggestions, setLoadingSuggestions] = useState(false);
     const [showPicker, setShowPicker] = useState(false);
 
-    const { getCollectionName } = useLanguage();
+    const { getCollectionName, language } = useLanguage();
 
     const handleGenerateMeanings = async () => {
         if (!term.trim()) {
@@ -43,7 +43,7 @@ export function AddTermModal({ uid }: { uid: string }) {
         setLoadingSuggestions(true);
         setShowPicker(true);
         try {
-            const result = await generateMeanings(term);
+            const result = await generateMeanings(term, LANGUAGES[language].label);
             setSuggestions(result);
         } catch (error) {
             console.error(error);
