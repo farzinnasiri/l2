@@ -64,11 +64,11 @@ export function TermCard({ term, onDelete }: { term: Term, onDelete?: (id: strin
                 onDragStart={handleDragStart}
                 onDragEnd={handleDragEnd}
                 animate={controls}
-                className="relative bg-card z-10 rounded-lg"
+                className="relative bg-card z-10 rounded-lg border shadow-sm hover:shadow-md transition-shadow"
                 style={{ touchAction: "none" }}
             >
                 <Card
-                    className="hover:shadow-md transition-shadow cursor-pointer border shadow-sm rounded-lg border-none"
+                    className="cursor-pointer rounded-lg border-none shadow-none"
                     onClickCapture={(e) => {
                         // Check if drag just happened
                         if (isDragging.current) {
