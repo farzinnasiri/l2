@@ -1,14 +1,24 @@
 "use server";
 
-import { translateText } from "@/lib/gemini";
+import { translateText, generateMeaningSuggestions, MeaningSuggestion } from "@/lib/gemini";
 
 export async function translate(term: string, contextPhrase?: string) {
     try {
         return await translateText(term, contextPhrase);
     } catch (error) {
         console.error("Translation error:", error);
-        // Return null or throw? Throwing allows frontend to catch.
         const errorMessage = error instanceof Error ? error.message : String(error);
         throw new Error(`Translation failed: ${errorMessage}`);
     }
 }
+
+export async function generateMeanings(term: string): Promise<MeaningSuggestion[]> {
+    try {
+        return await generateMeaningSuggestions(term);
+    } catch (error) {
+        console.error("Meaning generation error:", error);
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        throw new Error(`Failed to generate meanings: ${errorMessage}`);
+    }
+}
+

@@ -4,17 +4,20 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { doc, getDoc, updateDoc, serverTimestamp, deleteDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Term } from "@/types";
+import { Term, TermMeaning } from "@/types";
 import { useAuth } from "@/components/auth-context";
 import { useLanguage } from "@/components/language-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Trash2, Wand2 } from "lucide-react";
+import { ArrowLeft, Trash2, Wand2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { translate } from "@/app/actions";
+import { generateMeanings } from "@/app/actions";
+import { LevelSlider } from "@/components/level-slider";
+import { MagicWandPicker } from "@/components/magic-wand-picker";
+import { MeaningsEditor } from "@/components/meanings-editor";
+import { MeaningSuggestion } from "@/lib/gemini";
 
 export default function TermDetail() {
     const { id } = useParams<{ id: string }>();
@@ -26,11 +29,16 @@ export default function TermDetail() {
 
     // Form states
     const [termText, setTermText] = useState("");
-    const [translation, setTranslation] = useState("");
-    const [context, setContext] = useState("");
-    const [contextTranslation, setContextTranslation] = useState("");
+    const [meanings, setMeanings] = useState<TermMeaning[]>([]);
     const [notes, setNotes] = useState("");
     const [status, setStatus] = useState("0");
+    const [reviewCount, setReviewCount] = useState(0);
+
+    // Magic wand states
+    const [suggestions, setSuggestions] = useState<MeaningSuggestion[]>([]);
+    const [selectedSuggestions, setSelectedSuggestions] = useState<MeaningSuggestion[]>([]);
+    const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+    const [showPicker, setShowPicker] = useState(false);
 
     useEffect(() => {
         if (!user || !id) return;
@@ -40,11 +48,10 @@ export default function TermDetail() {
             if (snap.exists()) {
                 const data = snap.data() as Term;
                 setTermText(data.term);
-                setTranslation(data.termTranslation);
-                setContext(data.contextPhrase || "");
-                setContextTranslation(data.contextTranslation || "");
+                setMeanings(data.meanings || []);
                 setNotes(data.notes || "");
                 setStatus(data.status.toString());
+                setReviewCount(data.reviewCount || 0);
             } else {
                 toast.error("Term not found");
                 router.push("/");
@@ -52,17 +59,55 @@ export default function TermDetail() {
             setLoading(false);
         };
         fetchTerm();
-    }, [user, id, router]);
+    }, [user, id, router, getCollectionName]);
+
+    const handleGenerateMeanings = async () => {
+        if (!termText.trim()) {
+            toast.error("Term is empty");
+            return;
+        }
+
+        setLoadingSuggestions(true);
+        setShowPicker(true);
+        try {
+            const result = await generateMeanings(termText);
+            setSuggestions(result);
+        } catch (error) {
+            console.error(error);
+            toast.error("Failed to generate meanings");
+            setShowPicker(false);
+        } finally {
+            setLoadingSuggestions(false);
+        }
+    };
+
+    const handleApplySuggestions = () => {
+        const newMeanings: TermMeaning[] = selectedSuggestions.map(s => ({
+            translation: s.translation,
+            grammaticalContext: s.grammaticalContext,
+            contextPhrase: s.contextPhrase,
+            contextTranslation: s.contextTranslation
+        }));
+
+        setMeanings([...meanings, ...newMeanings]);
+        setSelectedSuggestions([]);
+        setShowPicker(false);
+        setSuggestions([]);
+    };
 
     const handleSave = async () => {
         if (!user || !id) return;
+
+        if (meanings.length === 0) {
+            toast.error("At least one meaning is required");
+            return;
+        }
+
         setSaving(true);
         try {
             await updateDoc(doc(db, "users", user.uid, getCollectionName(), id), {
                 term: termText,
-                termTranslation: translation,
-                contextPhrase: context,
-                contextTranslation: contextTranslation,
+                meanings: meanings,
                 notes,
                 status: parseInt(status),
                 updatedAt: serverTimestamp()
@@ -76,26 +121,8 @@ export default function TermDetail() {
         }
     };
 
-    const handleTranslateContext = async () => {
-        if (!context) return;
-        const toastId = toast.loading("Translating context...");
-        try {
-            const res = await translate(termText, context);
-            // We only update context translation ideally, but usage implies getting context translation.
-            setContextTranslation(res.contextTranslation || "");
-            toast.dismiss(toastId);
-            toast.success("Translated!");
-        } catch (e) {
-            toast.dismiss(toastId);
-            toast.error("Translation failed");
-        }
-    }
-
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-
-    // Import dynamically or normally - page is client anyway
     const { DeleteAlertDialog } = require("@/components/delete-alert-dialog");
-
 
     const handleDelete = async () => {
         if (!user || !id) return;
@@ -129,24 +156,52 @@ export default function TermDetail() {
                     <Input value={termText} onChange={e => setTermText(e.target.value)} className="text-lg font-medium" />
                 </div>
 
-                <div className="grid gap-2">
-                    <Label>Translation</Label>
-                    <Input value={translation} onChange={e => setTranslation(e.target.value)} />
-                </div>
-
-                <div className="grid gap-2">
-                    <Label>Context Phrase</Label>
-                    <div className="flex gap-2">
-                        <Input value={context} onChange={e => setContext(e.target.value)} />
-                        <Button variant="outline" size="icon" onClick={handleTranslateContext} title="Translate Context">
-                            <Wand2 className="h-4 w-4" />
+                {/* Meanings section */}
+                <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                        <Label>Meanings</Label>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleGenerateMeanings}
+                            disabled={loadingSuggestions || !termText.trim()}
+                        >
+                            {loadingSuggestions ? (
+                                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                            ) : (
+                                <Wand2 className="h-4 w-4 mr-2" />
+                            )}
+                            Generate More
                         </Button>
                     </div>
-                </div>
 
-                <div className="grid gap-2">
-                    <Label>Context Translation</Label>
-                    <Input value={contextTranslation} onChange={e => setContextTranslation(e.target.value)} />
+                    {/* Magic wand picker */}
+                    {showPicker && (
+                        <div className="space-y-3">
+                            <MagicWandPicker
+                                suggestions={suggestions}
+                                selected={selectedSuggestions}
+                                onSelectionChange={setSelectedSuggestions}
+                                loading={loadingSuggestions}
+                            />
+                            {selectedSuggestions.length > 0 && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={handleApplySuggestions}
+                                    className="w-full"
+                                >
+                                    Add {selectedSuggestions.length} Selected Meaning{selectedSuggestions.length !== 1 ? "s" : ""}
+                                </Button>
+                            )}
+                        </div>
+                    )}
+
+                    <MeaningsEditor
+                        meanings={meanings}
+                        onChange={setMeanings}
+                    />
                 </div>
 
                 <div className="grid gap-2">
@@ -155,12 +210,11 @@ export default function TermDetail() {
                 </div>
 
                 <div className="grid gap-2">
-                    <Label>Level</Label>
-                    <Tabs value={status} onValueChange={setStatus}>
-                        <TabsList className="grid w-full grid-cols-5">
-                            {[0, 1, 2, 3, 4].map(s => <TabsTrigger key={s} value={s.toString()}>{s}</TabsTrigger>)}
-                        </TabsList>
-                    </Tabs>
+                    <LevelSlider
+                        value={parseInt(status)}
+                        onChange={(v: number) => setStatus(v.toString())}
+                        reviewCount={reviewCount}
+                    />
                 </div>
 
                 <Button className="w-full" onClick={handleSave} disabled={saving}>

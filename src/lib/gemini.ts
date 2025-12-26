@@ -5,17 +5,27 @@ export type TranslationResult = {
     contextTranslation?: string;
 };
 
+export type MeaningSuggestion = {
+    grammaticalContext: string;   // e.g., "Adjective (Plural Feminine)"
+    translation: string;          // e.g., "abandoned places/things"
+    contextPhrase: string;        // e.g., "Le case abbandonate sono silenziose."
+    contextTranslation: string;   // e.g., "The abandoned houses are quiet."
+};
+
 // Use provided model ID or fallback
 const MODEL_NAME = "gemini-flash-lite-latest";
+
+const getApiKey = () => {
+    const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+    if (!apiKey) throw new Error("GEMINI_API_KEY is missing. Check env configuration.");
+    return apiKey;
+};
 
 export const translateText = async (
     term: string,
     contextPhrase?: string
 ): Promise<TranslationResult> => {
-    const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-    if (!apiKey) throw new Error("GEMINI_API_KEY is missing. Check env configuration.");
-
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
 
     const prompt = `
 Translate the following term into English: "${term}".
@@ -23,8 +33,6 @@ ${contextPhrase ? `Also translate this context phrase into English: "${contextPh
 
 Return the result strictly as JSON.
 `.trim();
-
-    // Note: Using Type compatible with latest @google/genai.
 
     const response = await ai.models.generateContent({
         model: MODEL_NAME,
@@ -42,19 +50,7 @@ Return the result strictly as JSON.
         }
     });
 
-    // response.text is a function in @google/genai? 
-    // Docs say response.text()
-    // User example says response.text
-    // If I get "expression is not callable", then it's a property.
-    // I will access it as a property first. If it's undefined, I'll log.
-    // Wait, I can cast it or check.
-    // The lint said: 'response.text' is possibly 'undefined'.
-    // And "This expression is not callable ... Type 'String' has no call signatures."
-    // This confirms response.text is a STRING (or undefined), NOT a function.
-    // So likely the SDK version installed returns a property.
-
     const resultText = response.text;
-
     if (!resultText) throw new Error("No response from AI");
 
     const json = JSON.parse(resultText);
@@ -63,3 +59,49 @@ Return the result strictly as JSON.
         contextTranslation: json.contextTranslation || ""
     };
 };
+
+export const generateMeaningSuggestions = async (
+    term: string
+): Promise<MeaningSuggestion[]> => {
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
+
+    const prompt = `
+For the word "${term}", provide 3-5 of the most common meanings/usages in English.
+Focus on the 80/20 rule - the most frequently used meanings that cover most real-world usage.
+
+For each meaning, include:
+- grammaticalContext: The grammatical role and form (e.g., "Verb (Past Participle)", "Noun (Masculine Singular)", "Adjective (Plural Feminine)", "Imperative (Plural)")
+- translation: The English translation for this specific meaning
+- contextPhrase: An example sentence in the source language demonstrating this usage
+- contextTranslation: English translation of the example sentence
+
+Return as a JSON array.
+`.trim();
+
+    const response = await ai.models.generateContent({
+        model: MODEL_NAME,
+        contents: prompt,
+        config: {
+            responseMimeType: "application/json",
+            responseSchema: {
+                type: Type.ARRAY,
+                items: {
+                    type: Type.OBJECT,
+                    properties: {
+                        grammaticalContext: { type: Type.STRING },
+                        translation: { type: Type.STRING },
+                        contextPhrase: { type: Type.STRING },
+                        contextTranslation: { type: Type.STRING }
+                    },
+                    required: ["grammaticalContext", "translation", "contextPhrase", "contextTranslation"]
+                }
+            }
+        }
+    });
+
+    const resultText = response.text;
+    if (!resultText) throw new Error("No response from AI");
+
+    return JSON.parse(resultText) as MeaningSuggestion[];
+};
+

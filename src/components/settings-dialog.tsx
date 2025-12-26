@@ -143,6 +143,7 @@ export function SettingsDialog() {
                             </p>
                         </div>
                     </div>
+
                 </div>
 
                 <DialogFooter>

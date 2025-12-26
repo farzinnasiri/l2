@@ -143,14 +143,30 @@ export default function PracticePage() {
 
                         {showAnswer && (
                             <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 space-y-4">
-                                <div className="text-xl text-primary font-medium">{term.termTranslation}</div>
+                                {/* Show all meanings */}
+                                {term.meanings?.map((meaning, idx) => (
+                                    <div key={idx} className="space-y-2">
+                                        <div className="text-xl text-primary font-medium">
+                                            {meaning.translation}
+                                            {meaning.grammaticalContext && (
+                                                <span className="ml-2 text-sm text-muted-foreground font-normal">
+                                                    ({meaning.grammaticalContext})
+                                                </span>
+                                            )}
+                                        </div>
 
-                                {(term.contextPhrase) && (
-                                    <div className="text-muted-foreground mt-4 p-4 bg-secondary/30 rounded-lg text-sm italic">
-                                        "{term.contextPhrase}"
-                                        <div className="not-italic mt-1 text-primary/80 font-medium">{term.contextTranslation}</div>
+                                        {meaning.contextPhrase && (
+                                            <div className="text-muted-foreground p-3 bg-secondary/30 rounded-lg text-sm italic">
+                                                "{meaning.contextPhrase}"
+                                                {meaning.contextTranslation && (
+                                                    <div className="not-italic mt-1 text-primary/80 font-medium">
+                                                        {meaning.contextTranslation}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
-                                )}
+                                ))}
 
                                 {term.notes && (
                                     <div className="text-xs text-muted-foreground mt-4 border-t pt-2 w-full text-left">

@@ -1,12 +1,21 @@
 import { Timestamp } from "firebase/firestore";
 
+// A single meaning/translation of a term
+export interface TermMeaning {
+    translation: string;           // e.g., "abandoned places/things"
+    grammaticalContext?: string;   // e.g., "Adjective (Plural Feminine)"
+    contextPhrase?: string;        // e.g., "Le case abbandonate sono silenziose."
+    contextTranslation?: string;   // e.g., "The abandoned houses are quiet."
+}
+
 export interface Term {
     id: string;
     uid: string;
     term: string;
-    termTranslation: string;
-    contextPhrase?: string;
-    contextTranslation?: string;
+
+    // Array of meanings (replaces old termTranslation/contextPhrase/contextTranslation)
+    meanings: TermMeaning[];
+
     notes?: string;
     status: number; // 0..4
     reviewCount: number;
@@ -15,7 +24,7 @@ export interface Term {
     updatedAt: Timestamp;
 }
 
-export type TermInput = Omit<Term, "id" | "uid" | "createdAt" | "updatedAt" | "lastReviewedAt" | "reviewCount" | "termTranslation" | "contextTranslation"> & {
-    contextPhrase?: string;
+// For adding new terms
+export type TermInput = Omit<Term, "id" | "uid" | "createdAt" | "updatedAt" | "lastReviewedAt" | "reviewCount"> & {
     notes?: string;
 };

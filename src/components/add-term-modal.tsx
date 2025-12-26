@@ -7,22 +7,68 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Loader2 } from "lucide-react";
-import { translate } from "@/app/actions";
+import { Plus, Loader2, Wand2 } from "lucide-react";
+import { translate, generateMeanings } from "@/app/actions";
 import { db } from "@/lib/firebase";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { toast } from "sonner";
+import { LevelSlider } from "@/components/level-slider";
+import { MagicWandPicker } from "@/components/magic-wand-picker";
+import { MeaningsEditor } from "@/components/meanings-editor";
+import { TermMeaning } from "@/types";
+import { MeaningSuggestion } from "@/lib/gemini";
 
 export function AddTermModal({ uid }: { uid: string }) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [term, setTerm] = useState("");
-    const [context, setContext] = useState("");
     const [notes, setNotes] = useState("");
     const [status, setStatus] = useState("0");
 
+    // Magic wand states
+    const [suggestions, setSuggestions] = useState<MeaningSuggestion[]>([]);
+    const [selectedSuggestions, setSelectedSuggestions] = useState<MeaningSuggestion[]>([]);
+    const [meanings, setMeanings] = useState<TermMeaning[]>([]);
+    const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+    const [showPicker, setShowPicker] = useState(false);
+
     const { getCollectionName } = useLanguage();
+
+    const handleGenerateMeanings = async () => {
+        if (!term.trim()) {
+            toast.error("Enter a term first");
+            return;
+        }
+
+        setLoadingSuggestions(true);
+        setShowPicker(true);
+        try {
+            const result = await generateMeanings(term);
+            setSuggestions(result);
+        } catch (error) {
+            console.error(error);
+            toast.error("Failed to generate meanings");
+            setShowPicker(false);
+        } finally {
+            setLoadingSuggestions(false);
+        }
+    };
+
+    const handleApplySuggestions = () => {
+        // Convert selected suggestions to TermMeaning format
+        const newMeanings: TermMeaning[] = selectedSuggestions.map(s => ({
+            translation: s.translation,
+            grammaticalContext: s.grammaticalContext,
+            contextPhrase: s.contextPhrase,
+            contextTranslation: s.contextTranslation
+        }));
+
+        // Merge with any manually added meanings
+        setMeanings([...meanings, ...newMeanings]);
+        setSelectedSuggestions([]);
+        setShowPicker(false);
+        setSuggestions([]);
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -30,14 +76,22 @@ export function AddTermModal({ uid }: { uid: string }) {
 
         setLoading(true);
         try {
-            const translation = await translate(term, context);
+            let finalMeanings = meanings;
+
+            // If no meanings selected/added, fall back to single translation
+            if (finalMeanings.length === 0) {
+                const translation = await translate(term);
+                finalMeanings = [{
+                    translation: translation.termTranslation,
+                    contextPhrase: undefined,
+                    contextTranslation: undefined
+                }];
+            }
 
             await addDoc(collection(db, "users", uid, getCollectionName()), {
                 uid,
                 term,
-                termTranslation: translation.termTranslation,
-                contextPhrase: context,
-                contextTranslation: translation.contextTranslation,
+                meanings: finalMeanings,
                 notes,
                 status: parseInt(status),
                 reviewCount: 0,
@@ -47,11 +101,7 @@ export function AddTermModal({ uid }: { uid: string }) {
             });
 
             toast.success("Term added!");
-            setOpen(false);
-            setTerm("");
-            setContext("");
-            setNotes("");
-            setStatus("0");
+            handleClose();
         } catch (error) {
             console.error(error);
             toast.error("Failed to add term. Check API Key or try again.");
@@ -60,37 +110,107 @@ export function AddTermModal({ uid }: { uid: string }) {
         }
     };
 
+    const handleClose = () => {
+        setOpen(false);
+        setTerm("");
+        setNotes("");
+        setStatus("0");
+        setSuggestions([]);
+        setSelectedSuggestions([]);
+        setMeanings([]);
+        setShowPicker(false);
+    };
+
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={(v) => v ? setOpen(true) : handleClose()}>
             <DialogTrigger asChild>
                 <Button size="icon" className="h-14 w-14 rounded-full shadow-lg">
                     <Plus className="h-6 w-6" />
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto overflow-x-hidden">
                 <DialogHeader>
                     <DialogTitle>Add New Term</DialogTitle>
                 </DialogHeader>
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={handleSubmit} className="space-y-6 overflow-hidden min-w-0">
+                    {/* Term input with magic wand */}
                     <div className="space-y-2">
                         <Label htmlFor="term">Term</Label>
-                        <Input
-                            id="term"
-                            value={term}
-                            onChange={e => setTerm(e.target.value)}
-                            placeholder="e.g. Bonjour"
-                            required
-                        />
+                        <div className="flex gap-2">
+                            <Input
+                                id="term"
+                                value={term}
+                                onChange={e => setTerm(e.target.value)}
+                                placeholder="e.g. Bonjour"
+                                required
+                                className="flex-1"
+                            />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="icon"
+                                onClick={handleGenerateMeanings}
+                                disabled={loadingSuggestions || !term.trim()}
+                                title="Generate AI meanings"
+                            >
+                                {loadingSuggestions ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                    <Wand2 className="h-4 w-4" />
+                                )}
+                            </Button>
+                        </div>
                     </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="context">Context Phrase (Optional)</Label>
-                        <Input
-                            id="context"
-                            value={context}
-                            onChange={e => setContext(e.target.value)}
-                            placeholder="e.g. Bonjour, ça va?"
-                        />
-                    </div>
+
+                    {/* Magic wand picker */}
+                    {showPicker && (
+                        <div className="space-y-3 overflow-hidden min-w-0">
+                            <MagicWandPicker
+                                suggestions={suggestions}
+                                selected={selectedSuggestions}
+                                onSelectionChange={setSelectedSuggestions}
+                                loading={loadingSuggestions}
+                            />
+                            {selectedSuggestions.length > 0 && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={handleApplySuggestions}
+                                    className="w-full"
+                                >
+                                    Add {selectedSuggestions.length} Selected Meaning{selectedSuggestions.length !== 1 ? "s" : ""}
+                                </Button>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Selected/Manual meanings */}
+                    {meanings.length > 0 && (
+                        <div className="space-y-2">
+                            <Label>Meanings</Label>
+                            <MeaningsEditor
+                                meanings={meanings}
+                                onChange={setMeanings}
+                                compact
+                            />
+                        </div>
+                    )}
+
+                    {/* Manual meaning entry (when no meanings yet and picker not showing) */}
+                    {meanings.length === 0 && !showPicker && (
+                        <div className="space-y-2">
+                            <Label>Meanings</Label>
+                            <MeaningsEditor
+                                meanings={meanings}
+                                onChange={setMeanings}
+                                compact
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Use the magic wand to auto-generate, or add manually. If left empty, a single translation will be auto-generated.
+                            </p>
+                        </div>
+                    )}
+
                     <div className="space-y-2">
                         <Label htmlFor="notes">Notes (Optional)</Label>
                         <Textarea
@@ -100,18 +220,14 @@ export function AddTermModal({ uid }: { uid: string }) {
                             placeholder="Grammar, usage notes..."
                         />
                     </div>
+
                     <div className="space-y-2">
-                        <Label>Initial Level (0-4)</Label>
-                        <Tabs value={status} onValueChange={setStatus} className="w-full">
-                            <TabsList className="grid w-full grid-cols-5">
-                                <TabsTrigger value="0">0</TabsTrigger>
-                                <TabsTrigger value="1">1</TabsTrigger>
-                                <TabsTrigger value="2">2</TabsTrigger>
-                                <TabsTrigger value="3">3</TabsTrigger>
-                                <TabsTrigger value="4">4</TabsTrigger>
-                            </TabsList>
-                        </Tabs>
+                        <LevelSlider
+                            value={parseInt(status)}
+                            onChange={(v: number) => setStatus(v.toString())}
+                        />
                     </div>
+
                     <Button type="submit" className="w-full" disabled={loading}>
                         {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         Add Term

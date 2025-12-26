@@ -8,8 +8,8 @@ A modern, PWA-enabled language learning application built with Next.js, Firebase
 - **AI Translation**: Automatically translates terms and context phrases using Gemini Flash Lite.
 - **Spaced Repetition System (SRS)**: Smart practice algorithm prioritizing terms aimed for review.
 - **PWA Support**: Installable on mobile devices.
-- **Dark Mode**: Sleek dark interface.
-- **Bulk Import**: Import Terms from CSV.
+- **Dynamic Level Indicators**: Color-coded sliders and circular progress rings with level-specific icons to track proficiency visually.
+- **Swipe to Delete**: Mobile-first interaction for managing your vocabulary list.
 
 ## Setup
 
@@ -72,19 +72,11 @@ npm run build
 npm start
 \`\`\`
 
-## Import Data
-
-To import the `lingqs.csv` file:
-1. Login to the app.
-2. Navigate to \`/import\`.
-3. Select the CSV file.
-4. Click "Start Import".
-
 ## Tech Stack
 
 - Next.js 15 (App Router)
 - Tailwind CSS + shadcn/ui
 - Firebase (Auth, Firestore)
 - @google/genai (Gemini 1.5/2.0)
+- framer-motion (Gestures & Animations)
 - next-pwa
-# l2

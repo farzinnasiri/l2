@@ -105,7 +105,7 @@ export function TermList({ uid }: { uid: string }) {
                 if (isSearchMode) {
                     const filtered = data.filter(t =>
                         t.term.toLowerCase().includes(search.toLowerCase()) ||
-                        t.termTranslation.toLowerCase().includes(search.toLowerCase())
+                        t.meanings?.some(m => m.translation.toLowerCase().includes(search.toLowerCase()))
                     );
                     setTerms(filtered);
                     setTotalItems(filtered.length);

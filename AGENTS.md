@@ -9,6 +9,9 @@
   - **Practice**: Review terms based on status.
   - **Lazy Loading**: Term list uses buffered pagination (50 items/batch).
   - **Swipe to Delete**: Interaction pattern for quick management.
+  - **Level Indicators**: 
+    - **Dashboard**: Circular `LevelProgressRing` with icons (Star, Zap, Activity, GraduationCap, Check). Fills 25% per level.
+    - **Detail/Add**: Highly visual `LevelSlider` with progressive fill and color-shifting labels.
 
 ## Tech Stack
 - **Framework**: Next.js 16 (App Router)
@@ -30,6 +33,12 @@
 - **Components**: Use `src/components/ui` (Shadcn) for base elements.
 - **Theme**: Supports System/Dark/Light via `next-themes`.
 - **Aesthetics**: "Premium" feel. Use `glassmorphism`, subtle borders, and smooth transitions.
+- **SRS Palette**: Source of truth is `levelConfig` in `level-progress-ring.tsx` or `level-slider.tsx`.
+  - Level 0: Slate (#94a3b8)
+  - Level 1: Orange (#f97316)
+  - Level 2: Gold (#eab308)
+  - Level 3: Teal (#14b8a6)
+  - Level 4: Emerald (#15803d)
 - **Dark Mode**: Avoid transparent backgrounds on stacked cards (composite color issues). Use `bg-card` for overlaying elements (like swipeable cards) to prevent "grey box" glitches.
 
 ### 2. Interaction Patterns
@@ -56,7 +65,7 @@
 
 ## Roadmap / Future Context
 - **Multi-language**: Foundation exists (`LanguageContext`), but verified fully only for switching collections.
-- **Mobile**: PWA is configured (`next-pwa`). Ensure touch targets are large enough (44px+).
+- **Mobile**: PWA is configured (`next-pwa`). Ensure touch targets are large enough (44px+). The `LevelProgressRing` in term cards is sized at exactly 44px for optimal hit area.
 
 ## Rules for Agents
 1.  **Aesthetics First**: If the user asks for a UI change, prioritize visual polish (animations, spacing, colors).

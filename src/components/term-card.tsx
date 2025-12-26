@@ -2,7 +2,7 @@
 
 import { Term } from "@/types";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { LevelProgressRing, levelConfig } from "@/components/level-progress-ring";
 import { useRouter } from "next/navigation";
 import { motion, PanInfo, useAnimation } from "framer-motion";
 import { Trash2 } from "lucide-react";
@@ -93,15 +93,28 @@ export function TermCard({ term, onDelete }: { term: Term, onDelete?: (id: strin
                     <CardContent className="p-4 flex justify-between items-center">
                         <div>
                             <h3 className="font-medium text-lg">{term.term}</h3>
-                            <p className="text-muted-foreground">{term.termTranslation}</p>
+                            <p className="text-muted-foreground">
+                                {term.meanings?.[0]?.translation || "No translation"}
+                                {term.meanings && term.meanings.length > 1 && (
+                                    <span className="ml-1.5 text-xs text-primary">
+                                        +{term.meanings.length - 1} more
+                                    </span>
+                                )}
+                            </p>
                         </div>
-                        <div className="flex flex-col items-end gap-1">
-                            <Badge variant={term.status >= 4 ? "default" : "secondary"} className="w-fit">
-                                Level {term.status}
-                            </Badge>
-                            <div className="text-xs text-muted-foreground">
-                                {term.reviewCount} reviews
+                        <div className="flex items-center gap-3">
+                            <div className="flex flex-col items-end leading-tight">
+                                <span
+                                    className="text-xs font-semibold"
+                                    style={{ color: levelConfig[term.status]?.color || levelConfig[0].color }}
+                                >
+                                    {levelConfig[term.status]?.text || "New"}
+                                </span>
+                                <span className="text-[10px] text-muted-foreground">
+                                    {term.reviewCount} reviews
+                                </span>
                             </div>
+                            <LevelProgressRing status={term.status} size={44} />
                         </div>
                     </CardContent>
                 </Card>
