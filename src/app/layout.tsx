@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { FilterProvider } from "@/components/filter-context";
 import { LanguageProvider } from "@/components/language-context";
 import { TTSProvider } from "@/components/tts-context";
+import { FloatingDock } from "@/components/navigation-dock";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -34,9 +35,10 @@ export default function RootLayout({
             <FilterProvider>
               <LanguageProvider>
                 <TTSProvider>
-                  <main className="min-h-screen bg-background text-foreground">
+                  <main className="min-h-screen relative">
                     {children}
                   </main>
+                  <FloatingDock />
                   <Toaster />
                 </TTSProvider>
               </LanguageProvider>

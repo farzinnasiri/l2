@@ -20,6 +20,9 @@
     - **Optimized Prompts**: Specific prompts for single words vs. phrases for better pronunciation accuracy.
     - **Lifecycle Aware**: Automatically stops playback on navigation or tab switch.
     - **Concurrency Safe**: Handles rapid clicks without overlapping audio or race conditions.
+  - **Floating Dock Navigation**: Persistent, glassmorphic bottom navigation using `framer-motion`. Transitions smoothly between Library, Chat, and Game modes.
+  - **AI Chat**: Dedicated chat interface (`/chat`) built with Shadcn UI components. Foundation for future full AI integration.
+  - **Terminal Game**: Retro terminal-style text adventure (`/game`) with system boot sequence and command-line interactions. Designed for practice in the target language.
 
 ## Tech Stack
 - **Framework**: Next.js 16 (App Router)
@@ -71,6 +74,8 @@
 - **Swipe Click-Through**: Swiping a card can trigger the `onClick` navigation. Use a `useRef` based lock (`isDragging`) to prevent this.
 - **Gemini Response**: The `response.text` is a getter/property in the installed SDK version, not a function.
 - **TTS Loop/Slowness**: Resolved by implementing request ID tracking and in-memory caching. Single-word vs phrase prompts specifically tuned to prevent "INVALID_ARGUMENT" from Gemini TTS model.
+- **Terminal Cursor Alignment**: Custom terminal cursor in `/game` uses a hidden absolute input overlaid on a visual text container to ensure the blinker always hugs the text correctly.
+- **Strict Mode Side Effects**: Boot sequence in `/game` uses a `useRef` guard to prevent double-initialization in React Strict Mode dev environment.
 
 ## Roadmap / Future Context
 - **Multi-language**: Foundation exists (`LanguageContext`), but verified fully only for switching collections.
