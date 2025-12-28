@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Trash2, Wand2, Loader2 } from "lucide-react";
+import { ArrowLeft, Trash2, Wand2, Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { generateMeanings } from "@/app/actions";
 import { LevelSlider } from "@/components/level-slider";
@@ -34,6 +34,7 @@ export default function TermDetail() {
     const [notes, setNotes] = useState("");
     const [status, setStatus] = useState("0");
     const [reviewCount, setReviewCount] = useState(0);
+    const [favorite, setFavorite] = useState(false);
 
     // Magic wand states
     const [suggestions, setSuggestions] = useState<MeaningSuggestion[]>([]);
@@ -53,6 +54,7 @@ export default function TermDetail() {
                 setNotes(data.notes || "");
                 setStatus(data.status.toString());
                 setReviewCount(data.reviewCount || 0);
+                setFavorite(data.favorite || false);
             } else {
                 toast.error("Term not found");
                 router.push("/");
@@ -96,6 +98,25 @@ export default function TermDetail() {
         setSuggestions([]);
     };
 
+    const toggleFavorite = async () => {
+        if (!user || !id) return;
+
+        // Optimistic update
+        const newFavoriteStatus = !favorite;
+        setFavorite(newFavoriteStatus);
+
+        try {
+            await updateDoc(doc(db, "users", user.uid, getCollectionName(), id), {
+                favorite: newFavoriteStatus
+            });
+        } catch (error) {
+            console.error("Error updating favorite status:", error);
+            // Revert on error
+            setFavorite(!newFavoriteStatus);
+            toast.error("Failed to update favorite status");
+        }
+    };
+
     const handleSave = async () => {
         if (!user || !id) return;
 
@@ -111,6 +132,7 @@ export default function TermDetail() {
                 meanings: meanings,
                 notes,
                 status: parseInt(status),
+                favorite,
                 updatedAt: serverTimestamp()
             });
             toast.success("Saved!");
@@ -135,7 +157,7 @@ export default function TermDetail() {
     if (loading) return <div className="p-8 text-center">Loading...</div>;
 
     return (
-        <div className="container mx-auto p-4 max-w-2xl min-h-screen">
+        <div className="container mx-auto p-4 max-w-2xl min-h-screen pb-32">
             <DeleteAlertDialog
                 open={deleteDialogOpen}
                 setOpen={setDeleteDialogOpen}
@@ -147,7 +169,14 @@ export default function TermDetail() {
                     <ArrowLeft className="mr-2 h-4 w-4" /> Back
                 </Button>
                 <div className="flex gap-2">
-                    <Button variant="destructive" size="icon" onClick={() => setDeleteDialogOpen(true)}><Trash2 className="h-4 w-4" /></Button>
+                    <Button
+                        variant="destructive"
+                        size="icon"
+                        onClick={() => setDeleteDialogOpen(true)}
+                        className="bg-[#7a0115] hover:bg-[#600110]"
+                    >
+                        <Trash2 className="h-4 w-4" />
+                    </Button>
                 </div>
             </div>
 
@@ -157,6 +186,15 @@ export default function TermDetail() {
                     <div className="flex items-center gap-2">
                         <TTSPlayButton text={termText} />
                         <Input value={termText} onChange={e => setTermText(e.target.value)} className="text-lg font-medium" />
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={toggleFavorite}
+                            className="h-9 w-9 shrink-0"
+                            title={favorite ? "Remove from favorites" : "Add to favorites"}
+                        >
+                            <Star className={`h-5 w-5 ${favorite ? "fill-[#eab308] text-[#eab308]" : "text-muted-foreground"}`} />
+                        </Button>
                     </div>
                 </div>
 

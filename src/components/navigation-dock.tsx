@@ -32,7 +32,7 @@ export function FloatingDock() {
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
             <motion.div
                 layout
-                className="flex items-center gap-2 p-2 rounded-full border border-white/20 bg-black/40 backdrop-blur-md shadow-lg ring-1 ring-white/10"
+                className="flex items-center gap-2 p-2 rounded-full border border-white/20 bg-black backdrop-blur-md shadow-lg ring-1 ring-white/10"
                 initial={{ y: 100, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ type: "spring", damping: 20, stiffness: 300 }}

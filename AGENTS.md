@@ -11,7 +11,9 @@
   - **Swipe to Delete**: Interaction pattern for quick management.
   - **Favorites**: Swipe right to star terms. Favorites shown in dedicated tab with gold star indicator.
   - **Tabs**: Smooth **Sliding Pill** interaction using `framer-motion` layout animations. 
-  - **Flicker-Free Filters**: Optimized data fetching to prevent skeleton "flashes" when switching tabs or changing sort/search filters.
+  - **Flicker-Free Filters**: Optimized data fetching and state management (splitting `isLoading` from `isFetchingMore`) to prevent skeleton "flashes" when switching tabs or changing sort/search filters.
+  - **Client-Side Search Cache**: Implements an `allItems` cache (persisted in component state for the session) to allow instantaneous search and sorting without frequent Firebase re-reads. Syncs automatically on update/delete.
+  - **Tooltips & Accessibility**: Interactive buttons (like Sort) provide context-aware tooltips (e.g., "Oldest first" vs "Lowest level first") based on the active sort key.
   - **Level Indicators**: 
     - **Dashboard**: Circular `LevelProgressRing` with icons (Star, Zap, Activity, GraduationCap, Check). Fills 25% per level.
     - **Detail/Add**: Highly visual `LevelSlider` with progressive fill and color-shifting labels.
@@ -61,7 +63,10 @@
 - **Firestore**: Use generic client-side SDK.
   - **Collections**: `users/{uid}/terms` (or dynamic collection name via `LanguageContext`).
   - **Pagination**: Use `startAfter` cursor-based pagination. Buffer size = 20.
-  - **Search**: Client-side filtering of *all* downloaded docs (fallback for complex queries like "translation contains X").
+  - **Search & Caching**: 
+    - **Local Cache**: Uses a component-level `allItems` buffer and `lastCacheTime`.
+    - **Syncing**: CUD operations (Create, Update, Delete) must call `updateCache` helper to keep the local view consistent with Firestore.
+    - **Filtering**: Search queries filter against the local cache for immediate feedback; results are sorted client-side.
 
 ### 4. File Structure
 - `src/app`: Routes.
@@ -76,6 +81,7 @@
 - **TTS Loop/Slowness**: Resolved by implementing request ID tracking and in-memory caching. Single-word vs phrase prompts specifically tuned to prevent "INVALID_ARGUMENT" from Gemini TTS model.
 - **Terminal Cursor Alignment**: Custom terminal cursor in `/game` uses a hidden absolute input overlaid on a visual text container to ensure the blinker always hugs the text correctly.
 - **Strict Mode Side Effects**: Boot sequence in `/game` uses a `useRef` guard to prevent double-initialization in React Strict Mode dev environment.
+- **Search "Reload Effect" Glitch**: Fixed by implementing explicit `isLoading` state (separate from initial mounting) and keeping a client-side cache of terms to prevent the list from clearing and re-rendering when the query changes.
 
 ## Roadmap / Future Context
 - **Multi-language**: Foundation exists (`LanguageContext`), but verified fully only for switching collections.

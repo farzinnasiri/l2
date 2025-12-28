@@ -2,15 +2,17 @@
 
 import { useAuth } from "@/components/auth-context";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { TermList } from "@/components/term-list";
 import { AddTermModal } from "@/components/add-term-modal";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { Button } from "@/components/ui/button";
+import { Term } from "@/types";
 
 export default function Home() {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const [latestTerm, setLatestTerm] = useState<Term | null>(null);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -34,10 +36,10 @@ export default function Home() {
         </div>
       </header>
 
-      <TermList uid={user.uid} />
+      <TermList uid={user.uid} latestTerm={latestTerm} />
 
-      <div className="fixed bottom-6 right-6 flex flex-col gap-4">
-        <AddTermModal uid={user.uid} />
+      <div className="fixed bottom-6 right-6 flex flex-col gap-4 z-50">
+        <AddTermModal uid={user.uid} onTermAdded={setLatestTerm} />
       </div>
 
 

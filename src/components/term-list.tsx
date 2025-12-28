@@ -31,15 +31,35 @@ import { toast } from "sonner";
 import { useFilter } from "@/components/filter-context";
 import { motion } from "framer-motion";
 
-export function TermList({ uid }: { uid: string }) {
+export function TermList({ uid, latestTerm }: { uid: string, latestTerm?: Term | null }) {
     const [terms, setTerms] = useState<Term[]>([]);
     const [favorites, setFavorites] = useState<Term[]>([]);
-    const [loading, setLoading] = useState(true);
+
+    // Explicit loading state to fix "0 results = loading" glitch
+    const [initialLoadComplete, setInitialLoadComplete] = useState(false);
+
     const [loadingFavorites, setLoadingFavorites] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [termToDelete, setTermToDelete] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<"all" | "favorites">("all");
+
+    // Client-side Cache for Search Mode
+    const [allItems, setAllItems] = useState<Term[] | null>(null);
+
+    useEffect(() => {
+        if (latestTerm) {
+            setTerms(prev => {
+                if (prev.some(t => t.id === latestTerm.id)) return prev;
+                return [latestTerm, ...prev];
+            });
+            setAllItems(prev => {
+                if (!prev) return null;
+                if (prev.some(t => t.id === latestTerm.id)) return prev;
+                return [latestTerm, ...prev];
+            });
+        }
+    }, [latestTerm]);
 
     // Filter Context
     const {
@@ -62,71 +82,94 @@ export function TermList({ uid }: { uid: string }) {
     // Search Mode State
     const isSearchMode = search.length > 0;
 
+    // Derived loading state for backward compatibility/skeleton logic
+    const isLoading = !initialLoadComplete;
+
+    // Reset cache when collection changes
+    useEffect(() => {
+        setAllItems(null);
+        setTerms([]);
+        setInitialLoadComplete(false);
+    }, [getCollectionName]);
+
     // Main Data Fetch Effect - handles initial load, sort changes, and search
     useEffect(() => {
         async function fetchData() {
-            // Only show loading skeleton on initial load (no data yet)
-            const isInitialLoad = terms.length === 0;
-            if (isInitialLoad) {
-                setLoading(true);
-            }
-
             try {
                 const collectionRef = collection(db, "users", uid, getCollectionName());
 
+                // CASE 1: SEARCH MODE (Client-Side Cache)
+                if (isSearchMode) {
+                    let sourceData: Term[] = [];
+
+                    // If cache exists, use it. Else fetch ALL.
+                    if (allItems) {
+                        sourceData = allItems;
+                    } else {
+                        // First time searching? Fetch everything.
+                        // Ideally we show a spinner inside the list, not full skeleton if we can avoid it.
+                        // But if terms were empty, we might need to show something.
+                        if (terms.length === 0) setInitialLoadComplete(false);
+
+                        const q = query(collectionRef, orderBy("createdAt", "desc"));
+                        const snapshot = await getDocs(q);
+                        sourceData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Term));
+
+                        // Populate cache
+                        setAllItems(sourceData);
+                    }
+
+                    // Client-side filter & sort
+                    const filtered = sourceData.filter(t =>
+                        t.term.toLowerCase().includes(search.toLowerCase()) ||
+                        t.meanings?.some(m => m.translation.toLowerCase().includes(search.toLowerCase()))
+                    );
+
+                    setTerms(filtered);
+                    setTotalItems(filtered.length);
+                    setHasMore(false); // No lazy loading in search mode
+                    setInitialLoadComplete(true);
+                    return;
+                }
+
+                // CASE 2: BROWSE MODE (Buffered Lazy Loading)
+
                 // Get Total Count on initial load
-                if (isInitialLoad && !isSearchMode) {
+                if (!initialLoadComplete && terms.length === 0) {
                     const countSnap = await getCountFromServer(collectionRef);
                     setTotalItems(countSnap.data().count);
                 }
 
-                // Query Configuration
-                let q;
-
-                if (isSearchMode) {
-                    // SEARCH MODE: Fallback to downloading all for client-side functionality.
-                    q = query(collectionRef, orderBy("createdAt", "desc"));
-                } else {
-                    // BROWSE MODE: Buffered Lazy Loading
-                    q = query(
-                        collectionRef,
-                        orderBy(sortBy || "createdAt", sortDir),
-                        limit(BUFFER_SIZE)
-                    );
-                }
+                const q = query(
+                    collectionRef,
+                    orderBy(sortBy || "createdAt", sortDir),
+                    limit(BUFFER_SIZE)
+                );
 
                 const snapshot = await getDocs(q);
                 const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Term));
 
-                // Client-side filtering for Search Mode
-                if (isSearchMode) {
-                    const filtered = data.filter(t =>
-                        t.term.toLowerCase().includes(search.toLowerCase()) ||
-                        t.meanings?.some(m => m.translation.toLowerCase().includes(search.toLowerCase()))
-                    );
-                    setTerms(filtered);
-                    setTotalItems(filtered.length);
-                    setHasMore(false);
-                } else {
-                    setTerms(data);
-                    setLastDoc(snapshot.docs[snapshot.docs.length - 1] || null);
-                    setHasMore(snapshot.docs.length === BUFFER_SIZE);
-                }
+                setTerms(data);
+                setLastDoc(snapshot.docs[snapshot.docs.length - 1] || null);
+                setHasMore(snapshot.docs.length === BUFFER_SIZE);
 
                 // Reset pagination on filter change
                 setCurrentPage(1);
-                setLoading(false);
+                setInitialLoadComplete(true);
+
             } catch (e) {
                 console.error(e);
                 setError("Failed to load terms");
-                setLoading(false);
+                setInitialLoadComplete(true);
             }
         }
 
+        // Debounce search slightly to avoid churning if useEffect dependencies invoke rapidly
+        // But for local cache it's fast enough.
         fetchData();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [uid, getCollectionName, sortBy, sortDir, isSearchMode, search]);
-    // This effectively implements "Server Side Search" trigger (although we download all).
+    // removed allItems from dep array to avoid loops, explicit logic handles it
 
     // Fetch favorites when tab is active or when activeTab changes to favorites
     const fetchFavorites = useCallback(async (showLoading = true) => {
@@ -156,7 +199,8 @@ export function TermList({ uid }: { uid: string }) {
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeTab, fetchFavorites]);
-    // Lazy Loading Trigger
+
+    // Lazy Loading Trigger (Only for Browse Mode)
     const fetchNextBatch = useCallback(async () => {
         if (!hasMore || loadingMore || isSearchMode) return;
 
@@ -197,20 +241,23 @@ export function TermList({ uid }: { uid: string }) {
         }
     }, [currentPage, terms.length, hasMore, isSearchMode, fetchNextBatch]);
 
+    // Update helpers for Cache
+    const updateCache = (action: 'delete' | 'update' | 'create', payload: Term | string) => {
+        if (!allItems) return; // Process only if cache exists
+
+        if (action === 'delete') {
+            const id = payload as string;
+            setAllItems(prev => prev ? prev.filter(t => t.id !== id) : null);
+        } else if (action === 'update') {
+            const term = payload as Term;
+            setAllItems(prev => prev ? prev.map(t => t.id === term.id ? term : t) : null);
+        }
+    };
+
 
     // Derived UI State
-    // We already have 'terms' (buffered or filtered).
-    // Now we paginate the VIEW of these terms.
 
-    // IMPORTANT: Pagination logic depends on mode
-    // In Search Mode: Client side pagination of 'terms'.
-    // In Browse Mode: 'currenPage' slices 'terms'.
-
-    // Sort is handled by Firestore in Browse Mode.
-    // In Search Mode, we might need client-side sort if we downloaded unordered?
-    // We fetched with orderBy("createdAt", "desc") for search.
-    // If user wants to sort by "Level" in search, we need to client-side sort the 'terms' array.
-
+    // Sort handling for Search Mode (Client Side)
     let displayTerms = terms;
     if (isSearchMode) {
         displayTerms = [...terms].sort((a, b) => {
@@ -220,24 +267,13 @@ export function TermList({ uid }: { uid: string }) {
                 const dateB = b.createdAt ? new Date((b.createdAt as any).seconds * 1000).getTime() : 0;
                 diff = dateA - dateB;
             } else {
-                diff = (a[sortBy] || 0) - (b[sortBy] || 0);
+                diff = ((a as any)[sortBy] || 0) - ((b as any)[sortBy] || 0);
             }
             return sortDir === 'asc' ? diff : -diff;
         });
     }
 
     const totalPagesDisplay = Math.ceil(totalItems / ITEMS_PER_PAGE);
-    // Safety check for current page
-    // if currentPage > available pages in buffer, we wait for lazy load?
-    // The UI should prevent going to a page if it's not loaded yet?
-    // Actually, 'totalItems' might typically be larger than 'terms.length'.
-    // If user clicks Page 100, and we only have 20 items loaded... Problem.
-    // Solution: Limit "Next" button to what is reachable or loaded?
-    // Better: Infinite Scroll style "Load More" would be easier, but user wanted "Pages".
-    // Hybrid: We allow clicking "Next" if:
-    // 1. It's within the currently loaded buffer range
-    // 2. OR if we know there are more items (hasMore) and effectively "force" a load?
-    // Current logic pre-fetches, so the user *should* have the data by the time they click Next.
 
     const paginatedView = displayTerms.slice(
         (currentPage - 1) * ITEMS_PER_PAGE,
@@ -245,7 +281,7 @@ export function TermList({ uid }: { uid: string }) {
     );
 
 
-    if (loading) {
+    if (isLoading) {
         return (
             <div className="space-y-3">
                 <Skeleton className="h-10 w-full mb-4" />
@@ -285,14 +321,35 @@ export function TermList({ uid }: { uid: string }) {
     const handleFavorite = async (id: string, favorite: boolean) => {
         try {
             await updateDoc(doc(db, "users", uid, getCollectionName(), id), { favorite });
+
             // Update main terms state
             setTerms(prev => prev.map(t => t.id === id ? { ...t, favorite } : t));
+
             // Update favorites state
             if (favorite) {
                 const term = terms.find(t => t.id === id);
-                if (term) setFavorites(prev => [...prev, { ...term, favorite: true }]);
+                // If not found in current 'terms' (search filtered), we might need to find it in 'allItems' or just rely on what we have.
+                // It should be in terms if we just clicked it.
+                if (term) {
+                    setFavorites(prev => [...prev, { ...term, favorite: true }]);
+                    // Update Cache
+                    updateCache('update', { ...term, favorite: true });
+                } else if (allItems) {
+                    // Try to find in cache
+                    const cachedTerm = allItems.find(t => t.id === id);
+                    if (cachedTerm) {
+                        setFavorites(prev => [...prev, { ...cachedTerm, favorite: true }]);
+                        updateCache('update', { ...cachedTerm, favorite: true });
+                    }
+                }
             } else {
                 setFavorites(prev => prev.filter(t => t.id !== id));
+                // Update Cache
+                // We need to find the object to update it in cache
+                if (allItems) {
+                    const cachedTerm = allItems.find(t => t.id === id);
+                    if (cachedTerm) updateCache('update', { ...cachedTerm, favorite: false });
+                }
             }
             toast.success(favorite ? "Added to favorites" : "Removed from favorites");
         } catch (e) {
@@ -358,9 +415,18 @@ export function TermList({ uid }: { uid: string }) {
                             variant="outline"
                             size="icon"
                             onClick={() => setSortDir(prev => prev === 'asc' ? 'desc' : 'asc')}
-                            title={`Sort ${sortDir === 'asc' ? 'Ascending' : 'Descending'}`}
+                            title={
+                                sortBy === 'createdAt'
+                                    ? (sortDir === 'asc' ? 'Oldest first' : 'Newest first')
+                                    : sortBy === 'status'
+                                        ? (sortDir === 'asc' ? 'Lowest level first' : 'Highest level first')
+                                        : (sortDir === 'asc' ? 'Lowest first' : 'Highest first')
+                            }
                         >
-                            {sortDir === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
+                            {sortDir === 'asc'
+                                ? <ArrowUp className="h-4 w-4" />
+                                : <ArrowDown className="h-4 w-4" />
+                            }
                         </Button>
                     </div>
                 </div>
@@ -384,6 +450,7 @@ export function TermList({ uid }: { uid: string }) {
 
                                         setTerms(prev => prev.filter(t => t.id !== termToDelete));
                                         setTotalItems(prev => prev - 1);
+                                        updateCache('delete', termToDelete); // Update Cache
                                         toast.success("Term deleted");
                                     } catch (e) {
                                         console.error(e);
@@ -407,6 +474,7 @@ export function TermList({ uid }: { uid: string }) {
 
                                             setTerms(prev => prev.filter(t => t.id !== id));
                                             setTotalItems(prev => prev - 1);
+                                            updateCache('delete', id); // Update Cache
                                             toast.success("Term deleted");
                                         } catch (e) {
                                             console.error(e);
@@ -468,6 +536,7 @@ export function TermList({ uid }: { uid: string }) {
                                                 setTerms(prev => prev.filter(t => t.id !== id));
                                                 setFavorites(prev => prev.filter(t => t.id !== id));
                                                 setTotalItems(prev => prev - 1);
+                                                updateCache('delete', id); // Update cache
                                                 toast.success("Term deleted");
                                             } catch (e) {
                                                 console.error(e);

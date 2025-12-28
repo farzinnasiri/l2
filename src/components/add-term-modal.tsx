@@ -18,7 +18,13 @@ import { MeaningsEditor } from "@/components/meanings-editor";
 import { TermMeaning } from "@/types";
 import { MeaningSuggestion } from "@/lib/gemini";
 
-export function AddTermModal({ uid }: { uid: string }) {
+// Add props interface
+interface AddTermModalProps {
+    uid: string;
+    onTermAdded?: (term: any) => void; // Using any temporarily to avoid circular types if Term isn't exported, but should be Term
+}
+
+export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const [term, setTerm] = useState("");
@@ -83,12 +89,10 @@ export function AddTermModal({ uid }: { uid: string }) {
                 const translation = await translate(term);
                 finalMeanings = [{
                     translation: translation.termTranslation,
-                    contextPhrase: undefined,
-                    contextTranslation: undefined
                 }];
             }
 
-            await addDoc(collection(db, "users", uid, getCollectionName()), {
+            const docRef = await addDoc(collection(db, "users", uid, getCollectionName()), {
                 uid,
                 term,
                 meanings: finalMeanings,
@@ -99,6 +103,22 @@ export function AddTermModal({ uid }: { uid: string }) {
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
             });
+
+            if (onTermAdded) {
+                onTermAdded({
+                    id: docRef.id,
+                    uid,
+                    term,
+                    meanings: finalMeanings,
+                    notes,
+                    status: parseInt(status),
+                    reviewCount: 0,
+                    lastReviewedAt: null,
+                    createdAt: { seconds: Date.now() / 1000, nanoseconds: 0 }, // Fake timestamp for UI
+                    updatedAt: { seconds: Date.now() / 1000, nanoseconds: 0 },
+                    favorite: false // Default
+                });
+            }
 
             toast.success("Term added!");
             handleClose();
@@ -170,6 +190,7 @@ export function AddTermModal({ uid }: { uid: string }) {
                                 selected={selectedSuggestions}
                                 onSelectionChange={setSelectedSuggestions}
                                 loading={loadingSuggestions}
+                                onClose={() => setShowPicker(false)}
                             />
                             {selectedSuggestions.length > 0 && (
                                 <Button

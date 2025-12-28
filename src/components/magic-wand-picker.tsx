@@ -11,6 +11,7 @@ interface MagicWandPickerProps {
     suggestions: MeaningSuggestion[];
     selected: MeaningSuggestion[];
     onSelectionChange: (selected: MeaningSuggestion[]) => void;
+    onClose?: () => void;
     loading?: boolean;
 }
 
@@ -18,6 +19,7 @@ export function MagicWandPicker({
     suggestions,
     selected,
     onSelectionChange,
+    onClose,
     loading = false
 }: MagicWandPickerProps) {
     const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -74,7 +76,7 @@ export function MagicWandPicker({
                     <Sparkles className="h-4 w-4" />
                     <span>AI-Suggested Meanings & Contexts</span>
                 </div>
-                <div className="flex gap-1">
+                <div className="flex items-center gap-1">
                     <Button
                         variant="ghost"
                         size="icon"
@@ -91,6 +93,30 @@ export function MagicWandPicker({
                     >
                         <ChevronRight className="h-4 w-4" />
                     </Button>
+                    {onClose && (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 ml-1"
+                            onClick={onClose}
+                        >
+                            <span className="sr-only">Close</span>
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            >
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </Button>
+                    )}
                 </div>
             </div>
 

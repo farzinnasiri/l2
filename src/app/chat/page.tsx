@@ -1,30 +1,35 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Send, User, Bot } from "lucide-react";
+import { Send, Mic, Volume2, ArrowUp } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useLanguage, LANGUAGES } from "@/components/language-context";
 
 interface Message {
     id: string;
     role: "user" | "ai";
-    content: string;
+    content: React.ReactNode;
+    type?: "text" | "pronunciation";
 }
 
-const INITIAL_MESSAGE: Message = {
-    id: "1",
-    role: "ai",
-    content: "Hello! I'm your language learning assistant. How can I help you today?",
-};
-
 export default function ChatPage() {
-    const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
+    const { language } = useLanguage();
+    const langConfig = LANGUAGES[language];
+
+    // Initial mock state
+    const [messages, setMessages] = useState<Message[]>([
+        {
+            id: "1",
+            role: "ai",
+            content: "Buongiorno! Ready to continue our lesson? Today let's focus on greetings.",
+        }
+    ]);
     const [input, setInput] = useState("");
     const [isTyping, setIsTyping] = useState(false);
-    const scrollRef = useRef<HTMLDivElement>(null);
+    const bottomRef = useRef<HTMLDivElement>(null);
 
     const handleSend = () => {
         if (!input.trim()) return;
@@ -39,12 +44,35 @@ export default function ChatPage() {
         setInput("");
         setIsTyping(true);
 
-        // Simulate AI response
+        // Simulate AI response logic
         setTimeout(() => {
+            // Simple mock logic for demonstration
+            let responseContent: React.ReactNode = "This is a placeholder response.";
+
+            if (input.toLowerCase().includes("hello") || input.toLowerCase().includes("ciao")) {
+                responseContent = (
+                    <div className="flex flex-col gap-2">
+                        <p>To say "Hello" informally, you simply say:</p>
+                        <div className="flex items-center gap-3 mt-1">
+                            <button className="h-8 w-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                                <Volume2 className="h-4 w-4 text-slate-600 dark:text-slate-400" />
+                            </button>
+                            <div>
+                                <p className="text-xl font-serif">Ciao</p>
+                                <p className="text-[10px] tracking-widest uppercase text-muted-foreground font-medium">
+                                    {langConfig.label} • INFORMAL
+                                </p>
+                            </div>
+                        </div>
+                        <p className="text-sm italic text-muted-foreground mt-1">Try using it in a sentence!</p>
+                    </div>
+                );
+            }
+
             const aiMsg: Message = {
                 id: (Date.now() + 1).toString(),
                 role: "ai",
-                content: "This is a placeholder for the future AI chat integration. In the future, I will help you practice your target language!",
+                content: responseContent,
             };
             setMessages((prev) => [...prev, aiMsg]);
             setIsTyping(false);
@@ -57,112 +85,130 @@ export default function ChatPage() {
         }
     };
 
-    // Auto-scroll to bottom
-    useEffect(() => {
-        if (scrollRef.current) {
-            // The scroll area component creates a viewport div we might need to target, 
-            // or just scroll the referenced div if it wraps the content.
-            // For Shadcn ScrollArea, we usually want to scroll the viewport.
-            // However, strictly dealing with the ref to the end of list is easier.
-        }
-    }, [messages]);
-
-    // Actually simpler to just use a dummy div at the bottom
-    const bottomRef = useRef<HTMLDivElement>(null);
+    // Auto-scroll
     useEffect(() => {
         bottomRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages, isTyping]);
 
-
     return (
-        <div className="flex flex-col h-screen max-w-2xl mx-auto pb-24 pt-4 px-4 overflow-hidden">
-            <header className="mb-4 flex items-center gap-3">
-                <Avatar className="h-10 w-10 border border-primary/20">
-                    <AvatarImage src="/ai-avatar.png" />
-                    <AvatarFallback className="bg-primary/10 text-primary">
-                        <Bot className="h-6 w-6" />
-                    </AvatarFallback>
-                </Avatar>
-                <div>
-                    <h1 className="text-xl font-bold">AI Tutor</h1>
-                    <p className="text-xs text-muted-foreground">Always here to help</p>
+        <div className={`flex flex-col h-screen overflow-hidden bg-gradient-to-b ${langConfig.gradient}`}>
+            {/* Header - Fixed to top with high z-index and blur */}
+            <header className="fixed top-0 left-0 right-0 px-6 py-4 flex items-center gap-4 bg-white/60 dark:bg-black/60 backdrop-blur-xl border-b border-white/20 dark:border-white/5 z-[100] transition-all duration-300">
+                <div className="relative">
+                    <div className="h-10 w-10 rounded-full bg-white dark:bg-black shadow-sm flex items-center justify-center border border-black/5 dark:border-white/10">
+                        {/* Logo / Better Font */}
+                        <span className="font-serif font-black text-xl tracking-tighter text-foreground">L<span className="text-xs align-top">2</span></span>
+                    </div>
+                    <div className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-black bg-green-500"></div>
+                </div>
+                <div className="flex flex-col">
+                    <h1 className="text-base font-bold leading-none text-foreground">L2</h1>
+                    <span className={`text-[10px] font-bold tracking-widest uppercase mt-0.5 ${langConfig.voiceColor}`}>
+                        {langConfig.label}
+                    </span>
                 </div>
             </header>
 
-            <ScrollArea className="flex-1 rounded-2xl border bg-card/50 backdrop-blur-sm p-4 shadow-sm">
-                <div className="flex flex-col gap-4 min-h-0">
+            {/* Chat Area - Full height with padding for header and footer */}
+            <ScrollArea
+                className="flex-1 w-full h-full relative z-0"
+                style={{
+                    WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 120px, black calc(100% - 250px), transparent calc(100% - 140px))',
+                    maskImage: 'linear-gradient(to bottom, transparent, black 120px, black calc(100% - 250px), transparent calc(100% - 140px))'
+                }}
+            >
+                <div className="flex flex-col gap-6 px-4 sm:px-6 min-h-0 max-w-2xl mx-auto pt-28 pb-64"> {/* pt-28 (Header) pb-64 ensures last message clears the mask */}
                     <AnimatePresence initial={false}>
                         {messages.map((msg) => (
                             <motion.div
                                 key={msg.id}
                                 initial={{ opacity: 0, y: 10, scale: 0.95 }}
                                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                                exit={{ opacity: 0, scale: 0.9 }}
-                                transition={{ duration: 0.2 }}
-                                className={`flex gap-3 ${msg.role === "user" ? "flex-row-reverse" : "flex-row"
-                                    }`}
+                                transition={{ duration: 0.3, ease: "easeOut" }}
+                                className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                             >
-                                {msg.role === "ai" && (
-                                    <Avatar className="h-8 w-8 mt-1">
-                                        <AvatarFallback className="bg-primary/10 text-xs">
-                                            <Bot className="h-4 w-4" />
-                                        </AvatarFallback>
-                                    </Avatar>
-                                )}
-                                {msg.role === "user" && (
-                                    <Avatar className="h-8 w-8 mt-1">
-                                        <AvatarFallback className="bg-muted text-xs">
-                                            <User className="h-4 w-4" />
-                                        </AvatarFallback>
-                                    </Avatar>
-                                )}
+                                <div className={`flex gap-3 max-w-[85%] ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
 
-                                <div
-                                    className={`p-3 rounded-2xl text-sm max-w-[80%] leading-relaxed ${msg.role === "user"
-                                        ? "bg-primary text-primary-foreground rounded-tr-sm"
-                                        : "bg-muted/50 text-foreground border rounded-tl-sm backdrop-blur-md"
-                                        }`}
-                                >
-                                    {msg.content}
+                                    {/* Avatar (AI Only) */}
+                                    {msg.role === "ai" && (
+                                        <div className="shrink-0 mt-1">
+                                            <div className="h-8 w-8 rounded-full bg-white dark:bg-black shadow-sm border border-black/5 dark:border-white/10 flex items-center justify-center">
+                                                <span className="font-serif font-black text-base tracking-tighter text-foreground">L<span className="text-[8px] align-top">2</span></span>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Message Bubble */}
+                                    <div
+                                        className={`px-5 py-4 shadow-sm ${msg.role === "user"
+                                            ? "bg-white/90 dark:bg-card/90 backdrop-blur-md text-foreground rounded-[24px] rounded-br-[4px] border border-white/50 dark:border-white/10"
+                                            : "bg-white dark:bg-card text-foreground rounded-[24px] rounded-tl-[4px] border border-black/5 dark:border-white/10"
+                                            }`}
+                                    >
+                                        <div className="text-[15px] leading-relaxed">
+                                            {msg.content}
+                                        </div>
+                                    </div>
                                 </div>
                             </motion.div>
                         ))}
                     </AnimatePresence>
 
+                    {/* Typing Indicator */}
                     {isTyping && (
                         <motion.div
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className="flex gap-3"
+                            className="flex justify-start"
                         >
-                            <Avatar className="h-8 w-8 mt-1">
-                                <AvatarFallback className="bg-primary/10">
-                                    <Bot className="h-4 w-4" />
-                                </AvatarFallback>
-                            </Avatar>
-                            <div className="bg-muted/50 p-3 rounded-2xl rounded-tl-sm border flex items-center gap-1 h-10 w-16 justify-center">
-                                <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
-                                <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
-                                <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce"></span>
+                            <div className="flex gap-3">
+                                <div className="shrink-0 mt-1">
+                                    <div className="h-8 w-8 rounded-full bg-white/50 flex items-center justify-center">
+                                        <span className="font-serif font-black text-base tracking-tighter text-muted-foreground/50">L<span className="text-[8px] align-top">2</span></span>
+                                    </div>
+                                </div>
+                                <div className="bg-white/50 backdrop-blur-sm px-4 py-3 rounded-[20px] rounded-tl-[4px] flex items-center gap-1 h-12">
+                                    <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
+                                    <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
+                                    <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce"></span>
+                                </div>
                             </div>
                         </motion.div>
                     )}
-                    <div ref={bottomRef} className="h-1" />
+                    <div ref={bottomRef} className="h-4" />
                 </div>
             </ScrollArea>
 
-            <div className="mt-4 flex gap-2">
-                <Input
-                    placeholder="Type a message..."
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    className="flex-1 bg-card/50 backdrop-blur-sm border-white/10"
-                />
-                <Button onClick={handleSend} size="icon" className="shrink-0 rounded-full h-10 w-10">
-                    <Send className="h-4 w-4" />
-                    <span className="sr-only">Send</span>
-                </Button>
+            {/* Input Area - Fixed Position above bottom dock */}
+            <div className="fixed bottom-24 left-0 right-0 px-4 z-[60] pointer-events-none">
+                <div className="max-w-2xl mx-auto relative pointer-events-auto">
+                    <div className={`
+                        absolute -inset-[1.5px] rounded-full opacity-35 blur-[2px] pointer-events-none transition-all duration-500
+                        ${isTyping ? "opacity-5" : langConfig.primaryColor.split(" ")[0]}
+                    `}></div>
+
+                    <div className="relative flex items-center bg-white dark:bg-black/90 backdrop-blur-xl border border-black/10 dark:border-white/20 shadow-2xl rounded-full pr-1.5 pl-6 h-[64px] transition-all hover:shadow-xl focus-within:shadow-xl focus-within:ring-2 ring-black/[0.02] dark:ring-white/[0.02]">
+                        <Input
+                            placeholder={`Type in ${langConfig.label}...`}
+                            value={input}
+                            onChange={(e) => setInput(e.target.value)}
+                            onKeyDown={handleKeyDown}
+                            className="flex-1 bg-transparent border-0 shadow-none focus-visible:ring-0 h-full p-0 text-[16px] placeholder:text-muted-foreground/60"
+                        />
+                        <Button
+                            onClick={handleSend}
+                            size="icon"
+                            className={`shrink-0 rounded-full h-12 w-12 shadow-sm transition-all duration-300 hover:scale-105 ${langConfig.primaryColor}`}
+                        >
+                            {input.trim() ? (
+                                <ArrowUp className="h-6 w-6 stroke-[2.5px]" />
+                            ) : (
+                                <Mic className="h-6 w-6" />
+                            )}
+                            <span className="sr-only">Send</span>
+                        </Button>
+                    </div>
+                </div>
             </div>
         </div>
     );
