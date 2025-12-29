@@ -6,7 +6,12 @@
 - **Core Features**:
   - **Dashboard**: List of terms with levels.
   - **Add Term**: AI-powered auto-translation and context generation (Gemini). **Language Aware**: Automatically injects source language from context to ensure accurate suggestions (e.g., Italian vs English "locale").
-  - **Practice**: Review terms based on status.
+  - **Practice**: Scientific review flow based on Spaced Repetition (SRS).
+    - **Dual-Task Loop**: Every term is tested twice—first via **Context Inference** (infer meaning from a sentence) then **Sentence Scramble** (reconstruct the context).
+    - **Meaning Variety**: Intelligently selects different example sentences for the same term if available to prevent rote memorization and encourage contextual understanding. 
+    - **Redacted UX**: Hidden terms in inference tasks use a "black bar" redacted aesthetic with a shimmer effect rather than simple blurring for better clarity.
+    - **Feedback Interstitials**: Detailed review screen after every task showing the term, its translation, and the full context phrase before proceeding to the next challenge.
+    - **Stable Layouts**: Flexbox containers are locked to full-width to prevent UI "jitter" or shrinking when task content length varies.
   - **Lazy Loading**: Term list uses buffered pagination (20 items/batch).
   - **Swipe to Delete**: Interaction pattern for quick management.
   - **Favorites**: Swipe right to star terms. Favorites shown in dedicated tab with gold star indicator.

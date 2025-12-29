@@ -162,12 +162,13 @@ export default function ChatPage() {
                             className="flex justify-start"
                         >
                             <div className="flex gap-3">
+                                {/* Fixed AI Avatar in typing indicator */}
                                 <div className="shrink-0 mt-1">
-                                    <div className="h-8 w-8 rounded-full bg-white/50 flex items-center justify-center">
-                                        <span className="font-serif font-black text-base tracking-tighter text-muted-foreground/50">L<span className="text-[8px] align-top">2</span></span>
+                                    <div className="h-8 w-8 rounded-full bg-white dark:bg-black shadow-sm border border-black/5 dark:border-white/10 flex items-center justify-center">
+                                        <span className="font-serif font-black text-base tracking-tighter text-foreground">L<span className="text-[8px] align-top">2</span></span>
                                     </div>
                                 </div>
-                                <div className="bg-white/50 backdrop-blur-sm px-4 py-3 rounded-[20px] rounded-tl-[4px] flex items-center gap-1 h-12">
+                                <div className="bg-white/50 dark:bg-white/5 backdrop-blur-sm px-4 py-3 rounded-[20px] rounded-tl-[4px] flex items-center gap-1 h-12 border border-black/5 dark:border-white/5">
                                     <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
                                     <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
                                     <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce"></span>
@@ -180,25 +181,30 @@ export default function ChatPage() {
             </ScrollArea>
 
             {/* Input Area - Fixed Position above bottom dock */}
-            <div className="fixed bottom-24 left-0 right-0 px-4 z-[60] pointer-events-none">
+            <div className="fixed bottom-32 left-0 right-0 px-4 z-[60] pointer-events-none">
                 <div className="max-w-2xl mx-auto relative pointer-events-auto">
+                    {/* Improved Glow Effect - Purely external layering */}
                     <div className={`
-                        absolute -inset-[1.5px] rounded-full opacity-35 blur-[2px] pointer-events-none transition-all duration-500
-                        ${isTyping ? "opacity-5" : langConfig.primaryColor.split(" ")[0]}
+                        absolute inset-0 rounded-full opacity-20 blur-2xl pointer-events-none transition-all duration-500
+                        ${isTyping ? "opacity-0" : langConfig.primaryColor.split(" ")[0]}
+                    `}></div>
+                    <div className={`
+                        absolute -inset-[1.5px] rounded-full opacity-30 blur-[3px] pointer-events-none transition-all duration-500
+                        ${isTyping ? "opacity-0" : langConfig.primaryColor.split(" ")[0]}
                     `}></div>
 
-                    <div className="relative flex items-center bg-white dark:bg-black/90 backdrop-blur-xl border border-black/10 dark:border-white/20 shadow-2xl rounded-full pr-1.5 pl-6 h-[64px] transition-all hover:shadow-xl focus-within:shadow-xl focus-within:ring-2 ring-black/[0.02] dark:ring-white/[0.02]">
+                    <div className="relative flex items-center bg-white/90 dark:bg-black/90 backdrop-blur-2xl border border-black/10 dark:border-white/20 shadow-2xl rounded-full h-[66px] transition-all hover:shadow-xl focus-within:shadow-xl focus-within:ring-2 ring-black/[0.02] dark:ring-white/[0.02]">
                         <Input
                             placeholder={`Type in ${langConfig.label}...`}
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
                             onKeyDown={handleKeyDown}
-                            className="flex-1 bg-transparent border-0 shadow-none focus-visible:ring-0 h-full p-0 text-[16px] placeholder:text-muted-foreground/60"
+                            className="flex-1 bg-transparent dark:bg-transparent border-none shadow-none focus-visible:ring-0 h-full px-6 text-[16px] placeholder:text-muted-foreground/60"
                         />
                         <Button
                             onClick={handleSend}
                             size="icon"
-                            className={`shrink-0 rounded-full h-12 w-12 shadow-sm transition-all duration-300 hover:scale-105 ${langConfig.primaryColor}`}
+                            className={`shrink-0 rounded-full h-12 w-12 mr-1.5 shadow-sm transition-all duration-300 hover:scale-105 ${langConfig.primaryColor}`}
                         >
                             {input.trim() ? (
                                 <ArrowUp className="h-6 w-6 stroke-[2.5px]" />

@@ -1,0 +1,185 @@
+"use client";
+
+import { Term } from "@/types";
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Eye, HelpCircle } from "lucide-react";
+
+interface ContextInferenceTaskProps {
+    term: Term;
+    meaningIndex: number;
+    onComplete: (success: boolean, peeked: boolean) => void;
+}
+
+export function ContextInferenceTask({ term, meaningIndex, onComplete }: ContextInferenceTaskProps) {
+    const [revealed, setRevealed] = useState(false);
+    const [peeked, setPeeked] = useState(false);
+    const [feedback, setFeedback] = useState<{ success: boolean; peeked: boolean } | null>(null);
+    const meaning = term.meanings[meaningIndex];
+
+    const sentence = meaning.contextPhrase || `${term.term} translation is ${meaning.translation}`;
+
+    // Highlight the term in the sentence
+    const parts = sentence.split(new RegExp(`(\\b${term.term}\\b)`, 'gi'));
+
+    const handleGrade = (success: boolean) => {
+        setFeedback({ success, peeked });
+    };
+
+    const handleNext = () => {
+        if (feedback) onComplete(feedback.success, feedback.peeked);
+    };
+
+    if (feedback) {
+        return (
+            <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="flex flex-col h-full space-y-6 items-center justify-center p-6 text-center"
+            >
+                <div className="flex-1 flex flex-col items-center justify-center space-y-6 w-full">
+                    <div className={`text-xs font-bold uppercase tracking-[0.2em] px-3 py-1 rounded-full ${feedback.success ? 'bg-green-500/10 text-green-500' : 'bg-orange-500/10 text-orange-500'}`}>
+                        {feedback.success ? "Nicely done!" : "Reviewing soon"}
+                    </div>
+
+                    <div className="space-y-2">
+                        <div className="text-4xl font-bold mb-2">{term.term}</div>
+                        <div className="text-2xl text-muted-foreground">{meaning.translation}</div>
+                    </div>
+
+                    <Card className="p-6 bg-secondary/20 w-full max-w-md">
+                        <div className="text-xl italic text-muted-foreground/80 leading-relaxed">
+                            "{sentence}"
+                        </div>
+                        {meaning.contextTranslation && (
+                            <div className="text-sm text-muted-foreground mt-4 pt-4 border-t border-border/50">
+                                {meaning.contextTranslation}
+                            </div>
+                        )}
+                    </Card>
+                </div>
+
+                <Button
+                    size="lg"
+                    className="w-full max-w-xs h-14 text-lg rounded-2xl"
+                    onClick={handleNext}
+                >
+                    Next
+                </Button>
+            </motion.div>
+        );
+    }
+
+    return (
+        <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="flex flex-col h-full w-full space-y-6"
+        >
+            <div className="flex-1 flex flex-col justify-center">
+                <div className="text-center pb-4">
+                    <p className="text-xs font-bold text-muted-foreground/40 uppercase tracking-[0.2em]">Infer meaning from context</p>
+                </div>
+                <Card className="p-8 border-2 shadow-xl bg-card relative overflow-hidden">
+
+                    <div className="text-2xl leading-relaxed text-center font-medium">
+                        {parts.map((part, i) => (
+                            part.toLowerCase() === term.term.toLowerCase() ? (
+                                <span
+                                    key={i}
+                                    onClick={() => setRevealed(true)}
+                                    className={`
+                                        relative cursor-pointer px-4 py-1 rounded-lg transition-all duration-500 select-none inline-flex items-center justify-center
+                                        ${revealed
+                                            ? 'bg-primary/10 text-primary font-bold'
+                                            : 'bg-slate-800 dark:bg-slate-200 text-transparent shadow-inner overflow-hidden hover:scale-[1.02]'
+                                        }
+                                    `}
+                                >
+                                    {/* Shimmer effect for unrevealed state */}
+                                    {!revealed && (
+                                        <motion.div
+                                            className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent dark:via-black/5 w-full h-full"
+                                            animate={{
+                                                x: ['-100%', '100%'],
+                                            }}
+                                            transition={{
+                                                duration: 1.5,
+                                                repeat: Infinity,
+                                                ease: 'linear'
+                                            }}
+                                        />
+                                    )}
+                                    {part}
+                                </span>
+                            ) : (
+                                <span key={i}>{part}</span>
+                            )
+                        ))}
+                    </div>
+
+                    <AnimatePresence>
+                        {peeked && !revealed && (
+                            <motion.div
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                className="mt-8 p-4 bg-secondary/50 rounded-xl text-center border border-dashed"
+                            >
+                                <div className="text-lg font-semibold">{meaning.translation}</div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+                </Card>
+            </div>
+
+            <div className="space-y-4">
+                {!revealed ? (
+                    <div className="flex flex-col gap-3">
+                        <Button
+                            variant="outline"
+                            size="lg"
+                            className="h-16 rounded-2xl border-2 text-lg font-semibold"
+                            onClick={() => setPeeked(true)}
+                            disabled={peeked}
+                        >
+                            <HelpCircle className="mr-2 h-5 w-5" />
+                            Peek Meaning
+                        </Button>
+                        <Button
+                            variant="default"
+                            size="lg"
+                            className="h-16 rounded-2xl text-lg font-bold shadow-lg"
+                            onClick={() => setRevealed(true)}
+                        >
+                            <Eye className="mr-2 h-5 w-5" />
+                            Reveal Term
+                        </Button>
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-2 gap-4">
+                        <Button
+                            variant="destructive"
+                            size="lg"
+                            className="h-20 rounded-2xl text-lg font-bold"
+                            onClick={() => handleGrade(false)}
+                        >
+                            Didn't Know
+                        </Button>
+                        <Button
+                            variant="default"
+                            size="lg"
+                            className="h-20 rounded-2xl text-lg font-bold bg-emerald-600 hover:bg-emerald-700"
+                            onClick={() => handleGrade(true)}
+                        >
+                            Knew It
+                        </Button>
+                    </div>
+                )}
+            </div>
+
+        </motion.div>
+    );
+}
