@@ -28,3 +28,5 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_L2_LANGUAGE }}
           channelId: live
           projectId: l2-language
+        env:
+          FIREBASE_CLI_EXPERIMENTS: webframeworks
