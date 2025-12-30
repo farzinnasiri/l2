@@ -17,6 +17,8 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
 };
 
+import { OnboardingProvider } from "@/components/onboarding-provider";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -32,17 +34,19 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <AuthProvider>
-            <FilterProvider>
-              <LanguageProvider>
-                <TTSProvider>
-                  <main className="min-h-screen relative">
-                    {children}
-                  </main>
-                  <FloatingDock />
-                  <Toaster />
-                </TTSProvider>
-              </LanguageProvider>
-            </FilterProvider>
+            <OnboardingProvider>
+              <FilterProvider>
+                <LanguageProvider>
+                  <TTSProvider>
+                    <main className="min-h-screen relative">
+                      {children}
+                    </main>
+                    <FloatingDock />
+                    <Toaster />
+                  </TTSProvider>
+                </LanguageProvider>
+              </FilterProvider>
+            </OnboardingProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

@@ -7,7 +7,7 @@ import { Term } from "@/types";
 import { TermCard } from "./term-card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { ArrowUp, ArrowDown, Loader2, List, Star } from "lucide-react";
+import { ArrowUp, ArrowDown, Loader2, List, Star, X } from "lucide-react";
 import {
     Select,
     SelectContent,
@@ -393,12 +393,23 @@ export function TermList({ uid, latestTerm }: { uid: string, latestTerm?: Term |
 
                 {/* Search and Sort Controls */}
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center justify-between bg-card/50 p-2 rounded-lg border mt-4">
-                    <Input
-                        placeholder="Search terms..."
-                        value={search}
-                        onChange={e => setSearch(e.target.value)}
-                        className="sm:w-[200px] bg-background"
-                    />
+                    <div className="relative sm:w-[200px] w-full">
+                        <Input
+                            placeholder="Search terms..."
+                            value={search}
+                            onChange={e => setSearch(e.target.value)}
+                            className="pr-9 bg-background w-full"
+                        />
+                        {search && (
+                            <button
+                                onClick={() => setSearch("")}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors p-1"
+                                aria-label="Clear search"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        )}
+                    </div>
                     <div className="flex items-center gap-2">
                         <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
                             <SelectTrigger className="w-[140px]">

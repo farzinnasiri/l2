@@ -28,6 +28,10 @@ export function FloatingDock() {
     const pathname = usePathname();
     const router = useRouter();
 
+    if (pathname.startsWith("/onboarding") || pathname.startsWith("/login")) {
+        return null;
+    }
+
     return (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
             <motion.div

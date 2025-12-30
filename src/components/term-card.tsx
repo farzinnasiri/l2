@@ -155,27 +155,27 @@ export function TermCard({ term, onDelete, onFavorite }: TermCardProps) {
                         }
                     }}
                 >
-                    <CardContent className="p-4 flex justify-between items-center">
-                        <div className="flex items-center gap-3">
-                            <TTSPlayButton text={term.term} />
-                            <div>
-                                <h3 className="font-medium text-lg flex items-center gap-1.5">
+                    <CardContent className="p-4 flex justify-between items-center gap-4">
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                            <TTSPlayButton text={term.term} className="shrink-0" />
+                            <div className="min-w-0">
+                                <h3 className="font-medium text-lg flex items-center gap-1.5 break-words">
                                     {term.favorite && (
-                                        <Star className="h-3.5 w-3.5 text-[#eab308] fill-current" />
+                                        <Star className="h-3.5 w-3.5 text-[#eab308] fill-current shrink-0" />
                                     )}
                                     {term.term}
                                 </h3>
-                                <p className="text-muted-foreground">
+                                <p className="text-muted-foreground break-words">
                                     {term.meanings?.[0]?.translation || "No translation"}
                                     {term.meanings && term.meanings.length > 1 && (
-                                        <span className="ml-1.5 text-xs text-primary">
+                                        <span className="ml-1.5 text-xs text-primary whitespace-nowrap">
                                             +{term.meanings.length - 1} more
                                         </span>
                                     )}
                                 </p>
                             </div>
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 shrink-0">
                             <div className="flex flex-col items-end leading-tight">
                                 <span
                                     className="text-xs font-semibold"

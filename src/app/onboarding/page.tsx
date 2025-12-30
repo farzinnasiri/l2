@@ -1,0 +1,182 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useAuth } from "@/components/auth-context";
+import { useRouter } from "next/navigation";
+import { useOnboarding } from "@/components/onboarding-provider";
+import { doc, setDoc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { UserProfile } from "@/types/user";
+import { Button } from "@/components/ui/button";
+import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { cn } from "@/lib/utils";
+
+// Sub-components will be imported here
+import { NameStep } from "@/components/onboarding/name-step";
+import { AgeStep } from "@/components/onboarding/age-step";
+import { LanguageStep } from "@/components/onboarding/language-step";
+import { GapStep } from "@/components/onboarding/gap-step";
+import { ProficiencyStep } from "@/components/onboarding/proficiency-step";
+import { InterestStep } from "@/components/onboarding/interest-step";
+import { PersonaStep } from "@/components/onboarding/persona-step";
+import { MissionStep } from "@/components/onboarding/mission-step";
+import { SummaryStep } from "@/components/onboarding/summary-step";
+
+const TOTAL_STEPS = 9; // 0 to 8 (including Gap page)
+
+export default function OnboardingPage() {
+    const { user } = useAuth();
+    const { profile } = useOnboarding();
+    const router = useRouter();
+    const [step, setStep] = useState(0);
+    const [formData, setFormData] = useState<Partial<UserProfile>>({
+        displayName: "",
+        birthYear: 2000,
+        targetLanguage: "",
+        proficiency: 0,
+        interests: [],
+        persona: 0,
+        missions: [],
+    });
+
+    // Pre-fill if profile exists
+    const hasPreFilled = useRef(false);
+    useEffect(() => {
+        if (profile && !hasPreFilled.current) {
+            setFormData({
+                displayName: profile.displayName || "",
+                birthYear: profile.birthYear || 2000,
+                targetLanguage: profile.targetLanguage || "",
+                proficiency: profile.proficiency || 0,
+                interests: profile.interests || [],
+                persona: profile.persona || 0,
+                missions: profile.missions || [],
+            });
+            hasPreFilled.current = true;
+        }
+    }, [profile]);
+
+    const nextStep = () => setStep((s) => Math.min(s + 1, TOTAL_STEPS - 1));
+    const prevStep = () => setStep((s) => Math.max(s - 1, 0));
+
+    const updateData = (data: Partial<UserProfile>) => {
+        setFormData((prev) => ({ ...prev, ...data }));
+    };
+
+    const handleComplete = async () => {
+        if (!user) return;
+
+        const finalData = {
+            ...formData,
+            onboardingStatus: "completed" as const,
+            updatedAt: serverTimestamp(),
+            ...(profile ? {} : { createdAt: serverTimestamp() }),
+        };
+
+        try {
+            await setDoc(doc(db, "users", user.uid), finalData, { merge: true });
+            router.push("/");
+        } catch (error) {
+            console.error("Error saving profile:", error);
+        }
+    };
+
+    const currentProgress = ((step + 1) / TOTAL_STEPS) * 100;
+
+    return (
+        <div className="flex flex-col w-full pb-32">
+            {/* Progress Bar */}
+            <div className="fixed top-0 left-0 w-full p-4 z-50 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
+                <Progress value={currentProgress} className="h-1 bg-muted shrink-0" />
+            </div>
+
+            <div className="flex flex-col py-12">
+                <AnimatePresence mode="wait">
+                    <motion.div
+                        key={step}
+                        initial={{ x: 20, opacity: 0 }}
+                        animate={{ x: 0, opacity: 1 }}
+                        exit={{ x: -20, opacity: 0 }}
+                        transition={{ duration: 0.3 }}
+                        className="w-full"
+                    >
+                        {step === 0 && <NameStep value={formData.displayName || ""} onChange={(v: string) => updateData({ displayName: v })} onNext={nextStep} />}
+                        {step === 1 && <AgeStep name={formData.displayName || ""} value={formData.birthYear || 2000} onChange={(v: number) => updateData({ birthYear: v })} onNext={nextStep} />}
+                        {step === 2 && <LanguageStep value={formData.targetLanguage || ""} onChange={(v: string) => updateData({ targetLanguage: v })} />}
+                        {step === 3 && <GapStep name={formData.displayName || ""} onNext={nextStep} />}
+                        {step === 4 && <ProficiencyStep name={formData.displayName || ""} language={formData.targetLanguage || ""} value={formData.proficiency || 0} onChange={(v: number) => updateData({ proficiency: v })} onNext={nextStep} />}
+                        {step === 5 && <InterestStep name={formData.displayName || ""} value={formData.interests || []} onChange={(v: string[]) => updateData({ interests: v })} onNext={nextStep} />}
+                        {step === 6 && <PersonaStep name={formData.displayName || ""} value={formData.persona || 0} onChange={(v: number) => updateData({ persona: v })} onNext={nextStep} />}
+                        {step === 7 && <MissionStep name={formData.displayName || ""} value={formData.missions || []} onChange={(v: number[]) => updateData({ missions: v })} onNext={nextStep} />}
+                        {step === 8 && <SummaryStep data={formData} onBack={prevStep} onComplete={handleComplete} />}
+                    </motion.div>
+                </AnimatePresence>
+            </div>
+
+            {/* Mobile/Desktop Navigation Bar */}
+            <div className="fixed bottom-0 left-0 w-full p-6 sm:p-8 z-[100] flex justify-between items-end pointer-events-none">
+                {/* Back Button */}
+                <div className="pointer-events-auto">
+                    {step > 0 && step < TOTAL_STEPS - 1 && (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={prevStep}
+                            className="rounded-full w-14 h-14 border border-border bg-background/80 backdrop-blur-xl shadow-lg hover:scale-110 active:scale-95 transition-all text-muted-foreground hover:text-primary"
+                        >
+                            <ChevronLeft className="w-6 h-6" />
+                        </Button>
+                    )}
+                </div>
+
+                {/* Continue/Next Button */}
+                <div className="pointer-events-auto">
+                    <AnimatePresence>
+                        {(step !== 3 && step !== 8) && (
+                            <motion.div
+                                initial={{ scale: 0.8, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                exit={{ scale: 0.8, opacity: 0 }}
+                                key={`continue-${step}`}
+                            >
+                                <Button
+                                    onClick={nextStep}
+                                    disabled={
+                                        (step === 0 && !formData.displayName) ||
+                                        (step === 1 && !formData.birthYear) ||
+                                        (step === 2 && !formData.targetLanguage) ||
+                                        (step === 4 && !formData.proficiency) ||
+                                        (step === 5 && (formData.interests?.length || 0) < 3) ||
+                                        (step === 6 && !formData.persona) ||
+                                        (step === 7 && (formData.missions?.length || 0) < 1)
+                                    }
+                                    size="lg"
+                                    className={cn(
+                                        "rounded-full h-14 px-8 text-lg font-bold shadow-xl transition-all duration-300",
+                                        (
+                                            (step === 0 && formData.displayName) ||
+                                            (step === 1 && formData.birthYear) ||
+                                            (step === 2 && formData.targetLanguage) ||
+                                            (step === 3) || // Gap step always ready
+                                            (step === 4 && formData.proficiency) ||
+                                            (step === 5 && (formData.interests?.length || 0) >= 3) ||
+                                            (step === 6 && formData.persona) ||
+                                            (step === 7 && (formData.missions?.length || 0) >= 1)
+                                        )
+                                            ? "bg-primary text-primary-foreground shadow-primary/30 hover:scale-105 active:scale-95 opacity-100"
+                                            : "bg-muted text-muted-foreground opacity-50 grayscale hover:scale-100 cursor-not-allowed"
+                                    )}
+                                >
+                                    {step === 3 ? "Let's Go" : "Continue"}
+                                    <ArrowRight className="ml-2 w-5 h-5" />
+                                </Button>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+                </div>
+            </div>
+        </div>
+    );
+}

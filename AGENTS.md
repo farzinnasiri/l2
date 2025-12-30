@@ -30,6 +30,12 @@
   - **Floating Dock Navigation**: Persistent, glassmorphic bottom navigation using `framer-motion`. Transitions smoothly between Library, Chat, and Game modes.
   - **AI Chat**: Dedicated chat interface (`/chat`) built with Shadcn UI components. Foundation for future full AI integration.
   - **Terminal Game**: Retro terminal-style text adventure (`/game`) with system boot sequence and command-line interactions. Designed for practice in the target language.
+  - **Onboarding & Personalization**: Multi-step flow to capture identity and learning goals.
+    - **Metadata**: Stored in `users/{uid}`. Includes `birthYear`, `proficiency` (1-6), `interests`, `persona` (1-5), and `missions` (1-2 selection).
+    - **AI Persona**: Users select a "voice" (e.g., The Insider, The Journalist) that dictates the tone and complexity of AI-generated content.
+    - **Mission Focus**: Dictates the learning track (Social Ninja, Professional, etc.) for content prioritization.
+    - **Settings Integration**: Profile summary is viewable via the "Profile" tab in Settings, with deep-linking back to onboarding for edits.
+    - **Adaptive UI**: Settings tabs use a responsive hiding strategy (labels hidden on mobile) to maintain layout integrity.
 
 ## Tech Stack
 - **Framework**: Next.js 16 (App Router)
@@ -72,6 +78,7 @@
     - **Local Cache**: Uses a component-level `allItems` buffer and `lastCacheTime`.
     - **Syncing**: CUD operations (Create, Update, Delete) must call `updateCache` helper to keep the local view consistent with Firestore.
     - **Filtering**: Search queries filter against the local cache for immediate feedback; results are sorted client-side.
+- **User Profile Updates**: Use `setDoc(..., { merge: true })` when updating profiles to preserve manual meta-fields like `createdAt`.
 
 ### 4. File Structure
 - `src/app`: Routes.
