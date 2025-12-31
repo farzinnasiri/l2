@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
 
 interface ProficiencyStepProps {
     name: string;
@@ -12,23 +13,15 @@ interface ProficiencyStepProps {
     onNext: () => void;
 }
 
-const PROFICIENCY_LEVELS = [
-    { id: 1, title: "Total Stranger", desc: "I don't recognize a single word.", icon: "😶" },
-    { id: 2, title: "The Tourist", desc: "I know 'Hello' and maybe 'Coffee'.", icon: "☕" },
-    { id: 3, title: "The Eavesdropper", desc: "I understand the gist but can't speak.", icon: "👂" },
-    { id: 4, title: "The Basic Speaker", desc: "I can survive daily life with simple sentences.", icon: "🗣️" },
-    { id: 5, title: "The Intermediate", desc: "I can discuss my opinions, though I struggle with nuance.", icon: "💡" },
-    { id: 6, title: "The Almost-Native", desc: "I'm refining my flow and professional vocabulary.", icon: "💎" },
-];
 
 export function ProficiencyStep({ name, language, value, onChange, onNext }: ProficiencyStepProps) {
     return (
         <div className="flex flex-col items-center gap-8 w-full max-w-lg mx-auto px-4">
             <div className="text-center space-y-2">
                 <h2 className="text-3xl font-bold">
-                    How much {language} do you already know?
+                    What’s your current level, {name}?
                 </h2>
-                <p className="text-muted-foreground">(be honest)</p>
+                <p className="text-muted-foreground">There’s no wrong answer.</p>
             </div>
 
             <div className="flex flex-col gap-3 w-full">

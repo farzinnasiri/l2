@@ -28,61 +28,14 @@ import { toast } from "sonner";
 import { useTTS } from "@/components/tts-context";
 import { VOICES, DEFAULT_VOICE } from "@/lib/tts-config";
 import { Speed } from "@/types";
+import { PROFICIENCY_LEVELS, PERSONAS, MISSIONS, INTEREST_LABELS } from "@/constants/onboarding";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/auth-context";
 import { doc, setDoc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
 
-const INTEREST_LABELS: Record<string, { label: string; icon: string }> = {
-    ai_coding: { label: "AI & Coding", icon: "🤖" },
-    motorsports: { label: "Motorsports & Racing", icon: "🏎️" },
-    cyberpunk: { label: "Cyberpunk", icon: "🌆" },
-    space: { label: "Space Exploration", icon: "🚀" },
-    gadgets: { label: "Future Tech", icon: "📱" },
-    street_food: { label: "Street Food", icon: "🍜" },
-    coffee: { label: "Coffee Culture", icon: "☕" },
-    minimalism: { label: "Minimalism", icon: "🌿" },
-    digital_nomad: { label: "Digital Nomad", icon: "💻" },
-    fitness: { label: "Active Life", icon: "🏃" },
-    travel: { label: "World Travel", icon: "✈️" },
-    anime: { label: "Anime", icon: "⛩️" },
-    indie_music: { label: "Indie Music", icon: "🎸" },
-    modern_art: { label: "Modern Art", icon: "🎨" },
-    true_crime: { label: "True Crime", icon: "🔍" },
-    cinema: { label: "Film & Cinema", icon: "🎬" },
-    photography: { label: "Photography", icon: "📸" },
-    stoicism: { label: "Stoicism", icon: "🏛️" },
-    psychology: { label: "Psychology", icon: "🧠" },
-    biohacking: { label: "Biohacking", icon: "🧪" },
-    entrepreneurship: { label: "Entrepreneurship", icon: "📈" },
-    history: { label: "Ancient History", icon: "🏺" },
-};
 
-const PROFICIENCY_LEVELS = [
-    { id: 1, title: "Total Stranger", desc: "I don't recognize a single word.", icon: "😶" },
-    { id: 2, title: "The Tourist", desc: "I know 'Hello' and maybe 'Coffee'.", icon: "☕" },
-    { id: 3, title: "The Eavesdropper", desc: "I understand the gist but can't speak.", icon: "👂" },
-    { id: 4, title: "The Basic Speaker", desc: "I can survive daily life with simple sentences.", icon: "🗣️" },
-    { id: 5, title: "The Intermediate", desc: "I can discuss my opinions, though I struggle with nuance.", icon: "💡" },
-    { id: 6, title: "The Almost-Native", desc: "I'm refining my flow and professional vocabulary.", icon: "💎" },
-];
-
-const PERSONAS = [
-    { id: 1, title: "The Insider", icon: "🤜🤛" },
-    { id: 2, title: "The Journalist", icon: "📰" },
-    { id: 3, title: "The Thinker", icon: "🧘" },
-    { id: 4, title: "The Catalyst", icon: "⚡" },
-    { id: 5, title: "The Tourguide", icon: "📍" },
-];
-
-const MISSIONS = [
-    { id: 1, title: "Social Ninja", icon: "📱" },
-    { id: 2, title: "The Professional", icon: "💼" },
-    { id: 3, title: "The Explorer", icon: "🗺️" },
-    { id: 4, title: "The Intellectual", icon: "📚" },
-    { id: 5, title: "The Resident", icon: "🏠" },
-];
 
 export function SettingsDialog() {
     const { theme, setTheme } = useTheme();

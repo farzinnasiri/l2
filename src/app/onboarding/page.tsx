@@ -104,7 +104,7 @@ export default function OnboardingPage() {
                     >
                         {step === 0 && <NameStep value={formData.displayName || ""} onChange={(v: string) => updateData({ displayName: v })} onNext={nextStep} />}
                         {step === 1 && <AgeStep name={formData.displayName || ""} value={formData.birthYear || 2000} onChange={(v: number) => updateData({ birthYear: v })} onNext={nextStep} />}
-                        {step === 2 && <LanguageStep value={formData.targetLanguage || ""} onChange={(v: string) => updateData({ targetLanguage: v })} />}
+                        {step === 2 && <LanguageStep name={formData.displayName || ""} value={formData.targetLanguage || ""} onChange={(v: string) => updateData({ targetLanguage: v })} />}
                         {step === 3 && <GapStep name={formData.displayName || ""} onNext={nextStep} />}
                         {step === 4 && <ProficiencyStep name={formData.displayName || ""} language={formData.targetLanguage || ""} value={formData.proficiency || 0} onChange={(v: number) => updateData({ proficiency: v })} onNext={nextStep} />}
                         {step === 5 && <InterestStep name={formData.displayName || ""} value={formData.interests || []} onChange={(v: string[]) => updateData({ interests: v })} onNext={nextStep} />}
@@ -139,7 +139,7 @@ export default function OnboardingPage() {
                                 initial={{ scale: 0.8, opacity: 0 }}
                                 animate={{ scale: 1, opacity: 1 }}
                                 exit={{ scale: 0.8, opacity: 0 }}
-                                key={`continue-${step}`}
+                                key="continue-btn"
                             >
                                 <Button
                                     onClick={nextStep}
@@ -169,7 +169,7 @@ export default function OnboardingPage() {
                                             : "bg-muted text-muted-foreground opacity-50 grayscale hover:scale-100 cursor-not-allowed"
                                     )}
                                 >
-                                    {step === 3 ? "Let's Go" : "Continue"}
+                                    Continue
                                     <ArrowRight className="ml-2 w-5 h-5" />
                                 </Button>
                             </motion.div>

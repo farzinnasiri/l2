@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { INTEREST_GROUPS } from "@/constants/onboarding";
 
 interface InterestStepProps {
     name: string;
@@ -12,50 +13,6 @@ interface InterestStepProps {
     onNext: () => void;
 }
 
-const INTEREST_GROUPS = [
-    {
-        name: "Technology & Future",
-        items: [
-            { id: "ai_coding", label: "AI & Coding", icon: "🤖" },
-            { id: "motorsports", label: "Motorsports & Racing", icon: "🏎️" },
-            { id: "cyberpunk", label: "Cyberpunk", icon: "🌆" },
-            { id: "space", label: "Space Exploration", icon: "🚀" },
-            { id: "gadgets", label: "Future Tech", icon: "📱" },
-        ],
-    },
-    {
-        name: "Lifestyle & Food",
-        items: [
-            { id: "street_food", label: "Street Food", icon: "🍜" },
-            { id: "coffee", label: "Coffee Culture", icon: "☕" },
-            { id: "minimalism", label: "Minimalism", icon: "🌿" },
-            { id: "digital_nomad", label: "Digital Nomad", icon: "💻" },
-            { id: "fitness", label: "Active Life", icon: "🏃" },
-            { id: "travel", label: "World Travel", icon: "✈️" },
-        ],
-    },
-    {
-        name: "Arts & Media",
-        items: [
-            { id: "anime", label: "Anime", icon: "⛩️" },
-            { id: "indie_music", label: "Indie Music", icon: "🎸" },
-            { id: "modern_art", label: "Modern Art", icon: "🎨" },
-            { id: "true_crime", label: "True Crime", icon: "🔍" },
-            { id: "cinema", label: "Film & Cinema", icon: "🎬" },
-            { id: "photography", label: "Photography", icon: "📸" },
-        ],
-    },
-    {
-        name: "Philosophy & Growth",
-        items: [
-            { id: "stoicism", label: "Stoicism", icon: "🏛️" },
-            { id: "psychology", label: "Psychology", icon: "🧠" },
-            { id: "biohacking", label: "Biohacking", icon: "🧪" },
-            { id: "entrepreneurship", label: "Entrepreneurship", icon: "📈" },
-            { id: "history", label: "Ancient History", icon: "🏺" },
-        ],
-    },
-];
 
 export function InterestStep({ name, value, onChange, onNext }: InterestStepProps) {
     const toggleInterest = (id: string) => {

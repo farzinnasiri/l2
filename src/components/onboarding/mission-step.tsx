@@ -1,8 +1,8 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { MISSIONS } from "@/constants/onboarding";
 
 interface MissionStepProps {
     name: string;
@@ -11,13 +11,6 @@ interface MissionStepProps {
     onNext: () => void;
 }
 
-const MISSIONS = [
-    { id: 1, title: "Social Ninja", desc: "I want to understand memes, tweets, and comments.", icon: "📱" },
-    { id: 2, title: "The Professional", desc: "I need to handle meetings and technical articles.", icon: "💼" },
-    { id: 3, title: "The Explorer", desc: "I want to navigate a city and talk to locals.", icon: "🗺️" },
-    { id: 4, title: "The Intellectual", desc: "I want to read philosophy and complex news.", icon: "📚" },
-    { id: 5, title: "The Resident", desc: "I’m moving there soon; I need to survive and thrive.", icon: "🏠" },
-];
 
 export function MissionStep({ name, value, onChange, onNext }: MissionStepProps) {
     const toggleMission = (id: number) => {
@@ -46,39 +39,44 @@ export function MissionStep({ name, value, onChange, onNext }: MissionStepProps)
                             whileHover={{ x: 10 }}
                             whileTap={{ scale: 0.98 }}
                             onClick={() => toggleMission(mission.id)}
-                            className={cn(
-                                "flex items-center gap-6 p-6 rounded-3xl border-2 text-left transition-all duration-300",
-                                isSelected
-                                    ? "border-primary bg-primary/5 shadow-lg shadow-primary/10"
-                                    : "border-muted bg-card hover:border-primary/50"
-                            )}
+                            className="relative w-full rounded-3xl text-left transition-colors duration-300 group bg-card border-2 border-muted"
                         >
-                            <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center text-3xl shrink-0 group-hover:bg-primary/10 transition-colors">
-                                {mission.icon}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <h4 className="font-bold text-xl">{mission.title}</h4>
-                                <p className="text-muted-foreground leading-snug">{mission.desc}</p>
-                            </div>
-                            {isSelected && (
-                                <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center">
-                                    <motion.div
-                                        initial={{ scale: 0 }}
-                                        animate={{ scale: 1 }}
-                                        className="w-2 h-2 rounded-full bg-background"
-                                    />
-                                </div>
-                            )}
+                            {/* Clipping Container for Background */}
+                            <div className={cn(
+                                "absolute inset-0 overflow-hidden rounded-3xl z-0 transition-opacity duration-300 bg-primary/5",
+                                isSelected ? "opacity-100" : "opacity-0"
+                            )} />
 
-                            {isSelected && (
-                                <motion.div
-                                    layoutId="mission-glow"
-                                    className="absolute -inset-0.5 border border-primary/40 rounded-[1.8rem] pointer-events-none blur-[1px]"
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: 1 }}
-                                />
-                            )}
+
+                            {/* Content Layer */}
+                            <div className="relative z-10 flex items-center gap-6 p-6 w-full">
+                                <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center text-3xl shrink-0 group-hover:bg-primary/10 transition-colors">
+                                    {mission.icon}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <h4 className="font-bold text-xl">{mission.title}</h4>
+                                    <p className="text-muted-foreground leading-snug">{mission.desc}</p>
+                                </div>
+
+                                {/* Stable Selection Indicator Container */}
+                                <div className="w-6 h-6 flex items-center justify-center shrink-0">
+                                    <AnimatePresence>
+                                        {isSelected && (
+                                            <motion.div
+                                                initial={{ scale: 0, opacity: 0 }}
+                                                animate={{ scale: 1, opacity: 1 }}
+                                                exit={{ scale: 0, opacity: 0 }}
+                                                className="w-6 h-6 rounded-full bg-primary flex items-center justify-center"
+                                            >
+                                                <div className="w-2 h-2 rounded-full bg-background" />
+                                            </motion.div>
+                                        )}
+                                    </AnimatePresence>
+                                </div>
+                            </div>
                         </motion.button>
+
+
                     );
                 })}
             </div>

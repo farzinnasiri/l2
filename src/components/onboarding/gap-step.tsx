@@ -24,7 +24,7 @@ export function GapStep({ name, onNext }: GapStepProps) {
             <div className="space-y-4">
                 <h2 className="text-3xl font-bold">Great to have you here, {name}.</h2>
                 <p className="text-lg text-muted-foreground leading-relaxed">
-                    To make your learning journey truly personal, we need a few more details about your goals and interests.
+                    To make your learning journey truly personal, we need a few more details about your goals and interests. You can change them anytime from the settings.
                 </p>
             </div>
 

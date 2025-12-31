@@ -7,37 +7,13 @@ import { Button } from "@/components/ui/button";
 import { UserProfile } from "@/types/user";
 import { LANGUAGES } from "@/components/language-context";
 import { CheckCircle2, ArrowLeft, ChevronDown, ChevronUp } from "lucide-react";
+import { INTEREST_LABELS, PERSONAS } from "@/constants/onboarding";
 
 interface SummaryStepProps {
     data: Partial<UserProfile>;
     onBack: () => void;
     onComplete: () => void;
 }
-
-const INTEREST_LABELS: Record<string, { label: string; icon: string }> = {
-    ai_coding: { label: "AI & Coding", icon: "🤖" },
-    motorsports: { label: "Motorsports & Racing", icon: "🏎️" },
-    cyberpunk: { label: "Cyberpunk", icon: "🌆" },
-    space: { label: "Space Exploration", icon: "🚀" },
-    gadgets: { label: "Future Tech", icon: "📱" },
-    street_food: { label: "Street Food", icon: "🍜" },
-    coffee: { label: "Coffee Culture", icon: "☕" },
-    minimalism: { label: "Minimalism", icon: "🌿" },
-    digital_nomad: { label: "Digital Nomad", icon: "💻" },
-    fitness: { label: "Active Life", icon: "🏃" },
-    travel: { label: "World Travel", icon: "✈️" },
-    anime: { label: "Anime", icon: "⛩️" },
-    indie_music: { label: "Indie Music", icon: "🎸" },
-    modern_art: { label: "Modern Art", icon: "🎨" },
-    true_crime: { label: "True Crime", icon: "🔍" },
-    cinema: { label: "Film & Cinema", icon: "🎬" },
-    photography: { label: "Photography", icon: "📸" },
-    stoicism: { label: "Stoicism", icon: "🏛️" },
-    psychology: { label: "Psychology", icon: "🧠" },
-    biohacking: { label: "Biohacking", icon: "🧪" },
-    entrepreneurship: { label: "Entrepreneurship", icon: "📈" },
-    history: { label: "Ancient History", icon: "🏺" },
-};
 
 export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
     const [isInterestsExpanded, setIsInterestsExpanded] = useState(false);
@@ -48,8 +24,9 @@ export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
         { id: "born", label: "Born", value: data.birthYear, icon: "📅" },
         { id: "learning", label: "Learning", value: language?.label, icon: language?.flag },
         { id: "interests", label: "Interests", value: data.interests?.length ? `${data.interests.length} topics` : "None", icon: "🌈" },
-        { id: "voice", label: "Voice", value: ["The Insider", "The Journalist", "The Thinker", "The Catalyst", "The Tourguide"][(data.persona || 1) - 1], icon: "🎙️" },
+        { id: "voice", label: "Voice", value: PERSONAS.find(p => p.id === data.persona)?.title || "The Insider", icon: "🎙️" },
     ];
+
 
     return (
         <div className="flex flex-col items-center gap-8 w-full max-w-md mx-auto px-4 pb-48">
@@ -95,7 +72,7 @@ export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
                                         initial={{ height: 0, opacity: 0 }}
                                         animate={{ height: "auto", opacity: 1 }}
                                         exit={{ height: 0, opacity: 0 }}
-                                        className="overflow-hidden"
+                                        className="overflow-hidden no-scrollbar"
                                     >
                                         <div className="flex flex-wrap gap-2 py-3 border-t border-muted/30 mt-1">
                                             {data.interests?.map((id) => {
