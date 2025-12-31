@@ -8,10 +8,15 @@
   - **Add Term**: AI-powered auto-translation and context generation (Gemini). **Language Aware**: Automatically injects source language from context to ensure accurate suggestions (e.g., Italian vs English "locale").
   - **Practice**: Scientific review flow based on Spaced Repetition (SRS).
     - **Dual-Task Loop**: Every term is tested twice—first via **Context Inference** (infer meaning from a sentence) then **Sentence Scramble** (reconstruct the context).
-    - **Meaning Variety**: Intelligently selects different example sentences for the same term if available to prevent rote memorization and encourage contextual understanding. 
-    - **Redacted UX**: Hidden terms in inference tasks use a "black bar" redacted aesthetic with a shimmer effect rather than simple blurring for better clarity.
-    - **Feedback Interstitials**: Detailed review screen after every task showing the term, its translation, and the full context phrase before proceeding to the next challenge.
-    - **Stable Layouts**: Flexbox containers are locked to full-width to prevent UI "jitter" or shrinking when task content length varies.
+    - **Scoring & Promotion**:
+      - **Promotion (Level Up)**: A term only levels up if **both** tasks in a session are completed successfully without peeking.
+      - **Peeking Penalty**: Clicking **"Peek Meaning"** reveals the translation but immediately flags the term as "tough" and **blocks promotion** for that session.
+      - **Self-Grading**: In Inference tasks, clicking **"Reveal Term"** shows the hidden word and requires the user to self-grade ("Knew It" vs "Didn't Know"). A "Knew It" grade after reveal *can* still allow promotion if no other peeks occurred.
+      - **Engagement Tracking**: `reviewCount` and `lastReviewedAt` are updated for every term encountered in a session, even if the user fails or peeks.
+    - **Meaning Variety**: Intelligently selects different example sentences for the same term if available to prevent rote memorization. 
+    - **Redacted UX**: Hidden terms in inference tasks use a "black bar" redacted aesthetic with a shimmer effect.
+    - **Feedback Interstitials**: Detailed review screen after every task showing the term, its translation, and the full context phrase.
+    - **Stable Layouts**: Flexbox containers are locked to full-width to prevent UI "jitter".
   - **Lazy Loading**: Term list uses buffered pagination (20 items/batch).
   - **Swipe to Delete**: Interaction pattern for quick management.
   - **Favorites**: Swipe right to star terms. Favorites shown in dedicated tab with gold star indicator.
