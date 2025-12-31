@@ -39,7 +39,10 @@ export function MissionStep({ name, value, onChange, onNext }: MissionStepProps)
                             whileHover={{ x: 10 }}
                             whileTap={{ scale: 0.98 }}
                             onClick={() => toggleMission(mission.id)}
-                            className="relative w-full rounded-3xl text-left transition-colors duration-300 group bg-card border-2 border-muted"
+                            className={cn(
+                                "relative w-full rounded-3xl text-left transition-colors duration-300 group bg-card border-2",
+                                isSelected ? "border-transparent" : "border-muted"
+                            )}
                         >
                             {/* Clipping Container for Background */}
                             <div className={cn(

@@ -63,15 +63,6 @@ export function LanguageStep({ name, value, onChange }: LanguageStepProps) {
                             </div>
 
                             {/* Selection Overlays */}
-                            {isSelected && (
-                                <motion.div
-                                    layoutId="selected-outline"
-                                    className="absolute inset-0 border-2 border-primary rounded-2xl pointer-events-none z-20"
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: 1 }}
-                                    exit={{ opacity: 0 }}
-                                />
-                            )}
                         </motion.button>
                     );
                 })}

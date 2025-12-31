@@ -53,54 +53,82 @@ export const MISSIONS = [
     { id: 5, title: "The Resident", desc: "I’m moving there soon; I need to survive and thrive.", icon: "🏠" },
 ];
 
-export const INTEREST_GROUPS = [
+export const DOMAINS = [
+    // CORE
     {
-        name: "Technology & Future",
-        items: [
-            { id: "ai_coding", label: "AI & Coding", icon: "🤖" },
-            { id: "motorsports", label: "Motorsports & Racing", icon: "🏎️" },
-            { id: "cyberpunk", label: "Cyberpunk", icon: "🌆" },
-            { id: "space", label: "Space Exploration", icon: "🚀" },
-            { id: "gadgets", label: "Future Tech", icon: "📱" },
-        ],
+        id: "food_dining",
+        label: "Food & Eating Out",
+        desc: "Menus, ordering, small talk, complaints",
+        icon: "🍜",
+        category: "core"
     },
     {
-        name: "Lifestyle & Food",
-        items: [
-            { id: "street_food", label: "Street Food", icon: "🍜" },
-            { id: "coffee", label: "Coffee Culture", icon: "☕" },
-            { id: "minimalism", label: "Minimalism", icon: "🌿" },
-            { id: "digital_nomad", label: "Digital Nomad", icon: "💻" },
-            { id: "fitness", label: "Active Life", icon: "🏃" },
-            { id: "travel", label: "World Travel", icon: "✈️" },
-        ],
+        id: "work_office",
+        label: "Work & Office Life",
+        desc: "Meetings, emails, feedback",
+        icon: "💼",
+        category: "core"
     },
     {
-        name: "Arts & Media",
-        items: [
-            { id: "anime", label: "Anime", icon: "⛩️" },
-            { id: "indie_music", label: "Indie Music", icon: "🎸" },
-            { id: "modern_art", label: "Modern Art", icon: "🎨" },
-            { id: "true_crime", label: "True Crime", icon: "🔍" },
-            { id: "cinema", label: "Film & Cinema", icon: "🎬" },
-            { id: "photography", label: "Photography", icon: "📸" },
-        ],
+        id: "tech_software",
+        label: "Technology & Internet",
+        desc: "Apps, software, modern slang",
+        icon: "💻",
+        category: "core"
     },
     {
-        name: "Philosophy & Growth",
-        items: [
-            { id: "stoicism", label: "Stoicism", icon: "🏛️" },
-            { id: "psychology", label: "Psychology", icon: "🧠" },
-            { id: "biohacking", label: "Biohacking", icon: "🧪" },
-            { id: "entrepreneurship", label: "Entrepreneurship", icon: "📈" },
-            { id: "history", label: "Ancient History", icon: "🏺" },
-        ],
+        id: "social_life",
+        label: "Social Life & Dating",
+        desc: "Casual speech, humor",
+        icon: "💬",
+        category: "core"
+    },
+    {
+        id: "travel_nav",
+        label: "Travel & Navigation",
+        desc: "Directions, logistics",
+        icon: "🗺️",
+        category: "core"
+    },
+    {
+        id: "news_events",
+        label: "News & Current Events",
+        desc: "Society, opinions",
+        icon: "📰",
+        category: "core"
+    },
+    // MORE
+    {
+        id: "psychology",
+        label: "Psychology & Human Behavior",
+        desc: "Motives, emotions",
+        icon: "🧠",
+        category: "more"
+    },
+    {
+        id: "history",
+        label: "History & Society",
+        desc: "Context, traditions",
+        icon: "🏛️",
+        category: "more"
+    },
+    {
+        id: "philosophy",
+        label: "Philosophy & Ideas",
+        desc: "Abstract thinking",
+        icon: "💡",
+        category: "more"
+    },
+    {
+        id: "science",
+        label: "Science & Explanation",
+        desc: "Processes, clarity",
+        icon: "🔬",
+        category: "more"
     },
 ];
 
-export const INTEREST_LABELS = INTEREST_GROUPS.reduce((acc, group) => {
-    group.items.forEach(item => {
-        acc[item.id] = { label: item.label, icon: item.icon };
-    });
+export const DOMAIN_LABELS = DOMAINS.reduce((acc, domain) => {
+    acc[domain.id] = { label: domain.label, icon: domain.icon };
     return acc;
 }, {} as Record<string, { label: string; icon: string }>);

@@ -31,9 +31,9 @@
   - **AI Chat**: Dedicated chat interface (`/chat`) built with Shadcn UI components. Foundation for future full AI integration.
   - **Terminal Game**: Retro terminal-style text adventure (`/game`) with system boot sequence and command-line interactions. Designed for practice in the target language.
   - **Onboarding & Personalization**: Multi-step flow to capture identity and learning goals.
-    - **Metadata**: Stored in `users/{uid}`. Includes `birthYear`, `proficiency` (1-6), `interests`, `persona` (1-5), and `missions` (1-2 selection).
+    - **Metadata**: Stored in `users/{uid}`. Includes `birthYear`, `proficiency` (1-6), `domains`, `persona` (1-5), and `missions` (1-2 selection).
     - **AI Persona**: Users select a "voice" (e.g., The Insider, The Journalist) that dictates the tone and complexity of AI-generated content.
-    - **Mission Focus**: Dictates the learning track (Social Ninja, Professional, etc.) for content prioritization.
+    - **Conversation Domains**: Users select up to 5 situations (e.g., Food, Work, Tech) that bias where examples and dialogues are drawn from. This grounding captures context without changing the curriculum.
     - **Settings Integration**: Profile summary is viewable via the "Profile" tab in Settings, with deep-linking back to onboarding for edits.
     - **Adaptive UI**: Settings tabs use a responsive hiding strategy (labels hidden on mobile) to maintain layout integrity.
 

@@ -77,15 +77,6 @@ export function PersonaStep({ name, value, onChange, onNext }: PersonaStepProps)
                             </div>
 
                             {/* Selection Overlays */}
-                            {isSelected && (
-                                <motion.div
-                                    layoutId="persona-border"
-                                    className="absolute inset-0 z-20 border-2 border-primary rounded-[2.5rem] pointer-events-none"
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: 1 }}
-                                    exit={{ opacity: 0 }}
-                                />
-                            )}
                         </motion.button>
                     );
                 })}

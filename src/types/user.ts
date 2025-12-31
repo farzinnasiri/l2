@@ -16,7 +16,7 @@ export interface UserProfile {
     proficiency: number;
 
     // Personalization
-    interests: string[]; // e.g., ['ai_coding', 'street_food']
+    domains: string[]; // e.g., ['tech_software', 'food_dining']
     /**
      * 1: The Insider
      * 2: The Journalist

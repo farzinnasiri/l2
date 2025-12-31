@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { UserProfile } from "@/types/user";
 import { LANGUAGES } from "@/components/language-context";
 import { CheckCircle2, ArrowLeft, ChevronDown, ChevronUp } from "lucide-react";
-import { INTEREST_LABELS, PERSONAS } from "@/constants/onboarding";
+import { DOMAIN_LABELS, PERSONAS } from "@/constants/onboarding";
 
 interface SummaryStepProps {
     data: Partial<UserProfile>;
@@ -16,14 +16,14 @@ interface SummaryStepProps {
 }
 
 export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
-    const [isInterestsExpanded, setIsInterestsExpanded] = useState(false);
+    const [isDomainsExpanded, setIsDomainsExpanded] = useState(false);
     const language = LANGUAGES[data.targetLanguage as keyof typeof LANGUAGES];
 
     const sections = [
         { id: "name", label: "Name", value: data.displayName, icon: "👤" },
         { id: "born", label: "Born", value: data.birthYear, icon: "📅" },
         { id: "learning", label: "Learning", value: language?.label, icon: language?.flag },
-        { id: "interests", label: "Interests", value: data.interests?.length ? `${data.interests.length} topics` : "None", icon: "🌈" },
+        { id: "domains", label: "Domains", value: data.domains?.length ? `${data.domains.length} topics` : "None", icon: "🌈" },
         { id: "voice", label: "Voice", value: PERSONAS.find(p => p.id === data.persona)?.title || "The Insider", icon: "🎙️" },
     ];
 
@@ -49,9 +49,9 @@ export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
                         <div
                             className={cn(
                                 "flex items-center justify-between py-3 transition-colors",
-                                s.id === "interests" && "cursor-pointer hover:text-primary"
+                                s.id === "domains" && "cursor-pointer hover:text-primary"
                             )}
-                            onClick={() => s.id === "interests" && setIsInterestsExpanded(!isInterestsExpanded)}
+                            onClick={() => s.id === "domains" && setIsDomainsExpanded(!isDomainsExpanded)}
                         >
                             <div className="flex items-center gap-3">
                                 <span className="text-xl">{s.icon}</span>
@@ -59,15 +59,15 @@ export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
                             </div>
                             <div className="flex items-center gap-2">
                                 <span className="font-bold text-lg">{s.value}</span>
-                                {s.id === "interests" && (
-                                    isInterestsExpanded ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />
+                                {s.id === "domains" && (
+                                    isDomainsExpanded ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />
                                 )}
                             </div>
                         </div>
 
-                        {s.id === "interests" && (
+                        {s.id === "domains" && (
                             <AnimatePresence>
-                                {isInterestsExpanded && (
+                                {isDomainsExpanded && (
                                     <motion.div
                                         initial={{ height: 0, opacity: 0 }}
                                         animate={{ height: "auto", opacity: 1 }}
@@ -75,15 +75,15 @@ export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
                                         className="overflow-hidden no-scrollbar"
                                     >
                                         <div className="flex flex-wrap gap-2 py-3 border-t border-muted/30 mt-1">
-                                            {data.interests?.map((id) => {
-                                                const interest = INTEREST_LABELS[id];
+                                            {data.domains?.map((id) => {
+                                                const domain = DOMAIN_LABELS[id];
                                                 return (
                                                     <div
                                                         key={id}
                                                         className="px-3 py-1 bg-primary/10 rounded-full text-xs font-medium flex items-center gap-1.5"
                                                     >
-                                                        <span>{interest?.icon}</span>
-                                                        {interest?.label}
+                                                        <span>{domain?.icon}</span>
+                                                        {domain?.label}
                                                     </div>
                                                 );
                                             })}

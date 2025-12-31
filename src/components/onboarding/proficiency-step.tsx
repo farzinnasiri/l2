@@ -39,7 +39,7 @@ export function ProficiencyStep({ name, language, value, onChange, onNext }: Pro
                         className={cn(
                             "flex items-center gap-4 p-4 rounded-2xl border text-left transition-all duration-300",
                             value === level.id
-                                ? "border-primary bg-primary/10 shadow-sm"
+                                ? "border-transparent bg-primary/10 shadow-sm"
                                 : "border-muted bg-card hover:border-primary/50"
                         )}
                     >

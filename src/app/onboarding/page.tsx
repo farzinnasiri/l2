@@ -19,7 +19,7 @@ import { AgeStep } from "@/components/onboarding/age-step";
 import { LanguageStep } from "@/components/onboarding/language-step";
 import { GapStep } from "@/components/onboarding/gap-step";
 import { ProficiencyStep } from "@/components/onboarding/proficiency-step";
-import { InterestStep } from "@/components/onboarding/interest-step";
+import { DomainStep } from "@/components/onboarding/domain-step";
 import { PersonaStep } from "@/components/onboarding/persona-step";
 import { MissionStep } from "@/components/onboarding/mission-step";
 import { SummaryStep } from "@/components/onboarding/summary-step";
@@ -36,7 +36,7 @@ export default function OnboardingPage() {
         birthYear: 2000,
         targetLanguage: "",
         proficiency: 0,
-        interests: [],
+        domains: [],
         persona: 0,
         missions: [],
     });
@@ -50,7 +50,7 @@ export default function OnboardingPage() {
                 birthYear: profile.birthYear || 2000,
                 targetLanguage: profile.targetLanguage || "",
                 proficiency: profile.proficiency || 0,
-                interests: profile.interests || [],
+                domains: profile.domains || [],
                 persona: profile.persona || 0,
                 missions: profile.missions || [],
             });
@@ -107,7 +107,7 @@ export default function OnboardingPage() {
                         {step === 2 && <LanguageStep name={formData.displayName || ""} value={formData.targetLanguage || ""} onChange={(v: string) => updateData({ targetLanguage: v })} />}
                         {step === 3 && <GapStep name={formData.displayName || ""} onNext={nextStep} />}
                         {step === 4 && <ProficiencyStep name={formData.displayName || ""} language={formData.targetLanguage || ""} value={formData.proficiency || 0} onChange={(v: number) => updateData({ proficiency: v })} onNext={nextStep} />}
-                        {step === 5 && <InterestStep name={formData.displayName || ""} value={formData.interests || []} onChange={(v: string[]) => updateData({ interests: v })} onNext={nextStep} />}
+                        {step === 5 && <DomainStep name={formData.displayName || ""} value={formData.domains || []} onChange={(v: string[]) => updateData({ domains: v })} />}
                         {step === 6 && <PersonaStep name={formData.displayName || ""} value={formData.persona || 0} onChange={(v: number) => updateData({ persona: v })} onNext={nextStep} />}
                         {step === 7 && <MissionStep name={formData.displayName || ""} value={formData.missions || []} onChange={(v: number[]) => updateData({ missions: v })} onNext={nextStep} />}
                         {step === 8 && <SummaryStep data={formData} onBack={prevStep} onComplete={handleComplete} />}
@@ -148,7 +148,7 @@ export default function OnboardingPage() {
                                         (step === 1 && !formData.birthYear) ||
                                         (step === 2 && !formData.targetLanguage) ||
                                         (step === 4 && !formData.proficiency) ||
-                                        (step === 5 && (formData.interests?.length || 0) < 3) ||
+                                        (step === 5 && (formData.domains?.length || 0) > 5) ||
                                         (step === 6 && !formData.persona) ||
                                         (step === 7 && (formData.missions?.length || 0) < 1)
                                     }
@@ -161,7 +161,7 @@ export default function OnboardingPage() {
                                             (step === 2 && formData.targetLanguage) ||
                                             (step === 3) || // Gap step always ready
                                             (step === 4 && formData.proficiency) ||
-                                            (step === 5 && (formData.interests?.length || 0) >= 3) ||
+                                            (step === 5) || // Domains optional
                                             (step === 6 && formData.persona) ||
                                             (step === 7 && (formData.missions?.length || 0) >= 1)
                                         )

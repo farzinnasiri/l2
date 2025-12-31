@@ -28,7 +28,7 @@ import { toast } from "sonner";
 import { useTTS } from "@/components/tts-context";
 import { VOICES, DEFAULT_VOICE } from "@/lib/tts-config";
 import { Speed } from "@/types";
-import { PROFICIENCY_LEVELS, PERSONAS, MISSIONS, INTEREST_LABELS } from "@/constants/onboarding";
+import { PROFICIENCY_LEVELS, PERSONAS, MISSIONS, DOMAIN_LABELS } from "@/constants/onboarding";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/auth-context";
 import { doc, setDoc, getDoc } from "firebase/firestore";
@@ -204,11 +204,11 @@ export function SettingsDialog() {
                                         </span>
                                     </div>
                                     <div className="flex flex-col gap-2 py-1 border-b border-muted/30">
-                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Interests</span>
+                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Domains</span>
                                         <div className="flex flex-wrap gap-1.5">
-                                            {profile.interests?.map(id => (
+                                            {profile.domains?.map(id => (
                                                 <div key={id} className="px-2.5 py-0.5 bg-background/50 rounded-full text-[10px] border border-muted/50 font-medium">
-                                                    {INTEREST_LABELS[id]?.icon} {INTEREST_LABELS[id]?.label}
+                                                    {DOMAIN_LABELS[id]?.icon} {DOMAIN_LABELS[id]?.label}
                                                 </div>
                                             ))}
                                         </div>
