@@ -2,9 +2,11 @@
 
 import React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { Library, MessageCircle, Gamepad2 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Library, MessageCircle, BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useContent } from "@/components/content-context";
+import { FEED_CONFIG } from "@/constants/feed";
 
 const NAV_ITEMS = [
     {
@@ -18,15 +20,60 @@ const NAV_ITEMS = [
         icon: MessageCircle,
     },
     {
-        name: "Game",
-        path: "/game",
-        icon: Gamepad2,
+        name: FEED_CONFIG.featureName,
+        path: FEED_CONFIG.featureRoute,
+        icon: BookOpen,
+        hasBadge: true,
     },
 ];
+
+// Badge component for unread count
+function UnreadBadge({ count, hasStale }: { count: number; hasStale: boolean }) {
+    if (count === 0) return null;
+
+    // Determine badge color based on thresholds
+    let bgColor = "bg-blue-500"; // Normal
+    if (count > FEED_CONFIG.badgeThresholds.warning) {
+        bgColor = "bg-red-500"; // Critical
+    } else if (count > FEED_CONFIG.badgeThresholds.normal) {
+        bgColor = "bg-orange-500"; // Warning
+    }
+
+    // Add ring for stale content
+    const staleRing = hasStale ? "ring-2 ring-orange-400 ring-offset-1 ring-offset-black" : "";
+
+    return (
+        <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            className={cn(
+                "absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full",
+                "flex items-center justify-center",
+                "text-[10px] font-bold text-white",
+                "px-1",
+                bgColor,
+                staleRing
+            )}
+        >
+            {count > 99 ? "99+" : count}
+        </motion.div>
+    );
+}
 
 export function FloatingDock() {
     const pathname = usePathname();
     const router = useRouter();
+
+    // Safely try to use content context (may not be available yet)
+    let unreadCount = 0;
+    let hasStale = false;
+    try {
+        const content = useContent();
+        unreadCount = content.unreadCount;
+        hasStale = content.hasStale;
+    } catch {
+        // Context not available, show no badge
+    }
 
     if (pathname.startsWith("/onboarding") || pathname.startsWith("/login")) {
         return null;
@@ -72,6 +119,10 @@ export function FloatingDock() {
                                     isActive ? "text-black" : "text-white/70 hover:text-white"
                                 )}
                             />
+                            {/* Badge for Digest */}
+                            {item.hasBadge && (
+                                <UnreadBadge count={unreadCount} hasStale={hasStale} />
+                            )}
                         </button>
                     );
                 })}
@@ -79,3 +130,4 @@ export function FloatingDock() {
         </div>
     );
 }
+

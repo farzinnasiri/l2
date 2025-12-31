@@ -1,0 +1,140 @@
+"use client";
+
+import React from "react";
+import { motion } from "framer-motion";
+import { Bookmark, BookmarkCheck, Trash2, Clock } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ContentItem } from "@/types/content";
+import { toggleBookmark, softDeleteContent } from "@/lib/content-service";
+import { useAuth } from "@/components/auth-context";
+import { DOMAINS } from "@/constants/onboarding";
+
+interface DigestCardProps {
+    item: ContentItem;
+    onClick: () => void;
+    onUpdate: () => void;
+}
+
+export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
+    const { user } = useAuth();
+    const [isDeleting, setIsDeleting] = React.useState(false);
+
+    // Get domain info by matching the topic label
+    const domain = DOMAINS.find(d => d.label === item.topic) || { label: item.topic, icon: "📖" };
+
+    // Format read time
+    const readTimeMinutes = Math.max(1, Math.ceil(item.estimatedReadTime / 60));
+
+    // Determine status styling
+    const isNew = item.status === 'unread' && item.readProgress === 0;
+    const isInProgress = item.status === 'in_progress' || (item.status === 'unread' && item.readProgress > 0);
+    const isComplete = item.status === 'complete';
+
+    const handleBookmark = async (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!user?.uid) return;
+
+        await toggleBookmark(user.uid, item.id);
+        onUpdate();
+    };
+
+    const handleDelete = async (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!user?.uid) return;
+
+        setIsDeleting(true);
+        await softDeleteContent(user.uid, item.id);
+        onUpdate();
+    };
+
+    return (
+        <motion.div
+            layout
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, x: -100 }}
+            whileHover={{ scale: 1.01 }}
+            whileTap={{ scale: 0.99 }}
+            onClick={onClick}
+            className={cn(
+                "relative p-4 rounded-2xl border cursor-pointer transition-all",
+                "bg-card hover:bg-card/80",
+                "border-border/50 hover:border-border",
+                isDeleting && "opacity-50 pointer-events-none"
+            )}
+        >
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 mb-3">
+                <div className="flex-1 min-w-0">
+                    <h3 className="font-semibold text-lg truncate">{item.title}</h3>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                        <span>{domain.icon}</span>
+                        <span>{domain.label}</span>
+                        <span className="text-muted-foreground/50">•</span>
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>{readTimeMinutes} min</span>
+                    </div>
+                </div>
+
+                {/* Bookmark button */}
+                <button
+                    onClick={handleBookmark}
+                    className={cn(
+                        "p-2 rounded-full transition-colors",
+                        item.isBookmarked
+                            ? "text-amber-500 bg-amber-500/10"
+                            : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    )}
+                >
+                    {item.isBookmarked ? (
+                        <BookmarkCheck className="w-5 h-5" />
+                    ) : (
+                        <Bookmark className="w-5 h-5" />
+                    )}
+                </button>
+            </div>
+
+            {/* Progress bar */}
+            <div className="relative h-1.5 rounded-full bg-muted overflow-hidden">
+                <motion.div
+                    className={cn(
+                        "absolute inset-y-0 left-0 rounded-full",
+                        isComplete ? "bg-green-500" : "bg-primary"
+                    )}
+                    initial={{ width: 0 }}
+                    animate={{ width: `${item.readProgress}%` }}
+                    transition={{ duration: 0.3 }}
+                />
+            </div>
+
+            {/* Status indicator */}
+            <div className="flex items-center justify-between mt-3">
+                <div className="flex items-center gap-2">
+                    {isNew && (
+                        <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-primary/10 text-primary">
+                            NEW
+                        </span>
+                    )}
+                    {isInProgress && (
+                        <span className="text-xs text-muted-foreground">
+                            {item.readProgress}% complete
+                        </span>
+                    )}
+                    {isComplete && (
+                        <span className="text-xs text-green-600 dark:text-green-400 font-medium">
+                            ✓ Completed
+                        </span>
+                    )}
+                </div>
+
+                {/* Delete button */}
+                <button
+                    onClick={handleDelete}
+                    className="p-2 rounded-full text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-colors"
+                >
+                    <Trash2 className="w-4 h-4" />
+                </button>
+            </div>
+        </motion.div>
+    );
+}

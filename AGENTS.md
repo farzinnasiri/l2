@@ -44,6 +44,25 @@
     - **Conversation Domains**: Users select up to 5 situations (e.g., Food, Work, Tech) that bias where examples and dialogues are drawn from. This grounding captures context without changing the curriculum.
     - **Settings Integration**: Profile summary is viewable via the "Profile" tab in Settings, with deep-linking back to onboarding for edits.
     - **Adaptive UI**: Settings tabs use a responsive hiding strategy (labels hidden on mobile) to maintain layout integrity.
+  - **Daily Digest**: AI-generated reading content personalized to user profile (`/feed`).
+    - **Content Generation**: Uses Gemini 3 Flash Preview to generate 3 daily content items based on user's proficiency, domains, and persona.
+    - **Topic Diversity**: Random sampling (Fisher-Yates shuffle) ensures diverse topics across user's selected domains.
+    - **Complexity Scaling**: Word count, sentence length, and paragraph count adapt to proficiency level (1-6).
+    - **Three Reading Modes**:
+      - **Sentence Mode**: Navigate sentence-by-sentence with prev/next buttons. Progress = 0% on first sentence, increments per sentence.
+      - **Paragraph Mode**: Navigate paragraph-by-paragraph. Same navigation pattern as sentence mode.
+      - **Article Mode**: Full scrollable article with "Mark as Complete" button. No incremental progress.
+    - **Reading Flow**: Start screen → Reading phase → End screen (🎉 completion).
+    - **Progress Tracking**: 0-based indexing (item 1 of 10 = 0%, item 2 = 10%, completed = 100%).
+    - **Translation Toggle**: Inline translations available in all modes.
+    - **State Management**: Global `ContentProvider` context for items, unread counts, and generation status.
+    - **Navigation Badge**: Unread count badge on dock icon with color thresholds (blue < 4, orange < 9, red ≥ 9) and stale content indicator.
+    - **Business Rules**:
+      - Max 3 items generated per day
+      - Generation blocked if ≥5 unread items exist
+      - Stale content prompt for previous days' unread items
+    - **Collections**: `users/{uid}/digest` (content items), `users/{uid}/digestLogs` (generation tracking).
+    - **Config**: Centralized in `src/constants/feed.ts` (FEED_CONFIG).
 
 ## Tech Stack
 - **Framework**: Next.js 16 (App Router)
