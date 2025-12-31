@@ -42,7 +42,7 @@ export function DomainStep({ name, value, onChange }: DomainStepProps) {
     const moreDomains = DOMAINS.filter(d => d.category === 'more');
 
     return (
-        <div className="flex flex-col gap-6 w-full max-w-2xl mx-auto px-4 pb-32">
+        <div className="flex flex-col gap-6 w-full max-w-lg mx-auto px-4 pb-32">
             <div className="text-center space-y-2">
                 <h2 className="text-3xl font-bold leading-tight">
                     Let's tailor this to you, {name}
@@ -148,13 +148,14 @@ function DomainCard({ domain, isSelected, onClick, isSurprising }: {
 }) {
     return (
         <motion.button
+            whileHover={{ x: 8 }}
             whileTap={{ scale: 0.98 }}
             onClick={onClick}
             className={cn(
-                "flex items-center gap-4 p-5 rounded-[1.5rem] border-2 text-left transition-all duration-500",
+                "flex items-center gap-4 p-4 rounded-2xl border text-left transition-all duration-300",
                 isSelected
-                    ? "border-primary/40 bg-primary/5 shadow-sm"
-                    : "border-muted/40 bg-card hover:border-primary/20",
+                    ? "border-transparent bg-primary/10 shadow-sm"
+                    : "border-muted bg-card hover:border-primary/50",
                 isSurprising && "ring-2 ring-primary animate-pulse"
             )}
         >
@@ -177,6 +178,6 @@ function DomainCard({ domain, isSelected, onClick, isSurprising }: {
             )}>
                 {isSelected && <Check className="w-4 h-4 text-primary-foreground stroke-[3]" />}
             </div>
-        </motion.button>
+        </motion.button >
     );
 }

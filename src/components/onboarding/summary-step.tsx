@@ -39,8 +39,8 @@ export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
             </motion.div>
 
             <div className="text-center space-y-2">
-                <h2 className="text-3xl font-bold italic">You're all set!</h2>
-                <p className="text-muted-foreground italic">Ready to start your journey as a {sections[4].value}?</p>
+                <h2 className="text-3xl font-bold">You're all set!</h2>
+                <p className="text-muted-foreground">Ready to start your journey as a {sections[4].value}?</p>
             </div>
 
             <div className="w-full space-y-4 bg-muted/30 p-6 rounded-[2rem] border border-muted backdrop-blur-sm">
