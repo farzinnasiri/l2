@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { Term, TermMeaning } from "@/types";
 import { PracticeTask, selectSessionTerms, generateTasks, generateContextIfNeeded } from "@/lib/practice-logic";
+import { ModeSelectionCard } from "./mode-selection-card";
 import { IntroCard } from "./intro-card";
 import { ContextInferenceTask } from "./context-inference-task";
 import { SentenceScrambleTask } from "./sentence-scramble-task";
@@ -21,14 +22,15 @@ interface PracticeSessionProps {
     allTerms: Term[];
 }
 
-type SessionState = 'loading' | 'intro' | 'active' | 'summary';
+type SessionState = 'mode-selection' | 'loading' | 'intro' | 'active' | 'summary';
 
 export function PracticeSession({ allTerms }: PracticeSessionProps) {
     const { user } = useAuth();
     const router = useRouter();
     const { getCollectionName } = useLanguage();
 
-    const [state, setState] = useState<SessionState>('loading');
+    const [state, setState] = useState<SessionState>('mode-selection');
+    const [sessionSize, setSessionSize] = useState<number>(10); // Default to 10
     const [selectedTerms, setSelectedTerms] = useState<Term[]>([]);
     const [tasks, setTasks] = useState<PracticeTask[]>([]);
     const [currentIndex, setCurrentIndex] = useState(0);
@@ -40,17 +42,22 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
 
     useEffect(() => {
         if (allTerms.length > 0 && state === 'loading') {
-            const selected = selectSessionTerms(allTerms);
+            const selected = selectSessionTerms(allTerms, sessionSize);
             setSelectedTerms(selected);
             setTasks(generateTasks(selected));
             setState('intro');
         }
-    }, [allTerms, state]);
+    }, [allTerms, state, sessionSize]);
+
+    const handleModeSelect = (termCount: number) => {
+        setSessionSize(termCount);
+        setState('loading');
+    };
 
     const handleStart = () => setState('active');
 
     const handleRestart = () => {
-        setState('loading');
+        setState('mode-selection');
         setCurrentIndex(0);
         setPromotedIds([]);
         setToughIds([]);
@@ -119,6 +126,8 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
             setState('summary');
         }
     }, [currentIndex, tasks, toughIds, promotedIds, user, getCollectionName]);
+
+    if (state === 'mode-selection') return <ModeSelectionCard onSelectMode={handleModeSelect} />;
 
     if (state === 'loading') return (
         <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">

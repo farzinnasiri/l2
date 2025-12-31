@@ -30,7 +30,7 @@ export interface SessionStats {
  * The i+1 Bridge (30%): Terms that appear in the context sentences of other selected terms.
  * New Blood (30%): New terms (Level 0).
  */
-export function selectSessionTerms(allTerms: Term[]): Term[] {
+export function selectSessionTerms(allTerms: Term[], sessionSize: number = SESSION_SIZE): Term[] {
     if (allTerms.length === 0) return [];
 
     const now = new Date();
@@ -53,9 +53,9 @@ export function selectSessionTerms(allTerms: Term[]): Term[] {
     const overdue = regular.filter(isOverdue);
 
     // 2. Selection targets
-    let targetNew = Math.floor(SESSION_SIZE * 0.3);
-    let targetOverdue = Math.floor(SESSION_SIZE * 0.4);
-    let targetBridge = SESSION_SIZE - targetNew - targetOverdue;
+    let targetNew = Math.floor(sessionSize * 0.3);
+    let targetOverdue = Math.floor(sessionSize * 0.4);
+    let targetBridge = sessionSize - targetNew - targetOverdue;
 
     // 3. Pick New Blood
     const selectedNew = shuffle(level0).slice(0, targetNew);
@@ -88,13 +88,13 @@ export function selectSessionTerms(allTerms: Term[]): Term[] {
     let finalSelection = [...selectedNew, ...selectedOverdue, ...selectedBridge];
 
     // If we don't have enough, fill with random terms (prioritizing overdue > level0 > mastered)
-    if (finalSelection.length < SESSION_SIZE) {
+    if (finalSelection.length < sessionSize) {
         const remainingPool = allTerms.filter(t => !finalSelection.find(fs => fs.id === t.id));
-        const filler = shuffle(remainingPool).slice(0, SESSION_SIZE - finalSelection.length);
+        const filler = shuffle(remainingPool).slice(0, sessionSize - finalSelection.length);
         finalSelection = [...finalSelection, ...filler];
     }
 
-    return shuffle(finalSelection).slice(0, SESSION_SIZE);
+    return shuffle(finalSelection).slice(0, sessionSize);
 }
 
 export function generateTasks(terms: Term[]): PracticeTask[] {

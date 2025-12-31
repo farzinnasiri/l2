@@ -7,6 +7,9 @@
   - **Dashboard**: List of terms with levels.
   - **Add Term**: AI-powered auto-translation and context generation (Gemini). **Language Aware**: Automatically injects source language from context to ensure accurate suggestions (e.g., Italian vs English "locale").
   - **Practice**: Scientific review flow based on Spaced Repetition (SRS).
+    - **Mode Selection**: Before starting, users choose between:
+      - **Quick Session**: 5 terms (10 tasks, ~5 minutes)
+      - **Standard Session**: 10 terms (20 tasks, ~10 minutes)
     - **Dual-Task Loop**: Every term is tested twice—first via **Context Inference** (infer meaning from a sentence) then **Sentence Scramble** (reconstruct the context).
     - **Scoring & Promotion**:
       - **Promotion (Level Up)**: A term only levels up if **both** tasks in a session are completed successfully without peeking.
