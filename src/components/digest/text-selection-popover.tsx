@@ -30,14 +30,19 @@ export function TextSelectionPopover({
     const { user } = useAuth();
     const { language, getCollectionName } = useLanguage();
 
+    // Two-step flow: start collapsed, expand on tap
+    const [isExpanded, setIsExpanded] = useState(false);
+
     const [meaning, setMeaning] = useState<ContextAwareMeaning | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // Fetch meaning on mount
+    // Fetch meaning only when expanded
     useEffect(() => {
+        if (!isExpanded) return;
+
         const fetchMeaning = async () => {
             try {
                 setLoading(true);
@@ -57,7 +62,7 @@ export function TextSelectionPopover({
         };
 
         fetchMeaning();
-    }, [selectedText, contextSentence, language]);
+    }, [isExpanded, selectedText, contextSentence, language]);
 
     // Handle save to library
     const handleSave = useCallback(async () => {
@@ -148,8 +153,30 @@ export function TextSelectionPopover({
         return () => window.removeEventListener("keydown", handleEscape);
     }, [onClose]);
 
-    // Calculate position to keep popover in viewport
-    const getAdjustedPosition = () => {
+    // Calculate position for the collapsed pill (small, near selection)
+    const getPillPosition = () => {
+        const pillWidth = 140;
+        const padding = 12;
+
+        let x = position.x - pillWidth / 2;
+        let y = position.y - 48; // Above selection
+
+        // Keep within horizontal bounds
+        if (x < padding) x = padding;
+        if (x + pillWidth > window.innerWidth - padding) {
+            x = window.innerWidth - pillWidth - padding;
+        }
+
+        // If not enough space above, show below
+        if (y < padding) {
+            y = position.y + 24;
+        }
+
+        return { x, y };
+    };
+
+    // Calculate position for expanded popover
+    const getExpandedPosition = () => {
         const popoverWidth = 320;
         const popoverHeight = 200;
         const padding = 16;
@@ -171,129 +198,169 @@ export function TextSelectionPopover({
         return { x, y };
     };
 
-    const adjustedPosition = getAdjustedPosition();
+    const pillPosition = getPillPosition();
+    const expandedPosition = getExpandedPosition();
+
+    // Handle expand action
+    const handleExpand = () => {
+        setIsExpanded(true);
+    };
 
     return (
         <>
-            {/* Backdrop */}
-            <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[100]"
-                onClick={onClose}
-            />
+            {/* Backdrop - only for expanded state */}
+            {isExpanded && (
+                <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="fixed inset-0 z-[100]"
+                    onClick={onClose}
+                />
+            )}
 
-            {/* Popover */}
-            <motion.div
-                initial={{ opacity: 0, scale: 0.9, y: 10 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.9, y: 10 }}
-                transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                style={{
-                    position: "fixed",
-                    left: adjustedPosition.x,
-                    top: adjustedPosition.y,
-                    zIndex: 101,
-                }}
-                className={cn(
-                    "w-80 max-w-[calc(100vw-32px)]",
-                    "rounded-2xl border border-border/50",
-                    "bg-card/95 backdrop-blur-xl shadow-2xl",
-                    "overflow-hidden"
-                )}
-            >
-                {/* Header */}
-                <div className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-muted/30">
-                    <div className="flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-primary" />
-                        <span className="font-semibold text-sm truncate max-w-[200px]">
-                            {selectedText}
-                        </span>
-                    </div>
-                    <button
-                        onClick={onClose}
-                        className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            <AnimatePresence mode="wait">
+                {!isExpanded ? (
+                    /* Collapsed Pill - non-blocking */
+                    <motion.button
+                        key="pill"
+                        initial={{ opacity: 0, scale: 0.8, y: 5 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.8, y: 5 }}
+                        transition={{ type: "spring", stiffness: 500, damping: 30 }}
+                        onClick={handleExpand}
+                        style={{
+                            position: "fixed",
+                            left: pillPosition.x,
+                            top: pillPosition.y,
+                            zIndex: 101,
+                        }}
+                        className={cn(
+                            "flex items-center gap-2 px-4 py-2.5",
+                            "rounded-full border border-border/50",
+                            "bg-card/95 backdrop-blur-xl shadow-xl",
+                            "text-sm font-medium",
+                            "hover:bg-muted/80 transition-colors",
+                            "active:scale-95"
+                        )}
                     >
-                        <X className="w-4 h-4" />
-                    </button>
-                </div>
-
-                {/* Content */}
-                <div className="p-4">
-                    {loading && (
-                        <div className="flex items-center justify-center py-6">
-                            <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                        </div>
-                    )}
-
-                    {error && (
-                        <div className="text-center py-4">
-                            <p className="text-sm text-destructive">{error}</p>
+                        <BookPlus className="w-4 h-4 text-primary" />
+                        <span>Add Term</span>
+                    </motion.button>
+                ) : (
+                    /* Expanded Popover - full translation UI */
+                    <motion.div
+                        key="expanded"
+                        initial={{ opacity: 0, scale: 0.9, y: 10 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.9, y: 10 }}
+                        transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                        style={{
+                            position: "fixed",
+                            left: expandedPosition.x,
+                            top: expandedPosition.y,
+                            zIndex: 101,
+                        }}
+                        className={cn(
+                            "w-80 max-w-[calc(100vw-32px)]",
+                            "rounded-2xl border border-border/50",
+                            "bg-card/95 backdrop-blur-xl shadow-2xl",
+                            "overflow-hidden"
+                        )}
+                    >
+                        {/* Header */}
+                        <div className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-muted/30">
+                            <div className="flex items-center gap-2">
+                                <Sparkles className="w-4 h-4 text-primary" />
+                                <span className="font-semibold text-sm truncate max-w-[200px]">
+                                    {selectedText}
+                                </span>
+                            </div>
                             <button
                                 onClick={onClose}
-                                className="mt-2 text-sm text-muted-foreground hover:text-foreground"
+                                className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                             >
-                                Close
+                                <X className="w-4 h-4" />
                             </button>
                         </div>
-                    )}
 
-                    {meaning && !loading && (
-                        <div className="space-y-3">
-                            {/* Translation */}
-                            <div>
-                                <p className="text-lg font-medium">{meaning.translation}</p>
-                                <p className="text-xs text-muted-foreground mt-0.5">
-                                    {meaning.grammaticalContext}
-                                </p>
-                            </div>
+                        {/* Content */}
+                        <div className="p-4">
+                            {loading && (
+                                <div className="flex items-center justify-center py-6">
+                                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                                </div>
+                            )}
 
-                            {/* Context */}
-                            <div className="p-3 rounded-xl bg-muted/50">
-                                <p className="text-sm text-muted-foreground italic line-clamp-2">
-                                    &ldquo;{contextSentence}&rdquo;
-                                </p>
-                                <p className="text-xs text-muted-foreground/70 mt-1.5">
-                                    → {meaning.contextTranslation}
-                                </p>
-                            </div>
+                            {error && (
+                                <div className="text-center py-4">
+                                    <p className="text-sm text-destructive">{error}</p>
+                                    <button
+                                        onClick={onClose}
+                                        className="mt-2 text-sm text-muted-foreground hover:text-foreground"
+                                    >
+                                        Close
+                                    </button>
+                                </div>
+                            )}
 
-                            {/* Save button */}
-                            <button
-                                onClick={handleSave}
-                                disabled={saving || saved || !user}
-                                className={cn(
-                                    "w-full py-2.5 px-4 rounded-xl",
-                                    "flex items-center justify-center gap-2",
-                                    "text-sm font-medium transition-all",
-                                    saved
-                                        ? "bg-green-500/10 text-green-600 dark:text-green-400"
-                                        : "bg-primary text-primary-foreground hover:bg-primary/90",
-                                    (saving || !user) && "opacity-50 cursor-not-allowed"
-                                )}
-                            >
-                                {saving ? (
-                                    <>
-                                        <Loader2 className="w-4 h-4 animate-spin" />
-                                        Saving...
-                                    </>
-                                ) : saved ? (
-                                    <>
-                                        <Check className="w-4 h-4" />
-                                        Saved!
-                                    </>
-                                ) : (
-                                    <>
-                                        <BookPlus className="w-4 h-4" />
-                                        Save to Library
-                                    </>
-                                )}
-                            </button>
+                            {meaning && !loading && (
+                                <div className="space-y-3">
+                                    {/* Translation */}
+                                    <div>
+                                        <p className="text-lg font-medium">{meaning.translation}</p>
+                                        <p className="text-xs text-muted-foreground mt-0.5">
+                                            {meaning.grammaticalContext}
+                                        </p>
+                                    </div>
+
+                                    {/* Context */}
+                                    <div className="p-3 rounded-xl bg-muted/50">
+                                        <p className="text-sm text-muted-foreground italic line-clamp-2">
+                                            &ldquo;{contextSentence}&rdquo;
+                                        </p>
+                                        <p className="text-xs text-muted-foreground/70 mt-1.5">
+                                            → {meaning.contextTranslation}
+                                        </p>
+                                    </div>
+
+                                    {/* Save button */}
+                                    <button
+                                        onClick={handleSave}
+                                        disabled={saving || saved || !user}
+                                        className={cn(
+                                            "w-full py-2.5 px-4 rounded-xl",
+                                            "flex items-center justify-center gap-2",
+                                            "text-sm font-medium transition-all",
+                                            saved
+                                                ? "bg-green-500/10 text-green-600 dark:text-green-400"
+                                                : "bg-primary text-primary-foreground hover:bg-primary/90",
+                                            (saving || !user) && "opacity-50 cursor-not-allowed"
+                                        )}
+                                    >
+                                        {saving ? (
+                                            <>
+                                                <Loader2 className="w-4 h-4 animate-spin" />
+                                                Saving...
+                                            </>
+                                        ) : saved ? (
+                                            <>
+                                                <Check className="w-4 h-4" />
+                                                Saved!
+                                            </>
+                                        ) : (
+                                            <>
+                                                <BookPlus className="w-4 h-4" />
+                                                Save to Library
+                                            </>
+                                        )}
+                                    </button>
+                                </div>
+                            )}
                         </div>
-                    )}
-                </div>
-            </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </>
     );
 }

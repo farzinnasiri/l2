@@ -73,21 +73,25 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
                             💡 {item.hook}
                         </p>
                     )}
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1.5">
+                    <div className="flex items-center flex-wrap gap-x-2 gap-y-1.5 text-sm text-muted-foreground mt-1.5">
                         {/* Medium badge */}
                         {item.medium && (
                             <>
-                                <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-muted text-muted-foreground uppercase tracking-tight">
+                                <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-muted text-muted-foreground uppercase tracking-tight whitespace-nowrap">
                                     {item.medium.replace(/_/g, " ")}
                                 </span>
                                 <span className="text-muted-foreground/50">•</span>
                             </>
                         )}
-                        <span>{domain.icon}</span>
-                        <span>{domain.label}</span>
+                        <span className="flex items-center gap-1.5">
+                            <span>{domain.icon}</span>
+                            <span className="whitespace-nowrap">{domain.label}</span>
+                        </span>
                         <span className="text-muted-foreground/50">•</span>
-                        <Clock className="w-3.5 h-3.5" />
-                        <span>{readTimeMinutes} min</span>
+                        <span className="flex items-center gap-1.5 whitespace-nowrap">
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>{readTimeMinutes} min</span>
+                        </span>
                     </div>
                 </div>
 

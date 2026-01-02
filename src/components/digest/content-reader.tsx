@@ -206,7 +206,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
 
                 // Don't clear selection here - let popover close handle it
                 // This allows mobile users to adjust selection with handles
-            }, 200); // Wait 200ms for selection to stabilize
+            }, 400); // Wait 400ms for selection to stabilize (better for multi-word)
         };
 
         document.addEventListener('selectionchange', handleSelectionChange);
