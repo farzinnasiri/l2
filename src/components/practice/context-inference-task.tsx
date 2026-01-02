@@ -5,17 +5,19 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Eye, HelpCircle } from "lucide-react";
+import { Eye, LayoutGrid, Info } from "lucide-react";
 
 interface ContextInferenceTaskProps {
     term: Term;
     meaningIndex: number;
+    options?: string[];
     onComplete: (success: boolean, peeked: boolean) => void;
 }
 
-export function ContextInferenceTask({ term, meaningIndex, onComplete }: ContextInferenceTaskProps) {
+export function ContextInferenceTask({ term, meaningIndex, options = [], onComplete }: ContextInferenceTaskProps) {
     const [revealed, setRevealed] = useState(false);
-    const [peeked, setPeeked] = useState(false);
+    const [showingOptions, setShowingOptions] = useState(false);
+    const [selectedOption, setSelectedOption] = useState<string | null>(null);
     const [feedback, setFeedback] = useState<{ success: boolean; peeked: boolean } | null>(null);
     const meaning = term.meanings[meaningIndex];
 
@@ -24,14 +26,22 @@ export function ContextInferenceTask({ term, meaningIndex, onComplete }: Context
     // Highlight the term in the sentence
     const parts = sentence.split(new RegExp(`(\\b${term.term}\\b)`, 'gi'));
 
+    const handleOptionSelect = (option: string) => {
+        setSelectedOption(option);
+        const isCorrect = option.toLowerCase() === term.term.toLowerCase();
+        // Show Options counts as peeked (blocks promotion)
+        setFeedback({ success: isCorrect, peeked: true });
+    };
+
     const handleGrade = (success: boolean) => {
-        setFeedback({ success, peeked });
+        setFeedback({ success, peeked: showingOptions });
     };
 
     const handleNext = () => {
         if (feedback) onComplete(feedback.success, feedback.peeked);
     };
 
+    // Feedback screen after interaction
     if (feedback) {
         return (
             <motion.div
@@ -121,14 +131,39 @@ export function ContextInferenceTask({ term, meaningIndex, onComplete }: Context
                         ))}
                     </div>
 
+                    {/* Always show sentence translation to help infer meaning */}
+                    {meaning.contextTranslation && (
+                        <motion.div
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="mt-6 p-4 bg-secondary/30 rounded-xl text-center border border-dashed"
+                        >
+                            <div className="text-sm text-muted-foreground italic">
+                                {meaning.contextTranslation}
+                            </div>
+                        </motion.div>
+                    )}
+
+                    {/* Multiple choice options */}
                     <AnimatePresence>
-                        {peeked && !revealed && (
+                        {showingOptions && !revealed && options.length > 0 && (
                             <motion.div
-                                initial={{ opacity: 0, y: 10 }}
+                                initial={{ opacity: 0, y: 20 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                className="mt-8 p-4 bg-secondary/50 rounded-xl text-center border border-dashed"
+                                exit={{ opacity: 0, y: -10 }}
+                                className="mt-6 grid grid-cols-2 gap-3"
                             >
-                                <div className="text-lg font-semibold">{meaning.translation}</div>
+                                {options.map((option, i) => (
+                                    <Button
+                                        key={i}
+                                        variant="outline"
+                                        size="lg"
+                                        className="h-14 rounded-xl text-lg font-medium hover:bg-primary/10 hover:border-primary transition-all"
+                                        onClick={() => handleOptionSelect(option)}
+                                    >
+                                        {option}
+                                    </Button>
+                                ))}
                             </motion.div>
                         )}
                     </AnimatePresence>
@@ -138,16 +173,19 @@ export function ContextInferenceTask({ term, meaningIndex, onComplete }: Context
             <div className="space-y-4">
                 {!revealed ? (
                     <div className="flex flex-col gap-3">
-                        <Button
-                            variant="outline"
-                            size="lg"
-                            className="h-16 rounded-2xl border-2 text-lg font-semibold"
-                            onClick={() => setPeeked(true)}
-                            disabled={peeked}
-                        >
-                            <HelpCircle className="mr-2 h-5 w-5" />
-                            Peek Meaning
-                        </Button>
+                        {!showingOptions && options.length > 0 && (
+                            <Button
+                                variant="ghost"
+                                size="lg"
+                                className="h-14 rounded-2xl text-base font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-all"
+                                onClick={() => setShowingOptions(true)}
+                                title="Using hints won't count toward leveling up"
+                            >
+                                <LayoutGrid className="mr-2 h-4 w-4" />
+                                Show Options
+                                <Info className="ml-2 h-3.5 w-3.5 opacity-50" />
+                            </Button>
+                        )}
                         <Button
                             variant="default"
                             size="lg"

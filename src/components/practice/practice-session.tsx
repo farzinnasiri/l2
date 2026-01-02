@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { Term, TermMeaning } from "@/types";
-import { PracticeTask, selectSessionTerms, generateTasks, generateContextIfNeeded } from "@/lib/practice-logic";
+import { PracticeTask, selectSessionTerms, generateTasksWithOptions } from "@/lib/practice-logic";
 import { ModeSelectionCard } from "./mode-selection-card";
 import { IntroCard } from "./intro-card";
 import { ContextInferenceTask } from "./context-inference-task";
@@ -42,10 +42,15 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
 
     useEffect(() => {
         if (allTerms.length > 0 && state === 'loading') {
-            const selected = selectSessionTerms(allTerms, sessionSize);
-            setSelectedTerms(selected);
-            setTasks(generateTasks(selected));
-            setState('intro');
+            const prepareSession = async () => {
+                const selected = selectSessionTerms(allTerms, sessionSize);
+                setSelectedTerms(selected);
+                // Generate tasks with pre-generated options for context-inference
+                const tasksWithOptions = await generateTasksWithOptions(selected);
+                setTasks(tasksWithOptions);
+                setState('intro');
+            };
+            prepareSession();
         }
     }, [allTerms, state, sessionSize]);
 
@@ -172,6 +177,7 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
                             key={currentTask.id}
                             term={currentTask.term}
                             meaningIndex={currentTask.meaningIndex}
+                            options={currentTask.options}
                             onComplete={handleTaskComplete}
                         />
                     ) : (

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
     ArrowLeft,
@@ -19,6 +19,89 @@ import { FEED_CONFIG } from "@/constants/feed";
 import { updateReadProgress, toggleBookmark } from "@/lib/content-service";
 import { useAuth } from "@/components/auth-context";
 import { Button } from "@/components/ui/button";
+import { TextSelectionPopover } from "@/components/digest/text-selection-popover";
+
+// Text selection state
+interface TextSelection {
+    text: string;
+    context: string;
+    position: { x: number; y: number };
+}
+
+// Max words that can be selected
+const MAX_SELECTION_WORDS = 5;
+
+/**
+ * Extract context: 5 words before and 5 words after the selection,
+ * but strictly bounded by the current sentence.
+ */
+function extractSentenceContext(fullText: string, selectionStart: number, selectionLength: number): string {
+    const selectionEnd = selectionStart + selectionLength;
+    const NUM_WORDS_CONTEXT = 5;
+
+    // 1. Find the sentence boundaries first
+    const sentenceEnders = /[.!?;]/;
+
+    // Find sentence start
+    let sentenceStart = 0;
+    for (let i = selectionStart - 1; i >= 0; i--) {
+        const char = fullText[i];
+        if (sentenceEnders.test(char)) {
+            // Found a sentence ender, look for start of next sentence
+            sentenceStart = i + 1;
+            while (sentenceStart < selectionStart && /\s/.test(fullText[sentenceStart])) {
+                sentenceStart++;
+            }
+            break;
+        }
+    }
+
+    // Find sentence end
+    let sentenceEnd = fullText.length;
+    for (let i = selectionEnd; i < fullText.length; i++) {
+        const char = fullText[i];
+        if (sentenceEnders.test(char)) {
+            sentenceEnd = i + 1;
+            break;
+        }
+    }
+
+    // Get the full sentence for processing
+    const sentenceRaw = fullText.slice(sentenceStart, sentenceEnd);
+    // Calculate selection relative to this new sentence string
+    const relStart = selectionStart - sentenceStart;
+    const relEnd = relStart + selectionLength;
+
+    // 2. Grab words surrounding the selection within this sentence
+    const beforePart = sentenceRaw.slice(0, relStart);
+    const selectedPart = sentenceRaw.slice(relStart, relEnd);
+    const afterPart = sentenceRaw.slice(relEnd);
+
+    // Get last N words from beforePart
+    // We match non-whitespace sequences
+    const beforeWords = beforePart.match(/\S+/g) || [];
+    const contextBefore = beforeWords.slice(-NUM_WORDS_CONTEXT).join(" ");
+
+    // Get first N words from afterPart
+    const afterWords = afterPart.match(/\S+/g) || [];
+    const contextAfter = afterWords.slice(0, NUM_WORDS_CONTEXT).join(" ");
+
+    // Reconstruct with ellipses if needed
+    const hasMoreBefore = beforeWords.length > NUM_WORDS_CONTEXT;
+    const hasMoreAfter = afterWords.length > NUM_WORDS_CONTEXT;
+
+    let result = "";
+    if (hasMoreBefore) result += "...";
+    result += contextBefore ? (hasMoreBefore ? " " : "") + contextBefore + " " : "";
+
+    // Append the selected word(s)
+    result += selectedPart.trim();
+
+    result += contextAfter ? " " + contextAfter : "";
+    if (hasMoreAfter) result += "...";
+
+    return result.trim();
+}
 
 interface ContentReaderProps {
     item: ContentItem;
@@ -45,6 +128,93 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
     const [showTranslation, setShowTranslation] = useState(false);
     const [sentenceIndex, setSentenceIndex] = useState(0);
     const [paragraphIndex, setParagraphIndex] = useState(0);
+
+    // Text selection state for term lookup
+    const [selection, setSelection] = useState<TextSelection | null>(null);
+    const contentRef = useRef<HTMLDivElement>(null);
+
+    // Handle text selection from any view
+    const handleTextSelect = useCallback((sel: TextSelection) => {
+        setSelection(sel);
+    }, []);
+
+    const clearSelection = useCallback(() => {
+        setSelection(null);
+        // Also clear browser selection
+        window.getSelection()?.removeAllRanges();
+    }, []);
+
+    // Document-level selection listener for mobile compatibility
+    useEffect(() => {
+        let timeoutId: NodeJS.Timeout;
+
+        const handleSelectionChange = () => {
+            // Debounce to wait for selection to complete
+            clearTimeout(timeoutId);
+            timeoutId = setTimeout(() => {
+                const sel = window.getSelection();
+                if (!sel || sel.isCollapsed) return;
+
+                const text = sel.toString().trim();
+                if (!text) return;
+
+                // Check if selection is within our content
+                if (!contentRef.current) return;
+                const range = sel.getRangeAt(0);
+                if (!contentRef.current.contains(range.commonAncestorContainer)) return;
+
+                // Check word count (max 5 words)
+                const wordCount = text.split(/\s+/).filter(w => w.length > 0).length;
+                if (wordCount > MAX_SELECTION_WORDS) return;
+
+                // Extract smart context (sentence containing the selection)
+                let contextElement = range.commonAncestorContainer as HTMLElement;
+                while (contextElement && contextElement.tagName !== 'P') {
+                    contextElement = contextElement.parentElement as HTMLElement;
+                }
+                const fullText = contextElement?.textContent || text;
+
+                // Find position of selected text in the full content
+                const selectionStart = fullText.indexOf(text);
+                if (selectionStart === -1) {
+                    // Fallback to just the selected text if not found
+                    setSelection({
+                        text,
+                        context: text,
+                        position: {
+                            x: range.getBoundingClientRect().left + range.getBoundingClientRect().width / 2,
+                            y: range.getBoundingClientRect().top
+                        }
+                    });
+                    return;
+                }
+
+                // Extract the sentence containing the selection
+                const context = extractSentenceContext(fullText, selectionStart, text.length);
+
+                // Get selection position
+                const rect = range.getBoundingClientRect();
+
+                setSelection({
+                    text,
+                    context,
+                    position: {
+                        x: rect.left + rect.width / 2,
+                        y: rect.top
+                    }
+                });
+
+                // Don't clear selection here - let popover close handle it
+                // This allows mobile users to adjust selection with handles
+            }, 200); // Wait 200ms for selection to stabilize
+        };
+
+        document.addEventListener('selectionchange', handleSelectionChange);
+        return () => {
+            document.removeEventListener('selectionchange', handleSelectionChange);
+            clearTimeout(timeoutId);
+        };
+    }, []);
 
     // Flatten sentences for sentence mode navigation
     const allSentences: { sentence: ContentSentence; paragraphIndex: number }[] = [];
@@ -253,10 +423,13 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
             </div>
 
             {/* Content - scrollable for paragraph and article modes */}
-            <div className={cn(
-                "flex-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]",
-                mode === 'sentence' && phase === 'reading' ? "overflow-hidden" : "overflow-y-auto"
-            )}>
+            <div
+                ref={contentRef}
+                className={cn(
+                    "flex-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]",
+                    mode === 'sentence' && phase === 'reading' ? "overflow-hidden" : "overflow-y-auto"
+                )}
+            >
                 <div className="max-w-2xl mx-auto px-4 py-6 pb-24">
                     <AnimatePresence mode="wait">
                         {/* Start Screen */}
@@ -270,6 +443,12 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                             >
                                 <div className="w-full max-w-md p-8 rounded-3xl bg-card border border-border/50">
                                     <h2 className="text-2xl font-bold mb-2">{item.title}</h2>
+                                    {/* Hook - English primer */}
+                                    {item.hook && (
+                                        <p className="text-sm text-muted-foreground/90 mb-3">
+                                            💡 {item.hook}
+                                        </p>
+                                    )}
                                     <p className="text-muted-foreground mb-4">{item.topic}</p>
                                     <div className="flex items-center justify-center gap-4 text-sm text-muted-foreground mb-6">
                                         <span>{readTimeMinutes} min read</span>
@@ -353,6 +532,18 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                     </AnimatePresence>
                 </div>
             </div>
+
+            {/* Text Selection Popover */}
+            <AnimatePresence>
+                {selection && (
+                    <TextSelectionPopover
+                        selectedText={selection.text}
+                        contextSentence={selection.context}
+                        position={selection.position}
+                        onClose={clearSelection}
+                    />
+                )}
+            </AnimatePresence>
         </motion.div>
     );
 }
@@ -379,7 +570,9 @@ function SentenceView({ current, index, total, showTranslation, onNext, onPrev }
             className="flex flex-col items-center justify-center min-h-[50vh]"
         >
             <div className="w-full max-w-lg p-8 rounded-3xl bg-card border border-border/50">
-                <p className="text-2xl font-medium text-center leading-relaxed">
+                <p
+                    className="text-2xl font-medium text-center leading-relaxed select-text cursor-text"
+                >
                     {current.sentence.text}
                 </p>
 
@@ -452,7 +645,11 @@ function ParagraphView({ current, index, total, showTranslation, onNext, onPrev 
             className="flex flex-col items-center justify-center min-h-[50vh]"
         >
             <div className="w-full max-w-lg p-8 rounded-3xl bg-card border border-border/50">
-                <p className="text-lg leading-relaxed">{current.text}</p>
+                <p
+                    className="text-lg leading-relaxed select-text cursor-text"
+                >
+                    {current.text}
+                </p>
 
                 <AnimatePresence>
                     {showTranslation && (
@@ -520,7 +717,10 @@ function ArticleView({ paragraphs, showTranslation }: ArticleViewProps) {
         >
             <div className="space-y-6">
                 {paragraphs.map((p, idx) => (
-                    <p key={idx} className="text-lg leading-relaxed">
+                    <p
+                        key={idx}
+                        className="text-lg leading-relaxed select-text cursor-text"
+                    >
                         {p.text}
                     </p>
                 ))}

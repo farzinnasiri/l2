@@ -67,7 +67,22 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
             <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="flex-1 min-w-0">
                     <h3 className="font-semibold text-lg truncate">{item.title}</h3>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                    {/* Hook - English primer explaining the social move */}
+                    {item.hook && (
+                        <p className="text-sm text-muted-foreground/80 mt-1 line-clamp-2">
+                            💡 {item.hook}
+                        </p>
+                    )}
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1.5">
+                        {/* Medium badge */}
+                        {item.medium && (
+                            <>
+                                <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-muted text-muted-foreground uppercase tracking-tight">
+                                    {item.medium.replace(/_/g, " ")}
+                                </span>
+                                <span className="text-muted-foreground/50">•</span>
+                            </>
+                        )}
                         <span>{domain.icon}</span>
                         <span>{domain.label}</span>
                         <span className="text-muted-foreground/50">•</span>

@@ -15,7 +15,7 @@ import { db } from "@/lib/firebase";
 import { FEED_CONFIG } from "@/constants/feed";
 import { ContentItem, ContentItemInput, ContentGenerationLog, GeneratedContentResponse } from "@/types/content";
 import { UserProfile } from "@/types/user";
-import { generateDailyContent, generateSingleContent, getShuffledTopics, processGeneratedContent } from "@/lib/content-generation";
+import { generateDailyContent, generateSingleContent, processGeneratedContent } from "@/lib/content-generation";
 
 // =============================================================================
 // Collection References
@@ -391,6 +391,9 @@ export const generateAndSaveDailyContent = async (
             const input: ContentItemInput = {
                 title: raw.title,
                 topic: raw.topic,
+                hook: raw.hook,
+                medium: raw.medium,
+                stealables: raw.stealables,
                 paragraphs: processed.paragraphs,
                 generatedForDate: today,
             };
@@ -454,20 +457,20 @@ export const generateContentStreaming = async (
         }
     }
 
-    // Get topics for each item
-    const topics = getShuffledTopics(userProfile, countToGenerate);
+    // Generate all items in parallel (using index for variety)
     let currentGeneratedCount = previousCount;
-
-    // Generate all items in parallel
-    const generatePromises = topics.map(async (topic, index) => {
+    const generatePromises = Array.from({ length: countToGenerate }, (_, index) => index).map(async (index) => {
         try {
-            // Generate content
-            const raw = await generateSingleContent(userProfile, topic);
+            // Generate content with index for scenario variety
+            const raw = await generateSingleContent(userProfile, index);
             const processed = processGeneratedContent(raw);
 
             const input: ContentItemInput = {
                 title: raw.title,
                 topic: raw.topic,
+                hook: raw.hook,
+                medium: raw.medium,
+                stealables: raw.stealables,
                 paragraphs: processed.paragraphs,
                 generatedForDate: today,
             };

@@ -13,6 +13,7 @@ export interface PracticeTask {
     term: Term;
     meaningIndex: number; // Which meaning we are testing
     type: TaskType;
+    options?: string[];  // 4 options for context-inference (index 0 = correct answer)
 }
 
 export interface SessionStats {
@@ -138,6 +139,85 @@ export function generateTasks(terms: Term[]): PracticeTask[] {
     return shuffle(tasks);
 }
 
+/**
+ * Generate 3 distractor options for a context-inference task.
+ * Returns shuffled array of 4 options (correct answer + 3 distractors).
+ */
+async function generateDistractors(
+    correctTerm: string,
+    contextPhrase: string,
+    language: string = "Italian"
+): Promise<string[]> {
+    const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+    const ai = new GoogleGenAI({ apiKey: apiKey! });
+
+    const prompt = `You are helping create a language learning quiz. Given a sentence with a missing word, generate 3 plausible but INCORRECT alternative words.
+
+Language: ${language}
+Sentence: "${contextPhrase}"
+Correct word: "${correctTerm}"
+
+Generate 3 distractor words that:
+- Are real ${language} words
+- Could grammatically fit in the sentence (same part of speech)
+- Are clearly different in meaning from the correct word
+- Are appropriate for language learners
+
+Return ONLY a JSON array of exactly 3 strings, nothing else:
+["word1", "word2", "word3"]`;
+
+    try {
+        const response = await ai.models.generateContent({
+            model: "gemini-2.0-flash-lite",
+            contents: prompt,
+            config: {
+                responseMimeType: "application/json"
+            }
+        });
+
+        const resultText = response.text;
+        if (!resultText) throw new Error("No response from AI");
+
+        const distractors = JSON.parse(resultText) as string[];
+
+        // Combine correct answer with distractors and shuffle
+        const allOptions = [correctTerm, ...distractors.slice(0, 3)];
+        return shuffle(allOptions);
+    } catch (error) {
+        console.error("Failed to generate distractors:", error);
+        // Fallback: return just the correct answer with placeholder distractors
+        return shuffle([correctTerm, "—", "—", "—"]);
+    }
+}
+
+/**
+ * Generate tasks with pre-generated multiple choice options for context-inference tasks.
+ * This is async because it calls Gemini to generate distractors.
+ */
+export async function generateTasksWithOptions(terms: Term[], language: string = "Italian"): Promise<PracticeTask[]> {
+    const tasks = generateTasks(terms);
+
+    // Generate options for all context-inference tasks in parallel
+    const optionsPromises = tasks.map(async (task) => {
+        if (task.type === 'context-inference') {
+            const meaning = task.term.meanings[task.meaningIndex];
+            const contextPhrase = meaning.contextPhrase || "";
+
+            if (contextPhrase) {
+                const options = await generateDistractors(
+                    task.term.term,
+                    contextPhrase,
+                    language
+                );
+                return { ...task, options };
+            }
+        }
+        return task;
+    });
+
+    return Promise.all(optionsPromises);
+}
+
 function shuffle<T>(array: T[]): T[] {
     return [...array].sort(() => Math.random() - 0.5);
 }
@@ -161,7 +241,7 @@ export async function generateContextIfNeeded(term: string, language: string): P
     `;
 
     const response = await ai.models.generateContent({
-        model: "gemini-flash-lite-latest",
+        model: "gemini-2.0-flash-lite",
         contents: prompt,
         config: {
             responseMimeType: "application/json"
@@ -173,3 +253,4 @@ export async function generateContextIfNeeded(term: string, language: string): P
 
     return JSON.parse(resultText) as TermMeaning;
 }
+

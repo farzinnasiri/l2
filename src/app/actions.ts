@@ -1,6 +1,6 @@
 "use server";
 
-import { translateText, generateMeaningSuggestions, MeaningSuggestion } from "@/lib/gemini";
+import { translateText, generateMeaningSuggestions, MeaningSuggestion, getContextAwareMeaning, ContextAwareMeaning } from "@/lib/gemini";
 
 export async function translate(term: string, contextPhrase?: string) {
     try {
@@ -19,6 +19,20 @@ export async function generateMeanings(term: string, language: string): Promise<
         console.error("Meaning generation error:", error);
         const errorMessage = error instanceof Error ? error.message : String(error);
         throw new Error(`Failed to generate meanings: ${errorMessage}`);
+    }
+}
+
+export async function getTermMeaning(
+    term: string,
+    contextSentence: string,
+    language: string
+): Promise<ContextAwareMeaning> {
+    try {
+        return await getContextAwareMeaning(term, contextSentence, language);
+    } catch (error) {
+        console.error("Term meaning error:", error);
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        throw new Error(`Failed to get term meaning: ${errorMessage}`);
     }
 }
 

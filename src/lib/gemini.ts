@@ -60,6 +60,55 @@ Return the result strictly as JSON.
     };
 };
 
+export type ContextAwareMeaning = {
+    translation: string;          // The meaning in this specific context
+    grammaticalContext: string;   // e.g., "Verb (Past Participle)"
+    contextTranslation: string;   // Translation of the full context sentence
+};
+
+export const getContextAwareMeaning = async (
+    term: string,
+    contextSentence: string,
+    language: string
+): Promise<ContextAwareMeaning> => {
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
+
+    const prompt = `
+You are a language learning assistant. A user is learning ${language} and has selected the word/phrase "${term}" from this sentence:
+
+"${contextSentence}"
+
+Provide the meaning of "${term}" as it is used in THIS SPECIFIC context.
+
+Return:
+- translation: The English meaning of the term as used in this context
+- grammaticalContext: The grammatical form (e.g., "Verb (Infinitive)", "Noun (Feminine Plural)", "Adjective", "Idiomatic Expression")
+- contextTranslation: The full English translation of the context sentence
+`.trim();
+
+    const response = await ai.models.generateContent({
+        model: MODEL_NAME,
+        contents: prompt,
+        config: {
+            responseMimeType: "application/json",
+            responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                    translation: { type: Type.STRING },
+                    grammaticalContext: { type: Type.STRING },
+                    contextTranslation: { type: Type.STRING }
+                },
+                required: ["translation", "grammaticalContext", "contextTranslation"]
+            }
+        }
+    });
+
+    const resultText = response.text;
+    if (!resultText) throw new Error("No response from AI");
+
+    return JSON.parse(resultText) as ContextAwareMeaning;
+};
+
 export const generateMeaningSuggestions = async (
     term: string,
     language: string

@@ -1,16 +1,215 @@
 # L2 - Language Learning App
 
-A modern, PWA-enabled language learning application built with Next.js, Firebase, and Gemini AI.
+A modern language learning application that helps you master vocabulary through **personalized, authentic content** and **intelligent spaced repetition**. Built with Next.js, Firebase, and Gemini AI.
 
-## Features
+---
 
-- **Google Authentication**: Secure login via Firebase Auth.
-- **AI Translation**: Automatically translates terms and context phrases using Gemini Flash Lite.
-- **Spaced Repetition System (SRS)**: Smart practice algorithm prioritizing terms aimed for review.
-- **PWA Support**: Installable on mobile devices.
-- **Dynamic Level Indicators**: Color-coded sliders and circular progress rings with level-specific icons to track proficiency visually.
-- **Text-to-Speech (TTS)**: Instant pronunciation for terms and phrases with optimized prompt engineering and in-memory caching.
-- **Swipe to Delete**: Mobile-first interaction for managing your vocabulary list.
+## Product Overview
+
+L2 is designed for one thing: **learning vocabulary in context, the way real people speak**. Instead of sterile flashcards and textbook dialogues, L2 generates content that feels like authentic digital artifacts—WhatsApp messages, work chats, tweets, blog posts—tailored to your level, interests, and goals.
+
+---
+
+## Core Features
+
+### 1. **Personalized Onboarding: Who You Are Shapes What You Learn**
+
+When you first sign up, L2 builds a detailed learner profile through a multi-step onboarding flow. This isn't just setup—it's the foundation that powers every piece of content you'll see.
+
+#### What We Capture:
+
+1. **Your Identity**
+   - **Name**: For personalized greetings and UI elements
+   - **Birth Year**: Ensures age-appropriate cultural references and vocabulary
+
+2. **Your Language Journey**
+   - **Target Language**: What you're learning (currently Italian, German, Spanish)
+   - **Proficiency Level** (1-6):
+     - **Level 1 - Total Stranger**: "I don't recognize a single word"
+     - **Level 2 - The Tourist**: "I know 'Hello' and maybe 'Coffee'"
+     - **Level 3 - The Eavesdropper**: "I understand the gist but can't speak"
+     - **Level 4 - The Basic Speaker**: "I can survive daily life with simple sentences"
+     - **Level 5 - The Intermediate**: "I can discuss opinions, but struggle with nuance"
+     - **Level 6 - The Almost-Native**: "I'm refining my flow and professional vocabulary"
+
+3. **Your Learning Persona** (Choose 1)
+   
+   This dictates the **voice and tone** of all AI-generated content:
+   - **The Insider**: Street-smart, uses real slang and raw language from local bars
+   - **The Journalist**: Sharp, objective, sophisticated vocabulary
+   - **The Thinker**: Deep, contemplative, evocative language
+   - **The Catalyst**: High-energy, motivational, punchy sentences
+   - **The Tourguide**: Cultural, idiomatic, teaches regional expressions
+
+4. **Your Conversation Domains** (Select up to 5)
+   
+   These ground your content in **situations you care about**:
+   - **Core**: Food & Dining, Work & Office, Tech & Internet, Social Life & Dating, Travel & Navigation, News & Events
+   - **Advanced**: Psychology & Behavior, History & Society, Philosophy & Ideas, Science & Explanation
+
+5. **Your Primary Missions** (Select 1-2)
+   
+   Your high-level goals:
+   - **Social Ninja**: Understand memes, tweets, comments
+   - **The Professional**: Handle meetings and technical articles
+   - **The Explorer**: Navigate cities and talk to locals
+   - **The Intellectual**: Read philosophy and complex news
+   - **The Resident**: You're moving there soon; need to survive and thrive
+
+**How It Works:**
+All this data is stored in `users/{uid}` in Firestore. You can view and edit your profile anytime via **Settings → Profile**.
+
+---
+
+### 2. **Daily Digest: Graded Realism Content Pipeline**
+
+Every day, L2 generates up to `FEED_CONFIG.maxDailyItems` (currently **3**) pieces of reading content. But these aren't textbook stories—they're **authentic digital artifacts** designed to feel real.
+
+#### The Philosophy: "Graded Realism"
+
+Content must be:
+- **Authentically Messy**: Uses fillers, slang, fragments—like real native speakers
+- **Strategically Comprehensible**: Scaled to your exact proficiency level
+
+#### How Content is Generated
+
+**Step 1: The Director Selects a Scenario**
+
+Before calling the AI, the system deterministically picks:
+- **Medium** (artifact type): WhatsApp, Work Chat, Tweet, Email, Voice Note, Fridge Note, or Blog Post
+  - Mapped to your domains (e.g., "Work & Office" → Work Chat or Email)
+- **Speech Act** (social move): Apology, Request, Complaint, Excuse, Invitation, Refusal, Gossip, etc.
+  - Biased toward your persona (e.g., "The Insider" prefers Gossip and Small Talk)
+- **Topic**: Randomly selected from your chosen domains
+
+**Step 2: The AI Generates Content with Constraints**
+
+The system sends a **Chain-of-Thought prompt** to Gemini Flash that includes:
+- **System Persona**: A "Scriptwriter and Sociolinguist" who specializes in realism
+- **Grime Rules** for your level:
+  - **Level 1-2**: Simple grammar, max 1 filler (e.g., "Beh", "Allora"), no typos
+  - **Level 3-4**: Past tenses allowed, 2 fillers, contractions OK
+  - **Level 5-6**: Full native complexity, intentional typos, slang, idioms
+- **Few-Shot Examples**: "Bad generic" vs "Good grime" samples for your level
+- **Word Limits**: Scaled by medium (WhatsApp = 40 words, Blog = 200 words)
+
+**Step 3: The AI Returns Structured Content**
+
+Every piece includes:
+- **Hook** (English): A 1-sentence "social primer" explaining what you'll observe
+  - Example: *"How to apologize without losing face"*
+  - Displayed with 💡 on cards and start screen
+- **Medium**: The artifact type (e.g., "WORK CHAT")
+- **Title & Topic**: What the content is about
+- **Stealables**: 2-3 native-sounding phrases with explanations
+  - Example: `"Beh, vabbè" → "Filler combo that softens disagreement"`
+- **Paragraphs**: The actual content with sentence-level translations
+
+#### Business Rules
+
+- **Daily Limit**: Max `FEED_CONFIG.maxDailyItems` items per day (enforced even if user forces generation)
+- **Generation Block**: Won't generate new content if ≥ `FEED_CONFIG.maxUnreadBeforeBlock` (currently **5**) unread items exist
+- **Stale Content**: If yesterday's content is unread, a dismissible prompt appears
+
+#### Reading Experience
+
+Once you open a content item, you see:
+1. **Start Screen**: Title, hook (💡), topic, estimated read time
+2. **Reading Phase**: Choose your mode:
+   - **Sentence Mode**: Navigate one sentence at a time
+   - **Paragraph Mode**: Navigate paragraph-by-paragraph
+   - **Article Mode**: Full scrollable text
+3. **Interactive Reading (Smart Selection)**:
+   - **Select any term** (1-5 words) to get a context-aware translation
+   - **Gemini-Powered**: Meaning is specific to the current context
+   - **Smart Context**: Automatically extracts surrounding words within sentence boundaries
+   - **Save to Library**: Instantly save new terms or add new meanings to existing terms
+4. **End Screen**: 🎉 Completion celebration
+
+**Progress Tracking:**
+- 0-based indexing (sentence 1 of 10 = 0%, sentence 2 = 10%, etc.)
+- Progress saved automatically to Firestore
+
+---
+
+### 3. **Vocabulary Manager & Spaced Repetition**
+
+The core vocabulary system helps you **retain what you learn** through intelligent review scheduling.
+
+#### Adding Terms
+
+- **Manual Add**: Input a term, AI generates translation and context
+- **Language Aware**: System detects the source language from your input to ensure accurate suggestions
+
+#### Spaced Repetition (Levels 0-4)
+
+Terms progress through 5 levels:
+- **Level 0** (Slate): New term
+- **Level 1** (Orange): Seen once
+- **Level 2** (Gold): Getting familiar
+- **Level 3** (Teal): Well-known
+- **Level 4** (Emerald): Mastered
+
+Each level is visually represented with **color-coded progress rings** and icons.
+
+#### Practice Sessions
+
+**Mode Selection:**
+- **Quick Session**: 5 terms (10 tasks, ~5 minutes)
+- **Standard Session**: 10 terms (20 tasks, ~10 minutes)
+
+**Dual-Task Loop:**
+Every term is tested twice:
+1. **Context Inference**: Infer the meaning from a sentence (term is blurred)
+2. **Sentence Scramble**: Reconstruct the context sentence
+
+**Scoring:**
+- **Promotion**: Only levels up if **both tasks** completed without peeking
+- **Peeking**: Using "Show Options" or "Peek Meaning" blocks promotion
+- **Self-Grading**: "Reveal Term" → self-grade ("Knew It" vs "Didn't Know")
+
+---
+
+### 4. **Additional Features**
+
+- **Text-to-Speech (TTS)**: Gemini-powered pronunciation with in-memory caching
+- **Swipe to Delete**: Mobile-first vocabulary management
+- **Favorites**: Star terms for quick access
+- **Client-Side Search**: Instant search and filtering without Firebase re-reads
+- **AI Chat**: Dedicated chat interface for future conversational practice
+- **Terminal Game**: Retro text adventure for language practice
+
+---
+
+## Configuration Variables
+
+All behavioral settings are centralized in configuration files for easy adjustment:
+
+### Content Pipeline (`src/constants/content-pipeline.ts`)
+- **MEDIUMS**: Available artifact types (7 types)
+- **SPEECH_ACTS**: Social moves (12 types)
+- **GRIME_MATRIX**: Linguistic rules per level (6 levels)
+- **DOMAIN_TO_MEDIUM_MAP**: Which artifacts suit which domains
+
+### Feed Configuration (`src/constants/feed.ts`)
+- **maxDailyItems**: Daily content generation limit (currently 3)
+- **maxUnreadBeforeBlock**: Unread threshold for blocking generation (currently 5)
+- **complexity**: Word count, sentence length, paragraph count per proficiency level
+- **personaStyles**: Voice descriptions for each persona
+
+---
+
+## Tech Stack
+
+- **Framework**: Next.js 16 (App Router)
+- **Language**: TypeScript
+- **Styling**: Tailwind CSS v4, shadcn/ui (Radix Primitives)
+- **Backend**: Firebase (Auth, Firestore)
+- **AI**: @google/genai (Gemini Flash Preview)
+- **Animations**: framer-motion
+- **PWA**: next-pwa
+
+---
 
 ## Setup
 
@@ -22,10 +221,10 @@ A modern, PWA-enabled language learning application built with Next.js, Firebase
 
 ### 2. Environment Variables
 
-Create a \`.env.local\` file in the root directory:
+Create a `.env.local` file:
 
-\`\`\`bash
-# Firebase Client Config (Get these from Firebase Console > Project Settings)
+```bash
+# Firebase Client Config
 NEXT_PUBLIC_FIREBASE_API_KEY=...
 NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
 NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
@@ -33,51 +232,47 @@ NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
 NEXT_PUBLIC_FIREBASE_APP_ID=...
 
-# Gemini API Key (Get from Google AI Studio)
+# Gemini API Key
 GEMINI_API_KEY=...
-\`\`\`
+```
 
 ### 3. Firebase Setup
 
-1. Go to [Firebase Console](https://console.firebase.google.com/).
-2. Create a new project.
-3. Enable **Authentication** and add **Google** provider.
-4. Enable **Firestore Database** in **production mode**.
-   - Set security rules allows read/write for authenticated users:
-     \`\`\`
-     rules_version = '2';
-     service cloud.firestore {
-       match /databases/{database}/documents {
-         match /users/{userId}/{document=**} {
-           allow read, write: if request.auth != null && request.auth.uid == userId;
-         }
-       }
-     }
-     \`\`\`
+1. Create a Firebase project
+2. Enable **Google Authentication**
+3. Enable **Firestore** with security rules:
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
+```
 
 ### 4. Running Locally
 
-\`\`\`bash
+```bash
 npm install
 npm run dev
-\`\`\`
+```
 
-Visit \`http://localhost:3000\`.
+Visit `http://localhost:3000`
 
-## PWA
+---
 
-The app is configured as a PWA. To test installability, run the production build:
+## Deployment
 
-\`\`\`bash
+```bash
 npm run build
-npm start
-\`\`\`
+firebase deploy --only hosting
+```
 
-## Tech Stack
+---
 
-- Next.js 15 (App Router)
-- Tailwind CSS + shadcn/ui
-- Firebase (Auth, Firestore)
-- @google/genai (Gemini 1.5/2.0)
-- framer-motion (Gestures & Animations)
-- next-pwa
+## License
+
+MIT

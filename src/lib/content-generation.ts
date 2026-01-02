@@ -2,13 +2,20 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
 import { FEED_CONFIG } from "@/constants/feed";
 import { LANGUAGES } from "@/components/language-context";
-import { PROFICIENCY_LEVELS, DOMAINS, MISSIONS } from "@/constants/onboarding";
+import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
+import { CONTENT_SYSTEM_PROMPT } from "@/constants/content-pipeline";
 import { UserProfile } from "@/types/user";
 import { GeneratedContentResponse, ContentParagraph, ContentSentence } from "@/types/content";
+import { ContentScenario, selectScenario } from "@/lib/content-director";
 
 // =============================================================================
 // Zod Schemas for Validation (after response)
 // =============================================================================
+
+const stealableSchema = z.object({
+    phrase: z.string(),
+    explanation: z.string(),
+});
 
 const contentSentenceSchema = z.object({
     text: z.string(),
@@ -24,6 +31,9 @@ const contentParagraphSchema = z.object({
 const generatedContentSchema = z.object({
     title: z.string(),
     topic: z.string(),
+    hook: z.string(),
+    medium: z.string(),
+    stealables: z.array(stealableSchema),
     paragraphs: z.array(contentParagraphSchema),
 });
 
@@ -40,156 +50,168 @@ const getApiKey = (): string => {
 };
 
 // =============================================================================
-// Prompt Builder
+// Prompt Builder - Graded Realism
 // =============================================================================
 
-export const buildContentPrompt = (user: UserProfile, specificTopic?: string): string => {
-    const complexity = FEED_CONFIG.complexity[user.proficiency] || FEED_CONFIG.complexity[3];
-    const style = FEED_CONFIG.personaStyles[user.persona] || FEED_CONFIG.personaStyles[1];
+/**
+ * Build a Chain-of-Thought prompt for "Graded Realism" content generation.
+ * Uses the scenario from the Director to constrain the LLM output.
+ */
+export const buildContentPrompt = (user: UserProfile, scenario: ContentScenario): string => {
     const lang = LANGUAGES[user.targetLanguage as keyof typeof LANGUAGES]?.label || "Italian";
-
-    // Get domain labels
-    const domainLabels = user.domains
-        .map(id => DOMAINS.find(d => d.id === id)?.label)
-        .filter(Boolean)
-        .join(", ") || "general topics";
-
-    // Get mission labels
-    const missionLabels = user.missions
-        .map(id => MISSIONS.find(m => m.id === id)?.title)
-        .filter(Boolean)
-        .join(", ") || "general learning";
-
-    // Calculate age
     const age = new Date().getFullYear() - (user.birthYear || 1990);
-
-    // Get proficiency title
     const proficiencyTitle = PROFICIENCY_LEVELS.find(p => p.id === user.proficiency)?.title || "learner";
+    const { medium, mediumConfig, speechAct, grimeConstraints, topic } = scenario;
 
-    // Use specific topic if provided, otherwise use all domains
-    const topicToUse = specificTopic || domainLabels;
+    return `${CONTENT_SYSTEM_PROMPT}
 
-    return `You are a ${lang} language content creator specializing in educational content for language learners.
+---
 
-**Learner Profile:**
+**TASK**: Generate a [${mediumConfig.label}] in ${lang}.
+
+**LEARNER PROFILE**:
 - Age: ${age} years old
 - Proficiency: Level ${user.proficiency}/6 (${proficiencyTitle})
-- Learning goals: ${missionLabels}
-- General interests: ${domainLabels}
+- Persona: Uses ${grimeConstraints.fillersAllowed.slice(0, 3).join(", ")} style fillers
 
-**Your Writing Style:** Be ${style}. Match the learner's level exactly.
+**SCENARIO CONSTRAINTS**:
+- Medium: ${mediumConfig.label} (${mediumConfig.format} format)
+- Max words: ${mediumConfig.maxWords}
+- Topic: ${topic}
+- Speech Act: ${speechAct.label} — ${speechAct.description}
 
-**Content Requirements:**
-- Write in ${lang} (with English translations)
-- Total word count: ${complexity.wordCount[0]}-${complexity.wordCount[1]} words
-- Average sentence length: ${complexity.sentenceLength[0]}-${complexity.sentenceLength[1]} words
-- Number of paragraphs: ${complexity.paragraphs}
-- Vocabulary must be appropriate for level ${user.proficiency}
-- **IMPORTANT: The topic MUST be about: ${topicToUse}**
+**GRIME RULES FOR LEVEL ${user.proficiency}**:
+- Allowed fillers: ${grimeConstraints.fillersAllowed.join(", ")} (use max ${grimeConstraints.maxFillers})
+- Grammar: ${grimeConstraints.grammarNotes}
+- Sentence structure: ${grimeConstraints.sentenceStructure}
+- Typos allowed: ${grimeConstraints.typosAllowed ? "Yes (sparingly)" : "No"}
 
-**Important:**
-- Make it engaging and interesting to read
-- Use natural, authentic ${lang}
-- Each paragraph should flow logically to the next
-- Avoid overly complex grammar for lower proficiency levels
-- Include common phrases and expressions the learner can use in real life
+**FEW-SHOT EXAMPLES** for Level ${user.proficiency}:
+- ❌ BAD (too textbook): "${grimeConstraints.exampleBad}"
+- ✅ GOOD (realistic): "${grimeConstraints.exampleGood}"
 
-Create ONE piece of content about "${topicToUse}" that a ${proficiencyTitle} would enjoy reading and learn from.`;
+**OUTPUT REQUIREMENTS**:
+1. **hook** (English): A 1-sentence teaser explaining the "Social Move" the reader will observe. E.g., "${speechAct.exampleHook}"
+2. **medium**: Return "${medium}" exactly.
+3. **title** (${lang}): A short, catchy title for this content piece.
+4. **topic**: Return "${topic}" exactly.
+5. **stealables**: Identify 2-3 phrases that make this sound native. For each, provide:
+   - "phrase": The exact phrase from the content
+   - "explanation": Why it sounds native (e.g., "Uses the filler 'Beh' to soften disagreement")
+6. **paragraphs**: The actual content. For ${mediumConfig.format === "chat" ? "chat formats, use 1-2 short paragraphs (like chat bubbles)" : "article formats, use 2-3 flowing paragraphs"}.
+   - Each paragraph has: text (${lang}), translation (English), sentences (array of {text, translation}).
+
+**CRITICAL REMINDERS**:
+- Start IN MEDIA RES (middle of action). No "Hello, how are you?"
+- Match the ${mediumConfig.format} format exactly (${mediumConfig.format === "chat" ? "short, punchy, fragmented" : "flowing, structured"}).
+- INJECT grime naturally. Don't force every allowed filler.
+- The hook is in ENGLISH. Everything else is in ${lang} with translations.`;
 };
 
 // =============================================================================
-// Content Generation
+// Response Schema for Gemini
 // =============================================================================
 
-export const generateSingleContent = async (user: UserProfile, specificTopic?: string): Promise<GeneratedContentResponse> => {
-    const ai = new GoogleGenAI({ apiKey: getApiKey() });
-    const prompt = buildContentPrompt(user, specificTopic);
-
-    const response = await ai.models.generateContent({
-        model: FEED_CONFIG.model,
-        contents: prompt,
-        config: {
-            responseMimeType: "application/json",
-            temperature: 1.0,
-            responseSchema: {
+const getResponseSchema = () => ({
+    type: Type.OBJECT,
+    properties: {
+        title: { type: Type.STRING },
+        topic: { type: Type.STRING },
+        hook: { type: Type.STRING },
+        medium: { type: Type.STRING },
+        stealables: {
+            type: Type.ARRAY,
+            items: {
                 type: Type.OBJECT,
                 properties: {
-                    title: { type: Type.STRING },
-                    topic: { type: Type.STRING },
-                    paragraphs: {
+                    phrase: { type: Type.STRING },
+                    explanation: { type: Type.STRING },
+                },
+                required: ["phrase", "explanation"],
+            },
+        },
+        paragraphs: {
+            type: Type.ARRAY,
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    text: { type: Type.STRING },
+                    translation: { type: Type.STRING },
+                    sentences: {
                         type: Type.ARRAY,
                         items: {
                             type: Type.OBJECT,
                             properties: {
                                 text: { type: Type.STRING },
                                 translation: { type: Type.STRING },
-                                sentences: {
-                                    type: Type.ARRAY,
-                                    items: {
-                                        type: Type.OBJECT,
-                                        properties: {
-                                            text: { type: Type.STRING },
-                                            translation: { type: Type.STRING },
-                                        },
-                                        required: ["text", "translation"],
-                                    },
-                                },
                             },
-                            required: ["text", "translation", "sentences"],
+                            required: ["text", "translation"],
                         },
                     },
                 },
-                required: ["title", "topic", "paragraphs"],
+                required: ["text", "translation", "sentences"],
             },
+        },
+    },
+    required: ["title", "topic", "hook", "medium", "stealables", "paragraphs"],
+});
+
+// =============================================================================
+// Content Generation
+// =============================================================================
+
+/**
+ * Generate a single content item using the Graded Realism pipeline.
+ * @param user - The user profile
+ * @param itemIndex - Index for scenario variety (0, 1, 2 for daily items)
+ * @param specificTopic - Optional specific topic override
+ */
+export const generateSingleContent = async (
+    user: UserProfile,
+    itemIndex: number = 0,
+    specificTopic?: string
+): Promise<GeneratedContentResponse> => {
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
+
+    // Phase 1: Director selects scenario
+    const scenario = selectScenario(user, itemIndex, specificTopic);
+
+    // Phase 2: Build prompt with scenario constraints
+    const prompt = buildContentPrompt(user, scenario);
+
+    // Phase 3: Generate content
+    const response = await ai.models.generateContent({
+        model: FEED_CONFIG.model,
+        contents: prompt,
+        config: {
+            responseMimeType: "application/json",
+            temperature: 1.0,
+            responseSchema: getResponseSchema(),
         },
     });
 
     const resultText = response.text;
     if (!resultText) throw new Error("No response from AI");
 
-    // Parse and validate with Zod
+    // Phase 4: Parse and validate
     const parsed = generatedContentSchema.parse(JSON.parse(resultText));
     return parsed;
 };
 
 /**
- * Get shuffled topics for content generation
- */
-export const getShuffledTopics = (user: UserProfile, count: number): (string | undefined)[] => {
-    const userDomainLabels = user.domains
-        .map(id => DOMAINS.find(d => d.id === id)?.label)
-        .filter(Boolean) as string[];
-
-    if (userDomainLabels.length === 0) {
-        // No domains selected, return undefined topics
-        return Array(count).fill(undefined);
-    }
-
-    // Fisher-Yates shuffle
-    const shuffled = [...userDomainLabels];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-
-    // Return topics for each item (cycling if needed)
-    return Array.from({ length: count }, (_, i) => shuffled[i % shuffled.length]);
-};
-
-/**
- * Generate multiple content items for daily digest
+ * Generate multiple content items for daily digest.
+ * Uses sequential generation to avoid rate limits.
  */
 export const generateDailyContent = async (
     user: UserProfile,
     count: number = FEED_CONFIG.maxDailyItems
 ): Promise<GeneratedContentResponse[]> => {
     const results: GeneratedContentResponse[] = [];
-    const topics = getShuffledTopics(user, count);
 
     // Generate content items sequentially to avoid rate limits
     for (let i = 0; i < count; i++) {
         try {
-            const content = await generateSingleContent(user, topics[i]);
+            const content = await generateSingleContent(user, i);
             results.push(content);
         } catch (error) {
             console.error(`Failed to generate content item ${i + 1}:`, error);

@@ -11,10 +11,16 @@
       - **Quick Session**: 5 terms (10 tasks, ~5 minutes)
       - **Standard Session**: 10 terms (20 tasks, ~10 minutes)
     - **Dual-Task Loop**: Every term is tested twice—first via **Context Inference** (infer meaning from a sentence) then **Sentence Scramble** (reconstruct the context).
+    - **Context Inference Task**:
+      - Displays sentence with blurred term + **sentence translation** underneath (so learner can infer from meaning).
+      - **Show Options**: Reveals 4 multiple choice answers (1 correct + 3 AI-generated distractors). Options are pre-generated via Gemini 2.0 Flash Lite before session starts.
+      - **Visual Hierarchy**: "Show Options" button uses ghost/secondary styling (muted, smaller) with info icon (ⓘ). Native tooltip on hover explains: "Using hints won't count toward leveling up". "Reveal Term" is the prominent primary action.
+      - **Reveal Term**: Direct reveal with self-grading ("Knew It" vs "Didn't Know").
+      - Using "Show Options" counts as peeked (blocks promotion).
     - **Scoring & Promotion**:
       - **Promotion (Level Up)**: A term only levels up if **both** tasks in a session are completed successfully without peeking.
-      - **Peeking Penalty**: Clicking **"Peek Meaning"** reveals the translation but immediately flags the term as "tough" and **blocks promotion** for that session.
-      - **Self-Grading**: In Inference tasks, clicking **"Reveal Term"** shows the hidden word and requires the user to self-grade ("Knew It" vs "Didn't Know"). A "Knew It" grade after reveal *can* still allow promotion if no other peeks occurred.
+      - **Peeking Penalty**: Clicking **"Show Options"** or making wrong selection flags the term as "tough" and **blocks promotion** for that session.
+      - **Self-Grading**: In Inference tasks, clicking **"Reveal Term"** shows the hidden word and requires the user to self-grade. A "Knew It" grade after reveal *can* still allow promotion if no options were shown.
       - **Engagement Tracking**: `reviewCount` and `lastReviewedAt` are updated for every term encountered in a session, even if the user fails or peeks.
     - **Meaning Variety**: Intelligently selects different example sentences for the same term if available to prevent rote memorization. 
     - **Redacted UX**: Hidden terms in inference tasks use a "black bar" redacted aesthetic with a shimmer effect.
@@ -45,40 +51,44 @@
     - **Settings Integration**: Profile summary is viewable via the "Profile" tab in Settings, with deep-linking back to onboarding for edits.
     - **Adaptive UI**: Settings tabs use a responsive hiding strategy (labels hidden on mobile) to maintain layout integrity.
   - **Daily Digest**: AI-generated reading content personalized to user profile (`/feed`).
-    - **Content Generation**: 
-      - Uses Gemini 3 Flash Preview to generate 3 daily content items based on user's proficiency, domains, and persona.
-      - **Streaming Generation**: Items generated in parallel and appear one-by-one as they complete (not all at once).
-      - **Real-time UI Updates**: Each item is saved and displayed immediately via callback as it's generated.
-    - **Topic Diversity**: Random sampling (Fisher-Yates shuffle) ensures diverse topics across user's selected domains.
-    - **Complexity Scaling**: Word count, sentence length, and paragraph count adapt to proficiency level (1-6).
+    - **Graded Realism Pipeline** (Project RealTalk):
+      - **Philosophy**: Content feels like real digital artifacts (WhatsApp, Slack, Tweet), not textbook stories.
+      - **Director Layer** (`content-director.ts`): Selects scenario (medium, speech act) BEFORE calling LLM.
+      - **Single Source of Truth** (`content-pipeline.ts`): All generation behavior in one config.
+    - **Content Dimensions**:
+      - **Mediums**: WhatsApp, Work Chat, Tweet, Email, Voice Note, Fridge Note, Blog Post.
+      - **Speech Acts**: Apology, Request, Complaint, Excuse, Invitation, Refusal, etc.
+      - **Grime Matrix**: Linguistic constraints per level (fillers, grammar, typos allowed).
+    - **Generated Content Fields**:
+      - `hook`: English primer explaining the "social move" (💡 teaser on cards).
+      - `medium`: Artifact type badge displayed on cards.
+      - `stealables`: Native-sounding phrases with explanations.
+    - **Content Generation**:
+      - Uses Gemini 3 Flash Preview with Chain-of-Thought prompts.
+      - **Few-Shot Examples**: "Bad generic" vs "Good grime" examples injected per level.
+      - **Streaming Generation**: Items appear one-by-one as they complete.
+    - **Complexity Scaling**: Word count, sentence length, paragraph count adapt to proficiency (1-6).
     - **Three Reading Modes**:
-      - **Sentence Mode**: Navigate sentence-by-sentence with prev/next buttons. Progress = 0% on first sentence, increments per sentence.
-      - **Paragraph Mode**: Navigate paragraph-by-paragraph. Same navigation pattern as sentence mode.
-      - **Article Mode**: Full scrollable article with "Mark as Complete" button. No incremental progress.
+      - **Sentence Mode**: Navigate sentence-by-sentence. Progress = 0% on first sentence.
+      - **Paragraph Mode**: Navigate paragraph-by-paragraph.
+      - **Article Mode**: Full scrollable article with "Mark as Complete" button.
     - **Reading Flow**: Start screen → Reading phase → End screen (🎉 completion).
-    - **Progress Tracking**: 0-based indexing (item 1 of 10 = 0%, item 2 = 10%, completed = 100%).
-    - **Translation Toggle**: Inline translations available in all modes.
-    - **State Management**: Global `ContentProvider` context for items, unread counts, and generation status.
-    - **Navigation Badge**: 
-      - Unread count badge on dock icon with color thresholds (blue < 4, orange < 9, red ≥ 9).
-      - Orange ring appears when there's unacknowledged stale content.
-      - Badge returns to normal blue after user dismisses stale prompt (persisted via localStorage).
-    - **Stale Content Prompt**:
-      - Dismissible via X button or "Continue Reading" button.
-      - Dismissal state persisted in localStorage per-day (resets next day).
-      - Badge color and generation block reason update when dismissed.
     - **Business Rules**:
-      - Max 3 items generated per day (enforced even with force generation).
+      - Max 3 items generated per day.
       - Generation blocked if ≥5 unread items exist.
-      - Daily limit uses UTC timestamps with local timezone comparison.
-      - Generation log accumulates counts instead of overwriting.
-    - **Date Handling**:
-      - **Storage**: UTC timestamps (`Timestamp.now()`) for all logs.
-      - **Queries**: Converts local date to UTC range for accurate timezone-independent comparison.
-      - **Content Items**: Use local date strings for `generatedForDate` field.
-    - **Animations**: Smooth spring-based entrance animations for new items (no layout thrashing).
-    - **Collections**: `users/{uid}/digest` (content items), `users/{uid}/digestLogs` (generation tracking).
-    - **Config**: Centralized in `src/constants/feed.ts` (FEED_CONFIG).
+      - Stale content prompts for previous days' unread items.
+    - **Collections**: `users/{uid}/digest` (content), `users/{uid}/digestLogs` (generation tracking).
+    - **Config**: `src/constants/feed.ts` (FEED_CONFIG), `src/constants/content-pipeline.ts` (generation behavior).
+  - **Interactive Selection & Smart Translation**:
+    - **Context-Aware Meaning**: Uses Gemini 1.5 Flash to generate translations tailored to the specific context sentence.
+    - **Smart Context Extraction**: `extractSentenceContext` algorithm pulls a window of +/- 5 words around the selection, strictly bounded by sentence punctuation (`. ! ? ;`) to provide clean, minimal context.
+    - **Mobile Selection**: Implements a debounced `selectionchange` listener on `document` to reliably capture native mobile selections (long-press/handles) which standard `touchend` often misses.
+    - **Race Condition Prevention**: Relies exclusively on the document-level listener; legacy `onMouseUp`/`onTouchEnd` handlers in sub-components were removed to ensure the smart context logic isn't overridden by full-paragraph context.
+    - **Duplicate Detection**: 
+      - **Case-Insensitive Lookup**: Uses Firestore `in` query to check for both the exact selection and its lowercase variant (e.g., "Senti" vs "senti").
+      - **Atomic Updates**: If term exists, uses `arrayUnion` to add the new context/meaning to the existing `meanings` array without overwriting previous data.
+      - **Context Deduplication**: Checks for existing `contextPhrase` before updating to prevent identical entries.
+    - **UI/UX**: Glass-morphic popover with `framer-motion` spring animations, adjusting position based on viewport bounds to prevent clipping.
 
 ## Tech Stack
 - **Framework**: Next.js 16 (App Router)
@@ -137,10 +147,6 @@
 - **Terminal Cursor Alignment**: Custom terminal cursor in `/game` uses a hidden absolute input overlaid on a visual text container to ensure the blinker always hugs the text correctly.
 - **Strict Mode Side Effects**: Boot sequence in `/game` uses a `useRef` guard to prevent double-initialization in React Strict Mode dev environment.
 - **Search "Reload Effect" Glitch**: Fixed by implementing explicit `isLoading` state (separate from initial mounting) and keeping a client-side cache of terms to prevent the list from clearing and re-rendering when the query changes.
-
-## Roadmap / Future Context
-- **Multi-language**: Foundation exists (`LanguageContext`), but verified fully only for switching collections.
-- **Mobile**: PWA is configured (`next-pwa`). Ensure touch targets are large enough (44px+). The `LevelProgressRing` in term cards is sized at exactly 44px for optimal hit area.
 
 ## Rules for Agents
 1.  **Aesthetics First**: If the user asks for a UI change, prioritize visual polish (animations, spacing, colors).

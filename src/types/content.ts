@@ -21,6 +21,12 @@ export interface ContentParagraph {
     index: number;
 }
 
+// A "stealable" phrase the user should learn (native-sounding expressions)
+export interface StealablePhrase {
+    phrase: string;
+    explanation: string; // Why it sounds native
+}
+
 // Main content item stored in Firestore
 export interface ContentItem {
     id: string;
@@ -30,6 +36,11 @@ export interface ContentItem {
     title: string;
     topic: string;
     paragraphs: ContentParagraph[];
+
+    // Graded Realism fields (optional for backwards compatibility)
+    hook?: string; // English primer explaining the "social move"
+    medium?: string; // e.g., "whatsapp", "work_chat", "blog_post"
+    stealables?: StealablePhrase[]; // Native phrases to learn
 
     // Computed from paragraphs
     wordCount: number;
@@ -69,6 +80,9 @@ export interface ContentGenerationLog {
 export interface GeneratedContentResponse {
     title: string;
     topic: string;
+    hook: string; // English primer sentence
+    medium: string; // The artifact type used
+    stealables: { phrase: string; explanation: string }[]; // Native phrases
     paragraphs: {
         text: string;
         translation: string;
