@@ -5,7 +5,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Eye, LayoutGrid, Info } from "lucide-react";
+import { Eye, LayoutGrid } from "lucide-react";
 
 interface ContextInferenceTaskProps {
     term: Term;
@@ -174,17 +174,20 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
                 {!revealed ? (
                     <div className="flex flex-col gap-3">
                         {!showingOptions && options.length > 0 && (
-                            <Button
-                                variant="ghost"
-                                size="lg"
-                                className="h-14 rounded-2xl text-base font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-all"
-                                onClick={() => setShowingOptions(true)}
-                                title="Using hints won't count toward leveling up"
-                            >
-                                <LayoutGrid className="mr-2 h-4 w-4" />
-                                Show Options
-                                <Info className="ml-2 h-3.5 w-3.5 opacity-50" />
-                            </Button>
+                            <div className="flex flex-col gap-1.5">
+                                <Button
+                                    variant="ghost"
+                                    size="lg"
+                                    className="h-14 rounded-2xl text-base font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-all"
+                                    onClick={() => setShowingOptions(true)}
+                                >
+                                    <LayoutGrid className="mr-2 h-4 w-4" />
+                                    Show Options
+                                </Button>
+                                <p className="text-xs text-muted-foreground/40 text-center px-4">
+                                    with revealing the options, this term won't level up this session.
+                                </p>
+                            </div>
                         )}
                         <Button
                             variant="default"

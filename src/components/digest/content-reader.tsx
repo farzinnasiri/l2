@@ -349,20 +349,6 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                         </button>
 
                         <div className="flex items-center gap-2">
-                            {/* Translation toggle */}
-                            <button
-                                onClick={() => setShowTranslation(!showTranslation)}
-                                className={cn(
-                                    "p-2 rounded-full transition-colors",
-                                    showTranslation
-                                        ? "bg-primary/10 text-primary"
-                                        : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                                )}
-                                title="Toggle translation"
-                            >
-                                <Languages className="w-5 h-5" />
-                            </button>
-
                             {/* Bookmark */}
                             <button
                                 onClick={handleBookmark}
@@ -474,6 +460,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                                 index={sentenceIndex}
                                 total={totalSentences}
                                 showTranslation={showTranslation}
+                                onToggleTranslation={() => setShowTranslation(!showTranslation)}
                                 onNext={goNextSentence}
                                 onPrev={goPrevSentence}
                             />
@@ -487,6 +474,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                                 index={paragraphIndex}
                                 total={totalParagraphs}
                                 showTranslation={showTranslation}
+                                onToggleTranslation={() => setShowTranslation(!showTranslation)}
                                 onNext={goNextParagraph}
                                 onPrev={goPrevParagraph}
                             />
@@ -494,11 +482,28 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
 
                         {/* Reading: Article Mode */}
                         {phase === 'reading' && mode === 'article' && (
-                            <div key="article">
+                            <div key="article" className="relative">
                                 <ArticleView
                                     paragraphs={item.paragraphs}
                                     showTranslation={showTranslation}
                                 />
+
+                                {/* Translation toggle button - positioned at bottom right of content */}
+                                <div className="flex justify-end mt-6">
+                                    <button
+                                        onClick={() => setShowTranslation(!showTranslation)}
+                                        className={cn(
+                                            "p-3 rounded-full transition-colors shadow-lg",
+                                            showTranslation
+                                                ? "bg-primary/10 text-primary"
+                                                : "text-muted-foreground hover:text-foreground bg-card hover:bg-muted border border-border"
+                                        )}
+                                        title="Toggle translation"
+                                    >
+                                        <Languages className="w-5 h-5" />
+                                    </button>
+                                </div>
+
                                 {/* Finish button for article mode */}
                                 <div className="flex justify-center mt-8 mb-8">
                                     <Button onClick={handleFinish} size="lg" className="rounded-full px-8">
@@ -557,11 +562,12 @@ interface SentenceViewProps {
     index: number;
     total: number;
     showTranslation: boolean;
+    onToggleTranslation: () => void;
     onNext: () => void;
     onPrev: () => void;
 }
 
-function SentenceView({ current, index, total, showTranslation, onNext, onPrev }: SentenceViewProps) {
+function SentenceView({ current, index, total, showTranslation, onToggleTranslation, onNext, onPrev }: SentenceViewProps) {
     return (
         <motion.div
             initial={{ opacity: 0, x: 20 }}
@@ -569,7 +575,7 @@ function SentenceView({ current, index, total, showTranslation, onNext, onPrev }
             exit={{ opacity: 0, x: -20 }}
             className="flex flex-col items-center justify-center min-h-[50vh]"
         >
-            <div className="w-full max-w-lg p-8 rounded-3xl bg-card border border-border/50">
+            <div className="w-full max-w-lg p-8 rounded-3xl bg-card border border-border/50 relative">
                 <p
                     className="text-2xl font-medium text-center leading-relaxed select-text cursor-text"
                 >
@@ -592,6 +598,20 @@ function SentenceView({ current, index, total, showTranslation, onNext, onPrev }
                         </motion.div>
                     )}
                 </AnimatePresence>
+
+                {/* Translation toggle button - bottom right */}
+                <button
+                    onClick={onToggleTranslation}
+                    className={cn(
+                        "absolute bottom-4 right-4 p-2 rounded-full transition-colors",
+                        showTranslation
+                            ? "bg-primary/10 text-primary"
+                            : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    )}
+                    title="Toggle translation"
+                >
+                    <Languages className="w-5 h-5" />
+                </button>
             </div>
 
             {/* Navigation */}
@@ -632,11 +652,12 @@ interface ParagraphViewProps {
     index: number;
     total: number;
     showTranslation: boolean;
+    onToggleTranslation: () => void;
     onNext: () => void;
     onPrev: () => void;
 }
 
-function ParagraphView({ current, index, total, showTranslation, onNext, onPrev }: ParagraphViewProps) {
+function ParagraphView({ current, index, total, showTranslation, onToggleTranslation, onNext, onPrev }: ParagraphViewProps) {
     return (
         <motion.div
             initial={{ opacity: 0, x: 20 }}
@@ -644,7 +665,7 @@ function ParagraphView({ current, index, total, showTranslation, onNext, onPrev 
             exit={{ opacity: 0, x: -20 }}
             className="flex flex-col items-center justify-center min-h-[50vh]"
         >
-            <div className="w-full max-w-lg p-8 rounded-3xl bg-card border border-border/50">
+            <div className="w-full max-w-lg p-8 rounded-3xl bg-card border border-border/50 relative">
                 <p
                     className="text-lg leading-relaxed select-text cursor-text"
                 >
@@ -667,6 +688,20 @@ function ParagraphView({ current, index, total, showTranslation, onNext, onPrev 
                         </motion.div>
                     )}
                 </AnimatePresence>
+
+                {/* Translation toggle button - bottom right */}
+                <button
+                    onClick={onToggleTranslation}
+                    className={cn(
+                        "absolute bottom-4 right-4 p-2 rounded-full transition-colors",
+                        showTranslation
+                            ? "bg-primary/10 text-primary"
+                            : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                    )}
+                    title="Toggle translation"
+                >
+                    <Languages className="w-5 h-5" />
+                </button>
             </div>
 
             {/* Navigation */}
@@ -713,7 +748,7 @@ function ArticleView({ paragraphs, showTranslation }: ArticleViewProps) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="prose prose-lg dark:prose-invert max-w-none"
+            className="prose prose-lg dark:prose-invert max-w-none relative"
         >
             <div className="space-y-6">
                 {paragraphs.map((p, idx) => (

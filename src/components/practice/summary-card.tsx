@@ -24,7 +24,7 @@ export function SummaryCard({ terms, promotedIds, toughIds, onRestart }: Summary
         <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="flex flex-col space-y-8 p-4 w-full"
+            className="flex flex-col space-y-8 p-4 pb-24 w-full"
         >
             <div className="text-center space-y-2">
                 <div className="flex justify-center mb-4">
