@@ -31,12 +31,16 @@ const NAV_ITEMS = [
 function UnreadBadge({ count, hasStale }: { count: number; hasStale: boolean }) {
     if (count === 0) return null;
 
-    // Determine badge color based on thresholds
-    let bgColor = "bg-blue-500"; // Normal
-    if (count > FEED_CONFIG.badgeThresholds.warning) {
-        bgColor = "bg-red-500"; // Critical
-    } else if (count > FEED_CONFIG.badgeThresholds.normal) {
-        bgColor = "bg-orange-500"; // Warning
+    // Warning colors only show when there's unacknowledged stale content
+    // Once dismissed, badge returns to normal blue
+    let bgColor = "bg-blue-500"; // Normal (default)
+    if (hasStale) {
+        // Only show warning colors if stale content not acknowledged
+        if (count > FEED_CONFIG.badgeThresholds.warning) {
+            bgColor = "bg-red-500"; // Critical
+        } else if (count > FEED_CONFIG.badgeThresholds.normal) {
+            bgColor = "bg-orange-500"; // Warning
+        }
     }
 
     // Add ring for stale content

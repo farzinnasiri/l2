@@ -110,6 +110,7 @@ export const generateSingleContent = async (user: UserProfile, specificTopic?: s
         contents: prompt,
         config: {
             responseMimeType: "application/json",
+            temperature: 1.0,
             responseSchema: {
                 type: Type.OBJECT,
                 properties: {
@@ -152,6 +153,30 @@ export const generateSingleContent = async (user: UserProfile, specificTopic?: s
 };
 
 /**
+ * Get shuffled topics for content generation
+ */
+export const getShuffledTopics = (user: UserProfile, count: number): (string | undefined)[] => {
+    const userDomainLabels = user.domains
+        .map(id => DOMAINS.find(d => d.id === id)?.label)
+        .filter(Boolean) as string[];
+
+    if (userDomainLabels.length === 0) {
+        // No domains selected, return undefined topics
+        return Array(count).fill(undefined);
+    }
+
+    // Fisher-Yates shuffle
+    const shuffled = [...userDomainLabels];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+
+    // Return topics for each item (cycling if needed)
+    return Array.from({ length: count }, (_, i) => shuffled[i % shuffled.length]);
+};
+
+/**
  * Generate multiple content items for daily digest
  */
 export const generateDailyContent = async (
@@ -159,39 +184,12 @@ export const generateDailyContent = async (
     count: number = FEED_CONFIG.maxDailyItems
 ): Promise<GeneratedContentResponse[]> => {
     const results: GeneratedContentResponse[] = [];
-
-    // Get user's domains
-    const userDomainLabels = user.domains
-        .map(id => DOMAINS.find(d => d.id === id)?.label)
-        .filter(Boolean) as string[];
-
-    if (userDomainLabels.length === 0) {
-        // No domains selected, generate without specific topics
-        for (let i = 0; i < count; i++) {
-            try {
-                const content = await generateSingleContent(user);
-                results.push(content);
-            } catch (error) {
-                console.error(`Failed to generate content item ${i + 1}:`, error);
-            }
-        }
-        return results;
-    }
-
-    // Random sampling without replacement for this batch
-    // Shuffle domains using Fisher-Yates algorithm
-    const shuffledDomains = [...userDomainLabels];
-    for (let i = shuffledDomains.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffledDomains[i], shuffledDomains[j]] = [shuffledDomains[j], shuffledDomains[i]];
-    }
+    const topics = getShuffledTopics(user, count);
 
     // Generate content items sequentially to avoid rate limits
     for (let i = 0; i < count; i++) {
         try {
-            // Use modulo to cycle through shuffled domains if count > domains
-            const topic = shuffledDomains[i % shuffledDomains.length];
-            const content = await generateSingleContent(user, topic);
+            const content = await generateSingleContent(user, topics[i]);
             results.push(content);
         } catch (error) {
             console.error(`Failed to generate content item ${i + 1}:`, error);

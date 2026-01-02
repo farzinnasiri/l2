@@ -421,7 +421,6 @@ function SentenceView({ current, index, total, showTranslation, onNext, onPrev }
                     variant="outline"
                     size="icon"
                     onClick={onNext}
-                    disabled={index === total - 1}
                     className="rounded-full w-12 h-12"
                 >
                     <ChevronRight className="w-6 h-6" />
@@ -493,7 +492,6 @@ function ParagraphView({ current, index, total, showTranslation, onNext, onPrev 
                     variant="outline"
                     size="icon"
                     onClick={onNext}
-                    disabled={index === total - 1}
                     className="rounded-full w-12 h-12"
                 >
                     <ChevronRight className="w-6 h-6" />

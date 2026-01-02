@@ -2,23 +2,33 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Calendar, RefreshCw, Loader2 } from "lucide-react";
+import { Calendar, RefreshCw, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface StaleContentPromptProps {
-    onContinue: () => void;
+    onDismiss: () => void;
     onGenerateNew: () => void;
     isGenerating: boolean;
 }
 
-export function StaleContentPrompt({ onContinue, onGenerateNew, isGenerating }: StaleContentPromptProps) {
+export function StaleContentPrompt({ onDismiss, onGenerateNew, isGenerating }: StaleContentPromptProps) {
     return (
         <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-6 p-4 rounded-2xl border border-orange-500/30 bg-orange-500/5"
+            exit={{ opacity: 0, y: -10 }}
+            className="relative mb-6 p-4 rounded-2xl border border-orange-500/30 bg-orange-500/5"
         >
-            <div className="flex items-start gap-3">
+            {/* Close button */}
+            <button
+                onClick={onDismiss}
+                className="absolute top-3 right-3 p-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                aria-label="Dismiss"
+            >
+                <X className="w-4 h-4" />
+            </button>
+
+            <div className="flex items-center gap-3 pr-6">
                 <div className="w-10 h-10 rounded-full bg-orange-500/10 flex items-center justify-center shrink-0">
                     <Calendar className="w-5 h-5 text-orange-500" />
                 </div>
@@ -29,11 +39,11 @@ export function StaleContentPrompt({ onContinue, onGenerateNew, isGenerating }: 
                         Continue where you left off, or generate fresh content for today.
                     </p>
 
-                    <div className="flex gap-2 mt-3">
+                    <div className="flex flex-wrap items-center gap-2 mt-3">
                         <Button
                             variant="outline"
                             size="sm"
-                            onClick={onContinue}
+                            onClick={onDismiss}
                             className="rounded-full"
                         >
                             Continue Reading
@@ -45,9 +55,9 @@ export function StaleContentPrompt({ onContinue, onGenerateNew, isGenerating }: 
                             className="rounded-full"
                         >
                             {isGenerating ? (
-                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                <Loader2 className="w-4 h-4 animate-spin" />
                             ) : (
-                                <RefreshCw className="w-4 h-4 mr-2" />
+                                <RefreshCw className="w-4 h-4" />
                             )}
                             Generate New
                         </Button>

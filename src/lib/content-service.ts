@@ -15,7 +15,7 @@ import { db } from "@/lib/firebase";
 import { FEED_CONFIG } from "@/constants/feed";
 import { ContentItem, ContentItemInput, ContentGenerationLog, GeneratedContentResponse } from "@/types/content";
 import { UserProfile } from "@/types/user";
-import { generateDailyContent, processGeneratedContent } from "@/lib/content-generation";
+import { generateDailyContent, generateSingleContent, getShuffledTopics, processGeneratedContent } from "@/lib/content-generation";
 
 // =============================================================================
 // Collection References
@@ -29,6 +29,47 @@ const getGenerationLogCollection = (uid: string) =>
 
 const getGenerationLogRef = (uid: string, date: string) =>
     doc(db, "users", uid, "digestLogs", date);
+
+// =============================================================================
+// Date Helpers - UTC storage with local comparison
+// =============================================================================
+
+/**
+ * Get today's date in local timezone as YYYY-MM-DD string
+ */
+const getLocalDateString = (): string => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
+/**
+ * Get UTC timestamp range for today's local date
+ * Returns start (00:00:00 local) and end (23:59:59 local) as Firestore Timestamps
+ */
+const getTodayTimestampRange = (): { start: Timestamp; end: Timestamp } => {
+    const now = new Date();
+    // Start of today in local time
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    // End of today in local time
+    const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    return {
+        start: Timestamp.fromDate(startOfDay),
+        end: Timestamp.fromDate(endOfDay),
+    };
+};
+
+/**
+ * Convert a date string (YYYY-MM-DD) from content to local date for comparison
+ * The stored date is considered to be in UTC and converted to local
+ */
+const isDateBeforeToday = (dateString: string): boolean => {
+    const today = getLocalDateString();
+    return dateString < today;
+};
 
 // =============================================================================
 // Read Operations
@@ -108,22 +149,42 @@ export const getUnreadCount = async (uid: string): Promise<number> => {
 };
 
 /**
- * Check if content was generated today
+ * Check if content was generated today (using UTC timestamp with local date comparison)
+ * Queries for logs where triggeredAt falls within today's local date
  */
 export const getTodayGenerationLog = async (uid: string): Promise<ContentGenerationLog | null> => {
-    const today = new Date().toISOString().split('T')[0]; // "2025-12-31"
-    const logRef = getGenerationLogRef(uid, today);
-    const snapshot = await getDoc(logRef);
+    const { start, end } = getTodayTimestampRange();
+    const logsRef = getGenerationLogCollection(uid);
 
-    if (!snapshot.exists()) return null;
-    return snapshot.data() as ContentGenerationLog;
+    const q = query(
+        logsRef,
+        where("triggeredAt", ">=", start),
+        where("triggeredAt", "<=", end),
+        orderBy("triggeredAt", "desc"),
+        limit(1)
+    );
+
+    const snapshot = await getDocs(q);
+
+    if (snapshot.empty) return null;
+
+    // Aggregate all generation counts for today
+    let totalCount = 0;
+    snapshot.forEach(doc => {
+        const data = doc.data() as ContentGenerationLog;
+        totalCount += data.generatedCount || 0;
+    });
+
+    // Return the most recent log with aggregated count
+    const latestLog = snapshot.docs[0].data() as ContentGenerationLog;
+    return { ...latestLog, generatedCount: totalCount };
 };
 
 /**
  * Check if there's stale content (from previous days, still unread)
  */
 export const hasStaleContent = async (uid: string): Promise<boolean> => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateString();
     const digestRef = getDigestCollection(uid);
 
     const q = query(
@@ -292,9 +353,21 @@ export const generateAndSaveDailyContent = async (
     userProfile: UserProfile,
     forceGenerate: boolean = false
 ): Promise<{ success: boolean; itemIds: string[]; error?: string }> => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateString();
 
-    // Check if we should generate
+    // ALWAYS check daily limit, even with forceGenerate
+    const existingLog = await getTodayGenerationLog(uid);
+    const previousCount = existingLog?.generatedCount ?? 0;
+
+    if (previousCount >= FEED_CONFIG.maxDailyItems) {
+        return {
+            success: false,
+            itemIds: [],
+            error: `Daily limit reached (${FEED_CONFIG.maxDailyItems} items). Try again tomorrow!`
+        };
+    }
+
+    // forceGenerate only skips stale/unread checks, NOT the daily limit
     if (!forceGenerate) {
         const check = await checkShouldGenerate(uid);
         if (!check.shouldGenerate) {
@@ -326,11 +399,11 @@ export const generateAndSaveDailyContent = async (
             itemIds.push(id);
         }
 
-        // Log generation
+        // Log generation - ACCUMULATE count, don't overwrite
         await setDoc(getGenerationLogRef(uid, today), {
             uid,
             date: today,
-            generatedCount: itemIds.length,
+            generatedCount: previousCount + itemIds.length,
             triggeredAt: Timestamp.now(),
         });
 
@@ -343,4 +416,98 @@ export const generateAndSaveDailyContent = async (
             error: error instanceof Error ? error.message : "Unknown error"
         };
     }
+};
+
+/**
+ * Generate content items with streaming - each item is saved and reported
+ * via callback as soon as it completes. Items are generated in parallel.
+ */
+export const generateContentStreaming = async (
+    uid: string,
+    userProfile: UserProfile,
+    onItemGenerated: (item: ContentItem) => void,
+    forceGenerate: boolean = false
+): Promise<{ success: boolean; totalGenerated: number; error?: string }> => {
+    const today = getLocalDateString();
+
+    // Check daily limit
+    const existingLog = await getTodayGenerationLog(uid);
+    const previousCount = existingLog?.generatedCount ?? 0;
+
+    if (previousCount >= FEED_CONFIG.maxDailyItems) {
+        return {
+            success: false,
+            totalGenerated: 0,
+            error: `Daily limit reached (${FEED_CONFIG.maxDailyItems} items). Try again tomorrow!`
+        };
+    }
+
+    // Calculate how many items we can still generate today
+    const remainingSlots = FEED_CONFIG.maxDailyItems - previousCount;
+    const countToGenerate = Math.min(FEED_CONFIG.maxDailyItems, remainingSlots);
+
+    // forceGenerate only skips stale/unread checks
+    if (!forceGenerate) {
+        const check = await checkShouldGenerate(uid);
+        if (!check.shouldGenerate) {
+            return { success: false, totalGenerated: 0, error: check.reason };
+        }
+    }
+
+    // Get topics for each item
+    const topics = getShuffledTopics(userProfile, countToGenerate);
+    let currentGeneratedCount = previousCount;
+
+    // Generate all items in parallel
+    const generatePromises = topics.map(async (topic, index) => {
+        try {
+            // Generate content
+            const raw = await generateSingleContent(userProfile, topic);
+            const processed = processGeneratedContent(raw);
+
+            const input: ContentItemInput = {
+                title: raw.title,
+                topic: raw.topic,
+                paragraphs: processed.paragraphs,
+                generatedForDate: today,
+            };
+
+            // Save immediately
+            const id = await saveContentItem(uid, input);
+
+            // Get the full item to return
+            const savedItem = await getContentItem(uid, id);
+
+            // Update generation log (increment count)
+            currentGeneratedCount++;
+            await setDoc(getGenerationLogRef(uid, today), {
+                uid,
+                date: today,
+                generatedCount: currentGeneratedCount,
+                triggeredAt: Timestamp.now(),
+            });
+
+            // Notify via callback
+            if (savedItem) {
+                onItemGenerated(savedItem);
+            }
+
+            return { success: true, id };
+        } catch (error) {
+            console.error(`Failed to generate content item ${index + 1}:`, error);
+            return { success: false, error };
+        }
+    });
+
+    // Wait for all to complete
+    const results = await Promise.allSettled(generatePromises);
+    const successCount = results.filter(
+        r => r.status === 'fulfilled' && r.value.success
+    ).length;
+
+    return {
+        success: successCount > 0,
+        totalGenerated: successCount,
+        error: successCount === 0 ? "Failed to generate any content" : undefined
+    };
 };

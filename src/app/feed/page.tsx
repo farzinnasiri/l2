@@ -12,7 +12,7 @@ import { ContentReader } from "@/components/digest/content-reader";
 import { ContentItem } from "@/types/content";
 import { FEED_CONFIG } from "@/constants/feed";
 import { Button } from "@/components/ui/button";
-import { getDigestItems, generateAndSaveDailyContent, getContentItem } from "@/lib/content-service";
+import { getDigestItems, generateContentStreaming, getContentItem } from "@/lib/content-service";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { UserProfile } from "@/types/user";
@@ -28,7 +28,7 @@ const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
 
 export default function FeedPage() {
     const { user } = useAuth();
-    const { refreshItems, refreshUnreadCount, hasStale, canGenerate, generationBlockReason } = useContent();
+    const { refreshItems, refreshUnreadCount, hasStale, canGenerate, generationBlockReason, acknowledgeStale } = useContent();
 
     const [activeTab, setActiveTab] = useState<TabId>('today');
     const [items, setItems] = useState<ContentItem[]>([]);
@@ -75,7 +75,7 @@ export default function FeedPage() {
         refreshItems();
     }, [refreshItems]);
 
-    // Generate content handler
+    // Generate content handler - streaming version
     const handleGenerate = async (force: boolean = false) => {
         if (!user?.uid) return;
 
@@ -89,14 +89,21 @@ export default function FeedPage() {
             }
 
             const profile = userDoc.data() as UserProfile;
-            const result = await generateAndSaveDailyContent(user.uid, profile, force);
+
+            // Use streaming generation - items appear one by one
+            const result = await generateContentStreaming(
+                user.uid,
+                profile,
+                (newItem) => {
+                    // Add each item to the list as it arrives
+                    setItems(prev => [newItem, ...prev]);
+                },
+                force
+            );
 
             if (result.success) {
-                toast.success(`Generated ${result.itemIds.length} new content items!`);
-                // Refresh the list
-                const data = await getDigestItems(user.uid, 'unread');
-                setItems(data);
-                refreshUnreadCount();
+                toast.success(`Generated ${result.totalGenerated} new content items!`);
+                refreshItems();  // Updates hasStale, canGenerate, and unreadCount
             } else {
                 toast.error(result.error || "Failed to generate content");
             }
@@ -123,7 +130,7 @@ export default function FeedPage() {
             }
         }
         setSelectedItem(null);
-        refreshUnreadCount();
+        refreshItems();  // Updates canGenerate, generationBlockReason, and unreadCount
     };
 
     // Refresh list after actions
@@ -133,7 +140,7 @@ export default function FeedPage() {
         const filter = activeTab === 'today' ? 'unread' : activeTab === 'archive' ? 'archived' : 'bookmarked';
         const data = await getDigestItems(user.uid, filter);
         setItems(data);
-        refreshUnreadCount();
+        refreshItems();  // Updates canGenerate, generationBlockReason, and unreadCount
     };
 
     return (
@@ -142,32 +149,10 @@ export default function FeedPage() {
                 {/* Header */}
                 <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-lg border-b border-border/50">
                     <div className="max-w-2xl mx-auto px-4 py-4">
-                        <div className="flex items-center justify-between mb-4">
-                            <h1 className="text-2xl font-bold">{FEED_CONFIG.featureName}</h1>
-
-                            {/* Generate button in header */}
-                            {activeTab === 'today' && (
-                                <Button
-                                    onClick={() => handleGenerate(true)}
-                                    disabled={isGenerating}
-                                    size="sm"
-                                    variant="outline"
-                                    className="rounded-full"
-                                >
-                                    {isGenerating ? (
-                                        <Loader2 className="w-4 h-4 animate-spin" />
-                                    ) : (
-                                        <>
-                                            <Plus className="w-4 h-4 mr-1" />
-                                            Generate
-                                        </>
-                                    )}
-                                </Button>
-                            )}
-                        </div>
+                        <h1 className="text-2xl font-bold mb-4">{FEED_CONFIG.featureName}</h1>
 
                         {/* Tabs */}
-                        <div className="flex gap-2">
+                        <div className="flex justify-center gap-2">
                             {TABS.map((tab) => {
                                 const isActive = activeTab === tab.id;
                                 const Icon = tab.icon;
@@ -197,7 +182,7 @@ export default function FeedPage() {
                     {/* Stale content prompt */}
                     {activeTab === 'today' && hasStale && (
                         <StaleContentPrompt
-                            onContinue={() => { }}
+                            onDismiss={acknowledgeStale}
                             onGenerateNew={() => handleGenerate(true)}
                             isGenerating={isGenerating}
                         />
@@ -265,7 +250,7 @@ export default function FeedPage() {
                             animate={{ opacity: 1 }}
                             className="space-y-4"
                         >
-                            <AnimatePresence mode="popLayout">
+                            <AnimatePresence>
                                 {items.map((item) => (
                                     <DigestCard
                                         key={item.id}
@@ -275,31 +260,46 @@ export default function FeedPage() {
                                     />
                                 ))}
                             </AnimatePresence>
+
+                            {/* Generate button at end of list */}
+                            {activeTab === 'today' && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: 10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: 0.2 }}
+                                    className="mt-6 flex flex-col items-center gap-2"
+                                >
+                                    <Button
+                                        onClick={() => handleGenerate()}
+                                        disabled={isGenerating || !canGenerate}
+                                        size="lg"
+                                        variant="outline"
+                                        className="w-full max-w-md"
+                                    >
+                                        {isGenerating ? (
+                                            <>
+                                                <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                                                Generating Fresh Content...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Plus className="w-5 h-5 mr-2" />
+                                                Generate Fresh Content
+                                            </>
+                                        )}
+                                    </Button>
+                                    {!canGenerate && generationBlockReason && (
+                                        <p className="text-xs text-muted-foreground text-center">
+                                            {generationBlockReason}
+                                        </p>
+                                    )}
+                                </motion.div>
+                            )}
                         </motion.div>
                     )}
                 </div>
 
-                {/* Generate FAB (when content exists) */}
-                {activeTab === 'today' && !isLoading && items.length > 0 && canGenerate && (
-                    <motion.div
-                        initial={{ scale: 0 }}
-                        animate={{ scale: 1 }}
-                        className="fixed bottom-24 right-6"
-                    >
-                        <Button
-                            onClick={() => handleGenerate()}
-                            disabled={isGenerating}
-                            size="icon"
-                            className="w-14 h-14 rounded-full shadow-lg"
-                        >
-                            {isGenerating ? (
-                                <Loader2 className="w-6 h-6 animate-spin" />
-                            ) : (
-                                <Plus className="w-6 h-6" />
-                            )}
-                        </Button>
-                    </motion.div>
-                )}
+
             </div>
 
             {/* Content Reader Modal */}

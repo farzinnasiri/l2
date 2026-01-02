@@ -45,7 +45,10 @@
     - **Settings Integration**: Profile summary is viewable via the "Profile" tab in Settings, with deep-linking back to onboarding for edits.
     - **Adaptive UI**: Settings tabs use a responsive hiding strategy (labels hidden on mobile) to maintain layout integrity.
   - **Daily Digest**: AI-generated reading content personalized to user profile (`/feed`).
-    - **Content Generation**: Uses Gemini 3 Flash Preview to generate 3 daily content items based on user's proficiency, domains, and persona.
+    - **Content Generation**: 
+      - Uses Gemini 3 Flash Preview to generate 3 daily content items based on user's proficiency, domains, and persona.
+      - **Streaming Generation**: Items generated in parallel and appear one-by-one as they complete (not all at once).
+      - **Real-time UI Updates**: Each item is saved and displayed immediately via callback as it's generated.
     - **Topic Diversity**: Random sampling (Fisher-Yates shuffle) ensures diverse topics across user's selected domains.
     - **Complexity Scaling**: Word count, sentence length, and paragraph count adapt to proficiency level (1-6).
     - **Three Reading Modes**:
@@ -56,11 +59,24 @@
     - **Progress Tracking**: 0-based indexing (item 1 of 10 = 0%, item 2 = 10%, completed = 100%).
     - **Translation Toggle**: Inline translations available in all modes.
     - **State Management**: Global `ContentProvider` context for items, unread counts, and generation status.
-    - **Navigation Badge**: Unread count badge on dock icon with color thresholds (blue < 4, orange < 9, red ≥ 9) and stale content indicator.
+    - **Navigation Badge**: 
+      - Unread count badge on dock icon with color thresholds (blue < 4, orange < 9, red ≥ 9).
+      - Orange ring appears when there's unacknowledged stale content.
+      - Badge returns to normal blue after user dismisses stale prompt (persisted via localStorage).
+    - **Stale Content Prompt**:
+      - Dismissible via X button or "Continue Reading" button.
+      - Dismissal state persisted in localStorage per-day (resets next day).
+      - Badge color and generation block reason update when dismissed.
     - **Business Rules**:
-      - Max 3 items generated per day
-      - Generation blocked if ≥5 unread items exist
-      - Stale content prompt for previous days' unread items
+      - Max 3 items generated per day (enforced even with force generation).
+      - Generation blocked if ≥5 unread items exist.
+      - Daily limit uses UTC timestamps with local timezone comparison.
+      - Generation log accumulates counts instead of overwriting.
+    - **Date Handling**:
+      - **Storage**: UTC timestamps (`Timestamp.now()`) for all logs.
+      - **Queries**: Converts local date to UTC range for accurate timezone-independent comparison.
+      - **Content Items**: Use local date strings for `generatedForDate` field.
+    - **Animations**: Smooth spring-based entrance animations for new items (no layout thrashing).
     - **Collections**: `users/{uid}/digest` (content items), `users/{uid}/digestLogs` (generation tracking).
     - **Config**: Centralized in `src/constants/feed.ts` (FEED_CONFIG).
 
