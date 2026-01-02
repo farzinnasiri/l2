@@ -36,7 +36,7 @@
   - **Level Indicators**: 
     - **Dashboard**: Circular `LevelProgressRing` with icons (Star, Zap, Activity, GraduationCap, Check). Fills 25% per level.
     - **Detail/Add**: Highly visual `LevelSlider` with progressive fill and color-shifting labels.
-  - **TTS (Text-to-Speech)**: Gemini-powered pronunciation.
+  - **TTS (Text-to-Speech)**: Gemini-powered pronunciation. Feature flagged via `FEATURES.TTS_ENABLED`.
     - **Caching**: In-memory caching for repeat plays (50 entries).
     - **Optimized Prompts**: Specific prompts for single words vs. phrases for better pronunciation accuracy.
     - **Lifecycle Aware**: Automatically stops playback on navigation or tab switch.
@@ -138,6 +138,10 @@
 - `src/components`: Reusable UI & Logical components.
 - `src/lib`: Utilities (firebase init, gemini client).
 - `src/types`: Shared TypeScript interfaces (`Term`).
+
+### 5. Feature Flags
+- `src/constants/features.ts`: Central location for toggling experimental or optional features.
+  - `TTS_ENABLED`: Controls visibility and functionality of Text-to-Speech pronunciation.
 
 ## Known Issues / History
 - **Vanishing Dialogs**: Native `window.confirm` interacts poorly with some React/Touch events. Always use controlled Shadcn `AlertDialog` components.

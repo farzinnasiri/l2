@@ -5,6 +5,7 @@ import { useTTS } from "@/components/tts-context";
 import { Button } from "@/components/ui/button";
 import { Loader2, Volume2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FEATURES } from "@/constants/features";
 
 interface TTSPlayButtonProps {
     text: string;
@@ -14,6 +15,11 @@ interface TTSPlayButtonProps {
 
 export function TTSPlayButton({ text, className, size = "icon" }: TTSPlayButtonProps) {
     const { play, isPlaying, isLoading, currentText } = useTTS();
+
+    // Feature flag check - return null if TTS is disabled
+    if (!FEATURES.TTS_ENABLED) {
+        return null;
+    }
 
     const isThisActive = currentText === text;
     const isThisLoading = isLoading && isThisActive;
