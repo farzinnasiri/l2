@@ -55,43 +55,111 @@ When you first sign up, L2 builds a detailed learner profile through a multi-ste
    - **The Explorer**: Navigate cities and talk to locals
    - **The Intellectual**: Read philosophy and complex news
    - **The Resident**: You're moving there soon; need to survive and thrive
+1.  **Your Identity**
+    -   **Name**: For personalized greetings and UI elements
+    -   **Birth Year**: Ensures age-appropriate cultural references and vocabulary
+
+2.  **Your Language Journey**
+    -   **Target Language**: What you're learning (currently Italian, German, Spanish)
+    -   **Proficiency Level** (1-6):
+        -   **Level 1 - Total Stranger**: "I don't recognize a single word"
+        -   **Level 2 - The Tourist**: "I know 'Hello' and maybe 'Coffee'"
+        -   **Level 3 - The Eavesdropper**: "I understand the gist but can't speak"
+        -   **Level 4 - The Basic Speaker**: "I can survive daily life with simple sentences"
+        -   **Level 5 - The Intermediate**: "I can discuss opinions, but struggle with nuance"
+        -   **Level 6 - The Almost-Native**: "I'm refining my flow and professional vocabulary"
+
+3.  **Your Learning Persona** (Choose 1)
+
+    This dictates the **voice and tone** of all AI-generated content:
+    -   **The Insider**: Street-smart, uses real slang and raw language from local bars
+    -   **The Journalist**: Sharp, objective, sophisticated vocabulary
+    -   **The Thinker**: Deep, contemplative, evocative language
+    -   **The Catalyst**: High-energy, motivational, punchy sentences
+    -   **The Tourguide**: Cultural, idiomatic, teaches regional expressions
+
+4.  **Your Conversation Domains** (Select up to 5)
+
+    These ground your content in **situations you care about**:
+    -   **Core**: Food & Dining, Work & Office, Tech & Internet, Social Life & Dating, Travel & Navigation, News & Events
+    -   **Advanced**: Psychology & Behavior, History & Society, Philosophy & Ideas, Science & Explanation
+
+5.  **Your Primary Missions** (Select 1-2)
+
+    Your high-level goals:
+    -   **Social Ninja**: Understand memes, tweets, comments
+    -   **The Professional**: Handle meetings and technical articles
+    -   **The Explorer**: Navigate cities and talk to locals
+    -   **The Intellectual**: Read philosophy and complex news
+    -   **The Resident**: You're moving there soon; need to survive and thrive
 
 **How It Works:**
 All this data is stored in `users/{uid}` in Firestore. You can view and edit your profile anytime via **Settings → Profile**.
 
 ---
 
-### 2. **Daily Digest: Graded Realism Content Pipeline**
+### 2. **Daily Digest: Graded Realism with Content Entropy System**
 
-Every day, L2 generates up to `FEED_CONFIG.maxDailyItems` (currently **3**) pieces of reading content. But these aren't textbook stories—they're **authentic digital artifacts** designed to feel real.
+Every day, L2 generates up to `FEED_CONFIG.maxDailyItems` (currently **10**) pieces of reading content. But these aren't textbook stories—they're **authentic digital artifacts** designed to feel real and unpredictable.
 
-#### The Philosophy: "Graded Realism"
+#### The Philosophy: "Graded Realism" + "Controlled Chaos"
 
 Content must be:
 - **Authentically Messy**: Uses fillers, slang, fragments—like real native speakers
 - **Strategically Comprehensible**: Scaled to your exact proficiency level
+- **Unpredictably Fresh**: 6 dimensions of entropy ensure no two pieces feel the same
 
 #### How Content is Generated
 
-**Step 1: The Director Selects a Scenario**
+**Step 1: The Director Selects a Scenario with Entropy**
 
-Before calling the AI, the system deterministically picks:
-- **Medium** (artifact type): WhatsApp, Work Chat, Tweet, Email, Voice Note, Fridge Note, or Blog Post
-  - Mapped to your domains (e.g., "Work & Office" → Work Chat or Email)
-- **Speech Act** (social move): Apology, Request, Complaint, Excuse, Invitation, Refusal, Gossip, etc.
-  - Biased toward your persona (e.g., "The Insider" prefers Gossip and Small Talk)
-- **Topic**: Randomly selected from your chosen domains
+Before calling the AI, the system deterministically picks across **6 dimensions**:
 
-**Step 2: The AI Generates Content with Constraints**
+1.  **Topic with Exploration (20% discovery mode)**:
+    -   80% of the time: Your chosen domains
+    -   20% of the time: **Adjacent topics** for intellectual discovery
+        -   Example: If you selected "Tech & Software", you might get "cryptography and privacy" or "the attention economy"
+        -   150 curated adjacent topics across all domains
+
+2.  **Medium** (artifact type): WhatsApp, Work Chat, Tweet, Email, Voice Note, Fridge Note, or Blog Post
+    -   Mapped to your domains (e.g., "Work & Office" → Work Chat or Email)
+
+3.  **Speech Act** (social move): Apology, Request, Complaint, Excuse, Invitation, Refusal, Gossip, etc.
+    -   Biased toward your persona (e.g., "The Insider" prefers Gossip and Small Talk)
+
+4.  **Angle Directive** (how to approach the topic):
+    -   `zoom_micro`: Focus on one tiny detail
+    -   `compare`: Juxtapose two things
+    -   `origin_story`: Trace how something began
+    -   `misconception`: Bust a common myth
+    -   `listicle`: Structure as a short list
+    -   And 3 more meta-level creative constraints
+
+5.  **Take** (stance/perspective, persona-biased):
+    -   Contrarian, Nostalgic, Futurist, Provocateur, Celebratory, Confessional, etc.
+
+6.  **Tone** (emotional coloring, persona-biased):
+    -   Sarcastic, Enthusiastic, Dry, Melancholic, Raw (profane), Whimsical, Stoic, etc.
+
+**Step 2: Vocabulary Seeding (Hot/Cold Strategy)**
+
+The system fetches terms from your library using a 60/40 split:
+- **Hot Pool (60%)**: Recently reviewed terms (last 3 days) for reinforcement
+- **Cold Pool (40%)**: Stale terms (7+ days) for retrieval practice
+- Injected naturally into the content if contextually appropriate
+
+**Step 3: The AI Generates Content with Constraints**
 
 The system sends a **Chain-of-Thought prompt** to Gemini Flash that includes:
 - **System Persona**: A "Scriptwriter and Sociolinguist" who specializes in realism
+- **Voice Directives**: Combination of Angle + Take + Tone for unique flavor
 - **Grime Rules** for your level:
   - **Level 1-2**: Simple grammar, max 1 filler (e.g., "Beh", "Allora"), no typos
   - **Level 3-4**: Past tenses allowed, 2 fillers, contractions OK
   - **Level 5-6**: Full native complexity, intentional typos, slang, idioms
 - **Few-Shot Examples**: "Bad generic" vs "Good grime" samples for your level
-- **Word Limits**: Scaled by medium (WhatsApp = 40 words, Blog = 200 words)
+- **Target Word Count**: Jittered ±20% for length variety
+- **Vocabulary Seeds**: Specific terms to weave in naturally
 
 **Step 3: The AI Returns Structured Content**
 

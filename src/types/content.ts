@@ -42,6 +42,16 @@ export interface ContentItem {
     medium?: string; // e.g., "whatsapp", "work_chat", "blog_post"
     stealables?: StealablePhrase[]; // Native phrases to learn
 
+    // Entropy System metadata (for analytics/debugging)
+    meta?: {
+        isExploration: boolean;     // Was this an adjacent topic?
+        angleDirective: string;     // e.g., "zoom_micro", "compare"
+        take: string;               // e.g., "contrarian", "nostalgic"
+        tone: string;               // e.g., "sarcastic", "enthusiastic"
+        targetWordCount: number;    // Jittered word count target
+        vocabularySeeds?: string[]; // Terms we tried to inject
+    };
+
     // Computed from paragraphs
     wordCount: number;
     estimatedReadTime: number; // seconds

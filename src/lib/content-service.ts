@@ -13,9 +13,12 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { FEED_CONFIG } from "@/constants/feed";
-import { ContentItem, ContentItemInput, ContentGenerationLog, GeneratedContentResponse } from "@/types/content";
+import { VOCAB_SEEDS_PER_MEDIUM } from "@/constants/content-pipeline";
+import { ContentItem, ContentItemInput, ContentGenerationLog } from "@/types/content";
 import { UserProfile } from "@/types/user";
-import { generateDailyContent, generateSingleContent, processGeneratedContent } from "@/lib/content-generation";
+import { generateSingleContent, processGeneratedContent, GenerationResult } from "@/lib/content-generation";
+import { selectScenario } from "@/lib/content-director";
+import { getVocabularySeedsWithFallback } from "@/lib/vocabulary-seeder";
 
 // =============================================================================
 // Collection References
@@ -346,11 +349,13 @@ export const checkShouldGenerate = async (uid: string): Promise<{
 };
 
 /**
- * Generate and save daily content for a user
+ * Generate and save daily content for a user.
+ * Note: This function is kept for backwards compatibility but generateContentStreaming is preferred.
  */
 export const generateAndSaveDailyContent = async (
     uid: string,
     userProfile: UserProfile,
+    collectionName: string = 'terms', // For vocabulary seeding
     forceGenerate: boolean = false
 ): Promise<{ success: boolean; itemIds: string[]; error?: string }> => {
     const today = getLocalDateString();
@@ -376,30 +381,49 @@ export const generateAndSaveDailyContent = async (
     }
 
     try {
-        // Generate content
-        const generatedItems = await generateDailyContent(userProfile);
+        const itemIds: string[] = [];
+        const countToGenerate = Math.min(FEED_CONFIG.maxDailyItems, FEED_CONFIG.maxDailyItems - previousCount);
 
-        if (generatedItems.length === 0) {
-            return { success: false, itemIds: [], error: "Failed to generate content" };
+        // Generate items sequentially
+        for (let i = 0; i < countToGenerate; i++) {
+            try {
+                // Get scenario to determine vocab seed count
+                const scenario = selectScenario(userProfile, i);
+                const vocabSeedCount = VOCAB_SEEDS_PER_MEDIUM[scenario.medium] || 2;
+
+                // Fetch vocabulary seeds
+                const vocabSeeds = await getVocabularySeedsWithFallback(
+                    uid,
+                    collectionName,
+                    vocabSeedCount,
+                    `${today}-${i}`
+                );
+
+                // Generate content with vocabulary seeds
+                const result = await generateSingleContent(userProfile, i, vocabSeeds);
+                const processed = processGeneratedContent(result.content);
+
+                const input: ContentItemInput = {
+                    title: result.content.title,
+                    topic: result.content.topic,
+                    hook: result.content.hook,
+                    medium: result.content.medium,
+                    stealables: result.content.stealables,
+                    paragraphs: processed.paragraphs,
+                    generatedForDate: today,
+                    meta: result.meta,
+                };
+
+                const id = await saveContentItem(uid, input);
+                itemIds.push(id);
+            } catch (itemError) {
+                console.error(`Failed to generate item ${i + 1}:`, itemError);
+                // Continue with remaining items
+            }
         }
 
-        // Save each item
-        const itemIds: string[] = [];
-        for (const raw of generatedItems) {
-            const processed = processGeneratedContent(raw);
-
-            const input: ContentItemInput = {
-                title: raw.title,
-                topic: raw.topic,
-                hook: raw.hook,
-                medium: raw.medium,
-                stealables: raw.stealables,
-                paragraphs: processed.paragraphs,
-                generatedForDate: today,
-            };
-
-            const id = await saveContentItem(uid, input);
-            itemIds.push(id);
+        if (itemIds.length === 0) {
+            return { success: false, itemIds: [], error: "Failed to generate any content" };
         }
 
         // Log generation - ACCUMULATE count, don't overwrite
@@ -429,6 +453,7 @@ export const generateContentStreaming = async (
     uid: string,
     userProfile: UserProfile,
     onItemGenerated: (item: ContentItem) => void,
+    collectionName: string = 'terms', // For vocabulary seeding
     forceGenerate: boolean = false
 ): Promise<{ success: boolean; totalGenerated: number; error?: string }> => {
     const today = getLocalDateString();
@@ -461,18 +486,31 @@ export const generateContentStreaming = async (
     let currentGeneratedCount = previousCount;
     const generatePromises = Array.from({ length: countToGenerate }, (_, index) => index).map(async (index) => {
         try {
-            // Generate content with index for scenario variety
-            const raw = await generateSingleContent(userProfile, index);
-            const processed = processGeneratedContent(raw);
+            // Get scenario to determine vocab seed count
+            const scenario = selectScenario(userProfile, index);
+            const vocabSeedCount = VOCAB_SEEDS_PER_MEDIUM[scenario.medium] || 2;
+
+            // Fetch vocabulary seeds
+            const vocabSeeds = await getVocabularySeedsWithFallback(
+                uid,
+                collectionName,
+                vocabSeedCount,
+                `${today}-${index}`
+            );
+
+            // Generate content with vocabulary seeds
+            const result = await generateSingleContent(userProfile, index, vocabSeeds);
+            const processed = processGeneratedContent(result.content);
 
             const input: ContentItemInput = {
-                title: raw.title,
-                topic: raw.topic,
-                hook: raw.hook,
-                medium: raw.medium,
-                stealables: raw.stealables,
+                title: result.content.title,
+                topic: result.content.topic,
+                hook: result.content.hook,
+                medium: result.content.medium,
+                stealables: result.content.stealables,
                 paragraphs: processed.paragraphs,
                 generatedForDate: today,
+                meta: result.meta,
             };
 
             // Save immediately

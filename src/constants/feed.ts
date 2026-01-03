@@ -27,7 +27,7 @@ export const FEED_CONFIG = {
     // Content Generation Rules
     // =========================================================================
     /** Number of content items generated per day */
-    maxDailyItems: 3,
+    maxDailyItems: 10,
 
     /** Don't generate new content if user has >= this many unread items */
     maxUnreadBeforeBlock: 5,

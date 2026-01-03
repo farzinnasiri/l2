@@ -51,10 +51,21 @@
     - **Settings Integration**: Profile summary is viewable via the "Profile" tab in Settings, with deep-linking back to onboarding for edits.
     - **Adaptive UI**: Settings tabs use a responsive hiding strategy (labels hidden on mobile) to maintain layout integrity.
   - **Daily Digest**: AI-generated reading content personalized to user profile (`/feed`).
-    - **Graded Realism Pipeline** (Project RealTalk):
-      - **Philosophy**: Content feels like real digital artifacts (WhatsApp, Slack, Tweet), not textbook stories.
-      - **Director Layer** (`content-director.ts`): Selects scenario (medium, speech act) BEFORE calling LLM.
+    - **Graded Realism + Content Entropy System** (Project RealTalk):
+      - **Philosophy**: Content feels like real digital artifacts (WhatsApp, Slack, Tweet), not textbook stories. 6 dimensions of entropy ensure unpredictable variety.
+      - **Director Layer** (`content-director.ts`): Selects scenario with entropy BEFORE calling LLM.
       - **Single Source of Truth** (`content-pipeline.ts`): All generation behavior in one config.
+    - **6 Entropy Dimensions**:
+      1. **Topic Exploration (20%)**: Adjacent topics for discovery (150 curated topics in `adjacent-topics.ts`).
+      2. **Angle Directive**: Meta-instructions like `zoom_micro`, `compare`, `origin_story`, `misconception`.
+      3. **Take (Stance)**: Persona-biased perspectives (Contrarian, Nostalgic, Futurist, Provocateur, etc.).
+      4. **Tone (Emotional)**: Persona-biased coloring (Sarcastic, Enthusiastic, Dry, Raw/profane, etc.).
+      5. **Length Jitter**: ±20% variance on target word count.
+      6. **Vocabulary Seeding**: Hot (recent) + Cold (stale) terms injected naturally.
+    - **Vocabulary Seeding Strategy** (`vocabulary-seeder.ts`):
+      - **Hot Pool (60%)**: Terms reviewed in last 3 days (reinforcement).
+      - **Cold Pool (40%)**: Terms not reviewed in 7+ days (retrieval).
+      - Variable count per medium (1-4 terms).
     - **Content Dimensions**:
       - **Mediums**: WhatsApp, Work Chat, Tweet, Email, Voice Note, Fridge Note, Blog Post.
       - **Speech Acts**: Apology, Request, Complaint, Excuse, Invitation, Refusal, etc.
@@ -63,8 +74,10 @@
       - `hook`: English primer explaining the "social move" (💡 teaser on cards).
       - `medium`: Artifact type badge displayed on cards.
       - `stealables`: Native-sounding phrases with explanations.
+      - `meta`: Entropy metadata (isExploration, angleDirective, take, tone, targetWordCount, vocabularySeeds).
     - **Content Generation**:
       - Uses Gemini 3 Flash Preview with Chain-of-Thought prompts.
+      - **Voice Directives**: Combination of Angle + Take + Tone for unique flavor.
       - **Few-Shot Examples**: "Bad generic" vs "Good grime" examples injected per level.
       - **Streaming Generation**: Items appear one-by-one as they complete.
     - **Complexity Scaling**: Word count, sentence length, paragraph count adapt to proficiency (1-6).
@@ -74,11 +87,11 @@
       - **Article Mode**: Full scrollable article with "Mark as Complete" button.
     - **Reading Flow**: Start screen → Reading phase → End screen (🎉 completion).
     - **Business Rules**:
-      - Max 3 items generated per day.
+      - Max **10 items** generated per day (increased from 3).
       - Generation blocked if ≥5 unread items exist.
       - Stale content prompts for previous days' unread items.
     - **Collections**: `users/{uid}/digest` (content), `users/{uid}/digestLogs` (generation tracking).
-    - **Config**: `src/constants/feed.ts` (FEED_CONFIG), `src/constants/content-pipeline.ts` (generation behavior).
+    - **Config**: `src/constants/feed.ts` (FEED_CONFIG), `src/constants/content-pipeline.ts` (generation behavior), `src/constants/adjacent-topics.ts` (exploration topics).
   - **Interactive Selection & Smart Translation**:
     - **Context-Aware Meaning**: Uses Gemini 1.5 Flash to generate translations tailored to the specific context sentence.
     - **Smart Context Extraction**: `extractSentenceContext` algorithm pulls a window of +/- 5 words around the selection, strictly bounded by sentence punctuation (`. ! ? ;`) to provide clean, minimal context.

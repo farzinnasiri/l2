@@ -1,0 +1,198 @@
+// =============================================================================
+// ADJACENT TOPICS - Exploration topics related to each user domain
+// =============================================================================
+// These are intellectually adjacent topics that spark discovery.
+// Used when the Director rolls "Exploration" mode (~20% of the time).
+
+export const ADJACENT_TOPICS: Record<string, string[]> = {
+    // =========================================================================
+    // CORE DOMAINS
+    // =========================================================================
+
+    food_dining: [
+        "food science and molecular gastronomy",
+        "the history of spices and trade routes",
+        "fermentation: from bread to kimchi",
+        "street food economics",
+        "wine terroir and geography",
+        "culinary anthropology",
+        "the psychology of taste",
+        "sustainable farming and farm-to-table",
+        "food preservation through history",
+        "regional Italian pasta shapes and their origins",
+        "coffee culture evolution",
+        "the economics of chocolate",
+        "ritual and dining etiquette",
+        "urban gardening and vertical farms",
+        "the chemistry of baking",
+    ],
+
+    work_office: [
+        "organizational psychology",
+        "the evolution of remote work",
+        "negotiation and persuasion tactics",
+        "the science of productivity",
+        "workplace architecture and design",
+        "corporate communication styles across cultures",
+        "startup culture vs corporate culture",
+        "the history of labor movements",
+        "management philosophies: from Taylor to Agile",
+        "work-life balance in different countries",
+        "the future of automation and jobs",
+        "office politics and power dynamics",
+        "business ethics in the digital age",
+        "the psychology of leadership",
+        "nomadic work lifestyles",
+    ],
+
+    tech_software: [
+        "mathematical logic and paradoxes",
+        "quantum computing impact",
+        "cryptography and privacy",
+        "AI ethics and algorithmic bias",
+        "the open source movement",
+        "history of the internet and ARPANET",
+        "cybersecurity and social engineering",
+        "the attention economy",
+        "technology and loneliness",
+        "the environmental cost of computing",
+        "data sovereignty and digital rights",
+        "the evolution of programming languages",
+        "human-computer interaction design",
+        "virtual and augmented reality",
+        "ethics of biometric surveillance",
+    ],
+
+    social_life: [
+        "attachment theory and relationships",
+        "the psychology of attraction",
+        "social network analysis",
+        "parasocial relationships with influencers",
+        "loneliness in modern cities",
+        "digital etiquette evolution",
+        "the science of friendship",
+        "dating culture across countries",
+        "introversion vs extroversion myths",
+        "the role of gossip in society",
+        "the anthropology of festivals",
+        "community building in the digital age",
+        "evolution of body language",
+        "cross-cultural social norms",
+        "the psychology of gift-giving",
+    ],
+
+    travel_nav: [
+        "cartography through history",
+        "nomadic lifestyles and digital nomads",
+        "architecture of transit hubs",
+        "tourism economics and overtourism",
+        "language acquisition through immersion",
+        "geography and cultural development",
+        "the psychology of wanderlust",
+        "sustainable travel",
+        "borders and their arbitrary history",
+        "local transportation quirks around the world",
+        "the history of high-speed rail",
+        "space tourism and the final frontier",
+        "urban planning and walkable cities",
+        "the logistics of global shipping",
+        "cultural heritage preservation",
+    ],
+
+    news_events: [
+        "media literacy and propaganda",
+        "the attention economy and clickbait",
+        "political polarization studies",
+        "fact-checking methodology",
+        "journalism ethics",
+        "the history of newspapers",
+        "social media and information spread",
+        "confirmation bias in news consumption",
+        "whistleblowers through history",
+        "the role of satire in politics",
+        "the economics of digital subscriptions",
+        "citizen journalism and live-streaming",
+        "investigative journalism techniques",
+        "disinformation campaigns in history",
+        "public relations vs journalism",
+    ],
+
+    // =========================================================================
+    // ADVANCED DOMAINS
+    // =========================================================================
+
+    psychology: [
+        "behavioral economics and nudges",
+        "cognitive biases: a catalog",
+        "the neuroscience of habits",
+        "dream analysis and theories",
+        "the placebo and nocebo effects",
+        "meditation and neuroplasticity",
+        "the psychology of money",
+        "learned helplessness",
+        "the Dunning-Kruger effect",
+        "emotional intelligence research",
+        "evolutionary psychology basics",
+        "child development theories",
+        "groupthink and social influence",
+        "resilience and trauma recovery",
+        "the psychology of creativity",
+    ],
+
+    history: [
+        "counterfactual history: what-ifs",
+        "the history of money and banking",
+        "pandemics through the ages",
+        "the Silk Road and cultural exchange",
+        "colonialism's linguistic legacy",
+        "oral traditions vs written records",
+        "the invention of writing",
+        "fallen empires and why they fell",
+        "the history of timekeeping",
+        "propaganda through the ages",
+        "military strategy evolution",
+        "the history of education systems",
+        "maritime history and exploration",
+        "history of clothing and fashion",
+        "forgotten female figures in history",
+    ],
+
+    philosophy: [
+        "stoicism in daily life",
+        "existentialism and the search for meaning",
+        "ethics of artificial intelligence",
+        "free will: illusion or reality?",
+        "the trolley problem and its variations",
+        "eastern vs western philosophy",
+        "the philosophy of language",
+        "absurdism and Camus",
+        "political philosophy basics",
+        "the ship of Theseus and identity",
+        "utilitarianism vs deontology",
+        "skepticism and the nature of truth",
+        "philosophy of science",
+        "aesthetics and the definition of art",
+        "animal ethics and moral status",
+    ],
+
+    science: [
+        "the scientific method and its limits",
+        "citizen science movements",
+        "the replication crisis in research",
+        "chaos theory and weather prediction",
+        "the Fermi paradox",
+        "biomimicry in engineering",
+        "the history of scientific revolutions",
+        "pseudoscience: how to spot it",
+        "big numbers and human intuition",
+        "the observer effect in physics",
+        "biodiversity and ecosystem services",
+        "genetic engineering and ethics",
+        "neuroscience of consciousness",
+        "renewable energy innovations",
+        "oceanography and deep-sea life",
+    ],
+};
+
+// Type export
+export type DomainKey = keyof typeof ADJACENT_TOPICS;

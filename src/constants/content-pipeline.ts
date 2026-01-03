@@ -201,6 +201,118 @@ export const PERSONA_SPEECH_ACT_BIAS: Record<number, string[]> = {
 };
 
 // =============================================================================
+// ENTROPY CONFIGURATION - Controlled randomness for content variety
+// =============================================================================
+
+export const ENTROPY_CONFIG = {
+    /** Probability of picking an adjacent topic instead of user's domains */
+    explorationRate: 0.2,
+
+    /** Word count variance (+/- this percentage) */
+    lengthVariance: 0.2,
+
+    /** Probability of picking a tone outside persona preference */
+    wildcardToneRate: 0.3,
+
+    /** Probability of picking a take outside persona preference */
+    wildcardTakeRate: 0.25,
+};
+
+// =============================================================================
+// ANGLE DIRECTIVES - How to approach any topic (meta-level creative constraints)
+// =============================================================================
+
+export interface AngleDirective {
+    id: string;
+    label: string;
+    instruction: string;
+}
+
+export const ANGLE_DIRECTIVES: AngleDirective[] = [
+    { id: "zoom_micro", label: "Micro Focus", instruction: "Focus on one tiny, overlooked detail within the topic" },
+    { id: "zoom_macro", label: "Big Picture", instruction: "Pull back to show the systemic or societal view" },
+    { id: "compare", label: "Comparison", instruction: "Juxtapose two related things, highlighting differences" },
+    { id: "origin_story", label: "Origin Story", instruction: "Trace the origin or history of something in the topic" },
+    { id: "misconception", label: "Myth Buster", instruction: "Address and correct a common misconception" },
+    { id: "personal_anecdote", label: "Personal Story", instruction: "Write as if sharing a personal experience" },
+    { id: "listicle", label: "Quick List", instruction: "Structure as a short list of 2-4 items" },
+    { id: "hypothetical", label: "What If", instruction: "Pose a 'what if' scenario and explore it briefly" },
+];
+
+// =============================================================================
+// TONES - Emotional coloring of the content
+// =============================================================================
+
+export interface ToneConfig {
+    id: string;
+    label: string;
+    description: string;
+}
+
+export const TONES: ToneConfig[] = [
+    { id: "sarcastic", label: "Sarcastic", description: "Eye-rolling, dry wit, 'obviously'" },
+    { id: "enthusiastic", label: "Enthusiastic", description: "High energy, exclamation marks, excitement" },
+    { id: "dry", label: "Dry", description: "Deadpan, understated, matter-of-fact" },
+    { id: "melancholic", label: "Melancholic", description: "Wistful, reflective, bittersweet" },
+    { id: "urgent", label: "Urgent", description: "Time-pressure, FOMO, 'you need to know this'" },
+    { id: "whimsical", label: "Whimsical", description: "Playful, quirky, slightly absurd" },
+    { id: "stoic", label: "Stoic", description: "Calm, accepting, philosophical detachment" },
+    { id: "profane", label: "Raw", description: "Casual swearing (non-aggressive), unfiltered authenticity" },
+];
+
+export const PERSONA_TONE_BIAS: Record<number, string[]> = {
+    1: ["sarcastic", "profane", "dry"],        // The Insider
+    2: ["dry", "stoic", "urgent"],             // The Journalist
+    3: ["melancholic", "stoic", "whimsical"],  // The Thinker
+    4: ["enthusiastic", "urgent", "profane"],  // The Catalyst
+    5: ["enthusiastic", "whimsical", "dry"],   // The Tourguide
+};
+
+// =============================================================================
+// TAKES - Stance or perspective on the idea
+// =============================================================================
+
+export interface TakeConfig {
+    id: string;
+    label: string;
+    description: string;
+    hookTemplate: string;
+}
+
+export const TAKES: TakeConfig[] = [
+    { id: "contrarian", label: "Contrarian", description: "Argues against the mainstream view", hookTemplate: "Why everybody is wrong about {topic}" },
+    { id: "nostalgic", label: "Nostalgic", description: "Pines for the old way", hookTemplate: "Remember when {topic} was different?" },
+    { id: "futurist", label: "Futurist", description: "Projects forward", hookTemplate: "In 10 years, {topic} will..." },
+    { id: "cautionary", label: "Cautionary", description: "Warns of risks", hookTemplate: "The hidden cost of {topic}" },
+    { id: "celebratory", label: "Celebratory", description: "Praises something overlooked", hookTemplate: "The unsung hero of {topic}" },
+    { id: "confessional", label: "Confessional", description: "Admits a personal struggle", hookTemplate: "I used to hate {topic}, but..." },
+    { id: "explainer", label: "Explainer", description: "Breaks down complexity simply", hookTemplate: "The 5-minute guide to {topic}" },
+    { id: "provocateur", label: "Provocateur", description: "Stirs controversy deliberately", hookTemplate: "Unpopular opinion: {topic}..." },
+];
+
+export const PERSONA_TAKE_BIAS: Record<number, string[]> = {
+    1: ["contrarian", "provocateur", "confessional"], // The Insider
+    2: ["explainer", "cautionary", "futurist"],        // The Journalist
+    3: ["nostalgic", "futurist", "explainer"],         // The Thinker
+    4: ["provocateur", "celebratory", "contrarian"],   // The Catalyst
+    5: ["nostalgic", "celebratory", "explainer"],      // The Tourguide
+};
+
+// =============================================================================
+// VOCABULARY SEEDS - How many terms to inject per medium
+// =============================================================================
+
+export const VOCAB_SEEDS_PER_MEDIUM: Record<MediumKey, number> = {
+    whatsapp: 1,
+    work_chat: 2,
+    tweet: 1,
+    email_snippet: 2,
+    voice_note_transcript: 2,
+    fridge_note: 1,
+    blog_post: 4,
+};
+
+// =============================================================================
 // SYSTEM PROMPT - The "Scriptwriter" persona for LLM
 // =============================================================================
 

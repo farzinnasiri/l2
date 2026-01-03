@@ -50,48 +50,82 @@ const getApiKey = (): string => {
 };
 
 // =============================================================================
-// Prompt Builder - Graded Realism
+// Prompt Builder - Graded Realism with Entropy System
 // =============================================================================
 
 /**
  * Build a Chain-of-Thought prompt for "Graded Realism" content generation.
  * Uses the scenario from the Director to constrain the LLM output.
+ * Now includes all entropy dimensions: angle, take, tone, word count, vocab seeds.
  */
-export const buildContentPrompt = (user: UserProfile, scenario: ContentScenario): string => {
+export const buildContentPrompt = (
+    user: UserProfile,
+    scenario: ContentScenario,
+    vocabularySeeds: string[] = []
+): string => {
     const lang = LANGUAGES[user.targetLanguage as keyof typeof LANGUAGES]?.label || "Italian";
     const age = new Date().getFullYear() - (user.birthYear || 1990);
     const proficiencyTitle = PROFICIENCY_LEVELS.find(p => p.id === user.proficiency)?.title || "learner";
-    const { medium, mediumConfig, speechAct, grimeConstraints, topic } = scenario;
+    const {
+        medium,
+        mediumConfig,
+        speechAct,
+        grimeConstraints,
+        topic,
+        angleDirective,
+        take,
+        tone,
+        targetWordCount,
+        isExploration,
+    } = scenario;
+
+    // Build vocabulary seeds section if we have any
+    const vocabSeedsSection = vocabularySeeds.length > 0
+        ? `
+**VOCABULARY SEEDS** (use naturally if they fit the context):
+${vocabularySeeds.map(t => `- "${t}"`).join('\n')}
+Do NOT force them awkwardly. Only use if they fit the topic and medium.`
+        : '';
+
+    // Note if this is an exploration topic
+    const explorationNote = isExploration
+        ? `\n> NOTE: This is an EXPLORATION topic - something adjacent to the user's main interests. Make it intriguing!`
+        : '';
 
     return `${CONTENT_SYSTEM_PROMPT}
 
 ---
 
-**TASK**: Generate a [${mediumConfig.label}] in ${lang}.
+**TASK**: Generate a [${mediumConfig.label}] in ${lang}.${explorationNote}
 
 **LEARNER PROFILE**:
 - Age: ${age} years old
 - Proficiency: Level ${user.proficiency}/6 (${proficiencyTitle})
-- Persona: Uses ${grimeConstraints.fillersAllowed.slice(0, 3).join(", ")} style fillers
 
 **SCENARIO CONSTRAINTS**:
 - Medium: ${mediumConfig.label} (${mediumConfig.format} format)
-- Max words: ${mediumConfig.maxWords}
 - Topic: ${topic}
 - Speech Act: ${speechAct.label} — ${speechAct.description}
+
+**VOICE DIRECTIVES** (combine these for unique flavor):
+- Angle: ${angleDirective.label} — ${angleDirective.instruction}
+- Take: ${take.label} — ${take.description}
+- Tone: ${tone.label} — ${tone.description}
+- Target Length: ~${targetWordCount} words (±10% is fine)
 
 **GRIME RULES FOR LEVEL ${user.proficiency}**:
 - Allowed fillers: ${grimeConstraints.fillersAllowed.join(", ")} (use max ${grimeConstraints.maxFillers})
 - Grammar: ${grimeConstraints.grammarNotes}
 - Sentence structure: ${grimeConstraints.sentenceStructure}
-- Typos allowed: ${grimeConstraints.typosAllowed ? "Yes (sparingly)" : "No"}
+- Typos allowed: ${grimeConstraints.typosAllowed ? "Yes (sparingly, for authenticity)" : "No"}
 
 **FEW-SHOT EXAMPLES** for Level ${user.proficiency}:
 - ❌ BAD (too textbook): "${grimeConstraints.exampleBad}"
 - ✅ GOOD (realistic): "${grimeConstraints.exampleGood}"
+${vocabSeedsSection}
 
 **OUTPUT REQUIREMENTS**:
-1. **hook** (English): A 1-sentence teaser explaining the "Social Move" the reader will observe. E.g., "${speechAct.exampleHook}"
+1. **hook** (English): A 1-sentence teaser. Consider the Take for framing. E.g., "${take.hookTemplate.replace('{topic}', topic)}"
 2. **medium**: Return "${medium}" exactly.
 3. **title** (${lang}): A short, catchy title for this content piece.
 4. **topic**: Return "${topic}" exactly.
@@ -104,6 +138,7 @@ export const buildContentPrompt = (user: UserProfile, scenario: ContentScenario)
 **CRITICAL REMINDERS**:
 - Start IN MEDIA RES (middle of action). No "Hello, how are you?"
 - Match the ${mediumConfig.format} format exactly (${mediumConfig.format === "chat" ? "short, punchy, fragmented" : "flowing, structured"}).
+- Combine the ANGLE + TAKE + TONE to create a unique voice.
 - INJECT grime naturally. Don't force every allowed filler.
 - The hook is in ENGLISH. Everything else is in ${lang} with translations.`;
 };
@@ -161,23 +196,40 @@ const getResponseSchema = () => ({
 // =============================================================================
 
 /**
+ * Extended response including scenario metadata for persistence.
+ */
+export interface GenerationResult {
+    content: GeneratedContentResponse;
+    meta: {
+        isExploration: boolean;
+        angleDirective: string;
+        take: string;
+        tone: string;
+        targetWordCount: number;
+        vocabularySeeds: string[];
+    };
+}
+
+/**
  * Generate a single content item using the Graded Realism pipeline.
  * @param user - The user profile
  * @param itemIndex - Index for scenario variety (0, 1, 2 for daily items)
+ * @param vocabularySeeds - Optional vocabulary terms to inject
  * @param specificTopic - Optional specific topic override
  */
 export const generateSingleContent = async (
     user: UserProfile,
     itemIndex: number = 0,
+    vocabularySeeds: string[] = [],
     specificTopic?: string
-): Promise<GeneratedContentResponse> => {
+): Promise<GenerationResult> => {
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
 
     // Phase 1: Director selects scenario
     const scenario = selectScenario(user, itemIndex, specificTopic);
 
-    // Phase 2: Build prompt with scenario constraints
-    const prompt = buildContentPrompt(user, scenario);
+    // Phase 2: Build prompt with scenario constraints and vocab seeds
+    const prompt = buildContentPrompt(user, scenario, vocabularySeeds);
 
     // Phase 3: Generate content
     const response = await ai.models.generateContent({
@@ -195,7 +247,19 @@ export const generateSingleContent = async (
 
     // Phase 4: Parse and validate
     const parsed = generatedContentSchema.parse(JSON.parse(resultText));
-    return parsed;
+
+    // Return content + metadata
+    return {
+        content: parsed,
+        meta: {
+            isExploration: scenario.isExploration,
+            angleDirective: scenario.angleDirective.id,
+            take: scenario.take.id,
+            tone: scenario.tone.id,
+            targetWordCount: scenario.targetWordCount,
+            vocabularySeeds,
+        },
+    };
 };
 
 /**
@@ -205,14 +269,14 @@ export const generateSingleContent = async (
 export const generateDailyContent = async (
     user: UserProfile,
     count: number = FEED_CONFIG.maxDailyItems
-): Promise<GeneratedContentResponse[]> => {
-    const results: GeneratedContentResponse[] = [];
+): Promise<GenerationResult[]> => {
+    const results: GenerationResult[] = [];
 
     // Generate content items sequentially to avoid rate limits
     for (let i = 0; i < count; i++) {
         try {
-            const content = await generateSingleContent(user, i);
-            results.push(content);
+            const result = await generateSingleContent(user, i);
+            results.push(result);
         } catch (error) {
             console.error(`Failed to generate content item ${i + 1}:`, error);
             // Continue with remaining items if one fails

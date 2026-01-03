@@ -6,6 +6,7 @@ import { BookOpen, Archive, Bookmark, Plus, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/auth-context";
 import { useContent } from "@/components/content-context";
+import { useLanguage } from "@/components/language-context";
 import { DigestCard } from "@/components/digest/digest-card";
 import { StaleContentPrompt } from "@/components/digest/stale-content-prompt";
 import { ContentReader } from "@/components/digest/content-reader";
@@ -29,6 +30,7 @@ const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
 export default function FeedPage() {
     const { user } = useAuth();
     const { refreshItems, refreshUnreadCount, hasStale, canGenerate, generationBlockReason, acknowledgeStale } = useContent();
+    const { getCollectionName } = useLanguage();
 
     const [activeTab, setActiveTab] = useState<TabId>('today');
     const [items, setItems] = useState<ContentItem[]>([]);
@@ -98,6 +100,7 @@ export default function FeedPage() {
                     // Add each item to the list as it arrives
                     setItems(prev => [newItem, ...prev]);
                 },
+                getCollectionName(), // Collection name for vocabulary seeding
                 force
             );
 

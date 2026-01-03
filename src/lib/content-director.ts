@@ -1,8 +1,8 @@
 // =============================================================================
-// CONTENT DIRECTOR - Pre-LLM Scenario Selection
+// CONTENT DIRECTOR - Pre-LLM Scenario Selection with Entropy System
 // =============================================================================
 // The Director deterministically selects "what" to generate BEFORE calling the LLM.
-// This ensures variety and control over the content type.
+// Implements 6 entropy dimensions: Topic, Angle, Take, Tone, Length, Vocabulary.
 
 import { UserProfile } from "@/types/user";
 import {
@@ -14,19 +14,39 @@ import {
     DOMAIN_TO_MEDIUM_MAP,
     PERSONA_SPEECH_ACT_BIAS,
     SpeechActConfig,
+    ENTROPY_CONFIG,
+    ANGLE_DIRECTIVES,
+    AngleDirective,
+    TONES,
+    ToneConfig,
+    TAKES,
+    TakeConfig,
+    PERSONA_TONE_BIAS,
+    PERSONA_TAKE_BIAS,
+    VOCAB_SEEDS_PER_MEDIUM,
 } from "@/constants/content-pipeline";
+import { ADJACENT_TOPICS } from "@/constants/adjacent-topics";
 
 // =============================================================================
 // Types
 // =============================================================================
 
 export interface ContentScenario {
+    // Core scenario
     medium: MediumKey;
     mediumConfig: typeof MEDIUMS[MediumKey];
     speechAct: SpeechActConfig;
     grimeConstraints: GrimeConstraints;
     topic: string;
-    topicDomainId: string; // Original domain ID for reference
+    topicDomainId: string;
+
+    // Entropy fields
+    isExploration: boolean;       // Was this an adjacent topic?
+    angleDirective: AngleDirective;
+    take: TakeConfig;
+    tone: ToneConfig;
+    targetWordCount: number;      // Jittered word count
+    vocabSeedCount: number;       // How many vocab seeds to inject
 }
 
 // =============================================================================
@@ -42,9 +62,8 @@ const seededRandom = (seed: string): number => {
     for (let i = 0; i < seed.length; i++) {
         const char = seed.charCodeAt(i);
         hash = ((hash << 5) - hash) + char;
-        hash = hash & hash; // Convert to 32-bit integer
+        hash = hash & hash;
     }
-    // Normalize to 0-1 range
     return Math.abs(hash % 1000) / 1000;
 };
 
@@ -52,6 +71,7 @@ const seededRandom = (seed: string): number => {
  * Pick a random item from array using seeded random.
  */
 const pickRandom = <T>(arr: T[], seed: string): T => {
+    if (arr.length === 0) throw new Error("Cannot pick from empty array");
     const index = Math.floor(seededRandom(seed) * arr.length);
     return arr[index];
 };
@@ -69,7 +89,7 @@ const shuffleWithSeed = <T>(arr: T[], seed: string): T[] => {
 };
 
 // =============================================================================
-// Core Functions
+// Core Selection Functions
 // =============================================================================
 
 /**
@@ -82,7 +102,6 @@ export const getGrimeConstraints = (level: number): GrimeConstraints => {
 
 /**
  * Select a medium appropriate for the given domain.
- * Falls back to a random medium if domain has no mapping.
  */
 export const selectMedium = (domainId: string, seed: string): MediumKey => {
     const preferredMediums = DOMAIN_TO_MEDIUM_MAP[domainId];
@@ -97,13 +116,10 @@ export const selectMedium = (domainId: string, seed: string): MediumKey => {
 };
 
 /**
- * Select a speech act appropriate for the persona.
- * Biases towards persona-appropriate acts but allows variety.
+ * Select a speech act with persona bias.
  */
 export const selectSpeechAct = (persona: number, seed: string): SpeechActConfig => {
     const biasedActIds = PERSONA_SPEECH_ACT_BIAS[persona] || [];
-
-    // 70% chance to pick from biased acts, 30% chance for any act
     const useBias = seededRandom(seed) < 0.7 && biasedActIds.length > 0;
 
     if (useBias) {
@@ -112,36 +128,56 @@ export const selectSpeechAct = (persona: number, seed: string): SpeechActConfig 
         if (act) return act;
     }
 
-    // Fallback: pick from all speech acts
     return pickRandom(SPEECH_ACTS, seed);
 };
 
+// =============================================================================
+// Entropy Selection Functions
+// =============================================================================
+
 /**
- * Select a topic from user's domains.
- * Shuffles domains for variety.
+ * Select topic with exploration chance.
+ * ~20% chance to pick an adjacent topic for discovery.
  */
-export const selectTopic = (
+export const selectTopicWithExploration = (
     user: UserProfile,
     itemIndex: number,
+    seed: string,
     specificTopic?: string
-): { topic: string; domainId: string } => {
+): { topic: string; domainId: string; isExploration: boolean } => {
     if (specificTopic) {
-        return { topic: specificTopic, domainId: "custom" };
+        return { topic: specificTopic, domainId: "custom", isExploration: false };
     }
 
     if (!user.domains || user.domains.length === 0) {
-        return { topic: "general conversation", domainId: "general" };
+        return { topic: "general conversation", domainId: "general", isExploration: false };
     }
 
-    // Use date + index for seeding to get different topics each day/item
     const today = new Date().toISOString().split("T")[0];
-    const seed = `${today}-${itemIndex}`;
-    const shuffled = shuffleWithSeed(user.domains, seed);
+    const topicSeed = `${today}-${itemIndex}`;
 
-    // Pick domain, cycling if needed
-    const domainId = shuffled[itemIndex % shuffled.length];
+    // Roll for exploration
+    const explorationRoll = seededRandom(`${seed}-exploration`);
+    const isExploration = explorationRoll < ENTROPY_CONFIG.explorationRate;
 
-    // Map domain ID to a readable topic label
+    // Shuffle and pick a source domain
+    const shuffled = shuffleWithSeed(user.domains, topicSeed);
+    const sourceDomainId = shuffled[itemIndex % shuffled.length];
+
+    if (isExploration) {
+        // Pick an adjacent topic
+        const adjacentList = ADJACENT_TOPICS[sourceDomainId] || [];
+        if (adjacentList.length > 0) {
+            const adjacentTopic = pickRandom(adjacentList, `${seed}-adjacent`);
+            return {
+                topic: adjacentTopic,
+                domainId: sourceDomainId, // Keep source domain for medium selection
+                isExploration: true,
+            };
+        }
+    }
+
+    // Exploitation: use domain's standard topic
     const domainLabels: Record<string, string> = {
         food_dining: "food and dining out",
         work_office: "work and office life",
@@ -156,14 +192,68 @@ export const selectTopic = (
     };
 
     return {
-        topic: domainLabels[domainId] || domainId.replace(/_/g, " "),
-        domainId,
+        topic: domainLabels[sourceDomainId] || sourceDomainId.replace(/_/g, " "),
+        domainId: sourceDomainId,
+        isExploration: false,
     };
 };
 
 /**
- * Main entry point: Select a complete scenario for content generation.
- * This determines the "what" before the LLM determines the "how."
+ * Select an angle directive (how to approach the topic).
+ */
+export const selectAngle = (seed: string): AngleDirective => {
+    return pickRandom(ANGLE_DIRECTIVES, seed);
+};
+
+/**
+ * Select a tone with persona bias.
+ */
+export const selectTone = (persona: number, seed: string): ToneConfig => {
+    const biasedToneIds = PERSONA_TONE_BIAS[persona] || [];
+    const useWildcard = seededRandom(seed) < ENTROPY_CONFIG.wildcardToneRate || biasedToneIds.length === 0;
+
+    if (!useWildcard) {
+        const toneId = pickRandom(biasedToneIds, seed);
+        const tone = TONES.find(t => t.id === toneId);
+        if (tone) return tone;
+    }
+
+    return pickRandom(TONES, seed);
+};
+
+/**
+ * Select a take (stance) with persona bias.
+ */
+export const selectTake = (persona: number, seed: string): TakeConfig => {
+    const biasedTakeIds = PERSONA_TAKE_BIAS[persona] || [];
+    const useWildcard = seededRandom(seed) < ENTROPY_CONFIG.wildcardTakeRate || biasedTakeIds.length === 0;
+
+    if (!useWildcard) {
+        const takeId = pickRandom(biasedTakeIds, seed);
+        const take = TAKES.find(t => t.id === takeId);
+        if (take) return take;
+    }
+
+    return pickRandom(TAKES, seed);
+};
+
+/**
+ * Get jittered word count based on medium's base and variance config.
+ */
+export const getJitteredWordCount = (baseLength: number, seed: string): number => {
+    const variance = ENTROPY_CONFIG.lengthVariance;
+    // Multiplier between (1 - variance) and (1 + variance)
+    const multiplier = 1 + (seededRandom(seed) * 2 - 1) * variance;
+    return Math.round(baseLength * multiplier);
+};
+
+// =============================================================================
+// Main Entry Point
+// =============================================================================
+
+/**
+ * Select a complete scenario for content generation.
+ * Implements all 6 entropy dimensions.
  */
 export const selectScenario = (
     user: UserProfile,
@@ -173,18 +263,38 @@ export const selectScenario = (
     const today = new Date().toISOString().split("T")[0];
     const baseSeed = `${user.persona}-${today}-${itemIndex}`;
 
-    // 1. Select topic/domain
-    const { topic, domainId } = selectTopic(user, itemIndex, specificTopic);
+    // 1. Topic with exploration
+    const { topic, domainId, isExploration } = selectTopicWithExploration(
+        user,
+        itemIndex,
+        baseSeed,
+        specificTopic
+    );
 
-    // 2. Select medium based on domain
+    // 2. Medium based on domain
     const medium = selectMedium(domainId, `${baseSeed}-medium`);
     const mediumConfig = MEDIUMS[medium];
 
-    // 3. Select speech act based on persona
+    // 3. Speech act based on persona
     const speechAct = selectSpeechAct(user.persona, `${baseSeed}-act`);
 
-    // 4. Get grime constraints based on level
+    // 4. Grime constraints based on level
     const grimeConstraints = getGrimeConstraints(user.proficiency);
+
+    // 5. Angle directive (how to approach)
+    const angleDirective = selectAngle(`${baseSeed}-angle`);
+
+    // 6. Tone (emotional coloring)
+    const tone = selectTone(user.persona, `${baseSeed}-tone`);
+
+    // 7. Take (stance)
+    const take = selectTake(user.persona, `${baseSeed}-take`);
+
+    // 8. Jittered word count
+    const targetWordCount = getJitteredWordCount(mediumConfig.maxWords, `${baseSeed}-length`);
+
+    // 9. Vocab seed count based on medium
+    const vocabSeedCount = VOCAB_SEEDS_PER_MEDIUM[medium] || 2;
 
     return {
         medium,
@@ -193,12 +303,17 @@ export const selectScenario = (
         grimeConstraints,
         topic,
         topicDomainId: domainId,
+        isExploration,
+        angleDirective,
+        take,
+        tone,
+        targetWordCount,
+        vocabSeedCount,
     };
 };
 
 /**
  * Generate scenarios for multiple content items.
- * Ensures variety across items.
  */
 export const selectMultipleScenarios = (
     user: UserProfile,
