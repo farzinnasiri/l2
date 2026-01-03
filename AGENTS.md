@@ -88,7 +88,12 @@
       - **Case-Insensitive Lookup**: Uses Firestore `in` query to check for both the exact selection and its lowercase variant (e.g., "Senti" vs "senti").
       - **Atomic Updates**: If term exists, uses `arrayUnion` to add the new context/meaning to the existing `meanings` array without overwriting previous data.
       - **Context Deduplication**: Checks for existing `contextPhrase` before updating to prevent identical entries.
-    - **UI/UX**: Glass-morphic popover with `framer-motion` spring animations, adjusting position based on viewport bounds to prevent clipping.
+    - **UI/UX**: Bottom sheet pattern triggered by "Explain" button (🔍 magnifying glass icon). 
+      - **Portal Rendering**: Uses `createPortal` to render at `document.body`, escaping parent stacking contexts to ensure proper z-index layering.
+      - **Animations**: Sheet slides up from viewport bottom with `framer-motion` spring physics. Exit animation slides down smoothly (300ms delay before unmount).
+      - **Drag-to-Dismiss**: Users can swipe down on the sheet to close (80px threshold or velocity-based).
+      - **Z-Index**: Sheet at `z-[210]`, backdrop at `z-[200]`, trigger button at `z-[200]` - all above dock navigation (`z-50`).
+      - **Responsive**: Full-width on mobile with safe-area padding for iPhone home bar, centered max-width (md:max-w-md) on desktop.
 
 ## Tech Stack
 - **Framework**: Next.js 16 (App Router)

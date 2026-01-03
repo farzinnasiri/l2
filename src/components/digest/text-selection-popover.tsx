@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookPlus, X, Loader2, Check, Sparkles } from "lucide-react";
+import { Bookmark, X, Loader2, Check, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getTermMeaning } from "@/app/actions";
 import { useLanguage, LANGUAGES } from "@/components/language-context";
@@ -23,21 +24,31 @@ interface TextSelectionPopoverProps {
 export function TextSelectionPopover({
     selectedText,
     contextSentence,
-    position,
     onClose,
     onTermSaved
 }: TextSelectionPopoverProps) {
     const { user } = useAuth();
     const { language, getCollectionName } = useLanguage();
 
-    // Two-step flow: start collapsed, expand on tap
+    // Two-step flow: start collapsed (trigger button), expand to bottom sheet
     const [isExpanded, setIsExpanded] = useState(false);
+    // Closing state to allow exit animation to complete
+    const [isClosing, setIsClosing] = useState(false);
 
     const [meaning, setMeaning] = useState<ContextAwareMeaning | null>(null);
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    // Handle close with animation
+    const handleClose = useCallback(() => {
+        setIsClosing(true);
+        // Wait for exit animation to complete before actually closing
+        setTimeout(() => {
+            onClose();
+        }, 300);
+    }, [onClose]);
 
     // Fetch meaning only when expanded
     useEffect(() => {
@@ -153,214 +164,182 @@ export function TextSelectionPopover({
         return () => window.removeEventListener("keydown", handleEscape);
     }, [onClose]);
 
-    // Calculate position for the collapsed pill (small, near selection)
-    const getPillPosition = () => {
-        const pillWidth = 140;
-        const padding = 12;
-
-        let x = position.x - pillWidth / 2;
-        let y = position.y - 48; // Above selection
-
-        // Keep within horizontal bounds
-        if (x < padding) x = padding;
-        if (x + pillWidth > window.innerWidth - padding) {
-            x = window.innerWidth - pillWidth - padding;
-        }
-
-        // If not enough space above, show below
-        if (y < padding) {
-            y = position.y + 24;
-        }
-
-        return { x, y };
-    };
-
-    // Calculate position for expanded popover
-    const getExpandedPosition = () => {
-        const popoverWidth = 320;
-        const popoverHeight = 200;
-        const padding = 16;
-
-        let x = position.x - popoverWidth / 2;
-        let y = position.y - popoverHeight - 12; // Above selection
-
-        // Keep within horizontal bounds
-        if (x < padding) x = padding;
-        if (x + popoverWidth > window.innerWidth - padding) {
-            x = window.innerWidth - popoverWidth - padding;
-        }
-
-        // If not enough space above, show below
-        if (y < padding) {
-            y = position.y + 24;
-        }
-
-        return { x, y };
-    };
-
-    const pillPosition = getPillPosition();
-    const expandedPosition = getExpandedPosition();
-
     // Handle expand action
     const handleExpand = () => {
         setIsExpanded(true);
     };
 
-    return (
-        <>
-            {/* Backdrop - only for expanded state */}
-            {isExpanded && (
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="fixed inset-0 z-[100]"
-                    onClick={onClose}
-                />
-            )}
+    // Use portal to render at document root (escape parent stacking context)
+    if (typeof document === "undefined") return null;
 
+    return createPortal(
+        <>
             <AnimatePresence mode="wait">
                 {!isExpanded ? (
-                    /* Collapsed Pill - non-blocking */
+                    /* Collapsed: Explain trigger button - centered floating pill */
                     <motion.button
-                        key="pill"
-                        initial={{ opacity: 0, scale: 0.8, y: 5 }}
+                        key="trigger"
+                        initial={{ opacity: 0, scale: 0.9, y: 10 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.8, y: 5 }}
+                        exit={{ opacity: 0, scale: 0.9, y: 10 }}
                         transition={{ type: "spring", stiffness: 500, damping: 30 }}
                         onClick={handleExpand}
-                        style={{
-                            position: "fixed",
-                            left: pillPosition.x,
-                            top: pillPosition.y,
-                            zIndex: 101,
-                        }}
                         className={cn(
-                            "flex items-center gap-2 px-4 py-2.5",
+                            "fixed bottom-[25%] left-1/2 -translate-x-1/2 z-[200]",
+                            "flex items-center gap-2 px-5 py-3",
                             "rounded-full border border-border/50",
-                            "bg-card/95 backdrop-blur-xl shadow-xl",
+                            "bg-card/95 backdrop-blur-xl shadow-2xl",
                             "text-sm font-medium",
                             "hover:bg-muted/80 transition-colors",
                             "active:scale-95"
                         )}
                     >
-                        <BookPlus className="w-4 h-4 text-primary" />
-                        <span>Add Term</span>
+                        <Search className="w-4 h-4 text-primary" />
+                        <span>Explain</span>
                     </motion.button>
                 ) : (
-                    /* Expanded Popover - full translation UI */
-                    <motion.div
-                        key="expanded"
-                        initial={{ opacity: 0, scale: 0.9, y: 10 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.9, y: 10 }}
-                        transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                        style={{
-                            position: "fixed",
-                            left: expandedPosition.x,
-                            top: expandedPosition.y,
-                            zIndex: 101,
-                        }}
-                        className={cn(
-                            "w-80 max-w-[calc(100vw-32px)]",
-                            "rounded-2xl border border-border/50",
-                            "bg-card/95 backdrop-blur-xl shadow-2xl",
-                            "overflow-hidden"
-                        )}
-                    >
-                        {/* Header */}
-                        <div className="flex items-center justify-between px-4 py-3 border-b border-border/50 bg-muted/30">
-                            <div className="flex items-center gap-2">
-                                <Sparkles className="w-4 h-4 text-primary" />
-                                <span className="font-semibold text-sm truncate max-w-[200px]">
-                                    {selectedText}
-                                </span>
+                    /* Expanded: Bottom Sheet */
+                    <>
+                        {/* Backdrop */}
+                        <motion.div
+                            key="backdrop"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: isClosing ? 0 : 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="fixed inset-0 z-[200] bg-black/30"
+                            onClick={handleClose}
+                        />
+
+                        {/* Bottom Sheet with drag-to-dismiss */}
+                        <motion.div
+                            key="sheet"
+                            initial={{ y: "100%" }}
+                            animate={{ y: isClosing ? "100%" : 0 }}
+                            exit={{ y: "100%" }}
+                            transition={{ type: "spring", stiffness: 400, damping: 35 }}
+                            drag="y"
+                            dragConstraints={{ top: 0, bottom: 0 }}
+                            dragElastic={{ top: 0, bottom: 0.5 }}
+                            onDragEnd={(_, info) => {
+                                // Close if dragged down more than 80px or with velocity
+                                if (info.offset.y > 80 || info.velocity.y > 300) {
+                                    handleClose();
+                                }
+                            }}
+                            className={cn(
+                                "fixed bottom-0 inset-x-0 z-[210]",
+                                "bg-card backdrop-blur-xl",
+                                "border-t border-border/50",
+                                "rounded-t-3xl shadow-2xl",
+                                // Safe area for iPhone home bar
+                                "pb-[env(safe-area-inset-bottom)]",
+                                // Desktop: centered with max-width
+                                "md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:max-w-md md:rounded-t-2xl",
+                                // Touch action for drag
+                                "touch-none"
+                            )}
+                        >
+                            {/* Handle bar (drag affordance) */}
+                            <div className="flex justify-center pt-3 pb-1 cursor-grab active:cursor-grabbing">
+                                <div className="w-10 h-1 rounded-full bg-muted-foreground/30" />
                             </div>
-                            <button
-                                onClick={onClose}
-                                className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                            >
-                                <X className="w-4 h-4" />
-                            </button>
-                        </div>
 
-                        {/* Content */}
-                        <div className="p-4">
-                            {loading && (
-                                <div className="flex items-center justify-center py-6">
-                                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                            {/* Header */}
+                            <div className="flex items-center justify-between px-5 py-3 border-b border-border/30">
+                                <div className="flex items-center gap-2 min-w-0">
+                                    <Search className="w-4 h-4 text-primary shrink-0" />
+                                    <span className="font-semibold text-base truncate">
+                                        {selectedText}
+                                    </span>
                                 </div>
-                            )}
+                                <button
+                                    onClick={handleClose}
+                                    className="p-2 -mr-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+                                >
+                                    <X className="w-5 h-5" />
+                                </button>
+                            </div>
 
-                            {error && (
-                                <div className="text-center py-4">
-                                    <p className="text-sm text-destructive">{error}</p>
-                                    <button
-                                        onClick={onClose}
-                                        className="mt-2 text-sm text-muted-foreground hover:text-foreground"
-                                    >
-                                        Close
-                                    </button>
-                                </div>
-                            )}
-
-                            {meaning && !loading && (
-                                <div className="space-y-3">
-                                    {/* Translation */}
-                                    <div>
-                                        <p className="text-lg font-medium">{meaning.translation}</p>
-                                        <p className="text-xs text-muted-foreground mt-0.5">
-                                            {meaning.grammaticalContext}
-                                        </p>
+                            {/* Content */}
+                            <div className="px-5 py-4 max-h-[40vh] overflow-y-auto">
+                                {loading && (
+                                    <div className="flex items-center justify-center py-8">
+                                        <Loader2 className="w-6 h-6 animate-spin text-primary" />
                                     </div>
+                                )}
 
-                                    {/* Context */}
-                                    <div className="p-3 rounded-xl bg-muted/50">
-                                        <p className="text-sm text-muted-foreground italic line-clamp-2">
-                                            &ldquo;{contextSentence}&rdquo;
-                                        </p>
-                                        <p className="text-xs text-muted-foreground/70 mt-1.5">
-                                            → {meaning.contextTranslation}
-                                        </p>
+                                {error && (
+                                    <div className="text-center py-6">
+                                        <p className="text-sm text-destructive">{error}</p>
+                                        <button
+                                            onClick={onClose}
+                                            className="mt-3 text-sm text-muted-foreground hover:text-foreground"
+                                        >
+                                            Close
+                                        </button>
                                     </div>
+                                )}
 
-                                    {/* Save button */}
-                                    <button
-                                        onClick={handleSave}
-                                        disabled={saving || saved || !user}
-                                        className={cn(
-                                            "w-full py-2.5 px-4 rounded-xl",
-                                            "flex items-center justify-center gap-2",
-                                            "text-sm font-medium transition-all",
-                                            saved
-                                                ? "bg-green-500/10 text-green-600 dark:text-green-400"
-                                                : "bg-primary text-primary-foreground hover:bg-primary/90",
-                                            (saving || !user) && "opacity-50 cursor-not-allowed"
-                                        )}
-                                    >
-                                        {saving ? (
-                                            <>
-                                                <Loader2 className="w-4 h-4 animate-spin" />
-                                                Saving...
-                                            </>
-                                        ) : saved ? (
-                                            <>
-                                                <Check className="w-4 h-4" />
-                                                Saved!
-                                            </>
-                                        ) : (
-                                            <>
-                                                <BookPlus className="w-4 h-4" />
-                                                Save to Library
-                                            </>
-                                        )}
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                    </motion.div>
+                                {meaning && !loading && (
+                                    <div className="space-y-4">
+                                        {/* Translation */}
+                                        <div>
+                                            <p className="text-xl font-semibold">{meaning.translation}</p>
+                                            <p className="text-sm text-muted-foreground mt-1">
+                                                {meaning.grammaticalContext}
+                                            </p>
+                                        </div>
+
+                                        {/* Context */}
+                                        <div className="p-4 rounded-2xl bg-muted/40">
+                                            <p className="text-sm text-muted-foreground italic line-clamp-3">
+                                                &ldquo;{contextSentence}&rdquo;
+                                            </p>
+                                            <p className="text-xs text-muted-foreground/70 mt-2">
+                                                → {meaning.contextTranslation}
+                                            </p>
+                                        </div>
+
+                                        {/* Save button */}
+                                        <button
+                                            onClick={handleSave}
+                                            disabled={saving || saved || !user}
+                                            className={cn(
+                                                "w-full py-3.5 px-5 rounded-2xl",
+                                                "flex items-center justify-center gap-2.5",
+                                                "text-base font-medium transition-all",
+                                                saved
+                                                    ? "bg-green-500/10 text-green-600 dark:text-green-400"
+                                                    : "bg-primary text-primary-foreground hover:bg-primary/90",
+                                                (saving || !user) && "opacity-50 cursor-not-allowed"
+                                            )}
+                                        >
+                                            {saving ? (
+                                                <>
+                                                    <Loader2 className="w-5 h-5 animate-spin" />
+                                                    Saving...
+                                                </>
+                                            ) : saved ? (
+                                                <>
+                                                    <Check className="w-5 h-5" />
+                                                    Saved!
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Bookmark className="w-5 h-5" />
+                                                    Save to Library
+                                                </>
+                                            )}
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </motion.div>
+                    </>
                 )}
             </AnimatePresence>
-        </>
+        </>,
+        document.body
     );
 }
