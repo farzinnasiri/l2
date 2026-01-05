@@ -17,6 +17,7 @@ import { MagicWandPicker } from "@/components/magic-wand-picker";
 import { MeaningsEditor } from "@/components/meanings-editor";
 import { TermMeaning } from "@/types";
 import { MeaningSuggestion } from "@/lib/gemini";
+import { createWideEvent } from "@/lib/wide-events";
 
 // Add props interface
 interface AddTermModalProps {
@@ -103,6 +104,19 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
             });
+
+            // Log term add event
+            createWideEvent('term_add')
+                .setUser(uid)
+                .set('term.id', docRef.id)
+                .set('term.text', term)
+                .set('term.language', LANGUAGES[language].label)
+                .set('term.meanings_count', finalMeanings.length)
+                .set('term.has_notes', notes.length > 0)
+                .set('term.initial_level', parseInt(status))
+                .set('term.used_ai_suggestions', selectedSuggestions.length > 0)
+                .success()
+                .emit();
 
             if (onTermAdded) {
                 onTermAdded({

@@ -20,6 +20,7 @@ import { updateReadProgress, toggleBookmark } from "@/lib/content-service";
 import { useAuth } from "@/components/auth-context";
 import { Button } from "@/components/ui/button";
 import { TextSelectionPopover } from "@/components/digest/text-selection-popover";
+import { createWideEvent } from "@/lib/wide-events";
 
 // Text selection state
 interface TextSelection {
@@ -276,11 +277,37 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
 
     // Start reading
     const handleStart = () => {
+        // Log content read start event
+        createWideEvent('content_read_start')
+            .setUser(user?.uid || 'anonymous')
+            .set('content.id', item.id)
+            .set('content.title', item.title)
+            .set('content.topic', item.topic)
+            .set('content.medium', item.medium || 'unknown')
+            .set('content.word_count', item.wordCount)
+            .set('content.sentences_count', totalSentences)
+            .set('content.paragraphs_count', totalParagraphs)
+            .set('reading.mode', mode)
+            .set('reading.estimated_time_seconds', item.estimatedReadTime)
+            .success()
+            .emit();
+
         setPhase('reading');
     };
 
     // Mark as completed
     const handleFinish = async () => {
+        // Log content read complete event
+        createWideEvent('content_read_complete')
+            .setUser(user?.uid || 'anonymous')
+            .set('content.id', item.id)
+            .set('content.title', item.title)
+            .set('content.medium', item.medium || 'unknown')
+            .set('reading.mode', mode)
+            .set('reading.final_progress', 100)
+            .success()
+            .emit();
+
         setPhase('end');
         if (user?.uid) {
             await updateReadProgress(user.uid, item.id, 100, 0);

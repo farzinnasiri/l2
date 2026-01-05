@@ -1,4 +1,5 @@
 import { GoogleGenAI, Type } from "@google/genai";
+import { createWideEvent } from "@/lib/wide-events";
 
 export type TranslationResult = {
     termTranslation: string;
@@ -71,6 +72,14 @@ export const getContextAwareMeaning = async (
     contextSentence: string,
     language: string
 ): Promise<ContextAwareMeaning> => {
+    // Create wide event for translation request
+    const wideEvent = createWideEvent('translation_request')
+        .set('translation.term', term)
+        .set('translation.language', language)
+        .set('translation.context_length', contextSentence.length)
+        .set('translation.model', MODEL_NAME)
+        .startTiming('llm_call');
+
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
 
     const prompt = `
@@ -86,27 +95,43 @@ Return:
 - contextTranslation: The full English translation of the context sentence
 `.trim();
 
-    const response = await ai.models.generateContent({
-        model: MODEL_NAME,
-        contents: prompt,
-        config: {
-            responseMimeType: "application/json",
-            responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                    translation: { type: Type.STRING },
-                    grammaticalContext: { type: Type.STRING },
-                    contextTranslation: { type: Type.STRING }
-                },
-                required: ["translation", "grammaticalContext", "contextTranslation"]
+    try {
+        const response = await ai.models.generateContent({
+            model: MODEL_NAME,
+            contents: prompt,
+            config: {
+                responseMimeType: "application/json",
+                responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                        translation: { type: Type.STRING },
+                        grammaticalContext: { type: Type.STRING },
+                        contextTranslation: { type: Type.STRING }
+                    },
+                    required: ["translation", "grammaticalContext", "contextTranslation"]
+                }
             }
-        }
-    });
+        });
 
-    const resultText = response.text;
-    if (!resultText) throw new Error("No response from AI");
+        const resultText = response.text;
+        if (!resultText) throw new Error("No response from AI");
 
-    return JSON.parse(resultText) as ContextAwareMeaning;
+        const result = JSON.parse(resultText) as ContextAwareMeaning;
+
+        wideEvent
+            .endTiming('llm_call')
+            .set('translation.result_length', result.translation.length)
+            .success()
+            .emit();
+
+        return result;
+    } catch (error) {
+        wideEvent
+            .endTiming('llm_call')
+            .failure(error instanceof Error ? error : 'Unknown error')
+            .emit();
+        throw error;
+    }
 };
 
 export const generateMeaningSuggestions = async (

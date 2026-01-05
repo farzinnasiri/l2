@@ -17,6 +17,7 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/components/auth-context";
 import { useLanguage } from "@/components/language-context";
 import { AnimatePresence, motion } from "framer-motion";
+import { createWideEvent } from "@/lib/wide-events";
 
 interface PracticeSessionProps {
     allTerms: Term[];
@@ -128,9 +129,21 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
         if (currentIndex < tasks.length - 1) {
             setCurrentIndex(prev => prev + 1);
         } else {
+            // Log practice session complete event
+            createWideEvent('practice_session_complete')
+                .setUser(user?.uid || 'anonymous')
+                .set('practice.session_size', sessionSize)
+                .set('practice.terms_count', selectedTerms.length)
+                .set('practice.tasks_completed', tasks.length)
+                .set('practice.promoted_count', promotedIds.length)
+                .set('practice.tough_count', toughIds.length)
+                .set('practice.peek_count', peekedTasks.size)
+                .success()
+                .emit();
+
             setState('summary');
         }
-    }, [currentIndex, tasks, toughIds, promotedIds, user, getCollectionName]);
+    }, [currentIndex, tasks, toughIds, promotedIds, user, getCollectionName, sessionSize, selectedTerms, peekedTasks]);
 
     if (state === 'mode-selection') return <ModeSelectionCard onSelectMode={handleModeSelect} />;
 

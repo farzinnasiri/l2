@@ -1,5 +1,6 @@
 import { Term, TermMeaning } from "@/types";
 import { GoogleGenAI, Type } from "@google/genai";
+import { createWideEvent } from "@/lib/wide-events";
 
 // Configurable constants
 export const SESSION_SIZE = 10;
@@ -195,7 +196,30 @@ Return ONLY a JSON array of exactly 3 strings, nothing else:
  * This is async because it calls Gemini to generate distractors.
  */
 export async function generateTasksWithOptions(terms: Term[], language: string = "Italian"): Promise<PracticeTask[]> {
+    // Create wide event for practice session initialization
+    const wideEvent = createWideEvent('practice_session_start')
+        .set('practice.terms_count', terms.length)
+        .set('practice.language', language)
+        .startTiming('task_generation');
+
+    // Analyze term selection strategy
+    const level0Count = terms.filter(t => t.status === 0).length;
+    const levelMidCount = terms.filter(t => t.status > 0 && t.status < 4).length;
+    const masteredCount = terms.filter(t => t.status >= 4).length;
+
+    wideEvent
+        .set('practice.selection.new_blood', level0Count)
+        .set('practice.selection.mid_level', levelMidCount)
+        .set('practice.selection.mastered', masteredCount);
+
     const tasks = generateTasks(terms);
+    wideEvent.endTiming('task_generation');
+
+    const contextInferenceTasks = tasks.filter(t => t.type === 'context-inference').length;
+    wideEvent.set('practice.tasks.total', tasks.length);
+    wideEvent.set('practice.tasks.context_inference', contextInferenceTasks);
+
+    wideEvent.startTiming('distractor_generation');
 
     // Generate options for all context-inference tasks in parallel
     const optionsPromises = tasks.map(async (task) => {
@@ -215,7 +239,14 @@ export async function generateTasksWithOptions(terms: Term[], language: string =
         return task;
     });
 
-    return Promise.all(optionsPromises);
+    const result = await Promise.all(optionsPromises);
+
+    wideEvent
+        .endTiming('distractor_generation')
+        .success()
+        .emit();
+
+    return result;
 }
 
 function shuffle<T>(array: T[]): T[] {

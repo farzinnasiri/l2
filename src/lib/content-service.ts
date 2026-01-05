@@ -19,6 +19,7 @@ import { UserProfile } from "@/types/user";
 import { generateSingleContent, processGeneratedContent, GenerationResult } from "@/lib/content-generation";
 import { selectScenario } from "@/lib/content-director";
 import { getVocabularySeedsWithFallback } from "@/lib/vocabulary-seeder";
+import { createWideEvent } from "@/lib/wide-events";
 
 // =============================================================================
 // Collection References
@@ -468,11 +469,31 @@ export const generateContentStreaming = async (
 ): Promise<{ success: boolean; totalGenerated: number; error?: string }> => {
     const today = getLocalDateString();
 
+    // Create wide event for this content generation flow
+    const wideEvent = createWideEvent('content_generation')
+        .setUser(uid, {
+            proficiency: userProfile.proficiency,
+            persona: userProfile.persona,
+            domains: userProfile.domains,
+            targetLanguage: userProfile.targetLanguage,
+        })
+        .set('content.date', today)
+        .set('content.force_generate', forceGenerate)
+        .startTiming('checks');
+
     // Check daily limit
     const existingLog = await getTodayGenerationLog(uid);
     const previousCount = existingLog?.generatedCount ?? 0;
 
+    wideEvent.set('content.previous_count', previousCount);
+
     if (previousCount >= FEED_CONFIG.maxDailyItems) {
+        wideEvent
+            .endTiming('checks')
+            .set('content.blocked_reason', 'daily_limit_reached')
+            .failure('Daily limit reached')
+            .emit();
+
         return {
             success: false,
             totalGenerated: 0,
@@ -484,10 +505,20 @@ export const generateContentStreaming = async (
     const remainingSlots = FEED_CONFIG.maxDailyItems - previousCount;
     const countToGenerate = Math.min(FEED_CONFIG.maxDailyItems, remainingSlots);
 
+    wideEvent.set('content.items_requested', countToGenerate);
+
     // ALWAYS check unread limit - even with forceGenerate
     // forceGenerate only skips the stale content prompt, not the unread limit
     const unreadCount = await getUnreadCount(uid);
+    wideEvent.set('content.unread_count', unreadCount);
+
     if (unreadCount >= FEED_CONFIG.maxUnreadBeforeBlock) {
+        wideEvent
+            .endTiming('checks')
+            .set('content.blocked_reason', 'unread_limit')
+            .failure('Too many unread items')
+            .emit();
+
         return {
             success: false,
             totalGenerated: 0,
@@ -499,9 +530,24 @@ export const generateContentStreaming = async (
     if (!forceGenerate) {
         const check = await checkShouldGenerate(uid);
         if (!check.shouldGenerate) {
+            wideEvent
+                .endTiming('checks')
+                .set('content.blocked_reason', 'should_generate_check')
+                .set('content.has_stale', check.hasStale)
+                .failure(check.reason)
+                .emit();
+
             return { success: false, totalGenerated: 0, error: check.reason };
         }
     }
+
+    wideEvent.endTiming('checks').startTiming('generation');
+
+    // Track entropy dimensions used across all items
+    const mediumsUsed: string[] = [];
+    const speechActsUsed: string[] = [];
+    const allVocabSeeds: string[] = [];
+    let explorationCount = 0;
 
     // Generate all items in parallel (using index for variety)
     let currentGeneratedCount = previousCount;
@@ -511,6 +557,11 @@ export const generateContentStreaming = async (
             const scenario = selectScenario(userProfile, index);
             const vocabSeedCount = VOCAB_SEEDS_PER_MEDIUM[scenario.medium] || 2;
 
+            // Track entropy dimensions
+            mediumsUsed.push(scenario.medium);
+            speechActsUsed.push(scenario.speechAct.id);
+            if (scenario.isExploration) explorationCount++;
+
             // Fetch vocabulary seeds
             const vocabSeeds = await getVocabularySeedsWithFallback(
                 uid,
@@ -518,6 +569,7 @@ export const generateContentStreaming = async (
                 vocabSeedCount,
                 `${today}-${index}`
             );
+            allVocabSeeds.push(...vocabSeeds);
 
             // Generate content with vocabulary seeds
             const result = await generateSingleContent(userProfile, index, vocabSeeds);
@@ -567,9 +619,27 @@ export const generateContentStreaming = async (
         r => r.status === 'fulfilled' && r.value.success
     ).length;
 
+    // Finalize wide event with results
+    wideEvent
+        .endTiming('generation')
+        .set('content.items_generated', successCount)
+        .set('entropy.mediums', mediumsUsed)
+        .set('entropy.speech_acts', speechActsUsed)
+        .set('entropy.exploration_count', explorationCount)
+        .set('content.vocabulary_seeds', allVocabSeeds);
+
+    if (successCount > 0) {
+        wideEvent.success();
+    } else {
+        wideEvent.failure('Failed to generate any content');
+    }
+
+    wideEvent.emit();
+
     return {
         success: successCount > 0,
         totalGenerated: successCount,
         error: successCount === 0 ? "Failed to generate any content" : undefined
     };
 };
+

@@ -160,6 +160,35 @@
 ### 5. Feature Flags
 - `src/constants/features.ts`: Central location for toggling experimental or optional features.
   - `TTS_ENABLED`: Controls visibility and functionality of Text-to-Speech pronunciation.
+  - `WIDE_EVENTS_ENABLED`: Controls wide event logging (dev-only by default).
+
+### 6. Wide Event Logging
+- **Location**: `src/lib/wide-events/`
+- **Purpose**: High-dimensional event logging for debugging user flows. Follows the "one event per unit of work" philosophy.
+- **When to Use**: Instrument key user interactions—NOT every function call. Good targets:
+  - Content generation/reading completion
+  - Practice session completion
+  - Term CRUD operations
+  - AI/LLM calls with timing
+- **Usage Pattern**:
+  ```typescript
+  import { createWideEvent } from "@/lib/wide-events";
+  
+  // In your function:
+  const event = createWideEvent('event_type')
+      .setUser(uid)
+      .set('context.field', value)
+      .startTiming('phase_name');
+  // ... do work ...
+  event.endTiming('phase_name')
+      .success() // or .failure(error)
+      .emit();
+  ```
+- **Event Types**: `content_generation`, `content_read_start`, `content_read_complete`, `practice_session_start`, `practice_session_complete`, `term_add`, `term_update`, `term_delete`, `translation_request`.
+- **Output Location**:
+  - **Client components** (`"use client"`) → Browser console
+  - **Server actions/API routes** → Terminal running `npm run dev`
+- **Production**: Automatically disabled (`WIDE_EVENTS_ENABLED` is false when `NODE_ENV !== 'development'`).
 
 ## Known Issues / History
 - **Vanishing Dialogs**: Native `window.confirm` interacts poorly with some React/Touch events. Always use controlled Shadcn `AlertDialog` components.
