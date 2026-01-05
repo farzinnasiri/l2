@@ -408,13 +408,10 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                 </div>
             </div>
 
-            {/* Content - scrollable for paragraph and article modes */}
+            {/* Content - scrollable for all modes */}
             <div
                 ref={contentRef}
-                className={cn(
-                    "flex-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]",
-                    mode === 'sentence' && phase === 'reading' ? "overflow-hidden" : "overflow-y-auto"
-                )}
+                className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
             >
                 <div className="max-w-2xl mx-auto px-4 py-6 pb-24">
                     <AnimatePresence mode="wait">

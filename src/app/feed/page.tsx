@@ -70,7 +70,8 @@ export default function FeedPage() {
         };
 
         fetchItems();
-    }, [user?.uid, activeTab]);
+        refreshItems(); // Keep canGenerate/hasStale in sync on tab switch
+    }, [user?.uid, activeTab, refreshItems]);
 
     // Refresh on mount
     useEffect(() => {
@@ -80,6 +81,12 @@ export default function FeedPage() {
     // Generate content handler - streaming version
     const handleGenerate = async (force: boolean = false) => {
         if (!user?.uid) return;
+
+        // Check policy first - show warning toast if blocked
+        if (!force && !canGenerate && generationBlockReason) {
+            toast.warning(generationBlockReason);
+            return;
+        }
 
         setIsGenerating(true);
         try {
@@ -182,8 +189,8 @@ export default function FeedPage() {
 
                 {/* Content */}
                 <div className="max-w-2xl mx-auto px-4 py-6">
-                    {/* Stale content prompt */}
-                    {activeTab === 'today' && hasStale && (
+                    {/* Stale content prompt - only show if user CAN generate */}
+                    {activeTab === 'today' && hasStale && canGenerate && (
                         <StaleContentPrompt
                             onDismiss={acknowledgeStale}
                             onGenerateNew={() => handleGenerate(true)}
@@ -274,7 +281,7 @@ export default function FeedPage() {
                                 >
                                     <Button
                                         onClick={() => handleGenerate()}
-                                        disabled={isGenerating || !canGenerate}
+                                        disabled={isGenerating}
                                         size="lg"
                                         variant="outline"
                                         className="w-full max-w-md"
@@ -291,11 +298,6 @@ export default function FeedPage() {
                                             </>
                                         )}
                                     </Button>
-                                    {!canGenerate && generationBlockReason && (
-                                        <p className="text-xs text-muted-foreground text-center">
-                                            {generationBlockReason}
-                                        </p>
-                                    )}
                                 </motion.div>
                             )}
                         </motion.div>

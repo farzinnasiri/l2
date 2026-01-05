@@ -372,7 +372,17 @@ export const generateAndSaveDailyContent = async (
         };
     }
 
-    // forceGenerate only skips stale/unread checks, NOT the daily limit
+    // ALWAYS check unread limit - even with forceGenerate
+    const unreadCount = await getUnreadCount(uid);
+    if (unreadCount >= FEED_CONFIG.maxUnreadBeforeBlock) {
+        return {
+            success: false,
+            itemIds: [],
+            error: `You have ${unreadCount} unread items. Read some first!`
+        };
+    }
+
+    // forceGenerate skips stale content checks, but not unread limit above
     if (!forceGenerate) {
         const check = await checkShouldGenerate(uid);
         if (!check.shouldGenerate) {
@@ -474,7 +484,18 @@ export const generateContentStreaming = async (
     const remainingSlots = FEED_CONFIG.maxDailyItems - previousCount;
     const countToGenerate = Math.min(FEED_CONFIG.maxDailyItems, remainingSlots);
 
-    // forceGenerate only skips stale/unread checks
+    // ALWAYS check unread limit - even with forceGenerate
+    // forceGenerate only skips the stale content prompt, not the unread limit
+    const unreadCount = await getUnreadCount(uid);
+    if (unreadCount >= FEED_CONFIG.maxUnreadBeforeBlock) {
+        return {
+            success: false,
+            totalGenerated: 0,
+            error: `You have ${unreadCount} unread items. Read some first!`
+        };
+    }
+
+    // forceGenerate skips other checks (stale content), but not the unread limit above
     if (!forceGenerate) {
         const check = await checkShouldGenerate(uid);
         if (!check.shouldGenerate) {
