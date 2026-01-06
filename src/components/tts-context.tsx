@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import { Speed } from "@/types";
-import { DEFAULT_VOICE } from "@/lib/tts-config";
+import { DEFAULT_VOICE, VOICES } from "@/lib/tts-config";
 import { generateSpeech } from "@/app/tts-actions";
 import { decodeBase64ToBytes, decodeAudioData, GEMINI_SAMPLE_RATE } from "@/lib/audio-utils";
 import { useLanguage, LANGUAGES } from "@/components/language-context";
@@ -50,7 +50,13 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
     useEffect(() => {
         const savedVoice = localStorage.getItem("tts-voice");
         const savedSpeed = localStorage.getItem("tts-speed") as Speed;
-        if (savedVoice) setVoice(savedVoice);
+
+        // Validate saved voice against available voices (migration from old IDs)
+        if (savedVoice) {
+            const isValidVoice = VOICES.some(v => v.id === savedVoice);
+            setVoice(isValidVoice ? savedVoice : DEFAULT_VOICE);
+        }
+
         if (savedSpeed) setSpeed(savedSpeed);
     }, []);
 
@@ -149,8 +155,10 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
                 return;
             }
 
+            // Decode base64 to bytes, then use native Web Audio API to decode MP3
             const audioBytes = decodeBase64ToBytes(base64Audio);
-            const audioBuffer = await decodeAudioData(audioBytes, ctx, GEMINI_SAMPLE_RATE);
+            const arrayBuffer = audioBytes.buffer.slice(audioBytes.byteOffset, audioBytes.byteOffset + audioBytes.byteLength) as ArrayBuffer;
+            const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
 
             // Double-check after async decoding
             if (thisRequestId !== requestIdRef.current) {

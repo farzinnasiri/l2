@@ -1,68 +1,70 @@
 "use server";
 
-import { GoogleGenAI, Modality } from "@google/genai";
+import { TextToSpeechClient } from "@google-cloud/text-to-speech";
 import { Speed } from "@/types";
+import { getGCPVoiceName } from "@/lib/tts-config";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Initialize client with explicit API key if available, or rely on ADC/env vars
+const client = new TextToSpeechClient({
+    apiKey: process.env.GCP_TTS_API_KEY
+});
+
+// Map app language code ('it', 'de', 'es') to GCP language code
+const LANGUAGE_CODE_MAP: Record<string, string> = {
+    'Italian': 'it-IT',
+    'German': 'de-DE',
+    'Spanish': 'es-ES',
+    // Fallback/Safety
+    'it': 'it-IT',
+    'de': 'de-DE',
+    'es': 'es-ES'
+};
 
 export const generateSpeech = async (
     text: string,
     speed: Speed,
-    voiceName: string,
-    language: string
+    voiceId: string,
+    languageName: string
 ): Promise<string> => {
     if (!text.trim()) {
         throw new Error("Text cannot be empty");
     }
 
-    // Determine if this is a single word or a phrase
-    const wordCount = text.trim().split(/\s+/).length;
-    const isSingleWord = wordCount <= 2;
+    // 1. Resolve Language Code
+    const languageCode = LANGUAGE_CODE_MAP[languageName] || LANGUAGE_CODE_MAP[languageName.toLowerCase()] || 'it-IT';
 
-    // Use different prompts for single words vs phrases
-    // Single words: focus on clear pronunciation
-    // Phrases: natural conversational flow
-    let promptText = "";
+    // 2. Resolve Voice Name
+    const name = getGCPVoiceName(voiceId, languageCode);
 
-    if (isSingleWord) {
-        // For single words, still use "say" phrasing but emphasize pronunciation
-        if (speed === Speed.Slow) {
-            promptText = `Read aloud in ${language}, very slowly and clearly: "${text}"`;
-        } else {
-            promptText = `Read aloud in ${language}, clearly: "${text}"`;
-        }
-    } else {
-        // For phrases, use natural conversational flow
-        if (speed === Speed.Slow) {
-            promptText = `Say this ${language} phrase slowly and clearly, articulating every word for a beginner student: "${text}"`;
-        } else {
-            promptText = `Say this ${language} phrase naturally at a normal conversational speed: "${text}"`;
-        }
-    }
+    // 3. Set speaking rate
+    // 1.0 is normal, 0.7 is slower for clarity
+    const speakingRate = speed === Speed.Slow ? 0.7 : 1.0;
+
+    // 4. Configure Request
+    const request = {
+        input: { text: text },
+        voice: {
+            languageCode: languageCode,
+            name: name,
+        },
+        audioConfig: {
+            audioEncoding: 'MP3' as const,
+            speakingRate: speakingRate,
+            pitch: 0.0,
+        },
+    };
 
     try {
-        const response = await ai.models.generateContent({
-            model: "gemini-2.5-flash-preview-tts",
-            contents: [{ parts: [{ text: promptText }] }],
-            config: {
-                responseModalities: [Modality.AUDIO],
-                speechConfig: {
-                    voiceConfig: {
-                        prebuiltVoiceConfig: { voiceName: voiceName },
-                    },
-                },
-            },
-        });
+        const [response] = await client.synthesizeSpeech(request);
 
-        const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-
-        if (!base64Audio) {
-            throw new Error("No audio data received from Gemini API");
+        if (!response.audioContent) {
+            throw new Error("No audio content received from Google Cloud TTS");
         }
 
-        return base64Audio;
+        // Return base64 string
+        return response.audioContent.toString('base64');
     } catch (error: any) {
-        console.error("Gemini TTS Error:", error);
+        console.error("Google Cloud TTS Error:", error);
         throw new Error(error.message || "Failed to generate speech");
     }
 };

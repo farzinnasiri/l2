@@ -175,6 +175,22 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 - `src/components/auth-context.tsx` — All auth methods
 - `src/components/protected-route.tsx` — Route protection wrapper
 
+### Text-to-Speech (TTS)
+- `src/components/tts-context.tsx` — TTS state management and playback
+- `src/app/tts-actions.ts` — Google Cloud TTS API integration
+- `src/lib/tts-config.ts` — Voice configuration (2 voices: Female 1, Male 1)
+- `src/lib/tts-cache.ts` — IndexedDB cache with 3-day TTL
+- `src/components/tts-play-button.tsx` — Reusable play button component
+
+**TTS Integration Points**:
+- Term cards and detail pages
+- Daily Digest content reader (Sentence, Paragraph, Article views)
+- Settings dialog for voice/speed selection
+
+**Voice Mapping** (Google Cloud Neural2):
+- Female 1: `it-IT-Neural2-A`, `de-DE-Neural2-C`, `es-ES-Neural2-C`
+- Male 1: `it-IT-Neural2-C`, `de-DE-Neural2-D`, `es-ES-Neural2-B`
+
 ---
 
 ## Feature Flags
@@ -183,7 +199,7 @@ Located in `src/constants/features.ts`:
 
 ```typescript
 export const FEATURES = {
-    TTS_ENABLED: false,                              // Text-to-speech
+    TTS_ENABLED: true,                               // Text-to-speech (Google Cloud TTS)
     WIDE_EVENTS_ENABLED: process.env.NODE_ENV === 'development',  // Debug logging
     EMAIL_VERIFICATION_REQUIRED: true,               // Email verification for signup
 }
@@ -237,7 +253,7 @@ Source of truth: `levelConfig` in `src/components/level-progress-ring.tsx`
 ### Client-Side Caching
 - Term list uses `allItems` cache for instant search/sort without Firebase re-reads
 - CUD operations must call `updateCache` helper to sync local state
-- TTS uses in-memory cache (50 entries)
+- TTS uses IndexedDB cache (50 entries, 3-day TTL with LRU eviction)
 
 ---
 
@@ -273,7 +289,7 @@ Located in `src/app/`:
 | File | Purpose |
 |------|---------|
 | `actions.ts` | General actions (future use) |
-| `tts-actions.ts` | Text-to-speech generation |
+| `tts-actions.ts` | Text-to-speech generation (Google Cloud TTS) |
 | `transcribe-actions.ts` | Audio transcription |
 
 ---

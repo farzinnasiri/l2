@@ -8,11 +8,13 @@
 ---
 
 ## 🛠️ Feature Backlog
-
+- [] Advanced Practice Modes (newest terms, hardest terms, random terms)
+- [] we should have a badge or something for the dialy digest reading, trophy room
 
 ---
 
 ## 🐛 Bug Backlog & Technical Debt
+- [] archived should be renamed to completed or finished in daily digest
 
 
 ---

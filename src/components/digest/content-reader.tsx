@@ -11,7 +11,9 @@ import {
     Languages,
     LayoutList,
     AlignLeft,
-    FileText
+    FileText,
+    Volume2,
+    Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ContentItem, ReadingMode, ContentParagraph, ContentSentence } from "@/types/content";
@@ -21,6 +23,8 @@ import { useAuth } from "@/components/auth-context";
 import { Button } from "@/components/ui/button";
 import { TextSelectionPopover } from "@/components/digest/text-selection-popover";
 import { createWideEvent } from "@/lib/wide-events";
+import { useTTS } from "@/components/tts-context";
+import { FEATURES } from "@/constants/features";
 
 // Text selection state
 interface TextSelection {
@@ -512,8 +516,12 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                                     showTranslation={showTranslation}
                                 />
 
-                                {/* Translation toggle button - positioned at bottom right of content */}
-                                <div className="flex justify-end mt-6">
+                                {/* Action buttons - positioned at bottom right of content */}
+                                <div className="flex justify-end mt-6 gap-2">
+                                    {/* TTS Play Button for full article */}
+                                    {FEATURES.TTS_ENABLED && (
+                                        <ArticleTTSButton paragraphs={item.paragraphs} />
+                                    )}
                                     <button
                                         onClick={() => setShowTranslation(!showTranslation)}
                                         className={cn(
@@ -592,6 +600,9 @@ interface SentenceViewProps {
 }
 
 function SentenceView({ current, index, total, showTranslation, onToggleTranslation, onNext, onPrev }: SentenceViewProps) {
+    const { play, isPlaying, isLoading, currentText } = useTTS();
+    const text = current.sentence.text;
+    const isThisPlaying = (isPlaying || isLoading) && currentText === text;
     return (
         <motion.div
             initial={{ opacity: 0, x: 20 }}
@@ -623,19 +634,41 @@ function SentenceView({ current, index, total, showTranslation, onToggleTranslat
                     )}
                 </AnimatePresence>
 
-                {/* Translation toggle button - bottom right */}
-                <button
-                    onClick={onToggleTranslation}
-                    className={cn(
-                        "absolute bottom-4 right-4 p-2 rounded-full transition-colors",
-                        showTranslation
-                            ? "bg-primary/10 text-primary"
-                            : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                {/* Action buttons - bottom right */}
+                <div className="absolute bottom-4 right-4 flex items-center gap-2">
+                    {/* TTS Play Button */}
+                    {FEATURES.TTS_ENABLED && (
+                        <button
+                            onClick={() => play(text)}
+                            className={cn(
+                                "p-2 rounded-full transition-colors",
+                                isThisPlaying
+                                    ? "bg-primary/10 text-primary"
+                                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                            )}
+                            title="Play audio"
+                        >
+                            {isThisPlaying && isLoading ? (
+                                <Loader2 className="w-5 h-5 animate-spin" />
+                            ) : (
+                                <Volume2 className={cn("w-5 h-5", isThisPlaying && "animate-pulse")} />
+                            )}
+                        </button>
                     )}
-                    title="Toggle translation"
-                >
-                    <Languages className="w-5 h-5" />
-                </button>
+                    {/* Translation toggle */}
+                    <button
+                        onClick={onToggleTranslation}
+                        className={cn(
+                            "p-2 rounded-full transition-colors",
+                            showTranslation
+                                ? "bg-primary/10 text-primary"
+                                : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                        )}
+                        title="Toggle translation"
+                    >
+                        <Languages className="w-5 h-5" />
+                    </button>
+                </div>
             </div>
 
             {/* Navigation */}
@@ -682,6 +715,9 @@ interface ParagraphViewProps {
 }
 
 function ParagraphView({ current, index, total, showTranslation, onToggleTranslation, onNext, onPrev }: ParagraphViewProps) {
+    const { play, isPlaying, isLoading, currentText } = useTTS();
+    const text = current.text;
+    const isThisPlaying = (isPlaying || isLoading) && currentText === text;
     return (
         <motion.div
             initial={{ opacity: 0, x: 20 }}
@@ -713,19 +749,41 @@ function ParagraphView({ current, index, total, showTranslation, onToggleTransla
                     )}
                 </AnimatePresence>
 
-                {/* Translation toggle button - bottom right */}
-                <button
-                    onClick={onToggleTranslation}
-                    className={cn(
-                        "absolute bottom-4 right-4 p-2 rounded-full transition-colors",
-                        showTranslation
-                            ? "bg-primary/10 text-primary"
-                            : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                {/* Action buttons - bottom right */}
+                <div className="absolute bottom-4 right-4 flex items-center gap-2">
+                    {/* TTS Play Button */}
+                    {FEATURES.TTS_ENABLED && (
+                        <button
+                            onClick={() => play(text)}
+                            className={cn(
+                                "p-2 rounded-full transition-colors",
+                                isThisPlaying
+                                    ? "bg-primary/10 text-primary"
+                                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                            )}
+                            title="Play audio"
+                        >
+                            {isThisPlaying && isLoading ? (
+                                <Loader2 className="w-5 h-5 animate-spin" />
+                            ) : (
+                                <Volume2 className={cn("w-5 h-5", isThisPlaying && "animate-pulse")} />
+                            )}
+                        </button>
                     )}
-                    title="Toggle translation"
-                >
-                    <Languages className="w-5 h-5" />
-                </button>
+                    {/* Translation toggle */}
+                    <button
+                        onClick={onToggleTranslation}
+                        className={cn(
+                            "p-2 rounded-full transition-colors",
+                            showTranslation
+                                ? "bg-primary/10 text-primary"
+                                : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                        )}
+                        title="Toggle translation"
+                    >
+                        <Languages className="w-5 h-5" />
+                    </button>
+                </div>
             </div>
 
             {/* Navigation */}
@@ -809,5 +867,34 @@ function ArticleView({ paragraphs, showTranslation }: ArticleViewProps) {
                 )}
             </AnimatePresence>
         </motion.div>
+    );
+}
+
+// =============================================================================
+// Article TTS Button (separated to use hook)
+// =============================================================================
+
+function ArticleTTSButton({ paragraphs }: { paragraphs: ContentParagraph[] }) {
+    const { play, isPlaying, isLoading, currentText } = useTTS();
+    const fullText = paragraphs.map(p => p.text).join(' ');
+    const isThisPlaying = (isPlaying || isLoading) && currentText === fullText;
+
+    return (
+        <button
+            onClick={() => play(fullText)}
+            className={cn(
+                "p-3 rounded-full transition-colors shadow-lg",
+                isThisPlaying
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:text-foreground bg-card hover:bg-muted border border-border"
+            )}
+            title="Play full article"
+        >
+            {isThisPlaying && isLoading ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+            ) : (
+                <Volume2 className={cn("w-5 h-5", isThisPlaying && "animate-pulse")} />
+            )}
+        </button>
     );
 }
