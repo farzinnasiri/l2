@@ -19,6 +19,7 @@ export const metadata: Metadata = {
 };
 
 import { OnboardingProvider } from "@/components/onboarding-provider";
+import { WalkthroughProvider } from "@/components/walkthrough-provider";
 
 export default function RootLayout({
   children,
@@ -36,19 +37,21 @@ export default function RootLayout({
         >
           <AuthProvider>
             <OnboardingProvider>
-              <FilterProvider>
-                <LanguageProvider>
-                  <TTSProvider>
-                    <ContentProvider>
-                      <main className="min-h-screen relative">
-                        {children}
-                      </main>
-                      <FloatingDock />
-                      <Toaster />
-                    </ContentProvider>
-                  </TTSProvider>
-                </LanguageProvider>
-              </FilterProvider>
+              <WalkthroughProvider>
+                <FilterProvider>
+                  <LanguageProvider>
+                    <TTSProvider>
+                      <ContentProvider>
+                        <main className="min-h-screen relative">
+                          {children}
+                        </main>
+                        <FloatingDock />
+                        <Toaster />
+                      </ContentProvider>
+                    </TTSProvider>
+                  </LanguageProvider>
+                </FilterProvider>
+              </WalkthroughProvider>
             </OnboardingProvider>
           </AuthProvider>
         </ThemeProvider>

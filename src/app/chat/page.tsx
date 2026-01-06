@@ -1,12 +1,16 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Mic, Volume2, ArrowUp } from "lucide-react";
+import { Send, Mic, Volume2, ArrowUp, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useLanguage, LANGUAGES } from "@/components/language-context";
+import { useAudioRecorder } from "@/hooks/useAudioRecorder";
+import { LiveWaveform } from "@/components/LiveWaveform";
+import { convertBlobToBase64 } from "@/lib/audio-utils";
+import { transcribeAudioAction } from "@/app/transcribe-actions";
 
 interface Message {
     id: string;
@@ -18,6 +22,19 @@ interface Message {
 export default function ChatPage() {
     const { language } = useLanguage();
     const langConfig = LANGUAGES[language];
+
+    // Audio recording
+    const {
+        isRecording,
+        startRecording,
+        stopRecording,
+        cancelRecording,
+        audioStream,
+        error: recordingError,
+        duration
+    } = useAudioRecorder();
+
+    const [isProcessing, setIsProcessing] = useState(false);
 
     // Initial mock state
     const [messages, setMessages] = useState<Message[]>([
@@ -84,6 +101,68 @@ export default function ChatPage() {
             handleSend();
         }
     };
+
+    // Voice recording handlers
+    const handleVoiceClick = async () => {
+        if (isRecording) {
+            // Stop recording and process
+            await handleStopRecording();
+        } else if (!isProcessing) {
+            // Start recording
+            await handleStartRecording();
+        }
+    };
+
+    const handleStartRecording = async () => {
+        try {
+            await startRecording();
+        } catch (error) {
+            console.error('Failed to start recording:', error);
+            alert('Failed to start recording. Please check microphone permissions.');
+        }
+    };
+
+    const handleStopRecording = async () => {
+        setIsProcessing(true);
+        try {
+            const audioBlob = await stopRecording();
+
+            if (!audioBlob) {
+                setIsProcessing(false);
+                return;
+            }
+
+            // Convert to base64
+            const base64Audio = await convertBlobToBase64(audioBlob);
+            const mimeType = audioBlob.type;
+
+            // Transcribe via Gemini
+            const transcription = await transcribeAudioAction(
+                base64Audio,
+                mimeType,
+                langConfig.label
+            );
+
+            // Insert transcribed text into input field
+            setInput(transcription);
+        } catch (error) {
+            console.error('Transcription failed:', error);
+            alert('Failed to transcribe audio. Please try again.');
+        } finally {
+            setIsProcessing(false);
+        }
+    };
+
+    const handleCancelRecording = () => {
+        cancelRecording();
+    };
+
+    // Show error alert if recording error occurs
+    useEffect(() => {
+        if (recordingError) {
+            alert(recordingError);
+        }
+    }, [recordingError]);
 
     // Auto-scroll
     useEffect(() => {
@@ -180,42 +259,60 @@ export default function ChatPage() {
                 </div>
             </ScrollArea>
 
-            {/* Input Area - Fixed Position above bottom dock */}
-            <div className="fixed bottom-32 left-0 right-0 px-4 z-[60] pointer-events-none">
-                <div className="max-w-2xl mx-auto relative pointer-events-auto">
-                    {/* Improved Glow Effect - Purely external layering */}
-                    <div className={`
-                        absolute inset-0 rounded-full opacity-20 blur-2xl pointer-events-none transition-all duration-500
-                        ${isTyping ? "opacity-0" : langConfig.primaryColor.split(" ")[0]}
-                    `}></div>
-                    <div className={`
-                        absolute -inset-[1.5px] rounded-full opacity-30 blur-[3px] pointer-events-none transition-all duration-500
-                        ${isTyping ? "opacity-0" : langConfig.primaryColor.split(" ")[0]}
-                    `}></div>
+            {/* Waveform - Shows when recording */}
+            {isRecording && audioStream && (
+                <LiveWaveform
+                    audioStream={audioStream}
+                    onStop={handleStopRecording}
+                    onCancel={handleCancelRecording}
+                    duration={duration}
+                />
+            )}
 
-                    <div className="relative flex items-center bg-white/90 dark:bg-black/90 backdrop-blur-2xl border border-black/10 dark:border-white/20 shadow-2xl rounded-full h-[66px] transition-all hover:shadow-xl focus-within:shadow-xl focus-within:ring-2 ring-black/[0.02] dark:ring-white/[0.02]">
-                        <Input
-                            placeholder={`Type in ${langConfig.label}...`}
-                            value={input}
-                            onChange={(e) => setInput(e.target.value)}
-                            onKeyDown={handleKeyDown}
-                            className="flex-1 bg-transparent dark:bg-transparent border-none shadow-none focus-visible:ring-0 h-full px-6 text-[16px] placeholder:text-muted-foreground/60"
-                        />
-                        <Button
-                            onClick={handleSend}
-                            size="icon"
-                            className={`shrink-0 rounded-full h-12 w-12 mr-1.5 shadow-sm transition-all duration-300 hover:scale-105 ${langConfig.primaryColor}`}
-                        >
-                            {input.trim() ? (
-                                <ArrowUp className="h-6 w-6 stroke-[2.5px]" />
-                            ) : (
-                                <Mic className="h-6 w-6" />
-                            )}
-                            <span className="sr-only">Send</span>
-                        </Button>
+            {/* Input Area - Fixed Position above bottom dock - Hidden when recording */}
+            {!isRecording && (
+                <div className="fixed bottom-32 left-0 right-0 px-4 z-[60] pointer-events-none">
+                    <div className="max-w-2xl mx-auto relative pointer-events-auto">
+                        {/* Improved Glow Effect - Purely external layering */}
+                        <div className={`
+                            absolute inset-0 rounded-full opacity-20 blur-2xl pointer-events-none transition-all duration-500
+                            ${isTyping || isProcessing ? "opacity-0" : langConfig.primaryColor.split(" ")[0]}
+                        `}></div>
+                        <div className={`
+                            absolute -inset-[1.5px] rounded-full opacity-30 blur-[3px] pointer-events-none transition-all duration-500
+                            ${isTyping || isProcessing ? "opacity-0" : langConfig.primaryColor.split(" ")[0]}
+                        `}></div>
+
+                        <div className="relative flex items-center bg-white/90 dark:bg-black/90 backdrop-blur-2xl border border-black/10 dark:border-white/20 shadow-2xl rounded-full h-[66px] transition-all hover:shadow-xl focus-within:shadow-xl focus-within:ring-2 ring-black/[0.02] dark:ring-white/[0.02]">
+                            <Input
+                                placeholder={`Type in ${langConfig.label}...`}
+                                value={input}
+                                onChange={(e) => setInput(e.target.value)}
+                                onKeyDown={handleKeyDown}
+                                disabled={isProcessing}
+                                className="flex-1 bg-transparent dark:bg-transparent border-none shadow-none focus-visible:ring-0 h-full px-6 text-[16px] placeholder:text-muted-foreground/60"
+                            />
+                            <Button
+                                onClick={input.trim() ? handleSend : handleVoiceClick}
+                                size="icon"
+                                disabled={isProcessing}
+                                className={`shrink-0 rounded-full h-12 w-12 mr-1.5 shadow-sm transition-all duration-300 hover:scale-105 ${langConfig.primaryColor}`}
+                            >
+                                {isProcessing ? (
+                                    <Loader2 className="h-6 w-6 animate-spin" />
+                                ) : input.trim() ? (
+                                    <ArrowUp className="h-6 w-6 stroke-[2.5px]" />
+                                ) : (
+                                    <Mic className="h-6 w-6" />
+                                )}
+                                <span className="sr-only">
+                                    {isProcessing ? "Processing..." : input.trim() ? "Send" : "Record voice"}
+                                </span>
+                            </Button>
+                        </div>
                     </div>
                 </div>
-            </div>
+            )}
         </div>
     );
 }

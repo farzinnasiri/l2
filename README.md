@@ -260,6 +260,15 @@ L2 supports two convenient ways to create an account and sign in:
 - **Sign Up**: Create an account with your email, password, and display name
 - **Sign In**: Log in with your email and password
 - **Password Reset**: Forgot your password? Request a reset link via email
+- **Email Verification** (Feature Flagged):
+  - When enabled (`FEATURES.EMAIL_VERIFICATION_REQUIRED = true`), users must verify their email before accessing the app
+  - Verification email sent automatically after signup
+  - Dedicated verification page (`/verify-email`) with:
+    - Step-by-step instructions
+    - Resend verification email button
+    - "I've Verified My Email" button to check status
+    - Sign out option
+  - Protected routes enforce verification check
 - **Form Validation**: Real-time validation for email format, password strength (6+ characters), and password confirmation
 - **Error Handling**: User-friendly error messages for common issues (email already in use, invalid credentials, weak passwords, etc.)
 
@@ -281,7 +290,22 @@ The login page features a modern, tabbed interface:
 
 ---
 
-### 5. **Additional Features**
+### 5. **Introduction Walkthrough: Premium App Onboarding**
+291. 
+292. After completing the initial profile setup, new users are greeted with a premium, multi-slide introduction walkthrough that highlights the app's core value pillars.
+293. 
+294. #### Interactive Experience:
+295. - **Multi-Slide Navigation**: 5 curated slides covering the Navigation Hub, "Add Term" logic, Practice Mode, and Daily Digest.
+296. - **Modern Gestures**: Supports horizontal swipe navigation and drag-to-dismiss behavior.
+297. - **Premium UI**: 
+298.   - **Glassmorphism**: High-blur translucent backdrops for a focused, high-end feel.
+299.   - **Snappy Transitions**: Optimized 150ms transitions ensure the interface feels instant and responsive.
+300.   - **Branding**: Integrated "L2" typography for consistent brand identity.
+301. - **One-Time Display**: User choice (Completed/Skipped) is persisted in Firebase to ensure it only appears once per account.
+302. 
+303: ---
+304: 
+305: ### 6. **Additional Features**
 
 - **Text-to-Speech (TTS)**: Gemini-powered pronunciation with in-memory caching
 - **Swipe to Delete**: Mobile-first vocabulary management

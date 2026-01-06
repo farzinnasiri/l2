@@ -59,6 +59,18 @@
     - **Conversation Domains**: Users select up to 5 situations (e.g., Food, Work, Tech) that bias where examples and dialogues are drawn from. This grounding captures context without changing the curriculum.
     - **Settings Integration**: Profile summary is viewable via the "Profile" tab in Settings, with deep-linking back to onboarding for edits.
     - **Adaptive UI**: Settings tabs use a responsive hiding strategy (labels hidden on mobile) to maintain layout integrity.
+142.   - **Introduction Walkthrough**: Premium, multi-step interactive modal shown once after onboarding.
+143.     - **Slides**: Navigation hub, Add Term feature, Practice mode, Daily Digest, and a "Ready" completion screen.
+144.     - **UX/UI**: Consistent with 2025 design trends.
+145.       - **Glassmorphism**: Translucent backdrop with high-blur contrast.
+146.       - **Design Tokens**: Uses app's primary palette (no generic rainbow gradients).
+147.       - **Snappy Transitions**: Fast, 150ms tween transitions for an instant, responsive feel between slides.
+148.       - **Gestures**: Drag-to-dismiss and horizontal swipe navigation using `framer-motion`.
+149.       - **Branding**: Completion slide features the "L2" typography logo.
+150.     - **Integration**:
+151.       - **Persistence**: Tracks `introWalkthroughStatus` ('completed' | 'skipped') in `users/{uid}` profile to ensure single-time appearance.
+152.       - **Portal**: Renders at `document.body` via `createPortal` for absolute layout control and z-index priority (`z-[300]`).
+153.       - **Responsive**: Full-screen layout on mobile (`bg-background`) with fixed-height centered modal on desktop (`600px`).
   - **Daily Digest**: AI-generated reading content personalized to user profile (`/feed`).
     - **Graded Realism + Content Entropy System** (Project RealTalk):
       - **Philosophy**: Content feels like real digital artifacts (WhatsApp, Slack, Tweet), not textbook stories. 6 dimensions of entropy ensure unpredictable variety.
@@ -131,8 +143,14 @@
       - Firebase error handling with user-friendly messages
       - Loading states and disabled form submission during auth
       - Visual separator ("or continue with") between email and Google auth
-    - **Auth Context** (`auth-context.tsx`): Provides `signInWithGoogle`, `signUpWithEmail`, `signInWithEmail`, `sendPasswordReset`, and `logout` methods.
-    - **Protected Routes**: Automatic redirect to `/login` on logout, and to `/` on successful authentication.
+    - **Email Verification** (Feature Flagged via `FEATURES.EMAIL_VERIFICATION_REQUIRED`):
+      - **Automatic Email Sending**: After signup with email/password, Firebase sends a verification link automatically.
+      - **Verification Screen** (`/verify-email`): Custom page guiding users to check inbox, resend verification, and verify.
+      - **Access Control**: `ProtectedRoute` component blocks unverified users from accessing protected pages.
+      - **Verification Check**: "I've Verified My Email" button reloads Firebase user and checks `emailVerified` status.
+      - **Resend Functionality**: Users can resend verification email via `sendEmailVerification`.
+    - **Auth Context** (`auth-context.tsx`): Provides `signInWithGoogle`, `signUpWithEmail`, `signInWithEmail`, `sendPasswordReset`, `resendVerificationEmail`, and `logout` methods.
+    - **Protected Routes**: `ProtectedRoute` wrapper enforces authentication and email verification. Redirects to `/login` if not authenticated, `/verify-email` if email not verified (when feature enabled), and allows access to `/` when both checks pass.
 
 
 ## Tech Stack
@@ -191,6 +209,7 @@
 - `src/constants/features.ts`: Central location for toggling experimental or optional features.
   - `TTS_ENABLED`: Controls visibility and functionality of Text-to-Speech pronunciation.
   - `WIDE_EVENTS_ENABLED`: Controls wide event logging (dev-only by default).
+  - `EMAIL_VERIFICATION_REQUIRED`: Controls whether email verification is enforced for email/password signups. When `true`, users must verify email before accessing the app. When `false`, users can access immediately after signup.
 
 ### 6. Wide Event Logging
 - **Location**: `src/lib/wide-events/`
@@ -228,8 +247,11 @@
 - **Terminal Cursor Alignment**: Custom terminal cursor in `/game` uses a hidden absolute input overlaid on a visual text container to ensure the blinker always hugs the text correctly.
 - **Strict Mode Side Effects**: Boot sequence in `/game` uses a `useRef` guard to prevent double-initialization in React Strict Mode dev environment.
 - **Search "Reload Effect" Glitch**: Fixed by implementing explicit `isLoading` state (separate from initial mounting) and keeping a client-side cache of terms to prevent the list from clearing and re-rendering when the query changes.
+- **Walkthrough Transition Delay**: Fixed potential sluggishness by replacing spring animations with 150ms tween eases for instant-feeling tab switches.
+- **Modal Shadow Artifacts**: Prevented edge bleeding on rounded corners by using `overflow-hidden` and removing excessive shadows from overlapping elements.
 
 ## Rules for Agents
 1.  **Aesthetics First**: If the user asks for a UI change, prioritize visual polish (animations, spacing, colors).
 2.  **Verify**: Always verify complex interactions (like Swipe) with a Plan -> Execute -> Browser Test loop.
 3.  **Refactor**: If a component grows too large (like `TermList`), suggest splitting (e.g., extract `FetchLogic` hook).
+4.  **Introduction Walkthrough**: If the user asks for changes to the onboarding walkthrough, prioritize the "premium" feel, snappy transitions, and consistent branding.

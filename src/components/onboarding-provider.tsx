@@ -7,6 +7,8 @@ import { useAuth } from "./auth-context";
 import { UserProfile } from "@/types/user";
 import { useRouter, usePathname } from "next/navigation";
 
+import { FEATURES } from "@/constants/features";
+
 interface OnboardingContextType {
     profile: UserProfile | null;
     loading: boolean;
@@ -37,20 +39,30 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
             return;
         }
 
+        // If email verification is required and user hasn't verified, don't check onboarding
+        // Let the verify-email page handle them
+        if (FEATURES.EMAIL_VERIFICATION_REQUIRED && !user.emailVerified) {
+            setLoading(false);
+            if (!pathname.startsWith('/verify-email') && !pathname.startsWith('/login')) {
+                router.push('/verify-email');
+            }
+            return;
+        }
+
         const userDocRef = doc(db, "users", user.uid);
         const unsubscribe = onSnapshot(userDocRef, (docSnap) => {
             if (docSnap.exists()) {
                 const data = docSnap.data() as UserProfile;
                 setProfile(data);
 
-                // Redirection logic
-                if (data.onboardingStatus !== 'completed' && !pathname.startsWith('/onboarding') && !pathname.startsWith('/login')) {
+                // Redirection logic - also exclude verify-email route
+                if (data.onboardingStatus !== 'completed' && !pathname.startsWith('/onboarding') && !pathname.startsWith('/login') && !pathname.startsWith('/verify-email')) {
                     router.push('/onboarding');
                 }
             } else {
                 // No profile yet, must onboard
                 setProfile(null);
-                if (!pathname.startsWith('/onboarding') && !pathname.startsWith('/login')) {
+                if (!pathname.startsWith('/onboarding') && !pathname.startsWith('/login') && !pathname.startsWith('/verify-email')) {
                     router.push('/onboarding');
                 }
             }

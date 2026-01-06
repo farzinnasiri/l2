@@ -180,3 +180,50 @@ Return as a JSON array.
     return JSON.parse(resultText) as MeaningSuggestion[];
 };
 
+export const transcribeAudio = async (
+    base64Audio: string,
+    mimeType: string,
+    language: string
+): Promise<string> => {
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
+
+    const systemInstruction = `You are a speech transcription assistant. Your task is to transcribe audio EXACTLY as spoken, with NO corrections, polishing, or improvements.
+
+CRITICAL RULES:
+- Transcribe EXACTLY what was said, word for word
+- Include ALL fillers (um, uh, well, like, you know, etc.)
+- Include hesitations (...) and false starts
+- Add appropriate punctuation based on natural pauses
+- Preserve the speaker's natural speech patterns
+- DO NOT correct grammar or improve the language
+- DO NOT remove repetitions or stutters
+- DO NOT translate between languages - transcribe in the language spoken
+
+The speaker may use ${language} or English. Transcribe in whichever language is spoken.`;
+
+    const response = await ai.models.generateContent({
+        model: 'gemini-2.0-flash-exp',
+        contents: {
+            parts: [
+                {
+                    inlineData: {
+                        mimeType: mimeType,
+                        data: base64Audio
+                    }
+                },
+                {
+                    text: `Transcribe this audio. The speaker may be speaking in ${language} or English.`
+                }
+            ]
+        },
+        config: {
+            systemInstruction: systemInstruction,
+        }
+    });
+
+    const resultText = response.text;
+    if (!resultText) throw new Error("No transcription from AI");
+
+    return resultText.trim();
+};
+

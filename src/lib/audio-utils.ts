@@ -32,3 +32,37 @@ export async function decodeAudioData(
 
 // Gemini TTS sample rate
 export const GEMINI_SAMPLE_RATE = 24000;
+
+// Convert audio blob to base64 string for Gemini API
+export async function convertBlobToBase64(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            const base64String = reader.result as string;
+            // Remove data URL prefix (e.g., "data:audio/webm;base64,")
+            const base64Data = base64String.split(',')[1];
+            resolve(base64Data);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+    });
+}
+
+// Get the best supported MIME type for audio recording
+export function getMimeType(): string {
+    const types = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/wav'
+    ];
+
+    for (const type of types) {
+        if (MediaRecorder.isTypeSupported(type)) {
+            return type;
+        }
+    }
+
+    // Fallback to default
+    return 'audio/webm';
+}
