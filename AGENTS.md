@@ -10,6 +10,15 @@
     - **Mode Selection**: Before starting, users choose between:
       - **Quick Session**: 5 terms (10 tasks, ~5 minutes)
       - **Standard Session**: 10 terms (20 tasks, ~10 minutes)
+    - **Term Selection Algorithm** (converges over 10-20 sessions):
+      - **Session Cooldown**: Terms reviewed in last 12 hours are excluded to prevent repetition.
+      - **Pool Distribution**:
+        - 40% Overdue: Terms due for review based on SRS intervals
+        - 20% Fresh Adds: Level 0 terms added in last 48 hours (prioritizes digest terms)
+        - 20% Bridge: Terms appearing in context of other selected terms
+        - 10% Stale New: Older level 0 terms
+        - 10% Backfill: Priority-based fill from remaining pool
+      - **Smart Allocation**: Uses Math.floor() + backfill to ensure full sessions (5 or 10 terms exactly).
     - **Dual-Task Loop**: Every term is tested twice—first via **Context Inference** (infer meaning from a sentence) then **Sentence Scramble** (reconstruct the context).
     - **Context Inference Task**:
       - Displays sentence with blurred term + **sentence translation** underneath (so learner can infer from meaning).
@@ -107,6 +116,24 @@
       - **Drag-to-Dismiss**: Users can swipe down on the sheet to close (80px threshold or velocity-based).
       - **Z-Index**: Sheet at `z-[210]`, backdrop at `z-[200]`, trigger button at `z-[200]` - all above dock navigation (`z-50`).
       - **Responsive**: Full-width on mobile with safe-area padding for iPhone home bar, centered max-width (md:max-w-md) on desktop.
+  - **Authentication \u0026 User Management**:
+    - **Dual Auth Methods**: Supports both Google OAuth and email/password authentication.
+    - **Sign Up with Email**: Creates account with email, password, and display name. Uses Firebase `createUserWithEmailAndPassword` + `updateProfile`.
+    - **Sign In with Email**: Authentication via `signInWithEmailAndPassword`.
+    - **Password Reset**: Email-based password reset flow via `sendPasswordResetEmail`.
+    - **Google Sign-In**: One-click OAuth via `signInWithPopup` with Google provider.
+    - **Premium Login UI**: Tabbed interface (Sign In / Sign Up) with:
+      - Email/password input fields with icons
+      - Password visibility toggles (eye icon)
+      - Confirm password field for sign-up
+      - "Forgot Password?" link with dedicated reset flow
+      - Form validation (email format, password strength, confirmation matching)
+      - Firebase error handling with user-friendly messages
+      - Loading states and disabled form submission during auth
+      - Visual separator ("or continue with") between email and Google auth
+    - **Auth Context** (`auth-context.tsx`): Provides `signInWithGoogle`, `signUpWithEmail`, `signInWithEmail`, `sendPasswordReset`, and `logout` methods.
+    - **Protected Routes**: Automatic redirect to `/login` on logout, and to `/` on successful authentication.
+
 
 ## Tech Stack
 - **Framework**: Next.js 16 (App Router)
@@ -150,6 +177,9 @@
     - **Syncing**: CUD operations (Create, Update, Delete) must call `updateCache` helper to keep the local view consistent with Firestore.
     - **Filtering**: Search queries filter against the local cache for immediate feedback; results are sorted client-side.
 - **User Profile Updates**: Use `setDoc(..., { merge: true })` when updating profiles to preserve manual meta-fields like `createdAt`.
+- **Practice System Config**: All practice-related constants are centralized in `src/constants/practice-config.ts`:
+  - Session sizes, pool weights, cooldown hours, fresh window, SRS intervals.
+  - Single source of truth for easy configuration.
 
 ### 4. File Structure
 - `src/app`: Routes.

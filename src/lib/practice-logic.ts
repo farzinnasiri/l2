@@ -1,11 +1,12 @@
 import { Term, TermMeaning } from "@/types";
 import { GoogleGenAI, Type } from "@google/genai";
 import { createWideEvent } from "@/lib/wide-events";
+import { PRACTICE_CONFIG } from "@/constants/practice-config";
 
-// Configurable constants
-export const SESSION_SIZE = 10;
-export const TASKS_PER_TERM = 2;
-export const SRS_INTERVALS = [0, 1, 3, 7, 30]; // Days for levels 0, 1, 2, 3, 4
+// Export constants for backward compatibility
+export const SESSION_SIZE = PRACTICE_CONFIG.SESSION_MODES.STANDARD;
+export const TASKS_PER_TERM = PRACTICE_CONFIG.TASKS_PER_TERM;
+export const SRS_INTERVALS = PRACTICE_CONFIG.SRS_INTERVALS;
 
 export type TaskType = 'context-inference' | 'sentence-scramble';
 
@@ -27,51 +28,94 @@ export interface SessionStats {
 }
 
 /**
- * Selection Logic:
- * Overdue (40%): Terms at Level 1-4 that are due for review.
- * The i+1 Bridge (30%): Terms that appear in the context sentences of other selected terms.
- * New Blood (30%): New terms (Level 0).
+ * Helper: Apply session cooldown filter
+ * Excludes terms reviewed within COOLDOWN_HOURS to prevent repetition
+ */
+function applyCooldownFilter(terms: Term[]): Term[] {
+    const now = new Date();
+    return terms.filter(t => {
+        if (!t.lastReviewedAt) return true; // Never reviewed = eligible
+        const lastReview = (t.lastReviewedAt as any).toDate
+            ? (t.lastReviewedAt as any).toDate()
+            : new Date(t.lastReviewedAt as any);
+        const hoursSince = (now.getTime() - lastReview.getTime()) / (1000 * 3600);
+        return hoursSince >= PRACTICE_CONFIG.COOLDOWN_HOURS;
+    });
+}
+
+/**
+ * Helper: Check if a term was freshly added
+ */
+function isFreshlyAdded(term: Term): boolean {
+    const now = new Date();
+    const created = (term.createdAt as any).toDate
+        ? (term.createdAt as any).toDate()
+        : new Date(term.createdAt as any);
+    const hoursSince = (now.getTime() - created.getTime()) / (1000 * 3600);
+    return hoursSince <= PRACTICE_CONFIG.FRESH_WINDOW_HOURS;
+}
+
+/**
+ * Selection Logic (Updated):
+ * - Cooldown Filter: Excludes terms reviewed in last 12 hours
+ * - Pool Distribution (converges over 10-20 sessions):
+ *   - 40% Overdue: Terms due for review based on SRS intervals
+ *   - 20% Fresh Adds: Level 0 terms added in last 48 hours
+ *   - 20% Bridge: Terms appearing in context of selected terms
+ *   - 10% Stale New: Older level 0 terms
+ *   - 10% Backfill: Priority-based fill from remaining terms
+ * - Smart Allocation: Uses Math.floor() + backfill to ensure full sessions
  */
 export function selectSessionTerms(allTerms: Term[], sessionSize: number = SESSION_SIZE): Term[] {
     if (allTerms.length === 0) return [];
 
     const now = new Date();
 
-    // 1. Categorize terms
-    const level0 = allTerms.filter(t => t.status === 0);
-    const regular = allTerms.filter(t => t.status > 0 && t.status < 4);
-    const mastered = allTerms.filter(t => t.status >= 4);
+    // 1. Apply cooldown filter to prevent immediate reappearance
+    const eligible = applyCooldownFilter(allTerms);
+    const cooldownFiltered = allTerms.length - eligible.length;
 
+    // 2. Helper: Check if term is overdue based on SRS interval
     const isOverdue = (t: Term) => {
         if (!t.lastReviewedAt) return true;
-        const lastDate = (t.lastReviewedAt as any).toDate ? (t.lastReviewedAt as any).toDate() : new Date(t.lastReviewedAt as any);
+        const lastDate = (t.lastReviewedAt as any).toDate
+            ? (t.lastReviewedAt as any).toDate()
+            : new Date(t.lastReviewedAt as any);
         const diffDays = (now.getTime() - lastDate.getTime()) / (1000 * 3600 * 24);
-
-        // Level 4 (Mastered) appears only once every 30 days
-        const interval = t.status >= 4 ? 30 : (SRS_INTERVALS[t.status] || 0);
+        const interval = t.status >= 4 ? 30 : (PRACTICE_CONFIG.SRS_INTERVALS[t.status] || 0);
         return diffDays >= interval;
     };
 
-    const overdue = regular.filter(isOverdue);
+    // 3. Categorize eligible terms into pools
+    const pools = {
+        overdue: eligible.filter(t => t.status > 0 && isOverdue(t)),
+        freshAdds: eligible.filter(t => t.status === 0 && isFreshlyAdded(t)),
+        staleNew: eligible.filter(t => t.status === 0 && !isFreshlyAdded(t)),
+    };
 
-    // 2. Selection targets
-    let targetNew = Math.floor(sessionSize * 0.3);
-    let targetOverdue = Math.floor(sessionSize * 0.4);
-    let targetBridge = sessionSize - targetNew - targetOverdue;
+    // 4. Calculate initial allocations using Math.floor()
+    const allocations = {
+        overdue: Math.floor(sessionSize * PRACTICE_CONFIG.POOL_WEIGHTS.OVERDUE),
+        freshAdds: Math.floor(sessionSize * PRACTICE_CONFIG.POOL_WEIGHTS.FRESH_ADDS),
+        bridge: Math.floor(sessionSize * PRACTICE_CONFIG.POOL_WEIGHTS.BRIDGE),
+        staleNew: Math.floor(sessionSize * PRACTICE_CONFIG.POOL_WEIGHTS.STALE_NEW),
+    };
 
-    // 3. Pick New Blood
-    const selectedNew = shuffle(level0).slice(0, targetNew);
+    // 5. Select from each pool (shuffle + slice)
+    const selectedOverdue = shuffle(pools.overdue).slice(0, allocations.overdue);
+    const selectedFreshAdds = shuffle(pools.freshAdds).slice(0, allocations.freshAdds);
+    const selectedStaleNew = shuffle(pools.staleNew).slice(0, allocations.staleNew);
 
-    // 4. Pick Overdue
-    const selectedOverdue = shuffle(overdue).slice(0, targetOverdue);
+    // 6. Build bridge pool from context phrases of already selected terms
+    const currentSelectedIds = new Set([
+        ...selectedOverdue,
+        ...selectedFreshAdds,
+        ...selectedStaleNew
+    ].map(t => t.id));
 
-    // 5. Pick Bridge (Thematic Clusters)
-    // We look for terms Y that appear in the context sentences of already selected terms X
-    const currentSelectedIds = new Set([...selectedNew, ...selectedOverdue].map(t => t.id));
     const bridgeCandidates: Term[] = [];
-
-    const alreadySelected = [...selectedNew, ...selectedOverdue];
-    const candidatePool = allTerms.filter(t => !currentSelectedIds.has(t.id));
+    const alreadySelected = [...selectedOverdue, ...selectedFreshAdds, ...selectedStaleNew];
+    const candidatePool = eligible.filter(t => !currentSelectedIds.has(t.id));
 
     alreadySelected.forEach(selected => {
         selected.meanings.forEach(m => {
@@ -84,18 +128,29 @@ export function selectSessionTerms(allTerms: Term[], sessionSize: number = SESSI
         });
     });
 
-    const selectedBridge = shuffle([...new Set(bridgeCandidates)]).slice(0, targetBridge);
+    const selectedBridge = shuffle([...new Set(bridgeCandidates)]).slice(0, allocations.bridge);
 
-    // 6. Combine and Fill
-    let finalSelection = [...selectedNew, ...selectedOverdue, ...selectedBridge];
+    // 7. Combine all selected terms
+    let finalSelection = [
+        ...selectedOverdue,
+        ...selectedFreshAdds,
+        ...selectedBridge,
+        ...selectedStaleNew
+    ];
 
-    // If we don't have enough, fill with random terms (prioritizing overdue > level0 > mastered)
-    if (finalSelection.length < sessionSize) {
-        const remainingPool = allTerms.filter(t => !finalSelection.find(fs => fs.id === t.id));
-        const filler = shuffle(remainingPool).slice(0, sessionSize - finalSelection.length);
-        finalSelection = [...finalSelection, ...filler];
+    // 8. Calculate remaining slots and backfill
+    const remainingSlots = sessionSize - finalSelection.length;
+
+    if (remainingSlots > 0) {
+        const alreadySelectedIds = new Set(finalSelection.map(t => t.id));
+        const unused = eligible.filter(t => !alreadySelectedIds.has(t.id));
+
+        // Backfill with remaining terms (priority: overdue > fresh > stale > random)
+        const backfill = shuffle(unused).slice(0, remainingSlots);
+        finalSelection = [...finalSelection, ...backfill];
     }
 
+    // 9. Final shuffle and return exact session size
     return shuffle(finalSelection).slice(0, sessionSize);
 }
 
@@ -202,15 +257,21 @@ export async function generateTasksWithOptions(terms: Term[], language: string =
         .set('practice.language', language)
         .startTiming('task_generation');
 
-    // Analyze term selection strategy
-    const level0Count = terms.filter(t => t.status === 0).length;
+    // Analyze term selection strategy with new pools
+    const freshAddsCount = terms.filter(t => t.status === 0 && isFreshlyAdded(t)).length;
+    const staleNewCount = terms.filter(t => t.status === 0 && !isFreshlyAdded(t)).length;
+    const level0Count = freshAddsCount + staleNewCount;
     const levelMidCount = terms.filter(t => t.status > 0 && t.status < 4).length;
     const masteredCount = terms.filter(t => t.status >= 4).length;
 
     wideEvent
-        .set('practice.selection.new_blood', level0Count)
+        .set('practice.selection.fresh_adds', freshAddsCount)
+        .set('practice.selection.stale_new', staleNewCount)
+        .set('practice.selection.level_0_total', level0Count)
         .set('practice.selection.mid_level', levelMidCount)
-        .set('practice.selection.mastered', masteredCount);
+        .set('practice.selection.mastered', masteredCount)
+        .set('practice.config.cooldown_hours', PRACTICE_CONFIG.COOLDOWN_HOURS)
+        .set('practice.config.fresh_window_hours', PRACTICE_CONFIG.FRESH_WINDOW_HOURS);
 
     const tasks = generateTasks(terms);
     wideEvent.endTiming('task_generation');

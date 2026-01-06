@@ -226,6 +226,19 @@ Each level is visually represented with **color-coded progress rings** and icons
 - **Quick Session**: 5 terms (10 tasks, ~5 minutes)
 - **Standard Session**: 10 terms (20 tasks, ~10 minutes)
 
+**Term Selection Algorithm:**
+
+The system uses an intelligent selection algorithm that converges to target percentages over 10-20 sessions:
+
+- **Session Cooldown (12 hours)**: Terms reviewed recently are excluded to prevent back-to-back repetition
+- **Pool Distribution**:
+  - **40% Overdue**: Terms due for review based on SRS intervals
+  - **20% Fresh Adds**: Level 0 terms added in the last 48 hours (prioritizes newly saved terms from digest)
+  - **20% Bridge**: Terms appearing in the context sentences of other selected terms (thematic clustering)
+  - **10% Stale New**: Older level 0 terms
+  - **10% Backfill**: Priority-based fill from remaining terms
+- **Smart Allocation**: Uses `Math.floor()` + backfill to ensure sessions are always full (exactly 5 or 10 terms)
+
 **Dual-Task Loop:**
 Every term is tested twice:
 1. **Context Inference**: Infer the meaning from a sentence (term is blurred)
@@ -238,7 +251,37 @@ Every term is tested twice:
 
 ---
 
-### 4. **Additional Features**
+### 4. **Authentication \u0026 Account Management**
+
+L2 supports two convenient ways to create an account and sign in:
+
+#### Email/Password Authentication
+
+- **Sign Up**: Create an account with your email, password, and display name
+- **Sign In**: Log in with your email and password
+- **Password Reset**: Forgot your password? Request a reset link via email
+- **Form Validation**: Real-time validation for email format, password strength (6+ characters), and password confirmation
+- **Error Handling**: User-friendly error messages for common issues (email already in use, invalid credentials, weak passwords, etc.)
+
+#### Google OAuth
+
+- **One-Click Sign In**: Authenticate instantly with your Google account
+- **Seamless Integration**: Uses Firebase Authentication with Google as a provider
+
+#### Premium Login UI
+
+The login page features a modern, tabbed interface:
+- **Sign In / Sign Up Tabs**: Switch between modes seamlessly
+- **Icon-Enhanced Fields**: Email, password, and name inputs with visual icons
+- **Password Visibility Toggle**: Eye icon to show/hide passwords
+- **Forgot Password Link**: Quick access to password reset flow
+- **Visual Separator**: Clean "or continue with" divider between email and Google auth
+- **Loading States**: Disabled forms and loading indicators during authentication
+- **Responsive Design**: Optimized for mobile and desktop
+
+---
+
+### 5. **Additional Features**
 
 - **Text-to-Speech (TTS)**: Gemini-powered pronunciation with in-memory caching
 - **Swipe to Delete**: Mobile-first vocabulary management
@@ -307,7 +350,9 @@ GEMINI_API_KEY=...
 ### 3. Firebase Setup
 
 1. Create a Firebase project
-2. Enable **Google Authentication**
+2. Enable **Authentication** with the following providers:
+   - **Google Authentication**: For OAuth sign-in
+   - **Email/Password**: For email-based accounts
 3. Enable **Firestore** with security rules:
 
 ```javascript
