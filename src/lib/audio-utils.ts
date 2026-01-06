@@ -50,6 +50,11 @@ export async function convertBlobToBase64(blob: Blob): Promise<string> {
 
 // Get the best supported MIME type for audio recording
 export function getMimeType(): string {
+    // Check if we're in browser environment
+    if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') {
+        return 'audio/webm';
+    }
+
     const types = [
         'audio/webm;codecs=opus',
         'audio/webm',

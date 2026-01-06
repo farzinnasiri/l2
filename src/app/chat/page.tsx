@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { Send, Mic, Volume2, ArrowUp, Loader2 } from "lucide-react";
+import { Send, Mic, Volume2, ArrowUp, Loader2, Square } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Textarea } from "@/components/ui/textarea";
 import { useLanguage, LANGUAGES } from "@/components/language-context";
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
 import { LiveWaveform } from "@/components/LiveWaveform";
@@ -259,60 +260,72 @@ export default function ChatPage() {
                 </div>
             </ScrollArea>
 
-            {/* Waveform - Shows when recording */}
-            {isRecording && audioStream && (
-                <LiveWaveform
-                    audioStream={audioStream}
-                    onStop={handleStopRecording}
-                    onCancel={handleCancelRecording}
-                    duration={duration}
-                />
-            )}
+            {/* Input Area - Fixed Position above bottom dock */}
+            <div className="fixed bottom-32 left-0 right-0 px-4 z-[60] pointer-events-none">
+                <div className="max-w-2xl mx-auto relative pointer-events-auto">
+                    {/* Improved Glow Effect - Purely external layering */}
+                    <div className={`
+                        absolute inset-0 rounded-full opacity-20 blur-2xl pointer-events-none transition-all duration-500
+                        ${isTyping || isProcessing ? "opacity-0" : langConfig.primaryColor.split(" ")[0]}
+                    `}></div>
+                    <div className={`
+                        absolute -inset-[1.5px] rounded-full opacity-30 blur-[3px] pointer-events-none transition-all duration-500
+                        ${isTyping || isProcessing ? "opacity-0" : langConfig.primaryColor.split(" ")[0]}
+                    `}></div>
 
-            {/* Input Area - Fixed Position above bottom dock - Hidden when recording */}
-            {!isRecording && (
-                <div className="fixed bottom-32 left-0 right-0 px-4 z-[60] pointer-events-none">
-                    <div className="max-w-2xl mx-auto relative pointer-events-auto">
-                        {/* Improved Glow Effect - Purely external layering */}
-                        <div className={`
-                            absolute inset-0 rounded-full opacity-20 blur-2xl pointer-events-none transition-all duration-500
-                            ${isTyping || isProcessing ? "opacity-0" : langConfig.primaryColor.split(" ")[0]}
-                        `}></div>
-                        <div className={`
-                            absolute -inset-[1.5px] rounded-full opacity-30 blur-[3px] pointer-events-none transition-all duration-500
-                            ${isTyping || isProcessing ? "opacity-0" : langConfig.primaryColor.split(" ")[0]}
-                        `}></div>
-
-                        <div className="relative flex items-center bg-white/90 dark:bg-black/90 backdrop-blur-2xl border border-black/10 dark:border-white/20 shadow-2xl rounded-full h-[66px] transition-all hover:shadow-xl focus-within:shadow-xl focus-within:ring-2 ring-black/[0.02] dark:ring-white/[0.02]">
-                            <Input
+                    <div className="relative flex items-center bg-white/90 dark:bg-black/90 backdrop-blur-2xl border border-black/10 dark:border-white/20 shadow-2xl rounded-[33px] min-h-[66px] py-1.5 transition-all hover:shadow-xl focus-within:shadow-xl focus-within:ring-2 ring-black/[0.02] dark:ring-white/[0.02]">
+                        {isRecording && audioStream ? (
+                            <div className="flex-1 px-4 h-[54px] flex items-center">
+                                <LiveWaveform
+                                    audioStream={audioStream}
+                                    onStop={handleStopRecording}
+                                    onCancel={handleCancelRecording}
+                                    duration={duration}
+                                />
+                            </div>
+                        ) : (
+                            <Textarea
                                 placeholder={`Type in ${langConfig.label}...`}
                                 value={input}
-                                onChange={(e) => setInput(e.target.value)}
-                                onKeyDown={handleKeyDown}
+                                onChange={(e) => {
+                                    setInput(e.target.value);
+                                    // Auto-resize is handled by useEffect or inline logic if preferred
+                                    e.target.style.height = 'auto';
+                                    e.target.style.height = `${e.target.scrollHeight}px`;
+                                }}
+                                onKeyDown={(e) => {
+                                    if (e.key === "Enter" && !e.shiftKey) {
+                                        e.preventDefault();
+                                        handleSend();
+                                    }
+                                    // Allow Shift+Enter for new line
+                                }}
                                 disabled={isProcessing}
-                                className="flex-1 bg-transparent dark:bg-transparent border-none shadow-none focus-visible:ring-0 h-full px-6 text-[16px] placeholder:text-muted-foreground/60"
+                                className="flex-1 bg-transparent dark:bg-transparent border-none shadow-none focus-visible:ring-0 min-h-[54px] max-h-[200px] py-[15px] px-6 text-[16px] placeholder:text-muted-foreground/60 resize-none overflow-y-auto w-full"
                             />
-                            <Button
-                                onClick={input.trim() ? handleSend : handleVoiceClick}
-                                size="icon"
-                                disabled={isProcessing}
-                                className={`shrink-0 rounded-full h-12 w-12 mr-1.5 shadow-sm transition-all duration-300 hover:scale-105 ${langConfig.primaryColor}`}
-                            >
-                                {isProcessing ? (
-                                    <Loader2 className="h-6 w-6 animate-spin" />
-                                ) : input.trim() ? (
-                                    <ArrowUp className="h-6 w-6 stroke-[2.5px]" />
-                                ) : (
-                                    <Mic className="h-6 w-6" />
-                                )}
-                                <span className="sr-only">
-                                    {isProcessing ? "Processing..." : input.trim() ? "Send" : "Record voice"}
-                                </span>
-                            </Button>
-                        </div>
+                        )}
+                        <Button
+                            onClick={input.trim() ? handleSend : handleVoiceClick}
+                            size="icon"
+                            disabled={isProcessing}
+                            className={`shrink-0 rounded-full h-12 w-12 mr-1.5 self-end mb-[3px] shadow-sm transition-all duration-300 hover:scale-105 ${langConfig.primaryColor}`}
+                        >
+                            {isProcessing ? (
+                                <Loader2 className="h-6 w-6 animate-spin" />
+                            ) : input.trim() ? (
+                                <ArrowUp className="h-6 w-6 stroke-[2.5px]" />
+                            ) : isRecording ? (
+                                <Square className="h-5 w-5 fill-current" />
+                            ) : (
+                                <Mic className="h-6 w-6" />
+                            )}
+                            <span className="sr-only">
+                                {isProcessing ? "Processing..." : input.trim() ? "Send" : isRecording ? "Stop Recording" : "Record voice"}
+                            </span>
+                        </Button>
                     </div>
                 </div>
-            )}
+            </div>
         </div>
     );
 }

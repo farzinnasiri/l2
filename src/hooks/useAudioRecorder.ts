@@ -20,6 +20,7 @@ export function useAudioRecorder(): UseAudioRecorderResult {
     const [audioStream, setAudioStream] = useState<MediaStream | null>(null);
 
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+    const audioStreamRef = useRef<MediaStream | null>(null);
     const chunksRef = useRef<Blob[]>([]);
     const durationIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -29,8 +30,9 @@ export function useAudioRecorder(): UseAudioRecorderResult {
             mediaRecorderRef.current.stop();
         }
 
-        if (audioStream) {
-            audioStream.getTracks().forEach(track => track.stop());
+        if (audioStreamRef.current) {
+            audioStreamRef.current.getTracks().forEach(track => track.stop());
+            audioStreamRef.current = null;
             setAudioStream(null);
         }
 
@@ -42,7 +44,7 @@ export function useAudioRecorder(): UseAudioRecorderResult {
         chunksRef.current = [];
         setIsRecording(false);
         setDuration(0);
-    }, [audioStream]);
+    }, []); // Empty dependency array as we use refs
 
     // Handle page visibility change - stop recording if user switches tabs
     useEffect(() => {
@@ -67,11 +69,13 @@ export function useAudioRecorder(): UseAudioRecorderResult {
     }, [cleanup]);
 
     const startRecording = async (): Promise<void> => {
+        console.log('startRecording called');
         try {
             setError(null);
             chunksRef.current = [];
             setDuration(0);
 
+            console.log('Requesting microphone access...');
             // Request microphone access
             const stream = await navigator.mediaDevices.getUserMedia({
                 audio: {
@@ -80,18 +84,34 @@ export function useAudioRecorder(): UseAudioRecorderResult {
                     autoGainControl: true,
                 }
             });
+            console.log('Microphone access granted', stream.id);
 
             setAudioStream(stream);
+            audioStreamRef.current = stream;
 
             // Create MediaRecorder with best supported format
             const mimeType = getMimeType();
-            const mediaRecorder = new MediaRecorder(stream, { mimeType });
+            console.log('Using MIME type:', mimeType);
+
+            let mediaRecorder: MediaRecorder;
+            try {
+                mediaRecorder = new MediaRecorder(stream, { mimeType });
+            } catch (e) {
+                console.warn(`Failed to create MediaRecorder with ${mimeType}, trying default`);
+                mediaRecorder = new MediaRecorder(stream);
+            }
+
             mediaRecorderRef.current = mediaRecorder;
 
             mediaRecorder.ondataavailable = (event) => {
                 if (event.data.size > 0) {
+                    // console.log('Data available', event.data.size); // noisy
                     chunksRef.current.push(event.data);
                 }
+            };
+
+            mediaRecorder.onstart = () => {
+                console.log('MediaRecorder started');
             };
 
             mediaRecorder.onerror = (event) => {
@@ -101,6 +121,7 @@ export function useAudioRecorder(): UseAudioRecorderResult {
             };
 
             mediaRecorder.start(100); // Collect data every 100ms
+            console.log('MediaRecorder.start called');
             setIsRecording(true);
 
             // Start duration counter

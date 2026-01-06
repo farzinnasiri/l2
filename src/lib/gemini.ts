@@ -187,22 +187,18 @@ export const transcribeAudio = async (
 ): Promise<string> => {
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
 
-    const systemInstruction = `You are a speech transcription assistant. Your task is to transcribe audio EXACTLY as spoken, with NO corrections, polishing, or improvements.
-
-CRITICAL RULES:
-- Transcribe EXACTLY what was said, word for word
-- Include ALL fillers (um, uh, well, like, you know, etc.)
-- Include hesitations (...) and false starts
-- Add appropriate punctuation based on natural pauses
-- Preserve the speaker's natural speech patterns
-- DO NOT correct grammar or improve the language
-- DO NOT remove repetitions or stutters
-- DO NOT translate between languages - transcribe in the language spoken
-
-The speaker may use ${language} or English. Transcribe in whichever language is spoken.`;
+    const prompt = `
+Transcribe the speech in this audio.
+Target language: ${language}.
+If the speech is in English, transcribe in English.
+If the speech is in ${language}, transcribe in ${language}.
+Detect the language automatically.
+Provide a RAW transcription including all fillers, hesitations, and stutters. 
+Do not polish or correct grammar. Do not translate.
+    `.trim();
 
     const response = await ai.models.generateContent({
-        model: 'gemini-2.0-flash-exp',
+        model: MODEL_NAME,
         contents: {
             parts: [
                 {
@@ -212,12 +208,9 @@ The speaker may use ${language} or English. Transcribe in whichever language is 
                     }
                 },
                 {
-                    text: `Transcribe this audio. The speaker may be speaking in ${language} or English.`
+                    text: prompt
                 }
             ]
-        },
-        config: {
-            systemInstruction: systemInstruction,
         }
     });
 
@@ -226,4 +219,3 @@ The speaker may use ${language} or English. Transcribe in whichever language is 
 
     return resultText.trim();
 };
-
