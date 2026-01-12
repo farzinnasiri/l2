@@ -10,6 +10,8 @@
 ## 🛠️ Feature Backlog
 - [] Advanced Practice Modes (newest terms, hardest terms, random terms)
 - [] we should have a badge or something for the dialy digest reading, trophy room
+- [] Implement AI experience [PRD](./L2%20AI%20Experience.md)
+- [] Implement  Gamification [PRD](./Gamification.md)
 
 ---
 

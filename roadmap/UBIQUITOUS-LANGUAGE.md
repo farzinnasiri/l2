@@ -1,0 +1,139 @@
+# L2 Ubiquitous Language (DDD Glossary)
+
+> **Purpose**: A shared vocabulary connecting Product, Design, Business, and Engineering. When we say a term, we all mean the same thing.
+
+---
+
+## 1. User & Identity
+
+| Term | Definition | Code Reference |
+| :--- | :--- | :--- |
+| **User** | An authenticated person with a Firebase UID. | `FirebaseUser` |
+| **UserProfile** | Persistent user settings stored in Firestore (`users/{uid}`). Contains identity and learning preferences. | [user.ts](file:///Users/farzin/MyProjects/L2/src/types/user.ts) |
+| **Target Language** | The language the user is learning. ISO code (`it`, `de`, `es`). | `UserProfile.targetLanguage` |
+| **Onboarding** | First-time setup flow capturing user preferences. Status is `pending` or `completed`. | `UserProfile.onboardingStatus` |
+| **Intro Walkthrough** | Post-onboarding interactive tutorial. Status is `completed`, `skipped`, or `null`. | `UserProfile.introWalkthroughStatus` |
+
+---
+
+## 2. Proficiency & Personalization
+
+| Term | Definition | Business Context |
+| :--- | :--- | :--- |
+| **Proficiency Level** (1-6) | A self-reported skill level controlling content complexity. | Determines word counts, grammar, and "grime" rules. |
+| **Persona** (1-5) | The "voice" AI uses to speak to the user. Defines style, vocabulary, and cultural register. | • 1: The Insider • 2: The Journalist • 3: The Thinker • 4: The Catalyst • 5: The Tourguide |
+| **Mission** (1-5) | User's primary learning goal. Informs content topic selection. | • 1: Social Ninja • 2: The Professional • 3: The Explorer • 4: The Intellectual • 5: The Resident |
+| **Domain** | A topic category (e.g., `food_dining`, `tech_software`). User selects 1+ during onboarding. | Maps to `DOMAIN_TO_MEDIUM_MAP` for artifact selection. |
+| **Exploration Topic** | An "adjacent" topic the system picks (20% chance) to introduce variety. | E.g., if user likes Food, we might show "Kitchen Tech". |
+
+---
+
+## 3. Vocabulary & Terms
+
+| Term | Definition | Code Reference |
+| :--- | :--- | :--- |
+| **Term** | A single word or phrase being learned. Core entity of the app. | [index.ts](file:///Users/farzin/MyProjects/L2/src/types/index.ts) |
+| **TermMeaning** | One translation of a Term, including grammatical context and an example sentence. A Term has 1+ meanings. | `Term.meanings[]` |
+| **SRS Level** (0-4) | Spaced Repetition System "mastery" level. 0 = new, 4 = mastered. | `Term.status` |
+| **SRS Interval** | Days until a term is due for review. `[0, 1, 3, 7, 30]` for levels 0-4. | `PRACTICE_CONFIG.SRS_INTERVALS` |
+| **Overdue Term** | A term past its SRS interval, prioritized in practice sessions. | `isOverdue()` in `practice-logic.ts` |
+| **Fresh Add** | A Level 0 term added within the last 48 hours. Prioritized in practice. | `PRACTICE_CONFIG.FRESH_WINDOW_HOURS` |
+| **Stale New** | A Level 0 term older than 48 hours. Lower priority than Fresh Adds. | Pool logic in `selectSessionTerms()` |
+| **Bridge Term** | A term from the user's library that appears in the context phrase of another selected term. Builds associative memory. | 20% of session allocation. |
+
+---
+
+## 4. Daily Digest (Content)
+
+| Term | Definition | Code Reference |
+| :--- | :--- | :--- |
+| **Daily Digest** | The feature that delivers AI-generated reading content each day. | Route: `/feed` |
+| **ContentItem** | A single piece of generated content stored in `users/{uid}/digest`. | [content.ts](file:///Users/farzin/MyProjects/L2/src/types/content.ts) |
+| **Medium** | The "artifact type" of content (e.g., `whatsapp`, `tweet`, `blog_post`). Dictates format and length. | `MEDIUMS` in `content-pipeline.ts` |
+| **Speech Act** | The social "move" demonstrated (e.g., Apology, Complaint, Refusal). | `SPEECH_ACTS` in `content-pipeline.ts` |
+| **Graded Realism** | Core content philosophy: "Authentic messiness, strategically comprehensible." | —  |
+| **Grime Level** | Linguistic constraints by proficiency. Controls fillers, typos, and grammar slack. | `GRIME_MATRIX` in `content-pipeline.ts` |
+| **Hook** | An English one-liner explaining the "social move" in the content. | `ContentItem.hook` |
+| **Stealable** | A native-sounding phrase highlighted for the user to "steal" and use. | `ContentItem.stealables[]` |
+| **Reading Mode** | UI display mode: `sentence`, `paragraph`, or `article`. | `FEED_CONFIG.readingModes` |
+| **Content Status** | Lifecycle stage: `unread` → `in_progress` → `complete`. | `ContentItem.status` |
+| **Stale Content** | An unread item older than 1 day. Triggers "Generate Fresh Content" prompt. | `FEED_CONFIG.staleContentDays` |
+| **Unread Block** | System blocks new generation if user has ≥5 unread items. | `FEED_CONFIG.maxUnreadBeforeBlock` |
+
+---
+
+## 5. Content Generation Pipeline
+
+| Term | Definition | Code Reference |
+| :--- | :--- | :--- |
+| **Content Director** | Pre-LLM module that selects the scenario *before* calling AI. | [content-director.ts](file:///Users/farzin/MyProjects/L2/src/lib/content-director.ts) |
+| **Scenario** | The complete "recipe" for one content item (Medium, Topic, Angle, Tone, etc.). | `ContentScenario` type |
+| **Angle Directive** | How to approach a topic (e.g., `zoom_micro`, `origin_story`, `myth_buster`). | `ANGLE_DIRECTIVES` |
+| **Take** | Stance or perspective (e.g., `contrarian`, `nostalgic`, `provocateur`). | `TAKES` |
+| **Tone** | Emotional coloring (e.g., `sarcastic`, `enthusiastic`, `stoic`). | `TONES` |
+| **Length Jitter** | ±20% random variance on word count for natural variety. | `ENTROPY_CONFIG.lengthVariance` |
+| **Vocabulary Seeder** | Module that injects user's own terms into content. Uses Hot/Cold pool. | [vocabulary-seeder.ts](file:///Users/farzin/MyProjects/L2/src/lib/vocabulary-seeder.ts) |
+| **Hot Pool** | Terms reviewed in last 3 days → 60% of seeds. Reinforces recent learning. | `HOT_POOL_DAYS` |
+| **Cold Pool** | Terms not reviewed in 7+ days → 40% of seeds. Retrieval practice. | `COLD_POOL_DAYS` |
+
+---
+
+## 6. Practice System
+
+| Term | Definition | Code Reference |
+| :--- | :--- | :--- |
+| **Practice Session** | A timed review of 5 (Quick) or 10 (Standard) terms. | [practice-logic.ts](file:///Users/farzin/MyProjects/L2/src/lib/practice-logic.ts) |
+| **PracticeTask** | A single question within a session. Each term gets 2 tasks. | `PracticeTask` type |
+| **Context Inference** | Task type: fill-in-the-blank with 4 multiple-choice options. | `type: 'context-inference'` |
+| **Sentence Scramble** | Task type: reorder words to form a correct sentence. | `type: 'sentence-scramble'` |
+| **Session Cooldown** | 12-hour window where a just-practiced term won't reappear. | `PRACTICE_CONFIG.COOLDOWN_HOURS` |
+| **Pool Weights** | Target distribution of term types per session. Converges over 10-20 sessions. | `PRACTICE_CONFIG.POOL_WEIGHTS` |
+| **Peek** | When a user reveals options early. Prevents term from leveling up that session. | `SessionStats.peekCount` |
+| **Promotion** | When a term advances to the next SRS level after a correct answer. | `SessionStats.promotedTerms` |
+
+---
+
+## 7. UI & Navigation
+
+| Term | Definition | Code Reference |
+| :--- | :--- | :--- |
+| **Dock** | Bottom navigation bar with Library, Chat, Digest icons. Fixed position, `z-50`. | — |
+| **Bottom Sheet** | Partial modal sliding up from screen bottom. Portal-rendered at `z-[210]`. | — |
+| **Level Ring** | Circular progress indicator showing term's SRS level with color coding. | `level-progress-ring.tsx` |
+| **Swipe Actions** | Left/right swipe gestures for quick term operations (favorite, delete). | Uses `framer-motion`. |
+
+---
+
+## 8. System Concepts
+
+| Term | Definition | Code Reference |
+| :--- | :--- | :--- |
+| **Feature Flag** | Boolean toggle controlling experimental features. | `FEATURES` in `features.ts` |
+| **Wide Event** | High-dimensional debug log capturing user flows. Dev-only. | `createWideEvent()` |
+| **TTS** | Text-to-Speech. Reads content aloud using Google Cloud Neural2 voices. | `tts-context.tsx`, `tts-actions.ts` |
+| **Language Collection** | Firestore sub-collection for terms: `users/{uid}/{languageCode}`. | `LanguageContext` |
+
+---
+
+## Quick Persona Reference
+
+| ID | Name | Voice Style |
+| :--- | :--- | :--- |
+| 1 | The Insider | Street-smart, slang, raw |
+| 2 | The Journalist | Objective, structured, sophisticated |
+| 3 | The Thinker | Philosophical, evocative, complex |
+| 4 | The Catalyst | Punchy, motivational, high-energy |
+| 5 | The Tourguide | Idiomatic, cultural, regional |
+
+---
+
+## Quick Proficiency Reference
+
+| Level | Name | Grammar Complexity |
+| :--- | :--- | :--- |
+| 1 | Total Stranger | Present tense only |
+| 2 | The Tourist | Simple questions |
+| 3 | The Eavesdropper | Past tenses allowed |
+| 4 | The Basic Speaker | Subordinate clauses |
+| 5 | The Intermediate | Full subjunctive |
+| 6 | The Almost-Native | Native-level slang |
