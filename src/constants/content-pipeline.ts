@@ -240,6 +240,11 @@ export const ANGLE_DIRECTIVES: AngleDirective[] = [
     { id: "personal_anecdote", label: "Personal Story", instruction: "Write as if sharing a personal experience" },
     { id: "listicle", label: "Quick List", instruction: "Structure as a short list of 2-4 items" },
     { id: "hypothetical", label: "What If", instruction: "Pose a 'what if' scenario and explore it briefly" },
+    {
+        id: "linguistic_trap",
+        label: "The Misunderstanding",
+        instruction: "Center the plot around a common linguistic mistake (false friend, wrong preposition, cultural gaffe) typical for this proficiency level.",
+    },
 ];
 
 // =============================================================================

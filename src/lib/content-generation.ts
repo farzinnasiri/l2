@@ -103,6 +103,21 @@ Do NOT force them awkwardly. Only use if they fit the topic and medium.`
 - Keep it natural—don't force a number if it doesn't fit the flow.`
         : '';
 
+    // Special scenario instruction for linguistic traps
+    const trapDirectiveSection = angleDirective.id === "linguistic_trap"
+        ? `
+**SPECIAL SCENARIO INSTRUCTION: THE TRAP**
+1. IDENTIFY a specific, common error for a ${lang} learner at Level ${user.proficiency}.
+   - Could be a **False Friend** (e.g., 'caldo' vs 'cold', 'preservativo' vs 'preservative').
+   - Could be a **Pragmatic Failure** (e.g., using 'tu' with a boss).
+   - Could be a **Literal Translation** of an idiom that doesn't work.
+2. CONSTRUCT the plot entirely around this error.
+   - Protagonist makes the mistake.
+   - Misunderstanding ensues (funny or awkward).
+   - Resolution involves the correct term being revealed.
+3. EXPLICITLY mention the error/correction in the 'stealables' section with a ⚠️ label.`
+        : '';
+
     return `${CONTENT_SYSTEM_PROMPT}
 
 ---
@@ -124,6 +139,7 @@ Do NOT force them awkwardly. Only use if they fit the topic and medium.`
 - Tone: ${tone.label} — ${tone.description}
 - Target Length: ~${targetWordCount} words (±10% is fine)
 ${numberDirectiveSection}
+${trapDirectiveSection}
 
 **GRIME RULES FOR LEVEL ${user.proficiency}**:
 - Allowed fillers: ${grimeConstraints.fillersAllowed.join(", ")} (use max ${grimeConstraints.maxFillers})

@@ -172,6 +172,8 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 6. Vocabulary seeding (60% hot/recent, 40% cold/stale)
 7. Number injection (40% chance, realistic numbers like prices, weights, distances formatted as "DIGIT (spelled-out)")
 
+> **Linguistic Traps**: The "The Misunderstanding" angle explicitly instructs the AI to build a plot around a common error (false friend, pragmatic failure) and correct it.
+
 ### Authentication
 - `src/components/auth-context.tsx` — All auth methods
 - `src/components/protected-route.tsx` — Route protection wrapper
