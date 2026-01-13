@@ -163,13 +163,14 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 - `src/constants/content-pipeline.ts` — Mediums, speech acts, grime matrix
 - `src/constants/adjacent-topics.ts` — 150 exploration topics
 
-**Content Entropy System** (6 dimensions):
+**Content Entropy System** (7 dimensions):
 1. Topic exploration (20% adjacent topics)
 2. Angle directive (zoom_micro, compare, origin_story, etc.)
 3. Take/stance (contrarian, nostalgic, futurist, etc.)
 4. Tone (sarcastic, enthusiastic, dry, raw, etc.)
 5. Length jitter (±20% word count)
 6. Vocabulary seeding (60% hot/recent, 40% cold/stale)
+7. Number injection (40% chance, realistic numbers like prices, weights, distances formatted as "DIGIT (spelled-out)")
 
 ### Authentication
 - `src/components/auth-context.tsx` — All auth methods

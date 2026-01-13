@@ -216,6 +216,9 @@ export const ENTROPY_CONFIG = {
 
     /** Probability of picking a take outside persona preference */
     wildcardTakeRate: 0.25,
+
+    /** Probability of injecting a number context when topic supports it */
+    numberInjectionRate: 0.4,
 };
 
 // =============================================================================
@@ -310,6 +313,82 @@ export const VOCAB_SEEDS_PER_MEDIUM: Record<MediumKey, number> = {
     voice_note_transcript: 2,
     fridge_note: 1,
     blog_post: 4,
+};
+
+// =============================================================================
+// NUMBER CONTEXTS - Realistic scenarios for number injection
+// =============================================================================
+
+export interface NumberContextConfig {
+    id: string;
+    label: string;
+    examples: string[];
+    formatHint: string;
+}
+
+export const NUMBER_CONTEXTS: NumberContextConfig[] = [
+    {
+        id: "weight",
+        label: "Weight/Mass",
+        examples: ["80 (ottanta) kg", "250 (duecentocinquanta) grammi", "2 (due) chili"],
+        formatHint: "Body weight, food portions, luggage",
+    },
+    {
+        id: "price",
+        label: "Price/Cost",
+        examples: ["15 (quindici) euro", "3,50 (tre e cinquanta) euro", "200 (duecento) euro"],
+        formatHint: "Shopping, dining, tickets, rent",
+    },
+    {
+        id: "distance",
+        label: "Distance",
+        examples: ["3 (tre) km", "500 (cinquecento) metri", "10 (dieci) minuti a piedi"],
+        formatHint: "Travel, running, directions",
+    },
+    {
+        id: "time_duration",
+        label: "Time Duration",
+        examples: ["45 (quarantacinque) minuti", "2 (due) ore", "30 (trenta) secondi"],
+        formatHint: "Workout time, commute, cooking",
+    },
+    {
+        id: "quantity",
+        label: "Quantity/Count",
+        examples: ["10 (dieci) ripetizioni", "3 (tre) volte", "5 (cinque) persone"],
+        formatHint: "Reps, servings, items, people",
+    },
+    {
+        id: "temperature",
+        label: "Temperature",
+        examples: ["180 (centottanta) gradi", "25 (venticinque) gradi", "-5 (meno cinque) gradi"],
+        formatHint: "Weather, cooking, fever",
+    },
+    {
+        id: "age",
+        label: "Age",
+        examples: ["25 (venticinque) anni", "6 (sei) mesi", "100 (cento) anni"],
+        formatHint: "People's ages, how old something is",
+    },
+    {
+        id: "percentage",
+        label: "Percentage/Discount",
+        examples: ["50 (cinquanta) percento", "20% (venti percento) di sconto", "80 (ottanta) percento"],
+        formatHint: "Sales, statistics, battery level",
+    },
+];
+
+// Map domains to compatible number contexts
+export const TOPIC_NUMBER_AFFINITY: Record<string, string[]> = {
+    food_dining: ["price", "quantity", "weight", "temperature", "time_duration"],
+    work_office: ["time_duration", "percentage", "quantity", "price"],
+    tech_software: ["percentage", "quantity", "price", "time_duration"],
+    social_life: ["age", "quantity", "time_duration", "price"],
+    travel_nav: ["distance", "time_duration", "price", "temperature"],
+    news_events: ["percentage", "quantity", "age", "price"],
+    psychology: ["percentage", "age", "quantity"],
+    history: ["age", "quantity", "percentage"],
+    philosophy: ["age", "percentage"],
+    science: ["temperature", "percentage", "quantity", "distance", "weight"],
 };
 
 // =============================================================================

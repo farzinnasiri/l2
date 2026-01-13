@@ -24,6 +24,9 @@ import {
     PERSONA_TONE_BIAS,
     PERSONA_TAKE_BIAS,
     VOCAB_SEEDS_PER_MEDIUM,
+    NUMBER_CONTEXTS,
+    NumberContextConfig,
+    TOPIC_NUMBER_AFFINITY,
 } from "@/constants/content-pipeline";
 import { ADJACENT_TOPICS } from "@/constants/adjacent-topics";
 
@@ -47,6 +50,7 @@ export interface ContentScenario {
     tone: ToneConfig;
     targetWordCount: number;      // Jittered word count
     vocabSeedCount: number;       // How many vocab seeds to inject
+    numberContext: NumberContextConfig | null; // Number injection context (or null if skipped)
 }
 
 // =============================================================================
@@ -247,6 +251,28 @@ export const getJitteredWordCount = (baseLength: number, seed: string): number =
     return Math.round(baseLength * multiplier);
 };
 
+/**
+ * Select a number context for injection based on topic affinity.
+ * Returns null if roll fails or no compatible context exists.
+ */
+export const selectNumberContext = (domainId: string, seed: string): NumberContextConfig | null => {
+    // Roll against injection rate
+    const roll = seededRandom(`${seed}-number-roll`);
+    if (roll >= ENTROPY_CONFIG.numberInjectionRate) {
+        return null; // Skip number injection
+    }
+
+    // Get compatible number contexts for this domain
+    const compatibleIds = TOPIC_NUMBER_AFFINITY[domainId] || [];
+    if (compatibleIds.length === 0) {
+        return null; // No compatible contexts
+    }
+
+    // Pick a random compatible context
+    const contextId = pickRandom(compatibleIds, `${seed}-number-context`);
+    return NUMBER_CONTEXTS.find(c => c.id === contextId) || null;
+};
+
 // =============================================================================
 // Main Entry Point
 // =============================================================================
@@ -296,6 +322,9 @@ export const selectScenario = (
     // 9. Vocab seed count based on medium
     const vocabSeedCount = VOCAB_SEEDS_PER_MEDIUM[medium] || 2;
 
+    // 10. Number context (7th entropy dimension)
+    const numberContext = selectNumberContext(domainId, `${baseSeed}-number`);
+
     return {
         medium,
         mediumConfig,
@@ -309,6 +338,7 @@ export const selectScenario = (
         tone,
         targetWordCount,
         vocabSeedCount,
+        numberContext,
     };
 };
 

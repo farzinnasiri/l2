@@ -77,6 +77,7 @@ export const buildContentPrompt = (
         tone,
         targetWordCount,
         isExploration,
+        numberContext,
     } = scenario;
 
     // Build vocabulary seeds section if we have any
@@ -90,6 +91,16 @@ Do NOT force them awkwardly. Only use if they fit the topic and medium.`
     // Note if this is an exploration topic
     const explorationNote = isExploration
         ? `\n> NOTE: This is an EXPLORATION topic - something adjacent to the user's main interests. Make it intriguing!`
+        : '';
+
+    // Build number directive section if we have a number context
+    const numberDirectiveSection = numberContext
+        ? `
+**NUMBER DIRECTIVE** (include a realistic number in this context):
+- Context: ${numberContext.label} — ${numberContext.formatHint}
+- Examples: ${numberContext.examples.join(', ')}
+- Format: Write numbers as: DIGIT (spelled-out-word). E.g., "${numberContext.examples[0]}"
+- Keep it natural—don't force a number if it doesn't fit the flow.`
         : '';
 
     return `${CONTENT_SYSTEM_PROMPT}
@@ -112,6 +123,7 @@ Do NOT force them awkwardly. Only use if they fit the topic and medium.`
 - Take: ${take.label} — ${take.description}
 - Tone: ${tone.label} — ${tone.description}
 - Target Length: ~${targetWordCount} words (±10% is fine)
+${numberDirectiveSection}
 
 **GRIME RULES FOR LEVEL ${user.proficiency}**:
 - Allowed fillers: ${grimeConstraints.fillersAllowed.join(", ")} (use max ${grimeConstraints.maxFillers})
