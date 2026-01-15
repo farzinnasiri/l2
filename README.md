@@ -2,7 +2,7 @@
 
 A modern language learning application that helps you master vocabulary through **personalized, authentic content** and **intelligent spaced repetition**. Built with Next.js, Firebase, and Gemini AI.
 
-Last updated: 2026-01-06
+Last updated: 2026-01-15
 
 ---
 
@@ -23,7 +23,8 @@ AI-generated reading content (up to 10 items/day) using a "Graded Realism" appro
 ### 3. Vocabulary Manager & Practice
 - **Term Library**: Add terms manually or save from reading content
 - **Spaced Repetition**: 5-level system (0-4) with intelligent review scheduling
-- **Practice Sessions**: Quick (5 terms) or Standard (10 terms) with dual-task testing
+- **Practice Modes**: Choose from **Smart** (SRS), **Newest**, **Hardest**, or **Random**.
+- **Session Duration**: Short (5 terms) or Long (10 terms) with dual-task testing.
 
 ### 4. Authentication
 Email/password and Google OAuth. Optional email verification (feature flagged).

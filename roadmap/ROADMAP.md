@@ -26,3 +26,4 @@
 ---
 
 ## ✅ Completed Milestones
+- [x] Advanced Practice Modes (Smart, Newest, Hardest, Random) + UI Redesign (2026-01-15)

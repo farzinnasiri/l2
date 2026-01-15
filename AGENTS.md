@@ -145,15 +145,20 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 - `src/components/term-list.tsx` — Main term list with caching, pagination, search
 
 ### Practice System
-- `src/lib/practice-logic.ts` — Term selection algorithm, task generation
-- `src/constants/practice-config.ts` — All practice configuration in one place
-- `src/components/practice/` — Practice UI components
+- `src/lib/practice-logic.ts` — Term selection algorithms, task generation
+- `src/constants/practice-config.ts` — All practice configuration (intervals, mode definitions)
+- `src/components/practice/` — Practice UI (Minimal Modern Noir carousel)
 
-**Selection Algorithm** (converges over 10-20 sessions):
-- 12-hour cooldown to prevent immediate repetition
-- Pool distribution: 40% overdue, 20% fresh adds, 20% bridge (contextual), 10% stale new, 10% backfill
-- Smart allocation ensures exactly 5 or 10 terms per session
+**Practice Modes**:
+1. **Smart**: Balanced SRS algorithm (Pools: 40% overdue, 20% fresh, 20% bridge, 10% stale new, 10% backfill)
+2. **Newest**: Focuses on the most recently added terms (Level 0 and Level 1)
+3. **Hardest**: Targets terms with high review counts but low SRS status
+4. **Random**: Pure shuffle across the entire library (respects 12h cooldown)
 
+**Session Configuration**:
+- **Duration**: Short (5 terms / 10 tasks) or Long (10 terms / 20 tasks)
+- **Cooldown**: 12-hour window to prevent immediate repetition (configurable)
+- **Task Types**: `context-inference` and `sentence-scramble` (2 tasks per term)
 ### Daily Digest / Content Generation
 - `src/lib/content-service.ts` — CRUD operations, generation orchestration
 - `src/lib/content-director.ts` — Selects scenarios with 6 entropy dimensions

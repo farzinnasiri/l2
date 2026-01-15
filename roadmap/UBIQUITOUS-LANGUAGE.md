@@ -82,12 +82,17 @@
 
 | Term | Definition | Code Reference |
 | :--- | :--- | :--- |
-| **Practice Session** | A timed review of 5 (Quick) or 10 (Standard) terms. | [practice-logic.ts](file:///Users/farzin/MyProjects/L2/src/lib/practice-logic.ts) |
+| **Practice Session** | A focused review of items from the user's library. Duration is Short (5 terms) or Long (10 terms). | [practice-logic.ts](file:///Users/farzin/MyProjects/L2/src/lib/practice-logic.ts) |
+| **Practice Mode** | The selection algorithm used to pick terms for a session. | `PracticeMode` type |
+| **Smart Mode** | Primary SRS algorithm. Prioritizes overdue terms and recent adds. | `PRACTICE_MODES.SMART` |
+| **Newest Mode** | Targets recently created terms to reinforce fresh memory. | `PRACTICE_MODES.NEWEST` |
+| **Hardest Mode** | Focuses on terms with a high burden (high review count, low SRS level). | `PRACTICE_MODES.HARDEST` |
+| **Random Mode** | A pure shuffle of the whole library for variety. | `PRACTICE_MODES.RANDOM` |
 | **PracticeTask** | A single question within a session. Each term gets 2 tasks. | `PracticeTask` type |
 | **Context Inference** | Task type: fill-in-the-blank with 4 multiple-choice options. | `type: 'context-inference'` |
 | **Sentence Scramble** | Task type: reorder words to form a correct sentence. | `type: 'sentence-scramble'` |
 | **Session Cooldown** | 12-hour window where a just-practiced term won't reappear. | `PRACTICE_CONFIG.COOLDOWN_HOURS` |
-| **Pool Weights** | Target distribution of term types per session. Converges over 10-20 sessions. | `PRACTICE_CONFIG.POOL_WEIGHTS` |
+| **Pool Weights** | (Smart Mode only) Target distribution of term types per session. | `PRACTICE_CONFIG.POOL_WEIGHTS` |
 | **Peek** | When a user reveals options early. Prevents term from leveling up that session. | `SessionStats.peekCount` |
 | **Promotion** | When a term advances to the next SRS level after a correct answer. | `SessionStats.promotedTerms` |
 
