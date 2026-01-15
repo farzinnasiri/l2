@@ -144,8 +144,14 @@ export default function ChatPage() {
                 langConfig.label
             );
 
-            // Insert transcribed text into input field
-            setInput(transcription);
+            // Append transcription with smart spacing
+            setInput(prev => {
+                const trimmed = prev.trim();
+                if (!trimmed) return transcription;
+                // Add space if previous text doesn't end with whitespace or punctuation
+                const needsSpace = !/[\s\.,!?;:]$/.test(trimmed);
+                return trimmed + (needsSpace ? ' ' : '') + transcription;
+            });
         } catch (error) {
             console.error('Transcription failed:', error);
             alert('Failed to transcribe audio. Please try again.');
@@ -264,18 +270,11 @@ export default function ChatPage() {
             <div className="fixed bottom-32 left-0 right-0 px-4 z-[60] pointer-events-none">
                 <div className="max-w-2xl mx-auto relative pointer-events-auto">
                     {/* Improved Glow Effect - Purely external layering */}
-                    <div className={`
-                        absolute inset-0 rounded-full opacity-20 blur-2xl pointer-events-none transition-all duration-500
-                        ${isTyping || isProcessing ? "opacity-0" : langConfig.primaryColor.split(" ")[0]}
-                    `}></div>
-                    <div className={`
-                        absolute -inset-[1.5px] rounded-full opacity-30 blur-[3px] pointer-events-none transition-all duration-500
-                        ${isTyping || isProcessing ? "opacity-0" : langConfig.primaryColor.split(" ")[0]}
-                    `}></div>
 
-                    <div className="relative flex items-center bg-white/90 dark:bg-black/90 backdrop-blur-2xl border border-black/10 dark:border-white/20 shadow-2xl rounded-[33px] min-h-[66px] py-1.5 transition-all hover:shadow-xl focus-within:shadow-xl focus-within:ring-2 ring-black/[0.02] dark:ring-white/[0.02]">
+
+                    <div className="relative flex items-end bg-white/90 dark:bg-black/90 backdrop-blur-2xl border border-black/10 dark:border-white/20 shadow-2xl rounded-[33px] min-h-[66px] py-1.5 transition-all hover:shadow-xl focus-within:shadow-xl focus-within:ring-2 ring-black/[0.02] dark:ring-white/[0.02]">
                         {isRecording && audioStream ? (
-                            <div className="flex-1 px-4 h-[54px] flex items-center">
+                            <div className="flex-1 px-4 h-[54px] flex items-center self-center">
                                 <LiveWaveform
                                     audioStream={audioStream}
                                     onStop={handleStopRecording}
@@ -301,28 +300,57 @@ export default function ChatPage() {
                                     // Allow Shift+Enter for new line
                                 }}
                                 disabled={isProcessing}
-                                className="flex-1 bg-transparent dark:bg-transparent border-none shadow-none focus-visible:ring-0 min-h-[54px] max-h-[200px] py-[15px] px-6 text-[16px] placeholder:text-muted-foreground/60 resize-none overflow-y-auto w-full"
+                                className="flex-1 bg-transparent dark:bg-transparent border-none shadow-none focus-visible:ring-0 min-h-[54px] max-h-[200px] py-[15px] px-6 text-[16px] placeholder:text-muted-foreground/60 resize-none overflow-y-auto w-full self-center"
                             />
                         )}
-                        <Button
-                            onClick={input.trim() ? handleSend : handleVoiceClick}
-                            size="icon"
-                            disabled={isProcessing}
-                            className={`shrink-0 rounded-full h-12 w-12 mr-1.5 self-end mb-[3px] shadow-sm transition-all duration-300 hover:scale-105 ${langConfig.primaryColor}`}
-                        >
-                            {isProcessing ? (
-                                <Loader2 className="h-6 w-6 animate-spin" />
-                            ) : input.trim() ? (
-                                <ArrowUp className="h-6 w-6 stroke-[2.5px]" />
-                            ) : isRecording ? (
-                                <Square className="h-5 w-5 fill-current" />
-                            ) : (
-                                <Mic className="h-6 w-6" />
-                            )}
-                            <span className="sr-only">
-                                {isProcessing ? "Processing..." : input.trim() ? "Send" : isRecording ? "Stop Recording" : "Record voice"}
-                            </span>
-                        </Button>
+
+                        {/* Actions Group - anchored to bottom right */}
+                        <div className="flex items-center gap-2 h-12 mb-[3px] pr-2 shrink-0">
+                            {/* Mic button */}
+                            <Button
+                                onClick={handleVoiceClick}
+                                size="icon"
+                                disabled={isProcessing}
+                                variant={isRecording ? "default" : "ghost"}
+                                className={`rounded-full h-10 w-10 transition-all duration-300 hover:scale-105 ${isRecording
+                                    ? langConfig.primaryColor
+                                    : 'hover:bg-muted'
+                                    }`}
+                            >
+                                {isProcessing ? (
+                                    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                                ) : isRecording ? (
+                                    <Square className="h-4 w-4 fill-current" />
+                                ) : (
+                                    <Mic className="h-5 w-5 text-muted-foreground" />
+                                )}
+                                <span className="sr-only">
+                                    {isProcessing ? "Processing..." : isRecording ? "Stop Recording" : "Record voice"}
+                                </span>
+                            </Button>
+
+                            {/* Send button - appears when there's text */}
+                            <AnimatePresence>
+                                {input.trim() && (
+                                    <motion.div
+                                        initial={{ scale: 0, opacity: 0 }}
+                                        animate={{ scale: 1, opacity: 1 }}
+                                        exit={{ scale: 0, opacity: 0 }}
+                                        transition={{ duration: 0.15 }}
+                                    >
+                                        <Button
+                                            onClick={handleSend}
+                                            size="icon"
+                                            disabled={isProcessing || isRecording}
+                                            className={`rounded-full h-12 w-12 shadow-sm transition-all duration-300 hover:scale-105 ${langConfig.primaryColor}`}
+                                        >
+                                            <ArrowUp className="h-6 w-6 stroke-[2.5px]" />
+                                            <span className="sr-only">Send</span>
+                                        </Button>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                        </div>
                     </div>
                 </div>
             </div>
