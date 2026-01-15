@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { Term, TermMeaning } from "@/types";
 import { PracticeTask, selectSessionTerms, generateTasksWithOptions } from "@/lib/practice-logic";
+import { PRACTICE_MODES, PracticeMode } from "@/constants/practice-config";
 import { ModeSelectionCard } from "./mode-selection-card";
 import { IntroCard } from "./intro-card";
 import { ContextInferenceTask } from "./context-inference-task";
@@ -32,6 +33,7 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
 
     const [state, setState] = useState<SessionState>('mode-selection');
     const [sessionSize, setSessionSize] = useState<number>(10); // Default to 10
+    const [practiceMode, setPracticeMode] = useState<PracticeMode>(PRACTICE_MODES.SMART);
     const [selectedTerms, setSelectedTerms] = useState<Term[]>([]);
     const [tasks, setTasks] = useState<PracticeTask[]>([]);
     const [currentIndex, setCurrentIndex] = useState(0);
@@ -44,7 +46,7 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
     useEffect(() => {
         if (allTerms.length > 0 && state === 'loading') {
             const prepareSession = async () => {
-                const selected = selectSessionTerms(allTerms, sessionSize);
+                const selected = selectSessionTerms(allTerms, sessionSize, practiceMode);
                 setSelectedTerms(selected);
                 // Generate tasks with pre-generated options for context-inference
                 const tasksWithOptions = await generateTasksWithOptions(selected);
@@ -53,10 +55,11 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
             };
             prepareSession();
         }
-    }, [allTerms, state, sessionSize]);
+    }, [allTerms, state, sessionSize, practiceMode]);
 
-    const handleModeSelect = (termCount: number) => {
+    const handleModeSelect = (termCount: number, mode: PracticeMode) => {
         setSessionSize(termCount);
+        setPracticeMode(mode);
         setState('loading');
     };
 
@@ -68,6 +71,7 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
         setPromotedIds([]);
         setToughIds([]);
         setPeekedTasks(new Set());
+        setPracticeMode(PRACTICE_MODES.SMART);
     };
 
     const handleTaskComplete = useCallback(async (success: boolean, peeked?: boolean) => {

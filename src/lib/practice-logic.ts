@@ -1,7 +1,7 @@
 import { Term, TermMeaning } from "@/types";
 import { GoogleGenAI, Type } from "@google/genai";
 import { createWideEvent } from "@/lib/wide-events";
-import { PRACTICE_CONFIG } from "@/constants/practice-config";
+import { PRACTICE_CONFIG, PRACTICE_MODES, PracticeMode } from "@/constants/practice-config";
 
 // Export constants for backward compatibility
 export const SESSION_SIZE = PRACTICE_CONFIG.SESSION_MODES.STANDARD;
@@ -56,26 +56,86 @@ function isFreshlyAdded(term: Term): boolean {
 }
 
 /**
- * Selection Logic (Updated):
- * - Cooldown Filter: Excludes terms reviewed in last 12 hours
- * - Pool Distribution (converges over 10-20 sessions):
+ * Selection Logic (Updated with Mode Support):
+ * - Cooldown Filter: Excludes terms reviewed in last 12 hours (applied to all modes)
+ * - Modes:
+ *   - SMART (Default): Convergent SRS algorithm with pool distribution
+ *   - NEWEST: Prioritize recently added terms (sorted by createdAt desc)
+ *   - HARDEST: Prioritize struggling terms (high reviewCount, low status)
+ *   - RANDOM: Pure shuffle of all eligible terms
+ */
+export function selectSessionTerms(
+    allTerms: Term[],
+    sessionSize: number = SESSION_SIZE,
+    mode: PracticeMode = PRACTICE_MODES.SMART
+): Term[] {
+    if (allTerms.length === 0) return [];
+
+    // 1. Apply cooldown filter to prevent immediate reappearance
+    const eligible = applyCooldownFilter(allTerms);
+
+    // 2. Dispatch to mode-specific selection
+    switch (mode) {
+        case PRACTICE_MODES.NEWEST:
+            return selectNewestTerms(eligible, sessionSize);
+        case PRACTICE_MODES.HARDEST:
+            return selectHardestTerms(eligible, sessionSize);
+        case PRACTICE_MODES.RANDOM:
+            return selectRandomTerms(eligible, sessionSize);
+        case PRACTICE_MODES.SMART:
+        default:
+            return selectSmartTerms(eligible, sessionSize);
+    }
+}
+
+/**
+ * NEWEST Mode: Prioritize recently added terms
+ * Sorted by createdAt descending, backfill with random if not enough.
+ */
+function selectNewestTerms(eligible: Term[], sessionSize: number): Term[] {
+    const sorted = [...eligible].sort((a, b) => {
+        const aDate = (a.createdAt as any).toDate ? (a.createdAt as any).toDate() : new Date(a.createdAt as any);
+        const bDate = (b.createdAt as any).toDate ? (b.createdAt as any).toDate() : new Date(b.createdAt as any);
+        return bDate.getTime() - aDate.getTime(); // Descending (newest first)
+    });
+    return sorted.slice(0, sessionSize);
+}
+
+/**
+ * HARDEST Mode: Prioritize struggling terms
+ * High reviewCount but low status = user is struggling with these.
+ */
+function selectHardestTerms(eligible: Term[], sessionSize: number): Term[] {
+    // Calculate "struggle score": reviewCount / (status + 1)
+    // Higher score = more reviews needed per level = struggling
+    const withScore = eligible.map(t => ({
+        term: t,
+        score: t.reviewCount / (t.status + 1)
+    }));
+    const sorted = withScore.sort((a, b) => b.score - a.score); // Descending
+    return sorted.slice(0, sessionSize).map(x => x.term);
+}
+
+/**
+ * RANDOM Mode: Pure shuffle, respecting cooldowns
+ */
+function selectRandomTerms(eligible: Term[], sessionSize: number): Term[] {
+    return shuffle(eligible).slice(0, sessionSize);
+}
+
+/**
+ * SMART Mode: Original convergent SRS algorithm
+ * Pool Distribution (converges over 10-20 sessions):
  *   - 40% Overdue: Terms due for review based on SRS intervals
  *   - 20% Fresh Adds: Level 0 terms added in last 48 hours
  *   - 20% Bridge: Terms appearing in context of selected terms
  *   - 10% Stale New: Older level 0 terms
  *   - 10% Backfill: Priority-based fill from remaining terms
- * - Smart Allocation: Uses Math.floor() + backfill to ensure full sessions
  */
-export function selectSessionTerms(allTerms: Term[], sessionSize: number = SESSION_SIZE): Term[] {
-    if (allTerms.length === 0) return [];
-
+function selectSmartTerms(eligible: Term[], sessionSize: number): Term[] {
     const now = new Date();
 
-    // 1. Apply cooldown filter to prevent immediate reappearance
-    const eligible = applyCooldownFilter(allTerms);
-    const cooldownFiltered = allTerms.length - eligible.length;
-
-    // 2. Helper: Check if term is overdue based on SRS interval
+    // Helper: Check if term is overdue based on SRS interval
     const isOverdue = (t: Term) => {
         if (!t.lastReviewedAt) return true;
         const lastDate = (t.lastReviewedAt as any).toDate
@@ -86,14 +146,14 @@ export function selectSessionTerms(allTerms: Term[], sessionSize: number = SESSI
         return diffDays >= interval;
     };
 
-    // 3. Categorize eligible terms into pools
+    // Categorize eligible terms into pools
     const pools = {
         overdue: eligible.filter(t => t.status > 0 && isOverdue(t)),
         freshAdds: eligible.filter(t => t.status === 0 && isFreshlyAdded(t)),
         staleNew: eligible.filter(t => t.status === 0 && !isFreshlyAdded(t)),
     };
 
-    // 4. Calculate initial allocations using Math.floor()
+    // Calculate initial allocations using Math.floor()
     const allocations = {
         overdue: Math.floor(sessionSize * PRACTICE_CONFIG.POOL_WEIGHTS.OVERDUE),
         freshAdds: Math.floor(sessionSize * PRACTICE_CONFIG.POOL_WEIGHTS.FRESH_ADDS),
@@ -101,12 +161,12 @@ export function selectSessionTerms(allTerms: Term[], sessionSize: number = SESSI
         staleNew: Math.floor(sessionSize * PRACTICE_CONFIG.POOL_WEIGHTS.STALE_NEW),
     };
 
-    // 5. Select from each pool (shuffle + slice)
+    // Select from each pool (shuffle + slice)
     const selectedOverdue = shuffle(pools.overdue).slice(0, allocations.overdue);
     const selectedFreshAdds = shuffle(pools.freshAdds).slice(0, allocations.freshAdds);
     const selectedStaleNew = shuffle(pools.staleNew).slice(0, allocations.staleNew);
 
-    // 6. Build bridge pool from context phrases of already selected terms
+    // Build bridge pool from context phrases of already selected terms
     const currentSelectedIds = new Set([
         ...selectedOverdue,
         ...selectedFreshAdds,
@@ -130,7 +190,7 @@ export function selectSessionTerms(allTerms: Term[], sessionSize: number = SESSI
 
     const selectedBridge = shuffle([...new Set(bridgeCandidates)]).slice(0, allocations.bridge);
 
-    // 7. Combine all selected terms
+    // Combine all selected terms
     let finalSelection = [
         ...selectedOverdue,
         ...selectedFreshAdds,
@@ -138,7 +198,7 @@ export function selectSessionTerms(allTerms: Term[], sessionSize: number = SESSI
         ...selectedStaleNew
     ];
 
-    // 8. Calculate remaining slots and backfill
+    // Calculate remaining slots and backfill
     const remainingSlots = sessionSize - finalSelection.length;
 
     if (remainingSlots > 0) {
@@ -150,9 +210,10 @@ export function selectSessionTerms(allTerms: Term[], sessionSize: number = SESSI
         finalSelection = [...finalSelection, ...backfill];
     }
 
-    // 9. Final shuffle and return exact session size
+    // Final shuffle and return exact session size
     return shuffle(finalSelection).slice(0, sessionSize);
 }
+
 
 export function generateTasks(terms: Term[]): PracticeTask[] {
     const tasks: PracticeTask[] = [];
