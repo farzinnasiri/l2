@@ -47,7 +47,7 @@ firebase deploy --only hosting  # Deploy
 | `/` | Main dashboard (term library) | `src/app/page.tsx`, `src/components/term-list.tsx` |
 | `/feed` | Daily Digest reading | `src/app/feed/page.tsx`, `src/components/digest/` |
 | `/practice` | Practice sessions | `src/app/practice/page.tsx`, `src/components/practice/` |
-| `/chat` | AI Chat interface | `src/app/chat/page.tsx` |
+| `/chat` | AI Chat interface | `src/app/chat/page.tsx`, `src/components/chat/` |
 | `/game` | Terminal text adventure | `src/app/game/page.tsx` |
 | `/login` | Auth (sign in/up) | `src/app/login/page.tsx` |
 | `/verify-email` | Email verification | `src/app/verify-email/page.tsx` |
@@ -118,6 +118,17 @@ interface UserProfile {
 }
 ```
 **Collection**: `users/{uid}`
+
+### ChatMessage (`src/types/chat.ts`)
+```typescript
+interface ChatMessage {
+    id: string;
+    role: 'user' | 'assistant';
+    content: string;
+    createdAt: Date;
+}
+```
+**Collection**: `users/{uid}/chats/{chatId}/messages` (future implementation)
 
 ---
 
@@ -199,6 +210,18 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 - Female 1: `it-IT-Neural2-A`, `de-DE-Neural2-C`, `es-ES-Neural2-C`
 - Male 1: `it-IT-Neural2-C`, `de-DE-Neural2-D`, `es-ES-Neural2-B`
 
+### AI Chat Experience
+- `src/lib/chat-service.ts` — Core AI logic, prompt building, history management
+- `src/types/chat.ts` — Chat-specific type definitions
+- `src/constants/chat-config.ts` — Chat model and behavior configuration
+- `src/components/chat/` — Chat UI components (MessageList, ChatInput, etc.)
+
+**Key Patterns**:
+- **History Management**: Uses a `RollingWindowStrategy` (configurable limit) to manage context window.
+- **System Prompts**: Templates powered by user context (persona, proficiency, domains).
+- **Hybrid Input**: Unified bar for text (`Shift+Enter` for newline) and audio (hold-to-record).
+- **Audio Feedback**: Live waveform visualization during recording.
+
 ---
 
 ## Feature Flags
@@ -241,6 +264,7 @@ Source of truth: `levelConfig` in `src/components/level-progress-ring.tsx`
 - **Dialogs**: Use `DeleteAlertDialog` for destructive actions in full-page views
 - **Tabs**: Sliding pill pattern with `framer-motion` layout animations
 - **Bottom sheets**: Portal-rendered at `document.body` with drag-to-dismiss
+- **Hybrid Chat Input**: Unified bar where the record button transforms into a send button when text is present. Supports tap-to-send and long-press-to-record.
 
 ### Z-Index Hierarchy
 - Dock navigation: `z-50`

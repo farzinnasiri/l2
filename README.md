@@ -2,7 +2,7 @@
 
 A modern language learning application that helps you master vocabulary through **personalized, authentic content** and **intelligent spaced repetition**. Built with Next.js, Firebase, and Gemini AI.
 
-Last updated: 2026-01-15
+Last updated: 2026-01-23
 
 ---
 
