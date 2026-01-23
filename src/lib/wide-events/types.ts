@@ -15,7 +15,10 @@ export type WideEventType =
     | 'term_update'
     | 'term_delete'
     // AI Calls
-    | 'translation_request';
+    | 'translation_request'
+    // Chat
+    | 'chat_session_create'
+    | 'chat_message_send';
 
 /**
  * Base wide event structure following the wide event philosophy.

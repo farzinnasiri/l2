@@ -34,6 +34,24 @@ When the user taps the **Chat Tab**, they never see an empty history.
 
 
 
+### **0.3 The "Co-Pilot" (Dynamic Scaffolding System)**
+
+*Concept: A universal, state-aware system that helps the user construct sentences. Always available via the SOS button, regardless of the active mode (Tutor, Roleplay, etc).*
+
+#### **State A: Cold Start (The Blank Canvas)**
+1.  **Trigger:** User taps SOS on an empty input.
+2.  **Step 1: The Compass (Intent):** Panel shows horizontal chips with high-level *ideas* in English/L1 (e.g., `[Agree]`, `[Disagree]`, `[Ask Why]`).
+3.  **Step 2: The Palette (Expression):** User taps `[Agree]`. Panel updates to show 2-3 specific Italian phrasings (e.g., `[Sono d'accordo]`, `[Hai ragione]`).
+4.  **Step 3: The Trace (Execution):** User taps a phrase. It appears as **Ghost Text** (faded) in the input. User must **type over it** (or read it aloud) to solidify and send it.
+
+#### **State B: Mid-Flight (The Partial Thought)**
+1.  **Trigger:** User has typed "Vorrei..." but is stuck. Taps SOS (or system auto-detects struggle).
+2.  **Analysis:** System detects "Vorrei" (Intent is likely "Request").
+3.  **Step 1: The Smart Completion:**
+    *   *If intent is clear:* Panel skips Intent chips and directly offers valid completions: `[un caffè]`, `[pagare]`, `[andare]`.
+    *   *If intent is ambiguous:* Panel offers steering chips based on the *partial seed*: `[finish request]`, `[change mind]`.
+4.  **Correction:** If the partial text has errors ("Vorei..."), the completions implicitly fix it in the Ghost Text without scolding the user.
+
 ---
 
 ## 1. Feature Phase I: The Tutor Mode (MVP)
@@ -76,7 +94,7 @@ When the user taps the **Chat Tab**, they never see an empty history.
 
 ## 2. Feature Phase II: Roleplay Mode (The Scaffolding)
 
-*Structured, scenario-based learning with real-time feedback.*
+*Structured, scenario-based learning with real-time feedback and collaborative sentence construction.*
 
 ### **2.1 Functional Requirements**
 
@@ -87,24 +105,24 @@ When the user taps the **Chat Tab**, they never see an empty history.
 ### **2.2 The "Correction Gradient" (UI)**
 
 * **Non-Intrusive Correction:** When the user makes a grammar mistake:
-* Do **NOT** interrupt the chat flow with a text explanation.
-* **Visual:** The specific incorrect word/phrase in the user's sent message glows **Yellow**.
-* **Interaction:** User can tap the yellow glow to see the corrected form in a small tooltip.
-
-
-* **Ghost Text (Hints):**
-* If user inactivity > 5 seconds -> Fade in a "Ghost Text" suggestion in the input field.
-* *Tap:* Auto-fills the input.
-
-
+    * Do **NOT** interrupt the chat flow with a text explanation.
+    * **Visual:** The specific incorrect word/phrase in the user's sent message glows **Yellow**.
+    * **Interaction:** User can tap the yellow glow to see the corrected form in a small tooltip.
 
 ### **2.3 Logic Flow**
 
-1. User selects "Roleplay" bubble.
-2. AI: "Action! We are at the bar. I am the barista. What can I get you?"
-3. User: "Vorrei un *caffe*." (Mistake: missed accent).
-4. System: Sends message. Highlights "caffe" in yellow.
-5. AI continues: "Certo! Zucchero o amaro?"
+1.  **Scenario:** "Order a drink."
+2.  **User (Cold Start):** Hits SOS. Chooses `[Order Coffee]` -> `[Vorrei un caffè]` (Global Co-Pilot).
+3.  **User (Trace):** Ghost text: *Vorrei un caffè*. User types "Vorrei u...".
+4.  **User (Mid-Flight):** Changes mind, deletes "caffè", types "un cornetto".
+5.  **System:** Adapts Ghost Text to *Vorrei un cornetto* (Co-Pilot predictive).
+6.  **User:** Hits Send.
+7.  **AI:** "Ottimo. Crema o marmellata?"
+3.  **User (Trace):** Ghost text: *Vorrei un caffè*. User types "Vorrei u...".
+4.  **User (Mid-Flight):** Changes mind, deletes "caffè", types "un cornetto".
+5.  **System:** Adapts Ghost Text to *Vorrei un cornetto* (predictive).
+6.  **User:** Hits Send.
+7.  **AI:** "Ottimo. Crema o marmellata?"
 
 ---
 
