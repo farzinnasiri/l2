@@ -106,6 +106,9 @@ export async function sendMessageToAI(
 ): Promise<string> {
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
 
+    const langConfig = LANGUAGES[context.targetLanguage as keyof typeof LANGUAGES];
+    const languageLabel = langConfig?.label || context.targetLanguage;
+
     // Build system prompt
     const systemPrompt = buildSystemPrompt(context);
 
@@ -129,7 +132,7 @@ export async function sendMessageToAI(
     const contents = [
         // System prompt as initial context
         { role: 'user' as const, parts: [{ text: systemPrompt }] },
-        { role: 'model' as const, parts: [{ text: 'Understood. I will follow these instructions as your language tutor.' }] },
+        { role: 'model' as const, parts: [{ text: `Understood. I will strictly follow these instructions, speak primarily in ${languageLabel}, and match ${context.displayName}'s proficiency level.` }] },
         // Conversation history
         ...geminiHistory,
         // Current user message
