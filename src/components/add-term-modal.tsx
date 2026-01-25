@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Plus, Loader2, Wand2 } from "lucide-react";
 import { translate, generateMeanings } from "@/app/actions";
 import { db } from "@/lib/firebase";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, query, where, limit, getDocs } from "firebase/firestore";
 import { toast } from "sonner";
 import { LevelSlider } from "@/components/level-slider";
 import { MagicWandPicker } from "@/components/magic-wand-picker";
@@ -93,9 +93,26 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
                 }];
             }
 
+            // Check if term already exists (case-insensitive)
+            const termLower = term.toLowerCase();
+            const termsRef = collection(db, "users", uid, getCollectionName());
+            const existingQuery = query(
+                termsRef,
+                where("termLower", "==", termLower),
+                limit(1)
+            );
+            const existingDocs = await getDocs(existingQuery);
+
+            if (!existingDocs.empty) {
+                toast.error("This term already exists in your library (case-insensitive match)");
+                setLoading(false);
+                return;
+            }
+
             const docRef = await addDoc(collection(db, "users", uid, getCollectionName()), {
                 uid,
                 term,
+                termLower: term.toLowerCase(),
                 meanings: finalMeanings,
                 notes,
                 status: parseInt(status),

@@ -7,6 +7,7 @@
 import {
     collection,
     doc,
+    increment,
     addDoc,
     getDoc,
     getDocs,
@@ -54,6 +55,11 @@ export interface ChatRepository {
      * Get the most recent session for a user (for resuming)
      */
     getMostRecentSession(userId: string): Promise<ChatSession | null>;
+
+    /**
+     * Increment the turn count for a session (after successful AI response)
+     */
+    incrementTurnCount(userId: string, sessionId: string): Promise<number>;
 }
 
 // =============================================================================
@@ -89,6 +95,7 @@ export class FirebaseChatRepository implements ChatRepository {
 
         const sessionData = {
             userId,
+            turnCount: 0,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
         };
@@ -98,6 +105,7 @@ export class FirebaseChatRepository implements ChatRepository {
         return {
             id: docRef.id,
             userId,
+            turnCount: 0,
             createdAt: now,
             updatedAt: now,
         };
@@ -121,6 +129,7 @@ export class FirebaseChatRepository implements ChatRepository {
         return {
             id: snapshot.id,
             userId: data.userId,
+            turnCount: data.turnCount ?? 0,
             createdAt: (data.createdAt as Timestamp)?.toDate() || new Date(),
             updatedAt: (data.updatedAt as Timestamp)?.toDate() || new Date(),
         };
@@ -198,14 +207,36 @@ export class FirebaseChatRepository implements ChatRepository {
             return null;
         }
 
-        const doc = snapshot.docs[0];
-        const data = doc.data();
+        const docSnap = snapshot.docs[0];
+        const data = docSnap.data();
         return {
-            id: doc.id,
+            id: docSnap.id,
             userId: data.userId,
+            turnCount: data.turnCount ?? 0,
             createdAt: (data.createdAt as Timestamp)?.toDate() || new Date(),
             updatedAt: (data.updatedAt as Timestamp)?.toDate() || new Date(),
         };
+    }
+
+    async incrementTurnCount(userId: string, sessionId: string): Promise<number> {
+        const sessionRef = doc(
+            db,
+            'users',
+            userId,
+            CHAT_CONFIG.collections.sessions,
+            sessionId
+        );
+
+        // Atomically increment the turn count
+        await setDoc(
+            sessionRef,
+            { turnCount: increment(1), updatedAt: serverTimestamp() },
+            { merge: true }
+        );
+
+        // Read back the updated value
+        const snapshot = await getDoc(sessionRef);
+        return snapshot.data()?.turnCount ?? 1;
     }
 }
 

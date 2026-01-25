@@ -18,6 +18,8 @@ export interface ChatMessage {
 export interface ChatSession {
     id: string;
     userId: string;
+    /** Number of completed user turns in this session */
+    turnCount: number;
     createdAt: Date;
     updatedAt: Date;
 }

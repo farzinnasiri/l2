@@ -90,13 +90,11 @@ export function TextSelectionPopover({
 
             const termsRef = collection(db, "users", user.uid, getCollectionName());
 
-            // Check if term already exists (check both exact and lowercase)
-            const variants = [selectedText, selectedText.toLowerCase()];
-            const uniqueVariants = Array.from(new Set(variants));
-
+            // Check if term already exists (case-insensitive check using termLower)
+            const termLower = selectedText.toLowerCase();
             const existingQuery = query(
                 termsRef,
-                where("term", "in", uniqueVariants),
+                where("termLower", "==", termLower),
                 limit(1)
             );
             const existingDocs = await getDocs(existingQuery);
@@ -127,6 +125,7 @@ export function TextSelectionPopover({
                 await addDoc(termsRef, {
                     uid: user.uid,
                     term: selectedText,
+                    termLower: termLower,
                     meanings: [newMeaning],
                     notes: "",
                     status: 0,

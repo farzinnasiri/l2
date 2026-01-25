@@ -12,6 +12,7 @@ export interface Term {
     id: string;
     uid: string;
     term: string;
+    termLower?: string; // Lowercase version for case-insensitive duplicate detection
 
     // Array of meanings (replaces old termTranslation/contextPhrase/contextTranslation)
     meanings: TermMeaning[];

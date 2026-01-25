@@ -123,6 +123,14 @@ const MODE_ICONS: Record<ReadingMode, typeof LayoutList> = {
 
 export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
     const { user } = useAuth();
+    const { stop: stopTTS } = useTTS();
+
+    // Stop TTS when component unmounts (user navigates away)
+    useEffect(() => {
+        return () => {
+            stopTTS();
+        };
+    }, [stopTTS]);
 
     // Reading phase: start -> reading -> end
     type ReadingPhase = 'start' | 'reading' | 'end';
@@ -525,10 +533,10 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                                     <button
                                         onClick={() => setShowTranslation(!showTranslation)}
                                         className={cn(
-                                            "p-3 rounded-full transition-colors shadow-lg",
+                                            "p-3 rounded-full transition-all shadow-lg active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                                             showTranslation
                                                 ? "bg-primary/10 text-primary"
-                                                : "text-muted-foreground hover:text-foreground bg-card hover:bg-muted border border-border"
+                                                : "text-muted-foreground hover:text-foreground bg-card active:bg-muted border border-border"
                                         )}
                                         title="Toggle translation"
                                     >
@@ -610,7 +618,7 @@ function SentenceView({ current, index, total, showTranslation, onToggleTranslat
             exit={{ opacity: 0, x: -20 }}
             className="flex flex-col items-center justify-center min-h-[50vh]"
         >
-            <div className="w-full max-w-lg p-8 rounded-3xl bg-card border border-border/50 relative">
+            <div className="w-full max-w-lg p-8 pb-16 rounded-3xl bg-card border border-border/50 relative">
                 <p
                     className="text-2xl font-medium text-center leading-relaxed select-text cursor-text"
                 >
@@ -641,10 +649,10 @@ function SentenceView({ current, index, total, showTranslation, onToggleTranslat
                         <button
                             onClick={() => play(text)}
                             className={cn(
-                                "p-2 rounded-full transition-colors",
+                                "p-2 rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                                 isThisPlaying
                                     ? "bg-primary/10 text-primary"
-                                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                                    : "text-muted-foreground hover:text-foreground active:bg-muted"
                             )}
                             title="Play audio"
                         >
@@ -659,10 +667,10 @@ function SentenceView({ current, index, total, showTranslation, onToggleTranslat
                     <button
                         onClick={onToggleTranslation}
                         className={cn(
-                            "p-2 rounded-full transition-colors",
+                            "p-2 rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                             showTranslation
                                 ? "bg-primary/10 text-primary"
-                                : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                                : "text-muted-foreground hover:text-foreground active:bg-muted"
                         )}
                         title="Toggle translation"
                     >
@@ -725,7 +733,7 @@ function ParagraphView({ current, index, total, showTranslation, onToggleTransla
             exit={{ opacity: 0, x: -20 }}
             className="flex flex-col items-center justify-center min-h-[50vh]"
         >
-            <div className="w-full max-w-lg p-8 rounded-3xl bg-card border border-border/50 relative">
+            <div className="w-full max-w-lg p-8 pb-16 rounded-3xl bg-card border border-border/50 relative">
                 <p
                     className="text-lg leading-relaxed select-text cursor-text"
                 >
@@ -756,10 +764,10 @@ function ParagraphView({ current, index, total, showTranslation, onToggleTransla
                         <button
                             onClick={() => play(text)}
                             className={cn(
-                                "p-2 rounded-full transition-colors",
+                                "p-2 rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                                 isThisPlaying
                                     ? "bg-primary/10 text-primary"
-                                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                                    : "text-muted-foreground hover:text-foreground active:bg-muted"
                             )}
                             title="Play audio"
                         >
@@ -774,10 +782,10 @@ function ParagraphView({ current, index, total, showTranslation, onToggleTransla
                     <button
                         onClick={onToggleTranslation}
                         className={cn(
-                            "p-2 rounded-full transition-colors",
+                            "p-2 rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                             showTranslation
                                 ? "bg-primary/10 text-primary"
-                                : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                                : "text-muted-foreground hover:text-foreground active:bg-muted"
                         )}
                         title="Toggle translation"
                     >
@@ -883,10 +891,10 @@ function ArticleTTSButton({ paragraphs }: { paragraphs: ContentParagraph[] }) {
         <button
             onClick={() => play(fullText)}
             className={cn(
-                "p-3 rounded-full transition-colors shadow-lg",
+                "p-3 rounded-full transition-all shadow-lg active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                 isThisPlaying
                     ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:text-foreground bg-card hover:bg-muted border border-border"
+                    : "text-muted-foreground hover:text-foreground bg-card active:bg-muted border border-border"
             )}
             title="Play full article"
         >

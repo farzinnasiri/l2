@@ -16,6 +16,7 @@ import { transcribeAudioAction } from "@/app/transcribe-actions";
 import { sendChatMessageToAI } from "@/app/chat-actions";
 import { chatRepository } from "@/lib/chat-repository";
 import { ChatMessage as ChatMessageType, ChatSession } from "@/types/chat";
+import { CHAT_CONFIG } from "@/constants/chat-config";
 
 // =============================================================================
 // Types
@@ -42,6 +43,7 @@ export default function ChatPage() {
     // Session state
     const [session, setSession] = useState<ChatSession | null>(null);
     const [isLoadingSession, setIsLoadingSession] = useState(true);
+    const [turnCount, setTurnCount] = useState(0);
 
     // Audio recording
     const {
@@ -93,6 +95,7 @@ export default function ChatPage() {
                 if (!isMountedRef.current) return;
 
                 setSession(existingSession);
+                setTurnCount(existingSession.turnCount);
 
                 // Load existing messages
                 const existingMessages = await chatRepository.getMessages(user.uid, existingSession.id);
@@ -132,6 +135,7 @@ export default function ChatPage() {
 
             setSession(newSession);
             setMessages([]);
+            setTurnCount(0);
         } catch (error) {
             console.error('Failed to create new session:', error);
         } finally {
@@ -146,7 +150,8 @@ export default function ChatPage() {
     // ==========================================================================
 
     const handleSend = useCallback(async () => {
-        if (!input.trim() || !user?.uid || !session || !profile || isSending) return;
+        const hasReachedLimit = turnCount >= CHAT_CONFIG.maxTurnsPerSession;
+        if (!input.trim() || !user?.uid || !session || !profile || isSending || hasReachedLimit) return;
 
         const messageText = input.trim();
         setInput("");
@@ -231,6 +236,10 @@ export default function ChatPage() {
                 }
                 return m;
             }));
+
+            // Increment turn counter in Firestore and update local state
+            const newTurnCount = await chatRepository.incrementTurnCount(user.uid, session.id);
+            setTurnCount(newTurnCount);
         } catch (error) {
             console.error('Failed to send message:', error);
 
@@ -253,7 +262,7 @@ export default function ChatPage() {
                 setIsSending(false);
             }
         }
-    }, [input, user?.uid, session, profile, language, isSending]);
+    }, [input, user?.uid, session, profile, language, isSending, turnCount]);
 
     // ==========================================================================
     // Voice Recording
@@ -328,6 +337,9 @@ export default function ChatPage() {
     // Render
     // ==========================================================================
 
+    const maxTurns = CHAT_CONFIG.maxTurnsPerSession;
+    const hasReachedLimit = turnCount >= maxTurns;
+
     return (
         <div className={`flex flex-col h-screen overflow-hidden bg-gradient-to-b ${langConfig.gradient}`}>
             {/* Header */}
@@ -344,6 +356,13 @@ export default function ChatPage() {
                         {langConfig.label}
                     </span>
                 </div>
+
+                {/* Turn Counter */}
+                {!isLoadingSession && session && (
+                    <div className={`px-3 py-1 rounded-full text-xs font-medium ${hasReachedLimit ? 'bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300' : 'bg-muted text-muted-foreground'}`}>
+                        {turnCount}/{maxTurns}
+                    </div>
+                )}
 
                 {/* New Chat Button */}
                 <Button
@@ -446,7 +465,24 @@ export default function ChatPage() {
             {/* Input Area */}
             <div className="fixed bottom-32 left-0 right-0 px-4 z-[60] pointer-events-none">
                 <div className="max-w-2xl mx-auto relative pointer-events-auto">
-                    <div className="relative flex items-end bg-white/90 dark:bg-black/90 backdrop-blur-2xl border border-black/10 dark:border-white/20 shadow-2xl rounded-[33px] min-h-[66px] py-1.5 transition-all hover:shadow-xl focus-within:shadow-xl focus-within:ring-2 ring-black/[0.02] dark:ring-white/[0.02]">
+                    {/* Limit Reached Notification */}
+                    {hasReachedLimit && (
+                        <motion.div
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="mb-3 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-sm text-center"
+                        >
+                            <span className="font-medium">Session limit reached.</span>{" "}
+                            <button
+                                onClick={handleNewChat}
+                                className="underline underline-offset-2 hover:text-amber-900 dark:hover:text-amber-100 transition-colors"
+                            >
+                                Start a new chat
+                            </button>{" "}
+                            to continue practicing.
+                        </motion.div>
+                    )}
+                    <div className={`relative flex items-end bg-white/90 dark:bg-black/90 backdrop-blur-2xl border border-black/10 dark:border-white/20 shadow-2xl rounded-[33px] min-h-[66px] py-1.5 transition-all hover:shadow-xl focus-within:shadow-xl focus-within:ring-2 ring-black/[0.02] dark:ring-white/[0.02] ${hasReachedLimit ? 'opacity-50 pointer-events-none' : ''}`}>
                         {isRecording && audioStream ? (
                             <div className="flex-1 px-4 h-[54px] flex items-center self-center">
                                 <LiveWaveform
