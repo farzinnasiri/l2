@@ -394,12 +394,15 @@ export const generateAndSaveDailyContent = async (
     try {
         const itemIds: string[] = [];
         const countToGenerate = Math.min(FEED_CONFIG.maxDailyItems, FEED_CONFIG.maxDailyItems - previousCount);
+        const generationSeedSalt = uid;
+        const generationOffset = previousCount;
 
         // Generate items sequentially
         for (let i = 0; i < countToGenerate; i++) {
             try {
+                const scenarioIndex = generationOffset + i;
                 // Get scenario to determine vocab seed count
-                const scenario = selectScenario(userProfile, i);
+                const scenario = selectScenario(userProfile, scenarioIndex, undefined, generationSeedSalt);
                 const vocabSeedCount = VOCAB_SEEDS_PER_MEDIUM[scenario.medium] || 2;
 
                 // Fetch vocabulary seeds
@@ -407,11 +410,11 @@ export const generateAndSaveDailyContent = async (
                     uid,
                     collectionName,
                     vocabSeedCount,
-                    `${today}-${i}`
+                    `${today}-${scenarioIndex}`
                 );
 
                 // Generate content with vocabulary seeds
-                const result = await generateSingleContent(userProfile, i, vocabSeeds);
+                const result = await generateSingleContent(userProfile, scenarioIndex, vocabSeeds, undefined, generationSeedSalt);
                 const processed = processGeneratedContent(result.content);
 
                 const input: ContentItemInput = {
@@ -551,10 +554,13 @@ export const generateContentStreaming = async (
 
     // Generate all items in parallel (using index for variety)
     let currentGeneratedCount = previousCount;
+    const generationSeedSalt = uid;
+    const generationOffset = previousCount;
     const generatePromises = Array.from({ length: countToGenerate }, (_, index) => index).map(async (index) => {
         try {
+            const scenarioIndex = generationOffset + index;
             // Get scenario to determine vocab seed count
-            const scenario = selectScenario(userProfile, index);
+            const scenario = selectScenario(userProfile, scenarioIndex, undefined, generationSeedSalt);
             const vocabSeedCount = VOCAB_SEEDS_PER_MEDIUM[scenario.medium] || 2;
 
             // Track entropy dimensions
@@ -567,12 +573,12 @@ export const generateContentStreaming = async (
                 uid,
                 collectionName,
                 vocabSeedCount,
-                `${today}-${index}`
+                `${today}-${scenarioIndex}`
             );
             allVocabSeeds.push(...vocabSeeds);
 
             // Generate content with vocabulary seeds
-            const result = await generateSingleContent(userProfile, index, vocabSeeds);
+            const result = await generateSingleContent(userProfile, scenarioIndex, vocabSeeds, undefined, generationSeedSalt);
             const processed = processGeneratedContent(result.content);
 
             const input: ContentItemInput = {
@@ -642,4 +648,3 @@ export const generateContentStreaming = async (
         error: successCount === 0 ? "Failed to generate any content" : undefined
     };
 };
-

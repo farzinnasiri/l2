@@ -72,15 +72,6 @@ const seededRandom = (seed: string): number => {
 };
 
 /**
- * Pick a random item from array using seeded random.
- */
-const pickRandom = <T>(arr: T[], seed: string): T => {
-    if (arr.length === 0) throw new Error("Cannot pick from empty array");
-    const index = Math.floor(seededRandom(seed) * arr.length);
-    return arr[index];
-};
-
-/**
  * Fisher-Yates shuffle with seed for reproducibility.
  */
 const shuffleWithSeed = <T>(arr: T[], seed: string): T[] => {
@@ -90,6 +81,32 @@ const shuffleWithSeed = <T>(arr: T[], seed: string): T[] => {
         [result[i], result[j]] = [result[j], result[i]];
     }
     return result;
+};
+
+/**
+ * Pick a deterministic item from a seeded shuffle using an index.
+ * This provides variety without shared state (parallel-safe).
+ */
+const pickFromShuffled = <T>(arr: T[], seed: string, index: number): T => {
+    if (arr.length === 0) throw new Error("Cannot pick from empty array");
+    const shuffled = shuffleWithSeed(arr, seed);
+    return shuffled[index % shuffled.length];
+};
+
+/**
+ * Build a biased schedule (biased items first, then the rest), all shuffled.
+ */
+const buildBiasedScheduleById = <T extends { id: string }>(
+    all: T[],
+    biasedIds: string[],
+    seed: string
+): T[] => {
+    const biasSet = new Set(biasedIds);
+    const biased = all.filter(item => biasSet.has(item.id));
+    const rest = all.filter(item => !biasSet.has(item.id));
+    const biasedShuffled = shuffleWithSeed(biased, `${seed}-bias`);
+    const restShuffled = shuffleWithSeed(rest, `${seed}-rest`);
+    return [...biasedShuffled, ...restShuffled];
 };
 
 // =============================================================================
@@ -107,32 +124,25 @@ export const getGrimeConstraints = (level: number): GrimeConstraints => {
 /**
  * Select a medium appropriate for the given domain.
  */
-export const selectMedium = (domainId: string, seed: string): MediumKey => {
+export const selectMedium = (domainId: string, seed: string, itemIndex: number): MediumKey => {
     const preferredMediums = DOMAIN_TO_MEDIUM_MAP[domainId];
 
     if (preferredMediums && preferredMediums.length > 0) {
-        return pickRandom(preferredMediums, seed);
+        return pickFromShuffled(preferredMediums, seed, itemIndex);
     }
 
     // Fallback: pick from all mediums
     const allMediums = Object.keys(MEDIUMS) as MediumKey[];
-    return pickRandom(allMediums, seed);
+    return pickFromShuffled(allMediums, seed, itemIndex);
 };
 
 /**
  * Select a speech act with persona bias.
  */
-export const selectSpeechAct = (persona: number, seed: string): SpeechActConfig => {
+export const selectSpeechAct = (persona: number, seed: string, itemIndex: number): SpeechActConfig => {
     const biasedActIds = PERSONA_SPEECH_ACT_BIAS[persona] || [];
-    const useBias = seededRandom(seed) < 0.7 && biasedActIds.length > 0;
-
-    if (useBias) {
-        const actId = pickRandom(biasedActIds, seed);
-        const act = SPEECH_ACTS.find(a => a.id === actId);
-        if (act) return act;
-    }
-
-    return pickRandom(SPEECH_ACTS, seed);
+    const schedule = buildBiasedScheduleById(SPEECH_ACTS, biasedActIds, seed);
+    return schedule[itemIndex % schedule.length];
 };
 
 // =============================================================================
@@ -157,22 +167,19 @@ export const selectTopicWithExploration = (
         return { topic: "general conversation", domainId: "general", isExploration: false };
     }
 
-    const today = new Date().toISOString().split("T")[0];
-    const topicSeed = `${today}-${itemIndex}`;
-
     // Roll for exploration
-    const explorationRoll = seededRandom(`${seed}-exploration`);
+    const explorationRoll = seededRandom(`${seed}-exploration-${itemIndex}`);
     const isExploration = explorationRoll < ENTROPY_CONFIG.explorationRate;
 
     // Shuffle and pick a source domain
-    const shuffled = shuffleWithSeed(user.domains, topicSeed);
+    const shuffled = shuffleWithSeed(user.domains, `${seed}-domains`);
     const sourceDomainId = shuffled[itemIndex % shuffled.length];
 
     if (isExploration) {
         // Pick an adjacent topic
         const adjacentList = ADJACENT_TOPICS[sourceDomainId] || [];
         if (adjacentList.length > 0) {
-            const adjacentTopic = pickRandom(adjacentList, `${seed}-adjacent`);
+            const adjacentTopic = pickFromShuffled(adjacentList, `${seed}-adjacent-${sourceDomainId}`, itemIndex);
             return {
                 topic: adjacentTopic,
                 domainId: sourceDomainId, // Keep source domain for medium selection
@@ -205,40 +212,38 @@ export const selectTopicWithExploration = (
 /**
  * Select an angle directive (how to approach the topic).
  */
-export const selectAngle = (seed: string): AngleDirective => {
-    return pickRandom(ANGLE_DIRECTIVES, seed);
+export const selectAngle = (seed: string, itemIndex: number): AngleDirective => {
+    return pickFromShuffled(ANGLE_DIRECTIVES, seed, itemIndex);
 };
 
 /**
  * Select a tone with persona bias.
  */
-export const selectTone = (persona: number, seed: string): ToneConfig => {
+export const selectTone = (persona: number, seed: string, itemIndex: number): ToneConfig => {
     const biasedToneIds = PERSONA_TONE_BIAS[persona] || [];
-    const useWildcard = seededRandom(seed) < ENTROPY_CONFIG.wildcardToneRate || biasedToneIds.length === 0;
+    const useWildcard = seededRandom(`${seed}-wildcard-${itemIndex}`) < ENTROPY_CONFIG.wildcardToneRate || biasedToneIds.length === 0;
 
     if (!useWildcard) {
-        const toneId = pickRandom(biasedToneIds, seed);
-        const tone = TONES.find(t => t.id === toneId);
-        if (tone) return tone;
+        const schedule = buildBiasedScheduleById(TONES, biasedToneIds, seed);
+        return schedule[itemIndex % schedule.length];
     }
 
-    return pickRandom(TONES, seed);
+    return pickFromShuffled(TONES, seed, itemIndex);
 };
 
 /**
  * Select a take (stance) with persona bias.
  */
-export const selectTake = (persona: number, seed: string): TakeConfig => {
+export const selectTake = (persona: number, seed: string, itemIndex: number): TakeConfig => {
     const biasedTakeIds = PERSONA_TAKE_BIAS[persona] || [];
-    const useWildcard = seededRandom(seed) < ENTROPY_CONFIG.wildcardTakeRate || biasedTakeIds.length === 0;
+    const useWildcard = seededRandom(`${seed}-wildcard-${itemIndex}`) < ENTROPY_CONFIG.wildcardTakeRate || biasedTakeIds.length === 0;
 
     if (!useWildcard) {
-        const takeId = pickRandom(biasedTakeIds, seed);
-        const take = TAKES.find(t => t.id === takeId);
-        if (take) return take;
+        const schedule = buildBiasedScheduleById(TAKES, biasedTakeIds, seed);
+        return schedule[itemIndex % schedule.length];
     }
 
-    return pickRandom(TAKES, seed);
+    return pickFromShuffled(TAKES, seed, itemIndex);
 };
 
 /**
@@ -269,7 +274,7 @@ export const selectNumberContext = (domainId: string, seed: string): NumberConte
     }
 
     // Pick a random compatible context
-    const contextId = pickRandom(compatibleIds, `${seed}-number-context`);
+    const contextId = pickFromShuffled(compatibleIds, `${seed}-number-context`, 0);
     return NUMBER_CONTEXTS.find(c => c.id === contextId) || null;
 };
 
@@ -284,10 +289,11 @@ export const selectNumberContext = (domainId: string, seed: string): NumberConte
 export const selectScenario = (
     user: UserProfile,
     itemIndex: number = 0,
-    specificTopic?: string
+    specificTopic?: string,
+    seedSalt: string = "default"
 ): ContentScenario => {
     const today = new Date().toISOString().split("T")[0];
-    const baseSeed = `${user.persona}-${today}-${itemIndex}`;
+    const baseSeed = `${seedSalt}-${user.persona}-${today}`;
 
     // 1. Topic with exploration
     const { topic, domainId, isExploration } = selectTopicWithExploration(
@@ -298,32 +304,32 @@ export const selectScenario = (
     );
 
     // 2. Medium based on domain
-    const medium = selectMedium(domainId, `${baseSeed}-medium`);
+    const medium = selectMedium(domainId, `${baseSeed}-medium`, itemIndex);
     const mediumConfig = MEDIUMS[medium];
 
     // 3. Speech act based on persona
-    const speechAct = selectSpeechAct(user.persona, `${baseSeed}-act`);
+    const speechAct = selectSpeechAct(user.persona, `${baseSeed}-act`, itemIndex);
 
     // 4. Grime constraints based on level
     const grimeConstraints = getGrimeConstraints(user.proficiency);
 
     // 5. Angle directive (how to approach)
-    const angleDirective = selectAngle(`${baseSeed}-angle`);
+    const angleDirective = selectAngle(`${baseSeed}-angle`, itemIndex);
 
     // 6. Tone (emotional coloring)
-    const tone = selectTone(user.persona, `${baseSeed}-tone`);
+    const tone = selectTone(user.persona, `${baseSeed}-tone`, itemIndex);
 
     // 7. Take (stance)
-    const take = selectTake(user.persona, `${baseSeed}-take`);
+    const take = selectTake(user.persona, `${baseSeed}-take`, itemIndex);
 
     // 8. Jittered word count
-    const targetWordCount = getJitteredWordCount(mediumConfig.maxWords, `${baseSeed}-length`);
+    const targetWordCount = getJitteredWordCount(mediumConfig.maxWords, `${baseSeed}-length-${itemIndex}`);
 
     // 9. Vocab seed count based on medium
     const vocabSeedCount = VOCAB_SEEDS_PER_MEDIUM[medium] || 2;
 
     // 10. Number context (7th entropy dimension)
-    const numberContext = selectNumberContext(domainId, `${baseSeed}-number`);
+    const numberContext = selectNumberContext(domainId, `${baseSeed}-number-${itemIndex}`);
 
     return {
         medium,
@@ -348,9 +354,10 @@ export const selectScenario = (
 export const selectMultipleScenarios = (
     user: UserProfile,
     count: number,
-    specificTopics?: (string | undefined)[]
+    specificTopics?: (string | undefined)[],
+    seedSalt: string = "default"
 ): ContentScenario[] => {
     return Array.from({ length: count }, (_, i) =>
-        selectScenario(user, i, specificTopics?.[i])
+        selectScenario(user, i, specificTopics?.[i], seedSalt)
     );
 };

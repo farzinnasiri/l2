@@ -21,13 +21,15 @@ export const FEED_CONFIG = {
     // AI Model Configuration
     // =========================================================================
     model: "gemini-3-flash-preview",
-    thinkingLevel: "MINIMAL" as const,
+    thinkingLevel: "LOW" as const,
+    qualityPassEnabled: true,
+    qualityPassTemperature: 0.6,
 
     // =========================================================================
     // Content Generation Rules
     // =========================================================================
     /** Number of content items generated per day */
-    maxDailyItems: 10,
+    maxDailyItems: 5,
 
     /** Don't generate new content if user has >= this many unread items */
     maxUnreadBeforeBlock: 5,

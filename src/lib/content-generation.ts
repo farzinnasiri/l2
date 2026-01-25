@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { FEED_CONFIG } from "@/constants/feed";
 import { LANGUAGES } from "@/components/language-context";
@@ -49,6 +49,13 @@ const getApiKey = (): string => {
     return apiKey;
 };
 
+const getThinkingConfig = (level?: string) => {
+    if (!level) return undefined;
+    const mapped = (ThinkingLevel as Record<string, ThinkingLevel>)[level];
+    if (!mapped) return undefined;
+    return { thinkingLevel: mapped };
+};
+
 // =============================================================================
 // Prompt Builder - Graded Realism with Entropy System
 // =============================================================================
@@ -65,7 +72,10 @@ export const buildContentPrompt = (
 ): string => {
     const lang = LANGUAGES[user.targetLanguage as keyof typeof LANGUAGES]?.label || "Italian";
     const age = new Date().getFullYear() - (user.birthYear || 1990);
-    const proficiencyTitle = PROFICIENCY_LEVELS.find(p => p.id === user.proficiency)?.title || "learner";
+    const proficiencyConfig = PROFICIENCY_LEVELS.find(p => p.id === user.proficiency);
+    const proficiencyTitle = proficiencyConfig?.title || "learner";
+    const personaStyle = FEED_CONFIG.personaStyles[user.persona] || "neutral and clear";
+    const complexity = FEED_CONFIG.complexity[user.proficiency] || FEED_CONFIG.complexity[3];
     const {
         medium,
         mediumConfig,
@@ -75,10 +85,16 @@ export const buildContentPrompt = (
         angleDirective,
         take,
         tone,
-        targetWordCount,
+        targetWordCount: scenarioTargetWordCount,
         isExploration,
         numberContext,
     } = scenario;
+    const wordCountMin = Math.min(complexity.wordCount[0], mediumConfig.maxWords);
+    const wordCountMax = Math.min(complexity.wordCount[1], mediumConfig.maxWords);
+    const targetWordCount = Math.min(scenarioTargetWordCount, wordCountMax);
+    const paragraphGuidance = mediumConfig.format === "chat"
+        ? "1-2 short paragraphs (like chat bubbles)"
+        : `${complexity.paragraphs} flowing paragraphs`;
 
     // Build vocabulary seeds section if we have any
     const vocabSeedsSection = vocabularySeeds.length > 0
@@ -127,6 +143,9 @@ Do NOT force them awkwardly. Only use if they fit the topic and medium.`
 **LEARNER PROFILE**:
 - Age: ${age} years old
 - Proficiency: Level ${user.proficiency}/6 (${proficiencyTitle})
+- Vocabulary: ${proficiencyConfig?.vocabulary || "Use appropriate vocabulary for the learner's level."}
+- Sentence length: ${proficiencyConfig?.sentenceLength || "Match the learner's level."}
+- Features: ${proficiencyConfig?.features || "Keep it comprehensible and realistic."}
 
 **SCENARIO CONSTRAINTS**:
 - Medium: ${mediumConfig.label} (${mediumConfig.format} format)
@@ -137,7 +156,10 @@ Do NOT force them awkwardly. Only use if they fit the topic and medium.`
 - Angle: ${angleDirective.label} — ${angleDirective.instruction}
 - Take: ${take.label} — ${take.description}
 - Tone: ${tone.label} — ${tone.description}
-- Target Length: ~${targetWordCount} words (±10% is fine)
+- Persona Style: ${personaStyle}
+- Target Length: ~${targetWordCount} words (range ${wordCountMin}-${wordCountMax})
+- Sentence length target: ~${complexity.sentenceLength[0]}-${complexity.sentenceLength[1]} words per sentence
+- Paragraphs: ${paragraphGuidance}
 ${numberDirectiveSection}
 ${trapDirectiveSection}
 
@@ -160,7 +182,7 @@ ${vocabSeedsSection}
 5. **stealables**: Identify 2-3 phrases that make this sound native. For each, provide:
    - "phrase": The exact phrase from the content
    - "explanation": Why it sounds native (e.g., "Uses the filler 'Beh' to soften disagreement")
-6. **paragraphs**: The actual content. For ${mediumConfig.format === "chat" ? "chat formats, use 1-2 short paragraphs (like chat bubbles)" : "article formats, use 2-3 flowing paragraphs"}.
+6. **paragraphs**: The actual content. Use ${paragraphGuidance}.
    - Each paragraph has: text (${lang}), translation (English), sentences (array of {text, translation}).
 
 **CRITICAL REMINDERS**:
@@ -168,7 +190,84 @@ ${vocabSeedsSection}
 - Match the ${mediumConfig.format} format exactly (${mediumConfig.format === "chat" ? "short, punchy, fragmented" : "flowing, structured"}).
 - Combine the ANGLE + TAKE + TONE to create a unique voice.
 - INJECT grime naturally. Don't force every allowed filler.
+- Avoid starting consecutive paragraphs with the same filler.
 - The hook is in ENGLISH. Everything else is in ${lang} with translations.`;
+};
+
+const buildRefinementPrompt = (
+    user: UserProfile,
+    scenario: ContentScenario,
+    vocabularySeeds: string[],
+    original: GeneratedContent
+): string => {
+    const proficiencyConfig = PROFICIENCY_LEVELS.find(p => p.id === user.proficiency);
+    const personaStyle = FEED_CONFIG.personaStyles[user.persona] || "neutral and clear";
+    const complexity = FEED_CONFIG.complexity[user.proficiency] || FEED_CONFIG.complexity[3];
+    const {
+        medium,
+        mediumConfig,
+        speechAct,
+        grimeConstraints,
+        topic,
+        angleDirective,
+        take,
+        tone,
+        targetWordCount: scenarioTargetWordCount,
+        numberContext,
+    } = scenario;
+    const wordCountMin = Math.min(complexity.wordCount[0], mediumConfig.maxWords);
+    const wordCountMax = Math.min(complexity.wordCount[1], mediumConfig.maxWords);
+    const targetWordCount = Math.min(scenarioTargetWordCount, wordCountMax);
+    const paragraphGuidance = mediumConfig.format === "chat"
+        ? "1-2 short paragraphs (like chat bubbles)"
+        : `${complexity.paragraphs} flowing paragraphs`;
+    const vocabSeedsSection = vocabularySeeds.length > 0
+        ? `
+**VOCABULARY SEEDS** (keep at least one if they already appear):
+${vocabularySeeds.map(t => `- "${t}"`).join('\n')}
+Use only if they fit the context.`
+        : '';
+    const numberDirectiveSection = numberContext
+        ? `
+**NUMBER DIRECTIVE**:
+- If a number appears, keep the DIGIT (spelled-out-word) format.
+- Context: ${numberContext.label} — ${numberContext.formatHint}`
+        : '';
+
+    return `${CONTENT_SYSTEM_PROMPT}
+
+**REVISION TASK**: Improve clarity, flow, and readability WITHOUT changing meaning or adding new ideas.
+
+**KEEP FIXED**:
+- medium must be "${medium}" exactly
+- topic must be "${topic}" exactly
+- hook must remain in ENGLISH
+- speech act stays "${speechAct.label}"
+- angle stays "${angleDirective.label}", take stays "${take.label}", tone stays "${tone.label}"
+
+**DIFFICULTY TARGETS**:
+- Word count target: ~${targetWordCount} words (range ${wordCountMin}-${wordCountMax})
+- Sentence length target: ~${complexity.sentenceLength[0]}-${complexity.sentenceLength[1]} words per sentence
+- Paragraphs: ${paragraphGuidance}
+- Persona Style: ${personaStyle}
+- Vocabulary: ${proficiencyConfig?.vocabulary || "Use appropriate vocabulary for the learner's level."}
+- Features: ${proficiencyConfig?.features || "Keep it comprehensible and realistic."}
+
+**GRIME RULES FOR LEVEL ${user.proficiency}**:
+- Allowed fillers: ${grimeConstraints.fillersAllowed.join(", ")} (use max ${grimeConstraints.maxFillers})
+- Grammar: ${grimeConstraints.grammarNotes}
+- Sentence structure: ${grimeConstraints.sentenceStructure}
+- Typos allowed: ${grimeConstraints.typosAllowed ? "Yes (sparingly, for authenticity)" : "No"}
+${numberDirectiveSection}
+${vocabSeedsSection}
+
+**ORIGINAL JSON**:
+${JSON.stringify(original, null, 2)}
+
+**OUTPUT REQUIREMENTS**:
+Return a full JSON object with: title, topic, hook, medium, stealables, paragraphs.
+- Stealables must be exact phrases from the revised content.
+- Preserve the same schema and fields.`;
 };
 
 // =============================================================================
@@ -219,6 +318,30 @@ const getResponseSchema = () => ({
     required: ["title", "topic", "hook", "medium", "stealables", "paragraphs"],
 });
 
+const generateContentWithSchema = async (
+    ai: GoogleGenAI,
+    prompt: string,
+    temperature: number,
+    thinkingLevel?: string
+): Promise<GeneratedContent> => {
+    const thinkingConfig = getThinkingConfig(thinkingLevel);
+    const response = await ai.models.generateContent({
+        model: FEED_CONFIG.model,
+        contents: prompt,
+        config: {
+            responseMimeType: "application/json",
+            temperature,
+            responseSchema: getResponseSchema(),
+            ...(thinkingConfig ? { thinkingConfig } : {}),
+        },
+    });
+
+    const resultText = response.text;
+    if (!resultText) throw new Error("No response from AI");
+
+    return generatedContentSchema.parse(JSON.parse(resultText));
+};
+
 // =============================================================================
 // Content Generation
 // =============================================================================
@@ -249,32 +372,33 @@ export const generateSingleContent = async (
     user: UserProfile,
     itemIndex: number = 0,
     vocabularySeeds: string[] = [],
-    specificTopic?: string
+    specificTopic?: string,
+    seedSalt: string = "default"
 ): Promise<GenerationResult> => {
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
 
     // Phase 1: Director selects scenario
-    const scenario = selectScenario(user, itemIndex, specificTopic);
+    const scenario = selectScenario(user, itemIndex, specificTopic, seedSalt);
 
     // Phase 2: Build prompt with scenario constraints and vocab seeds
     const prompt = buildContentPrompt(user, scenario, vocabularySeeds);
 
-    // Phase 3: Generate content
-    const response = await ai.models.generateContent({
-        model: FEED_CONFIG.model,
-        contents: prompt,
-        config: {
-            responseMimeType: "application/json",
-            temperature: 1.0,
-            responseSchema: getResponseSchema(),
-        },
-    });
+    // Phase 3: Generate content (pass 1)
+    let parsed = await generateContentWithSchema(ai, prompt, 1.0, FEED_CONFIG.thinkingLevel);
 
-    const resultText = response.text;
-    if (!resultText) throw new Error("No response from AI");
-
-    // Phase 4: Parse and validate
-    const parsed = generatedContentSchema.parse(JSON.parse(resultText));
+    // Phase 4: Optional quality pass
+    if (FEED_CONFIG.qualityPassEnabled) {
+        const refinementPrompt = buildRefinementPrompt(user, scenario, vocabularySeeds, parsed);
+        try {
+            parsed = await generateContentWithSchema(
+                ai,
+                refinementPrompt,
+                FEED_CONFIG.qualityPassTemperature
+            );
+        } catch (error) {
+            console.warn("Quality pass failed, falling back to first pass:", error);
+        }
+    }
 
     // Return content + metadata
     return {
@@ -296,14 +420,15 @@ export const generateSingleContent = async (
  */
 export const generateDailyContent = async (
     user: UserProfile,
-    count: number = FEED_CONFIG.maxDailyItems
+    count: number = FEED_CONFIG.maxDailyItems,
+    seedSalt: string = "default"
 ): Promise<GenerationResult[]> => {
     const results: GenerationResult[] = [];
 
     // Generate content items sequentially to avoid rate limits
     for (let i = 0; i < count; i++) {
         try {
-            const result = await generateSingleContent(user, i);
+            const result = await generateSingleContent(user, i, [], undefined, seedSalt);
             results.push(result);
         } catch (error) {
             console.error(`Failed to generate content item ${i + 1}:`, error);
