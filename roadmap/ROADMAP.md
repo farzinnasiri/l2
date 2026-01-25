@@ -15,7 +15,7 @@
     - [] weekly trending topics
     - [] contempraray issues 
     - [] historical and culturaly intresting topics
-    - [] diagnoese why current content is dull
+- [] Content signals (users can rate contents on their quality, difficulty, etc.) so each generation gets better 
 
 ---
 
