@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import { Send, Mic, Volume2, ArrowUp, Loader2, Square, Plus, AlertCircle } from "lucide-react";
+import { Send, Mic, ArrowUp, Loader2, Square, Plus } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -13,10 +13,12 @@ import { useAudioRecorder } from "@/hooks/useAudioRecorder";
 import { LiveWaveform } from "@/components/LiveWaveform";
 import { convertBlobToBase64 } from "@/lib/audio-utils";
 import { transcribeAudioAction } from "@/app/transcribe-actions";
-import { sendChatMessageToAI } from "@/app/chat-actions";
+import { sendChatMessageToAI, translateTextAction, explainGrammarAction } from "@/app/chat-actions";
 import { chatRepository } from "@/lib/chat-repository";
 import { ChatMessage as ChatMessageType, ChatSession } from "@/types/chat";
 import { CHAT_CONFIG } from "@/constants/chat-config";
+import { ChatBubble } from "@/components/chat/chat-bubble";
+import { useTTS } from "@/components/tts-context";
 
 // =============================================================================
 // Types
@@ -63,6 +65,10 @@ export default function ChatPage() {
     const [messages, setMessages] = useState<DisplayMessage[]>([]);
     const [input, setInput] = useState("");
     const bottomRef = useRef<HTMLDivElement>(null);
+
+    // TTS
+    const { play: playTTS, stop: stopTTS, isPlaying: isTTSPlaying, currentText: currentTTSText } = useTTS();
+    const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
 
     // Abort controller for cancelling requests
     const abortControllerRef = useRef<AbortController | null>(null);
@@ -144,6 +150,26 @@ export default function ChatPage() {
             }
         }
     };
+
+    // ==========================================================================
+    // ChatBubble Action Handlers
+    // ==========================================================================
+
+    const handleSpeak = useCallback((text: string) => {
+        playTTS(text);
+    }, [playTTS]);
+
+    const handleStopSpeak = useCallback(() => {
+        stopTTS();
+    }, [stopTTS]);
+
+    const handleTranslate = useCallback(async (text: string): Promise<string> => {
+        return await translateTextAction(text, langConfig.label);
+    }, [langConfig.label]);
+
+    const handleGrammar = useCallback(async (text: string): Promise<string> => {
+        return await explainGrammarAction(text, langConfig.label);
+    }, [langConfig.label]);
 
     // ==========================================================================
     // Send Message
@@ -428,31 +454,17 @@ export default function ChatPage() {
                                     )}
 
                                     {/* Message Bubble */}
-                                    <div
-                                        className={`px-5 py-4 shadow-sm ${msg.role === "user"
-                                            ? "bg-white/90 dark:bg-card/90 backdrop-blur-md text-foreground rounded-[24px] rounded-br-[4px] border border-white/50 dark:border-white/10"
-                                            : msg.isError
-                                                ? "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 rounded-[24px] rounded-tl-[4px] border border-red-200 dark:border-red-900"
-                                                : "bg-white dark:bg-card text-foreground rounded-[24px] rounded-tl-[4px] border border-black/5 dark:border-white/10"
-                                            }`}
-                                    >
-                                        {msg.isLoading ? (
-                                            <div className="flex items-center gap-1 h-6">
-                                                <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
-                                                <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
-                                                <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce"></span>
-                                            </div>
-                                        ) : msg.isError ? (
-                                            <div className="flex items-center gap-2">
-                                                <AlertCircle className="h-4 w-4 shrink-0" />
-                                                <span className="text-[15px]">{msg.content}</span>
-                                            </div>
-                                        ) : (
-                                            <div className="text-[15px] leading-relaxed whitespace-pre-wrap">
-                                                {msg.content}
-                                            </div>
-                                        )}
-                                    </div>
+                                    <ChatBubble
+                                        content={msg.content}
+                                        role={msg.role === "user" ? "user" : "ai"}
+                                        isLoading={msg.isLoading}
+                                        isError={msg.isError}
+                                        onSpeak={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleSpeak : undefined}
+                                        onStopSpeak={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleStopSpeak : undefined}
+                                        onTranslate={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleTranslate : undefined}
+                                        onGrammar={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleGrammar : undefined}
+                                        isSpeaking={isTTSPlaying && currentTTSText === msg.content}
+                                    />
                                 </div>
                             </motion.div>
                         ))}

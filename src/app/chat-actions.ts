@@ -10,6 +10,13 @@
 import { ChatMessage, ChatContext } from "@/types/chat";
 import { sendMessageToAI } from "@/lib/chat-service";
 import { createWideEvent } from "@/lib/wide-events";
+import { GoogleGenAI } from "@google/genai";
+
+const getApiKey = () => {
+    const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+    if (!apiKey) throw new Error("GEMINI_API_KEY is missing. Check env configuration.");
+    return apiKey;
+};
 
 // =============================================================================
 // Input Types (Plain objects safe for server actions)
@@ -105,3 +112,89 @@ export async function sendChatMessageToAI(
         throw error;
     }
 }
+
+// =============================================================================
+// Translation Action
+// =============================================================================
+
+/**
+ * Translate a message from the target language to English.
+ * Used by the ChatBubble utility footer.
+ * 
+ * @param text - The text to translate
+ * @param language - The source language code
+ * @returns The translated text
+ */
+export async function translateTextAction(
+    text: string,
+    language: string
+): Promise<string> {
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
+
+    const prompt = `
+Translate the following ${language} text into English. 
+Provide only the translation, nothing else.
+
+Text: "${text}"
+`.trim();
+
+    try {
+        const response = await ai.models.generateContent({
+            model: "gemini-flash-lite-latest",
+            contents: prompt,
+        });
+
+        const resultText = response.text;
+        if (!resultText) throw new Error("No translation response from AI");
+
+        return resultText.trim();
+    } catch (error) {
+        console.error("Translation failed:", error);
+        throw error;
+    }
+}
+
+// =============================================================================
+// Grammar Explanation Action
+// =============================================================================
+
+/**
+ * Explain the grammar of a message in the target language.
+ * Used by the ChatBubble utility footer.
+ * 
+ * @param text - The text to analyze
+ * @param language - The language code
+ * @returns Grammar explanation
+ */
+export async function explainGrammarAction(
+    text: string,
+    language: string
+): Promise<string> {
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
+
+    const prompt = `
+Analyze the grammar of the following ${language} text. 
+Provide a brief, learner-friendly explanation of the key grammatical structures used.
+Focus on verb tenses, sentence structure, and any notable grammatical patterns.
+Keep the explanation concise (2-3 sentences max).
+IMPORTANT: Return plain text only. Do NOT use markdown formatting (no asterisks, no bold, no bullets).
+
+Text: "${text}"
+`.trim();
+
+    try {
+        const response = await ai.models.generateContent({
+            model: "gemini-flash-lite-latest",
+            contents: prompt,
+        });
+
+        const resultText = response.text;
+        if (!resultText) throw new Error("No grammar response from AI");
+
+        return resultText.trim();
+    } catch (error) {
+        console.error("Grammar explanation failed:", error);
+        throw error;
+    }
+}
+

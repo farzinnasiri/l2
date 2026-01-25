@@ -13,6 +13,7 @@ import {
     AlignLeft,
     FileText,
     Volume2,
+    VolumeX,
     Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -608,9 +609,19 @@ interface SentenceViewProps {
 }
 
 function SentenceView({ current, index, total, showTranslation, onToggleTranslation, onNext, onPrev }: SentenceViewProps) {
-    const { play, isPlaying, isLoading, currentText } = useTTS();
+    const { play, stop, isPlaying, isLoading, currentText } = useTTS();
     const text = current.sentence.text;
-    const isThisPlaying = (isPlaying || isLoading) && currentText === text;
+    const isThisPlaying = isPlaying && currentText === text;
+    const isThisLoading = isLoading && currentText === text;
+
+    const handleTTSClick = () => {
+        if (isThisPlaying) {
+            stop();
+        } else {
+            play(text);
+        }
+    };
+
     return (
         <motion.div
             initial={{ opacity: 0, x: 20 }}
@@ -647,19 +658,21 @@ function SentenceView({ current, index, total, showTranslation, onToggleTranslat
                     {/* TTS Play Button */}
                     {FEATURES.TTS_ENABLED && (
                         <button
-                            onClick={() => play(text)}
+                            onClick={handleTTSClick}
                             className={cn(
                                 "p-2 rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                                isThisPlaying
+                                (isThisPlaying || isThisLoading)
                                     ? "bg-primary/10 text-primary"
                                     : "text-muted-foreground hover:text-foreground active:bg-muted"
                             )}
-                            title="Play audio"
+                            title={isThisPlaying ? "Stop audio" : "Play audio"}
                         >
-                            {isThisPlaying && isLoading ? (
+                            {isThisLoading ? (
                                 <Loader2 className="w-5 h-5 animate-spin" />
+                            ) : isThisPlaying ? (
+                                <VolumeX className="w-5 h-5" />
                             ) : (
-                                <Volume2 className={cn("w-5 h-5", isThisPlaying && "animate-pulse")} />
+                                <Volume2 className="w-5 h-5" />
                             )}
                         </button>
                     )}
@@ -723,9 +736,19 @@ interface ParagraphViewProps {
 }
 
 function ParagraphView({ current, index, total, showTranslation, onToggleTranslation, onNext, onPrev }: ParagraphViewProps) {
-    const { play, isPlaying, isLoading, currentText } = useTTS();
+    const { play, stop, isPlaying, isLoading, currentText } = useTTS();
     const text = current.text;
-    const isThisPlaying = (isPlaying || isLoading) && currentText === text;
+    const isThisPlaying = isPlaying && currentText === text;
+    const isThisLoading = isLoading && currentText === text;
+
+    const handleTTSClick = () => {
+        if (isThisPlaying) {
+            stop();
+        } else {
+            play(text);
+        }
+    };
+
     return (
         <motion.div
             initial={{ opacity: 0, x: 20 }}
@@ -762,19 +785,21 @@ function ParagraphView({ current, index, total, showTranslation, onToggleTransla
                     {/* TTS Play Button */}
                     {FEATURES.TTS_ENABLED && (
                         <button
-                            onClick={() => play(text)}
+                            onClick={handleTTSClick}
                             className={cn(
                                 "p-2 rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                                isThisPlaying
+                                (isThisPlaying || isThisLoading)
                                     ? "bg-primary/10 text-primary"
                                     : "text-muted-foreground hover:text-foreground active:bg-muted"
                             )}
-                            title="Play audio"
+                            title={isThisPlaying ? "Stop audio" : "Play audio"}
                         >
-                            {isThisPlaying && isLoading ? (
+                            {isThisLoading ? (
                                 <Loader2 className="w-5 h-5 animate-spin" />
+                            ) : isThisPlaying ? (
+                                <VolumeX className="w-5 h-5" />
                             ) : (
-                                <Volume2 className={cn("w-5 h-5", isThisPlaying && "animate-pulse")} />
+                                <Volume2 className="w-5 h-5" />
                             )}
                         </button>
                     )}
@@ -883,25 +908,36 @@ function ArticleView({ paragraphs, showTranslation }: ArticleViewProps) {
 // =============================================================================
 
 function ArticleTTSButton({ paragraphs }: { paragraphs: ContentParagraph[] }) {
-    const { play, isPlaying, isLoading, currentText } = useTTS();
+    const { play, stop, isPlaying, isLoading, currentText } = useTTS();
     const fullText = paragraphs.map(p => p.text).join(' ');
-    const isThisPlaying = (isPlaying || isLoading) && currentText === fullText;
+    const isThisPlaying = isPlaying && currentText === fullText;
+    const isThisLoading = isLoading && currentText === fullText;
+
+    const handleClick = () => {
+        if (isThisPlaying) {
+            stop();
+        } else {
+            play(fullText);
+        }
+    };
 
     return (
         <button
-            onClick={() => play(fullText)}
+            onClick={handleClick}
             className={cn(
                 "p-3 rounded-full transition-all shadow-lg active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                isThisPlaying
+                (isThisPlaying || isThisLoading)
                     ? "bg-primary/10 text-primary"
                     : "text-muted-foreground hover:text-foreground bg-card active:bg-muted border border-border"
             )}
-            title="Play full article"
+            title={isThisPlaying ? "Stop playback" : "Play full article"}
         >
-            {isThisPlaying && isLoading ? (
+            {isThisLoading ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
+            ) : isThisPlaying ? (
+                <VolumeX className="w-5 h-5" />
             ) : (
-                <Volume2 className={cn("w-5 h-5", isThisPlaying && "animate-pulse")} />
+                <Volume2 className="w-5 h-5" />
             )}
         </button>
     );
