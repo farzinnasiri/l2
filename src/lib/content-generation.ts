@@ -4,9 +4,10 @@ import { FEED_CONFIG } from "@/constants/feed";
 import { LANGUAGES } from "@/components/language-context";
 import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
 import { CONTENT_SYSTEM_PROMPT } from "@/constants/content-pipeline";
+import { ADJACENT_TOPICS } from "@/constants/adjacent-topics";
 import { UserProfile } from "@/types/user";
 import { GeneratedContentResponse, ContentParagraph, ContentSentence } from "@/types/content";
-import { ContentScenario, selectScenario } from "@/lib/content-director";
+import { ContentScenario, TopicOverride, selectScenario } from "@/lib/content-director";
 
 // =============================================================================
 // Zod Schemas for Validation (after response)
@@ -39,6 +40,18 @@ const generatedContentSchema = z.object({
 
 export type GeneratedContent = z.infer<typeof generatedContentSchema>;
 
+const topicIdeaSchema = z.object({
+    topic: z.string(),
+    domainId: z.string(),
+    isExploration: z.boolean(),
+});
+
+const topicIdeasSchema = z.object({
+    ideas: z.array(topicIdeaSchema),
+});
+
+export type TopicIdea = z.infer<typeof topicIdeaSchema>;
+
 // =============================================================================
 // API Key Helper
 // =============================================================================
@@ -54,6 +67,25 @@ const getThinkingConfig = (level?: string) => {
     const mapped = (ThinkingLevel as Record<string, ThinkingLevel>)[level];
     if (!mapped) return undefined;
     return { thinkingLevel: mapped };
+};
+
+const seededRandom = (seed: string): number => {
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) {
+        const char = seed.charCodeAt(i);
+        hash = ((hash << 5) - hash) + char;
+        hash = hash & hash;
+    }
+    return Math.abs(hash % 1000) / 1000;
+};
+
+const shuffleWithSeed = <T>(arr: T[], seed: string): T[] => {
+    const result = [...arr];
+    for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(seededRandom(`${seed}-${i}`) * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
 };
 
 // =============================================================================
@@ -236,30 +268,28 @@ Use only if they fit the context.`
 
     return `${CONTENT_SYSTEM_PROMPT}
 
-**REVISION TASK**: Improve clarity, flow, and readability WITHOUT changing meaning or adding new ideas.
+**REVISION TASK**: Make the writing feel more natural, expressive, and spoken while keeping it easy for the learner.
 
 **KEEP FIXED**:
 - medium must be "${medium}" exactly
 - topic must be "${topic}" exactly
 - hook must remain in ENGLISH
-- speech act stays "${speechAct.label}"
-- angle stays "${angleDirective.label}", take stays "${take.label}", tone stays "${tone.label}"
 
-**DIFFICULTY TARGETS**:
+**DIRECTION**:
+- Preserve meaning; do NOT add new facts or plot points.
+- Keep length roughly the same (±10%).
+- Increase spoken rhythm: short fragments, interjections, and expressive punctuation (e.g., "...", "!", "?" etc) when natural.
+- Maintain the learner level: use common, everyday words; avoid rare or literary vocabulary.
+- Keep the persona vibe: ${personaStyle}
+
+**LEVEL GUARDRAILS**:
 - Word count target: ~${targetWordCount} words (range ${wordCountMin}-${wordCountMax})
 - Sentence length target: ~${complexity.sentenceLength[0]}-${complexity.sentenceLength[1]} words per sentence
 - Paragraphs: ${paragraphGuidance}
-- Persona Style: ${personaStyle}
-- Vocabulary: ${proficiencyConfig?.vocabulary || "Use appropriate vocabulary for the learner's level."}
-- Features: ${proficiencyConfig?.features || "Keep it comprehensible and realistic."}
-
-**GRIME RULES FOR LEVEL ${user.proficiency}**:
-- Allowed fillers: ${grimeConstraints.fillersAllowed.join(", ")} (use max ${grimeConstraints.maxFillers})
 - Grammar: ${grimeConstraints.grammarNotes}
-- Sentence structure: ${grimeConstraints.sentenceStructure}
-- Typos allowed: ${grimeConstraints.typosAllowed ? "Yes (sparingly, for authenticity)" : "No"}
 ${numberDirectiveSection}
 ${vocabSeedsSection}
+- Decrease the overall level of the text by one level, if possible
 
 **ORIGINAL JSON**:
 ${JSON.stringify(original, null, 2)}
@@ -268,6 +298,48 @@ ${JSON.stringify(original, null, 2)}
 Return a full JSON object with: title, topic, hook, medium, stealables, paragraphs.
 - Stealables must be exact phrases from the revised content.
 - Preserve the same schema and fields.`;
+};
+
+const buildTopicIdeasPrompt = (
+    user: UserProfile,
+    ideaCount: number
+): string => {
+    const domainList = user.domains.length > 0 ? user.domains : ["general"];
+    const adjacentByDomain = domainList.map(domainId => {
+        const adjacent = ADJACENT_TOPICS[domainId] || [];
+        return `- ${domainId} adjacent ideas: ${adjacent.slice(0, 12).join("; ")}`;
+    }).join("\n");
+    const explorationTarget = Math.round(ideaCount * FEED_CONFIG.topicIdeaExplorationRatio);
+    const inDomainTarget = ideaCount - explorationTarget;
+
+    return `${CONTENT_SYSTEM_PROMPT}
+
+**TASK**: Generate a diverse list of short, concrete topic ideas for language-learning content.
+
+**OUTPUT FORMAT**:
+Return JSON: { "ideas": [ { "topic": string, "domainId": string, "isExploration": boolean } ] }
+
+**CONSTRAINTS**:
+- Produce ${ideaCount} ideas total.
+- About ${inDomainTarget} should be everyday, practical situations in the user's domains.
+- About ${explorationTarget} should be adjacent/exploration ideas.
+- Each topic must be specific and concrete (a real situation, not an abstract theme).
+- Avoid repeating the same object or noun across many items.
+- Keep topics short (5-12 words).
+- domainId must be one of: ${domainList.join(", ")}
+- isExploration: true for adjacent ideas, false for in-domain ideas.
+
+**USER DOMAINS**:
+${domainList.join(", ")}
+
+**ADJACENT IDEA POOLS (use for exploration)**:
+${adjacentByDomain}
+
+**EXAMPLES OF GOOD TOPICS**:
+- "Missed standup because the train app crashed"
+- "Overpriced street-food and a tiny portion"
+- "Confusing boss email tone in a foreign office"
+`;
 };
 
 // =============================================================================
@@ -318,6 +390,25 @@ const getResponseSchema = () => ({
     required: ["title", "topic", "hook", "medium", "stealables", "paragraphs"],
 });
 
+const getTopicIdeasResponseSchema = () => ({
+    type: Type.OBJECT,
+    properties: {
+        ideas: {
+            type: Type.ARRAY,
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    topic: { type: Type.STRING },
+                    domainId: { type: Type.STRING },
+                    isExploration: { type: Type.BOOLEAN },
+                },
+                required: ["topic", "domainId", "isExploration"],
+            },
+        },
+    },
+    required: ["ideas"],
+});
+
 const generateContentWithSchema = async (
     ai: GoogleGenAI,
     prompt: string,
@@ -342,6 +433,28 @@ const generateContentWithSchema = async (
     return generatedContentSchema.parse(JSON.parse(resultText));
 };
 
+const generateTopicIdeasWithSchema = async (
+    ai: GoogleGenAI,
+    prompt: string,
+    temperature: number
+): Promise<TopicIdea[]> => {
+    const response = await ai.models.generateContent({
+        model: FEED_CONFIG.model,
+        contents: prompt,
+        config: {
+            responseMimeType: "application/json",
+            temperature,
+            responseSchema: getTopicIdeasResponseSchema(),
+        },
+    });
+
+    const resultText = response.text;
+    if (!resultText) throw new Error("No response from AI");
+
+    const parsed = topicIdeasSchema.parse(JSON.parse(resultText));
+    return parsed.ideas;
+};
+
 // =============================================================================
 // Content Generation
 // =============================================================================
@@ -361,6 +474,25 @@ export interface GenerationResult {
     };
 }
 
+export const generateTopicIdeas = async (
+    user: UserProfile,
+    ideaCount: number,
+    seedSalt: string
+): Promise<TopicIdea[]> => {
+    const ai = new GoogleGenAI({ apiKey: getApiKey() });
+    const prompt = buildTopicIdeasPrompt(user, ideaCount);
+    const ideas = await generateTopicIdeasWithSchema(ai, prompt, FEED_CONFIG.topicIdeaTemperature);
+
+    const allowedDomains = new Set(user.domains.length > 0 ? user.domains : ["general"]);
+    const normalized = ideas.map(idea => ({
+        topic: idea.topic.trim(),
+        domainId: allowedDomains.has(idea.domainId) ? idea.domainId : (user.domains[0] || "general"),
+        isExploration: !!idea.isExploration,
+    })).filter(idea => idea.topic.length > 0);
+
+    return shuffleWithSeed(normalized, seedSalt);
+};
+
 /**
  * Generate a single content item using the Graded Realism pipeline.
  * @param user - The user profile
@@ -372,7 +504,7 @@ export const generateSingleContent = async (
     user: UserProfile,
     itemIndex: number = 0,
     vocabularySeeds: string[] = [],
-    specificTopic?: string,
+    specificTopic?: TopicOverride | string,
     seedSalt: string = "default"
 ): Promise<GenerationResult> => {
     const ai = new GoogleGenAI({ apiKey: getApiKey() });

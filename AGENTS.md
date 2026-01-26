@@ -173,7 +173,7 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 ### Daily Digest / Content Generation
 - `src/lib/content-service.ts` — CRUD operations, generation orchestration
 - `src/lib/content-director.ts` — Selects scenarios with 6 entropy dimensions
-- `src/lib/content-generation.ts` — Prompt building, AI calls, optional two-pass quality refinement
+- `src/lib/content-generation.ts` — Prompt building, AI calls, topic-idea pass, optional two-pass quality refinement
 - `src/lib/vocabulary-seeder.ts` — Hot/cold term injection strategy
 - `src/constants/feed.ts` — Feed configuration (limits, complexity by level)
 - `src/constants/content-pipeline.ts` — Mediums, speech acts, grime matrix
@@ -183,6 +183,7 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 - Scenario selection is deterministic but diversified per-item via shuffled schedules (parallel-safe).
 - Seed salt is user-specific (uid) and offset by previous daily count to avoid repeat combos.
 - `FEED_CONFIG.complexity` now drives prompt constraints (word count, sentence length, paragraph count).
+- Topics are proposed via an LLM idea pool and sampled per batch before content generation.
 - Optional two-pass refinement and thinking level live in `FEED_CONFIG`.
 
 **Content Entropy System** (7 dimensions):

@@ -53,6 +53,12 @@ export interface ContentScenario {
     numberContext: NumberContextConfig | null; // Number injection context (or null if skipped)
 }
 
+export interface TopicOverride {
+    topic: string;
+    domainId?: string;
+    isExploration?: boolean;
+}
+
 // =============================================================================
 // Helpers
 // =============================================================================
@@ -157,10 +163,17 @@ export const selectTopicWithExploration = (
     user: UserProfile,
     itemIndex: number,
     seed: string,
-    specificTopic?: string
+    topicOverride?: TopicOverride | string
 ): { topic: string; domainId: string; isExploration: boolean } => {
-    if (specificTopic) {
-        return { topic: specificTopic, domainId: "custom", isExploration: false };
+    if (topicOverride) {
+        const normalized = typeof topicOverride === "string"
+            ? { topic: topicOverride }
+            : topicOverride;
+        return {
+            topic: normalized.topic,
+            domainId: normalized.domainId || "custom",
+            isExploration: normalized.isExploration ?? false,
+        };
     }
 
     if (!user.domains || user.domains.length === 0) {
@@ -289,7 +302,7 @@ export const selectNumberContext = (domainId: string, seed: string): NumberConte
 export const selectScenario = (
     user: UserProfile,
     itemIndex: number = 0,
-    specificTopic?: string,
+    topicOverride?: TopicOverride | string,
     seedSalt: string = "default"
 ): ContentScenario => {
     const today = new Date().toISOString().split("T")[0];
@@ -300,7 +313,7 @@ export const selectScenario = (
         user,
         itemIndex,
         baseSeed,
-        specificTopic
+        topicOverride
     );
 
     // 2. Medium based on domain
@@ -354,7 +367,7 @@ export const selectScenario = (
 export const selectMultipleScenarios = (
     user: UserProfile,
     count: number,
-    specificTopics?: (string | undefined)[],
+    specificTopics?: (TopicOverride | string | undefined)[],
     seedSalt: string = "default"
 ): ContentScenario[] => {
     return Array.from({ length: count }, (_, i) =>

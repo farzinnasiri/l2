@@ -2,7 +2,7 @@
 
 A modern language learning application that helps you master vocabulary through **personalized, authentic content** and **intelligent spaced repetition**. Built with Next.js, Firebase, and Gemini AI.
 
-Last updated: 2026-01-25
+Last updated: 2026-01-26
 
 ---
 
@@ -18,7 +18,7 @@ L2 is designed for one thing: **learning language in context, the way real peopl
 New users complete a multi-step flow that captures their identity, language goals, proficiency level (1-6), learning persona, conversation domains, and missions. This profile powers all AI-generated content.
 
 ### 2. Daily Digest
-AI-generated reading content (up to 5 items/day) using a "Graded Realism" approach with a two-pass quality refinement step. Content feels like real digital artifacts with authentic language, fillers, and slang appropriate to your level. Includes interactive reading modes and smart term selection.
+AI-generated reading content (up to 5 items/day) using a "Graded Realism" approach with an LLM topic-idea pool and a two-pass quality refinement step. Content feels like real digital artifacts with authentic language, fillers, and slang appropriate to your level. Includes interactive reading modes and smart term selection.
 
 ### 3. Vocabulary Manager & Practice
 - **Term Library**: Add terms manually or save from reading content

@@ -24,6 +24,9 @@ export const FEED_CONFIG = {
     thinkingLevel: "LOW" as const,
     qualityPassEnabled: true,
     qualityPassTemperature: 0.6,
+    topicIdeaPoolSize: 18,
+    topicIdeaTemperature: 1.2,
+    topicIdeaExplorationRatio: 0.4,
 
     // =========================================================================
     // Content Generation Rules
@@ -32,7 +35,7 @@ export const FEED_CONFIG = {
     maxDailyItems: 5,
 
     /** Don't generate new content if user has >= this many unread items */
-    maxUnreadBeforeBlock: 5,
+    maxUnreadBeforeBlock: 10,
 
     /** 
      * Content complexity mapping by proficiency level.

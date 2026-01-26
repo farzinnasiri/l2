@@ -16,7 +16,7 @@ import { FEED_CONFIG } from "@/constants/feed";
 import { VOCAB_SEEDS_PER_MEDIUM } from "@/constants/content-pipeline";
 import { ContentItem, ContentItemInput, ContentGenerationLog } from "@/types/content";
 import { UserProfile } from "@/types/user";
-import { generateSingleContent, processGeneratedContent, GenerationResult } from "@/lib/content-generation";
+import { generateSingleContent, generateTopicIdeas, processGeneratedContent, GenerationResult, TopicIdea } from "@/lib/content-generation";
 import { selectScenario } from "@/lib/content-director";
 import { getVocabularySeedsWithFallback } from "@/lib/vocabulary-seeder";
 import { createWideEvent } from "@/lib/wide-events";
@@ -33,6 +33,25 @@ const getGenerationLogCollection = (uid: string) =>
 
 const getGenerationLogRef = (uid: string, date: string) =>
     doc(db, "users", uid, "digestLogs", date);
+
+const seededRandom = (seed: string): number => {
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) {
+        const char = seed.charCodeAt(i);
+        hash = ((hash << 5) - hash) + char;
+        hash = hash & hash;
+    }
+    return Math.abs(hash % 1000) / 1000;
+};
+
+const shuffleWithSeed = <T>(arr: T[], seed: string): T[] => {
+    const result = [...arr];
+    for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(seededRandom(`${seed}-${i}`) * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+};
 
 // =============================================================================
 // Date Helpers - UTC storage with local comparison
@@ -396,13 +415,29 @@ export const generateAndSaveDailyContent = async (
         const countToGenerate = Math.min(FEED_CONFIG.maxDailyItems, FEED_CONFIG.maxDailyItems - previousCount);
         const generationSeedSalt = uid;
         const generationOffset = previousCount;
+        let selectedTopics: TopicIdea[] = [];
+
+        try {
+            const ideaPool = await generateTopicIdeas(
+                userProfile,
+                FEED_CONFIG.topicIdeaPoolSize,
+                `${generationSeedSalt}-${today}-${generationOffset}-ideas`
+            );
+            selectedTopics = shuffleWithSeed(
+                ideaPool,
+                `${generationSeedSalt}-${today}-${generationOffset}-pick`
+            ).slice(0, countToGenerate);
+        } catch (error) {
+            console.warn("Topic idea generation failed, falling back to default topics:", error);
+        }
 
         // Generate items sequentially
         for (let i = 0; i < countToGenerate; i++) {
             try {
                 const scenarioIndex = generationOffset + i;
+                const topicOverride = selectedTopics[i];
                 // Get scenario to determine vocab seed count
-                const scenario = selectScenario(userProfile, scenarioIndex, undefined, generationSeedSalt);
+                const scenario = selectScenario(userProfile, scenarioIndex, topicOverride, generationSeedSalt);
                 const vocabSeedCount = VOCAB_SEEDS_PER_MEDIUM[scenario.medium] || 2;
 
                 // Fetch vocabulary seeds
@@ -414,7 +449,7 @@ export const generateAndSaveDailyContent = async (
                 );
 
                 // Generate content with vocabulary seeds
-                const result = await generateSingleContent(userProfile, scenarioIndex, vocabSeeds, undefined, generationSeedSalt);
+                const result = await generateSingleContent(userProfile, scenarioIndex, vocabSeeds, topicOverride, generationSeedSalt);
                 const processed = processGeneratedContent(result.content);
 
                 const input: ContentItemInput = {
@@ -556,11 +591,27 @@ export const generateContentStreaming = async (
     let currentGeneratedCount = previousCount;
     const generationSeedSalt = uid;
     const generationOffset = previousCount;
+    let selectedTopics: TopicIdea[] = [];
+
+    try {
+        const ideaPool = await generateTopicIdeas(
+            userProfile,
+            FEED_CONFIG.topicIdeaPoolSize,
+            `${generationSeedSalt}-${today}-${generationOffset}-ideas`
+        );
+        selectedTopics = shuffleWithSeed(
+            ideaPool,
+            `${generationSeedSalt}-${today}-${generationOffset}-pick`
+        ).slice(0, countToGenerate);
+    } catch (error) {
+        console.warn("Topic idea generation failed, falling back to default topics:", error);
+    }
     const generatePromises = Array.from({ length: countToGenerate }, (_, index) => index).map(async (index) => {
         try {
             const scenarioIndex = generationOffset + index;
+            const topicOverride = selectedTopics[index];
             // Get scenario to determine vocab seed count
-            const scenario = selectScenario(userProfile, scenarioIndex, undefined, generationSeedSalt);
+            const scenario = selectScenario(userProfile, scenarioIndex, topicOverride, generationSeedSalt);
             const vocabSeedCount = VOCAB_SEEDS_PER_MEDIUM[scenario.medium] || 2;
 
             // Track entropy dimensions
@@ -578,7 +629,7 @@ export const generateContentStreaming = async (
             allVocabSeeds.push(...vocabSeeds);
 
             // Generate content with vocabulary seeds
-            const result = await generateSingleContent(userProfile, scenarioIndex, vocabSeeds, undefined, generationSeedSalt);
+            const result = await generateSingleContent(userProfile, scenarioIndex, vocabSeeds, topicOverride, generationSeedSalt);
             const processed = processGeneratedContent(result.content);
 
             const input: ContentItemInput = {
