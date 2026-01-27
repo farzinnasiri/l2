@@ -1,38 +1,38 @@
 // =============================================================================
 // PROMPT TEMPLATE LOADER
 // =============================================================================
-// Loads markdown prompt templates and injects variables at runtime.
+// Loads prompt templates and injects variables at runtime.
+// Templates are stored as TypeScript string constants for serverless compatibility.
 
-import fs from 'fs';
-import path from 'path';
+import { TUTOR_SYSTEM_TEMPLATE } from './tutor-system';
+
+// =============================================================================
+// TEMPLATE REGISTRY
+// =============================================================================
+
+const TEMPLATES: Record<string, string> = {
+    'tutor-system': TUTOR_SYSTEM_TEMPLATE,
+};
+
+// =============================================================================
+// TEMPLATE PROCESSING
+// =============================================================================
 
 /**
- * Load a prompt template from the prompts directory and inject variables.
+ * Load a prompt template and inject variables.
  * 
- * @param templateName - Name of the template file (without .md extension)
+ * @param templateName - Name of the template (e.g., 'tutor-system')
  * @param variables - Key-value pairs to inject into the template
  * @returns The processed prompt string
- * 
- * @example
- * const prompt = loadPromptTemplate('tutor-system', {
- *   name: 'Marco',
- *   language: 'Italian',
- *   persona_name: 'The Insider',
- *   // ...
- * });
  */
 export function loadPromptTemplate(
     templateName: string,
     variables: Record<string, string>
 ): string {
-    const templatePath = path.join(process.cwd(), 'src', 'prompts', `${templateName}.md`);
+    const template = TEMPLATES[templateName];
 
-    // Read the template file
-    let template: string;
-    try {
-        template = fs.readFileSync(templatePath, 'utf-8');
-    } catch (error) {
-        throw new Error(`Failed to load prompt template: ${templateName}. Error: ${error}`);
+    if (!template) {
+        throw new Error(`Unknown prompt template: ${templateName}. Available: ${Object.keys(TEMPLATES).join(', ')}`);
     }
 
     // Replace all {{variable}} placeholders with values
@@ -51,9 +51,12 @@ export function loadPromptTemplate(
     return result;
 }
 
+// =============================================================================
+// VARIABLE BUILDERS
+// =============================================================================
+
 /**
  * Build variables object for the tutor system prompt from user context.
- * This is a convenience function to map ChatContext to template variables.
  */
 export function buildTutorPromptVariables(
     context: {
@@ -77,7 +80,6 @@ export function buildTutorPromptVariables(
     },
     languageLabel: string
 ): Record<string, string> {
-    // Map mission IDs to labels
     const missionLabels: Record<number, string> = {
         1: 'Social connections',
         2: 'Professional advancement',
