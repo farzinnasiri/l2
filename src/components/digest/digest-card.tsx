@@ -85,7 +85,7 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
                         )}
                         <span className="flex items-center gap-1.5">
                             <span>{domain.icon}</span>
-                            <span className="whitespace-nowrap">{domain.label}</span>
+                            <span className="truncate max-w-[150px]">{domain.label}</span>
                         </span>
                         <span className="text-muted-foreground/50">•</span>
                         <span className="flex items-center gap-1.5 whitespace-nowrap">

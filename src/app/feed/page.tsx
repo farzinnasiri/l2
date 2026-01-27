@@ -155,9 +155,9 @@ export default function FeedPage() {
 
     return (
         <>
-            <div className="min-h-screen bg-background pb-32">
+            <div className="h-[100dvh] bg-background flex flex-col overflow-hidden">
                 {/* Header */}
-                <div className="sticky top-0 z-40 bg-background/80 backdrop-blur-lg border-b border-border/50">
+                <div className="flex-none z-40 bg-background/80 backdrop-blur-lg border-b border-border/50">
                     <div className="max-w-2xl mx-auto px-4 py-4">
                         <h1 className="text-2xl font-bold mb-4">{FEED_CONFIG.featureName}</h1>
 
@@ -188,120 +188,122 @@ export default function FeedPage() {
                 </div>
 
                 {/* Content */}
-                <div className="max-w-2xl mx-auto px-4 py-6">
-                    {/* Stale content prompt - only show if user CAN generate */}
-                    {activeTab === 'today' && hasStale && canGenerate && (
-                        <StaleContentPrompt
-                            onDismiss={acknowledgeStale}
-                            onGenerateNew={() => handleGenerate(true)}
-                            isGenerating={isGenerating}
-                        />
-                    )}
+                <div className="flex-1 overflow-y-auto pb-32">
+                    <div className="max-w-2xl mx-auto px-4 py-6">
+                        {/* Stale content prompt - only show if user CAN generate */}
+                        {activeTab === 'today' && hasStale && canGenerate && (
+                            <StaleContentPrompt
+                                onDismiss={acknowledgeStale}
+                                onGenerateNew={() => handleGenerate(true)}
+                                isGenerating={isGenerating}
+                            />
+                        )}
 
-                    {/* Loading state */}
-                    {isLoading ? (
-                        <div className="flex items-center justify-center py-20">
-                            <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-                        </div>
-                    ) : items.length === 0 ? (
-                        /* Empty state */
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            className="flex flex-col items-center justify-center py-20 text-center"
-                        >
-                            <div className="w-20 h-20 rounded-full bg-muted/50 flex items-center justify-center mb-6">
-                                <BookOpen className="w-10 h-10 text-muted-foreground" />
+                        {/* Loading state */}
+                        {isLoading ? (
+                            <div className="flex items-center justify-center py-20">
+                                <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
                             </div>
-                            <h2 className="text-xl font-semibold mb-2">
-                                {activeTab === 'today' ? 'No content yet' :
-                                    activeTab === 'archive' ? 'No archived content' :
-                                        'No bookmarks'}
-                            </h2>
-                            <p className="text-muted-foreground mb-6 max-w-sm">
-                                {activeTab === 'today'
-                                    ? 'Generate fresh content tailored to your learning goals.'
-                                    : activeTab === 'archive'
-                                        ? 'Completed content will appear here.'
-                                        : 'Bookmark content you want to revisit later.'}
-                            </p>
-
-                            {activeTab === 'today' && canGenerate && (
-                                <Button
-                                    onClick={() => handleGenerate()}
-                                    disabled={isGenerating}
-                                    size="lg"
-                                    className="rounded-full"
-                                >
-                                    {isGenerating ? (
-                                        <>
-                                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                            Generating...
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Plus className="w-4 h-4 mr-2" />
-                                            Generate Content
-                                        </>
-                                    )}
-                                </Button>
-                            )}
-
-                            {activeTab === 'today' && !canGenerate && generationBlockReason && (
-                                <p className="text-sm text-muted-foreground italic">
-                                    {generationBlockReason}
+                        ) : items.length === 0 ? (
+                            /* Empty state */
+                            <motion.div
+                                initial={{ opacity: 0, y: 20 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                className="flex flex-col items-center justify-center py-20 text-center"
+                            >
+                                <div className="w-20 h-20 rounded-full bg-muted/50 flex items-center justify-center mb-6">
+                                    <BookOpen className="w-10 h-10 text-muted-foreground" />
+                                </div>
+                                <h2 className="text-xl font-semibold mb-2">
+                                    {activeTab === 'today' ? 'No content yet' :
+                                        activeTab === 'archive' ? 'No archived content' :
+                                            'No bookmarks'}
+                                </h2>
+                                <p className="text-muted-foreground mb-6 max-w-sm">
+                                    {activeTab === 'today'
+                                        ? 'Generate fresh content tailored to your learning goals.'
+                                        : activeTab === 'archive'
+                                            ? 'Completed content will appear here.'
+                                            : 'Bookmark content you want to revisit later.'}
                                 </p>
-                            )}
-                        </motion.div>
-                    ) : (
-                        /* Content list */
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            className="space-y-4"
-                        >
-                            <AnimatePresence>
-                                {items.map((item) => (
-                                    <DigestCard
-                                        key={item.id}
-                                        item={item}
-                                        onClick={() => handleItemClick(item)}
-                                        onUpdate={handleItemUpdate}
-                                    />
-                                ))}
-                            </AnimatePresence>
 
-                            {/* Generate button at end of list */}
-                            {activeTab === 'today' && (
-                                <motion.div
-                                    initial={{ opacity: 0, y: 10 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: 0.2 }}
-                                    className="mt-6 flex flex-col items-center gap-2"
-                                >
+                                {activeTab === 'today' && canGenerate && (
                                     <Button
                                         onClick={() => handleGenerate()}
                                         disabled={isGenerating}
                                         size="lg"
-                                        variant="outline"
-                                        className="w-full max-w-md"
+                                        className="rounded-full"
                                     >
                                         {isGenerating ? (
                                             <>
-                                                <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                                                Generating Fresh Content...
+                                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                                Generating...
                                             </>
                                         ) : (
                                             <>
-                                                <Plus className="w-5 h-5 mr-2" />
-                                                Generate Fresh Content
+                                                <Plus className="w-4 h-4 mr-2" />
+                                                Generate Content
                                             </>
                                         )}
                                     </Button>
-                                </motion.div>
-                            )}
-                        </motion.div>
-                    )}
+                                )}
+
+                                {activeTab === 'today' && !canGenerate && generationBlockReason && (
+                                    <p className="text-sm text-muted-foreground italic">
+                                        {generationBlockReason}
+                                    </p>
+                                )}
+                            </motion.div>
+                        ) : (
+                            /* Content list */
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                className="space-y-4"
+                            >
+                                <AnimatePresence>
+                                    {items.map((item) => (
+                                        <DigestCard
+                                            key={item.id}
+                                            item={item}
+                                            onClick={() => handleItemClick(item)}
+                                            onUpdate={handleItemUpdate}
+                                        />
+                                    ))}
+                                </AnimatePresence>
+
+                                {/* Generate button at end of list */}
+                                {activeTab === 'today' && (
+                                    <motion.div
+                                        initial={{ opacity: 0, y: 10 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        transition={{ delay: 0.2 }}
+                                        className="mt-6 flex flex-col items-center gap-2"
+                                    >
+                                        <Button
+                                            onClick={() => handleGenerate()}
+                                            disabled={isGenerating}
+                                            size="lg"
+                                            variant="outline"
+                                            className="w-full max-w-md"
+                                        >
+                                            {isGenerating ? (
+                                                <>
+                                                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                                                    Generating Fresh Content...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Plus className="w-5 h-5 mr-2" />
+                                                    Generate Fresh Content
+                                                </>
+                                            )}
+                                        </Button>
+                                    </motion.div>
+                                )}
+                            </motion.div>
+                        )}
+                    </div>
                 </div>
 
 
