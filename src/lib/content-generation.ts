@@ -118,15 +118,22 @@ export const buildContentPrompt = (
         take,
         tone,
         targetWordCount: scenarioTargetWordCount,
+        lengthTier,
+        lengthConfig,
+        paragraphTarget,
+        narratorMode,
+        contentForm,
         isExploration,
         numberContext,
     } = scenario;
-    const wordCountMin = Math.min(complexity.wordCount[0], mediumConfig.maxWords);
-    const wordCountMax = Math.min(complexity.wordCount[1], mediumConfig.maxWords);
+    const scaledMin = Math.round(complexity.wordCount[0] * lengthConfig.wordCountMultiplier);
+    const scaledMax = Math.round(complexity.wordCount[1] * lengthConfig.wordCountMultiplier);
+    const wordCountMin = Math.min(scaledMin, mediumConfig.maxWords);
+    const wordCountMax = Math.min(scaledMax, mediumConfig.maxWords);
     const targetWordCount = Math.min(scenarioTargetWordCount, wordCountMax);
     const paragraphGuidance = mediumConfig.format === "chat"
         ? "1-2 short paragraphs (like chat bubbles)"
-        : `${complexity.paragraphs} flowing paragraphs`;
+        : `${paragraphTarget} flowing paragraphs`;
 
     // Build vocabulary seeds section if we have any
     const vocabSeedsSection = vocabularySeeds.length > 0
@@ -182,6 +189,8 @@ Do NOT force them awkwardly. Only use if they fit the topic and medium.`
 **SCENARIO CONSTRAINTS**:
 - Medium: ${mediumConfig.label} (${mediumConfig.format} format)
 - Topic: ${topic}
+- Content Form: ${contentForm.label} — ${contentForm.instruction}
+- Narrator Mode: ${narratorMode.label} — ${narratorMode.instruction}
 - Speech Act: ${speechAct.label} — ${speechAct.description}
 
 **VOICE DIRECTIVES** (combine these for unique flavor):
@@ -192,6 +201,7 @@ Do NOT force them awkwardly. Only use if they fit the topic and medium.`
 - Target Length: ~${targetWordCount} words (range ${wordCountMin}-${wordCountMax})
 - Sentence length target: ~${complexity.sentenceLength[0]}-${complexity.sentenceLength[1]} words per sentence
 - Paragraphs: ${paragraphGuidance}
+ - Length Tier: ${lengthTier} (${lengthConfig.label})
 ${numberDirectiveSection}
 ${trapDirectiveSection}
 
@@ -221,6 +231,9 @@ ${vocabSeedsSection}
 - Start IN MEDIA RES (middle of action). No "Hello, how are you?"
 - Match the ${mediumConfig.format} format exactly (${mediumConfig.format === "chat" ? "short, punchy, fragmented" : "flowing, structured"}).
 - Combine the ANGLE + TAKE + TONE to create a unique voice.
+- Respect the Content Form structure: ${contentForm.structureHint}
+- Respect the Narrator Mode. If dialogue, use speaker labels (e.g., "A:" / "B:") within the text.
+- Hook the reader fast. The first line should feel intriguing and easy to follow.
 - INJECT grime naturally. Don't force every allowed filler.
 - Avoid starting consecutive paragraphs with the same filler.
 - The hook is in ENGLISH. Everything else is in ${lang} with translations.`;
@@ -238,21 +251,22 @@ const buildRefinementPrompt = (
     const {
         medium,
         mediumConfig,
-        speechAct,
-        grimeConstraints,
         topic,
-        angleDirective,
-        take,
-        tone,
         targetWordCount: scenarioTargetWordCount,
+        lengthConfig,
+        paragraphTarget,
+        narratorMode,
+        contentForm,
         numberContext,
     } = scenario;
-    const wordCountMin = Math.min(complexity.wordCount[0], mediumConfig.maxWords);
-    const wordCountMax = Math.min(complexity.wordCount[1], mediumConfig.maxWords);
+    const scaledMin = Math.round(complexity.wordCount[0] * lengthConfig.wordCountMultiplier);
+    const scaledMax = Math.round(complexity.wordCount[1] * lengthConfig.wordCountMultiplier);
+    const wordCountMin = Math.min(scaledMin, mediumConfig.maxWords);
+    const wordCountMax = Math.min(scaledMax, mediumConfig.maxWords);
     const targetWordCount = Math.min(scenarioTargetWordCount, wordCountMax);
     const paragraphGuidance = mediumConfig.format === "chat"
         ? "1-2 short paragraphs (like chat bubbles)"
-        : `${complexity.paragraphs} flowing paragraphs`;
+        : `${paragraphTarget} flowing paragraphs`;
     const vocabSeedsSection = vocabularySeeds.length > 0
         ? `
 **VOCABULARY SEEDS** (keep at least one if they already appear):
@@ -268,28 +282,31 @@ Use only if they fit the context.`
 
     return `${CONTENT_SYSTEM_PROMPT}
 
-**REVISION TASK**: Make the writing feel more natural, expressive, and spoken while keeping it easy for the learner.
+**REVISION TASK**: Lightly refine for naturalness and flow while preserving the original idea and structure.
 
 **KEEP FIXED**:
 - medium must be "${medium}" exactly
 - topic must be "${topic}" exactly
 - hook must remain in ENGLISH
 
+**STRUCTURE ANCHORS**:
+- Content Form: ${contentForm.label} — ${contentForm.structureHint}
+- Narrator Mode: ${narratorMode.label} — ${narratorMode.instruction}
+
 **DIRECTION**:
 - Preserve meaning; do NOT add new facts or plot points.
-- Keep length roughly the same (±10%).
-- Increase spoken rhythm: short fragments, interjections, and expressive punctuation (e.g., "...", "!", "?" etc) when natural.
-- Maintain the learner level: use common, everyday words; avoid rare or literary vocabulary.
+- Keep length roughly the same (±15%).
+- Keep the Content Form and Narrator Mode intact.
+- Add subtle spoken rhythm where it fits (short fragments, interjections, expressive punctuation).
+- Maintain learner comfort: prefer common, everyday words; avoid rare or literary vocabulary.
 - Keep the persona vibe: ${personaStyle}
 
-**LEVEL GUARDRAILS**:
+**STRUCTURE GUARDRAILS**:
 - Word count target: ~${targetWordCount} words (range ${wordCountMin}-${wordCountMax})
 - Sentence length target: ~${complexity.sentenceLength[0]}-${complexity.sentenceLength[1]} words per sentence
 - Paragraphs: ${paragraphGuidance}
-- Grammar: ${grimeConstraints.grammarNotes}
 ${numberDirectiveSection}
 ${vocabSeedsSection}
-- Decrease the overall level of the text by one level, if possible
 
 **ORIGINAL JSON**:
 ${JSON.stringify(original, null, 2)}
@@ -470,6 +487,10 @@ export interface GenerationResult {
         take: string;
         tone: string;
         targetWordCount: number;
+        lengthTier: string;
+        contentForm: string;
+        narratorMode: string;
+        paragraphTarget: number;
         vocabularySeeds: string[];
     };
 }
@@ -541,6 +562,10 @@ export const generateSingleContent = async (
             take: scenario.take.id,
             tone: scenario.tone.id,
             targetWordCount: scenario.targetWordCount,
+            lengthTier: scenario.lengthTier,
+            contentForm: scenario.contentForm.id,
+            narratorMode: scenario.narratorMode.id,
+            paragraphTarget: scenario.paragraphTarget,
             vocabularySeeds,
         },
     };
@@ -552,7 +577,7 @@ export const generateSingleContent = async (
  */
 export const generateDailyContent = async (
     user: UserProfile,
-    count: number = FEED_CONFIG.maxDailyItems,
+    count: number = FEED_CONFIG.batchSize,
     seedSalt: string = "default"
 ): Promise<GenerationResult[]> => {
     const results: GenerationResult[] = [];

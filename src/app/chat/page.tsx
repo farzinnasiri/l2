@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
 import { Send, Mic, ArrowUp, Loader2, Square, Plus } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Textarea } from "@/components/ui/textarea";
 import { useLanguage, LANGUAGES } from "@/components/language-context";
 import { useAuth } from "@/components/auth-context";
 import { useOnboarding } from "@/components/onboarding-provider";
@@ -65,6 +64,7 @@ export default function ChatPage() {
     const [messages, setMessages] = useState<DisplayMessage[]>([]);
     const [input, setInput] = useState("");
     const bottomRef = useRef<HTMLDivElement>(null);
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
 
     // TTS
     const { play: playTTS, stop: stopTTS, isPlaying: isTTSPlaying, currentText: currentTTSText } = useTTS();
@@ -359,6 +359,31 @@ export default function ChatPage() {
         bottomRef.current?.scrollIntoView({ behavior: "smooth" });
     }, [messages]);
 
+    // Keep textarea height stable across input/value/layout changes
+    const resizeTextarea = useCallback(() => {
+        const el = textareaRef.current;
+        if (!el) return;
+
+        const maxHeight = 200;
+        el.style.height = "0px";
+        const nextHeight = Math.min(el.scrollHeight, maxHeight);
+        el.style.height = `${nextHeight}px`;
+        el.style.overflowY = el.scrollHeight > maxHeight ? "auto" : "hidden";
+    }, []);
+
+    useLayoutEffect(() => {
+        resizeTextarea();
+    }, [input, resizeTextarea]);
+
+    useEffect(() => {
+        const el = textareaRef.current;
+        if (!el || typeof ResizeObserver === "undefined") return;
+
+        const observer = new ResizeObserver(() => resizeTextarea());
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [resizeTextarea]);
+
     // ==========================================================================
     // Render
     // ==========================================================================
@@ -505,13 +530,12 @@ export default function ChatPage() {
                                 />
                             </div>
                         ) : (
-                            <Textarea
+                            <textarea
+                                ref={textareaRef}
                                 placeholder={`Type in ${langConfig.label}...`}
                                 value={input}
                                 onChange={(e) => {
                                     setInput(e.target.value);
-                                    e.target.style.height = 'auto';
-                                    e.target.style.height = `${e.target.scrollHeight}px`;
                                 }}
                                 onKeyDown={(e) => {
                                     if (e.key === "Enter" && !e.shiftKey) {
@@ -520,7 +544,7 @@ export default function ChatPage() {
                                     }
                                 }}
                                 disabled={isProcessing || isSending || isLoadingSession}
-                                className="flex-1 bg-transparent dark:bg-transparent border-none shadow-none focus-visible:ring-0 min-h-[54px] max-h-[200px] py-[15px] px-6 text-[16px] placeholder:text-muted-foreground/60 resize-none overflow-y-auto w-full self-center"
+                                className="flex-1 bg-transparent dark:bg-transparent border-0 shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 appearance-none min-h-[54px] max-h-[200px] py-[15px] px-6 text-[16px] placeholder:text-muted-foreground/60 resize-none overflow-y-hidden w-full self-center"
                             />
                         )}
 

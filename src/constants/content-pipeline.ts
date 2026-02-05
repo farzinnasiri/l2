@@ -55,14 +55,155 @@ export const MEDIUMS: Record<string, MediumConfig> = {
         description: "Quick handwritten note for household members",
     },
     blog_post: {
-        label: "Short Blog Post",
-        maxWords: 200,
+        label: "Short Essay / Blog Post",
+        maxWords: 320,
         format: "article",
-        description: "Deep dives, contrarian takes, interesting lesser-known facts",
+        description: "Narrative or reflective writing with a clear arc",
     },
 } as const;
 
 export type MediumKey = keyof typeof MEDIUMS;
+
+// =============================================================================
+// NARRATOR MODES - Who is speaking and how the voice is framed
+// =============================================================================
+
+export interface NarratorModeConfig {
+    id: string;
+    label: string;
+    instruction: string;
+    minLevel: number;
+    maxLevel?: number;
+    preferredFormats: MediumFormat[];
+}
+
+export const NARRATOR_MODES: NarratorModeConfig[] = [
+    {
+        id: "monologue",
+        label: "Single Speaker",
+        instruction: "Single speaker voice. Feels like one person talking to you or thinking out loud.",
+        minLevel: 1,
+        preferredFormats: ["spoken", "post", "article", "email"],
+    },
+    {
+        id: "dialogue_duo",
+        label: "Two-Speaker Dialogue",
+        instruction: "Two speakers in a quick exchange. Use clear speaker labels (e.g., A:/B: or names).",
+        minLevel: 1,
+        preferredFormats: ["chat", "spoken"],
+    },
+    {
+        id: "overheard",
+        label: "Overheard Snippet",
+        instruction: "Feels like a snippet of conversation overheard in public. Short, vivid, incomplete context.",
+        minLevel: 2,
+        preferredFormats: ["chat", "spoken", "post"],
+    },
+    {
+        id: "third_person",
+        label: "Third-Person Scene",
+        instruction: "Short third-person scene with a simple action and reaction.",
+        minLevel: 3,
+        preferredFormats: ["article", "post"],
+    },
+    {
+        id: "multi_voice",
+        label: "Multi-Voice Thread",
+        instruction: "Three speakers, rapid back-and-forth. Keep voices distinct and short.",
+        minLevel: 5,
+        preferredFormats: ["chat", "post"],
+    },
+];
+
+// =============================================================================
+// CONTENT FORMS - Structural patterns independent of channel/medium
+// =============================================================================
+
+export interface ContentFormConfig {
+    id: string;
+    label: string;
+    instruction: string;
+    structureHint: string;
+    minLevel: number;
+    maxLevel?: number;
+    preferredFormats: MediumFormat[];
+    lengthTiers: string[];
+}
+
+export const CONTENT_FORMS: ContentFormConfig[] = [
+    {
+        id: "micro_rant",
+        label: "Micro Rant",
+        instruction: "A short, punchy complaint with a clear trigger.",
+        structureHint: "Trigger -> frustration -> quick punchline.",
+        minLevel: 1,
+        preferredFormats: ["chat", "post", "spoken"],
+        lengthTiers: ["very_short", "short"],
+    },
+    {
+        id: "practical_tip",
+        label: "Practical Tip",
+        instruction: "A useful tip or workaround from daily life.",
+        structureHint: "Problem -> tip -> why it helps.",
+        minLevel: 1,
+        preferredFormats: ["chat", "post", "spoken", "email"],
+        lengthTiers: ["short", "medium"],
+    },
+    {
+        id: "dialogue_snip",
+        label: "Dialogue Snip",
+        instruction: "A tiny exchange that reveals mood or conflict.",
+        structureHint: "2-4 turns, each short and natural.",
+        minLevel: 1,
+        preferredFormats: ["chat", "spoken"],
+        lengthTiers: ["very_short", "short", "medium"],
+    },
+    {
+        id: "anecdote",
+        label: "Personal Anecdote",
+        instruction: "A short personal moment with a small twist.",
+        structureHint: "Setup -> small surprise -> reaction.",
+        minLevel: 2,
+        preferredFormats: ["spoken", "post", "article"],
+        lengthTiers: ["short", "medium", "long"],
+    },
+    {
+        id: "mini_story",
+        label: "Mini Story",
+        instruction: "A compact story with a clear beat change.",
+        structureHint: "Hook -> event -> turn -> closing beat.",
+        minLevel: 2,
+        preferredFormats: ["article", "post"],
+        lengthTiers: ["medium", "long", "story"],
+    },
+    {
+        id: "listicle",
+        label: "Quick List",
+        instruction: "A short list of 2-4 items with a light intro.",
+        structureHint: "Intro line -> list items -> closing line.",
+        minLevel: 2,
+        preferredFormats: ["post", "article", "email"],
+        lengthTiers: ["short", "medium"],
+    },
+    {
+        id: "confessional",
+        label: "Confessional",
+        instruction: "Admit a small mistake or insecurity.",
+        structureHint: "Confess -> explain -> self-aware note.",
+        minLevel: 3,
+        preferredFormats: ["post", "article", "spoken"],
+        lengthTiers: ["medium", "long"],
+    },
+    {
+        id: "mini_debate",
+        label: "Mini Debate",
+        instruction: "Present two sides briefly, then pick a side.",
+        structureHint: "Side A -> Side B -> verdict.",
+        minLevel: 4,
+        preferredFormats: ["post", "article"],
+        lengthTiers: ["medium", "long", "story"],
+    },
+];
 
 // =============================================================================
 // SPEECH ACTS - The "conflict" or social move in the content
@@ -408,7 +549,8 @@ RULES FOR REALISM:
 2. NO perfect grammar (unless Persona is "The Journalist"). Use fragments when natural.
 3. INJECT "Linguistic Grime" based on the provided Grime Level constraints.
 4. Match the MEDIUM format exactly (chat = short bursts, blog = paragraphs with flow).
-5. The HOOK must be in English and explain the "Social Move" the learner will observe.
-6. STEALABLES are 2-3 phrases that make this sound native (fillers, connectors, idioms).
+5. Respect the Content Form structure and Narrator Mode directions.
+6. The HOOK must be in English and explain the "Social Move" the learner will observe.
+7. STEALABLES are 2-3 phrases that make this sound native (fillers, connectors, idioms).
 
 You write content that is "Authentically Messy" but "Strategically Comprehensible."`;

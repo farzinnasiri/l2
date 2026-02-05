@@ -183,6 +183,8 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 - Scenario selection is deterministic but diversified per-item via shuffled schedules (parallel-safe).
 - Seed salt is user-specific (uid) and offset by previous daily count to avoid repeat combos.
 - `FEED_CONFIG.complexity` now drives prompt constraints (word count, sentence length, paragraph count).
+- Length tiers (very_short → story) define batch mix per proficiency and shape target length/paragraphs.
+- Content forms (rant, mini story, listicle, etc.) and narrator modes (monologue, dialogue, third-person) add structural variety.
 - Topics are proposed via an LLM idea pool and sampled per batch before content generation.
 - Optional two-pass refinement and thinking level live in `FEED_CONFIG`.
 

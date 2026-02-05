@@ -412,7 +412,8 @@ export const generateAndSaveDailyContent = async (
 
     try {
         const itemIds: string[] = [];
-        const countToGenerate = Math.min(FEED_CONFIG.maxDailyItems, FEED_CONFIG.maxDailyItems - previousCount);
+        const remainingSlots = FEED_CONFIG.maxDailyItems - previousCount;
+        const countToGenerate = Math.min(FEED_CONFIG.batchSize, remainingSlots);
         const generationSeedSalt = uid;
         const generationOffset = previousCount;
         let selectedTopics: TopicIdea[] = [];
@@ -541,7 +542,7 @@ export const generateContentStreaming = async (
 
     // Calculate how many items we can still generate today
     const remainingSlots = FEED_CONFIG.maxDailyItems - previousCount;
-    const countToGenerate = Math.min(FEED_CONFIG.maxDailyItems, remainingSlots);
+    const countToGenerate = Math.min(FEED_CONFIG.batchSize, remainingSlots);
 
     wideEvent.set('content.items_requested', countToGenerate);
 

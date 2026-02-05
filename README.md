@@ -18,7 +18,45 @@ L2 is designed for one thing: **learning language in context, the way real peopl
 New users complete a multi-step flow that captures their identity, language goals, proficiency level (1-6), learning persona, conversation domains, and missions. This profile powers all AI-generated content.
 
 ### 2. Daily Digest
-AI-generated reading content (up to 5 items/day) using a "Graded Realism" approach with an LLM topic-idea pool and a two-pass quality refinement step. Content feels like real digital artifacts with authentic language, fillers, and slang appropriate to your level. Includes interactive reading modes and smart term selection.
+AI-generated reading content (up to 20 items/day) using a "Graded Realism" approach with an LLM topic-idea pool and a two-pass quality refinement step. Each generation runs in batches (default 5 items per batch) and mixes length tiers (very short → story), content forms (rant, list, mini story, tip), and narrator modes (monologue, dialogue, third-person) to keep the reading experience varied while staying at your level. Includes interactive reading modes and smart term selection.
+
+**Daily Digest Generation Architecture (current code path)**
+```
+User taps Generate
+  ↓
+checkShouldGenerate (unread + daily limits)
+  ↓
+Topic Idea Pool (LLM)
+  - generateTopicIdeas()
+  - select batchSize topics with seeded shuffle
+  ↓
+Batch Variety Schedule (per item)
+  - length tier mix by proficiency
+  - content form + narrator mode selection
+  ↓
+Scenario Selection (content-director)
+  - topic + domain + exploration
+  - length tier → target word count & paragraphs
+  - content form + narrator mode
+  - medium (channel) chosen with format/length constraints
+  - speech act + angle + take + tone
+  - number context + vocab seed count
+  ↓
+Vocabulary Seeder (hot/cold terms)
+  ↓
+Pass 1: Content Generation (LLM, schema validated)
+  ↓
+Pass 2: Light Refinement (LLM, preserve structure)
+  ↓
+Process & Save
+  - sentence segmentation + word count + read time
+  - save to Firestore (digest collection)
+  - update daily generation log
+```
+
+Notes:
+- Generation can run sequentially or in parallel (streaming) with deterministic per-item variety.
+- Scenario selection is deterministic per day + user seed, so reruns are stable.
 
 ### 3. Vocabulary Manager & Practice
 - **Term Library**: Add terms manually or save from reading content

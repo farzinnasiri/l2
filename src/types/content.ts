@@ -49,6 +49,10 @@ export interface ContentItem {
         take: string;               // e.g., "contrarian", "nostalgic"
         tone: string;               // e.g., "sarcastic", "enthusiastic"
         targetWordCount: number;    // Jittered word count target
+        lengthTier?: string;        // e.g., "short", "story"
+        contentForm?: string;       // e.g., "mini_story", "dialogue_snip"
+        narratorMode?: string;      // e.g., "dialogue_duo", "third_person"
+        paragraphTarget?: number;   // Target paragraph count
         vocabularySeeds?: string[]; // Terms we tried to inject
     };
 

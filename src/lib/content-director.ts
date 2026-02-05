@@ -8,6 +8,7 @@ import { UserProfile } from "@/types/user";
 import {
     MEDIUMS,
     MediumKey,
+    MediumFormat,
     SPEECH_ACTS,
     GRIME_MATRIX,
     GrimeConstraints,
@@ -27,8 +28,13 @@ import {
     NUMBER_CONTEXTS,
     NumberContextConfig,
     TOPIC_NUMBER_AFFINITY,
+    NARRATOR_MODES,
+    NarratorModeConfig,
+    CONTENT_FORMS,
+    ContentFormConfig,
 } from "@/constants/content-pipeline";
 import { ADJACENT_TOPICS } from "@/constants/adjacent-topics";
+import { FEED_CONFIG, LengthTierId, LengthTierConfig } from "@/constants/feed";
 
 // =============================================================================
 // Types
@@ -42,6 +48,11 @@ export interface ContentScenario {
     grimeConstraints: GrimeConstraints;
     topic: string;
     topicDomainId: string;
+    lengthTier: LengthTierId;
+    lengthConfig: LengthTierConfig;
+    paragraphTarget: number;
+    narratorMode: NarratorModeConfig;
+    contentForm: ContentFormConfig;
 
     // Entropy fields
     isExploration: boolean;       // Was this an adjacent topic?
@@ -57,6 +68,11 @@ export interface TopicOverride {
     topic: string;
     domainId?: string;
     isExploration?: boolean;
+}
+
+export interface MediumSelectionOptions {
+    preferredFormats?: MediumFormat[];
+    minWords?: number;
 }
 
 // =============================================================================
@@ -99,6 +115,15 @@ const pickFromShuffled = <T>(arr: T[], seed: string, index: number): T => {
     return shuffled[index % shuffled.length];
 };
 
+const clampNumber = (value: number, min: number, max: number): number => {
+    return Math.max(min, Math.min(max, value));
+};
+
+const hasFormatOverlap = (formats: MediumFormat[], desired?: MediumFormat[]): boolean => {
+    if (!desired || desired.length === 0) return true;
+    return formats.some(format => desired.includes(format));
+};
+
 /**
  * Build a biased schedule (biased items first, then the rest), all shuffled.
  */
@@ -130,16 +155,43 @@ export const getGrimeConstraints = (level: number): GrimeConstraints => {
 /**
  * Select a medium appropriate for the given domain.
  */
-export const selectMedium = (domainId: string, seed: string, itemIndex: number): MediumKey => {
+export const selectMedium = (
+    domainId: string,
+    seed: string,
+    itemIndex: number,
+    options?: MediumSelectionOptions
+): MediumKey => {
     const preferredMediums = DOMAIN_TO_MEDIUM_MAP[domainId];
-
-    if (preferredMediums && preferredMediums.length > 0) {
-        return pickFromShuffled(preferredMediums, seed, itemIndex);
-    }
-
-    // Fallback: pick from all mediums
     const allMediums = Object.keys(MEDIUMS) as MediumKey[];
-    return pickFromShuffled(allMediums, seed, itemIndex);
+    const domainPool = preferredMediums && preferredMediums.length > 0 ? preferredMediums : allMediums;
+
+    const filterBy = (pool: MediumKey[], opts?: MediumSelectionOptions): MediumKey[] => {
+        return pool.filter(key => {
+            const config = MEDIUMS[key];
+            const formatOk = opts?.preferredFormats ? opts.preferredFormats.includes(config.format) : true;
+            const minWordsOk = typeof opts?.minWords === "number" ? config.maxWords >= opts.minWords : true;
+            return formatOk && minWordsOk;
+        });
+    };
+
+    const formatOnly: MediumSelectionOptions | undefined = options?.preferredFormats
+        ? { preferredFormats: options.preferredFormats }
+        : undefined;
+    const minOnly: MediumSelectionOptions | undefined = typeof options?.minWords === "number"
+        ? { minWords: options.minWords }
+        : undefined;
+
+    const candidates =
+        filterBy(domainPool, options).length > 0 ? filterBy(domainPool, options) :
+        filterBy(domainPool, minOnly).length > 0 ? filterBy(domainPool, minOnly) :
+        filterBy(domainPool, formatOnly).length > 0 ? filterBy(domainPool, formatOnly) :
+        domainPool.length > 0 ? domainPool :
+        filterBy(allMediums, options).length > 0 ? filterBy(allMediums, options) :
+        filterBy(allMediums, minOnly).length > 0 ? filterBy(allMediums, minOnly) :
+        filterBy(allMediums, formatOnly).length > 0 ? filterBy(allMediums, formatOnly) :
+        allMediums;
+
+    return pickFromShuffled(candidates, seed, itemIndex);
 };
 
 /**
@@ -149,6 +201,55 @@ export const selectSpeechAct = (persona: number, seed: string, itemIndex: number
     const biasedActIds = PERSONA_SPEECH_ACT_BIAS[persona] || [];
     const schedule = buildBiasedScheduleById(SPEECH_ACTS, biasedActIds, seed);
     return schedule[itemIndex % schedule.length];
+};
+
+/**
+ * Select a length tier using per-level mix.
+ */
+export const selectLengthTier = (level: number, seed: string, itemIndex: number): LengthTierId => {
+    const mix = FEED_CONFIG.lengthMixByLevel[level] || FEED_CONFIG.lengthMixByLevel[3];
+    const schedule = shuffleWithSeed(mix, seed);
+    return schedule[itemIndex % schedule.length];
+};
+
+/**
+ * Select a content form based on proficiency and length tier.
+ */
+export const selectContentForm = (
+    level: number,
+    lengthTier: LengthTierId,
+    seed: string,
+    itemIndex: number
+): ContentFormConfig => {
+    const filtered = CONTENT_FORMS.filter(form => {
+        if (form.minLevel > level) return false;
+        if (form.maxLevel && form.maxLevel < level) return false;
+        if (form.lengthTiers && form.lengthTiers.length > 0) {
+            return form.lengthTiers.includes(lengthTier);
+        }
+        return true;
+    });
+    return pickFromShuffled(filtered.length > 0 ? filtered : CONTENT_FORMS, seed, itemIndex);
+};
+
+/**
+ * Select a narrator mode based on proficiency and (optionally) preferred formats.
+ */
+export const selectNarratorMode = (
+    level: number,
+    seed: string,
+    itemIndex: number,
+    preferredFormats?: MediumFormat[]
+): NarratorModeConfig => {
+    const filtered = NARRATOR_MODES.filter(mode => {
+        if (mode.minLevel > level) return false;
+        if (mode.maxLevel && mode.maxLevel < level) return false;
+        if (preferredFormats && preferredFormats.length > 0) {
+            return hasFormatOverlap(mode.preferredFormats, preferredFormats);
+        }
+        return true;
+    });
+    return pickFromShuffled(filtered.length > 0 ? filtered : NARRATOR_MODES, seed, itemIndex);
 };
 
 // =============================================================================
@@ -316,32 +417,61 @@ export const selectScenario = (
         topicOverride
     );
 
-    // 2. Medium based on domain
-    const medium = selectMedium(domainId, `${baseSeed}-medium`, itemIndex);
+    // 2. Length tier mix
+    const lengthTier = selectLengthTier(user.proficiency, `${baseSeed}-length-tier`, itemIndex);
+    const lengthConfig = FEED_CONFIG.lengthTiers[lengthTier];
+
+    // 3. Content form (structure) and narrator mode
+    const contentForm = selectContentForm(user.proficiency, lengthTier, `${baseSeed}-form`, itemIndex);
+    const narratorMode = selectNarratorMode(
+        user.proficiency,
+        `${baseSeed}-narrator`,
+        itemIndex,
+        contentForm.preferredFormats
+    );
+
+    // 4. Medium based on domain, form, narrator, and length constraints
+    const complexity = FEED_CONFIG.complexity[user.proficiency] || FEED_CONFIG.complexity[3];
+    const scaledMin = Math.round(complexity.wordCount[0] * lengthConfig.wordCountMultiplier);
+    const scaledMax = Math.round(complexity.wordCount[1] * lengthConfig.wordCountMultiplier);
+    const preferredFormats = Array.from(new Set([
+        ...contentForm.preferredFormats,
+        ...narratorMode.preferredFormats,
+    ]));
+    const medium = selectMedium(domainId, `${baseSeed}-medium`, itemIndex, {
+        preferredFormats,
+        minWords: scaledMin,
+    });
     const mediumConfig = MEDIUMS[medium];
 
-    // 3. Speech act based on persona
+    // 5. Speech act based on persona
     const speechAct = selectSpeechAct(user.persona, `${baseSeed}-act`, itemIndex);
 
-    // 4. Grime constraints based on level
+    // 6. Grime constraints based on level
     const grimeConstraints = getGrimeConstraints(user.proficiency);
 
-    // 5. Angle directive (how to approach)
+    // 7. Angle directive (how to approach)
     const angleDirective = selectAngle(`${baseSeed}-angle`, itemIndex);
 
-    // 6. Tone (emotional coloring)
+    // 8. Tone (emotional coloring)
     const tone = selectTone(user.persona, `${baseSeed}-tone`, itemIndex);
 
-    // 7. Take (stance)
+    // 9. Take (stance)
     const take = selectTake(user.persona, `${baseSeed}-take`, itemIndex);
 
-    // 8. Jittered word count
-    const targetWordCount = getJitteredWordCount(mediumConfig.maxWords, `${baseSeed}-length-${itemIndex}`);
+    // 10. Jittered word count based on level + length tier, capped by medium
+    const baseTarget = Math.round((scaledMin + scaledMax) / 2);
+    const jittered = getJitteredWordCount(baseTarget, `${baseSeed}-length-${itemIndex}`);
+    const clamped = clampNumber(jittered, scaledMin, scaledMax);
+    const targetWordCount = Math.min(clamped, mediumConfig.maxWords);
 
-    // 9. Vocab seed count based on medium
+    const paragraphBase = Math.round(complexity.paragraphs * lengthConfig.paragraphMultiplier);
+    const paragraphTarget = clampNumber(paragraphBase, lengthConfig.minParagraphs, lengthConfig.maxParagraphs);
+
+    // 11. Vocab seed count based on medium
     const vocabSeedCount = VOCAB_SEEDS_PER_MEDIUM[medium] || 2;
 
-    // 10. Number context (7th entropy dimension)
+    // 12. Number context (7th entropy dimension)
     const numberContext = selectNumberContext(domainId, `${baseSeed}-number-${itemIndex}`);
 
     return {
@@ -351,6 +481,11 @@ export const selectScenario = (
         grimeConstraints,
         topic,
         topicDomainId: domainId,
+        lengthTier,
+        lengthConfig,
+        paragraphTarget,
+        narratorMode,
+        contentForm,
         isExploration,
         angleDirective,
         take,
