@@ -13,10 +13,11 @@
 When the user taps the **Chat Tab**, they never see an empty history.
 
 * **Visuals:** A clean, dark-mode canvas.
-* **Central Elements (The Bubbles):** Three distinct, floating cards in the center of the screen (Vertical stack).
+* **Central Elements (The Bubbles):** Four distinct, floating cards in the center of the screen (Vertical stack).
 * **Card 1 (Context):** Dynamic. Shows "Discuss [Digest Title]" if a digest was recently read. Otherwise, shows "Daily Roleplay."
 * **Card 2 (Retention):** "AI Practice Session" (Review due terms).
 * **Card 3 (Fun):** "Quick Scenario" (e.g., "Order Coffee").
+* **Card 4 (Translator):** "What to say" (fast, multi-option output).
 
 
 * **Behavior:** Tapping a card triggers a specific `system_prompt`. Tapping the input field clears the cards and enters **Tutor Mode**.
@@ -31,6 +32,8 @@ When the user taps the **Chat Tab**, they never see an empty history.
 * **Text Field:** Standard text input is available but secondary.
 * **Smart Suggestions (The Scaffolding):** A horizontal scrollable bar above the keyboard containing dynamic chips:
 * `[Translate]` `[Give Hint]` `[Correction]`
+* **What-to-Say Nudges (Mode-specific):** When in What-to-Say mode, the chip bar becomes nudges:
+* `[More formal]` `[More friendly]` `[More flirty]` `[Shorter]` `[Softer]` `[More direct]` + channel chips like `[Text]` `[Voice note]` `[Work email]`
 
 
 
@@ -89,6 +92,34 @@ When the user taps the **Chat Tab**, they never see an empty history.
 1. User opens Chat -> Ignores "Bubbles" -> Types "Hello".
 2. System clears bubbles.
 3. AI responds based on Persona: "Ciao [Name]! Come stai oggi?"
+
+---
+
+## 1.5 Feature Phase I.5: What-to-Say Mode (Translator)
+
+*Ultra-fast, context-aware phrasing suggestions for real-world use.*
+
+### **1.5.1 Functional Requirements**
+
+* **Multi-Option Output:** The AI returns 3-5 concise L2 options for each request.
+* **L1 Input:** User can type or speak in L1; output is L2 only.
+* **Session as Context Container:** The active chat session holds the context. To change context, start a new chat.
+* **Nudge Loop:** Users can tap nudges to re-render options without retyping.
+
+### **1.5.2 UI/UX Details**
+
+* **Smart Entry:** "What to say" card launches this mode in one tap.
+* **Option Cards:** Each option includes Copy + Listen (TTS). Labels like `Safe`, `Natural`, `Bolder`.
+* **No Explanations by Default:** Any nuance is hidden behind an optional expand.
+* **Mode Visibility:** Header or pill shows "What to say" to anchor expectations.
+
+### **1.5.3 Logic Flow**
+
+1. User taps "What to say" on Smart Entry.
+2. User speaks/types the intent in L1.
+3. AI returns 3-5 labeled options in L2.
+4. User taps a nudge chip to refine; AI re-renders options in-place.
+5. User copies or listens, then continues the chat or starts a new chat for a new context.
 
 ---
 
@@ -189,4 +220,3 @@ When the user taps the **Chat Tab**, they never see an empty history.
 3. User: "Sono molto stanco."
 4. UI: "stanco" turns green.
 5. AI: "I get it. Do you hope it gets better? Use: *spero*."
-
