@@ -42,18 +42,15 @@ export interface ContentItem {
     medium?: string; // e.g., "whatsapp", "work_chat", "blog_post"
     stealables?: StealablePhrase[]; // Native phrases to learn
 
-    // Entropy System metadata (for analytics/debugging)
+    // Story pipeline metadata (for analytics/debugging)
     meta?: {
-        isExploration: boolean;     // Was this an adjacent topic?
-        angleDirective: string;     // e.g., "zoom_micro", "compare"
-        take: string;               // e.g., "contrarian", "nostalgic"
-        tone: string;               // e.g., "sarcastic", "enthusiastic"
-        targetWordCount: number;    // Jittered word count target
-        lengthTier?: string;        // e.g., "short", "story"
-        contentForm?: string;       // e.g., "mini_story", "dialogue_snip"
-        narratorMode?: string;      // e.g., "dialogue_duo", "third_person"
-        paragraphTarget?: number;   // Target paragraph count
-        vocabularySeeds?: string[]; // Terms we tried to inject
+        pipelineVersion: "story_v1";
+        writerAgent: "storyteller";
+        storyLength: "short" | "medium" | "long";
+        ideaDomainId: string;
+        isExploration: boolean;
+        vocabularySeeds: string[];
+        entropyNonce: string;
     };
 
     // Computed from paragraphs

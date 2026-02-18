@@ -3,15 +3,33 @@ import { z } from "zod";
 import { FEED_CONFIG } from "@/constants/feed";
 import { LANGUAGES } from "@/components/language-context";
 import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
-import { CONTENT_SYSTEM_PROMPT } from "@/constants/content-pipeline";
 import { ADJACENT_TOPICS } from "@/constants/adjacent-topics";
+import { STORY_PIPELINE_CONFIG, STORY_LENGTH_CONFIG, StoryLength, pickStoryLength } from "@/constants/story-pipeline";
 import { UserProfile } from "@/types/user";
 import { GeneratedContentResponse, ContentParagraph, ContentSentence } from "@/types/content";
-import { ContentScenario, TopicOverride, selectScenario } from "@/lib/content-director";
 
 // =============================================================================
-// Zod Schemas for Validation (after response)
+// Zod Schemas
 // =============================================================================
+
+const ideaSchema = z.object({
+    topic: z.string(),
+    domainId: z.string(),
+    isExploration: z.boolean(),
+    storyPremise: z.string(),
+    coreConflict: z.string(),
+    endingStyle: z.string(),
+});
+
+const ideaListSchema = z.object({
+    ideas: z.array(ideaSchema),
+});
+
+const storyDraftSchema = z.object({
+    title: z.string(),
+    topic: z.string(),
+    paragraphs: z.array(z.object({ text: z.string() })).min(1),
+});
 
 const stealableSchema = z.object({
     phrase: z.string(),
@@ -29,31 +47,30 @@ const contentParagraphSchema = z.object({
     sentences: z.array(contentSentenceSchema),
 });
 
-const generatedContentSchema = z.object({
+const finalStorySchema = z.object({
     title: z.string(),
     topic: z.string(),
     hook: z.string(),
     medium: z.string(),
     stealables: z.array(stealableSchema),
-    paragraphs: z.array(contentParagraphSchema),
+    paragraphs: z.array(contentParagraphSchema).min(1),
 });
 
-export type GeneratedContent = z.infer<typeof generatedContentSchema>;
+export type TopicIdea = z.infer<typeof ideaSchema>;
+type StoryDraft = z.infer<typeof storyDraftSchema>;
+type FinalStory = z.infer<typeof finalStorySchema>;
 
-const topicIdeaSchema = z.object({
-    topic: z.string(),
-    domainId: z.string(),
-    isExploration: z.boolean(),
-});
-
-const topicIdeasSchema = z.object({
-    ideas: z.array(topicIdeaSchema),
-});
-
-export type TopicIdea = z.infer<typeof topicIdeaSchema>;
+export interface TopicOverride {
+    topic: string;
+    domainId?: string;
+    isExploration?: boolean;
+    storyPremise?: string;
+    coreConflict?: string;
+    endingStyle?: string;
+}
 
 // =============================================================================
-// API Key Helper
+// Helpers
 // =============================================================================
 
 const getApiKey = (): string => {
@@ -74,7 +91,7 @@ const seededRandom = (seed: string): number => {
     for (let i = 0; i < seed.length; i++) {
         const char = seed.charCodeAt(i);
         hash = ((hash << 5) - hash) + char;
-        hash = hash & hash;
+        hash &= hash;
     }
     return Math.abs(hash % 1000) / 1000;
 };
@@ -88,282 +105,271 @@ const shuffleWithSeed = <T>(arr: T[], seed: string): T[] => {
     return result;
 };
 
-// =============================================================================
-// Prompt Builder - Graded Realism with Entropy System
-// =============================================================================
-
-/**
- * Build a Chain-of-Thought prompt for "Graded Realism" content generation.
- * Uses the scenario from the Director to constrain the LLM output.
- * Now includes all entropy dimensions: angle, take, tone, word count, vocab seeds.
- */
-export const buildContentPrompt = (
-    user: UserProfile,
-    scenario: ContentScenario,
-    vocabularySeeds: string[] = []
-): string => {
-    const lang = LANGUAGES[user.targetLanguage as keyof typeof LANGUAGES]?.label || "Italian";
-    const age = new Date().getFullYear() - (user.birthYear || 1990);
-    const proficiencyConfig = PROFICIENCY_LEVELS.find(p => p.id === user.proficiency);
-    const proficiencyTitle = proficiencyConfig?.title || "learner";
-    const personaStyle = FEED_CONFIG.personaStyles[user.persona] || "neutral and clear";
-    const complexity = FEED_CONFIG.complexity[user.proficiency] || FEED_CONFIG.complexity[3];
-    const {
-        medium,
-        mediumConfig,
-        speechAct,
-        grimeConstraints,
-        topic,
-        angleDirective,
-        take,
-        tone,
-        targetWordCount: scenarioTargetWordCount,
-        lengthTier,
-        lengthConfig,
-        paragraphTarget,
-        narratorMode,
-        contentForm,
-        isExploration,
-        numberContext,
-    } = scenario;
-    const scaledMin = Math.round(complexity.wordCount[0] * lengthConfig.wordCountMultiplier);
-    const scaledMax = Math.round(complexity.wordCount[1] * lengthConfig.wordCountMultiplier);
-    const wordCountMin = Math.min(scaledMin, mediumConfig.maxWords);
-    const wordCountMax = Math.min(scaledMax, mediumConfig.maxWords);
-    const targetWordCount = Math.min(scenarioTargetWordCount, wordCountMax);
-    const paragraphGuidance = mediumConfig.format === "chat"
-        ? "1-2 short paragraphs (like chat bubbles)"
-        : `${paragraphTarget} flowing paragraphs`;
-
-    // Build vocabulary seeds section if we have any
-    const vocabSeedsSection = vocabularySeeds.length > 0
-        ? `
-**VOCABULARY SEEDS** (use naturally if they fit the context):
-${vocabularySeeds.map(t => `- "${t}"`).join('\n')}
-Do NOT force them awkwardly. Only use if they fit the topic and medium.`
-        : '';
-
-    // Note if this is an exploration topic
-    const explorationNote = isExploration
-        ? `\n> NOTE: This is an EXPLORATION topic - something adjacent to the user's main interests. Make it intriguing!`
-        : '';
-
-    // Build number directive section if we have a number context
-    const numberDirectiveSection = numberContext
-        ? `
-**NUMBER DIRECTIVE** (include a realistic number in this context):
-- Context: ${numberContext.label} — ${numberContext.formatHint}
-- Examples: ${numberContext.examples.join(', ')}
-- Format: Write numbers as: DIGIT (spelled-out-word). E.g., "${numberContext.examples[0]}"
-- Keep it natural—don't force a number if it doesn't fit the flow.`
-        : '';
-
-    // Special scenario instruction for linguistic traps
-    const trapDirectiveSection = angleDirective.id === "linguistic_trap"
-        ? `
-**SPECIAL SCENARIO INSTRUCTION: THE TRAP**
-1. IDENTIFY a specific, common error for a ${lang} learner at Level ${user.proficiency}.
-   - Could be a **False Friend** (e.g., 'caldo' vs 'cold', 'preservativo' vs 'preservative').
-   - Could be a **Pragmatic Failure** (e.g., using 'tu' with a boss).
-   - Could be a **Literal Translation** of an idiom that doesn't work.
-2. CONSTRUCT the plot entirely around this error.
-   - Protagonist makes the mistake.
-   - Misunderstanding ensues (funny or awkward).
-   - Resolution involves the correct term being revealed.
-3. EXPLICITLY mention the error/correction in the 'stealables' section with a ⚠️ label.`
-        : '';
-
-    return `${CONTENT_SYSTEM_PROMPT}
-
----
-
-**TASK**: Generate a [${mediumConfig.label}] in ${lang}.${explorationNote}
-
-**LEARNER PROFILE**:
-- Age: ${age} years old
-- Proficiency: Level ${user.proficiency}/6 (${proficiencyTitle})
-- Vocabulary: ${proficiencyConfig?.vocabulary || "Use appropriate vocabulary for the learner's level."}
-- Sentence length: ${proficiencyConfig?.sentenceLength || "Match the learner's level."}
-- Features: ${proficiencyConfig?.features || "Keep it comprehensible and realistic."}
-
-**SCENARIO CONSTRAINTS**:
-- Medium: ${mediumConfig.label} (${mediumConfig.format} format)
-- Topic: ${topic}
-- Content Form: ${contentForm.label} — ${contentForm.instruction}
-- Narrator Mode: ${narratorMode.label} — ${narratorMode.instruction}
-- Speech Act: ${speechAct.label} — ${speechAct.description}
-
-**VOICE DIRECTIVES** (combine these for unique flavor):
-- Angle: ${angleDirective.label} — ${angleDirective.instruction}
-- Take: ${take.label} — ${take.description}
-- Tone: ${tone.label} — ${tone.description}
-- Persona Style: ${personaStyle}
-- Target Length: ~${targetWordCount} words (range ${wordCountMin}-${wordCountMax})
-- Sentence length target: ~${complexity.sentenceLength[0]}-${complexity.sentenceLength[1]} words per sentence
-- Paragraphs: ${paragraphGuidance}
- - Length Tier: ${lengthTier} (${lengthConfig.label})
-${numberDirectiveSection}
-${trapDirectiveSection}
-
-**GRIME RULES FOR LEVEL ${user.proficiency}**:
-- Allowed fillers: ${grimeConstraints.fillersAllowed.join(", ")} (use max ${grimeConstraints.maxFillers})
-- Grammar: ${grimeConstraints.grammarNotes}
-- Sentence structure: ${grimeConstraints.sentenceStructure}
-- Typos allowed: ${grimeConstraints.typosAllowed ? "Yes (sparingly, for authenticity)" : "No"}
-
-**FEW-SHOT EXAMPLES** for Level ${user.proficiency}:
-- ❌ BAD (too textbook): "${grimeConstraints.exampleBad}"
-- ✅ GOOD (realistic): "${grimeConstraints.exampleGood}"
-${vocabSeedsSection}
-
-**OUTPUT REQUIREMENTS**:
-1. **hook** (English): A 1-sentence teaser. Consider the Take for framing. E.g., "${take.hookTemplate.replace('{topic}', topic)}"
-2. **medium**: Return "${medium}" exactly.
-3. **title** (${lang}): A short, catchy title for this content piece.
-4. **topic**: Return "${topic}" exactly.
-5. **stealables**: Identify 2-3 phrases that make this sound native. For each, provide:
-   - "phrase": The exact phrase from the content
-   - "explanation": Why it sounds native (e.g., "Uses the filler 'Beh' to soften disagreement")
-6. **paragraphs**: The actual content. Use ${paragraphGuidance}.
-   - Each paragraph has: text (${lang}), translation (English), sentences (array of {text, translation}).
-
-**CRITICAL REMINDERS**:
-- Start IN MEDIA RES (middle of action). No "Hello, how are you?"
-- Match the ${mediumConfig.format} format exactly (${mediumConfig.format === "chat" ? "short, punchy, fragmented" : "flowing, structured"}).
-- Combine the ANGLE + TAKE + TONE to create a unique voice.
-- Respect the Content Form structure: ${contentForm.structureHint}
-- Respect the Narrator Mode. If dialogue, use speaker labels (e.g., "A:" / "B:") within the text.
-- Hook the reader fast. The first line should feel intriguing and easy to follow.
-- INJECT grime naturally. Don't force every allowed filler.
-- Avoid starting consecutive paragraphs with the same filler.
-- The hook is in ENGLISH. Everything else is in ${lang} with translations.`;
+const makeEntropyNonce = (): string => {
+    if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+        return crypto.randomUUID();
+    }
+    return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 };
 
-const buildRefinementPrompt = (
-    user: UserProfile,
-    scenario: ContentScenario,
-    vocabularySeeds: string[],
-    original: GeneratedContent
-): string => {
-    const proficiencyConfig = PROFICIENCY_LEVELS.find(p => p.id === user.proficiency);
-    const personaStyle = FEED_CONFIG.personaStyles[user.persona] || "neutral and clear";
-    const complexity = FEED_CONFIG.complexity[user.proficiency] || FEED_CONFIG.complexity[3];
-    const {
-        medium,
-        mediumConfig,
-        topic,
-        targetWordCount: scenarioTargetWordCount,
-        lengthConfig,
-        paragraphTarget,
-        narratorMode,
-        contentForm,
-        numberContext,
-    } = scenario;
-    const scaledMin = Math.round(complexity.wordCount[0] * lengthConfig.wordCountMultiplier);
-    const scaledMax = Math.round(complexity.wordCount[1] * lengthConfig.wordCountMultiplier);
-    const wordCountMin = Math.min(scaledMin, mediumConfig.maxWords);
-    const wordCountMax = Math.min(scaledMax, mediumConfig.maxWords);
-    const targetWordCount = Math.min(scenarioTargetWordCount, wordCountMax);
-    const paragraphGuidance = mediumConfig.format === "chat"
-        ? "1-2 short paragraphs (like chat bubbles)"
-        : `${paragraphTarget} flowing paragraphs`;
-    const vocabSeedsSection = vocabularySeeds.length > 0
-        ? `
-**VOCABULARY SEEDS** (keep at least one if they already appear):
-${vocabularySeeds.map(t => `- "${t}"`).join('\n')}
-Use only if they fit the context.`
-        : '';
-    const numberDirectiveSection = numberContext
-        ? `
-**NUMBER DIRECTIVE**:
-- If a number appears, keep the DIGIT (spelled-out-word) format.
-- Context: ${numberContext.label} — ${numberContext.formatHint}`
-        : '';
-
-    return `${CONTENT_SYSTEM_PROMPT}
-
-**REVISION TASK**: Lightly refine for naturalness and flow while preserving the original idea and structure.
-
-**KEEP FIXED**:
-- medium must be "${medium}" exactly
-- topic must be "${topic}" exactly
-- hook must remain in ENGLISH
-
-**STRUCTURE ANCHORS**:
-- Content Form: ${contentForm.label} — ${contentForm.structureHint}
-- Narrator Mode: ${narratorMode.label} — ${narratorMode.instruction}
-
-**DIRECTION**:
-- Preserve meaning; do NOT add new facts or plot points.
-- Keep length roughly the same (±15%).
-- Keep the Content Form and Narrator Mode intact.
-- Add subtle spoken rhythm where it fits (short fragments, interjections, expressive punctuation).
-- Maintain learner comfort: prefer common, everyday words; avoid rare or literary vocabulary.
-- Keep the persona vibe: ${personaStyle}
-
-**STRUCTURE GUARDRAILS**:
-- Word count target: ~${targetWordCount} words (range ${wordCountMin}-${wordCountMax})
-- Sentence length target: ~${complexity.sentenceLength[0]}-${complexity.sentenceLength[1]} words per sentence
-- Paragraphs: ${paragraphGuidance}
-${numberDirectiveSection}
-${vocabSeedsSection}
-
-**ORIGINAL JSON**:
-${JSON.stringify(original, null, 2)}
-
-**OUTPUT REQUIREMENTS**:
-Return a full JSON object with: title, topic, hook, medium, stealables, paragraphs.
-- Stealables must be exact phrases from the revised content.
-- Preserve the same schema and fields.`;
+const normalizeTopic = (topic: string): string => {
+    return topic.trim().replace(/\s+/g, " ");
 };
 
-const buildTopicIdeasPrompt = (
+const getLanguageLabel = (targetLanguage: string): string => {
+    return LANGUAGES[targetLanguage as keyof typeof LANGUAGES]?.label || "Italian";
+};
+
+const getDomainPool = (user: UserProfile): string[] => {
+    return user.domains && user.domains.length > 0 ? user.domains : ["general"];
+};
+
+const toIdea = (specificTopic: TopicOverride | string | undefined, fallbackDomain: string): TopicIdea | null => {
+    if (!specificTopic) return null;
+    if (typeof specificTopic === "string") {
+        return {
+            topic: specificTopic,
+            domainId: fallbackDomain,
+            isExploration: false,
+            storyPremise: `A daily-life situation around ${specificTopic}`,
+            coreConflict: "A small misunderstanding creates tension",
+            endingStyle: "quiet_resolution",
+        };
+    }
+
+    return {
+        topic: specificTopic.topic,
+        domainId: specificTopic.domainId || fallbackDomain,
+        isExploration: specificTopic.isExploration ?? false,
+        storyPremise: specificTopic.storyPremise || `A personal moment centered on ${specificTopic.topic}`,
+        coreConflict: specificTopic.coreConflict || "The protagonist must choose how to respond",
+        endingStyle: specificTopic.endingStyle || "small_reveal",
+    };
+};
+
+// =============================================================================
+// Prompt builders
+// =============================================================================
+
+const buildIdeaPrompt = (
     user: UserProfile,
-    ideaCount: number
+    ideaCount: number,
+    entropyNonce: string,
+    recentTopics: string[] = []
 ): string => {
-    const domainList = user.domains.length > 0 ? user.domains : ["general"];
-    const adjacentByDomain = domainList.map(domainId => {
-        const adjacent = ADJACENT_TOPICS[domainId] || [];
-        return `- ${domainId} adjacent ideas: ${adjacent.slice(0, 12).join("; ")}`;
-    }).join("\n");
-    const explorationTarget = Math.round(ideaCount * FEED_CONFIG.topicIdeaExplorationRatio);
-    const inDomainTarget = ideaCount - explorationTarget;
+    const domains = getDomainPool(user);
+    const explorationTarget = Math.max(1, Math.round(ideaCount * STORY_PIPELINE_CONFIG.topicIdeaExplorationRatio));
+    const inDomainTarget = Math.max(1, ideaCount - explorationTarget);
+    const adjacentByDomain = domains
+        .map(domainId => {
+            const adjacent = ADJACENT_TOPICS[domainId] || [];
+            return `- ${domainId}: ${adjacent.slice(0, 12).join("; ")}`;
+        })
+        .join("\n");
 
-    return `${CONTENT_SYSTEM_PROMPT}
+    return `${STORY_PIPELINE_CONFIG.agents.idea}
 
-**TASK**: Generate a diverse list of short, concrete topic ideas for language-learning content.
+TASK:
+Generate ${ideaCount} fresh story ideas for language-learning content.
 
-**OUTPUT FORMAT**:
-Return JSON: { "ideas": [ { "topic": string, "domainId": string, "isExploration": boolean } ] }
+NON-DETERMINISM NONCE:
+${entropyNonce}
 
-**CONSTRAINTS**:
-- Produce ${ideaCount} ideas total.
-- About ${inDomainTarget} should be everyday, practical situations in the user's domains.
-- About ${explorationTarget} should be adjacent/exploration ideas.
-- Each topic must be specific and concrete (a real situation, not an abstract theme).
-- Avoid repeating the same object or noun across many items.
-- Keep topics short (5-12 words).
-- domainId must be one of: ${domainList.join(", ")}
-- isExploration: true for adjacent ideas, false for in-domain ideas.
+USER CONTEXT:
+- Domains: ${domains.join(", ")}
+- Target language: ${getLanguageLabel(user.targetLanguage)}
 
-**USER DOMAINS**:
-${domainList.join(", ")}
+DISTRIBUTION:
+- In-domain ideas: about ${inDomainTarget}
+- Exploration ideas: about ${explorationTarget}
 
-**ADJACENT IDEA POOLS (use for exploration)**:
+CONSTRAINTS:
+- Ideas must be concrete and scene-based.
+- Avoid abstract topics and generic themes.
+- Avoid duplicates and near-duplicates.
+- Keep topics short (4-10 words).
+- Domain must be one of: ${domains.join(", ")}.
+- If exploration, domainId should still map to one of the user's domains.
+
+${recentTopics.length > 0 ? `AVOID REPEATING THESE RECENT TOPICS:\n${recentTopics.map(t => `- ${t}`).join("\n")}` : ""}
+
+ADJACENT POOLS:
 ${adjacentByDomain}
 
-**EXAMPLES OF GOOD TOPICS**:
-- "Missed standup because the train app crashed"
-- "Overpriced street-food and a tiny portion"
-- "Confusing boss email tone in a foreign office"
-`;
+Return JSON:
+{
+  "ideas": [
+    {
+      "topic": "...",
+      "domainId": "...",
+      "isExploration": true,
+      "storyPremise": "...",
+      "coreConflict": "...",
+      "endingStyle": "..."
+    }
+  ]
+}`;
+};
+
+const buildStoryDraftPrompt = (
+    user: UserProfile,
+    idea: TopicIdea,
+    storyLength: StoryLength,
+    entropyNonce: string
+): string => {
+    const lang = getLanguageLabel(user.targetLanguage);
+    const personaStyle = FEED_CONFIG.personaStyles[user.persona] || "clear and natural";
+    const lengthConfig = STORY_LENGTH_CONFIG[storyLength];
+
+    return `${STORY_PIPELINE_CONFIG.agents.storyteller}
+
+TASK:
+Write a high-quality story draft in ${lang} based on the provided idea.
+
+NON-DETERMINISM NONCE:
+${entropyNonce}
+
+IDEA PACKAGE:
+- Topic: ${idea.topic}
+- Domain: ${idea.domainId}
+- Exploration: ${idea.isExploration ? "yes" : "no"}
+- Premise: ${idea.storyPremise}
+- Core conflict: ${idea.coreConflict}
+- Ending style: ${idea.endingStyle}
+
+WRITING CONFIG:
+- Story length profile: ${storyLength}
+- Paragraph target: ${lengthConfig.paragraphRange[0]}-${lengthConfig.paragraphRange[1]}
+- Word target: ${lengthConfig.wordCountRange[0]}-${lengthConfig.wordCountRange[1]}
+- Persona voice: ${personaStyle}
+
+RULES:
+- Focus on story quality and coherence.
+- Build a clear arc: setup -> tension -> shift -> resolution.
+- Keep language natural and native.
+- Do NOT add translations.
+- Do NOT optimize for learner simplification yet.
+
+Return JSON:
+{
+  "title": "...",
+  "topic": "${idea.topic}",
+  "paragraphs": [
+    { "text": "..." }
+  ]
+}`;
+};
+
+const buildTutorPrompt = (
+    user: UserProfile,
+    idea: TopicIdea,
+    draft: StoryDraft,
+    storyLength: StoryLength,
+    vocabularySeeds: string[],
+    medium: string
+): string => {
+    const lang = getLanguageLabel(user.targetLanguage);
+    const proficiency = PROFICIENCY_LEVELS.find(p => p.id === user.proficiency);
+    const complexity = FEED_CONFIG.complexity[user.proficiency] || FEED_CONFIG.complexity[3];
+    const lengthConfig = STORY_LENGTH_CONFIG[storyLength];
+    const vocabSection = vocabularySeeds.length > 0
+        ? `\nVOCABULARY SEEDS (use naturally, don't force):\n${vocabularySeeds.map(v => `- ${v}`).join("\n")}`
+        : "";
+
+    return `${STORY_PIPELINE_CONFIG.agents.tutor}
+
+TASK:
+Polish the draft into learner-ready content for a ${lang} learner.
+Preserve the same events, emotional beats, and story intent.
+
+LEARNER PROFILE:
+- Level: ${user.proficiency}/6 (${proficiency?.title || "learner"})
+- Vocabulary guidance: ${proficiency?.vocabulary || "Use level-appropriate vocabulary."}
+- Sentence guidance: ${proficiency?.sentenceLength || "Use natural sentence lengths for this level."}
+- Feature guidance: ${proficiency?.features || "Balance comprehensibility and native flow."}
+
+QUALITY TARGETS:
+- Keep it natively natural.
+- Remove robotic/AI phrasing.
+- Adapt complexity to learner level.
+- Keep narrative arc intact.
+- Keep paragraph count within ${lengthConfig.paragraphRange[0]}-${lengthConfig.paragraphRange[1]}.
+- Aim for sentence length around ${complexity.sentenceLength[0]}-${complexity.sentenceLength[1]} words.
+
+IDEA:
+- Topic: ${idea.topic}
+- Core conflict: ${idea.coreConflict}
+
+${vocabSection}
+
+INPUT DRAFT JSON:
+${JSON.stringify(draft, null, 2)}
+
+OUTPUT REQUIREMENTS:
+- topic must stay exactly "${idea.topic}"
+- medium must be exactly "${medium}"
+- hook must be a one-line English primer describing the learning value
+- provide 2-3 stealables from the final text
+- paragraphs must include:
+  - text (${lang})
+  - translation (English)
+  - sentences: array of sentence-level text + translation
+
+Return full JSON with keys:
+- title
+- topic
+- hook
+- medium
+- stealables
+- paragraphs`;
 };
 
 // =============================================================================
-// Response Schema for Gemini
+// Response schemas for Gemini
 // =============================================================================
 
-const getResponseSchema = () => ({
+const ideaListResponseSchema = {
+    type: Type.OBJECT,
+    properties: {
+        ideas: {
+            type: Type.ARRAY,
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    topic: { type: Type.STRING },
+                    domainId: { type: Type.STRING },
+                    isExploration: { type: Type.BOOLEAN },
+                    storyPremise: { type: Type.STRING },
+                    coreConflict: { type: Type.STRING },
+                    endingStyle: { type: Type.STRING },
+                },
+                required: ["topic", "domainId", "isExploration", "storyPremise", "coreConflict", "endingStyle"],
+            },
+        },
+    },
+    required: ["ideas"],
+};
+
+const storyDraftResponseSchema = {
+    type: Type.OBJECT,
+    properties: {
+        title: { type: Type.STRING },
+        topic: { type: Type.STRING },
+        paragraphs: {
+            type: Type.ARRAY,
+            items: {
+                type: Type.OBJECT,
+                properties: {
+                    text: { type: Type.STRING },
+                },
+                required: ["text"],
+            },
+        },
+    },
+    required: ["title", "topic", "paragraphs"],
+};
+
+const finalStoryResponseSchema = {
     type: Type.OBJECT,
     properties: {
         title: { type: Type.STRING },
@@ -405,33 +411,16 @@ const getResponseSchema = () => ({
         },
     },
     required: ["title", "topic", "hook", "medium", "stealables", "paragraphs"],
-});
+};
 
-const getTopicIdeasResponseSchema = () => ({
-    type: Type.OBJECT,
-    properties: {
-        ideas: {
-            type: Type.ARRAY,
-            items: {
-                type: Type.OBJECT,
-                properties: {
-                    topic: { type: Type.STRING },
-                    domainId: { type: Type.STRING },
-                    isExploration: { type: Type.BOOLEAN },
-                },
-                required: ["topic", "domainId", "isExploration"],
-            },
-        },
-    },
-    required: ["ideas"],
-});
-
-const generateContentWithSchema = async (
+const callModel = async <T>(
     ai: GoogleGenAI,
     prompt: string,
+    responseSchema: object,
     temperature: number,
+    parser: (obj: unknown) => T,
     thinkingLevel?: string
-): Promise<GeneratedContent> => {
+): Promise<T> => {
     const thinkingConfig = getThinkingConfig(thinkingLevel);
     const response = await ai.models.generateContent({
         model: FEED_CONFIG.model,
@@ -439,7 +428,7 @@ const generateContentWithSchema = async (
         config: {
             responseMimeType: "application/json",
             temperature,
-            responseSchema: getResponseSchema(),
+            responseSchema,
             ...(thinkingConfig ? { thinkingConfig } : {}),
         },
     });
@@ -447,80 +436,104 @@ const generateContentWithSchema = async (
     const resultText = response.text;
     if (!resultText) throw new Error("No response from AI");
 
-    return generatedContentSchema.parse(JSON.parse(resultText));
-};
-
-const generateTopicIdeasWithSchema = async (
-    ai: GoogleGenAI,
-    prompt: string,
-    temperature: number
-): Promise<TopicIdea[]> => {
-    const response = await ai.models.generateContent({
-        model: FEED_CONFIG.model,
-        contents: prompt,
-        config: {
-            responseMimeType: "application/json",
-            temperature,
-            responseSchema: getTopicIdeasResponseSchema(),
-        },
-    });
-
-    const resultText = response.text;
-    if (!resultText) throw new Error("No response from AI");
-
-    const parsed = topicIdeasSchema.parse(JSON.parse(resultText));
-    return parsed.ideas;
+    return parser(JSON.parse(resultText));
 };
 
 // =============================================================================
-// Content Generation
+// Public content generation API
 // =============================================================================
 
-/**
- * Extended response including scenario metadata for persistence.
- */
 export interface GenerationResult {
     content: GeneratedContentResponse;
     meta: {
+        pipelineVersion: "story_v1";
+        writerAgent: "storyteller";
+        storyLength: StoryLength;
+        ideaDomainId: string;
         isExploration: boolean;
-        angleDirective: string;
-        take: string;
-        tone: string;
-        targetWordCount: number;
-        lengthTier: string;
-        contentForm: string;
-        narratorMode: string;
-        paragraphTarget: number;
         vocabularySeeds: string[];
+        entropyNonce: string;
     };
 }
 
 export const generateTopicIdeas = async (
     user: UserProfile,
     ideaCount: number,
-    seedSalt: string
+    seedSalt: string,
+    recentTopics: string[] = []
 ): Promise<TopicIdea[]> => {
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
-    const prompt = buildTopicIdeasPrompt(user, ideaCount);
-    const ideas = await generateTopicIdeasWithSchema(ai, prompt, FEED_CONFIG.topicIdeaTemperature);
+    const entropyNonce = makeEntropyNonce();
+    const prompt = buildIdeaPrompt(user, ideaCount, entropyNonce, recentTopics);
 
-    const allowedDomains = new Set(user.domains.length > 0 ? user.domains : ["general"]);
-    const normalized = ideas.map(idea => ({
-        topic: idea.topic.trim(),
-        domainId: allowedDomains.has(idea.domainId) ? idea.domainId : (user.domains[0] || "general"),
-        isExploration: !!idea.isExploration,
-    })).filter(idea => idea.topic.length > 0);
+    const parsed = await callModel(
+        ai,
+        prompt,
+        ideaListResponseSchema,
+        FEED_CONFIG.topicIdeaTemperature,
+        (obj) => ideaListSchema.parse(obj)
+    );
 
-    return shuffleWithSeed(normalized, seedSalt);
+    const allowedDomains = new Set(getDomainPool(user));
+    const dedup = new Set<string>();
+
+    const normalized = parsed.ideas
+        .map(idea => ({
+            topic: normalizeTopic(idea.topic),
+            domainId: allowedDomains.has(idea.domainId) ? idea.domainId : (user.domains[0] || "general"),
+            isExploration: Boolean(idea.isExploration),
+            storyPremise: idea.storyPremise.trim(),
+            coreConflict: idea.coreConflict.trim(),
+            endingStyle: idea.endingStyle.trim(),
+        }))
+        .filter(idea => idea.topic.length > 0)
+        .filter(idea => {
+            const key = idea.topic.toLowerCase();
+            if (dedup.has(key)) return false;
+            dedup.add(key);
+            return true;
+        });
+
+    return shuffleWithSeed(normalized, `${seedSalt}-${entropyNonce}`);
 };
 
-/**
- * Generate a single content item using the Graded Realism pipeline.
- * @param user - The user profile
- * @param itemIndex - Index for scenario variety (0, 1, 2 for daily items)
- * @param vocabularySeeds - Optional vocabulary terms to inject
- * @param specificTopic - Optional specific topic override
- */
+const generateStoryDraft = async (
+    ai: GoogleGenAI,
+    user: UserProfile,
+    idea: TopicIdea,
+    storyLength: StoryLength,
+    entropyNonce: string
+): Promise<StoryDraft> => {
+    const prompt = buildStoryDraftPrompt(user, idea, storyLength, entropyNonce);
+    return callModel(
+        ai,
+        prompt,
+        storyDraftResponseSchema,
+        STORY_PIPELINE_CONFIG.draftTemperature,
+        (obj) => storyDraftSchema.parse(obj),
+        FEED_CONFIG.thinkingLevel
+    );
+};
+
+const polishStory = async (
+    ai: GoogleGenAI,
+    user: UserProfile,
+    idea: TopicIdea,
+    draft: StoryDraft,
+    storyLength: StoryLength,
+    vocabularySeeds: string[],
+    medium: string
+): Promise<FinalStory> => {
+    const prompt = buildTutorPrompt(user, idea, draft, storyLength, vocabularySeeds, medium);
+    return callModel(
+        ai,
+        prompt,
+        finalStoryResponseSchema,
+        STORY_PIPELINE_CONFIG.tutorTemperature,
+        (obj) => finalStorySchema.parse(obj)
+    );
+};
+
 export const generateSingleContent = async (
     user: UserProfile,
     itemIndex: number = 0,
@@ -529,52 +542,56 @@ export const generateSingleContent = async (
     seedSalt: string = "default"
 ): Promise<GenerationResult> => {
     const ai = new GoogleGenAI({ apiKey: getApiKey() });
+    const entropyNonce = makeEntropyNonce();
+    const storyLength = pickStoryLength(user.proficiency, itemIndex, `${seedSalt}-${itemIndex}`);
+    const medium = `story_${storyLength}`;
 
-    // Phase 1: Director selects scenario
-    const scenario = selectScenario(user, itemIndex, specificTopic, seedSalt);
+    const fallbackDomain = user.domains[0] || "general";
+    const overrideIdea = toIdea(specificTopic, fallbackDomain);
+    const idea = overrideIdea || (await generateTopicIdeas(user, 1, `${seedSalt}-${itemIndex}-${entropyNonce}`))[0];
 
-    // Phase 2: Build prompt with scenario constraints and vocab seeds
-    const prompt = buildContentPrompt(user, scenario, vocabularySeeds);
-
-    // Phase 3: Generate content (pass 1)
-    let parsed = await generateContentWithSchema(ai, prompt, 1.0, FEED_CONFIG.thinkingLevel);
-
-    // Phase 4: Optional quality pass
-    if (FEED_CONFIG.qualityPassEnabled) {
-        const refinementPrompt = buildRefinementPrompt(user, scenario, vocabularySeeds, parsed);
-        try {
-            parsed = await generateContentWithSchema(
-                ai,
-                refinementPrompt,
-                FEED_CONFIG.qualityPassTemperature
-            );
-        } catch (error) {
-            console.warn("Quality pass failed, falling back to first pass:", error);
-        }
+    if (!idea) {
+        throw new Error("Failed to generate a story idea");
     }
 
-    // Return content + metadata
+    let draft = await generateStoryDraft(ai, user, idea, storyLength, entropyNonce);
+
+    for (let attempt = 0; attempt < STORY_PIPELINE_CONFIG.ideaRetryMax; attempt++) {
+        if (normalizeTopic(draft.topic).toLowerCase() === normalizeTopic(idea.topic).toLowerCase()) {
+            break;
+        }
+        draft = await generateStoryDraft(ai, user, idea, storyLength, `${entropyNonce}-retry-${attempt}`);
+    }
+
+    let polished: FinalStory;
+    try {
+        polished = await polishStory(ai, user, idea, draft, storyLength, vocabularySeeds, medium);
+    } catch (error) {
+        console.warn("Tutor polish pass failed, retrying with fallback prompt", error);
+        polished = await polishStory(ai, user, idea, draft, storyLength, [], medium);
+    }
+
     return {
-        content: parsed,
+        content: {
+            title: polished.title,
+            topic: idea.topic,
+            hook: polished.hook,
+            medium,
+            stealables: polished.stealables,
+            paragraphs: polished.paragraphs,
+        },
         meta: {
-            isExploration: scenario.isExploration,
-            angleDirective: scenario.angleDirective.id,
-            take: scenario.take.id,
-            tone: scenario.tone.id,
-            targetWordCount: scenario.targetWordCount,
-            lengthTier: scenario.lengthTier,
-            contentForm: scenario.contentForm.id,
-            narratorMode: scenario.narratorMode.id,
-            paragraphTarget: scenario.paragraphTarget,
+            pipelineVersion: "story_v1",
+            writerAgent: "storyteller",
+            storyLength,
+            ideaDomainId: idea.domainId,
+            isExploration: idea.isExploration,
             vocabularySeeds,
+            entropyNonce,
         },
     };
 };
 
-/**
- * Generate multiple content items for daily digest.
- * Uses sequential generation to avoid rate limits.
- */
 export const generateDailyContent = async (
     user: UserProfile,
     count: number = FEED_CONFIG.batchSize,
@@ -582,14 +599,12 @@ export const generateDailyContent = async (
 ): Promise<GenerationResult[]> => {
     const results: GenerationResult[] = [];
 
-    // Generate content items sequentially to avoid rate limits
     for (let i = 0; i < count; i++) {
         try {
             const result = await generateSingleContent(user, i, [], undefined, seedSalt);
             results.push(result);
         } catch (error) {
             console.error(`Failed to generate content item ${i + 1}:`, error);
-            // Continue with remaining items if one fails
         }
     }
 
@@ -600,9 +615,6 @@ export const generateDailyContent = async (
 // Content Processing Utilities
 // =============================================================================
 
-/**
- * Process raw generated content into structured ContentParagraph format
- */
 export const processGeneratedContent = (
     raw: GeneratedContentResponse
 ): { paragraphs: ContentParagraph[]; wordCount: number; estimatedReadTime: number } => {
@@ -626,8 +638,6 @@ export const processGeneratedContent = (
         };
     });
 
-    // Estimate reading time: ~100 words per minute for language learners
-    // Plus extra time for translations
     const estimatedReadTime = Math.ceil((totalWordCount / 100) * 60 * 1.5);
 
     return {

@@ -13,11 +13,10 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { FEED_CONFIG } from "@/constants/feed";
-import { VOCAB_SEEDS_PER_MEDIUM } from "@/constants/content-pipeline";
+import { getVocabSeedCountForLength, pickStoryLength } from "@/constants/story-pipeline";
 import { ContentItem, ContentItemInput, ContentGenerationLog } from "@/types/content";
 import { UserProfile } from "@/types/user";
-import { generateSingleContent, generateTopicIdeas, processGeneratedContent, GenerationResult, TopicIdea } from "@/lib/content-generation";
-import { selectScenario } from "@/lib/content-director";
+import { generateSingleContent, generateTopicIdeas, processGeneratedContent, TopicIdea } from "@/lib/content-generation";
 import { getVocabularySeedsWithFallback } from "@/lib/vocabulary-seeder";
 import { createWideEvent } from "@/lib/wide-events";
 
@@ -83,15 +82,6 @@ const getTodayTimestampRange = (): { start: Timestamp; end: Timestamp } => {
         start: Timestamp.fromDate(startOfDay),
         end: Timestamp.fromDate(endOfDay),
     };
-};
-
-/**
- * Convert a date string (YYYY-MM-DD) from content to local date for comparison
- * The stored date is considered to be in UTC and converted to local
- */
-const isDateBeforeToday = (dateString: string): boolean => {
-    const today = getLocalDateString();
-    return dateString < today;
 };
 
 // =============================================================================
@@ -437,9 +427,12 @@ export const generateAndSaveDailyContent = async (
             try {
                 const scenarioIndex = generationOffset + i;
                 const topicOverride = selectedTopics[i];
-                // Get scenario to determine vocab seed count
-                const scenario = selectScenario(userProfile, scenarioIndex, topicOverride, generationSeedSalt);
-                const vocabSeedCount = VOCAB_SEEDS_PER_MEDIUM[scenario.medium] || 2;
+                const storyLength = pickStoryLength(
+                    userProfile.proficiency,
+                    scenarioIndex,
+                    `${generationSeedSalt}-${today}`
+                );
+                const vocabSeedCount = getVocabSeedCountForLength(storyLength);
 
                 // Fetch vocabulary seeds
                 const vocabSeeds = await getVocabularySeedsWithFallback(
@@ -582,9 +575,9 @@ export const generateContentStreaming = async (
 
     wideEvent.endTiming('checks').startTiming('generation');
 
-    // Track entropy dimensions used across all items
-    const mediumsUsed: string[] = [];
-    const speechActsUsed: string[] = [];
+    // Track story-pipeline dimensions used across all items
+    const storyLengthsUsed: string[] = [];
+    const storyDomainsUsed: string[] = [];
     const allVocabSeeds: string[] = [];
     let explorationCount = 0;
 
@@ -611,14 +604,12 @@ export const generateContentStreaming = async (
         try {
             const scenarioIndex = generationOffset + index;
             const topicOverride = selectedTopics[index];
-            // Get scenario to determine vocab seed count
-            const scenario = selectScenario(userProfile, scenarioIndex, topicOverride, generationSeedSalt);
-            const vocabSeedCount = VOCAB_SEEDS_PER_MEDIUM[scenario.medium] || 2;
-
-            // Track entropy dimensions
-            mediumsUsed.push(scenario.medium);
-            speechActsUsed.push(scenario.speechAct.id);
-            if (scenario.isExploration) explorationCount++;
+            const storyLength = pickStoryLength(
+                userProfile.proficiency,
+                scenarioIndex,
+                `${generationSeedSalt}-${today}`
+            );
+            const vocabSeedCount = getVocabSeedCountForLength(storyLength);
 
             // Fetch vocabulary seeds
             const vocabSeeds = await getVocabularySeedsWithFallback(
@@ -632,6 +623,11 @@ export const generateContentStreaming = async (
             // Generate content with vocabulary seeds
             const result = await generateSingleContent(userProfile, scenarioIndex, vocabSeeds, topicOverride, generationSeedSalt);
             const processed = processGeneratedContent(result.content);
+
+            // Track story dimensions from final metadata
+            storyLengthsUsed.push(result.meta.storyLength);
+            storyDomainsUsed.push(result.meta.ideaDomainId);
+            if (result.meta.isExploration) explorationCount++;
 
             const input: ContentItemInput = {
                 title: result.content.title,
@@ -681,8 +677,8 @@ export const generateContentStreaming = async (
     wideEvent
         .endTiming('generation')
         .set('content.items_generated', successCount)
-        .set('entropy.mediums', mediumsUsed)
-        .set('entropy.speech_acts', speechActsUsed)
+        .set('story.lengths', storyLengthsUsed)
+        .set('story.domains', storyDomainsUsed)
         .set('entropy.exploration_count', explorationCount)
         .set('content.vocabulary_seeds', allVocabSeeds);
 

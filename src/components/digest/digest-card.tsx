@@ -19,8 +19,14 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
     const { user } = useAuth();
     const [isDeleting, setIsDeleting] = React.useState(false);
 
-    // Get domain info by matching the topic label
-    const domain = DOMAINS.find(d => d.label === item.topic) || { label: item.topic, icon: "📖" };
+    // Prefer the explicit story-domain metadata, then fallback to label/topic matching
+    const domainFromMeta = item.meta?.ideaDomainId
+        ? DOMAINS.find(d => d.id === item.meta?.ideaDomainId)
+        : undefined;
+    const domain = domainFromMeta || DOMAINS.find(d => d.label === item.topic) || { label: item.topic, icon: "📖" };
+    const mediumLabel = item.medium?.startsWith("story_")
+        ? `story ${item.medium.replace("story_", "")}`
+        : item.medium?.replace(/_/g, " ");
 
     // Format read time
     const readTimeMinutes = Math.max(1, Math.ceil(item.estimatedReadTime / 60));
@@ -78,7 +84,7 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
                         {item.medium && (
                             <>
                                 <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-muted text-muted-foreground uppercase tracking-tight whitespace-nowrap">
-                                    {item.medium.replace(/_/g, " ")}
+                                    {mediumLabel}
                                 </span>
                                 <span className="text-muted-foreground/50">•</span>
                             </>
