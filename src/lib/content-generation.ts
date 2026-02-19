@@ -5,6 +5,7 @@ import { LANGUAGES } from "@/components/language-context";
 import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
 import { ADJACENT_TOPICS } from "@/constants/adjacent-topics";
 import { STORY_PIPELINE_CONFIG, STORY_LENGTH_CONFIG, StoryLength, pickStoryLength } from "@/constants/story-pipeline";
+import { getLanguagePolishInstructions } from "@/constants/story-language-instructions";
 import { UserProfile } from "@/types/user";
 import { GeneratedContentResponse, ContentParagraph, ContentSentence } from "@/types/content";
 
@@ -224,7 +225,7 @@ const buildStoryDraftPrompt = (
     return `${STORY_PIPELINE_CONFIG.agents.storyteller}
 
 TASK:
-Write a high-quality story draft in ${lang} based on the provided idea.
+Write a beautiful, high-impact story draft in ${lang} based on the provided idea.
 
 NON-DETERMINISM NONCE:
 ${entropyNonce}
@@ -238,17 +239,57 @@ IDEA PACKAGE:
 - Ending style: ${idea.endingStyle}
 
 WRITING CONFIG:
-- Story length profile: ${storyLength}
-- Paragraph target: ${lengthConfig.paragraphRange[0]}-${lengthConfig.paragraphRange[1]}
-- Word target: ${lengthConfig.wordCountRange[0]}-${lengthConfig.wordCountRange[1]}
-- Persona voice: ${personaStyle}
+- Story length class: ${storyLength}
+- Paragraph cap range: ${lengthConfig.paragraphRange[0]}-${lengthConfig.paragraphRange[1]}
+- Word cap range: ${lengthConfig.wordCountRange[0]}-${lengthConfig.wordCountRange[1]}
+- You control internal story architecture and pacing.
+- Persona lens (must be visible in worldview and voice): ${personaStyle}
 
-RULES:
+STORYTELLING OPERATING PRINCIPLES:
+1. Reception over expression:
+- Engineer a felt experience in the reader.
+- Optimize for what the reader will see, feel, and remember.
+2. World fit and worldbuilding:
+- Ground the story in a world the reader can enter quickly.
+- Use concrete social cues, believable constraints, and specific details.
+- If introducing a fresh angle, bridge from familiar assumptions first.
+3. The context-conflict dance:
+- Alternate context and conflict pressure.
+- Use a "but/therefore" flow, not an "and then" summary flow.
+- Every beat should create or resolve tension.
+4. Zoom into moments (PAST):
+- Place: specify where we are.
+- Actions: show what is physically happening.
+- Speech: include at least one exact line of dialogue.
+- Thoughts: include at least one raw internal thought.
+5. Stakes:
+- Make clear what can be lost (risk) or gained (opportunity).
+- Stakes can be social, emotional, practical, or identity-based.
+6. Cognitive hospitality:
+- Prefer ordinary words and clean sentence flow.
+- Keep it easy to process without becoming flat.
+- Keep the voice conversational, like speaking to one close friend.
+
+QUALITY BAR:
+- Avoid generic AI phrasing and motivational fluff.
+- Avoid empty abstractions; root ideas in concrete moments.
+- Avoid long context dumps before story movement begins.
+- Avoid "not just X, but Y" constructions unless absolutely necessary.
+- Do NOT write in a theatrical storytelling voice.
+- Preserve consistency of character behavior and world logic.
+
+STRUCTURE CHECKLIST:
+- Open with an immediate scene anchor in the first 1-2 sentences.
+- Include at least 2 meaningful turns in the narrative.
+- Include one memorable concrete detail that could only exist in this story.
+- End on a resonant turn, decision, realization, or consequence.
+
+CONSTRAINTS:
 - Focus on story quality and coherence.
-- Build a clear arc: setup -> tension -> shift -> resolution.
-- Keep language natural and native.
+- Keep language natural and native for ${lang}.
 - Do NOT add translations.
 - Do NOT optimize for learner simplification yet.
+- Return only the requested JSON.
 
 Return JSON:
 {
@@ -272,6 +313,7 @@ const buildTutorPrompt = (
     const proficiency = PROFICIENCY_LEVELS.find(p => p.id === user.proficiency);
     const complexity = FEED_CONFIG.complexity[user.proficiency] || FEED_CONFIG.complexity[3];
     const lengthConfig = STORY_LENGTH_CONFIG[storyLength];
+    const languageInstructions = getLanguagePolishInstructions(user.targetLanguage);
     const vocabSection = vocabularySeeds.length > 0
         ? `\nVOCABULARY SEEDS (use naturally, don't force):\n${vocabularySeeds.map(v => `- ${v}`).join("\n")}`
         : "";
@@ -295,6 +337,9 @@ QUALITY TARGETS:
 - Keep narrative arc intact.
 - Keep paragraph count within ${lengthConfig.paragraphRange[0]}-${lengthConfig.paragraphRange[1]}.
 - Aim for sentence length around ${complexity.sentenceLength[0]}-${complexity.sentenceLength[1]} words.
+
+LANGUAGE-SPECIFIC INSTRUCTION SET (${lang}):
+${languageInstructions}
 
 IDEA:
 - Topic: ${idea.topic}

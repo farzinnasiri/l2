@@ -20,6 +20,7 @@ export const metadata: Metadata = {
 
 import { OnboardingProvider } from "@/components/onboarding-provider";
 import { WalkthroughProvider } from "@/components/walkthrough-provider";
+import { DevServiceWorkerCleanup } from "@/components/dev-sw-cleanup";
 
 export default function RootLayout({
   children,
@@ -29,6 +30,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={inter.className} suppressHydrationWarning>
+        <DevServiceWorkerCleanup />
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

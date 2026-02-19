@@ -176,6 +176,7 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 - `src/lib/vocabulary-seeder.ts` — Hot/cold term injection strategy
 - `src/constants/feed.ts` — Feed configuration (limits, complexity by level)
 - `src/constants/story-pipeline.ts` — Story length configs, pass temperatures, and prompt-agent settings
+- `src/constants/story-language-instructions.ts` — Per-language tutor instruction sets (it/de/es)
 - `src/constants/adjacent-topics.ts` — 150 exploration topics
 
 **Generation Notes**:
@@ -184,11 +185,14 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
   2. Story draft generation (quality-first storytelling, no learner simplification yet)
   3. Tutor polishing (level adaptation, native flow cleanup, translations/sentence alignment)
 - Story output is currently storytelling-only with 3 configurations: `short`, `medium`, `long`.
+- Prompt architecture:
+  - Pass 2 (Storyteller): shared main storytelling prompt body only
+  - Pass 3 (Tutor/Polisher): shared tutor prompt + appended language-specific instruction set
 - Seed salt is user-specific (uid) and offset by previous daily count to avoid repeat combos.
 - User profile signals are split by pass:
   - Pass 1: interests/domains + exploration
   - Pass 2: persona voice + story length
-  - Pass 3: proficiency constraints + vocabulary seed injection
+  - Pass 3: proficiency constraints + vocabulary seed injection + language-specific realism constraints
 - `FEED_CONFIG` still controls daily limits and baseline complexity mapping.
 
 ### Authentication

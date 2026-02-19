@@ -45,7 +45,7 @@ export const FEED_CONFIG = {
     maxDailyItems: 20,
 
     /** Number of items per generation batch */
-    batchSize: 5,
+    batchSize: 1,
 
     /** Don't generate new content if user has >= this many unread items */
     maxUnreadBeforeBlock: 15,
