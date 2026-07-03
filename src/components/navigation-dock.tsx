@@ -27,19 +27,15 @@ const NAV_ITEMS = [
     },
 ];
 
-// Badge component for unread count
 function UnreadBadge({ count, hasStale }: { count: number; hasStale: boolean }) {
     if (count === 0) return null;
 
-    // Warning colors only show when there's unacknowledged stale content
-    // Once dismissed, badge returns to normal blue
-    let bgColor = "bg-blue-500"; // Normal (default)
+    let badgeClass = "bg-primary text-primary-foreground";
     if (hasStale) {
-        // Only show warning colors if stale content not acknowledged
         if (count > FEED_CONFIG.badgeThresholds.warning) {
-            bgColor = "bg-red-500"; // Critical
+            badgeClass = "bg-destructive text-white";
         } else if (count > FEED_CONFIG.badgeThresholds.normal) {
-            bgColor = "bg-orange-500"; // Warning
+            badgeClass = "bg-amber-500 text-white";
         }
     }
 
@@ -54,7 +50,7 @@ function UnreadBadge({ count, hasStale }: { count: number; hasStale: boolean }) 
                 "flex items-center justify-center",
                 "text-[10px] font-bold text-white",
                 "px-1",
-                bgColor,
+                badgeClass,
                 staleRing
             )}
         >

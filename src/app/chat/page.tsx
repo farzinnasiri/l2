@@ -409,25 +409,25 @@ export default function ChatPage() {
     const hasReachedLimit = turnCount >= maxTurns;
 
     return (
-        <div className={`flex flex-col h-screen overflow-hidden bg-gradient-to-b ${langConfig.gradient}`}>
+        <div className="flex h-screen flex-col overflow-hidden bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background))]">
             {/* Header */}
-            <header className="fixed top-0 left-0 right-0 px-6 py-4 flex items-center gap-4 bg-white/60 dark:bg-black/60 backdrop-blur-xl border-b border-white/20 dark:border-white/5 z-[100] transition-all duration-300">
+            <header className="fixed top-0 left-0 right-0 px-6 py-4 flex items-center gap-4 bg-background/70 backdrop-blur-xl border-b border-border/50 z-[100] transition-all duration-300">
                 <div className="relative">
-                    <div className="h-10 w-10 rounded-full bg-white dark:bg-black shadow-sm flex items-center justify-center border border-black/5 dark:border-white/10">
+                    <div className="h-10 w-10 rounded-full bg-card shadow-sm flex items-center justify-center border border-border/50">
                         <span className="font-serif font-black text-xl tracking-tighter text-foreground">L<span className="text-xs align-top">2</span></span>
                     </div>
-                    <div className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-black bg-green-500"></div>
+                    <div className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-background bg-primary"></div>
                 </div>
                 <div className="flex flex-col flex-1">
                     <h1 className="text-base font-bold leading-none text-foreground">L2</h1>
-                    <span className={`text-[10px] font-bold tracking-widest uppercase mt-0.5 ${langConfig.voiceColor}`}>
+                    <span className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-primary">
                         {langConfig.label}
                     </span>
                 </div>
 
                 {/* Turn Counter */}
                 {!isLoadingSession && session && (
-                    <div className={`px-3 py-1 rounded-full text-xs font-medium ${hasReachedLimit ? 'bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300' : 'bg-muted text-muted-foreground'}`}>
+                    <div className={`px-3 py-1 rounded-full text-xs font-medium ${hasReachedLimit ? 'bg-destructive/10 text-destructive' : 'bg-primary-soft text-primary-soft-foreground'}`}>
                         {turnCount}/{maxTurns}
                     </div>
                 )}
@@ -489,7 +489,7 @@ export default function ChatPage() {
                                     {/* Avatar (AI Only) */}
                                     {msg.role === "ai" && (
                                         <div className="shrink-0 mt-1">
-                                            <div className="h-8 w-8 rounded-full bg-white dark:bg-black shadow-sm border border-black/5 dark:border-white/10 flex items-center justify-center">
+                                            <div className="h-8 w-8 rounded-full bg-card shadow-sm border border-border/50 flex items-center justify-center">
                                                 <span className="font-serif font-black text-base tracking-tighter text-foreground">L<span className="text-[8px] align-top">2</span></span>
                                             </div>
                                         </div>
