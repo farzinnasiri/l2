@@ -1,7 +1,9 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore, ReactNode } from "react";
+import { createContext, useContext, useEffect, useSyncExternalStore, ReactNode } from "react";
 import { LANGUAGES, LanguageCode } from "@/constants/languages";
+import { useAuth } from "@/components/auth-context";
+import { useOnboarding } from "@/components/onboarding-provider";
 
 export { LANGUAGES };
 export type { LanguageCode };
@@ -14,11 +16,13 @@ interface LanguageState {
 const LanguageContext = createContext<LanguageState | undefined>(undefined);
 
 const LANGUAGE_STORAGE_EVENT = "l2-language-change";
+const LANGUAGE_STORAGE_KEY = "l2-language";
+const LANGUAGE_OWNER_KEY = "l2-language-owner";
 
 function getStoredLanguage(): LanguageCode {
     if (typeof window === "undefined") return "it";
 
-    const saved = localStorage.getItem("l2-language") as LanguageCode;
+    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY) as LanguageCode;
     return saved && LANGUAGES[saved] ? saved : "it";
 }
 
@@ -33,14 +37,32 @@ function subscribeToLanguageChanges(callback: () => void) {
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
+    const { user } = useAuth();
+    const { profile } = useOnboarding();
     const language = useSyncExternalStore(
         subscribeToLanguageChanges,
         getStoredLanguage,
         (): LanguageCode => "it"
     );
 
+    useEffect(() => {
+        if (!user || !profile?.targetLanguage || !LANGUAGES[profile.targetLanguage as LanguageCode]) return;
+
+        const profileLanguage = profile.targetLanguage as LanguageCode;
+        const languageOwner = localStorage.getItem(LANGUAGE_OWNER_KEY);
+
+        if (languageOwner === user.uid) return;
+
+        localStorage.setItem(LANGUAGE_STORAGE_KEY, profileLanguage);
+        localStorage.setItem(LANGUAGE_OWNER_KEY, user.uid);
+        window.dispatchEvent(new Event(LANGUAGE_STORAGE_EVENT));
+    }, [user, profile?.targetLanguage]);
+
     const setLanguage = (lang: LanguageCode) => {
-        localStorage.setItem("l2-language", lang);
+        localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+        if (user) {
+            localStorage.setItem(LANGUAGE_OWNER_KEY, user.uid);
+        }
         window.dispatchEvent(new Event(LANGUAGE_STORAGE_EVENT));
     };
 
