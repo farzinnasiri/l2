@@ -6,6 +6,39 @@ export const languageValidator = v.union(
   v.literal("es"),
 );
 
+export const srsLevelValidator = v.union(
+  v.literal(0),
+  v.literal(1),
+  v.literal(2),
+  v.literal(3),
+  v.literal(4),
+);
+
+export const proficiencyValidator = v.union(
+  v.literal(1),
+  v.literal(2),
+  v.literal(3),
+  v.literal(4),
+  v.literal(5),
+  v.literal(6),
+);
+
+export const personaValidator = v.union(
+  v.literal(1),
+  v.literal(2),
+  v.literal(3),
+  v.literal(4),
+  v.literal(5),
+);
+
+export const missionValidator = v.union(
+  v.literal(1),
+  v.literal(2),
+  v.literal(3),
+  v.literal(4),
+  v.literal(5),
+);
+
 export const termMeaningValidator = v.object({
   translation: v.string(),
   grammaticalContext: v.optional(v.string()),

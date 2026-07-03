@@ -82,8 +82,8 @@ export default function ChatPage() {
         session ? { sessionId: session.id as Id<"chatSessions"> } : "skip",
     );
     const createSession = useMutation(api.chat.createSession);
-    const addMessage = useMutation(api.chat.addMessage);
-    const incrementTurnCount = useMutation(api.chat.incrementTurnCount);
+    const beginTurn = useMutation(api.chat.beginTurn);
+    const completeTurn = useMutation(api.chat.completeTurn);
 
     // ==========================================================================
     // Session Initialization
@@ -212,9 +212,8 @@ export default function ChatPage() {
         abortControllerRef.current = new AbortController();
 
         try {
-            const userMessageDoc = await addMessage({
+            const userMessageDoc = await beginTurn({
                 sessionId: session.id as Id<"chatSessions">,
-                role: 'user',
                 content: messageText,
             });
             if (!userMessageDoc) throw new Error("Failed to save user message");
@@ -256,11 +255,11 @@ export default function ChatPage() {
                 language
             );
 
-            const aiMessageDoc = await addMessage({
+            const completedTurn = await completeTurn({
                 sessionId: session.id as Id<"chatSessions">,
-                role: 'assistant',
                 content: aiResponseText,
             });
+            const aiMessageDoc = completedTurn.message;
             if (!aiMessageDoc) throw new Error("Failed to save AI message");
             const aiMessage = chatMessageFromDoc(aiMessageDoc);
 
@@ -283,8 +282,7 @@ export default function ChatPage() {
                 return m;
             }));
 
-            const newTurnCount = await incrementTurnCount({ sessionId: session.id as Id<"chatSessions"> });
-            setTurnCount(newTurnCount);
+            setTurnCount(completedTurn.turnCount);
         } catch (error) {
             console.error('Failed to send message:', error);
 
@@ -307,7 +305,7 @@ export default function ChatPage() {
                 setIsSending(false);
             }
         }
-    }, [input, user?.uid, session, profile, language, isSending, turnCount, messages, addMessage, incrementTurnCount]);
+    }, [input, user?.uid, session, profile, language, isSending, turnCount, messages, beginTurn, completeTurn]);
 
     // ==========================================================================
     // Voice Recording

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { FEED_CONFIG } from "@/constants/feed";
-import { LANGUAGES } from "@/components/language-context";
+import { LANGUAGES } from "@/constants/languages";
 import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
 import { ADJACENT_TOPICS } from "@/constants/adjacent-topics";
 import { STORY_PIPELINE_CONFIG, STORY_LENGTH_CONFIG, StoryLength, pickStoryLength } from "@/constants/story-pipeline";

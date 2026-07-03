@@ -20,6 +20,13 @@ import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { termFromDoc } from "@/lib/convex-mappers";
 
+type SrsLevel = 0 | 1 | 2 | 3 | 4;
+
+function parseSrsLevel(value: string): SrsLevel {
+    const parsed = Number(value);
+    return parsed >= 0 && parsed <= 4 ? parsed as SrsLevel : 0;
+}
+
 // Add props interface
 interface AddTermModalProps {
     uid: string;
@@ -100,7 +107,7 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
                 term,
                 meanings: finalMeanings,
                 notes,
-                status: parseInt(status),
+                status: parseSrsLevel(status),
             });
             if (!saved) {
                 throw new Error("Term was not saved");

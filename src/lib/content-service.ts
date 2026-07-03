@@ -44,7 +44,6 @@ export const generateContentStreaming = async (
     uid: string,
     userProfile: UserProfile,
     onItemGenerated: (item: ContentItem) => void,
-    collectionName: string = "terms",
     forceGenerate: boolean = false,
     saveGeneratedItem?: SaveGeneratedContent,
     incrementGenerationLog?: IncrementGenerationLog,
@@ -103,7 +102,6 @@ export const generateContentStreaming = async (
             const vocabSeedCount = getVocabSeedCountForLength(storyLength);
             const vocabSeeds = await getVocabularySeedsWithFallback(
                 uid,
-                collectionName,
                 vocabSeedCount,
                 `${today}-${index}`,
             );

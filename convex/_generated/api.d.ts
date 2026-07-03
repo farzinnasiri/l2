@@ -10,6 +10,7 @@
 
 import type * as chat from "../chat.js";
 import type * as digest from "../digest.js";
+import type * as practice from "../practice.js";
 import type * as settings from "../settings.js";
 import type * as terms from "../terms.js";
 import type * as users from "../users.js";
@@ -24,6 +25,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   chat: typeof chat;
   digest: typeof digest;
+  practice: typeof practice;
   settings: typeof settings;
   terms: typeof terms;
   users: typeof users;

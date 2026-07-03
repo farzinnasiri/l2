@@ -3,10 +3,10 @@
 import React, { createContext, useContext, useState, useCallback, ReactNode } from "react";
 import { useAuth } from "@/components/auth-context";
 import { ContentItem } from "@/types/content";
-import { FEED_CONFIG } from "@/constants/feed";
 import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { contentItemFromDoc } from "@/lib/convex-mappers";
+import { FEED_CONFIG } from "@/constants/feed";
 
 // =============================================================================
 // Types
@@ -71,8 +71,8 @@ export function ContentProvider({ children }: ContentProviderProps) {
     const generationStatus = useQuery(
         api.digest.generationStatus,
         shouldQuery ? {
-            maxUnreadBeforeBlock: FEED_CONFIG.maxUnreadBeforeBlock,
             maxDailyItems: FEED_CONFIG.maxDailyItems,
+            maxUnreadBeforeBlock: FEED_CONFIG.maxUnreadBeforeBlock,
         } : "skip",
     );
 

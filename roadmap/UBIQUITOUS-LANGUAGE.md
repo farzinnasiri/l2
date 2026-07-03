@@ -23,8 +23,8 @@
 | **Proficiency Level** (1-6) | A self-reported skill level controlling content complexity. | Determines word counts, grammar, and "grime" rules. |
 | **Persona** (1-5) | The "voice" AI uses to speak to the user. Defines style, vocabulary, and cultural register. | • 1: The Insider • 2: The Journalist • 3: The Thinker • 4: The Catalyst • 5: The Tourguide |
 | **Mission** (1-5) | User's primary learning goal. Informs content topic selection. | • 1: Social Ninja • 2: The Professional • 3: The Explorer • 4: The Intellectual • 5: The Resident |
-| **Domain** | A topic category (e.g., `food_dining`, `tech_software`). User selects 1+ during onboarding. | Maps to `DOMAIN_TO_MEDIUM_MAP` for artifact selection. |
-| **Exploration Topic** | An "adjacent" topic the system picks (20% chance) to introduce variety. | E.g., if user likes Food, we might show "Kitchen Tech". |
+| **Domain** | A topic category (e.g., `food_dining`, `tech_software`). User selects 1+ during onboarding. | Used by the story pipeline to shape idea generation and exploration. |
+| **Exploration Topic** | An "adjacent" topic the system may pick to introduce variety. | Current story pipeline controls the exact exploration mix. |
 
 ---
 
@@ -35,10 +35,10 @@
 | **Term** | A single word or phrase being learned. Core entity of the app. | [index.ts](file:///Users/farzin/MyProjects/L2/src/types/index.ts) |
 | **TermMeaning** | One translation of a Term, including grammatical context and an example sentence. A Term has 1+ meanings. | `Term.meanings[]` |
 | **SRS Level** (0-4) | Spaced Repetition System "mastery" level. 0 = new, 4 = mastered. | `Term.status` |
-| **SRS Interval** | Days until a term is due for review. `[0, 1, 3, 7, 30]` for levels 0-4. | `PRACTICE_CONFIG.SRS_INTERVALS` |
-| **Overdue Term** | A term past its SRS interval, prioritized in practice sessions. | `isOverdue()` in `practice-logic.ts` |
-| **Fresh Add** | A Level 0 term added within the last 48 hours. Prioritized in practice. | `PRACTICE_CONFIG.FRESH_WINDOW_HOURS` |
-| **Stale New** | A Level 0 term older than 48 hours. Lower priority than Fresh Adds. | Pool logic in `selectSessionTerms()` |
+| **SRS Interval** | Days until a term is due for review. `[0, 1, 3, 7, 30]` for levels 0-4. | `convex/practice.ts` |
+| **Overdue Term** | A term past its SRS interval, prioritized in practice sessions. | `isOverdue()` in `convex/practice.ts` |
+| **Fresh Add** | A Level 0 term added within the last 48 hours. Prioritized in practice. | `convex/practice.ts` |
+| **Stale New** | A Level 0 term older than 48 hours. Lower priority than Fresh Adds. | Pool logic in `convex/practice.ts` |
 | **Bridge Term** | A term from the user's library that appears in the context phrase of another selected term. Builds associative memory. | 20% of session allocation. |
 
 ---
@@ -48,17 +48,16 @@
 | Term | Definition | Code Reference |
 | :--- | :--- | :--- |
 | **Daily Digest** | The feature that delivers AI-generated reading content each day. | Route: `/feed` |
-| **ContentItem** | A single piece of generated content stored in `users/{uid}/digest`. | [content.ts](file:///Users/farzin/MyProjects/L2/src/types/content.ts) |
-| **Medium** | The "artifact type" of content (e.g., `whatsapp`, `tweet`, `blog_post`). Dictates format and length. | `MEDIUMS` in `content-pipeline.ts` |
-| **Speech Act** | The social "move" demonstrated (e.g., Apology, Complaint, Refusal). | `SPEECH_ACTS` in `content-pipeline.ts` |
-| **Graded Realism** | Core content philosophy: "Authentic messiness, strategically comprehensible." | —  |
-| **Grime Level** | Linguistic constraints by proficiency. Controls fillers, typos, and grammar slack. | `GRIME_MATRIX` in `content-pipeline.ts` |
+| **ContentItem** | A single piece of generated content stored in the Convex `digestItems` table. | [content.ts](file:///Users/farzin/MyProjects/L2/src/types/content.ts), `convex/digest.ts` |
+| **Medium** | Current story pipeline stores a `story_short`, `story_medium`, or `story_long` marker. Older artifact-style mediums are not active. | `story-pipeline.ts`, `content-generation.ts` |
+| **Story Pipeline** | Active content-generation flow: idea → storyteller draft → tutor/polisher. | `content-generation.ts` |
+| **Graded Realism** | Older content-director concept for artifact-like content. Treat as legacy/experimental unless reactivated. | `content-pipeline.ts`, `content-director.ts` |
 | **Hook** | An English one-liner explaining the "social move" in the content. | `ContentItem.hook` |
 | **Stealable** | A native-sounding phrase highlighted for the user to "steal" and use. | `ContentItem.stealables[]` |
 | **Reading Mode** | UI display mode: `sentence`, `paragraph`, or `article`. | `FEED_CONFIG.readingModes` |
 | **Content Status** | Lifecycle stage: `unread` → `in_progress` → `complete`. | `ContentItem.status` |
 | **Stale Content** | An unread item older than 1 day. Triggers "Generate Fresh Content" prompt. | `FEED_CONFIG.staleContentDays` |
-| **Unread Block** | System blocks new generation if user has ≥5 unread items. | `FEED_CONFIG.maxUnreadBeforeBlock` |
+| **Unread Block** | System blocks new generation when unread content reaches the backend Digest limit. | `convex/digest.ts` |
 
 ---
 
@@ -66,15 +65,11 @@
 
 | Term | Definition | Code Reference |
 | :--- | :--- | :--- |
-| **Content Director** | Pre-LLM module that selects the scenario *before* calling AI. | [content-director.ts](file:///Users/farzin/MyProjects/L2/src/lib/content-director.ts) |
-| **Scenario** | The complete "recipe" for one content item (Medium, Topic, Angle, Tone, etc.). | `ContentScenario` type |
-| **Angle Directive** | How to approach a topic (e.g., `zoom_micro`, `origin_story`, `myth_buster`). | `ANGLE_DIRECTIVES` |
-| **Take** | Stance or perspective (e.g., `contrarian`, `nostalgic`, `provocateur`). | `TAKES` |
-| **Tone** | Emotional coloring (e.g., `sarcastic`, `enthusiastic`, `stoic`). | `TONES` |
-| **Length Jitter** | ±20% random variance on word count for natural variety. | `ENTROPY_CONFIG.lengthVariance` |
-| **Vocabulary Seeder** | Module that injects user's own terms into content. Uses Hot/Cold pool. | [vocabulary-seeder.ts](file:///Users/farzin/MyProjects/L2/src/lib/vocabulary-seeder.ts) |
-| **Hot Pool** | Terms reviewed in last 3 days → 60% of seeds. Reinforces recent learning. | `HOT_POOL_DAYS` |
-| **Cold Pool** | Terms not reviewed in 7+ days → 40% of seeds. Retrieval practice. | `COLD_POOL_DAYS` |
+| **Topic Idea** | First-pass LLM output describing topic, domain, premise, conflict, and ending style. | `TopicIdea` in `content-generation.ts` |
+| **Story Draft** | Second-pass story-only output before learner adaptation and translations. | `generateStoryDraft()` |
+| **Tutor Polish** | Third-pass output that adapts the draft to proficiency, native flow, translations, and stealables. | `polishStory()` |
+| **Story Length** | `short`, `medium`, or `long`; controls story size and vocabulary seed count. | `story-pipeline.ts` |
+| **Vocabulary Seeder** | Currently disabled because Convex owns term reads and the active generation path runs through Next server actions. | [vocabulary-seeder.ts](file:///Users/farzin/MyProjects/L2/src/lib/vocabulary-seeder.ts) |
 
 ---
 
@@ -82,19 +77,19 @@
 
 | Term | Definition | Code Reference |
 | :--- | :--- | :--- |
-| **Practice Session** | A focused review of items from the user's library. Duration is Short (5 terms) or Long (10 terms). | [practice-logic.ts](file:///Users/farzin/MyProjects/L2/src/lib/practice-logic.ts) |
-| **Practice Mode** | The selection algorithm used to pick terms for a session. | `PracticeMode` type |
+| **Practice Session** | A focused review of items from the user's library. Duration is Short (5 terms) or Long (10 terms). Convex selects eligible terms. | `convex/practice.ts` |
+| **Practice Mode** | The selection algorithm used to pick terms for a session. | `convex/practice.ts`, `PracticeMode` type |
 | **Smart Mode** | Primary SRS algorithm. Prioritizes overdue terms and recent adds. | `PRACTICE_MODES.SMART` |
 | **Newest Mode** | Targets recently created terms to reinforce fresh memory. | `PRACTICE_MODES.NEWEST` |
 | **Hardest Mode** | Focuses on terms with a high burden (high review count, low SRS level). | `PRACTICE_MODES.HARDEST` |
 | **Random Mode** | A pure shuffle of the whole library for variety. | `PRACTICE_MODES.RANDOM` |
-| **PracticeTask** | A single question within a session. Each term gets 2 tasks. | `PracticeTask` type |
+| **PracticeTask** | A single question within a session. Each term gets 2 tasks. Task rendering remains frontend-owned. | `PracticeTask` type |
 | **Context Inference** | Task type: fill-in-the-blank with 4 multiple-choice options. | `type: 'context-inference'` |
 | **Sentence Scramble** | Task type: reorder words to form a correct sentence. | `type: 'sentence-scramble'` |
-| **Session Cooldown** | 12-hour window where a just-practiced term won't reappear. | `PRACTICE_CONFIG.COOLDOWN_HOURS` |
-| **Pool Weights** | (Smart Mode only) Target distribution of term types per session. | `PRACTICE_CONFIG.POOL_WEIGHTS` |
+| **Session Cooldown** | 12-hour window where a just-practiced term won't reappear. | `convex/practice.ts` |
+| **Pool Weights** | (Smart Mode only) Target distribution of term types per session. | `convex/practice.ts` |
 | **Peek** | When a user reveals options early. Prevents term from leveling up that session. | `SessionStats.peekCount` |
-| **Promotion** | When a term advances to the next SRS level after a correct answer. | `SessionStats.promotedTerms` |
+| **Promotion** | When a term advances to the next SRS level after a clean practice outcome. Convex owns the final SRS update. | `convex/terms.ts` |
 
 ---
 
@@ -114,7 +109,7 @@
 | Term | Definition | Usage Rule |
 | :--- | :--- | :--- |
 | **Chat Surface** | The single persistent conversation interface in `/chat`. | Use for the overall product surface. Avoid calling this a mode. |
-| **Chat Thread** | One ongoing conversation session with the AI. Holds context until the user resets or starts another thread. | Use for a specific conversation instance. |
+| **Chat Thread** | One ongoing Convex `chatSessions` record with messages in `chatMessages`. Holds context until the user resets or starts another thread. | Use for a specific conversation instance. |
 | **Chat Flow** | A structured path the user can enter inside the chat surface, such as Tutor, Roleplay, Digest Discussion, Practice Session, Quick Scenario, Flirt, or Guided Sentence Build. | Prefer this as the main product term. |
 | **Flow Kickoff** | The action that starts a chat flow, such as tapping Smart Entry, a chip, or typing a request. | Use when describing how a flow begins. |
 | **Flow Switch** | A user-initiated change from one active chat flow to another inside the same chat surface. | Use instead of "mode switch" in product docs. |

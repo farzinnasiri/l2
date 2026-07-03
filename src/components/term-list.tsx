@@ -46,12 +46,13 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
     const termDocs = useQuery(api.terms.list, {
         language,
         search,
+        favoriteOnly: activeTab === "favorites",
         sortBy,
         sortDir,
     });
     const updateTerm = useMutation(api.terms.update);
     const removeTerm = useMutation(api.terms.remove);
-    const queryCacheKey = useMemo(() => JSON.stringify({ language, search, sortBy, sortDir }), [language, search, sortBy, sortDir]);
+    const queryCacheKey = useMemo(() => JSON.stringify({ language, search, sortBy, sortDir, activeTab }), [language, search, sortBy, sortDir, activeTab]);
     const cachedTerms = termListCache.get(queryCacheKey) ?? null;
     const fetchedTerms = useMemo(() => termDocs?.map(termFromDoc), [termDocs]);
     const isLoading = termDocs === undefined && cachedTerms === null;
@@ -63,16 +64,16 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
 
     const allTerms = useMemo(() => {
         const mapped = fetchedTerms ?? cachedTerms ?? [];
-        if (!latestTerm || mapped.some((term) => term.id === latestTerm.id)) {
+        if (
+            !latestTerm ||
+            mapped.some((term) => term.id === latestTerm.id) ||
+            (activeTab === "favorites" && !latestTerm.favorite)
+        ) {
             return mapped;
         }
         return [latestTerm, ...mapped];
-    }, [fetchedTerms, cachedTerms, latestTerm]);
-    const terms = useMemo(() => {
-        return activeTab === "favorites"
-            ? allTerms.filter((term) => term.favorite)
-            : allTerms;
-    }, [activeTab, allTerms]);
+    }, [fetchedTerms, cachedTerms, latestTerm, activeTab]);
+    const terms = allTerms;
 
     useEffect(() => {
         setCurrentPage(1);

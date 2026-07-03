@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, MutationCtx, query, QueryCtx } from "./_generated/server";
+import { Id } from "./_generated/dataModel";
 import {
   contentMetaValidator,
   contentParagraphValidator,
@@ -8,12 +9,29 @@ import {
 } from "./validators";
 import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
 
+const DIGEST_LIMITS = {
+  maxDailyItems: 20,
+  maxUnreadBeforeBlock: 15,
+  listLimit: 100,
+};
+
 const filterValidator = v.union(
   v.literal("all"),
   v.literal("unread"),
   v.literal("bookmarked"),
   v.literal("archived"),
 );
+
+const generatedContentInputValidator = v.object({
+  title: v.string(),
+  topic: v.string(),
+  hook: v.optional(v.string()),
+  medium: v.optional(v.string()),
+  stealables: v.optional(v.array(stealablePhraseValidator)),
+  paragraphs: v.array(contentParagraphValidator),
+  generatedForDate: v.string(),
+  meta: v.optional(contentMetaValidator),
+});
 
 function todayLocalDateString() {
   const now = new Date();
@@ -36,34 +54,126 @@ function wordStats(paragraphs: Array<{ sentences: Array<{ text: string }> }>) {
   };
 }
 
+type DigestCtx = QueryCtx | MutationCtx;
+type UserId = Id<"users">;
+
+async function unreadItems(ctx: DigestCtx, userId: UserId) {
+  const unread = await ctx.db
+    .query("digestItems")
+    .withIndex("by_userId_and_isDeleted_and_status_and_createdAt", (q) =>
+      q.eq("userId", userId).eq("isDeleted", false).eq("status", "unread"),
+    )
+    .order("desc")
+    .take(DIGEST_LIMITS.listLimit);
+  const inProgress = await ctx.db
+    .query("digestItems")
+    .withIndex("by_userId_and_isDeleted_and_status_and_createdAt", (q) =>
+      q.eq("userId", userId).eq("isDeleted", false).eq("status", "in_progress"),
+    )
+    .order("desc")
+    .take(DIGEST_LIMITS.listLimit);
+  return [...unread, ...inProgress].sort((a, b) => b.createdAt - a.createdAt);
+}
+
+async function currentGenerationState(
+  ctx: DigestCtx,
+  userId: UserId,
+) {
+  const today = todayLocalDateString();
+  const unread = await unreadItems(ctx, userId);
+  const hasStale = unread.some((item) => item.generatedForDate < today);
+  const log = await ctx.db
+    .query("digestLogs")
+    .withIndex("by_userId_and_date", (q) => q.eq("userId", userId).eq("date", today))
+    .unique();
+  return {
+    today,
+    unread,
+    hasStale,
+    generatedCount: log?.generatedCount ?? 0,
+    log,
+  };
+}
+
+async function insertGeneratedItem(
+  ctx: MutationCtx,
+  userId: UserId,
+  input: {
+    title: string;
+    topic: string;
+    hook?: string;
+    medium?: string;
+    stealables?: Array<{ phrase: string; explanation: string }>;
+    paragraphs: Array<{ text: string; translation: string; sentences: Array<{ text: string; translation: string; index: number }>; index: number }>;
+    generatedForDate: string;
+    meta?: {
+      pipelineVersion: "story_v1";
+      writerAgent: "storyteller";
+      storyLength: "short" | "medium" | "long";
+      ideaDomainId: string;
+      isExploration: boolean;
+      vocabularySeeds: string[];
+      entropyNonce: string;
+    };
+  },
+) {
+  const stats = wordStats(input.paragraphs);
+  const id = await ctx.db.insert("digestItems", {
+    userId,
+    title: input.title,
+    topic: input.topic,
+    hook: input.hook,
+    medium: input.medium,
+    stealables: input.stealables,
+    paragraphs: input.paragraphs,
+    meta: input.meta,
+    wordCount: stats.wordCount,
+    estimatedReadTime: stats.estimatedReadTime,
+    status: "unread",
+    readProgress: 0,
+    currentSentenceIndex: 0,
+    isBookmarked: false,
+    isDeleted: false,
+    generatedForDate: input.generatedForDate,
+    lastReadAt: null,
+    completedAt: null,
+    createdAt: Date.now(),
+  });
+  return await ctx.db.get(id);
+}
+
 export const list = query({
   args: { filter: v.optional(filterValidator) },
   handler: async (ctx, args) => {
     const userId = await maybeUserId(ctx);
     if (!userId) return [];
-    const items = await ctx.db
+    const filter = args.filter ?? "all";
+    if (filter === "unread") return unreadItems(ctx, userId);
+    if (filter === "bookmarked") {
+      return await ctx.db
+        .query("digestItems")
+        .withIndex("by_userId_and_isDeleted_and_isBookmarked_and_createdAt", (q) =>
+          q.eq("userId", userId).eq("isDeleted", false).eq("isBookmarked", true),
+        )
+        .order("desc")
+        .take(DIGEST_LIMITS.listLimit);
+    }
+    if (filter === "archived") {
+      return await ctx.db
+        .query("digestItems")
+        .withIndex("by_userId_and_isDeleted_and_status_and_completedAt", (q) =>
+          q.eq("userId", userId).eq("isDeleted", false).eq("status", "complete"),
+        )
+        .order("desc")
+        .take(DIGEST_LIMITS.listLimit);
+    }
+    return await ctx.db
       .query("digestItems")
       .withIndex("by_userId_and_isDeleted_and_createdAt", (q) =>
         q.eq("userId", userId).eq("isDeleted", false),
       )
-      .collect();
-
-    const filter = args.filter ?? "all";
-    const filtered = items.filter((item) => {
-      if (filter === "unread") {
-        return item.status === "unread" || item.status === "in_progress";
-      }
-      if (filter === "bookmarked") return item.isBookmarked;
-      if (filter === "archived") return item.status === "complete";
-      return true;
-    });
-
-    return filtered.sort((a, b) => {
-      if (filter === "archived") {
-        return (b.completedAt ?? 0) - (a.completedAt ?? 0);
-      }
-      return b.createdAt - a.createdAt;
-    });
+      .order("desc")
+      .take(DIGEST_LIMITS.listLimit);
   },
 });
 
@@ -83,24 +193,17 @@ export const unreadCount = query({
   handler: async (ctx) => {
     const userId = await maybeUserId(ctx);
     if (!userId) return 0;
-    const items = await ctx.db
-      .query("digestItems")
-      .withIndex("by_userId_and_isDeleted_and_createdAt", (q) =>
-        q.eq("userId", userId).eq("isDeleted", false),
-      )
-      .collect();
-    return items.filter((item) => item.status === "unread" || item.status === "in_progress").length;
+    return (await unreadItems(ctx, userId)).length;
   },
 });
 
 export const generationStatus = query({
   args: {
-    maxUnreadBeforeBlock: v.number(),
-    maxDailyItems: v.number(),
+    maxDailyItems: v.optional(v.number()),
+    maxUnreadBeforeBlock: v.optional(v.number()),
   },
-  handler: async (ctx, args) => {
+  handler: async (ctx) => {
     const userId = await maybeUserId(ctx);
-    const today = todayLocalDateString();
     if (!userId) {
       return {
         shouldGenerate: false,
@@ -110,48 +213,34 @@ export const generationStatus = query({
         generatedCount: 0,
       };
     }
-    const items = await ctx.db
-      .query("digestItems")
-      .withIndex("by_userId_and_isDeleted_and_createdAt", (q) =>
-        q.eq("userId", userId).eq("isDeleted", false),
-      )
-      .collect();
+    const state = await currentGenerationState(ctx, userId);
+    const unreadCount = state.unread.length;
 
-    const unreadItems = items.filter(
-      (item) => item.status === "unread" || item.status === "in_progress",
-    );
-    const hasStale = unreadItems.some((item) => item.generatedForDate < today);
-    const log = await ctx.db
-      .query("digestLogs")
-      .withIndex("by_userId_and_date", (q) => q.eq("userId", userId).eq("date", today))
-      .unique();
-    const generatedCount = log?.generatedCount ?? 0;
-
-    if (unreadItems.length >= args.maxUnreadBeforeBlock) {
+    if (unreadCount >= DIGEST_LIMITS.maxUnreadBeforeBlock) {
       return {
         shouldGenerate: false,
-        reason: `You have ${unreadItems.length} unread items. Read some first!`,
-        hasStale,
-        unreadCount: unreadItems.length,
-        generatedCount,
+        reason: `You have ${unreadCount} unread items. Read some first!`,
+        hasStale: state.hasStale,
+        unreadCount,
+        generatedCount: state.generatedCount,
       };
     }
-    if (generatedCount >= args.maxDailyItems) {
+    if (state.generatedCount >= DIGEST_LIMITS.maxDailyItems) {
       return {
         shouldGenerate: false,
         reason: "Daily content already generated.",
-        hasStale,
-        unreadCount: unreadItems.length,
-        generatedCount,
+        hasStale: state.hasStale,
+        unreadCount,
+        generatedCount: state.generatedCount,
       };
     }
-    if (hasStale && unreadItems.length > 0) {
+    if (state.hasStale && unreadCount > 0) {
       return {
         shouldGenerate: false,
         reason: "You have unread content from previous days.",
         hasStale: true,
-        unreadCount: unreadItems.length,
-        generatedCount,
+        unreadCount,
+        generatedCount: state.generatedCount,
       };
     }
 
@@ -159,48 +248,54 @@ export const generationStatus = query({
       shouldGenerate: true,
       reason: "Ready to generate fresh content!",
       hasStale: false,
-      unreadCount: unreadItems.length,
-      generatedCount,
+      unreadCount,
+      generatedCount: state.generatedCount,
     };
   },
 });
 
-export const saveGenerated = mutation({
+export const saveGeneratedBatch = mutation({
   args: {
-    title: v.string(),
-    topic: v.string(),
-    hook: v.optional(v.string()),
-    medium: v.optional(v.string()),
-    stealables: v.optional(v.array(stealablePhraseValidator)),
-    paragraphs: v.array(contentParagraphValidator),
-    generatedForDate: v.string(),
-    meta: v.optional(contentMetaValidator),
+    items: v.array(generatedContentInputValidator),
+    force: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const userId = await getOrCreateUserId(ctx);
-    const stats = wordStats(args.paragraphs);
-    const id = await ctx.db.insert("digestItems", {
-      userId,
-      title: args.title,
-      topic: args.topic,
-      hook: args.hook,
-      medium: args.medium,
-      stealables: args.stealables,
-      paragraphs: args.paragraphs,
-      meta: args.meta,
-      wordCount: stats.wordCount,
-      estimatedReadTime: stats.estimatedReadTime,
-      status: "unread",
-      readProgress: 0,
-      currentSentenceIndex: 0,
-      isBookmarked: false,
-      isDeleted: false,
-      generatedForDate: args.generatedForDate,
-      lastReadAt: null,
-      completedAt: null,
-      createdAt: Date.now(),
-    });
-    return await ctx.db.get(id);
+    if (args.items.length === 0) return [];
+
+    const state = await currentGenerationState(ctx, userId);
+    if (state.generatedCount + args.items.length > DIGEST_LIMITS.maxDailyItems) {
+      throw new ConvexError("Daily content already generated.");
+    }
+    if (!args.force && state.unread.length >= DIGEST_LIMITS.maxUnreadBeforeBlock) {
+      throw new ConvexError(`You have ${state.unread.length} unread items. Read some first!`);
+    }
+    if (!args.force && state.hasStale && state.unread.length > 0) {
+      throw new ConvexError("You have unread content from previous days.");
+    }
+
+    const saved = [];
+    for (const item of args.items) {
+      const doc = await insertGeneratedItem(ctx, userId, item);
+      if (doc) saved.push(doc);
+    }
+
+    const generatedBy = saved.length;
+    if (generatedBy === 0) return saved;
+    if (state.log) {
+      await ctx.db.patch(state.log._id, {
+        generatedCount: state.log.generatedCount + generatedBy,
+        triggeredAt: Date.now(),
+      });
+    } else {
+      await ctx.db.insert("digestLogs", {
+        userId,
+        date: state.today,
+        generatedCount: generatedBy,
+        triggeredAt: Date.now(),
+      });
+    }
+    return saved;
   },
 });
 
@@ -260,30 +355,5 @@ export const softDelete = mutation({
     if (!item || item.userId !== userId) throw new ConvexError("Content not found");
     await ctx.db.patch(args.id, { isDeleted: true });
     return null;
-  },
-});
-
-export const incrementLog = mutation({
-  args: { date: v.string(), generatedBy: v.number() },
-  handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const existing = await ctx.db
-      .query("digestLogs")
-      .withIndex("by_userId_and_date", (q) => q.eq("userId", userId).eq("date", args.date))
-      .unique();
-    if (existing) {
-      await ctx.db.patch(existing._id, {
-        generatedCount: existing.generatedCount + args.generatedBy,
-        triggeredAt: Date.now(),
-      });
-      return existing.generatedCount + args.generatedBy;
-    }
-    await ctx.db.insert("digestLogs", {
-      userId,
-      date: args.date,
-      generatedCount: args.generatedBy,
-      triggeredAt: Date.now(),
-    });
-    return args.generatedBy;
   },
 });
