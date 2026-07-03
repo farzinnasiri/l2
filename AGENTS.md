@@ -204,6 +204,31 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 - `src/components/auth-context.tsx` — All auth methods
 - `src/components/protected-route.tsx` — Route protection wrapper
 
+### Local Test Users
+
+Use these Clerk test users for local browser testing and agent-driven QA. Both
+have completed onboarding and have seeded Convex terms for practice/feed work.
+
+| User | Email | Language | Notes |
+|------|-------|----------|-------|
+| Bach Hahn | `bachhahn+clerk_test@example.com` | Italian (`it`) | 15 seeded terms |
+| Marco Rubio | `marcorubio+clerk_test@example.com` | German (`de`) | 15 seeded terms |
+
+Do not commit test-user passwords to this file or any tracked source file. The
+shared local password should come from a local secret such as
+`L2_TEST_USER_PASSWORD` in `.env.local`, or from the project owner.
+
+Clerk development test emails use the `+clerk_test` suffix. If a verification
+code is requested in local development, use Clerk's fixed test code `424242`.
+For automated browser sessions, prefer Clerk Agent Tasks or Clerk testing
+helpers over adding an app-level auth bypass.
+
+**Clerk Agent Tasks**: Clerk's beta Agent Tasks API can create a short-lived
+URL that signs an automated agent into the app on behalf of an existing user and
+then redirects to the requested app URL. This is the preferred future direction
+for local agent testing because it exercises real Clerk sessions without
+teaching application code how to bypass authentication.
+
 ### Text-to-Speech (TTS)
 - `src/components/tts-context.tsx` — TTS state management and playback
 - `src/app/tts-actions.ts` — OpenAI speech generation
