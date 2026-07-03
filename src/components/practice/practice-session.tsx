@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { Term } from "@/types";
-import { PracticeTask, selectSessionTerms } from "@/lib/practice-logic";
+import { PracticeTask } from "@/lib/practice-logic";
 import { PRACTICE_MODES, PracticeMode } from "@/constants/practice-config";
 import { generatePracticeTasksAction } from "@/app/practice/actions";
 import { ModeSelectionCard } from "./mode-selection-card";
@@ -15,24 +15,23 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-context";
+import { useLanguage } from "@/components/language-context";
 import { AnimatePresence } from "framer-motion";
 import { createWideEvent } from "@/lib/wide-events";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
-
-interface PracticeSessionProps {
-    allTerms: Term[];
-}
+import { termFromDoc } from "@/lib/convex-mappers";
 
 type SessionState = 'mode-selection' | 'loading' | 'intro' | 'active' | 'summary';
 
-export function PracticeSession({ allTerms }: PracticeSessionProps) {
+export function PracticeSession() {
     const { user } = useAuth();
+    const { language } = useLanguage();
     const router = useRouter();
-    const recordReview = useMutation(api.terms.recordReview);
+    const recordPracticeResult = useMutation(api.terms.recordPracticeResult);
 
     const [state, setState] = useState<SessionState>('mode-selection');
     const [sessionSize, setSessionSize] = useState<number>(10); // Default to 10
@@ -46,28 +45,43 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
     const [toughIds, setToughIds] = useState<string[]>([]);
     const [peekedTasks, setPeekedTasks] = useState<Set<string>>(new Set());
 
+    const sessionSelection = useQuery(api.practice.selectSessionTerms, user && state === 'loading' ? {
+        language,
+        sessionSize: sessionSize === 5 ? 5 : 10,
+        mode: practiceMode,
+    } : "skip");
+
     useEffect(() => {
-        if (allTerms.length > 0 && state === 'loading') {
-            const prepareSession = async () => {
-                const selected = selectSessionTerms(allTerms, sessionSize, practiceMode);
-                setSelectedTerms(selected);
-                try {
-                    const tasksWithOptions = await generatePracticeTasksAction(selected);
-                    setTasks(tasksWithOptions);
-                    setState('intro');
-                } catch (error) {
-                    console.error("Failed to prepare practice session", error);
-                    toast.error("Failed to prepare practice session");
-                    setState('mode-selection');
-                }
-            };
-            prepareSession();
-        }
-    }, [allTerms, state, sessionSize, practiceMode]);
+        if (state !== 'loading' || sessionSelection === undefined) return;
+
+        if (sessionSelection.terms.length === 0) return;
+
+        const prepareSession = async () => {
+            const selected = sessionSelection.terms.map(termFromDoc);
+            setSelectedTerms(selected);
+            try {
+                const tasksWithOptions = await generatePracticeTasksAction(selected);
+                setTasks(tasksWithOptions);
+                setState('intro');
+            } catch (error) {
+                console.error("Failed to prepare practice session", error);
+                toast.error("Failed to prepare practice session");
+                setState('mode-selection');
+            }
+        };
+
+        prepareSession();
+    }, [sessionSelection, state]);
 
     const handleModeSelect = (termCount: number, mode: PracticeMode) => {
         setSessionSize(termCount);
         setPracticeMode(mode);
+        setSelectedTerms([]);
+        setTasks([]);
+        setCurrentIndex(0);
+        setPromotedIds([]);
+        setToughIds([]);
+        setPeekedTasks(new Set());
         setState('loading');
     };
 
@@ -103,18 +117,16 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
             if (!hasFailedAny && !promotedIds.includes(term.id)) {
                 setPromotedIds(prev => [...prev, term.id]);
                 if (user) {
-                    const newStatus = Math.min(4, term.status + 1);
-                    await recordReview({
+                    await recordPracticeResult({
                         id: term.id as Id<"terms">,
-                        status: newStatus,
-                        incrementReviewCount: true,
+                        outcome: "promote",
                     });
                 }
             } else {
                 if (user) {
-                    await recordReview({
+                    await recordPracticeResult({
                         id: term.id as Id<"terms">,
-                        incrementReviewCount: true,
+                        outcome: "review",
                     });
                 }
             }
@@ -137,9 +149,27 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
 
             setState('summary');
         }
-    }, [currentIndex, tasks, toughIds, promotedIds, user, recordReview, sessionSize, selectedTerms, peekedTasks]);
+    }, [currentIndex, tasks, toughIds, promotedIds, user, recordPracticeResult, sessionSize, selectedTerms, peekedTasks]);
 
     if (state === 'mode-selection') return <ModeSelectionCard onSelectMode={handleModeSelect} />;
+
+    if (state === 'loading' && sessionSelection?.terms.length === 0) return (
+        <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-6">
+            <div className="text-center space-y-2">
+                <h1 className="text-2xl font-bold">
+                    {sessionSelection.hasTerms ? "No terms ready" : "Library is empty"}
+                </h1>
+                <p className="text-muted-foreground">
+                    {sessionSelection.hasTerms
+                        ? "Your terms are still in their cooldown window. Try again later."
+                        : "Add some terms to your library to start practicing."}
+                </p>
+            </div>
+            <Button onClick={() => router.push("/")} size="lg" className="rounded-2xl px-8">
+                Go to Dashboard
+            </Button>
+        </div>
+    );
 
     if (state === 'loading') return (
         <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">

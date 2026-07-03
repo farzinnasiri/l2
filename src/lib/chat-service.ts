@@ -7,7 +7,7 @@
 import { ChatMessage, ChatContext, RollingWindowStrategy } from "@/types/chat";
 import { CHAT_CONFIG, getPersonaById, getProficiencyById } from "@/constants/chat-config";
 import { loadPromptTemplate, buildTutorPromptVariables } from "@/prompts";
-import { LANGUAGES } from "@/components/language-context";
+import { LANGUAGES } from "@/constants/languages";
 import { textOutput } from "@/lib/ai-service";
 
 // =============================================================================

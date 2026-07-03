@@ -6,7 +6,6 @@ import { BookOpen, Archive, Bookmark, Plus, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/auth-context";
 import { useContent } from "@/components/content-context";
-import { useLanguage } from "@/components/language-context";
 import { DigestCard } from "@/components/digest/digest-card";
 import { StaleContentPrompt } from "@/components/digest/stale-content-prompt";
 import { ContentReader } from "@/components/digest/content-reader";
@@ -31,7 +30,6 @@ const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
 export default function FeedPage() {
     const { user } = useAuth();
     const { refreshItems, hasStale, canGenerate, generationBlockReason, acknowledgeStale } = useContent();
-    const { getCollectionName } = useLanguage();
     const { profile } = useOnboarding();
 
     const [activeTab, setActiveTab] = useState<TabId>('today');
@@ -45,8 +43,7 @@ export default function FeedPage() {
                 activeTab === 'bookmarks' ? 'bookmarked' :
                     'all';
     const digestDocs = useQuery(api.digest.list, user ? { filter } : "skip");
-    const saveGenerated = useMutation(api.digest.saveGenerated);
-    const incrementLog = useMutation(api.digest.incrementLog);
+    const saveGeneratedBatch = useMutation(api.digest.saveGeneratedBatch);
 
     useEffect(() => {
         if (!digestDocs) return;
@@ -78,22 +75,14 @@ export default function FeedPage() {
             const result = await generateFeedContentAction(
                 user.uid,
                 profile,
-                getCollectionName(),
                 force,
             );
 
-            const savedItems = await Promise.all(
-                result.items.map(async (input) => {
-                    const saved = await saveGenerated(input);
-                    return saved ? contentItemFromDoc(saved) : null;
-                })
-            );
+            const savedDocs = await saveGeneratedBatch({ items: result.items, force });
+            const savedItems = savedDocs.map(contentItemFromDoc);
             const newItems = savedItems.filter((item): item is ContentItem => item !== null);
             if (newItems.length > 0) {
                 setItems(prev => [...newItems, ...prev]);
-            }
-            if (result.generatedForDate && newItems.length > 0) {
-                await incrementLog({ date: result.generatedForDate, generatedBy: newItems.length });
             }
 
             if (result.success) {

@@ -28,6 +28,22 @@ import { SummaryStep } from "@/components/onboarding/summary-step";
 
 const TOTAL_STEPS = 10; // 0 to 9 (including Gap and voice setup pages)
 
+type Proficiency = 1 | 2 | 3 | 4 | 5 | 6;
+type Persona = 1 | 2 | 3 | 4 | 5;
+type Mission = 1 | 2 | 3 | 4 | 5;
+
+function toProficiency(value: number | undefined): Proficiency {
+    return value && value >= 1 && value <= 6 ? value as Proficiency : 1;
+}
+
+function toPersona(value: number | undefined): Persona {
+    return value && value >= 1 && value <= 5 ? value as Persona : 1;
+}
+
+function toMissions(values: number[] | undefined): Mission[] {
+    return (values || []).filter((value): value is Mission => value >= 1 && value <= 5);
+}
+
 const DEFAULT_FORM_DATA: Partial<UserProfile> = {
     displayName: "",
     birthYear: 2000,
@@ -82,10 +98,10 @@ export default function OnboardingPage() {
                 displayName: formData.displayName || user.displayName || "Learner",
                 birthYear: formData.birthYear || 2000,
                 targetLanguage: formData.targetLanguage as "it" | "de" | "es",
-                proficiency: formData.proficiency || 1,
+                proficiency: toProficiency(formData.proficiency),
                 domains: formData.domains || [],
-                persona: formData.persona || 1,
-                missions: formData.missions || [],
+                persona: toPersona(formData.persona),
+                missions: toMissions(formData.missions),
             });
             await saveSettings({
                 voice,

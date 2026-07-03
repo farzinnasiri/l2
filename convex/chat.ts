@@ -1,7 +1,11 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { chatRoleValidator } from "./validators";
 import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
+
+const CHAT_LIMITS = {
+  maxTurnsPerSession: 20,
+  defaultMessageLimit: 80,
+};
 
 export const getMostRecentSession = query({
   args: {},
@@ -41,30 +45,33 @@ export const listMessages = query({
     if (!userId) return [];
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    const limit = Math.min(args.limit ?? CHAT_LIMITS.defaultMessageLimit, CHAT_LIMITS.defaultMessageLimit);
     const messages = await ctx.db
       .query("chatMessages")
       .withIndex("by_sessionId_and_createdAt", (q) => q.eq("sessionId", args.sessionId))
-      .collect();
-    const sorted = messages.sort((a, b) => a.createdAt - b.createdAt);
-    return args.limit ? sorted.slice(-args.limit) : sorted;
+      .order("desc")
+      .take(limit);
+    return messages.reverse();
   },
 });
 
-export const addMessage = mutation({
+export const beginTurn = mutation({
   args: {
     sessionId: v.id("chatSessions"),
-    role: chatRoleValidator,
     content: v.string(),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    if (session.turnCount >= CHAT_LIMITS.maxTurnsPerSession) {
+      throw new ConvexError("Session limit reached");
+    }
     const now = Date.now();
     const id = await ctx.db.insert("chatMessages", {
       userId,
       sessionId: args.sessionId,
-      role: args.role,
+      role: "user",
       content: args.content,
       createdAt: now,
     });
@@ -73,14 +80,28 @@ export const addMessage = mutation({
   },
 });
 
-export const incrementTurnCount = mutation({
-  args: { sessionId: v.id("chatSessions") },
+export const completeTurn = mutation({
+  args: {
+    sessionId: v.id("chatSessions"),
+    content: v.string(),
+  },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    if (session.turnCount >= CHAT_LIMITS.maxTurnsPerSession) {
+      throw new ConvexError("Session limit reached");
+    }
+    const now = Date.now();
+    const id = await ctx.db.insert("chatMessages", {
+      userId,
+      sessionId: args.sessionId,
+      role: "assistant",
+      content: args.content,
+      createdAt: now,
+    });
     const turnCount = session.turnCount + 1;
-    await ctx.db.patch(args.sessionId, { turnCount, updatedAt: Date.now() });
-    return turnCount;
+    await ctx.db.patch(args.sessionId, { turnCount, updatedAt: now });
+    return { message: await ctx.db.get(id), turnCount };
   },
 });

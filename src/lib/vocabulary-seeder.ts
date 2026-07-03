@@ -9,12 +9,10 @@
 
 export const getVocabularySeeds = async (
     uid: string,
-    collectionName: string,
     count: number,
     seed: string
 ): Promise<string[]> => {
     void uid;
-    void collectionName;
     void count;
     void seed;
     return [];
@@ -22,9 +20,8 @@ export const getVocabularySeeds = async (
 
 export const getVocabularySeedsWithFallback = async (
     uid: string,
-    collectionName: string,
     count: number,
     seed: string
 ): Promise<string[]> => {
-    return getVocabularySeeds(uid, collectionName, count, seed);
+    return getVocabularySeeds(uid, count, seed);
 };

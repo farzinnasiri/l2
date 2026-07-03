@@ -23,6 +23,13 @@ import { api } from "../../../../convex/_generated/api";
 import { Id } from "../../../../convex/_generated/dataModel";
 import { termFromDoc } from "@/lib/convex-mappers";
 
+type SrsLevel = 0 | 1 | 2 | 3 | 4;
+
+function parseSrsLevel(value: string): SrsLevel {
+    const parsed = Number(value);
+    return parsed >= 0 && parsed <= 4 ? parsed as SrsLevel : 0;
+}
+
 export default function TermDetail() {
     const { id } = useParams<{ id: string }>();
     const { user, loading: authLoading } = useAuth();
@@ -148,7 +155,7 @@ export default function TermDetail() {
                 term: termText,
                 meanings: meanings,
                 notes,
-                status: parseInt(status),
+                status: parseSrsLevel(status),
                 favorite,
             });
             toast.success("Saved!");

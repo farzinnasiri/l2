@@ -102,7 +102,7 @@ interface ContentItem {
     // ... timestamps
 }
 ```
-**Collection**: `users/{uid}/digest`
+**Table**: `digestItems` with `userId`
 
 ### UserProfile (`src/types/user.ts`)
 ```typescript
@@ -118,7 +118,7 @@ interface UserProfile {
     introWalkthroughStatus?: 'completed' | 'skipped' | null;
 }
 ```
-**Collection**: `users/{uid}`
+**Table**: `users`
 
 ### ChatMessage (`src/types/chat.ts`)
 ```typescript
@@ -129,7 +129,7 @@ interface ChatMessage {
     createdAt: Date;
 }
 ```
-**Collection**: `users/{uid}/chats/{chatId}/messages` (future implementation)
+**Tables**: `chatSessions`, `chatMessages`
 
 ---
 
@@ -140,7 +140,7 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 | Provider | File | Purpose |
 |----------|------|---------|
 | `AuthProvider` | `src/components/auth-context.tsx` | Clerk auth compatibility wrapper |
-| `LanguageProvider` | `src/components/language-context.tsx` | Current target language, collection name |
+| `LanguageProvider` | `src/components/language-context.tsx` | Current target language |
 | `ContentProvider` | `src/components/content-context.tsx` | Daily digest state, generation triggers |
 | `FilterProvider` | `src/components/filter-context.tsx` | Term list sorting/filtering |
 | `OnboardingProvider` | `src/components/onboarding-provider.tsx` | Onboarding flow state |
@@ -152,14 +152,17 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 ## Core Logic Files
 
 ### Term Management
-- `src/lib/gemini.ts` — AI translation, meaning suggestions, transcription
+- `src/lib/ai-service.ts` — AI translation, meaning suggestions, transcription
 - `src/components/add-term-modal.tsx` — Add term UI + logic
 - `src/components/term-list.tsx` — Main term list with caching, pagination, search
+- `convex/terms.ts` — Term persistence, duplicate checks, and SRS review writes
 
 ### Practice System
-- `src/lib/practice-logic.ts` — Term selection algorithms, task generation
-- `src/constants/practice-config.ts` — All practice configuration (intervals, mode definitions)
+- `convex/practice.ts` — Authenticated practice session term selection and cooldown eligibility
+- `src/lib/practice-logic.ts` — Practice task types and task generation helpers
+- `src/constants/practice-config.ts` — Frontend mirror of Convex practice mode names
 - `src/components/practice/` — Practice UI (Minimal Modern Noir carousel)
+- `convex/terms.ts` — Final SRS outcome application (`recordPracticeResult`)
 
 **Practice Modes**:
 1. **Smart**: Balanced SRS algorithm (Pools: 40% overdue, 20% fresh, 20% bridge, 10% stale new, 10% backfill)
@@ -169,16 +172,17 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 
 **Session Configuration**:
 - **Duration**: Short (5 terms / 10 tasks) or Long (10 terms / 20 tasks)
-- **Cooldown**: 12-hour window to prevent immediate repetition (configurable)
+- **Cooldown**: 12-hour window owned by `convex/practice.ts` to prevent immediate repetition
 - **Task Types**: `context-inference` and `sentence-scramble` (2 tasks per term)
 ### Daily Digest / Content Generation
 - `src/lib/content-service.ts` — CRUD operations, generation orchestration
 - `src/lib/content-generation.ts` — Story-first 3-pass chain (idea → storyteller → tutor/polisher)
-- `src/lib/vocabulary-seeder.ts` — Hot/cold term injection strategy
+- `src/lib/vocabulary-seeder.ts` — currently disabled placeholder; Convex owns term reads
 - `src/constants/feed.ts` — Feed configuration (limits, complexity by level)
 - `src/constants/story-pipeline.ts` — Story length configs, pass temperatures, and prompt-agent settings
 - `src/constants/story-language-instructions.ts` — Per-language tutor instruction sets (it/de/es)
 - `src/constants/adjacent-topics.ts` — 150 exploration topics
+- `convex/digest.ts` — Digest listing, generation eligibility, generated-item persistence, and generation logs
 
 **Generation Notes**:
 - Uses a 3-pass system:
@@ -194,7 +198,7 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
   - Pass 1: interests/domains + exploration
   - Pass 2: persona voice + story length
   - Pass 3: proficiency constraints + vocabulary seed injection + language-specific realism constraints
-- `FEED_CONFIG` still controls daily limits and baseline complexity mapping.
+- Convex owns durable generation limits and log updates; `FEED_CONFIG` still controls UI labels and generation prompt complexity.
 
 ### Authentication
 - `src/components/auth-context.tsx` — All auth methods
@@ -221,9 +225,11 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 - `src/types/chat.ts` — Chat-specific type definitions
 - `src/constants/chat-config.ts` — Chat model and behavior configuration
 - `src/components/chat/` — Chat UI components (MessageList, ChatInput, etc.)
+- `convex/chat.ts` — Chat sessions, message history, and turn-count persistence
 
 **Key Patterns**:
 - **History Management**: Uses a `RollingWindowStrategy` (configurable limit) to manage context window.
+- **Turn Persistence**: Normal chat send flow should use `beginTurn` and `completeTurn`; avoid manually pairing low-level message writes with separate turn-count updates.
 - **System Prompts**: Templates powered by user context (persona, proficiency, domains).
 - **Hybrid Input**: Unified bar for text (`Shift+Enter` for newline) and audio (hold-to-record).
 - **Audio Feedback**: Live waveform visualization during recording.
@@ -285,7 +291,7 @@ Source of truth: `levelConfig` in `src/components/level-progress-ring.tsx`
 
 ### Convex
 - Tables and indexes live in `convex/schema.ts`
-- Public queries/mutations live in `convex/users.ts`, `convex/terms.ts`, `convex/digest.ts`, `convex/chat.ts`, and `convex/settings.ts`
+- Public queries/mutations live in `convex/users.ts`, `convex/terms.ts`, `convex/practice.ts`, `convex/digest.ts`, `convex/chat.ts`, and `convex/settings.ts`
 - Client code should call Convex hooks/mutations and let Convex derive identity from Clerk auth
 
 ### Client-Side Caching
@@ -363,7 +369,7 @@ Located in `src/app/`:
 
 ### Add a new language
 1. Languages are stored as `targetLanguage` in user profile ('it', 'de', 'es', etc.)
-2. Term collections: `users/{uid}/{languageCode}`
+2. Terms are stored in the Convex `terms` table and partitioned by the `language` field
 3. Update language selector if needed: `src/components/language-selector.tsx`
 
 ### Add a new reading mode
@@ -380,6 +386,11 @@ Located in `src/app/`:
 1. Update `TaskType` in `src/lib/practice-logic.ts`
 2. Add task generation logic in `generateTasks()`
 3. Create UI component in `src/components/practice/`
+
+### Change practice term selection
+1. Update the authenticated selection query in `convex/practice.ts`
+2. Keep final SRS writes in `convex/terms.ts` via `recordPracticeResult`
+3. Do not reintroduce full-library term selection in React components
 
 <!-- convex-ai-start -->
 

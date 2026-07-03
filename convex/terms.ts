@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { languageValidator, termMeaningValidator } from "./validators";
+import { languageValidator, srsLevelValidator, termMeaningValidator } from "./validators";
 import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
 
 const sortFieldValidator = v.union(
@@ -9,6 +9,7 @@ const sortFieldValidator = v.union(
   v.literal("reviewCount"),
 );
 const sortDirValidator = v.union(v.literal("asc"), v.literal("desc"));
+const TERMS_LIST_LIMIT = 200;
 
 function sortTerms<T extends { createdAt: number; status: number; reviewCount: number }>(
   terms: T[],
@@ -37,7 +38,8 @@ export const list = query({
       .withIndex("by_userId_and_language_and_createdAt", (q) =>
         q.eq("userId", userId).eq("language", args.language),
       )
-      .collect();
+      .order("desc")
+      .take(TERMS_LIST_LIMIT);
 
     const search = args.search?.trim().toLowerCase();
     const filtered = terms.filter((term) => {
@@ -70,7 +72,7 @@ export const create = mutation({
     term: v.string(),
     meanings: v.array(termMeaningValidator),
     notes: v.optional(v.string()),
-    status: v.number(),
+    status: srsLevelValidator,
   },
   handler: async (ctx, args) => {
     const userId = await getOrCreateUserId(ctx);
@@ -162,7 +164,7 @@ export const update = mutation({
     term: v.optional(v.string()),
     meanings: v.optional(v.array(termMeaningValidator)),
     notes: v.optional(v.string()),
-    status: v.optional(v.number()),
+    status: v.optional(srsLevelValidator),
     favorite: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
@@ -177,7 +179,7 @@ export const update = mutation({
       termLower: string;
       meanings: typeof term.meanings;
       notes: string;
-      status: number;
+      status: 0 | 1 | 2 | 3 | 4;
       favorite: boolean;
       updatedAt: number;
     }> = { updatedAt: Date.now() };
@@ -209,11 +211,10 @@ export const remove = mutation({
   },
 });
 
-export const recordReview = mutation({
+export const recordPracticeResult = mutation({
   args: {
     id: v.id("terms"),
-    status: v.optional(v.number()),
-    incrementReviewCount: v.boolean(),
+    outcome: v.union(v.literal("promote"), v.literal("review")),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
@@ -221,12 +222,13 @@ export const recordReview = mutation({
     if (!term || term.userId !== userId) {
       throw new ConvexError("Term not found");
     }
+    const nextStatus = args.outcome === "promote" ? Math.min(4, term.status + 1) : term.status;
     await ctx.db.patch(args.id, {
-      status: args.status ?? term.status,
-      reviewCount: term.reviewCount + (args.incrementReviewCount ? 1 : 0),
+      status: nextStatus as 0 | 1 | 2 | 3 | 4,
+      reviewCount: term.reviewCount + 1,
       lastReviewedAt: Date.now(),
       updatedAt: Date.now(),
     });
-    return null;
+    return { status: nextStatus, reviewCount: term.reviewCount + 1 };
   },
 });

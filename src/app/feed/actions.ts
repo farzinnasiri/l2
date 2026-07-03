@@ -15,7 +15,6 @@ export type GenerateFeedContentResult = {
 export async function generateFeedContentAction(
     uid: string,
     profile: UserProfile,
-    collectionName: string,
     forceGenerate: boolean,
 ): Promise<GenerateFeedContentResult> {
     const items: ContentItemInput[] = [];
@@ -25,7 +24,6 @@ export async function generateFeedContentAction(
         uid,
         profile,
         () => { },
-        collectionName,
         forceGenerate,
         async (input) => {
             items.push(input);

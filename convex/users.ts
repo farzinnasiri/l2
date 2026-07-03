@@ -1,7 +1,12 @@
 import { ConvexError, v } from "convex/values";
 import { MutationCtx, QueryCtx, mutation, query } from "./_generated/server";
 import { Id } from "./_generated/dataModel";
-import { languageValidator } from "./validators";
+import {
+  languageValidator,
+  missionValidator,
+  personaValidator,
+  proficiencyValidator,
+} from "./validators";
 
 async function identityUser(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
@@ -115,10 +120,10 @@ export const saveOnboarding = mutation({
     displayName: v.string(),
     birthYear: v.number(),
     targetLanguage: languageValidator,
-    proficiency: v.number(),
+    proficiency: proficiencyValidator,
     domains: v.array(v.string()),
-    persona: v.number(),
-    missions: v.array(v.number()),
+    persona: personaValidator,
+    missions: v.array(missionValidator),
   },
   handler: async (ctx, args) => {
     const userId = await getOrCreateUserId(ctx);
