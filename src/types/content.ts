@@ -1,5 +1,3 @@
-import { Timestamp } from "firebase/firestore";
-
 // Reading modes for content viewer
 export type ReadingMode = 'sentence' | 'paragraph' | 'article';
 
@@ -27,7 +25,7 @@ export interface StealablePhrase {
     explanation: string; // Why it sounds native
 }
 
-// Main content item stored in Firestore
+// Main content item stored in Convex
 export interface ContentItem {
     id: string;
     uid: string;
@@ -66,9 +64,9 @@ export interface ContentItem {
 
     // Timestamps
     generatedForDate: string; // "2025-12-31"
-    lastReadAt: Timestamp | null;
-    completedAt: Timestamp | null;
-    createdAt: Timestamp;
+    lastReadAt: number | null;
+    completedAt: number | null;
+    createdAt: number;
 }
 
 // For creating new content (without computed fields)
@@ -84,10 +82,10 @@ export interface ContentGenerationLog {
     uid: string;
     date: string; // "2025-12-31"
     generatedCount: number;
-    triggeredAt: Timestamp;
+    triggeredAt: number;
 }
 
-// Response from Gemini (raw, before processing)
+// Response from OpenAI (raw, before processing)
 export interface GeneratedContentResponse {
     title: string;
     topic: string;

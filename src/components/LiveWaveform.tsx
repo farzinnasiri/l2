@@ -12,6 +12,10 @@ interface LiveWaveformProps {
     duration: number;
 }
 
+type AudioContextWindow = Window & typeof globalThis & {
+    webkitAudioContext?: typeof AudioContext;
+};
+
 export function LiveWaveform({ audioStream, onStop, onCancel, duration }: LiveWaveformProps) {
     // Sample fewer bars for better responsiveness and visibility
     const [audioData, setAudioData] = useState<number[]>(new Array(60).fill(0));
@@ -23,7 +27,9 @@ export function LiveWaveform({ audioStream, onStop, onCancel, duration }: LiveWa
         if (!audioStream) return;
 
         // Create audio context and analyser
-        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+        const AudioContextClass = window.AudioContext || (window as AudioContextWindow).webkitAudioContext;
+        if (!AudioContextClass) return;
+
         const audioContext = new AudioContextClass();
 
         // Resume context if suspended (browser requirement)

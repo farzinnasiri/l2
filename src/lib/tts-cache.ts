@@ -5,7 +5,7 @@
  * - Persistent across page reloads
  */
 
-const DB_NAME = "tts-audio-cache";
+const DB_NAME = "tts-audio-cache-pcm";
 const STORE_NAME = "audio";
 const DB_VERSION = 1;
 const THREE_DAYS_MS = 3 * 24 * 60 * 60 * 1000;

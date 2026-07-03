@@ -115,6 +115,78 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+:root[data-theme-color="blue"] {
+  --primary: oklch(0.55 0.18 252);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.62 0.15 252);
+  --accent: oklch(0.96 0.03 252);
+  --accent-foreground: oklch(0.32 0.12 252);
+  --sidebar-primary: oklch(0.55 0.18 252);
+}
+
+.dark[data-theme-color="blue"] {
+  --primary: oklch(0.72 0.14 252);
+  --primary-foreground: oklch(0.18 0.05 252);
+  --ring: oklch(0.66 0.13 252);
+  --accent: oklch(0.28 0.06 252);
+  --accent-foreground: oklch(0.92 0.03 252);
+  --sidebar-primary: oklch(0.72 0.14 252);
+}
+
+:root[data-theme-color="green"] {
+  --primary: oklch(0.56 0.15 155);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.62 0.13 155);
+  --accent: oklch(0.96 0.03 155);
+  --accent-foreground: oklch(0.3 0.1 155);
+  --sidebar-primary: oklch(0.56 0.15 155);
+}
+
+.dark[data-theme-color="green"] {
+  --primary: oklch(0.72 0.13 155);
+  --primary-foreground: oklch(0.17 0.05 155);
+  --ring: oklch(0.65 0.12 155);
+  --accent: oklch(0.27 0.06 155);
+  --accent-foreground: oklch(0.92 0.03 155);
+  --sidebar-primary: oklch(0.72 0.13 155);
+}
+
+:root[data-theme-color="orange"] {
+  --primary: oklch(0.68 0.17 55);
+  --primary-foreground: oklch(0.16 0.04 55);
+  --ring: oklch(0.7 0.14 55);
+  --accent: oklch(0.96 0.04 55);
+  --accent-foreground: oklch(0.36 0.1 55);
+  --sidebar-primary: oklch(0.68 0.17 55);
+}
+
+.dark[data-theme-color="orange"] {
+  --primary: oklch(0.76 0.14 55);
+  --primary-foreground: oklch(0.17 0.05 55);
+  --ring: oklch(0.68 0.12 55);
+  --accent: oklch(0.29 0.07 55);
+  --accent-foreground: oklch(0.93 0.04 55);
+  --sidebar-primary: oklch(0.76 0.14 55);
+}
+
+:root[data-theme-color="rose"] {
+  --primary: oklch(0.58 0.2 12);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.64 0.16 12);
+  --accent: oklch(0.96 0.035 12);
+  --accent-foreground: oklch(0.34 0.12 12);
+  --sidebar-primary: oklch(0.58 0.2 12);
+}
+
+.dark[data-theme-color="rose"] {
+  --primary: oklch(0.72 0.15 12);
+  --primary-foreground: oklch(0.18 0.05 12);
+  --ring: oklch(0.65 0.13 12);
+  --accent: oklch(0.28 0.07 12);
+  --accent-foreground: oklch(0.93 0.035 12);
+  --sidebar-primary: oklch(0.72 0.15 12);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

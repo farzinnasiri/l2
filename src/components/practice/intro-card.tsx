@@ -1,6 +1,6 @@
 "use client";
 
-import { Term } from "@/types";
+import type { Term } from "@/types";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 
@@ -17,7 +17,7 @@ export function IntroCard({ terms, onStart }: IntroCardProps) {
             className="flex flex-col items-center justify-center space-y-8 p-6 text-center w-full"
         >
             <div className="space-y-4">
-                <h1 className="text-4xl font-bold tracking-tight">Today's Focus</h1>
+                <h1 className="text-4xl font-bold tracking-tight">Today&apos;s Focus</h1>
                 <p className="text-muted-foreground text-lg">
                     Ready to master <span className="text-primary font-semibold">{terms.length} terms</span>?
                 </p>
@@ -41,7 +41,7 @@ export function IntroCard({ terms, onStart }: IntroCardProps) {
                 onClick={onStart}
                 className="w-full max-w-sm h-14 bg-primary text-primary-foreground rounded-2xl text-xl font-bold shadow-lg shadow-primary/20 hover:scale-105 transition-transform active:scale-95"
             >
-                Let's Go
+                Let&apos;s Go
             </button>
         </motion.div>
     );

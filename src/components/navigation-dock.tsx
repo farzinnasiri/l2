@@ -2,7 +2,7 @@
 
 import React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { Library, MessageCircle, BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useContent } from "@/components/content-context";
@@ -43,8 +43,7 @@ function UnreadBadge({ count, hasStale }: { count: number; hasStale: boolean }) 
         }
     }
 
-    // Add ring for stale content
-    const staleRing = hasStale ? "ring-2 ring-orange-400 ring-offset-1 ring-offset-black" : "";
+    const staleRing = hasStale ? "ring-2 ring-orange-400 ring-offset-1 ring-offset-background" : "";
 
     return (
         <motion.div
@@ -87,7 +86,7 @@ export function FloatingDock() {
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
             <motion.div
                 layout
-                className="flex items-center gap-2 p-2 rounded-full border border-white/20 bg-black backdrop-blur-md shadow-lg ring-1 ring-white/10"
+                className="flex items-center gap-2 rounded-full border bg-card/95 p-2 shadow-lg ring-1 ring-border/50 backdrop-blur-md"
                 initial={{ y: 100, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ type: "spring", damping: 20, stiffness: 300 }}
@@ -100,27 +99,28 @@ export function FloatingDock() {
                         <button
                             key={item.path}
                             onClick={() => router.push(item.path)}
-                            className="relative flex items-center justify-center w-12 h-12 rounded-full transition-all duration-300 focus:outline-none"
+                            className="relative flex size-12 items-center justify-center rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                             aria-label={item.name}
+                            aria-current={isActive ? "page" : undefined}
                         >
                             {isActive && (
                                 <motion.div
                                     layoutId="bubble"
-                                    className="absolute inset-0 bg-white rounded-full mix-blend-overlay"
+                                    className="absolute inset-0 rounded-full bg-primary/10"
                                     transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
                                 />
                             )}
                             {isActive && (
                                 <motion.div
                                     layoutId="active-indicator"
-                                    className="absolute inset-0 bg-white rounded-full"
+                                    className="absolute inset-0 rounded-full bg-primary"
                                     transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
                                 />
                             )}
                             <Icon
                                 className={cn(
-                                    "relative z-10 w-6 h-6 transition-colors duration-300",
-                                    isActive ? "text-black" : "text-white/70 hover:text-white"
+                                    "relative z-10 h-6 w-6 transition-colors duration-300",
+                                    isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                             />
                             {/* Badge for Digest */}
@@ -134,4 +134,3 @@ export function FloatingDock() {
         </div>
     );
 }
-

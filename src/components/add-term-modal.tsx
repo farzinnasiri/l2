@@ -9,20 +9,21 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Loader2, Wand2 } from "lucide-react";
 import { translate, generateMeanings } from "@/app/actions";
-import { db } from "@/lib/firebase";
-import { collection, addDoc, serverTimestamp, query, where, limit, getDocs } from "firebase/firestore";
 import { toast } from "sonner";
 import { LevelSlider } from "@/components/level-slider";
 import { MagicWandPicker } from "@/components/magic-wand-picker";
 import { MeaningsEditor } from "@/components/meanings-editor";
-import { TermMeaning } from "@/types";
-import { MeaningSuggestion } from "@/lib/gemini";
+import { Term, TermMeaning } from "@/types";
+import type { MeaningSuggestion } from "@/lib/ai-service";
 import { createWideEvent } from "@/lib/wide-events";
+import { useMutation } from "convex/react";
+import { api } from "../../convex/_generated/api";
+import { termFromDoc } from "@/lib/convex-mappers";
 
 // Add props interface
 interface AddTermModalProps {
     uid: string;
-    onTermAdded?: (term: any) => void; // Using any temporarily to avoid circular types if Term isn't exported, but should be Term
+    onTermAdded?: (term: Term) => void;
 }
 
 export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
@@ -39,7 +40,8 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
     const [loadingSuggestions, setLoadingSuggestions] = useState(false);
     const [showPicker, setShowPicker] = useState(false);
 
-    const { getCollectionName, language } = useLanguage();
+    const { language } = useLanguage();
+    const createTerm = useMutation(api.terms.create);
 
     const handleGenerateMeanings = async () => {
         if (!term.trim()) {
@@ -93,39 +95,21 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
                 }];
             }
 
-            // Check if term already exists (case-insensitive)
-            const termLower = term.toLowerCase();
-            const termsRef = collection(db, "users", uid, getCollectionName());
-            const existingQuery = query(
-                termsRef,
-                where("termLower", "==", termLower),
-                limit(1)
-            );
-            const existingDocs = await getDocs(existingQuery);
-
-            if (!existingDocs.empty) {
-                toast.error("This term already exists in your library (case-insensitive match)");
-                setLoading(false);
-                return;
-            }
-
-            const docRef = await addDoc(collection(db, "users", uid, getCollectionName()), {
-                uid,
+            const saved = await createTerm({
+                language,
                 term,
-                termLower: term.toLowerCase(),
                 meanings: finalMeanings,
                 notes,
                 status: parseInt(status),
-                reviewCount: 0,
-                lastReviewedAt: null,
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
             });
+            if (!saved) {
+                throw new Error("Term was not saved");
+            }
 
             // Log term add event
             createWideEvent('term_add')
                 .setUser(uid)
-                .set('term.id', docRef.id)
+                .set('term.id', saved._id)
                 .set('term.text', term)
                 .set('term.language', LANGUAGES[language].label)
                 .set('term.meanings_count', finalMeanings.length)
@@ -136,26 +120,15 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
                 .emit();
 
             if (onTermAdded) {
-                onTermAdded({
-                    id: docRef.id,
-                    uid,
-                    term,
-                    meanings: finalMeanings,
-                    notes,
-                    status: parseInt(status),
-                    reviewCount: 0,
-                    lastReviewedAt: null,
-                    createdAt: { seconds: Date.now() / 1000, nanoseconds: 0 }, // Fake timestamp for UI
-                    updatedAt: { seconds: Date.now() / 1000, nanoseconds: 0 },
-                    favorite: false // Default
-                });
+                onTermAdded(termFromDoc(saved));
             }
 
             toast.success("Term added!");
             handleClose();
         } catch (error) {
             console.error(error);
-            toast.error("Failed to add term. Check API Key or try again.");
+            const message = error instanceof Error ? error.message : "Failed to add term. Check API Key or try again.";
+            toast.error(message);
         } finally {
             setLoading(false);
         }

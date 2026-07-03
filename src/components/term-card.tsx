@@ -37,7 +37,7 @@ export function TermCard({ term, onDelete, onFavorite }: TermCardProps) {
         isDragging.current = true;
     };
 
-    const handleDragEnd = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
         // Small timeout to ensure onClick sees the 'true' state, then reset
         setTimeout(() => {
             isDragging.current = false;
@@ -76,6 +76,18 @@ export function TermCard({ term, onDelete, onFavorite }: TermCardProps) {
         }, 10);
     };
 
+    const openTerm = () => {
+        if (isDragging.current) return;
+
+        if (swiped) {
+            controls.start({ x: 0 });
+            setSwiped(null);
+            return;
+        }
+
+        router.push(`/term/${term.id}`);
+    };
+
     return (
         <div className="relative mb-3 rounded-lg group">
             {/* Background Action Layer - DELETE (right side, revealed on swipe left) */}
@@ -86,16 +98,17 @@ export function TermCard({ term, onDelete, onFavorite }: TermCardProps) {
                     opacity: deleteOpacity
                 }}
             >
-                <button
-                    type="button"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        handleDelete();
-                    }}
-                    className="flex items-center justify-center text-white"
-                    tabIndex={swiped === "left" ? 0 : -1}
-                >
-                    <Trash2 className="h-5 w-5" />
+	                <button
+	                    type="button"
+                        aria-label={`Delete ${term.term}`}
+	                    onClick={(e) => {
+	                        e.stopPropagation();
+	                        handleDelete();
+	                    }}
+	                    className="flex size-11 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+	                    tabIndex={swiped === "left" ? 0 : -1}
+	                >
+	                    <Trash2 className="h-5 w-5" />
                 </button>
             </motion.div>
 
@@ -107,16 +120,17 @@ export function TermCard({ term, onDelete, onFavorite }: TermCardProps) {
                     opacity: favoriteOpacity
                 }}
             >
-                <button
-                    type="button"
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        handleFavorite();
-                    }}
-                    className="flex items-center justify-center text-white"
-                    tabIndex={swiped === "right" ? 0 : -1}
-                >
-                    <Star className={`h-5 w-5 ${term.favorite ? "fill-current" : ""}`} />
+	                <button
+	                    type="button"
+                        aria-label={term.favorite ? `Remove ${term.term} from favorites` : `Add ${term.term} to favorites`}
+	                    onClick={(e) => {
+	                        e.stopPropagation();
+	                        handleFavorite();
+	                    }}
+	                    className="flex size-11 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+	                    tabIndex={swiped === "right" ? 0 : -1}
+	                >
+	                    <Star className={`h-5 w-5 ${term.favorite ? "fill-current" : ""}`} />
                 </button>
             </motion.div>
 
@@ -128,10 +142,19 @@ export function TermCard({ term, onDelete, onFavorite }: TermCardProps) {
                 dragMomentum={false}
                 onDragStart={handleDragStart}
                 onDragEnd={handleDragEnd}
-                animate={controls}
-                style={{ x, touchAction: "pan-y" }}
-                className="relative bg-card z-10 rounded-lg border shadow-sm hover:shadow-md transition-shadow select-none"
-            >
+	                animate={controls}
+	                style={{ x, touchAction: "pan-y" }}
+                    role="link"
+                    tabIndex={0}
+                    aria-label={`Open ${term.term}`}
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            openTerm();
+                        }
+                    }}
+	                className="relative bg-card z-10 rounded-lg border shadow-sm transition-shadow select-none hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+	            >
                 <Card
                     className="cursor-pointer rounded-lg border-none shadow-none bg-transparent"
                     onClickCapture={(e) => {
@@ -142,18 +165,7 @@ export function TermCard({ term, onDelete, onFavorite }: TermCardProps) {
                             return;
                         }
                     }}
-                    onClick={() => {
-                        // Double check state
-                        if (isDragging.current) return;
-
-                        // If swiped open, close it on click instead of navigating
-                        if (swiped) {
-                            controls.start({ x: 0 });
-                            setSwiped(null);
-                        } else {
-                            router.push(`/term/${term.id}`);
-                        }
-                    }}
+	                    onClick={openTerm}
                 >
                     <CardContent className="p-4 flex justify-between items-center gap-4">
                         <div className="flex items-center gap-3 flex-1 min-w-0">

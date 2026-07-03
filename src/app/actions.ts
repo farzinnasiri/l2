@@ -1,6 +1,6 @@
 "use server";
 
-import { translateText, generateMeaningSuggestions, MeaningSuggestion, getContextAwareMeaning, ContextAwareMeaning } from "@/lib/gemini";
+import { translateText, generateMeaningSuggestions, MeaningSuggestion, getContextAwareMeaning, ContextAwareMeaning } from "@/lib/ai-service";
 
 export async function translate(term: string, contextPhrase?: string) {
     try {

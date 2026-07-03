@@ -4,6 +4,8 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Brain, Clock, Sparkles, Dices, ChevronLeft, ChevronRight } from "lucide-react";
 import { PRACTICE_MODES, PracticeMode } from "@/constants/practice-config";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 interface ModeSelectionCardProps {
     onSelectMode: (termCount: number, mode: PracticeMode) => void;
@@ -78,21 +80,24 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                 </motion.p>
 
                 {/* Carousel with Navigation */}
-                <div className="relative w-full flex items-center justify-center px-12 overflow-hidden">
+                <div className="relative flex w-full items-center justify-center overflow-hidden px-10 sm:px-12">
                     {/* Left Arrow */}
                     <button
                         onClick={goToPrev}
                         disabled={activeIndex === 0}
-                        className={`absolute left-4 z-10 p-2 rounded-full border border-neutral-800 transition-all ${activeIndex === 0
-                            ? 'opacity-20 cursor-not-allowed'
-                            : 'opacity-60 hover:opacity-100 hover:bg-white hover:text-black hover:border-white'
-                            }`}
+                        aria-label="Previous practice mode"
+                        className={cn(
+                            "absolute left-2 z-10 flex size-11 items-center justify-center rounded-full border bg-background/80 text-foreground shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:left-4",
+                            activeIndex === 0
+                                ? "cursor-not-allowed opacity-30"
+                                : "opacity-80 hover:bg-muted hover:opacity-100"
+                        )}
                     >
                         <ChevronLeft className="w-5 h-5" />
                     </button>
 
                     {/* Cards Container */}
-                    <div className="relative w-[280px] h-[340px] flex items-center justify-center">
+                    <div className="relative flex h-[340px] w-[min(280px,calc(100vw-6rem))] items-center justify-center">
                         {/* Active Card */}
                         <AnimatePresence mode="popLayout">
                             <motion.div
@@ -101,23 +106,23 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                                 animate={{ opacity: 1, scale: 1 }}
                                 exit={{ opacity: 0, scale: 0.95 }}
                                 transition={{ duration: 0.15 }}
-                                className="absolute w-[260px] h-[320px] rounded-2xl p-6
+                                className="absolute h-[320px] w-[min(260px,calc(100vw-7rem))] rounded-2xl p-6
                                     flex flex-col items-center justify-center text-center
-                                    bg-white dark:bg-white
-                                    border border-neutral-200 dark:border-transparent
+                                    bg-card
+                                    border border-border
                                     z-20"
                             >
                                 {(() => {
                                     const Icon = currentMode.icon;
                                     return (
                                         <>
-                                            <div className="w-20 h-20 rounded-xl bg-black flex items-center justify-center mb-6">
-                                                <Icon className="w-10 h-10 text-white" strokeWidth={1.5} />
+                                            <div className="w-20 h-20 rounded-xl bg-primary flex items-center justify-center mb-6">
+                                                <Icon className="w-10 h-10 text-primary-foreground" strokeWidth={1.5} />
                                             </div>
-                                            <h2 className="text-2xl font-bold text-black mb-3">
+                                            <h2 className="text-2xl font-bold text-foreground mb-3">
                                                 {currentMode.label}
                                             </h2>
-                                            <p className="text-sm text-neutral-500 leading-relaxed">
+                                            <p className="text-sm text-muted-foreground leading-relaxed">
                                                 {currentMode.description}
                                             </p>
                                         </>
@@ -131,10 +136,13 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                     <button
                         onClick={goToNext}
                         disabled={activeIndex === MODES.length - 1}
-                        className={`absolute right-4 z-10 p-2 rounded-full border border-neutral-800 transition-all ${activeIndex === MODES.length - 1
-                            ? 'opacity-20 cursor-not-allowed'
-                            : 'opacity-60 hover:opacity-100 hover:bg-white hover:text-black hover:border-white'
-                            }`}
+                        aria-label="Next practice mode"
+                        className={cn(
+                            "absolute right-2 z-10 flex size-11 items-center justify-center rounded-full border bg-background/80 text-foreground shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:right-4",
+                            activeIndex === MODES.length - 1
+                                ? "cursor-not-allowed opacity-30"
+                                : "opacity-80 hover:bg-muted hover:opacity-100"
+                        )}
                     >
                         <ChevronRight className="w-5 h-5" />
                     </button>
@@ -142,39 +150,48 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
 
                 {/* Carousel Dots */}
                 <div className="flex gap-2 mt-6">
-                    {MODES.map((_, index) => (
+                    {MODES.map((mode, index) => (
                         <button
                             key={index}
                             onClick={() => setActiveIndex(index)}
-                            className={`h-1.5 rounded-full transition-all duration-200 ${index === activeIndex
-                                ? 'w-6 bg-black dark:bg-white'
-                                : 'w-1.5 bg-neutral-300 dark:bg-neutral-700 hover:bg-neutral-400 dark:hover:bg-neutral-500'
-                                }`}
-                        />
+                            aria-label={`Select ${mode.label} practice mode`}
+                            aria-current={index === activeIndex ? "true" : undefined}
+                            className="flex size-7 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        >
+                            <span
+                                className={cn(
+                                    "h-1.5 rounded-full transition-all duration-200",
+                                    index === activeIndex
+                                        ? "w-6 bg-primary"
+                                        : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50"
+                                )}
+                            />
+                        </button>
                     ))}
                 </div>
             </div>
 
             {/* Zone 2: Duration Toggle */}
             <div className="py-6 flex justify-center">
-                <div className="inline-flex p-1 rounded-full border border-neutral-300 dark:border-white/20 bg-neutral-100 dark:bg-black">
+                <div className="inline-flex rounded-full border bg-muted p-1">
                     {DURATIONS.map((d) => (
                         <button
                             key={d.key}
                             onClick={() => setDuration(d.key)}
-                            className="relative px-6 py-2.5 rounded-full text-sm font-medium"
+                            aria-pressed={duration === d.key}
+                            className="relative rounded-full px-6 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         >
                             {duration === d.key && (
                                 <motion.div
                                     layoutId="duration-pill"
-                                    className="absolute inset-0 bg-white rounded-full"
+                                    className="absolute inset-0 rounded-full bg-background shadow-sm"
                                     transition={{ type: "spring", stiffness: 400, damping: 30 }}
                                 />
                             )}
-                            <span className={`relative z-10 ${duration === d.key ? 'text-black' : 'text-neutral-500 dark:text-neutral-500'}`}>
+                            <span className={cn("relative z-10", duration === d.key ? "text-foreground" : "text-muted-foreground")}>
                                 {d.label}
                             </span>
-                            <span className={`relative z-10 ml-2 font-normal ${duration === d.key ? 'text-black' : 'text-neutral-400 dark:text-neutral-500'}`}>
+                            <span className={cn("relative z-10 ml-2 font-normal", duration === d.key ? "text-foreground" : "text-muted-foreground")}>
                                 {d.time}
                             </span>
                         </button>
@@ -184,13 +201,13 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
 
             {/* Zone 3: Action Button */}
             <div className="pb-24 px-6">
-                <button
+                <Button
+                    size="lg"
                     onClick={handleStart}
-                    className="w-full py-4 bg-black dark:bg-white text-white dark:text-black text-lg font-semibold rounded-2xl
-                        hover:bg-neutral-800 dark:hover:bg-neutral-200 active:bg-neutral-700 dark:active:bg-neutral-300 transition-colors"
+                    className="h-14 w-full rounded-2xl text-lg font-semibold"
                 >
                     Start {currentDuration.label} Session
-                </button>
+                </Button>
                 <p className="text-center text-xs text-muted-foreground mt-4">
                     {currentDuration.termCount} terms • {currentDuration.tasks} tasks
                 </p>

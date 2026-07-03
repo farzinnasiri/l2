@@ -18,14 +18,17 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ContentItem, ReadingMode, ContentParagraph, ContentSentence } from "@/types/content";
+import { Speed } from "@/types";
 import { FEED_CONFIG } from "@/constants/feed";
-import { updateReadProgress, toggleBookmark } from "@/lib/content-service";
 import { useAuth } from "@/components/auth-context";
 import { Button } from "@/components/ui/button";
 import { TextSelectionPopover } from "@/components/digest/text-selection-popover";
 import { createWideEvent } from "@/lib/wide-events";
-import { useTTS } from "@/components/tts-context";
+import { TTSSegment, useTTS } from "@/components/tts-context";
 import { FEATURES } from "@/constants/features";
+import { useMutation } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { Id } from "../../../convex/_generated/dataModel";
 
 // Text selection state
 interface TextSelection {
@@ -122,9 +125,34 @@ const MODE_ICONS: Record<ReadingMode, typeof LayoutList> = {
     article: FileText,
 };
 
+const PLAYBACK_SPEEDS: Array<{ value: Speed; label: string }> = [
+    { value: Speed.Slow, label: "Slow" },
+    { value: Speed.Normal, label: "Normal" },
+    { value: Speed.Fast, label: "Fast" },
+];
+
+function getSentenceSegmentId(paragraphIndex: number, sentenceIndex: number): string {
+    return `p-${paragraphIndex}-s-${sentenceIndex}`;
+}
+
+function getParagraphSegments(paragraph: ContentParagraph, paragraphIndex: number): TTSSegment[] {
+    return paragraph.sentences.map((sentence, sentenceIndex) => ({
+        id: getSentenceSegmentId(paragraphIndex, sentenceIndex),
+        text: sentence.text,
+    }));
+}
+
+function getArticleSegments(paragraphs: ContentParagraph[]): TTSSegment[] {
+    return paragraphs.flatMap((paragraph, paragraphIndex) =>
+        getParagraphSegments(paragraph, paragraphIndex)
+    );
+}
+
 export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
     const { user } = useAuth();
     const { stop: stopTTS } = useTTS();
+    const updateReadProgress = useMutation(api.digest.updateProgress);
+    const toggleBookmark = useMutation(api.digest.toggleBookmark);
 
     // Stop TTS when component unmounts (user navigates away)
     useEffect(() => {
@@ -273,7 +301,11 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
         const saveProgress = async () => {
             const currentProgress = calculateProgress();
             const currentIdx = mode === 'sentence' ? sentenceIndex : paragraphIndex;
-            await updateReadProgress(user.uid, item.id, currentProgress, currentIdx);
+            await updateReadProgress({
+                id: item.id as Id<"digestItems">,
+                progress: currentProgress,
+                currentSentenceIndex: currentIdx,
+            });
             onUpdate();
         };
 
@@ -284,7 +316,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
     // Handle bookmark
     const handleBookmark = async () => {
         if (!user?.uid) return;
-        await toggleBookmark(user.uid, item.id);
+        await toggleBookmark({ id: item.id as Id<"digestItems"> });
         onUpdate();
     };
 
@@ -323,7 +355,11 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
 
         setPhase('end');
         if (user?.uid) {
-            await updateReadProgress(user.uid, item.id, 100, 0);
+            await updateReadProgress({
+                id: item.id as Id<"digestItems">,
+                progress: 100,
+                currentSentenceIndex: 0,
+            });
             onUpdate();
         }
     };
@@ -529,7 +565,11 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                                 <div className="flex justify-end mt-6 gap-2">
                                     {/* TTS Play Button for full article */}
                                     {FEATURES.TTS_ENABLED && (
-                                        <ArticleTTSButton paragraphs={item.paragraphs} />
+                                        <SequenceListeningControls
+                                            segments={getArticleSegments(item.paragraphs)}
+                                            label="article"
+                                            variant="floating"
+                                        />
                                     )}
                                     <button
                                         onClick={() => setShowTranslation(!showTranslation)}
@@ -567,7 +607,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                                     <div className="text-6xl mb-4">🎉</div>
                                     <h2 className="text-2xl font-bold mb-2">Completed!</h2>
                                     <p className="text-muted-foreground mb-6">
-                                        Great job reading "{item.title}"
+                                        Great job reading &quot;{item.title}&quot;
                                     </p>
                                     <Button onClick={onClose} size="lg" className="rounded-full px-8">
                                         Done
@@ -595,6 +635,277 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
 }
 
 // =============================================================================
+// Listening Controls
+// =============================================================================
+
+function InlineListeningControls({ text }: { text: string }) {
+    const { play, stop, speed, isPlaying, isLoading, currentText, currentSpeed } = useTTS();
+    const isActive = currentText === text;
+    const isThisPlaying = isPlaying && isActive;
+    const isThisLoading = isLoading && isActive;
+    const selectedSpeed = isActive ? currentSpeed ?? speed : speed;
+
+    const togglePlayback = () => {
+        if (isThisPlaying) {
+            stop();
+            return;
+        }
+        if (isThisLoading) return;
+        void play(text, { speedOverride: selectedSpeed });
+    };
+
+    const playAtSpeed = (nextSpeed: Speed) => {
+        void play(text, { speedOverride: nextSpeed });
+    };
+
+    return (
+        <div
+            className={cn(
+                "flex items-center gap-1 rounded-full transition-colors",
+                isActive && "bg-background/95 p-1 shadow-sm ring-1 ring-border"
+            )}
+        >
+            <button
+                onClick={togglePlayback}
+                className={cn(
+                    "grid size-9 place-items-center rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                    (isThisPlaying || isThisLoading)
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:text-foreground active:bg-muted"
+                )}
+                title={isThisPlaying ? "Stop audio" : "Play audio"}
+            >
+                {isThisLoading ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                ) : isThisPlaying ? (
+                    <VolumeX className="h-5 w-5" />
+                ) : (
+                    <Volume2 className="h-5 w-5" />
+                )}
+            </button>
+
+            <AnimatePresence>
+                {isActive && (
+                    <motion.div
+                        initial={{ opacity: 0, scale: 0.96, x: -4 }}
+                        animate={{ opacity: 1, scale: 1, x: 0 }}
+                        exit={{ opacity: 0, scale: 0.96, x: -4 }}
+                        className="flex items-center gap-1"
+                    >
+                        {PLAYBACK_SPEEDS.map((option) => (
+                            <button
+                                key={option.value}
+                                type="button"
+                                onClick={() => playAtSpeed(option.value)}
+                                className={cn(
+                                    "h-7 rounded-full px-2.5 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                                    selectedSpeed === option.value
+                                        ? "bg-primary text-primary-foreground"
+                                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                                )}
+                            >
+                                {option.label}
+                            </button>
+                        ))}
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </div>
+    );
+}
+
+function SequenceListeningControls({
+    segments,
+    label,
+    variant = "inline",
+}: {
+    segments: TTSSegment[];
+    label: string;
+    variant?: "inline" | "floating";
+}) {
+    const {
+        playSequence,
+        stop,
+        speed,
+        isPlaying,
+        isLoading,
+        currentSpeed,
+        activeSegmentId,
+        sequenceIndex,
+        sequenceTotal,
+    } = useTTS();
+
+    const segmentIds = new Set(segments.map(segment => segment.id));
+    const isActive = activeSegmentId !== null && segmentIds.has(activeSegmentId);
+    const isThisPlaying = isPlaying && isActive;
+    const isThisLoading = isLoading && isActive;
+    const selectedSpeed = isActive ? currentSpeed ?? speed : speed;
+    const currentIndex = isActive && sequenceIndex !== null ? sequenceIndex : 0;
+    const total = isActive && sequenceTotal !== null ? sequenceTotal : segments.length;
+
+    const start = () => {
+        if (isThisPlaying) {
+            stop();
+            return;
+        }
+        if (isThisLoading) return;
+        void playSequence(segments, {
+            speedOverride: selectedSpeed,
+            startIndex: isActive ? currentIndex : 0,
+        });
+    };
+
+    const playAtSpeed = (nextSpeed: Speed) => {
+        void playSequence(segments, {
+            speedOverride: nextSpeed,
+            startIndex: isActive ? currentIndex : 0,
+        });
+    };
+
+    if (variant === "inline") {
+        return (
+            <div
+                className={cn(
+                    "flex items-center gap-1 rounded-full transition-colors",
+                    isActive && "bg-background/95 p-1 shadow-sm ring-1 ring-border"
+                )}
+            >
+                <button
+                    onClick={start}
+                    className={cn(
+                        "grid size-9 place-items-center rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                        (isThisPlaying || isThisLoading)
+                            ? "bg-primary/10 text-primary"
+                            : "text-muted-foreground hover:text-foreground active:bg-muted"
+                    )}
+                    title={isThisPlaying ? "Stop audio" : `Play ${label}`}
+                >
+                    {isThisLoading ? (
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                    ) : isThisPlaying ? (
+                        <VolumeX className="h-5 w-5" />
+                    ) : (
+                        <Volume2 className="h-5 w-5" />
+                    )}
+                </button>
+
+                <AnimatePresence>
+                    {isActive && (
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.96, x: -4 }}
+                            animate={{ opacity: 1, scale: 1, x: 0 }}
+                            exit={{ opacity: 0, scale: 0.96, x: -4 }}
+                            className="flex items-center gap-1"
+                        >
+                            {PLAYBACK_SPEEDS.map((option) => (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    onClick={() => playAtSpeed(option.value)}
+                                    className={cn(
+                                        "h-7 rounded-full px-2.5 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                                        selectedSpeed === option.value
+                                            ? "bg-primary text-primary-foreground"
+                                            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    )}
+                                >
+                                    {option.label}
+                                </button>
+                            ))}
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+            </div>
+        );
+    }
+
+    return (
+        <>
+            <button
+                onClick={start}
+                className={cn(
+                    "p-3 rounded-full transition-all shadow-lg active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                    (isThisPlaying || isThisLoading)
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:text-foreground bg-card active:bg-muted border border-border"
+                )}
+                title={isThisPlaying ? "Stop playback" : `Play ${label}`}
+            >
+                {isThisLoading ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                ) : isThisPlaying ? (
+                    <VolumeX className="w-5 h-5" />
+                ) : (
+                    <Volume2 className="w-5 h-5" />
+                )}
+            </button>
+
+            <AnimatePresence>
+                {isActive && (
+                    <motion.div
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 16 }}
+                        className="fixed inset-x-4 bottom-24 z-[220] mx-auto flex max-w-md items-center gap-2 rounded-full border bg-background/95 p-2 shadow-2xl backdrop-blur supports-[backdrop-filter]:bg-background/80"
+                    >
+                        <button
+                            type="button"
+                            onClick={start}
+                            className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary transition-colors active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                            aria-label={isThisPlaying ? "Stop article audio" : "Play article audio"}
+                        >
+                            {isThisLoading ? (
+                                <Loader2 className="h-5 w-5 animate-spin" />
+                            ) : isThisPlaying ? (
+                                <VolumeX className="h-5 w-5" />
+                            ) : (
+                                <Volume2 className="h-5 w-5" />
+                            )}
+                        </button>
+                        <div className="min-w-0 flex-1 px-1">
+                            <div className="truncate text-xs font-semibold">Playing {label}</div>
+                            <div className="text-[10px] text-muted-foreground">
+                                Sentence {Math.min(currentIndex + 1, total)} / {total}
+                            </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                            {PLAYBACK_SPEEDS.map((option) => (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    onClick={() => playAtSpeed(option.value)}
+                                    className={cn(
+                                        "h-8 rounded-full px-2.5 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                                        selectedSpeed === option.value
+                                            ? "bg-primary text-primary-foreground"
+                                            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    )}
+                                >
+                                    {option.label}
+                                </button>
+                            ))}
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </>
+    );
+}
+
+function ReadingSentence({ text, isActive }: { text: string; isActive: boolean }) {
+    return (
+        <span
+            className={cn(
+                "rounded-md px-1 py-0.5 transition-colors duration-200",
+                isActive && "bg-primary/10 text-foreground ring-1 ring-primary/20"
+            )}
+        >
+            {text}{" "}
+        </span>
+    );
+}
+
+// =============================================================================
 // Sentence View
 // =============================================================================
 
@@ -609,18 +920,7 @@ interface SentenceViewProps {
 }
 
 function SentenceView({ current, index, total, showTranslation, onToggleTranslation, onNext, onPrev }: SentenceViewProps) {
-    const { play, stop, isPlaying, isLoading, currentText } = useTTS();
     const text = current.sentence.text;
-    const isThisPlaying = isPlaying && currentText === text;
-    const isThisLoading = isLoading && currentText === text;
-
-    const handleTTSClick = () => {
-        if (isThisPlaying) {
-            stop();
-        } else {
-            play(text);
-        }
-    };
 
     return (
         <motion.div
@@ -655,26 +955,8 @@ function SentenceView({ current, index, total, showTranslation, onToggleTranslat
 
                 {/* Action buttons - bottom right */}
                 <div className="absolute bottom-4 right-4 flex items-center gap-2">
-                    {/* TTS Play Button */}
                     {FEATURES.TTS_ENABLED && (
-                        <button
-                            onClick={handleTTSClick}
-                            className={cn(
-                                "p-2 rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                                (isThisPlaying || isThisLoading)
-                                    ? "bg-primary/10 text-primary"
-                                    : "text-muted-foreground hover:text-foreground active:bg-muted"
-                            )}
-                            title={isThisPlaying ? "Stop audio" : "Play audio"}
-                        >
-                            {isThisLoading ? (
-                                <Loader2 className="w-5 h-5 animate-spin" />
-                            ) : isThisPlaying ? (
-                                <VolumeX className="w-5 h-5" />
-                            ) : (
-                                <Volume2 className="w-5 h-5" />
-                            )}
-                        </button>
+                        <InlineListeningControls text={text} />
                     )}
                     {/* Translation toggle */}
                     <button
@@ -736,18 +1018,8 @@ interface ParagraphViewProps {
 }
 
 function ParagraphView({ current, index, total, showTranslation, onToggleTranslation, onNext, onPrev }: ParagraphViewProps) {
-    const { play, stop, isPlaying, isLoading, currentText } = useTTS();
-    const text = current.text;
-    const isThisPlaying = isPlaying && currentText === text;
-    const isThisLoading = isLoading && currentText === text;
-
-    const handleTTSClick = () => {
-        if (isThisPlaying) {
-            stop();
-        } else {
-            play(text);
-        }
-    };
+    const { activeSegmentId } = useTTS();
+    const segments = getParagraphSegments(current, index);
 
     return (
         <motion.div
@@ -760,7 +1032,13 @@ function ParagraphView({ current, index, total, showTranslation, onToggleTransla
                 <p
                     className="text-lg leading-relaxed select-text cursor-text"
                 >
-                    {current.text}
+                    {current.sentences.map((sentence, sentenceIndex) => (
+                        <ReadingSentence
+                            key={sentenceIndex}
+                            text={sentence.text}
+                            isActive={activeSegmentId === getSentenceSegmentId(index, sentenceIndex)}
+                        />
+                    ))}
                 </p>
 
                 <AnimatePresence>
@@ -782,26 +1060,8 @@ function ParagraphView({ current, index, total, showTranslation, onToggleTransla
 
                 {/* Action buttons - bottom right */}
                 <div className="absolute bottom-4 right-4 flex items-center gap-2">
-                    {/* TTS Play Button */}
                     {FEATURES.TTS_ENABLED && (
-                        <button
-                            onClick={handleTTSClick}
-                            className={cn(
-                                "p-2 rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                                (isThisPlaying || isThisLoading)
-                                    ? "bg-primary/10 text-primary"
-                                    : "text-muted-foreground hover:text-foreground active:bg-muted"
-                            )}
-                            title={isThisPlaying ? "Stop audio" : "Play audio"}
-                        >
-                            {isThisLoading ? (
-                                <Loader2 className="w-5 h-5 animate-spin" />
-                            ) : isThisPlaying ? (
-                                <VolumeX className="w-5 h-5" />
-                            ) : (
-                                <Volume2 className="w-5 h-5" />
-                            )}
-                        </button>
+                        <SequenceListeningControls segments={segments} label="paragraph" />
                     )}
                     {/* Translation toggle */}
                     <button
@@ -858,6 +1118,8 @@ interface ArticleViewProps {
 }
 
 function ArticleView({ paragraphs, showTranslation }: ArticleViewProps) {
+    const { activeSegmentId } = useTTS();
+
     return (
         <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -871,7 +1133,13 @@ function ArticleView({ paragraphs, showTranslation }: ArticleViewProps) {
                         key={idx}
                         className="text-lg leading-relaxed select-text cursor-text"
                     >
-                        {p.text}
+                        {p.sentences.map((sentence, sentenceIndex) => (
+                            <ReadingSentence
+                                key={sentenceIndex}
+                                text={sentence.text}
+                                isActive={activeSegmentId === getSentenceSegmentId(idx, sentenceIndex)}
+                            />
+                        ))}
                     </p>
                 ))}
             </div>
@@ -900,45 +1168,5 @@ function ArticleView({ paragraphs, showTranslation }: ArticleViewProps) {
                 )}
             </AnimatePresence>
         </motion.div>
-    );
-}
-
-// =============================================================================
-// Article TTS Button (separated to use hook)
-// =============================================================================
-
-function ArticleTTSButton({ paragraphs }: { paragraphs: ContentParagraph[] }) {
-    const { play, stop, isPlaying, isLoading, currentText } = useTTS();
-    const fullText = paragraphs.map(p => p.text).join(' ');
-    const isThisPlaying = isPlaying && currentText === fullText;
-    const isThisLoading = isLoading && currentText === fullText;
-
-    const handleClick = () => {
-        if (isThisPlaying) {
-            stop();
-        } else {
-            play(fullText);
-        }
-    };
-
-    return (
-        <button
-            onClick={handleClick}
-            className={cn(
-                "p-3 rounded-full transition-all shadow-lg active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                (isThisPlaying || isThisLoading)
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:text-foreground bg-card active:bg-muted border border-border"
-            )}
-            title={isThisPlaying ? "Stop playback" : "Play full article"}
-        >
-            {isThisLoading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-            ) : isThisPlaying ? (
-                <VolumeX className="w-5 h-5" />
-            ) : (
-                <Volume2 className="w-5 h-5" />
-            )}
-        </button>
     );
 }

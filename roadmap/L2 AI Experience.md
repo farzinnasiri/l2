@@ -1,4 +1,4 @@
-# 📱 PRD: L2 AI Experience (v1.0)
+# 📱 PRD: L2 AI Experience (v1.1)
 
 **Core Philosophy:** "Low Cognitive Load, High Contextual Immersion."
 
@@ -6,7 +6,17 @@
 
 ## 0. Global UI/UX Architecture (The Foundation)
 
-*Before building individual modes, the core chat interface must be established.*
+*Before building individual chat flows, the core chat interface must be established.*
+
+### **0.0 The Core Product Frame**
+
+*The AI experience is one persistent chat surface. "Modes" are better understood as chat-native flows or paths the user can enter inside the same input box and message thread.*
+
+* **Single Surface:** The user always stays in chat. There are no separate lesson screens for Roleplay, Practice, What-to-Say, or future AI interactions.
+* **Flow Kickoff:** A flow can start from Smart Entry, a suggestion chip, a slash-command style prompt, or a natural user message.
+* **Flow Continuity:** Once started, the AI carries the structure forward turn by turn inside the same conversation.
+* **Learning in Chat:** Corrections, hints, options, ghost text, recaps, and term reuse all happen inline without ejecting the user into a different interface.
+* **Statefulness:** The active chat session acts as the context container for the current flow until the user exits, switches, or starts a new thread.
 
 ### **0.1 The "Smart Entry" Screen (Zero State)**
 
@@ -20,7 +30,7 @@ When the user taps the **Chat Tab**, they never see an empty history.
 * **Card 4 (Translator):** "What to say" (fast, multi-option output).
 
 
-* **Behavior:** Tapping a card triggers a specific `system_prompt`. Tapping the input field clears the cards and enters **Tutor Mode**.
+* **Behavior:** Tapping a card triggers a specific chat flow via `system_prompt`. Tapping the input field clears the cards and enters the default **Tutor** flow.
 
 ### **0.2 The Input Interface**
 
@@ -32,14 +42,14 @@ When the user taps the **Chat Tab**, they never see an empty history.
 * **Text Field:** Standard text input is available but secondary.
 * **Smart Suggestions (The Scaffolding):** A horizontal scrollable bar above the keyboard containing dynamic chips:
 * `[Translate]` `[Give Hint]` `[Correction]`
-* **What-to-Say Nudges (Mode-specific):** When in What-to-Say mode, the chip bar becomes nudges:
+* **What-to-Say Nudges (Flow-specific):** When in the What-to-Say flow, the chip bar becomes nudges:
 * `[More formal]` `[More friendly]` `[More flirty]` `[Shorter]` `[Softer]` `[More direct]` + channel chips like `[Text]` `[Voice note]` `[Work email]`
 
 
 
 ### **0.3 The "Co-Pilot" (Dynamic Scaffolding System)**
 
-*Concept: A universal, state-aware system that helps the user construct sentences. Always available via the SOS button, regardless of the active mode (Tutor, Roleplay, etc).*
+*Concept: A universal, state-aware system that helps the user construct sentences. Always available via the SOS button, regardless of the active chat flow (Tutor, Roleplay, etc.).*
 
 #### **State A: Cold Start (The Blank Canvas)**
 1.  **Trigger:** User taps SOS on an empty input.
@@ -57,7 +67,7 @@ When the user taps the **Chat Tab**, they never see an empty history.
 
 ---
 
-## 1. Feature Phase I: The Tutor Mode (MVP)
+## 1. Feature Phase I: The Tutor Flow (MVP)
 
 *The default free-flow conversational engine.*
 
@@ -95,7 +105,7 @@ When the user taps the **Chat Tab**, they never see an empty history.
 
 ---
 
-## 1.5 Feature Phase I.5: What-to-Say Mode (Translator)
+## 1.5 Feature Phase I.5: What-to-Say Flow (Translator)
 
 *Ultra-fast, context-aware phrasing suggestions for real-world use.*
 
@@ -108,10 +118,10 @@ When the user taps the **Chat Tab**, they never see an empty history.
 
 ### **1.5.2 UI/UX Details**
 
-* **Smart Entry:** "What to say" card launches this mode in one tap.
+* **Smart Entry:** "What to say" card launches this flow in one tap.
 * **Option Cards:** Each option includes Copy + Listen (TTS). Labels like `Safe`, `Natural`, `Bolder`.
 * **No Explanations by Default:** Any nuance is hidden behind an optional expand.
-* **Mode Visibility:** Header or pill shows "What to say" to anchor expectations.
+* **Flow Visibility:** Header or pill shows "What to say" to anchor expectations.
 
 ### **1.5.3 Logic Flow**
 
@@ -123,7 +133,47 @@ When the user taps the **Chat Tab**, they never see an empty history.
 
 ---
 
-## 2. Feature Phase II: Roleplay Mode (The Scaffolding)
+## 1.6 Feature Phase I.6: Guided Sentence Build Flow
+
+*A chat-native production flow where the user builds an utterance one word or chunk at a time with AI guidance. The goal is not to guess a hidden sentence, but to arrive at any natural, valid expression that fits the context.*
+
+### **1.6.1 Functional Requirements**
+
+* **Chat-Native Trigger:** The flow can be kicked off from Smart Entry, a suggestion chip, or a user request like "help me build this sentence."
+* **Context First:** The AI must set a concrete communicative context before the build starts (e.g., texting a friend, ordering, apologizing, disagreeing politely).
+* **Open-Ended Success:** There is no single target sentence. Multiple correct outcomes must be accepted.
+* **Incremental Input:** The user can add one word or one chunk at a time.
+* **Term Reuse:** The AI can require or encourage use of previously learned terms.
+* **Guided Feedback:** After each step, the AI classifies the contribution as:
+    * **Works**
+    * **Understandable but awkward**
+    * **Doesn't fit yet**
+* **Hinting, Not Spoiling:** The AI should prefer structural nudges ("you need a verb next", "this sounds too formal") before offering the full answer.
+
+### **1.6.2 UI/UX Details**
+
+* **Primary Object:** The sentence-so-far stays visually pinned above the input as the user builds it.
+* **Chunk-Friendly Input:** The system must accept either single words or short chunks; it must not force single-token play if that becomes tedious.
+* **Micro-Feedback:** AI responses are brief and actionable, not essay-like grammar explanations.
+* **Variant Reveal:** At completion, the AI shows:
+    * the user's final sentence
+    * 1-2 more native alternatives
+    * a short note on tone/register differences
+
+### **1.6.3 Logic Flow**
+
+1. User starts the flow: "Help me build a sentence."
+2. AI sets context: "You are canceling dinner with a friend by text. Sound warm, not formal. Try to use *magari*."
+3. User enters: "Ciao..."
+4. AI: "Works. Now add the reason or intention."
+5. User enters: "stasera non"
+6. AI: "Understandable, but awkward here. You need a verb next."
+7. User continues until the sentence becomes complete and natural.
+8. AI returns the final version plus 1-2 native variants and a brief explanation of why they work.
+
+---
+
+## 2. Feature Phase II: Roleplay Flow (The Scaffolding)
 
 *Structured, scenario-based learning with real-time feedback and collaborative sentence construction.*
 
@@ -132,6 +182,33 @@ When the user taps the **Chat Tab**, they never see an empty history.
 * **Scenario Injection:** The AI sets a specific scene (e.g., "You are at a train station buying a ticket to Rome").
 * **Turn-Taking:** The AI must wait for the user. It should not produce long monologues.
 * **Completion Criteria:** The AI detects when the scenario is naturally finished and offers a summary.
+* **Chat-Native Branching:** The AI can offer explicit actions inside chat, but the user may always type a free response instead.
+
+### **2.1.1 Exploratory Scenario Flow (Terminal-Game Inspired)**
+
+*This is a roleplay sub-flow inside chat, not a separate game screen. The AI acts as both world engine and conversation partner, advancing the scene based on user choices and freeform language.*
+
+#### **Core Interaction Shape**
+
+* The AI establishes a place and immediate objective (e.g., a street market, train platform, bakery, phone shop).
+* The AI offers 2-4 concrete next actions in plain language:
+    * `[go left]`
+    * `[go right]`
+    * `[ask the vendor]`
+    * `[look closer]`
+* The user can:
+    * tap/select an action
+    * type their own action
+    * say something freely in the target language
+* The AI advances the world one beat at a time and keeps the user moving.
+
+#### **Design Rules**
+
+* **Action Over Exposition:** Every AI turn should create an immediate opportunity to act.
+* **Short Beats:** The AI should describe only what the user needs for the next move.
+* **Freeform Reward:** If the user says something outside the listed options, the AI should interpret the intent and continue whenever possible.
+* **Inline Learning:** Corrections and phrasing support remain lightweight and embedded in the roleplay flow.
+* **Natural End State:** The scenario ends when the user achieves the local goal, exits the scene, or the interaction reaches a satisfying stopping point.
 
 ### **2.2 The "Correction Gradient" (UI)**
 
@@ -154,6 +231,17 @@ When the user taps the **Chat Tab**, they never see an empty history.
 5.  **System:** Adapts Ghost Text to *Vorrei un cornetto* (predictive).
 6.  **User:** Hits Send.
 7.  **AI:** "Ottimo. Crema o marmellata?"
+
+### **2.4 Exploratory Scenario Example Flow**
+
+1. User starts a roleplay flow from chat: "Let's do a market scenario."
+2. AI: "Sei in un mercato di strada a Palermo. Cerchi della frutta, ma non sai dove andare. Puoi andare a destra, a sinistra, o fermarti a chiedere."
+3. AI offers inline actions: `[go right]` `[go left]` `[ask someone]`
+4. User types: "Scusi, dov'è la frutta più fresca?"
+5. AI advances the world: "Il venditore sorride: 'In fondo a destra.' Vedi un banco molto affollato e uno quasi vuoto. Che fai?"
+6. User continues by choosing, asking, negotiating, or reacting in freeform language.
+7. AI keeps the scene moving while correcting lightly and surfacing useful phrases.
+8. When the user completes the interaction, the AI gives a short recap: what they accomplished, useful expressions, and one stronger native phrasing.
 
 ---
 

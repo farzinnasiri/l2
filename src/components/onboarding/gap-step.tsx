@@ -34,7 +34,7 @@ export function GapStep({ name, onNext }: GapStepProps) {
                     size="lg"
                     className="w-full rounded-full h-14 text-lg font-bold shadow-lg shadow-primary/20 bg-primary text-primary-foreground hover:scale-105 transition-transform"
                 >
-                    Let's Personalize
+                    Let&apos;s Personalize
                 </Button>
                 <p className="text-[10px] text-muted-foreground mt-4 italic opacity-50 px-8 leading-tight">
                     By continuing, you agree to our data processing for personalization.

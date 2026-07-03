@@ -1,6 +1,6 @@
 "use client";
 
-import { Term } from "@/types";
+import type { Term } from "@/types";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,6 @@ interface ContextInferenceTaskProps {
 export function ContextInferenceTask({ term, meaningIndex, options = [], onComplete }: ContextInferenceTaskProps) {
     const [revealed, setRevealed] = useState(false);
     const [showingOptions, setShowingOptions] = useState(false);
-    const [selectedOption, setSelectedOption] = useState<string | null>(null);
     const [feedback, setFeedback] = useState<{ success: boolean; peeked: boolean } | null>(null);
     const meaning = term.meanings[meaningIndex];
 
@@ -27,9 +26,7 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
     const parts = sentence.split(new RegExp(`(\\b${term.term}\\b)`, 'gi'));
 
     const handleOptionSelect = (option: string) => {
-        setSelectedOption(option);
         const isCorrect = option.toLowerCase() === term.term.toLowerCase();
-        // Show Options counts as peeked (blocks promotion)
         setFeedback({ success: isCorrect, peeked: true });
     };
 
@@ -61,7 +58,7 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
 
                     <Card className="p-6 bg-secondary/20 w-full max-w-md">
                         <div className="text-xl italic text-muted-foreground/80 leading-relaxed">
-                            "{sentence}"
+                            &quot;{sentence}&quot;
                         </div>
                         {meaning.contextTranslation && (
                             <div className="text-sm text-muted-foreground mt-4 pt-4 border-t border-border/50">
@@ -185,7 +182,7 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
                                     Show Options
                                 </Button>
                                 <p className="text-xs text-muted-foreground/40 text-center px-4">
-                                    with revealing the options, this term won't level up this session.
+                                    Revealing options blocks this term from leveling up this session.
                                 </p>
                             </div>
                         )}
@@ -207,7 +204,7 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
                             className="h-20 rounded-2xl text-lg font-bold"
                             onClick={() => handleGrade(false)}
                         >
-                            Didn't Know
+                            Did not know
                         </Button>
                         <Button
                             variant="default"

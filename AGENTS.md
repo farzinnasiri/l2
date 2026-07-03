@@ -25,8 +25,9 @@
 - **Framework**: Next.js 16 (App Router)
 - **Language**: TypeScript
 - **Styling**: Tailwind CSS v4, Shadcn/UI (Radix Primitives)
-- **Backend**: Firebase (Client SDK + Firestore)
-- **AI**: @google/genai (Gemini Flash Lite for terms, Gemini 3 Flash Preview for content)
+- **Backend**: Convex
+- **Auth**: Clerk
+- **AI**: LangChain/OpenAI
 - **Animations**: `framer-motion` for gestures and transitions
 
 ### Commands
@@ -35,7 +36,7 @@ npm install          # Install dependencies
 npm run dev          # Dev server (localhost:3000)
 npm run lint         # ESLint
 npm run build        # Production build
-firebase deploy --only hosting  # Deploy
+npx convex dev       # Convex dev sync/type generation
 ```
 
 ---
@@ -69,9 +70,9 @@ interface Term {
     favorite?: boolean;
     status: number;           // 0-4 (SRS level)
     reviewCount: number;
-    lastReviewedAt: Timestamp | null;
-    createdAt: Timestamp;
-    updatedAt: Timestamp;
+    lastReviewedAt: number | null;
+    createdAt: number;
+    updatedAt: number;
 }
 
 interface TermMeaning {
@@ -81,7 +82,7 @@ interface TermMeaning {
     contextTranslation?: string;
 }
 ```
-**Collection**: `users/{uid}/{languageCode}` (e.g., `users/abc123/it` for Italian)
+**Table**: `terms` with `userId` + `language`
 
 ### ContentItem (`src/types/content.ts`)
 ```typescript
@@ -138,7 +139,7 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 
 | Provider | File | Purpose |
 |----------|------|---------|
-| `AuthProvider` | `src/components/auth-context.tsx` | Firebase auth state, sign in/out methods |
+| `AuthProvider` | `src/components/auth-context.tsx` | Clerk auth compatibility wrapper |
 | `LanguageProvider` | `src/components/language-context.tsx` | Current target language, collection name |
 | `ContentProvider` | `src/components/content-context.tsx` | Daily digest state, generation triggers |
 | `FilterProvider` | `src/components/filter-context.tsx` | Term list sorting/filtering |
@@ -201,7 +202,7 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 
 ### Text-to-Speech (TTS)
 - `src/components/tts-context.tsx` — TTS state management and playback
-- `src/app/tts-actions.ts` — Google Cloud TTS API integration
+- `src/app/tts-actions.ts` — OpenAI speech generation
 - `src/lib/tts-config.ts` — Voice configuration (2 voices: Female 1, Male 1)
 - `src/lib/tts-cache.ts` — IndexedDB cache with 3-day TTL
 - `src/components/tts-play-button.tsx` — Reusable play button component
@@ -211,9 +212,9 @@ The app uses several React Context providers. Most wrap the app in `src/app/layo
 - Daily Digest content reader (Sentence, Paragraph, Article views)
 - Settings dialog for voice/speed selection
 
-**Voice Mapping** (Google Cloud Neural2):
-- Female 1: `it-IT-Neural2-A`, `de-DE-Neural2-C`, `es-ES-Neural2-C`
-- Male 1: `it-IT-Neural2-C`, `de-DE-Neural2-D`, `es-ES-Neural2-B`
+**Voice Mapping**:
+- Female 1: `TTS_FEMALE_VOICE`
+- Male 1: `TTS_MALE_VOICE`
 
 ### AI Chat Experience
 - `src/lib/chat-service.ts` — Core AI logic, prompt building, history management
@@ -235,9 +236,9 @@ Located in `src/constants/features.ts`:
 
 ```typescript
 export const FEATURES = {
-    TTS_ENABLED: true,                               // Text-to-speech (Google Cloud TTS)
+    TTS_ENABLED: true,                               // Text-to-speech
     WIDE_EVENTS_ENABLED: process.env.NODE_ENV === 'development',  // Debug logging
-    EMAIL_VERIFICATION_REQUIRED: true,               // Email verification for signup
+    EMAIL_VERIFICATION_REQUIRED: false,              // Clerk handles verification policy
 }
 ```
 
@@ -282,14 +283,13 @@ Source of truth: `levelConfig` in `src/components/level-progress-ring.tsx`
 
 ## Data & State Patterns
 
-### Firestore
-- Collections: `users/{uid}/terms` → actually `users/{uid}/{languageCode}` via `LanguageContext`
-- Pagination: Cursor-based with `startAfter`, buffer size = 20
-- Profile updates: Use `setDoc(..., { merge: true })` to preserve meta-fields
+### Convex
+- Tables and indexes live in `convex/schema.ts`
+- Public queries/mutations live in `convex/users.ts`, `convex/terms.ts`, `convex/digest.ts`, `convex/chat.ts`, and `convex/settings.ts`
+- Client code should call Convex hooks/mutations and let Convex derive identity from Clerk auth
 
 ### Client-Side Caching
-- Term list uses `allItems` cache for instant search/sort without Firebase re-reads
-- CUD operations must call `updateCache` helper to sync local state
+- Convex live queries are the source of truth for backend-backed state
 - TTS uses IndexedDB cache (50 entries, 3-day TTL with LRU eviction)
 
 ---
@@ -326,7 +326,7 @@ Located in `src/app/`:
 | File | Purpose |
 |------|---------|
 | `actions.ts` | General actions (future use) |
-| `tts-actions.ts` | Text-to-speech generation (Google Cloud TTS) |
+| `tts-actions.ts` | Text-to-speech generation |
 | `transcribe-actions.ts` | Audio transcription |
 
 ---
@@ -337,7 +337,6 @@ Located in `src/app/`:
 |-------|----------|
 | Vanishing dialogs | Use Shadcn `AlertDialog`, not `window.confirm` |
 | Swipe click-through | Use `useRef` lock (`isDragging`) |
-| Gemini `response.text` | It's a getter/property, not a function |
 | Search "reload" flicker | Separate `isLoading` state + client-side cache |
 | Modal shadow artifacts | `overflow-hidden` on rounded containers |
 | React Strict Mode double-init | `useRef` guard for boot sequences |
@@ -381,3 +380,17 @@ Located in `src/app/`:
 1. Update `TaskType` in `src/lib/practice-logic.ts`
 2. Add task generation logic in `generateTasks()`
 3. Create UI component in `src/components/practice/`
+
+<!-- convex-ai-start -->
+
+This project uses [Convex](https://convex.dev) as its backend.
+
+When working on Convex code, **always read
+`convex/_generated/ai/guidelines.md` first** for important guidelines on
+how to correctly use Convex APIs and patterns. The file contains rules that
+override what you may have learned about Convex from training data.
+
+Convex agent skills for common tasks can be installed by running
+`npx convex ai-files install`.
+
+<!-- convex-ai-end -->

@@ -1,5 +1,3 @@
-import { Timestamp } from "firebase/firestore";
-
 // A single meaning/translation of a term
 export interface TermMeaning {
     translation: string;           // e.g., "abandoned places/things"
@@ -21,9 +19,9 @@ export interface Term {
     favorite?: boolean;
     status: number; // 0..4
     reviewCount: number;
-    lastReviewedAt: Timestamp | null;
-    createdAt: Timestamp;
-    updatedAt: Timestamp;
+    lastReviewedAt: number | null;
+    createdAt: number;
+    updatedAt: number;
 }
 
 // For adding new terms
@@ -33,5 +31,6 @@ export type TermInput = Omit<Term, "id" | "uid" | "createdAt" | "updatedAt" | "l
 
 export enum Speed {
     Slow = "slow",
-    Normal = "normal"
+    Normal = "normal",
+    Fast = "fast"
 }

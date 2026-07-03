@@ -1,0 +1,40 @@
+import { v } from "convex/values";
+import { mutation, query } from "./_generated/server";
+import { languageValidator } from "./validators";
+import { getOrCreateUserId, maybeUserId } from "./users";
+
+export const get = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await maybeUserId(ctx);
+    if (!userId) return null;
+    return await ctx.db
+      .query("settings")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
+  },
+});
+
+export const save = mutation({
+  args: {
+    theme: v.optional(v.string()),
+    themeColor: v.optional(v.string()),
+    language: v.optional(languageValidator),
+    voice: v.optional(v.string()),
+    speed: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getOrCreateUserId(ctx);
+    const existing = await ctx.db
+      .query("settings")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .unique();
+
+    const payload = { ...args, updatedAt: Date.now() };
+    if (existing) {
+      await ctx.db.patch(existing._id, payload);
+      return existing._id;
+    }
+    return await ctx.db.insert("settings", { userId, ...payload });
+  },
+});

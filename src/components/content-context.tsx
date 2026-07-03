@@ -1,14 +1,12 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
+import React, { createContext, useContext, useState, useCallback, ReactNode } from "react";
 import { useAuth } from "@/components/auth-context";
-import {
-    getDigestItems,
-    getUnreadCount,
-    checkShouldGenerate,
-    hasStaleContent,
-} from "@/lib/content-service";
 import { ContentItem } from "@/types/content";
+import { FEED_CONFIG } from "@/constants/feed";
+import { useConvexAuth, useQuery } from "convex/react";
+import { api } from "../../convex/_generated/api";
+import { contentItemFromDoc } from "@/lib/convex-mappers";
 
 // =============================================================================
 // Types
@@ -67,24 +65,27 @@ interface ContentProviderProps {
 
 export function ContentProvider({ children }: ContentProviderProps) {
     const { user } = useAuth();
+    const { isAuthenticated, isLoading: convexAuthLoading } = useConvexAuth();
+    const shouldQuery = !!user && isAuthenticated;
+    const allItems = useQuery(api.digest.list, shouldQuery ? { filter: "all" } : "skip");
+    const generationStatus = useQuery(
+        api.digest.generationStatus,
+        shouldQuery ? {
+            maxUnreadBeforeBlock: FEED_CONFIG.maxUnreadBeforeBlock,
+            maxDailyItems: FEED_CONFIG.maxDailyItems,
+        } : "skip",
+    );
 
     // State
-    const [items, setItems] = useState<ContentItem[]>([]);
-    const [unreadCount, setUnreadCount] = useState(0);
-    const [hasStaleRaw, setHasStaleRaw] = useState(false);
-    const [staleAcknowledged, setStaleAcknowledged] = useState(false);
-    const [isLoading, setIsLoading] = useState(true);
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [canGenerate, setCanGenerate] = useState(false);
-    const [generationBlockReason, setGenerationBlockReason] = useState<string | null>(null);
-
-    // Initialize staleAcknowledged from localStorage on mount
-    useEffect(() => {
-        setStaleAcknowledged(isStaleAcknowledgedToday());
-    }, []);
+    const [staleAcknowledged, setStaleAcknowledged] = useState(isStaleAcknowledgedToday);
 
     // Computed: hasStale is false if already acknowledged today
-    const hasStale = hasStaleRaw && !staleAcknowledged;
+    const items = (allItems ?? []).map(contentItemFromDoc);
+    const unreadCount = generationStatus?.unreadCount ?? 0;
+    const hasStale = !!generationStatus?.hasStale && !staleAcknowledged;
+    const isLoading = user ? convexAuthLoading || allItems === undefined || generationStatus === undefined : false;
+    const canGenerate = generationStatus?.shouldGenerate ?? false;
+    const generationBlockReason = generationStatus?.shouldGenerate ? null : generationStatus?.reason ?? null;
 
     // Acknowledge stale content (dismiss prompt)
     const acknowledgeStale = useCallback(() => {
@@ -92,62 +93,15 @@ export function ContentProvider({ children }: ContentProviderProps) {
         setStaleAcknowledged(true);
     }, []);
 
-    // Refresh unread count (for badge)
-    const refreshUnreadCount = useCallback(async () => {
-        if (!user?.uid) return;
-
-        try {
-            const count = await getUnreadCount(user.uid);
-            setUnreadCount(count);
-
-            const stale = await hasStaleContent(user.uid);
-            setHasStaleRaw(stale);
-        } catch (error) {
-            console.error("Failed to refresh unread count:", error);
-        }
-    }, [user?.uid]);
-
-    // Refresh all items
-    const refreshItems = useCallback(async () => {
-        if (!user?.uid) return;
-
-        setIsLoading(true);
-        try {
-            const [allItems, check] = await Promise.all([
-                getDigestItems(user.uid, 'all'),
-                checkShouldGenerate(user.uid),
-            ]);
-
-            setItems(allItems);
-            setCanGenerate(check.shouldGenerate);
-            setGenerationBlockReason(check.shouldGenerate ? null : check.reason);
-            setHasStaleRaw(check.hasStale);
-
-            // Also update unread count
-            const unread = allItems.filter(
-                item => item.status === 'unread' || item.status === 'in_progress'
-            ).length;
-            setUnreadCount(unread);
-        } catch (error) {
-            console.error("Failed to refresh items:", error);
-        } finally {
-            setIsLoading(false);
-        }
-    }, [user?.uid]);
-
-    // Initial load
-    useEffect(() => {
-        if (user?.uid) {
-            refreshUnreadCount();
-        }
-    }, [user?.uid, refreshUnreadCount]);
+    const refreshUnreadCount = useCallback(async () => { }, []);
+    const refreshItems = useCallback(async () => { }, []);
 
     const value: ContentContextValue = {
         items,
         unreadCount,
         hasStale,
         isLoading,
-        isGenerating,
+        isGenerating: false,
         refreshItems,
         refreshUnreadCount,
         acknowledgeStale,

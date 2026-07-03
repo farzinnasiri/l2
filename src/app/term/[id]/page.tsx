@@ -2,9 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { doc, getDoc, updateDoc, serverTimestamp, deleteDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { Term, TermMeaning } from "@/types";
+import { TermMeaning } from "@/types";
 import { useAuth } from "@/components/auth-context";
 import { useLanguage, LANGUAGES } from "@/components/language-context";
 import { Button } from "@/components/ui/button";
@@ -17,15 +15,24 @@ import { generateMeanings } from "@/app/actions";
 import { LevelSlider } from "@/components/level-slider";
 import { MagicWandPicker } from "@/components/magic-wand-picker";
 import { MeaningsEditor } from "@/components/meanings-editor";
-import { MeaningSuggestion } from "@/lib/gemini";
+import type { MeaningSuggestion } from "@/lib/ai-service";
 import { TTSPlayButton } from "@/components/tts-play-button";
+import { DeleteAlertDialog } from "@/components/delete-alert-dialog";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { api } from "../../../../convex/_generated/api";
+import { Id } from "../../../../convex/_generated/dataModel";
+import { termFromDoc } from "@/lib/convex-mappers";
 
 export default function TermDetail() {
     const { id } = useParams<{ id: string }>();
-    const { user } = useAuth();
+    const { user, loading: authLoading } = useAuth();
     const router = useRouter();
-    const { getCollectionName, language } = useLanguage();
-    const [loading, setLoading] = useState(true);
+    const { language } = useLanguage();
+    const { isAuthenticated, isLoading: convexAuthLoading } = useConvexAuth();
+    const shouldQueryTerm = !!id && isAuthenticated;
+    const termDoc = useQuery(api.terms.get, shouldQueryTerm ? { id: id as Id<"terms"> } : "skip");
+    const updateTerm = useMutation(api.terms.update);
+    const removeTerm = useMutation(api.terms.remove);
     const [saving, setSaving] = useState(false);
 
     // Form states
@@ -42,27 +49,35 @@ export default function TermDetail() {
     const [loadingSuggestions, setLoadingSuggestions] = useState(false);
     const [showPicker, setShowPicker] = useState(false);
 
+    const navigateBackToLibrary = () => {
+        if (window.history.length > 1) {
+            router.back();
+            return;
+        }
+        router.push("/");
+    };
+
     useEffect(() => {
-        if (!user || !id) return;
-        const fetchTerm = async () => {
-            const docRef = doc(db, "users", user.uid, getCollectionName(), id);
-            const snap = await getDoc(docRef);
-            if (snap.exists()) {
-                const data = snap.data() as Term;
-                setTermText(data.term);
-                setMeanings(data.meanings || []);
-                setNotes(data.notes || "");
-                setStatus(data.status.toString());
-                setReviewCount(data.reviewCount || 0);
-                setFavorite(data.favorite || false);
-            } else {
-                toast.error("Term not found");
-                router.push("/");
-            }
-            setLoading(false);
-        };
-        fetchTerm();
-    }, [user, id, router, getCollectionName]);
+        if (authLoading || convexAuthLoading) return;
+        if (!user || !isAuthenticated) {
+            router.push("/login");
+            return;
+        }
+        if (convexAuthLoading || !isAuthenticated) return;
+        if (termDoc === undefined) return;
+        if (!termDoc) {
+            toast.error("Term not found");
+            router.push("/");
+            return;
+        }
+        const data = termFromDoc(termDoc);
+        setTermText(data.term);
+        setMeanings(data.meanings || []);
+        setNotes(data.notes || "");
+        setStatus(data.status.toString());
+        setReviewCount(data.reviewCount || 0);
+        setFavorite(data.favorite || false);
+    }, [termDoc, router, authLoading, convexAuthLoading, isAuthenticated, user]);
 
     const handleGenerateMeanings = async () => {
         if (!termText.trim()) {
@@ -106,7 +121,8 @@ export default function TermDetail() {
         setFavorite(newFavoriteStatus);
 
         try {
-            await updateDoc(doc(db, "users", user.uid, getCollectionName(), id), {
+            await updateTerm({
+                id: id as Id<"terms">,
                 favorite: newFavoriteStatus
             });
         } catch (error) {
@@ -127,13 +143,13 @@ export default function TermDetail() {
 
         setSaving(true);
         try {
-            await updateDoc(doc(db, "users", user.uid, getCollectionName(), id), {
+            await updateTerm({
+                id: id as Id<"terms">,
                 term: termText,
                 meanings: meanings,
                 notes,
                 status: parseInt(status),
                 favorite,
-                updatedAt: serverTimestamp()
             });
             toast.success("Saved!");
         } catch (e) {
@@ -145,16 +161,17 @@ export default function TermDetail() {
     };
 
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-    const { DeleteAlertDialog } = require("@/components/delete-alert-dialog");
 
     const handleDelete = async () => {
         if (!user || !id) return;
-        await deleteDoc(doc(db, "users", user.uid, getCollectionName(), id));
+        await removeTerm({ id: id as Id<"terms"> });
         router.push("/");
         toast.success("Deleted");
     }
 
-    if (loading) return <div className="p-8 text-center">Loading...</div>;
+    if (authLoading || convexAuthLoading || !user || !isAuthenticated || termDoc === undefined) {
+        return <div className="p-8 text-center">Loading...</div>;
+    }
 
     return (
         <div className="container mx-auto p-4 max-w-2xl min-h-screen pb-32">
@@ -165,7 +182,7 @@ export default function TermDetail() {
             />
 
             <div className="flex items-center justify-between mb-6">
-                <Button variant="ghost" onClick={() => router.push("/")} className="p-0 hover:bg-transparent">
+                <Button variant="ghost" onClick={navigateBackToLibrary} className="p-0 hover:bg-transparent">
                     <ArrowLeft className="mr-2 h-4 w-4" /> Back
                 </Button>
                 <div className="flex gap-2">

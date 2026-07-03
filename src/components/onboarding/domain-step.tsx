@@ -45,7 +45,7 @@ export function DomainStep({ name, value, onChange }: DomainStepProps) {
         <div className="flex flex-col gap-6 w-full max-w-lg mx-auto px-4 pb-32">
             <div className="text-center space-y-2">
                 <h2 className="text-3xl font-bold leading-tight">
-                    Let's tailor this to you, {name}
+                    Let&apos;s tailor this to you, {name}
                 </h2>
                 <p className="text-muted-foreground leading-relaxed">
                     Pick the situations you want the language to show up in.

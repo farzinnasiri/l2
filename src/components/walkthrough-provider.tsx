@@ -1,11 +1,11 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { doc, updateDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import React, { createContext, useContext, useState } from "react";
 import { useAuth } from "./auth-context";
 import { useOnboarding } from "./onboarding-provider";
 import { IntroductionWalkthrough } from "./introduction-walkthrough";
+import { useMutation } from "convex/react";
+import { api } from "../../convex/_generated/api";
 
 interface WalkthroughContextType {
     showWalkthrough: boolean;
@@ -22,29 +22,19 @@ export const useWalkthrough = () => useContext(WalkthroughContext);
 export const WalkthroughProvider = ({ children }: { children: React.ReactNode }) => {
     const { user } = useAuth();
     const { profile, isCompleted: onboardingCompleted } = useOnboarding();
-    const [showWalkthrough, setShowWalkthrough] = useState(false);
+    const [dismissed, setDismissed] = useState(false);
+    const markWalkthrough = useMutation(api.users.markWalkthrough);
 
-    useEffect(() => {
-        if (!user || !onboardingCompleted || !profile) {
-            setShowWalkthrough(false);
-            return;
-        }
-
-        // Show walkthrough if user has completed onboarding but hasn't seen the intro
-        const hasSeenWalkthrough = profile.introWalkthroughStatus === 'completed' ||
-            profile.introWalkthroughStatus === 'skipped';
-
-        setShowWalkthrough(!hasSeenWalkthrough);
-    }, [user, onboardingCompleted, profile]);
+    const hasSeenWalkthrough = profile?.introWalkthroughStatus === 'completed' ||
+        profile?.introWalkthroughStatus === 'skipped';
+    const showWalkthrough = !!user && onboardingCompleted && !!profile && !hasSeenWalkthrough && !dismissed;
 
     const markComplete = async (status: 'completed' | 'skipped') => {
         if (!user?.uid) return;
 
         try {
-            await updateDoc(doc(db, "users", user.uid), {
-                introWalkthroughStatus: status
-            });
-            setShowWalkthrough(false);
+            await markWalkthrough({ status });
+            setDismissed(true);
         } catch (error) {
             console.error("Failed to update walkthrough status:", error);
         }

@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils";
 import { getTermMeaning } from "@/app/actions";
 import { useLanguage, LANGUAGES } from "@/components/language-context";
 import { useAuth } from "@/components/auth-context";
-import { db } from "@/lib/firebase";
-import { collection, addDoc, serverTimestamp, query, where, limit, getDocs, updateDoc, doc, arrayUnion } from "firebase/firestore";
 import { toast } from "sonner";
-import { ContextAwareMeaning } from "@/lib/gemini";
+import type { ContextAwareMeaning } from "@/lib/ai-service";
+import { useMutation } from "convex/react";
+import { api } from "../../../convex/_generated/api";
 
 interface TextSelectionPopoverProps {
     selectedText: string;
@@ -28,7 +28,8 @@ export function TextSelectionPopover({
     onTermSaved
 }: TextSelectionPopoverProps) {
     const { user } = useAuth();
-    const { language, getCollectionName } = useLanguage();
+    const { language } = useLanguage();
+    const addOrAppendMeaning = useMutation(api.terms.addOrAppendMeaning);
 
     // Two-step flow: start collapsed (trigger button), expand to bottom sheet
     const [isExpanded, setIsExpanded] = useState(false);
@@ -88,53 +89,17 @@ export function TextSelectionPopover({
                 contextTranslation: meaning.contextTranslation
             };
 
-            const termsRef = collection(db, "users", user.uid, getCollectionName());
-
-            // Check if term already exists (case-insensitive check using termLower)
-            const termLower = selectedText.toLowerCase();
-            const existingQuery = query(
-                termsRef,
-                where("termLower", "==", termLower),
-                limit(1)
-            );
-            const existingDocs = await getDocs(existingQuery);
-
-            if (!existingDocs.empty) {
-                // Term exists - update it by adding new meaning
-                const existingDoc = existingDocs.docs[0];
-                const existingData = existingDoc.data();
-
-                // Check if this exact meaning already exists (avoid duplicates)
-                const existingMeanings = existingData.meanings || [];
-                const isDuplicate = existingMeanings.some(
-                    (m: { contextPhrase?: string }) => m.contextPhrase === contextSentence
-                );
-
-                if (isDuplicate) {
-                    toast.info("This context already saved for this term");
-                } else {
-                    // Add new meaning to existing term
-                    await updateDoc(doc(db, "users", user.uid, getCollectionName(), existingDoc.id), {
-                        meanings: arrayUnion(newMeaning),
-                        updatedAt: serverTimestamp()
-                    });
-                    toast.success("New meaning added to existing term!");
-                }
-            } else {
-                // Term doesn't exist - create new
-                await addDoc(termsRef, {
-                    uid: user.uid,
-                    term: selectedText,
-                    termLower: termLower,
-                    meanings: [newMeaning],
-                    notes: "",
-                    status: 0,
-                    reviewCount: 0,
-                    lastReviewedAt: null,
-                    createdAt: serverTimestamp(),
-                    updatedAt: serverTimestamp(),
-                });
+            const result = await addOrAppendMeaning({
+                language,
+                term: selectedText,
+                meaning: newMeaning,
+            });
+            if (result.duplicate) {
+                toast.info("This context already saved for this term");
+            } else if (result.created) {
                 toast.success("Term saved to library!");
+            } else {
+                toast.success("New meaning added to existing term!");
             }
 
             setSaved(true);
@@ -150,7 +115,7 @@ export function TextSelectionPopover({
         } finally {
             setSaving(false);
         }
-    }, [user?.uid, meaning, selectedText, contextSentence, getCollectionName, onClose, onTermSaved]);
+    }, [user?.uid, meaning, selectedText, contextSentence, language, addOrAppendMeaning, onClose, onTermSaved]);
 
     // Handle escape key
     useEffect(() => {

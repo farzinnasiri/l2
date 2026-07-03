@@ -31,6 +31,6 @@ export interface UserProfile {
     onboardingStatus: 'completed' | 'pending';
     /** Tracks whether user has completed the app introduction walkthrough */
     introWalkthroughStatus?: 'completed' | 'skipped' | null;
-    createdAt: any; // Firestore Timestamp
-    updatedAt: any; // Firestore Timestamp
+    createdAt: number;
+    updatedAt: number;
 }

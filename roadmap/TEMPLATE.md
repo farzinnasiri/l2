@@ -24,7 +24,7 @@
 - **Edge Case 2:** ...
 
 ## 🔗 Dependencies
-- [e.g., Requires Firebase Auth, OpenAI API, etc.]
+- [e.g., Requires Clerk auth, Convex data, OpenAI API, etc.]
 
 ## 🛤️ Implementation Plan (Phases)
 ### Phase 1: MVP

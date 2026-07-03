@@ -1,0 +1,260 @@
+import { ChatOpenAI } from "@langchain/openai";
+import OpenAI, { toFile } from "openai";
+import { z } from "zod";
+import { AI_MODELS, OPENAI_TTS_VOICE_MAP } from "@/constants/ai-models";
+import { Speed, TermMeaning } from "@/types";
+import { createWideEvent } from "@/lib/wide-events";
+import { TTS_AUDIO_FORMAT } from "@/lib/audio-utils";
+
+export type TranslationResult = {
+    termTranslation: string;
+    contextTranslation?: string;
+};
+
+export type MeaningSuggestion = {
+    grammaticalContext: string;
+    translation: string;
+    contextPhrase: string;
+    contextTranslation: string;
+};
+
+export type ContextAwareMeaning = {
+    translation: string;
+    grammaticalContext: string;
+    contextTranslation: string;
+};
+
+export const getOpenAIApiKey = (): string => {
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) throw new Error("OPENAI_API_KEY is missing. Add it to the active env file.");
+    return apiKey;
+};
+
+export function createChatModel(kind: "chat" | "content" | "fast", temperature = 0.7) {
+    return new ChatOpenAI({
+        apiKey: getOpenAIApiKey(),
+        model: AI_MODELS[kind],
+        temperature,
+    });
+}
+
+export async function structuredOutput<T extends z.ZodType>(
+    schema: T,
+    prompt: string,
+    options: {
+        model?: "chat" | "content" | "fast";
+        temperature?: number;
+        name: string;
+    },
+): Promise<z.infer<T>> {
+    const model = createChatModel(options.model ?? "fast", options.temperature ?? 0.4);
+    const structured = model.withStructuredOutput(schema, {
+        name: options.name,
+        strict: true,
+    });
+    return await structured.invoke(prompt) as z.infer<T>;
+}
+
+export async function textOutput(
+    messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+    options: { model?: "chat" | "content" | "fast"; temperature?: number; maxTokens?: number } = {},
+): Promise<string> {
+    const model = new ChatOpenAI({
+        apiKey: getOpenAIApiKey(),
+        model: AI_MODELS[options.model ?? "fast"],
+        temperature: options.temperature ?? 0.7,
+        maxTokens: options.maxTokens,
+    });
+    const response = await model.invoke(messages);
+    const content = response.content;
+    if (typeof content === "string") return content.trim();
+    return content.map(part => typeof part === "string" ? part : part.type === "text" ? part.text : "").join("").trim();
+}
+
+const translationSchema = z.object({
+    termTranslation: z.string(),
+    contextTranslation: z.string().nullable(),
+});
+
+export const translateText = async (
+    term: string,
+    contextPhrase?: string
+): Promise<TranslationResult> => {
+    const result = await structuredOutput(
+        translationSchema,
+        `
+Translate the following term into English: "${term}".
+${contextPhrase ? `Also translate this context phrase into English: "${contextPhrase}".` : ""}
+Return only the requested structured fields.
+`.trim(),
+        { model: "fast", temperature: 0.2, name: "translate_term" },
+    );
+
+    return {
+        termTranslation: result.termTranslation,
+        contextTranslation: result.contextTranslation || "",
+    };
+};
+
+const contextAwareMeaningSchema = z.object({
+    translation: z.string(),
+    grammaticalContext: z.string(),
+    contextTranslation: z.string(),
+});
+
+export const getContextAwareMeaning = async (
+    term: string,
+    contextSentence: string,
+    language: string
+): Promise<ContextAwareMeaning> => {
+    const wideEvent = createWideEvent('translation_request')
+        .set('translation.term', term)
+        .set('translation.language', language)
+        .set('translation.context_length', contextSentence.length)
+        .set('translation.model', AI_MODELS.fast)
+        .startTiming('llm_call');
+
+    try {
+        const result = await structuredOutput(
+            contextAwareMeaningSchema,
+            `
+You are a language learning assistant. A user is learning ${language} and has selected the word/phrase "${term}" from this sentence:
+
+"${contextSentence}"
+
+Provide the meaning of "${term}" as it is used in THIS SPECIFIC context.
+`.trim(),
+            { model: "fast", temperature: 0.2, name: "context_aware_meaning" },
+        );
+
+        wideEvent
+            .endTiming('llm_call')
+            .set('translation.result_length', result.translation.length)
+            .success()
+            .emit();
+
+        return result;
+    } catch (error) {
+        wideEvent
+            .endTiming('llm_call')
+            .failure(error instanceof Error ? error : 'Unknown error')
+            .emit();
+        throw error;
+    }
+};
+
+const meaningSuggestionSchema = z.object({
+    meanings: z.array(z.object({
+        grammaticalContext: z.string(),
+        translation: z.string(),
+        contextPhrase: z.string(),
+        contextTranslation: z.string(),
+    })).min(3).max(5),
+});
+
+export const generateMeaningSuggestions = async (
+    term: string,
+    language: string
+): Promise<MeaningSuggestion[]> => {
+    const result = await structuredOutput(
+        meaningSuggestionSchema,
+        `
+For the ${language} word "${term}", provide 3-5 of the most common meanings/usages in English.
+Focus on the 80/20 rule: the most frequently used meanings that cover most real-world usage.
+
+For each meaning, include:
+- grammaticalContext: grammatical role and form
+- translation: English translation for this specific meaning
+- contextPhrase: an example sentence in ${language}
+- contextTranslation: English translation of the example sentence
+`.trim(),
+        { model: "fast", temperature: 0.4, name: "meaning_suggestions" },
+    );
+    return result.meanings;
+};
+
+const distractorSchema = z.object({
+    distractors: z.array(z.string()).length(3),
+});
+
+export async function generateDistractors(
+    correctTerm: string,
+    contextPhrase: string,
+    language: string = "Italian"
+): Promise<string[]> {
+    try {
+        const result = await structuredOutput(
+            distractorSchema,
+            `
+You are helping create a language learning quiz. Given a sentence with a missing word, generate 3 plausible but INCORRECT alternative words.
+
+Language: ${language}
+Sentence: "${contextPhrase}"
+Correct word: "${correctTerm}"
+
+The distractors must be real ${language} words, grammatically plausible, clearly different in meaning, and appropriate for learners.
+`.trim(),
+            { model: "fast", temperature: 0.5, name: "practice_distractors" },
+        );
+        return shuffle([correctTerm, ...result.distractors]);
+    } catch (error) {
+        console.error("Failed to generate distractors:", error);
+        return shuffle([correctTerm, "-", "-", "-"]);
+    }
+}
+
+export async function generateContextIfNeeded(term: string, language: string): Promise<TermMeaning> {
+    return await structuredOutput(
+        z.object({
+            grammaticalContext: z.string(),
+            translation: z.string(),
+            contextPhrase: z.string(),
+            contextTranslation: z.string(),
+        }),
+        `
+Generate a simple, natural context sentence for the ${language} word "${term}".
+Return a learner-friendly meaning, grammatical context, context sentence, and English translation.
+`.trim(),
+        { model: "fast", temperature: 0.4, name: "term_context" },
+    );
+}
+
+export const transcribeAudio = async (
+    base64Audio: string,
+    mimeType: string,
+    language: string
+): Promise<string> => {
+    const openai = new OpenAI({ apiKey: getOpenAIApiKey() });
+    const audio = Buffer.from(base64Audio, "base64");
+    const extension = mimeType.includes("wav") ? "wav" : mimeType.includes("ogg") ? "ogg" : "webm";
+    const file = await toFile(audio, `recording.${extension}`, { type: mimeType || "audio/webm" });
+    const response = await openai.audio.transcriptions.create({
+        file,
+        model: AI_MODELS.transcription,
+        language: language.length === 2 ? language : undefined,
+        prompt: `Transcribe raw speech for a language learner. Target language: ${language}. Preserve fillers, hesitations, and stutters. Do not translate.`,
+    });
+    return response.text.trim();
+};
+
+export const generateSpeechAudio = async (
+    text: string,
+    speed: Speed,
+    voiceId: string,
+): Promise<string> => {
+    const openai = new OpenAI({ apiKey: getOpenAIApiKey() });
+    const voice = OPENAI_TTS_VOICE_MAP[voiceId] || OPENAI_TTS_VOICE_MAP["female-1"];
+    const response = await openai.audio.speech.create({
+        model: AI_MODELS.tts,
+        voice,
+        input: text,
+        speed: speed === Speed.Slow ? 0.75 : speed === Speed.Fast ? 1.25 : 1,
+        response_format: TTS_AUDIO_FORMAT,
+    });
+    const buffer = Buffer.from(await response.arrayBuffer());
+    return buffer.toString("base64");
+};
+
+function shuffle<T>(array: T[]): T[] {
+    return [...array].sort(() => Math.random() - 0.5);
+}

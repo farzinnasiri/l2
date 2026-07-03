@@ -98,12 +98,12 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                                     </div>
                                     {meaning.contextPhrase && (
                                         <div className="flex items-center gap-1 mt-1">
-                                            <TTSPlayButton text={meaning.contextPhrase} className="h-5 w-5" />
+                                            <TTSPlayButton text={meaning.contextPhrase} className="h-5 w-5" speedControls />
                                             <p
                                                 className="text-xs text-muted-foreground line-clamp-1 cursor-pointer"
                                                 onClick={() => toggleExpand(index)}
                                             >
-                                                "{meaning.contextPhrase}"
+                                                &quot;{meaning.contextPhrase}&quot;
                                             </p>
                                         </div>
                                     )}

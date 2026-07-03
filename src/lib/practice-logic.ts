@@ -1,6 +1,4 @@
-import { Term, TermMeaning } from "@/types";
-import { GoogleGenAI, Type } from "@google/genai";
-import { createWideEvent } from "@/lib/wide-events";
+import type { Term } from "@/types";
 import { PRACTICE_CONFIG, PRACTICE_MODES, PracticeMode } from "@/constants/practice-config";
 
 // Export constants for backward compatibility
@@ -27,30 +25,26 @@ export interface SessionStats {
     toughTerms: string[]; // IDs of terms where user peeked or failed
 }
 
-/**
- * Helper: Apply session cooldown filter
- * Excludes terms reviewed within COOLDOWN_HOURS to prevent repetition
- */
+function dateFromTimestamp(timestamp: number | null): Date | null {
+    return timestamp === null ? null : new Date(timestamp);
+}
+
 function applyCooldownFilter(terms: Term[]): Term[] {
     const now = new Date();
     return terms.filter(t => {
-        if (!t.lastReviewedAt) return true; // Never reviewed = eligible
-        const lastReview = (t.lastReviewedAt as any).toDate
-            ? (t.lastReviewedAt as any).toDate()
-            : new Date(t.lastReviewedAt as any);
+        const lastReview = dateFromTimestamp(t.lastReviewedAt);
+        if (!lastReview) return true;
+
         const hoursSince = (now.getTime() - lastReview.getTime()) / (1000 * 3600);
         return hoursSince >= PRACTICE_CONFIG.COOLDOWN_HOURS;
     });
 }
 
-/**
- * Helper: Check if a term was freshly added
- */
 function isFreshlyAdded(term: Term): boolean {
     const now = new Date();
-    const created = (term.createdAt as any).toDate
-        ? (term.createdAt as any).toDate()
-        : new Date(term.createdAt as any);
+    const created = dateFromTimestamp(term.createdAt);
+    if (!created) return false;
+
     const hoursSince = (now.getTime() - created.getTime()) / (1000 * 3600);
     return hoursSince <= PRACTICE_CONFIG.FRESH_WINDOW_HOURS;
 }
@@ -94,8 +88,10 @@ export function selectSessionTerms(
  */
 function selectNewestTerms(eligible: Term[], sessionSize: number): Term[] {
     const sorted = [...eligible].sort((a, b) => {
-        const aDate = (a.createdAt as any).toDate ? (a.createdAt as any).toDate() : new Date(a.createdAt as any);
-        const bDate = (b.createdAt as any).toDate ? (b.createdAt as any).toDate() : new Date(b.createdAt as any);
+        const aDate = dateFromTimestamp(a.createdAt);
+        const bDate = dateFromTimestamp(b.createdAt);
+        if (!aDate || !bDate) return 0;
+
         return bDate.getTime() - aDate.getTime(); // Descending (newest first)
     });
     return sorted.slice(0, sessionSize);
@@ -137,10 +133,9 @@ function selectSmartTerms(eligible: Term[], sessionSize: number): Term[] {
 
     // Helper: Check if term is overdue based on SRS interval
     const isOverdue = (t: Term) => {
-        if (!t.lastReviewedAt) return true;
-        const lastDate = (t.lastReviewedAt as any).toDate
-            ? (t.lastReviewedAt as any).toDate()
-            : new Date(t.lastReviewedAt as any);
+        const lastDate = dateFromTimestamp(t.lastReviewedAt);
+        if (!lastDate) return true;
+
         const diffDays = (now.getTime() - lastDate.getTime()) / (1000 * 3600 * 24);
         const interval = t.status >= 4 ? 30 : (PRACTICE_CONFIG.SRS_INTERVALS[t.status] || 0);
         return diffDays >= interval;
@@ -256,154 +251,6 @@ export function generateTasks(terms: Term[]): PracticeTask[] {
     return shuffle(tasks);
 }
 
-/**
- * Generate 3 distractor options for a context-inference task.
- * Returns shuffled array of 4 options (correct answer + 3 distractors).
- */
-async function generateDistractors(
-    correctTerm: string,
-    contextPhrase: string,
-    language: string = "Italian"
-): Promise<string[]> {
-    const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-    const ai = new GoogleGenAI({ apiKey: apiKey! });
-
-    const prompt = `You are helping create a language learning quiz. Given a sentence with a missing word, generate 3 plausible but INCORRECT alternative words.
-
-Language: ${language}
-Sentence: "${contextPhrase}"
-Correct word: "${correctTerm}"
-
-Generate 3 distractor words that:
-- Are real ${language} words
-- Could grammatically fit in the sentence (same part of speech)
-- Are clearly different in meaning from the correct word
-- Are appropriate for language learners
-
-Return ONLY a JSON array of exactly 3 strings, nothing else:
-["word1", "word2", "word3"]`;
-
-    try {
-        const response = await ai.models.generateContent({
-            model: "gemini-2.0-flash-lite",
-            contents: prompt,
-            config: {
-                responseMimeType: "application/json"
-            }
-        });
-
-        const resultText = response.text;
-        if (!resultText) throw new Error("No response from AI");
-
-        const distractors = JSON.parse(resultText) as string[];
-
-        // Combine correct answer with distractors and shuffle
-        const allOptions = [correctTerm, ...distractors.slice(0, 3)];
-        return shuffle(allOptions);
-    } catch (error) {
-        console.error("Failed to generate distractors:", error);
-        // Fallback: return just the correct answer with placeholder distractors
-        return shuffle([correctTerm, "—", "—", "—"]);
-    }
-}
-
-/**
- * Generate tasks with pre-generated multiple choice options for context-inference tasks.
- * This is async because it calls Gemini to generate distractors.
- */
-export async function generateTasksWithOptions(terms: Term[], language: string = "Italian"): Promise<PracticeTask[]> {
-    // Create wide event for practice session initialization
-    const wideEvent = createWideEvent('practice_session_start')
-        .set('practice.terms_count', terms.length)
-        .set('practice.language', language)
-        .startTiming('task_generation');
-
-    // Analyze term selection strategy with new pools
-    const freshAddsCount = terms.filter(t => t.status === 0 && isFreshlyAdded(t)).length;
-    const staleNewCount = terms.filter(t => t.status === 0 && !isFreshlyAdded(t)).length;
-    const level0Count = freshAddsCount + staleNewCount;
-    const levelMidCount = terms.filter(t => t.status > 0 && t.status < 4).length;
-    const masteredCount = terms.filter(t => t.status >= 4).length;
-
-    wideEvent
-        .set('practice.selection.fresh_adds', freshAddsCount)
-        .set('practice.selection.stale_new', staleNewCount)
-        .set('practice.selection.level_0_total', level0Count)
-        .set('practice.selection.mid_level', levelMidCount)
-        .set('practice.selection.mastered', masteredCount)
-        .set('practice.config.cooldown_hours', PRACTICE_CONFIG.COOLDOWN_HOURS)
-        .set('practice.config.fresh_window_hours', PRACTICE_CONFIG.FRESH_WINDOW_HOURS);
-
-    const tasks = generateTasks(terms);
-    wideEvent.endTiming('task_generation');
-
-    const contextInferenceTasks = tasks.filter(t => t.type === 'context-inference').length;
-    wideEvent.set('practice.tasks.total', tasks.length);
-    wideEvent.set('practice.tasks.context_inference', contextInferenceTasks);
-
-    wideEvent.startTiming('distractor_generation');
-
-    // Generate options for all context-inference tasks in parallel
-    const optionsPromises = tasks.map(async (task) => {
-        if (task.type === 'context-inference') {
-            const meaning = task.term.meanings[task.meaningIndex];
-            const contextPhrase = meaning.contextPhrase || "";
-
-            if (contextPhrase) {
-                const options = await generateDistractors(
-                    task.term.term,
-                    contextPhrase,
-                    language
-                );
-                return { ...task, options };
-            }
-        }
-        return task;
-    });
-
-    const result = await Promise.all(optionsPromises);
-
-    wideEvent
-        .endTiming('distractor_generation')
-        .success()
-        .emit();
-
-    return result;
-}
-
 function shuffle<T>(array: T[]): T[] {
     return [...array].sort(() => Math.random() - 0.5);
 }
-
-/**
- * AI Generation fallback for missing context
- */
-export async function generateContextIfNeeded(term: string, language: string): Promise<TermMeaning> {
-    const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-    const ai = new GoogleGenAI({ apiKey: apiKey! });
-
-    const prompt = `
-    Generate a simple, natural context sentence for the ${language} word "${term}".
-    Return as JSON:
-    {
-        "grammaticalContext": "...",
-        "translation": "...",
-        "contextPhrase": "...",
-        "contextTranslation": "..."
-    }
-    `;
-
-    const response = await ai.models.generateContent({
-        model: "gemini-2.0-flash-lite",
-        contents: prompt,
-        config: {
-            responseMimeType: "application/json"
-        }
-    });
-
-    const resultText = response.text;
-    if (!resultText) throw new Error("No response from AI");
-
-    return JSON.parse(resultText) as TermMeaning;
-}
-

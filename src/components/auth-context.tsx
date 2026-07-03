@@ -1,23 +1,19 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
-import {
-    User,
-    onAuthStateChanged,
-    signInWithPopup,
-    signOut,
-    createUserWithEmailAndPassword,
-    signInWithEmailAndPassword,
-    sendPasswordResetEmail,
-    sendEmailVerification,
-    updateProfile
-} from "firebase/auth";
-import { auth, googleProvider } from "@/lib/firebase";
-import { useRouter } from "next/navigation";
-import { FEATURES } from "@/constants/features";
+import React, { createContext, useContext } from "react";
+import { useClerk, useUser } from "@clerk/nextjs";
+
+export interface AppUser {
+    uid: string;
+    id: string;
+    displayName: string | null;
+    email: string | null;
+    emailVerified: boolean;
+    imageUrl?: string;
+}
 
 interface AuthContextType {
-    user: User | null;
+    user: AppUser | null;
     loading: boolean;
     signInWithGoogle: () => Promise<void>;
     signUpWithEmail: (email: string, password: string, displayName: string) => Promise<void>;
@@ -41,94 +37,44 @@ const AuthContext = createContext<AuthContextType>({
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-    const [user, setUser] = useState<User | null>(null);
-    const [loading, setLoading] = useState(true);
-    const router = useRouter();
+    const { user: clerkUser, isLoaded } = useUser();
+    const clerk = useClerk();
 
-    useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, (user) => {
-            setUser(user);
-            setLoading(false);
-            // Optional: Redirect if on auth page and logged in, or protected page and not logged in.
-            // But we'll handle that in components or middleware.
-        });
-        return () => unsubscribe();
-    }, []);
+    const primaryEmail = clerkUser?.primaryEmailAddress;
+    const user: AppUser | null = clerkUser ? {
+        uid: clerkUser.id,
+        id: clerkUser.id,
+        displayName: clerkUser.fullName || clerkUser.username || primaryEmail?.emailAddress || null,
+        email: primaryEmail?.emailAddress || null,
+        emailVerified: primaryEmail?.verification?.status === "verified",
+        imageUrl: clerkUser.imageUrl,
+    } : null;
 
-    const signInWithGoogle = async () => {
-        try {
-            await signInWithPopup(auth, googleProvider);
-            router.push("/");
-        } catch (error) {
-            console.error("Error signing in with Google", error);
-        }
+    const redirectToSignIn = async () => {
+        await clerk.redirectToSignIn({ redirectUrl: "/" });
     };
 
-    const signUpWithEmail = async (email: string, password: string, displayName: string) => {
-        try {
-            const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-            // Set display name after account creation
-            if (userCredential.user) {
-                await updateProfile(userCredential.user, { displayName });
-
-                // Send verification email if feature is enabled
-                if (FEATURES.EMAIL_VERIFICATION_REQUIRED) {
-                    await sendEmailVerification(userCredential.user);
-                    // Don't redirect - let user see verification message
-                } else {
-                    // If verification not required, redirect immediately
-                    router.push("/");
-                }
-            }
-        } catch (error: any) {
-            console.error("Error signing up with email", error);
-            throw error; // Re-throw to let UI handle specific error messages
-        }
-    };
-
-    const signInWithEmail = async (email: string, password: string) => {
-        try {
-            await signInWithEmailAndPassword(auth, email, password);
-            router.push("/");
-        } catch (error: any) {
-            console.error("Error signing in with email", error);
-            throw error; // Re-throw to let UI handle specific error messages
-        }
-    };
-
-    const sendPasswordReset = async (email: string) => {
-        try {
-            await sendPasswordResetEmail(auth, email);
-        } catch (error: any) {
-            console.error("Error sending password reset", error);
-            throw error; // Re-throw to let UI handle specific error messages
-        }
-    };
-
-    const resendVerificationEmail = async () => {
-        try {
-            if (auth.currentUser && !auth.currentUser.emailVerified) {
-                await sendEmailVerification(auth.currentUser);
-            } else {
-                throw new Error("No user logged in or email already verified");
-            }
-        } catch (error: any) {
-            console.error("Error resending verification email", error);
-            throw error;
-        }
+    const redirectToSignUp = async () => {
+        await clerk.redirectToSignUp({ redirectUrl: "/" });
     };
 
     const logout = async () => {
-        try {
-            await signOut(auth);
-            router.push("/login");
-        } catch (error) {
-            console.error("Error signing out", error);
-        }
+        await clerk.signOut({ redirectUrl: "/sign-in" });
     };
 
     return (
-        <AuthContext.Provider value={{ user, loading, signInWithGoogle, signUpWithEmail, signInWithEmail, sendPasswordReset, resendVerificationEmail, logout }}>
+        <AuthContext.Provider
+            value={{
+                user,
+                loading: !isLoaded,
+                signInWithGoogle: redirectToSignIn,
+                signUpWithEmail: redirectToSignUp,
+                signInWithEmail: redirectToSignIn,
+                sendPasswordReset: redirectToSignIn,
+                resendVerificationEmail: redirectToSignIn,
+                logout,
+            }}
+        >
             {children}
         </AuthContext.Provider>
     );

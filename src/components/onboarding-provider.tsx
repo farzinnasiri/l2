@@ -1,12 +1,11 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
-import { doc, getDoc, onSnapshot } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import React, { createContext, useContext, useEffect, useRef } from "react";
 import { useAuth } from "./auth-context";
 import { UserProfile } from "@/types/user";
 import { useRouter, usePathname } from "next/navigation";
-
+import { useMutation, useQuery } from "convex/react";
+import { api } from "../../convex/_generated/api";
 import { FEATURES } from "@/constants/features";
 
 interface OnboardingContextType {
@@ -25,8 +24,9 @@ export const useOnboarding = () => useContext(OnboardingContext);
 
 export const OnboardingProvider = ({ children }: { children: React.ReactNode }) => {
     const { user, loading: authLoading } = useAuth();
-    const [profile, setProfile] = useState<UserProfile | null>(null);
-    const [loading, setLoading] = useState(true);
+    const convexProfile = useQuery(api.users.getCurrentProfile, user ? {} : "skip");
+    const ensureCurrentUser = useMutation(api.users.ensureCurrentUser);
+    const ensureAttemptedFor = useRef<string | null>(null);
     const router = useRouter();
     const pathname = usePathname();
 
@@ -34,43 +34,44 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         if (authLoading) return;
 
         if (!user) {
-            setProfile(null);
-            setLoading(false);
             return;
         }
 
-        // If email verification is required and user hasn't verified, don't check onboarding
-        // Let the verify-email page handle them
         if (FEATURES.EMAIL_VERIFICATION_REQUIRED && !user.emailVerified) {
-            setLoading(false);
             if (!pathname.startsWith('/verify-email') && !pathname.startsWith('/login')) {
                 router.push('/verify-email');
             }
             return;
         }
 
-        const userDocRef = doc(db, "users", user.uid);
-        const unsubscribe = onSnapshot(userDocRef, (docSnap) => {
-            if (docSnap.exists()) {
-                const data = docSnap.data() as UserProfile;
-                setProfile(data);
+        if (convexProfile !== undefined && ensureAttemptedFor.current !== user.uid) {
+            ensureAttemptedFor.current = user.uid;
+            ensureCurrentUser({
+                email: user.email || undefined,
+                imageUrl: user.imageUrl || undefined,
+                displayName: user.displayName || undefined,
+            }).catch((error) => {
+                console.error("Failed to create Convex user profile:", error);
+            });
+        }
+    }, [user, authLoading, pathname, router, convexProfile, ensureCurrentUser]);
 
-                // Redirection logic - also exclude verify-email route
-                if (data.onboardingStatus !== 'completed' && !pathname.startsWith('/onboarding') && !pathname.startsWith('/login') && !pathname.startsWith('/verify-email')) {
-                    router.push('/onboarding');
-                }
-            } else {
-                // No profile yet, must onboard
-                setProfile(null);
-                if (!pathname.startsWith('/onboarding') && !pathname.startsWith('/login') && !pathname.startsWith('/verify-email')) {
-                    router.push('/onboarding');
-                }
-            }
-            setLoading(false);
-        });
+    const loading = authLoading || (!!user && convexProfile === undefined);
+    const profile = (convexProfile ?? null) as UserProfile | null;
 
-        return () => unsubscribe();
-    }, [user, authLoading, pathname, router]);
+    useEffect(() => {
+        if (loading || !user) return;
+        const publicRoute =
+            pathname.startsWith('/onboarding') ||
+            pathname.startsWith('/login') ||
+            pathname.startsWith('/sign-in') ||
+            pathname.startsWith('/sign-up') ||
+            pathname.startsWith('/verify-email');
+
+        if (profile?.onboardingStatus !== 'completed' && !publicRoute) {
+            router.push('/onboarding');
+        }
+    }, [loading, user, profile, pathname, router]);
 
     const isCompleted = profile?.onboardingStatus === 'completed';
 

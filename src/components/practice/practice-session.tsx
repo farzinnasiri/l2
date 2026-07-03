@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Term, TermMeaning } from "@/types";
-import { PracticeTask, selectSessionTerms, generateTasksWithOptions } from "@/lib/practice-logic";
+import { Term } from "@/types";
+import { PracticeTask, selectSessionTerms } from "@/lib/practice-logic";
 import { PRACTICE_MODES, PracticeMode } from "@/constants/practice-config";
+import { generatePracticeTasksAction } from "@/app/practice/actions";
 import { ModeSelectionCard } from "./mode-selection-card";
 import { IntroCard } from "./intro-card";
 import { ContextInferenceTask } from "./context-inference-task";
@@ -11,14 +12,16 @@ import { SentenceScrambleTask } from "./sentence-scramble-task";
 import { SummaryCard } from "./summary-card";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Volume2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { useAuth } from "@/components/auth-context";
-import { useLanguage } from "@/components/language-context";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { createWideEvent } from "@/lib/wide-events";
+import { useMutation } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { Id } from "../../../convex/_generated/dataModel";
+import { Spinner } from "@/components/ui/spinner";
+import { toast } from "sonner";
 
 interface PracticeSessionProps {
     allTerms: Term[];
@@ -29,7 +32,7 @@ type SessionState = 'mode-selection' | 'loading' | 'intro' | 'active' | 'summary
 export function PracticeSession({ allTerms }: PracticeSessionProps) {
     const { user } = useAuth();
     const router = useRouter();
-    const { getCollectionName } = useLanguage();
+    const recordReview = useMutation(api.terms.recordReview);
 
     const [state, setState] = useState<SessionState>('mode-selection');
     const [sessionSize, setSessionSize] = useState<number>(10); // Default to 10
@@ -48,10 +51,15 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
             const prepareSession = async () => {
                 const selected = selectSessionTerms(allTerms, sessionSize, practiceMode);
                 setSelectedTerms(selected);
-                // Generate tasks with pre-generated options for context-inference
-                const tasksWithOptions = await generateTasksWithOptions(selected);
-                setTasks(tasksWithOptions);
-                setState('intro');
+                try {
+                    const tasksWithOptions = await generatePracticeTasksAction(selected);
+                    setTasks(tasksWithOptions);
+                    setState('intro');
+                } catch (error) {
+                    console.error("Failed to prepare practice session", error);
+                    toast.error("Failed to prepare practice session");
+                    setState('mode-selection');
+                }
             };
             prepareSession();
         }
@@ -86,45 +94,27 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
             setToughIds(prev => Array.from(new Set([...prev, term.id])));
         }
 
-        // Logic to update term in Firestore
-        // We only update the level after the LAST task for that term?
-        // Or we update progress incrementally.
-        // The prompt says: "20 Tasks (10 terms, each tested twice)"
-        // If they fail any of the twice, it's a "tough one".
-        // If they succeed both without peeking, it's "promoted".
-
         const termTasks = tasks.filter(t => t.term.id === term.id);
         const isLastTaskForTerm = tasks.slice(0, currentIndex + 1).filter(t => t.term.id === term.id).length === termTasks.length;
 
         if (isLastTaskForTerm) {
-            const allTasksForTerm = tasks.filter(t => t.term.id === term.id);
-            const myTasksIndices = tasks.map((t, i) => t.term.id === term.id ? i : -1).filter(i => i !== -1);
-
-            // This is getting complex. Let's simplify:
-            // Update Firestore on every task for meta tracking, but level up only at the end.
-            // For now, let's just do a simple promotion if it's the last task.
-
             const hasFailedAny = toughIds.includes(term.id) || !success || (peeked === true);
 
             if (!hasFailedAny && !promotedIds.includes(term.id)) {
                 setPromotedIds(prev => [...prev, term.id]);
-                // Level Up
                 if (user) {
                     const newStatus = Math.min(4, term.status + 1);
-                    await updateDoc(doc(db, "users", user.uid, getCollectionName(), term.id), {
+                    await recordReview({
+                        id: term.id as Id<"terms">,
                         status: newStatus,
-                        reviewCount: term.reviewCount + 1,
-                        lastReviewedAt: serverTimestamp(),
-                        updatedAt: serverTimestamp()
+                        incrementReviewCount: true,
                     });
                 }
             } else {
-                // Just update review count and last reviewed
                 if (user) {
-                    await updateDoc(doc(db, "users", user.uid, getCollectionName(), term.id), {
-                        reviewCount: term.reviewCount + 1,
-                        lastReviewedAt: serverTimestamp(),
-                        updatedAt: serverTimestamp()
+                    await recordReview({
+                        id: term.id as Id<"terms">,
+                        incrementReviewCount: true,
                     });
                 }
             }
@@ -147,13 +137,13 @@ export function PracticeSession({ allTerms }: PracticeSessionProps) {
 
             setState('summary');
         }
-    }, [currentIndex, tasks, toughIds, promotedIds, user, getCollectionName, sessionSize, selectedTerms, peekedTasks]);
+    }, [currentIndex, tasks, toughIds, promotedIds, user, recordReview, sessionSize, selectedTerms, peekedTasks]);
 
     if (state === 'mode-selection') return <ModeSelectionCard onSelectMode={handleModeSelect} />;
 
     if (state === 'loading') return (
         <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
-            <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+            <Spinner className="size-10 text-primary" />
             <p className="text-muted-foreground animate-pulse font-medium">Preparing your session...</p>
         </div>
     );

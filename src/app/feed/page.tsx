@@ -13,11 +13,12 @@ import { ContentReader } from "@/components/digest/content-reader";
 import { ContentItem } from "@/types/content";
 import { FEED_CONFIG } from "@/constants/feed";
 import { Button } from "@/components/ui/button";
-import { getDigestItems, generateContentStreaming, getContentItem } from "@/lib/content-service";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { UserProfile } from "@/types/user";
+import { generateFeedContentAction } from "@/app/feed/actions";
 import { toast } from "sonner";
+import { useOnboarding } from "@/components/onboarding-provider";
+import { useMutation, useQuery } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { contentItemFromDoc } from "@/lib/convex-mappers";
 
 type TabId = 'today' | 'archive' | 'bookmarks';
 
@@ -29,49 +30,29 @@ const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
 
 export default function FeedPage() {
     const { user } = useAuth();
-    const { refreshItems, refreshUnreadCount, hasStale, canGenerate, generationBlockReason, acknowledgeStale } = useContent();
+    const { refreshItems, hasStale, canGenerate, generationBlockReason, acknowledgeStale } = useContent();
     const { getCollectionName } = useLanguage();
+    const { profile } = useOnboarding();
 
     const [activeTab, setActiveTab] = useState<TabId>('today');
     const [items, setItems] = useState<ContentItem[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
     const [isGenerating, setIsGenerating] = useState(false);
     const [selectedItem, setSelectedItem] = useState<ContentItem | null>(null);
 
-    // Fetch items based on active tab
+    const filter: 'all' | 'unread' | 'bookmarked' | 'archived' =
+        activeTab === 'today' ? 'unread' :
+            activeTab === 'archive' ? 'archived' :
+                activeTab === 'bookmarks' ? 'bookmarked' :
+                    'all';
+    const digestDocs = useQuery(api.digest.list, user ? { filter } : "skip");
+    const saveGenerated = useMutation(api.digest.saveGenerated);
+    const incrementLog = useMutation(api.digest.incrementLog);
+
     useEffect(() => {
-        const fetchItems = async () => {
-            if (!user?.uid) return;
-
-            setIsLoading(true);
-            try {
-                let filter: 'all' | 'unread' | 'bookmarked' | 'archived';
-                switch (activeTab) {
-                    case 'today':
-                        filter = 'unread';
-                        break;
-                    case 'archive':
-                        filter = 'archived';
-                        break;
-                    case 'bookmarks':
-                        filter = 'bookmarked';
-                        break;
-                    default:
-                        filter = 'all';
-                }
-
-                const data = await getDigestItems(user.uid, filter);
-                setItems(data);
-            } catch (error) {
-                console.error("Failed to fetch items:", error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        fetchItems();
-        refreshItems(); // Keep canGenerate/hasStale in sync on tab switch
-    }, [user?.uid, activeTab, refreshItems]);
+        if (!digestDocs) return;
+        setItems(digestDocs.map(contentItemFromDoc));
+        refreshItems();
+    }, [digestDocs, refreshItems]);
 
     // Refresh on mount
     useEffect(() => {
@@ -87,32 +68,36 @@ export default function FeedPage() {
             toast.warning(generationBlockReason);
             return;
         }
+        if (!profile) {
+            toast.error("Profile not found. Complete onboarding first.");
+            return;
+        }
 
         setIsGenerating(true);
         try {
-            // Fetch user profile
-            const userDoc = await getDoc(doc(db, "users", user.uid));
-            if (!userDoc.exists()) {
-                toast.error("Profile not found. Complete onboarding first.");
-                return;
-            }
-
-            const profile = userDoc.data() as UserProfile;
-
-            // Use streaming generation - items appear one by one
-            const result = await generateContentStreaming(
+            const result = await generateFeedContentAction(
                 user.uid,
                 profile,
-                (newItem) => {
-                    // Add each item to the list as it arrives
-                    setItems(prev => [newItem, ...prev]);
-                },
-                getCollectionName(), // Collection name for vocabulary seeding
-                force
+                getCollectionName(),
+                force,
             );
 
+            const savedItems = await Promise.all(
+                result.items.map(async (input) => {
+                    const saved = await saveGenerated(input);
+                    return saved ? contentItemFromDoc(saved) : null;
+                })
+            );
+            const newItems = savedItems.filter((item): item is ContentItem => item !== null);
+            if (newItems.length > 0) {
+                setItems(prev => [...newItems, ...prev]);
+            }
+            if (result.generatedForDate && newItems.length > 0) {
+                await incrementLog({ date: result.generatedForDate, generatedBy: newItems.length });
+            }
+
             if (result.success) {
-                toast.success(`Generated ${result.totalGenerated} new content items!`);
+                toast.success(`Generated ${newItems.length} new content items!`);
                 refreshItems();  // Updates hasStale, canGenerate, and unreadCount
             } else {
                 toast.error(result.error || "Failed to generate content");
@@ -132,24 +117,12 @@ export default function FeedPage() {
 
     // Close reader and refresh data
     const handleCloseReader = async () => {
-        if (selectedItem && user?.uid) {
-            // Refetch the item to get updated data
-            const updated = await getContentItem(user.uid, selectedItem.id);
-            if (updated) {
-                setItems(prev => prev.map(i => i.id === updated.id ? updated : i));
-            }
-        }
         setSelectedItem(null);
         refreshItems();  // Updates canGenerate, generationBlockReason, and unreadCount
     };
 
     // Refresh list after actions
     const handleItemUpdate = async () => {
-        if (!user?.uid) return;
-
-        const filter = activeTab === 'today' ? 'unread' : activeTab === 'archive' ? 'archived' : 'bookmarked';
-        const data = await getDigestItems(user.uid, filter);
-        setItems(data);
         refreshItems();  // Updates canGenerate, generationBlockReason, and unreadCount
     };
 
@@ -200,7 +173,7 @@ export default function FeedPage() {
                         )}
 
                         {/* Loading state */}
-                        {isLoading ? (
+                        {digestDocs === undefined ? (
                             <div className="flex items-center justify-center py-20">
                                 <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
                             </div>
@@ -322,4 +295,3 @@ export default function FeedPage() {
         </>
     );
 }
-

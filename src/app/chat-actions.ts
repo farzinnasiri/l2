@@ -5,25 +5,19 @@
 // =============================================================================
 // Server-side actions for chat functionality.
 // These run on the server and have access to API keys.
-// NOTE: Firestore operations are handled client-side using the client SDK.
+// Chat persistence is handled by Convex mutations on the client.
 
 import { ChatMessage, ChatContext } from "@/types/chat";
 import { sendMessageToAI } from "@/lib/chat-service";
 import { createWideEvent } from "@/lib/wide-events";
-import { GoogleGenAI } from "@google/genai";
-
-const getApiKey = () => {
-    const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-    if (!apiKey) throw new Error("GEMINI_API_KEY is missing. Check env configuration.");
-    return apiKey;
-};
+import { textOutput } from "@/lib/ai-service";
 
 // =============================================================================
 // Input Types (Plain objects safe for server actions)
 // =============================================================================
 
 /**
- * Simplified user profile for server action (no Firestore Timestamps)
+ * Simplified user profile for server action.
  */
 interface ChatUserProfile {
     displayName: string;
@@ -49,7 +43,7 @@ interface ChatHistoryMessage {
 
 /**
  * Send a message to the AI and get a response.
- * The client is responsible for saving messages to Firestore.
+ * The client is responsible for saving messages to Convex.
  * 
  * @param messageContent - The user's message text
  * @param conversationHistory - Recent messages for context (with createdAt as ISO string)
@@ -129,8 +123,6 @@ export async function translateTextAction(
     text: string,
     language: string
 ): Promise<string> {
-    const ai = new GoogleGenAI({ apiKey: getApiKey() });
-
     const prompt = `
 Translate the following ${language} text into English. 
 Provide only the translation, nothing else.
@@ -139,12 +131,10 @@ Text: "${text}"
 `.trim();
 
     try {
-        const response = await ai.models.generateContent({
-            model: "gemini-flash-lite-latest",
-            contents: prompt,
+        const resultText = await textOutput([{ role: "user", content: prompt }], {
+            model: "fast",
+            temperature: 0.2,
         });
-
-        const resultText = response.text;
         if (!resultText) throw new Error("No translation response from AI");
 
         return resultText.trim();
@@ -170,8 +160,6 @@ export async function explainGrammarAction(
     text: string,
     language: string
 ): Promise<string> {
-    const ai = new GoogleGenAI({ apiKey: getApiKey() });
-
     const prompt = `
 Analyze the grammar of the following ${language} text. 
 Provide a brief, learner-friendly explanation of the key grammatical structures used.
@@ -183,12 +171,10 @@ Text: "${text}"
 `.trim();
 
     try {
-        const response = await ai.models.generateContent({
-            model: "gemini-flash-lite-latest",
-            contents: prompt,
+        const resultText = await textOutput([{ role: "user", content: prompt }], {
+            model: "fast",
+            temperature: 0.3,
         });
-
-        const resultText = response.text;
         if (!resultText) throw new Error("No grammar response from AI");
 
         return resultText.trim();
@@ -197,4 +183,3 @@ Text: "${text}"
         throw error;
     }
 }
-

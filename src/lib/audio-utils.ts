@@ -9,6 +9,10 @@ export function decodeBase64ToBytes(base64: string): Uint8Array {
     return bytes;
 }
 
+// OpenAI TTS PCM output is 16-bit little-endian mono at 24kHz.
+export const OPENAI_AUDIO_SAMPLE_RATE = 24000;
+export const TTS_AUDIO_FORMAT = "pcm";
+
 // Decodes raw PCM data to an AudioBuffer
 export async function decodeAudioData(
     data: Uint8Array,
@@ -16,7 +20,8 @@ export async function decodeAudioData(
     sampleRate: number,
     numChannels: number = 1,
 ): Promise<AudioBuffer> {
-    const dataInt16 = new Int16Array(data.buffer);
+    const pcmBuffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+    const dataInt16 = new Int16Array(pcmBuffer);
     const frameCount = dataInt16.length / numChannels;
     const buffer = ctx.createBuffer(numChannels, frameCount, sampleRate);
 
@@ -30,10 +35,7 @@ export async function decodeAudioData(
     return buffer;
 }
 
-// Gemini TTS sample rate
-export const GEMINI_SAMPLE_RATE = 24000;
-
-// Convert audio blob to base64 string for Gemini API
+// Convert audio blob to base64 string for the OpenAI Audio API
 export async function convertBlobToBase64(blob: Blob): Promise<string> {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();

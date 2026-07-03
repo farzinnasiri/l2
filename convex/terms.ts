@@ -1,0 +1,232 @@
+import { ConvexError, v } from "convex/values";
+import { mutation, query } from "./_generated/server";
+import { languageValidator, termMeaningValidator } from "./validators";
+import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
+
+const sortFieldValidator = v.union(
+  v.literal("createdAt"),
+  v.literal("status"),
+  v.literal("reviewCount"),
+);
+const sortDirValidator = v.union(v.literal("asc"), v.literal("desc"));
+
+function sortTerms<T extends { createdAt: number; status: number; reviewCount: number }>(
+  terms: T[],
+  sortBy: "createdAt" | "status" | "reviewCount",
+  sortDir: "asc" | "desc",
+) {
+  return [...terms].sort((a, b) => {
+    const diff = a[sortBy] - b[sortBy];
+    return sortDir === "asc" ? diff : -diff;
+  });
+}
+
+export const list = query({
+  args: {
+    language: languageValidator,
+    search: v.optional(v.string()),
+    favoriteOnly: v.optional(v.boolean()),
+    sortBy: v.optional(sortFieldValidator),
+    sortDir: v.optional(sortDirValidator),
+  },
+  handler: async (ctx, args) => {
+    const userId = await maybeUserId(ctx);
+    if (!userId) return [];
+    const terms = await ctx.db
+      .query("terms")
+      .withIndex("by_userId_and_language_and_createdAt", (q) =>
+        q.eq("userId", userId).eq("language", args.language),
+      )
+      .collect();
+
+    const search = args.search?.trim().toLowerCase();
+    const filtered = terms.filter((term) => {
+      if (args.favoriteOnly && !term.favorite) return false;
+      if (!search) return true;
+      return (
+        term.termLower.includes(search) ||
+        term.meanings.some((m) => m.translation.toLowerCase().includes(search))
+      );
+    });
+
+    return sortTerms(filtered, args.sortBy ?? "createdAt", args.sortDir ?? "desc");
+  },
+});
+
+export const get = query({
+  args: { id: v.id("terms") },
+  handler: async (ctx, args) => {
+    const userId = await maybeUserId(ctx);
+    if (!userId) return null;
+    const term = await ctx.db.get(args.id);
+    if (!term || term.userId !== userId) return null;
+    return term;
+  },
+});
+
+export const create = mutation({
+  args: {
+    language: languageValidator,
+    term: v.string(),
+    meanings: v.array(termMeaningValidator),
+    notes: v.optional(v.string()),
+    status: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await getOrCreateUserId(ctx);
+    const normalizedTerm = args.term.trim();
+    const termLower = normalizedTerm.toLowerCase();
+
+    const existing = await ctx.db
+      .query("terms")
+      .withIndex("by_userId_and_language_and_termLower", (q) =>
+        q.eq("userId", userId).eq("language", args.language).eq("termLower", termLower),
+      )
+      .first();
+
+    if (existing) {
+      throw new ConvexError("This term already exists in your library");
+    }
+
+    const now = Date.now();
+    const id = await ctx.db.insert("terms", {
+      userId,
+      language: args.language,
+      term: normalizedTerm,
+      termLower,
+      meanings: args.meanings,
+      notes: args.notes,
+      favorite: false,
+      status: args.status,
+      reviewCount: 0,
+      lastReviewedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return await ctx.db.get(id);
+  },
+});
+
+export const addOrAppendMeaning = mutation({
+  args: {
+    language: languageValidator,
+    term: v.string(),
+    meaning: termMeaningValidator,
+  },
+  handler: async (ctx, args) => {
+    const userId = await getOrCreateUserId(ctx);
+    const normalizedTerm = args.term.trim();
+    const termLower = normalizedTerm.toLowerCase();
+    const existing = await ctx.db
+      .query("terms")
+      .withIndex("by_userId_and_language_and_termLower", (q) =>
+        q.eq("userId", userId).eq("language", args.language).eq("termLower", termLower),
+      )
+      .first();
+
+    if (existing) {
+      const duplicate = existing.meanings.some(
+        (m) => m.contextPhrase && m.contextPhrase === args.meaning.contextPhrase,
+      );
+      if (!duplicate) {
+        await ctx.db.patch(existing._id, {
+          meanings: [...existing.meanings, args.meaning],
+          updatedAt: Date.now(),
+        });
+      }
+      return { id: existing._id, created: false, duplicate };
+    }
+
+    const now = Date.now();
+    const id = await ctx.db.insert("terms", {
+      userId,
+      language: args.language,
+      term: normalizedTerm,
+      termLower,
+      meanings: [args.meaning],
+      notes: "",
+      favorite: false,
+      status: 0,
+      reviewCount: 0,
+      lastReviewedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return { id, created: true, duplicate: false };
+  },
+});
+
+export const update = mutation({
+  args: {
+    id: v.id("terms"),
+    term: v.optional(v.string()),
+    meanings: v.optional(v.array(termMeaningValidator)),
+    notes: v.optional(v.string()),
+    status: v.optional(v.number()),
+    favorite: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const term = await ctx.db.get(args.id);
+    if (!term || term.userId !== userId) {
+      throw new ConvexError("Term not found");
+    }
+
+    const updates: Partial<{
+      term: string;
+      termLower: string;
+      meanings: typeof term.meanings;
+      notes: string;
+      status: number;
+      favorite: boolean;
+      updatedAt: number;
+    }> = { updatedAt: Date.now() };
+
+    if (args.term !== undefined) {
+      updates.term = args.term.trim();
+      updates.termLower = args.term.trim().toLowerCase();
+    }
+    if (args.meanings !== undefined) updates.meanings = args.meanings;
+    if (args.notes !== undefined) updates.notes = args.notes;
+    if (args.status !== undefined) updates.status = args.status;
+    if (args.favorite !== undefined) updates.favorite = args.favorite;
+
+    await ctx.db.patch(args.id, updates);
+    return await ctx.db.get(args.id);
+  },
+});
+
+export const remove = mutation({
+  args: { id: v.id("terms") },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const term = await ctx.db.get(args.id);
+    if (!term || term.userId !== userId) {
+      throw new ConvexError("Term not found");
+    }
+    await ctx.db.delete(args.id);
+    return null;
+  },
+});
+
+export const recordReview = mutation({
+  args: {
+    id: v.id("terms"),
+    status: v.optional(v.number()),
+    incrementReviewCount: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const term = await ctx.db.get(args.id);
+    if (!term || term.userId !== userId) {
+      throw new ConvexError("Term not found");
+    }
+    await ctx.db.patch(args.id, {
+      status: args.status ?? term.status,
+      reviewCount: term.reviewCount + (args.incrementReviewCount ? 1 : 0),
+      lastReviewedAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    return null;
+  },
+});

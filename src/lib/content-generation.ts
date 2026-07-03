@@ -1,4 +1,3 @@
-import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { FEED_CONFIG } from "@/constants/feed";
 import { LANGUAGES } from "@/components/language-context";
@@ -8,6 +7,7 @@ import { STORY_PIPELINE_CONFIG, STORY_LENGTH_CONFIG, StoryLength, pickStoryLengt
 import { getLanguagePolishInstructions } from "@/constants/story-language-instructions";
 import { UserProfile } from "@/types/user";
 import { GeneratedContentResponse, ContentParagraph, ContentSentence } from "@/types/content";
+import { structuredOutput } from "@/lib/ai-service";
 
 // =============================================================================
 // Zod Schemas
@@ -73,19 +73,6 @@ export interface TopicOverride {
 // =============================================================================
 // Helpers
 // =============================================================================
-
-const getApiKey = (): string => {
-    const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-    if (!apiKey) throw new Error("GEMINI_API_KEY is missing. Check env configuration.");
-    return apiKey;
-};
-
-const getThinkingConfig = (level?: string) => {
-    if (!level) return undefined;
-    const mapped = (ThinkingLevel as Record<string, ThinkingLevel>)[level];
-    if (!mapped) return undefined;
-    return { thinkingLevel: mapped };
-};
 
 const seededRandom = (seed: string): number => {
     let hash = 0;
@@ -369,119 +356,16 @@ Return full JSON with keys:
 - paragraphs`;
 };
 
-// =============================================================================
-// Response schemas for Gemini
-// =============================================================================
-
-const ideaListResponseSchema = {
-    type: Type.OBJECT,
-    properties: {
-        ideas: {
-            type: Type.ARRAY,
-            items: {
-                type: Type.OBJECT,
-                properties: {
-                    topic: { type: Type.STRING },
-                    domainId: { type: Type.STRING },
-                    isExploration: { type: Type.BOOLEAN },
-                    storyPremise: { type: Type.STRING },
-                    coreConflict: { type: Type.STRING },
-                    endingStyle: { type: Type.STRING },
-                },
-                required: ["topic", "domainId", "isExploration", "storyPremise", "coreConflict", "endingStyle"],
-            },
-        },
-    },
-    required: ["ideas"],
-};
-
-const storyDraftResponseSchema = {
-    type: Type.OBJECT,
-    properties: {
-        title: { type: Type.STRING },
-        topic: { type: Type.STRING },
-        paragraphs: {
-            type: Type.ARRAY,
-            items: {
-                type: Type.OBJECT,
-                properties: {
-                    text: { type: Type.STRING },
-                },
-                required: ["text"],
-            },
-        },
-    },
-    required: ["title", "topic", "paragraphs"],
-};
-
-const finalStoryResponseSchema = {
-    type: Type.OBJECT,
-    properties: {
-        title: { type: Type.STRING },
-        topic: { type: Type.STRING },
-        hook: { type: Type.STRING },
-        medium: { type: Type.STRING },
-        stealables: {
-            type: Type.ARRAY,
-            items: {
-                type: Type.OBJECT,
-                properties: {
-                    phrase: { type: Type.STRING },
-                    explanation: { type: Type.STRING },
-                },
-                required: ["phrase", "explanation"],
-            },
-        },
-        paragraphs: {
-            type: Type.ARRAY,
-            items: {
-                type: Type.OBJECT,
-                properties: {
-                    text: { type: Type.STRING },
-                    translation: { type: Type.STRING },
-                    sentences: {
-                        type: Type.ARRAY,
-                        items: {
-                            type: Type.OBJECT,
-                            properties: {
-                                text: { type: Type.STRING },
-                                translation: { type: Type.STRING },
-                            },
-                            required: ["text", "translation"],
-                        },
-                    },
-                },
-                required: ["text", "translation", "sentences"],
-            },
-        },
-    },
-    required: ["title", "topic", "hook", "medium", "stealables", "paragraphs"],
-};
-
-const callModel = async <T>(
-    ai: GoogleGenAI,
+const callModel = async<T extends z.ZodType>(
+    schema: T,
     prompt: string,
-    responseSchema: object,
     temperature: number,
-    parser: (obj: unknown) => T,
-    thinkingLevel?: string
-): Promise<T> => {
-    const thinkingConfig = getThinkingConfig(thinkingLevel);
-    const response = await ai.models.generateContent({
-        model: FEED_CONFIG.model,
-        contents: prompt,
-        config: {
-            responseMimeType: "application/json",
-            temperature,
-            responseSchema,
-            ...(thinkingConfig ? { thinkingConfig } : {}),
-        },
-    });
-
-    const resultText = response.text;
-    if (!resultText) throw new Error("No response from AI");
-
-    return parser(JSON.parse(resultText));
+): Promise<z.infer<T>> => {
+    return await structuredOutput(
+        schema,
+        prompt,
+        { model: "content", temperature, name: "content_generation" },
+    );
 };
 
 // =============================================================================
@@ -507,16 +391,13 @@ export const generateTopicIdeas = async (
     seedSalt: string,
     recentTopics: string[] = []
 ): Promise<TopicIdea[]> => {
-    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const entropyNonce = makeEntropyNonce();
     const prompt = buildIdeaPrompt(user, ideaCount, entropyNonce, recentTopics);
 
     const parsed = await callModel(
-        ai,
+        ideaListSchema,
         prompt,
-        ideaListResponseSchema,
-        FEED_CONFIG.topicIdeaTemperature,
-        (obj) => ideaListSchema.parse(obj)
+        FEED_CONFIG.topicIdeaTemperature
     );
 
     const allowedDomains = new Set(getDomainPool(user));
@@ -543,7 +424,6 @@ export const generateTopicIdeas = async (
 };
 
 const generateStoryDraft = async (
-    ai: GoogleGenAI,
     user: UserProfile,
     idea: TopicIdea,
     storyLength: StoryLength,
@@ -551,17 +431,13 @@ const generateStoryDraft = async (
 ): Promise<StoryDraft> => {
     const prompt = buildStoryDraftPrompt(user, idea, storyLength, entropyNonce);
     return callModel(
-        ai,
+        storyDraftSchema,
         prompt,
-        storyDraftResponseSchema,
-        STORY_PIPELINE_CONFIG.draftTemperature,
-        (obj) => storyDraftSchema.parse(obj),
-        FEED_CONFIG.thinkingLevel
+        STORY_PIPELINE_CONFIG.draftTemperature
     );
 };
 
 const polishStory = async (
-    ai: GoogleGenAI,
     user: UserProfile,
     idea: TopicIdea,
     draft: StoryDraft,
@@ -571,11 +447,9 @@ const polishStory = async (
 ): Promise<FinalStory> => {
     const prompt = buildTutorPrompt(user, idea, draft, storyLength, vocabularySeeds, medium);
     return callModel(
-        ai,
+        finalStorySchema,
         prompt,
-        finalStoryResponseSchema,
-        STORY_PIPELINE_CONFIG.tutorTemperature,
-        (obj) => finalStorySchema.parse(obj)
+        STORY_PIPELINE_CONFIG.tutorTemperature
     );
 };
 
@@ -586,7 +460,6 @@ export const generateSingleContent = async (
     specificTopic?: TopicOverride | string,
     seedSalt: string = "default"
 ): Promise<GenerationResult> => {
-    const ai = new GoogleGenAI({ apiKey: getApiKey() });
     const entropyNonce = makeEntropyNonce();
     const storyLength = pickStoryLength(user.proficiency, itemIndex, `${seedSalt}-${itemIndex}`);
     const medium = `story_${storyLength}`;
@@ -599,21 +472,21 @@ export const generateSingleContent = async (
         throw new Error("Failed to generate a story idea");
     }
 
-    let draft = await generateStoryDraft(ai, user, idea, storyLength, entropyNonce);
+    let draft = await generateStoryDraft(user, idea, storyLength, entropyNonce);
 
     for (let attempt = 0; attempt < STORY_PIPELINE_CONFIG.ideaRetryMax; attempt++) {
         if (normalizeTopic(draft.topic).toLowerCase() === normalizeTopic(idea.topic).toLowerCase()) {
             break;
         }
-        draft = await generateStoryDraft(ai, user, idea, storyLength, `${entropyNonce}-retry-${attempt}`);
+        draft = await generateStoryDraft(user, idea, storyLength, `${entropyNonce}-retry-${attempt}`);
     }
 
     let polished: FinalStory;
     try {
-        polished = await polishStory(ai, user, idea, draft, storyLength, vocabularySeeds, medium);
+        polished = await polishStory(user, idea, draft, storyLength, vocabularySeeds, medium);
     } catch (error) {
         console.warn("Tutor polish pass failed, retrying with fallback prompt", error);
-        polished = await polishStory(ai, user, idea, draft, storyLength, [], medium);
+        polished = await polishStory(user, idea, draft, storyLength, [], medium);
     }
 
     return {

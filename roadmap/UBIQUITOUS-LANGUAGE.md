@@ -8,8 +8,8 @@
 
 | Term | Definition | Code Reference |
 | :--- | :--- | :--- |
-| **User** | An authenticated person with a Firebase UID. | `FirebaseUser` |
-| **UserProfile** | Persistent user settings stored in Firestore (`users/{uid}`). Contains identity and learning preferences. | [user.ts](file:///Users/farzin/MyProjects/L2/src/types/user.ts) |
+| **User** | An authenticated person represented by Clerk and mapped to a Convex user document. | `AppUser` |
+| **UserProfile** | Persistent user settings stored in Convex. Contains identity and learning preferences. | [user.ts](file:///Users/farzin/MyProjects/L2/src/types/user.ts) |
 | **Target Language** | The language the user is learning. ISO code (`it`, `de`, `es`). | `UserProfile.targetLanguage` |
 | **Onboarding** | First-time setup flow capturing user preferences. Status is `pending` or `completed`. | `UserProfile.onboardingStatus` |
 | **Intro Walkthrough** | Post-onboarding interactive tutorial. Status is `completed`, `skipped`, or `null`. | `UserProfile.introWalkthroughStatus` |
@@ -109,14 +109,39 @@
 
 ---
 
-## 8. System Concepts
+## 8. AI Chat Experience Vocabulary
+
+| Term | Definition | Usage Rule |
+| :--- | :--- | :--- |
+| **Chat Surface** | The single persistent conversation interface in `/chat`. | Use for the overall product surface. Avoid calling this a mode. |
+| **Chat Thread** | One ongoing conversation session with the AI. Holds context until the user resets or starts another thread. | Use for a specific conversation instance. |
+| **Chat Flow** | A structured path the user can enter inside the chat surface, such as Tutor, Roleplay, Digest Discussion, Practice Session, Quick Scenario, Flirt, or Guided Sentence Build. | Prefer this as the main product term. |
+| **Flow Kickoff** | The action that starts a chat flow, such as tapping Smart Entry, a chip, or typing a request. | Use when describing how a flow begins. |
+| **Flow Switch** | A user-initiated change from one active chat flow to another inside the same chat surface. | Use instead of "mode switch" in product docs. |
+| **Flow State** | A temporary step within a flow, such as cold start, mid-flight, recap, or completion. | Use for local sub-states inside a flow. |
+| **Prompt Overlay** | Additional system instructions layered on top of the base Tutor behavior to shape a specific flow. | Use for implementation/prompt design language. |
+| **Smart Entry** | The zero-state launcher that offers suggested flow kickoffs before the user starts typing. | Use for the `/chat` empty-state launcher. |
+| **Co-Pilot** | The always-available scaffolding layer that helps the user start or complete an utterance. | Use for the helper system, not for a separate flow. |
+| **Inline Learning** | Corrections, hints, recaps, and term reuse happening inside the active chat thread rather than in a separate lesson screen. | Use to describe the core AI-learning philosophy. |
+
+### Vocabulary Rules
+
+- Use `flow` for user-facing AI paths inside chat.
+- Use `state` for sub-steps within a flow.
+- Use `screen` only for real surfaces like Chat, Digest, or Onboarding.
+- Reserve `mode` for existing technical/code concepts that already use it, such as `Reading Mode` or `Practice Mode`.
+- Use `prompt overlay` when discussing how engineering activates a flow under the hood.
+
+---
+
+## 9. System Concepts
 
 | Term | Definition | Code Reference |
 | :--- | :--- | :--- |
 | **Feature Flag** | Boolean toggle controlling experimental features. | `FEATURES` in `features.ts` |
 | **Wide Event** | High-dimensional debug log capturing user flows. Dev-only. | `createWideEvent()` |
-| **TTS** | Text-to-Speech. Reads content aloud using Google Cloud Neural2 voices. | `tts-context.tsx`, `tts-actions.ts` |
-| **Language Collection** | Firestore sub-collection for terms: `users/{uid}/{languageCode}`. | `LanguageContext` |
+| **TTS** | Text-to-Speech. Reads content aloud using OpenAI speech voices. | `tts-context.tsx`, `tts-actions.ts` |
+| **Language Workspace** | Target-language partition for terms stored in Convex by `language`. | `LanguageContext` |
 
 ---
 

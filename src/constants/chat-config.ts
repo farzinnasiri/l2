@@ -11,7 +11,7 @@ export const CHAT_CONFIG = {
     // =========================================================================
     // AI Model Configuration
     // =========================================================================
-    model: "gemini-flash-lite-latest",
+    model: process.env.CHAT_MODEL || "gpt-5.4-mini",
 
     // =========================================================================
     // Debug Mode
@@ -60,11 +60,11 @@ export const CHAT_CONFIG = {
     targetResponseWords: 50,
 
     // =========================================================================
-    // Firestore Collection Names
+    // Convex Table Names
     // =========================================================================
     collections: {
-        sessions: "chatSessions",  // users/{uid}/chatSessions/{sessionId}
-        messages: "messages",       // Subcollection under session
+        sessions: "chatSessions",
+        messages: "chatMessages",
     },
 };
 

@@ -13,11 +13,14 @@ import { LiveWaveform } from "@/components/LiveWaveform";
 import { convertBlobToBase64 } from "@/lib/audio-utils";
 import { transcribeAudioAction } from "@/app/transcribe-actions";
 import { sendChatMessageToAI, translateTextAction, explainGrammarAction } from "@/app/chat-actions";
-import { chatRepository } from "@/lib/chat-repository";
 import { ChatMessage as ChatMessageType, ChatSession } from "@/types/chat";
 import { CHAT_CONFIG } from "@/constants/chat-config";
 import { ChatBubble } from "@/components/chat/chat-bubble";
 import { useTTS } from "@/components/tts-context";
+import { useMutation, useQuery } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { Id } from "../../../convex/_generated/dataModel";
+import { chatMessageFromDoc, chatSessionFromDoc } from "@/lib/convex-mappers";
 
 // =============================================================================
 // Types
@@ -73,6 +76,14 @@ export default function ChatPage() {
     // Abort controller for cancelling requests
     const abortControllerRef = useRef<AbortController | null>(null);
     const isMountedRef = useRef(true);
+    const recentSessionDoc = useQuery(api.chat.getMostRecentSession, user ? {} : "skip");
+    const messageDocs = useQuery(
+        api.chat.listMessages,
+        session ? { sessionId: session.id as Id<"chatSessions"> } : "skip",
+    );
+    const createSession = useMutation(api.chat.createSession);
+    const addMessage = useMutation(api.chat.addMessage);
+    const incrementTurnCount = useMutation(api.chat.incrementTurnCount);
 
     // ==========================================================================
     // Session Initialization
@@ -93,25 +104,17 @@ export default function ChatPage() {
 
             setIsLoadingSession(true);
             try {
-                // Get or create session
-                let existingSession = await chatRepository.getMostRecentSession(user.uid);
-                if (!existingSession) {
-                    existingSession = await chatRepository.createSession(user.uid);
+                if (recentSessionDoc === undefined) return;
+                let nextSession = recentSessionDoc ? chatSessionFromDoc(recentSessionDoc) : null;
+                if (!nextSession) {
+                    const created = await createSession();
+                    if (!created) return;
+                    nextSession = chatSessionFromDoc(created);
                 }
                 if (!isMountedRef.current) return;
 
-                setSession(existingSession);
-                setTurnCount(existingSession.turnCount);
-
-                // Load existing messages
-                const existingMessages = await chatRepository.getMessages(user.uid, existingSession.id);
-                if (!isMountedRef.current) return;
-
-                setMessages(existingMessages.map((m: ChatMessageType) => ({
-                    id: m.id,
-                    role: m.role === 'user' ? 'user' : 'ai',
-                    content: m.content,
-                })));
+                setSession(nextSession);
+                setTurnCount(nextSession.turnCount);
             } catch (error) {
                 console.error('Failed to initialize session:', error);
             } finally {
@@ -122,7 +125,17 @@ export default function ChatPage() {
         };
 
         initSession();
-    }, [user?.uid]);
+    }, [user?.uid, recentSessionDoc, createSession]);
+
+    useEffect(() => {
+        if (!messageDocs) return;
+        const existingMessages = messageDocs.map(chatMessageFromDoc);
+        setMessages(existingMessages.map((m: ChatMessageType) => ({
+            id: m.id,
+            role: m.role === 'user' ? 'user' : 'ai',
+            content: m.content,
+        })));
+    }, [messageDocs]);
 
     // ==========================================================================
     // New Session
@@ -136,7 +149,9 @@ export default function ChatPage() {
 
         setIsLoadingSession(true);
         try {
-            const newSession = await chatRepository.createSession(user.uid);
+            const created = await createSession();
+            if (!created) return;
+            const newSession = chatSessionFromDoc(created);
             if (!isMountedRef.current) return;
 
             setSession(newSession);
@@ -197,17 +212,23 @@ export default function ChatPage() {
         abortControllerRef.current = new AbortController();
 
         try {
-            // Save user message to Firestore
-            const userMessage = await chatRepository.addMessage(user.uid, session.id, {
+            const userMessageDoc = await addMessage({
+                sessionId: session.id as Id<"chatSessions">,
                 role: 'user',
                 content: messageText,
-                createdAt: new Date(),
             });
+            if (!userMessageDoc) throw new Error("Failed to save user message");
+            const userMessage = chatMessageFromDoc(userMessageDoc);
 
-            // Get conversation history for AI context
-            const history = await chatRepository.getMessages(user.uid, session.id);
+            const history: ChatMessageType[] = messages
+                .filter((m) => !m.isLoading && !m.isError)
+                .map((m) => ({
+                    id: m.id,
+                    role: m.role === "user" ? "user" : "assistant",
+                    content: m.content,
+                    createdAt: new Date(),
+                }));
 
-            // Sanitize profile for server action (remove Firestore Timestamps)
             const sanitizedProfile = {
                 displayName: profile.displayName,
                 birthYear: profile.birthYear,
@@ -219,9 +240,7 @@ export default function ChatPage() {
                 onboardingStatus: profile.onboardingStatus,
             };
 
-            // Sanitize history (convert Date objects to ISO strings)
             const sanitizedHistory = history
-                .filter((m: ChatMessageType) => m.id !== userMessage.id)
                 .map(m => ({
                     id: m.id,
                     role: m.role,
@@ -237,12 +256,13 @@ export default function ChatPage() {
                 language
             );
 
-            // Save AI response to Firestore
-            const aiMessage = await chatRepository.addMessage(user.uid, session.id, {
+            const aiMessageDoc = await addMessage({
+                sessionId: session.id as Id<"chatSessions">,
                 role: 'assistant',
                 content: aiResponseText,
-                createdAt: new Date(),
             });
+            if (!aiMessageDoc) throw new Error("Failed to save AI message");
+            const aiMessage = chatMessageFromDoc(aiMessageDoc);
 
             // Check if we should update state
             if (!isMountedRef.current) return;
@@ -263,8 +283,7 @@ export default function ChatPage() {
                 return m;
             }));
 
-            // Increment turn counter in Firestore and update local state
-            const newTurnCount = await chatRepository.incrementTurnCount(user.uid, session.id);
+            const newTurnCount = await incrementTurnCount({ sessionId: session.id as Id<"chatSessions"> });
             setTurnCount(newTurnCount);
         } catch (error) {
             console.error('Failed to send message:', error);
@@ -288,7 +307,7 @@ export default function ChatPage() {
                 setIsSending(false);
             }
         }
-    }, [input, user?.uid, session, profile, language, isSending, turnCount]);
+    }, [input, user?.uid, session, profile, language, isSending, turnCount, messages, addMessage, incrementTurnCount]);
 
     // ==========================================================================
     // Voice Recording
@@ -452,7 +471,7 @@ export default function ChatPage() {
                             </div>
                             <h2 className="text-xl font-bold mb-2">Start a conversation</h2>
                             <p className="text-muted-foreground text-sm max-w-xs">
-                                Type or speak in {langConfig.label} and I'll help you practice.
+                                Type or speak in {langConfig.label} and I&apos;ll help you practice.
                             </p>
                         </div>
                     )}

@@ -30,7 +30,7 @@ export const FEED_CONFIG = {
     // =========================================================================
     // AI Model Configuration
     // =========================================================================
-    model: "gemini-3-flash-preview",
+    model: process.env.CONTENT_MODEL || "gpt-5.4",
     thinkingLevel: "LOW" as const,
     qualityPassEnabled: true,
     qualityPassTemperature: 0.6,
@@ -127,11 +127,11 @@ export const FEED_CONFIG = {
     showBookmarksTab: true,
 
     // =========================================================================
-    // Firestore Collection Names
+    // Convex Table Names
     // =========================================================================
     collections: {
-        digest: "digest",
-        generationLog: "digestMeta/generationLog",
+        digest: "digestItems",
+        generationLog: "digestLogs",
     },
 } as const;
 

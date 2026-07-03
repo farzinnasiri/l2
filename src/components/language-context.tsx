@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, useSyncExternalStore, ReactNode } from "react";
 
 export type LanguageCode = "it" | "de" | "es";
 
@@ -36,28 +36,40 @@ export const LANGUAGES: Record<LanguageCode, { label: string, flag: string, grad
     },
 };
 
-export function LanguageProvider({ children }: { children: ReactNode }) {
-    const [language, setLanguageState] = useState<LanguageCode>("it");
-    const [mounted, setMounted] = useState(false);
+const LANGUAGE_STORAGE_EVENT = "l2-language-change";
 
-    useEffect(() => {
-        const saved = localStorage.getItem("l2-language") as LanguageCode;
-        if (saved && LANGUAGES[saved]) {
-            setLanguageState(saved);
-        }
-        setMounted(true);
-    }, []);
+function getStoredLanguage(): LanguageCode {
+    if (typeof window === "undefined") return "it";
+
+    const saved = localStorage.getItem("l2-language") as LanguageCode;
+    return saved && LANGUAGES[saved] ? saved : "it";
+}
+
+function subscribeToLanguageChanges(callback: () => void) {
+    window.addEventListener("storage", callback);
+    window.addEventListener(LANGUAGE_STORAGE_EVENT, callback);
+
+    return () => {
+        window.removeEventListener("storage", callback);
+        window.removeEventListener(LANGUAGE_STORAGE_EVENT, callback);
+    };
+}
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+    const language = useSyncExternalStore(
+        subscribeToLanguageChanges,
+        getStoredLanguage,
+        (): LanguageCode => "it"
+    );
 
     const setLanguage = (lang: LanguageCode) => {
-        setLanguageState(lang);
         localStorage.setItem("l2-language", lang);
+        window.dispatchEvent(new Event(LANGUAGE_STORAGE_EVENT));
     };
 
     const getCollectionName = () => {
         return `terms_${language}`;
     };
-
-    if (!mounted) return null; // Prevent hydration mismatch or flash of default lang
 
     return (
         <LanguageContext.Provider value={{ language, setLanguage, getCollectionName }}>

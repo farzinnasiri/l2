@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useEffect, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { cn } from "@/lib/utils";
 
 interface LevelSliderProps {
@@ -19,16 +19,8 @@ const levelConfig = [
 ];
 
 export function LevelSlider({ value, onChange, className, reviewCount }: LevelSliderProps) {
-    const [isPulsing, setIsPulsing] = useState(false);
     const currentLevel = levelConfig[value] || levelConfig[0];
     const percent = (value / 4) * 100;
-
-    // Trigger pulse animation when value changes
-    useEffect(() => {
-        setIsPulsing(true);
-        const timer = setTimeout(() => setIsPulsing(false), 200);
-        return () => clearTimeout(timer);
-    }, [value]);
 
     const trackStyle = useMemo(() => ({
         background: `linear-gradient(to right, ${currentLevel.color} 0%, ${currentLevel.color} ${percent}%, #e2e8f0 ${percent}%, #e2e8f0 100%)`,
@@ -46,9 +38,9 @@ export function LevelSlider({ value, onChange, className, reviewCount }: LevelSl
         <div className={cn("w-full", className)}>
             {/* Label */}
             <div
+                key={value}
                 className={cn(
-                    "text-center mb-4 transition-all duration-200",
-                    isPulsing && "scale-95 opacity-70"
+                    "text-center mb-4 transition-all duration-200 animate-in fade-in-0 zoom-in-95"
                 )}
             >
                 <div

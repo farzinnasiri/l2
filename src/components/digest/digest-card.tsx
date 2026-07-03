@@ -5,9 +5,11 @@ import { motion } from "framer-motion";
 import { Bookmark, BookmarkCheck, Trash2, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ContentItem } from "@/types/content";
-import { toggleBookmark, softDeleteContent } from "@/lib/content-service";
 import { useAuth } from "@/components/auth-context";
 import { DOMAINS } from "@/constants/onboarding";
+import { useMutation } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { Id } from "../../../convex/_generated/dataModel";
 
 interface DigestCardProps {
     item: ContentItem;
@@ -18,6 +20,8 @@ interface DigestCardProps {
 export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
     const { user } = useAuth();
     const [isDeleting, setIsDeleting] = React.useState(false);
+    const toggleBookmark = useMutation(api.digest.toggleBookmark);
+    const softDelete = useMutation(api.digest.softDelete);
 
     // Prefer the explicit story-domain metadata, then fallback to label/topic matching
     const domainFromMeta = item.meta?.ideaDomainId
@@ -40,7 +44,7 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
         e.stopPropagation();
         if (!user?.uid) return;
 
-        await toggleBookmark(user.uid, item.id);
+        await toggleBookmark({ id: item.id as Id<"digestItems"> });
         onUpdate();
     };
 
@@ -49,8 +53,15 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
         if (!user?.uid) return;
 
         setIsDeleting(true);
-        await softDeleteContent(user.uid, item.id);
+        await softDelete({ id: item.id as Id<"digestItems"> });
         onUpdate();
+    };
+
+    const handleOpenKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onClick();
+        }
     };
 
     return (
@@ -62,8 +73,12 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
             whileHover={{ scale: 1.01 }}
             whileTap={{ scale: 0.99 }}
             onClick={onClick}
+            onKeyDown={handleOpenKeyDown}
+            role="button"
+            tabIndex={0}
+            aria-label={`Open ${item.title}`}
             className={cn(
-                "relative p-4 rounded-2xl border cursor-pointer transition-all",
+                "relative p-4 rounded-2xl border cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 "bg-card hover:bg-card/80",
                 "border-border/50 hover:border-border",
                 isDeleting && "opacity-50 pointer-events-none"
@@ -104,8 +119,9 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
                 {/* Bookmark button */}
                 <button
                     onClick={handleBookmark}
+                    aria-label={item.isBookmarked ? `Remove ${item.title} from bookmarks` : `Bookmark ${item.title}`}
                     className={cn(
-                        "p-2 rounded-full transition-colors",
+                        "flex size-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                         item.isBookmarked
                             ? "text-amber-500 bg-amber-500/10"
                             : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -155,7 +171,8 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
                 {/* Delete button */}
                 <button
                     onClick={handleDelete}
-                    className="p-2 rounded-full text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-colors"
+                    aria-label={`Delete ${item.title}`}
+                    className="flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                     <Trash2 className="w-4 h-4" />
                 </button>

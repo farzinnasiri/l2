@@ -27,7 +27,7 @@ export function MissionStep({ name, value, onChange, onNext }: MissionStepProps)
         <div className="flex flex-col items-center gap-8 w-full max-w-lg mx-auto px-4">
             <div className="text-center space-y-2">
                 <h2 className="text-3xl font-bold">Final one, {name} 😉</h2>
-                <p className="text-muted-foreground">What's your primary mission? (Select 1-2)</p>
+                <p className="text-muted-foreground">What&apos;s your primary mission? (Select 1-2)</p>
             </div>
 
             <div className="flex flex-col gap-4 w-full">

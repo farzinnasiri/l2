@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -31,11 +31,25 @@ import { Speed } from "@/types";
 import { PROFICIENCY_LEVELS, PERSONAS, MISSIONS, DOMAIN_LABELS } from "@/constants/onboarding";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/auth-context";
-import { doc, setDoc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { useMutation, useQuery } from "convex/react";
+import { api } from "../../convex/_generated/api";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+    applyThemeColor,
+    DEFAULT_THEME_COLOR,
+    isThemeColor,
+    THEME_COLORS,
+    ThemeColor,
+} from "@/constants/theme-colors";
 
 
 
+
+function getInitials(name?: string | null, email?: string | null) {
+    const source = name || email || "L2";
+    const words = source.split(/[\s@._-]+/).filter(Boolean);
+    return words.slice(0, 2).map((word) => word[0]?.toUpperCase()).join("") || "L2";
+}
 
 export function SettingsDialog() {
     const { theme, setTheme } = useTheme();
@@ -44,53 +58,54 @@ export function SettingsDialog() {
     const { user, logout } = useAuth();
     const { profile } = useOnboarding();
     const router = useRouter();
+    const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
+    const saveSettings = useMutation(api.settings.save);
     const [open, setOpen] = useState(false);
+    const wasOpen = useRef(false);
     const [saving, setSaving] = useState(false);
     const [cacheStats, setCacheStats] = useState<{ count: number; estimatedSize: number }>({ count: 0, estimatedSize: 0 });
     const [clearingCache, setClearingCache] = useState(false);
 
     // Initial state to revert to if canceled
     const [initialTheme, setInitialTheme] = useState<string | undefined>(undefined);
+    const [themeColor, setThemeColor] = useState<ThemeColor>(DEFAULT_THEME_COLOR);
+    const [initialThemeColor, setInitialThemeColor] = useState<ThemeColor>(DEFAULT_THEME_COLOR);
     const [initialLanguage, setInitialLanguage] = useState<LanguageCode>("it");
     const [initialVoice, setInitialVoice] = useState<string>(DEFAULT_VOICE);
     const [initialSpeed, setInitialSpeed] = useState<Speed>(Speed.Normal);
 
-    // Load settings from Firestore on mount
     useEffect(() => {
-        if (!user) return;
-        const loadSettings = async () => {
-            try {
-                const docRef = doc(db, "users", user.uid, "settings", "preferences");
-                const snap = await getDoc(docRef);
-                if (snap.exists()) {
-                    const data = snap.data();
-                    if (data.voice) setVoice(data.voice);
-                    if (data.speed) setSpeed(data.speed as Speed);
-                    if (data.language) setLanguage(data.language as LanguageCode);
-                    if (data.theme) setTheme(data.theme);
-                }
-            } catch (e) {
-                console.error("Failed to load settings", e);
-            }
-        };
-        loadSettings();
-    }, [user]);
+        if (!storedSettings) return;
+        if (storedSettings.voice) setVoice(storedSettings.voice);
+        if (storedSettings.speed) setSpeed(storedSettings.speed as Speed);
+        if (storedSettings.language) setLanguage(storedSettings.language as LanguageCode);
+        if (storedSettings.theme) setTheme(storedSettings.theme);
+        const storedThemeColor = isThemeColor(storedSettings.themeColor)
+            ? storedSettings.themeColor
+            : DEFAULT_THEME_COLOR;
+        setThemeColor(storedThemeColor);
+        applyThemeColor(storedThemeColor);
+    }, [storedSettings, setVoice, setSpeed, setLanguage, setTheme]);
 
     // Capture initial state when dialog opens
     useEffect(() => {
-        if (open) {
+        if (open && !wasOpen.current) {
             setInitialTheme(theme);
+            setInitialThemeColor(themeColor);
             setInitialLanguage(language);
             setInitialVoice(voice);
             setInitialSpeed(speed);
             // Load cache stats
             getCacheStats().then(setCacheStats);
         }
-    }, [open, theme, language, voice, speed, getCacheStats]);
+        wasOpen.current = open;
+    }, [open, theme, themeColor, language, voice, speed, getCacheStats]);
 
     const handleCancel = () => {
         // Revert immediate changes
         if (initialTheme) setTheme(initialTheme);
+        setThemeColor(initialThemeColor);
+        applyThemeColor(initialThemeColor);
         setLanguage(initialLanguage);
         setVoice(initialVoice);
         setSpeed(initialSpeed);
@@ -105,11 +120,12 @@ export function SettingsDialog() {
 
         setSaving(true);
         try {
-            await setDoc(doc(db, "users", user.uid, "settings", "preferences"), {
+            await saveSettings({
                 voice,
                 speed,
                 language,
                 theme,
+                themeColor,
             });
             toast.success("Settings saved");
             setOpen(false);
@@ -137,26 +153,26 @@ export function SettingsDialog() {
                     <span className="sr-only">Settings</span>
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-md h-[520px] flex flex-col overflow-hidden">
+            <DialogContent className="flex h-[min(680px,calc(100dvh-2rem))] max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>Settings</DialogTitle>
                 </DialogHeader>
 
                 <Tabs defaultValue="profile" className="flex-1 flex flex-col min-h-0">
                     <TabsList className="grid w-full grid-cols-4 h-11 p-1">
-                        <TabsTrigger value="profile" className="text-[10px] sm:text-xs py-2 px-1 sm:px-2">
+                        <TabsTrigger value="profile" aria-label="Profile settings" className="text-[10px] sm:text-xs py-2 px-1 sm:px-2">
                             <User className="h-4 w-4 sm:h-3.5 sm:w-3.5 sm:mr-1.5" />
                             <span className="hidden sm:inline">Profile</span>
                         </TabsTrigger>
-                        <TabsTrigger value="appearance" className="text-[10px] sm:text-xs py-2 px-1 sm:px-2">
+                        <TabsTrigger value="appearance" aria-label="Theme settings" className="text-[10px] sm:text-xs py-2 px-1 sm:px-2">
                             <Palette className="h-4 w-4 sm:h-3.5 sm:w-3.5 sm:mr-1.5" />
                             <span className="hidden sm:inline">Theme</span>
                         </TabsTrigger>
-                        <TabsTrigger value="voice" className="text-[10px] sm:text-xs py-2 px-1 sm:px-2">
+                        <TabsTrigger value="voice" aria-label="Voice settings" className="text-[10px] sm:text-xs py-2 px-1 sm:px-2">
                             <Volume2 className="h-4 w-4 sm:h-3.5 sm:w-3.5 sm:mr-1.5" />
                             <span className="hidden sm:inline">Voice</span>
                         </TabsTrigger>
-                        <TabsTrigger value="language" className="text-[10px] sm:text-xs py-2 px-1 sm:px-2">
+                        <TabsTrigger value="language" aria-label="Language settings" className="text-[10px] sm:text-xs py-2 px-1 sm:px-2">
                             <Globe className="h-4 w-4 sm:h-3.5 sm:w-3.5 sm:mr-1.5" />
                             <span className="hidden sm:inline">Language</span>
                         </TabsTrigger>
@@ -176,18 +192,38 @@ export function SettingsDialog() {
                                             router.push('/onboarding');
                                             setOpen(false);
                                         }}
-                                    >
-                                        <Pencil className="h-3 w-3" />
-                                        Edit
-                                    </Button>
-                                </div>
-                                <div className="bg-secondary/20 rounded-[1.5rem] border border-muted/50 p-4 space-y-3 backdrop-blur-sm">
-                                    <div className="flex justify-between items-center py-1 border-b border-muted/30">
-                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Name</span>
-                                        <span className="text-sm font-bold tracking-tight">{profile.displayName}</span>
+	                                    >
+	                                        <Pencil className="h-3 w-3" />
+	                                        Edit
+	                                    </Button>
+	                                </div>
+                                    <div className="flex items-center gap-3 rounded-2xl border border-muted/50 bg-secondary/20 p-3">
+                                        <Avatar className="size-12 border border-border shadow-sm">
+                                            <AvatarImage src={user?.imageUrl} alt={user?.displayName || user?.email || "User avatar"} />
+                                            <AvatarFallback className="text-sm font-semibold">
+                                                {getInitials(user?.displayName || profile.displayName, user?.email)}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="truncate text-sm font-bold tracking-tight">
+                                                {user?.displayName || profile.displayName}
+                                            </div>
+                                            <div className="truncate text-xs text-muted-foreground">
+                                                {user?.email || "No email available"}
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div className="flex justify-between items-center py-1 border-b border-muted/30">
-                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Born</span>
+	                                <div className="bg-secondary/20 rounded-[1.5rem] border border-muted/50 p-4 space-y-3 backdrop-blur-sm">
+	                                    <div className="flex justify-between items-center py-1 border-b border-muted/30">
+	                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Name</span>
+	                                        <span className="text-sm font-bold tracking-tight">{profile.displayName}</span>
+	                                    </div>
+                                        <div className="flex justify-between items-center gap-4 py-1 border-b border-muted/30">
+                                            <span className="text-[10px] text-muted-foreground uppercase font-semibold">Email</span>
+                                            <span className="truncate text-sm font-bold tracking-tight">{user?.email || "Not available"}</span>
+                                        </div>
+	                                    <div className="flex justify-between items-center py-1 border-b border-muted/30">
+	                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Born</span>
                                         <span className="text-sm font-bold tracking-tight">{profile.birthYear}</span>
                                     </div>
                                     <div className="flex justify-between items-center py-1 border-b border-muted/30">
@@ -248,9 +284,9 @@ export function SettingsDialog() {
                     <TabsContent value="appearance" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-left-2 duration-200">
                         <div className="space-y-3">
                             <Label className="text-sm font-medium">Mode</Label>
-                            <div className="flex items-center gap-2 bg-secondary/20 p-3 rounded-lg">
-                                <Button
-                                    variant={theme === 'light' ? 'default' : 'outline'}
+	                            <div className="flex items-center gap-2 bg-secondary/20 p-3 rounded-lg">
+	                                <Button
+	                                    variant={theme === 'light' ? 'default' : 'outline'}
                                     size="sm"
                                     className="flex-1"
                                     onClick={() => setTheme('light')}
@@ -272,10 +308,45 @@ export function SettingsDialog() {
                                     onClick={() => setTheme('system')}
                                 >
                                     <Laptop className="mr-2 h-4 w-4" /> System
-                                </Button>
+	                                </Button>
+	                            </div>
+	                        </div>
+                            <div className="space-y-3">
+                                <Label className="text-sm font-medium">Color</Label>
+                                <div className="flex items-center gap-3 rounded-lg bg-secondary/20 p-3">
+                                    {THEME_COLORS.map((color) => {
+                                        const selected = themeColor === color.id;
+                                        return (
+                                            <button
+                                                key={color.id}
+                                                type="button"
+                                                aria-label={`${color.label} theme color`}
+                                                title={color.label}
+                                                className={cn(
+                                                    "relative flex size-9 items-center justify-center rounded-full border transition-all hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                                                    selected ? "border-foreground shadow-sm" : "border-border"
+                                                )}
+                                                onClick={() => {
+                                                    setThemeColor(color.id);
+                                                    applyThemeColor(color.id);
+                                                }}
+                                            >
+                                                <span
+                                                    className="size-6 rounded-full border border-black/10 dark:border-white/15"
+                                                    style={{ backgroundColor: color.swatch }}
+                                                />
+                                                {selected && (
+                                                    <span className="absolute inset-1 rounded-full border-2 border-background" />
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                <p className="px-1 text-[10px] text-muted-foreground">
+                                    Changes preview instantly and are saved with your settings.
+                                </p>
                             </div>
-                        </div>
-                    </TabsContent>
+	                    </TabsContent>
 
                     {/* Voice Tab */}
                     <TabsContent value="voice" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-left-2 duration-200">
@@ -317,7 +388,7 @@ export function SettingsDialog() {
                         </div>
 
                         <div className="space-y-3">
-                            <Label className="text-sm font-medium">Speed</Label>
+                            <Label className="text-sm font-medium">Default Speed</Label>
                             <div className="flex bg-secondary/20 p-1 rounded-lg">
                                 <Button
                                     variant={speed === Speed.Slow ? "default" : "ghost"}

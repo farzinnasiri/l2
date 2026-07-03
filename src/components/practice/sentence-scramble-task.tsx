@@ -1,7 +1,7 @@
 "use client";
 
-import { Term } from "@/types";
-import { useState, useEffect, useMemo } from "react";
+import type { Term } from "@/types";
+import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,6 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
     // Logic for long sentences: only scramble a window around the term
     const {
         prefix,
-        scrambleWords,
         suffix,
         originalScramble
     } = useMemo(() => {
@@ -30,7 +29,6 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
         if (words.length <= 12 || termIndex === -1) {
             return {
                 prefix: [],
-                scrambleWords: words,
                 suffix: [],
                 originalScramble: [...words]
             };
@@ -42,21 +40,15 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
 
         return {
             prefix: words.slice(0, start),
-            scrambleWords: words.slice(start, end),
             suffix: words.slice(end),
             originalScramble: words.slice(start, end)
         };
     }, [sentence, term.term]);
 
-    const [pool, setPool] = useState<string[]>([]);
+    const [pool, setPool] = useState<string[]>(() => shuffleWords(originalScramble));
     const [selections, setSelections] = useState<string[]>([]);
     const [shake, setShake] = useState(false);
     const [feedback, setFeedback] = useState<{ success: boolean } | null>(null);
-
-    useEffect(() => {
-        setPool([...originalScramble].sort(() => Math.random() - 0.5));
-        setSelections([]);
-    }, [originalScramble]);
 
     const handleTileClick = (word: string, index: number) => {
         const expectedWord = originalScramble[selections.length];
@@ -99,7 +91,7 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
 
                     <Card className="p-6 bg-secondary/20 w-full max-w-md">
                         <div className="text-xl italic text-muted-foreground/80 leading-relaxed">
-                            "{sentence}"
+                            &quot;{sentence}&quot;
                         </div>
                         {meaning.contextTranslation && (
                             <div className="text-sm text-muted-foreground mt-4 pt-4 border-t border-border/50">
@@ -212,4 +204,8 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
             </div>
         </motion.div>
     );
+}
+
+function shuffleWords(words: string[]): string[] {
+    return [...words].sort(() => Math.random() - 0.5);
 }

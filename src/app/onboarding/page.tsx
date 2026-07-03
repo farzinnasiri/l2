@@ -1,17 +1,18 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/components/auth-context";
 import { useRouter } from "next/navigation";
 import { useOnboarding } from "@/components/onboarding-provider";
-import { doc, setDoc, serverTimestamp, updateDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { UserProfile } from "@/types/user";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { useMutation } from "convex/react";
+import { api } from "../../../convex/_generated/api";
+import { useTTS } from "@/components/tts-context";
 
 // Sub-components will be imported here
 import { NameStep } from "@/components/onboarding/name-step";
@@ -22,61 +23,74 @@ import { ProficiencyStep } from "@/components/onboarding/proficiency-step";
 import { DomainStep } from "@/components/onboarding/domain-step";
 import { PersonaStep } from "@/components/onboarding/persona-step";
 import { MissionStep } from "@/components/onboarding/mission-step";
+import { VoiceStep } from "@/components/onboarding/voice-step";
 import { SummaryStep } from "@/components/onboarding/summary-step";
 
-const TOTAL_STEPS = 9; // 0 to 8 (including Gap page)
+const TOTAL_STEPS = 10; // 0 to 9 (including Gap and voice setup pages)
+
+const DEFAULT_FORM_DATA: Partial<UserProfile> = {
+    displayName: "",
+    birthYear: 2000,
+    targetLanguage: "",
+    proficiency: 0,
+    domains: [],
+    persona: 0,
+    missions: [],
+};
+
+function profileToFormData(profile: UserProfile | null): Partial<UserProfile> {
+    if (!profile) return DEFAULT_FORM_DATA;
+
+    return {
+        displayName: profile.displayName || "",
+        birthYear: profile.birthYear || 2000,
+        targetLanguage: profile.targetLanguage || "",
+        proficiency: profile.proficiency || 0,
+        domains: profile.domains || [],
+        persona: profile.persona || 0,
+        missions: profile.missions || [],
+    };
+}
 
 export default function OnboardingPage() {
     const { user } = useAuth();
     const { profile } = useOnboarding();
+    const { voice, speed } = useTTS();
     const router = useRouter();
+    const saveOnboarding = useMutation(api.users.saveOnboarding);
+    const saveSettings = useMutation(api.settings.save);
     const [step, setStep] = useState(0);
-    const [formData, setFormData] = useState<Partial<UserProfile>>({
-        displayName: "",
-        birthYear: 2000,
-        targetLanguage: "",
-        proficiency: 0,
-        domains: [],
-        persona: 0,
-        missions: [],
-    });
-
-    // Pre-fill if profile exists
-    const hasPreFilled = useRef(false);
-    useEffect(() => {
-        if (profile && !hasPreFilled.current) {
-            setFormData({
-                displayName: profile.displayName || "",
-                birthYear: profile.birthYear || 2000,
-                targetLanguage: profile.targetLanguage || "",
-                proficiency: profile.proficiency || 0,
-                domains: profile.domains || [],
-                persona: profile.persona || 0,
-                missions: profile.missions || [],
-            });
-            hasPreFilled.current = true;
-        }
-    }, [profile]);
+    const [formDraft, setFormDraft] = useState<Partial<UserProfile>>({});
+    const profileFormData = useMemo(() => profileToFormData(profile), [profile]);
+    const formData = useMemo(() => ({
+        ...profileFormData,
+        ...formDraft,
+    }), [profileFormData, formDraft]);
 
     const nextStep = () => setStep((s) => Math.min(s + 1, TOTAL_STEPS - 1));
     const prevStep = () => setStep((s) => Math.max(s - 1, 0));
 
     const updateData = (data: Partial<UserProfile>) => {
-        setFormData((prev) => ({ ...prev, ...data }));
+        setFormDraft((prev) => ({ ...prev, ...data }));
     };
 
     const handleComplete = async () => {
         if (!user) return;
 
-        const finalData = {
-            ...formData,
-            onboardingStatus: "completed" as const,
-            updatedAt: serverTimestamp(),
-            ...(profile ? {} : { createdAt: serverTimestamp() }),
-        };
-
         try {
-            await setDoc(doc(db, "users", user.uid), finalData, { merge: true });
+            await saveOnboarding({
+                displayName: formData.displayName || user.displayName || "Learner",
+                birthYear: formData.birthYear || 2000,
+                targetLanguage: formData.targetLanguage as "it" | "de" | "es",
+                proficiency: formData.proficiency || 1,
+                domains: formData.domains || [],
+                persona: formData.persona || 1,
+                missions: formData.missions || [],
+            });
+            await saveSettings({
+                voice,
+                speed,
+            });
             router.push("/");
         } catch (error) {
             console.error("Error saving profile:", error);
@@ -110,7 +124,8 @@ export default function OnboardingPage() {
                         {step === 5 && <DomainStep name={formData.displayName || ""} value={formData.domains || []} onChange={(v: string[]) => updateData({ domains: v })} />}
                         {step === 6 && <PersonaStep name={formData.displayName || ""} value={formData.persona || 0} onChange={(v: number) => updateData({ persona: v })} onNext={nextStep} />}
                         {step === 7 && <MissionStep name={formData.displayName || ""} value={formData.missions || []} onChange={(v: number[]) => updateData({ missions: v })} onNext={nextStep} />}
-                        {step === 8 && <SummaryStep data={formData} onBack={prevStep} onComplete={handleComplete} />}
+                        {step === 8 && <VoiceStep />}
+                        {step === 9 && <SummaryStep data={formData} onBack={prevStep} onComplete={handleComplete} />}
                     </motion.div>
                 </AnimatePresence>
             </div>
@@ -134,7 +149,7 @@ export default function OnboardingPage() {
                 {/* Continue/Next Button */}
                 <div className="pointer-events-auto">
                     <AnimatePresence>
-                        {(step !== 3 && step !== 8) && (
+                        {(step !== 3 && step !== TOTAL_STEPS - 1) && (
                             <motion.div
                                 initial={{ scale: 0.8, opacity: 0 }}
                                 animate={{ scale: 1, opacity: 1 }}
@@ -163,7 +178,8 @@ export default function OnboardingPage() {
                                             (step === 4 && formData.proficiency) ||
                                             (step === 5) || // Domains optional
                                             (step === 6 && formData.persona) ||
-                                            (step === 7 && (formData.missions?.length || 0) >= 1)
+                                            (step === 7 && (formData.missions?.length || 0) >= 1) ||
+                                            step === 8
                                         )
                                             ? "bg-primary text-primary-foreground shadow-primary/30 hover:scale-105 active:scale-95 opacity-100"
                                             : "bg-muted text-muted-foreground opacity-50 grayscale hover:scale-100 cursor-not-allowed"

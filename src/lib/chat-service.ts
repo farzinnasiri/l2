@@ -4,21 +4,11 @@
 // Handles message sending, system prompt building, and history management.
 // NOTE: This file is imported by server actions but is NOT a server action itself.
 
-import { GoogleGenAI } from "@google/genai";
 import { ChatMessage, ChatContext, RollingWindowStrategy } from "@/types/chat";
 import { CHAT_CONFIG, getPersonaById, getProficiencyById } from "@/constants/chat-config";
 import { loadPromptTemplate, buildTutorPromptVariables } from "@/prompts";
 import { LANGUAGES } from "@/components/language-context";
-
-// =============================================================================
-// API Key Helper
-// =============================================================================
-
-const getApiKey = (): string => {
-    const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
-    if (!apiKey) throw new Error("GEMINI_API_KEY is missing. Check env configuration.");
-    return apiKey;
-};
+import { textOutput } from "@/lib/ai-service";
 
 // =============================================================================
 // History Processing
@@ -38,16 +28,6 @@ function prepareHistory(
 ): ChatMessage[] {
     const strategy = new RollingWindowStrategy();
     return strategy.prepare(messages, limit);
-}
-
-/**
- * Convert ChatMessage array to Gemini conversation format.
- */
-function formatHistoryForGemini(messages: ChatMessage[]): Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> {
-    return messages.map(msg => ({
-        role: msg.role === 'user' ? 'user' : 'model',
-        parts: [{ text: msg.content }],
-    }));
 }
 
 // =============================================================================
@@ -104,12 +84,6 @@ export async function sendMessageToAI(
     history: ChatMessage[],
     context: ChatContext
 ): Promise<string> {
-    const ai = new GoogleGenAI({ apiKey: getApiKey() });
-
-    const langConfig = LANGUAGES[context.targetLanguage as keyof typeof LANGUAGES];
-    const languageLabel = langConfig?.label || context.targetLanguage;
-
-    // Build system prompt
     const systemPrompt = buildSystemPrompt(context);
 
     // Debug: Log full system prompt if debug mode is on
@@ -121,39 +95,24 @@ export async function sendMessageToAI(
         console.log("=".repeat(80) + "\n");
     }
 
-    // Prepare history (rolling window)
     const preparedHistory = prepareHistory(history);
-
-    // Format history for Gemini
-    const geminiHistory = formatHistoryForGemini(preparedHistory);
-
-    // Build contents with system prompt prepended
-    // The system prompt is included as the first user message to set context
-    const contents = [
-        // System prompt as initial context
-        { role: 'user' as const, parts: [{ text: systemPrompt }] },
-        { role: 'model' as const, parts: [{ text: `Understood. I will strictly follow these instructions, speak primarily in ${languageLabel}, and match ${context.displayName}'s proficiency level.` }] },
-        // Conversation history
-        ...geminiHistory,
-        // Current user message
-        { role: 'user' as const, parts: [{ text: userMessage }] },
+    const messages = [
+        { role: "system" as const, content: systemPrompt },
+        ...preparedHistory.map(msg => ({
+            role: msg.role === "assistant" ? "assistant" as const : "user" as const,
+            content: msg.content,
+        })),
+        { role: "user" as const, content: userMessage },
     ];
 
-    // Create the chat request
-    const response = await ai.models.generateContent({
-        model: CHAT_CONFIG.model,
-        contents,
-        config: {
-            temperature: 0.9,
-            maxOutputTokens: CHAT_CONFIG.maxResponseTokens,
-        },
+    const responseText = await textOutput(messages, {
+        model: "chat",
+        temperature: 0.9,
+        maxTokens: CHAT_CONFIG.maxResponseTokens,
     });
-
-    const responseText = response.text;
     if (!responseText) {
         throw new Error("No response from AI");
     }
 
     return responseText.trim();
 }
-

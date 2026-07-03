@@ -1,6 +1,6 @@
 "use client";
 
-import { Term } from "@/types";
+import type { Term } from "@/types";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -33,7 +33,7 @@ export function SummaryCard({ terms, promotedIds, toughIds, onRestart }: Summary
                     </div>
                 </div>
                 <h1 className="text-3xl font-extrabold tracking-tight">Session Complete!</h1>
-                <p className="text-muted-foreground">You've strengthened your memory today.</p>
+                <p className="text-muted-foreground">You&apos;ve strengthened your memory today.</p>
             </div>
 
             <div className="grid gap-4">
