@@ -19,6 +19,7 @@ import { createWideEvent } from "@/lib/wide-events";
 import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { termFromDoc } from "@/lib/convex-mappers";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 type SrsLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -49,6 +50,7 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
 
     const { language } = useLanguage();
     const createTerm = useMutation(api.terms.create);
+    const { playSound } = useSoundEffects();
 
     const handleGenerateMeanings = async () => {
         if (!term.trim()) {
@@ -130,6 +132,7 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
                 onTermAdded(termFromDoc(saved));
             }
 
+            playSound("term.saved");
             toast.success("Term added!");
             handleClose();
         } catch (error) {
@@ -153,7 +156,14 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
     };
 
     return (
-        <Dialog open={open} onOpenChange={(v) => v ? setOpen(true) : handleClose()}>
+        <Dialog open={open} onOpenChange={(v) => {
+            if (v) {
+                playSound("ui.tap");
+                setOpen(true);
+            } else {
+                handleClose();
+            }
+        }}>
             <DialogTrigger asChild>
                 <Button size="icon" className="h-14 w-14 rounded-full shadow-lg">
                     <Plus className="h-6 w-6" />

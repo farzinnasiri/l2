@@ -5,16 +5,20 @@ import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useSoundEffects } from "@/components/sound-effects-provider";
+import { Eye } from "lucide-react";
 
 interface SentenceScrambleTaskProps {
     term: Term;
     meaningIndex: number;
-    onComplete: (success: boolean) => void;
+    onComplete: (success: boolean, peeked: boolean) => void;
 }
 
 export function SentenceScrambleTask({ term, meaningIndex, onComplete }: SentenceScrambleTaskProps) {
+    const { playSound } = useSoundEffects();
     const meaning = term.meanings[meaningIndex];
     const sentence = meaning.contextPhrase || "";
+    const translationHint = meaning.contextTranslation || meaning.translation;
 
     // Logic for long sentences: only scramble a window around the term
     const {
@@ -48,28 +52,41 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
     const [pool, setPool] = useState<string[]>(() => shuffleWords(originalScramble));
     const [selections, setSelections] = useState<string[]>([]);
     const [shake, setShake] = useState(false);
-    const [feedback, setFeedback] = useState<{ success: boolean } | null>(null);
+    const [translationRevealed, setTranslationRevealed] = useState(false);
+    const [feedback, setFeedback] = useState<{ success: boolean; peeked: boolean } | null>(null);
 
     const handleTileClick = (word: string, index: number) => {
         const expectedWord = originalScramble[selections.length];
 
         if (word === expectedWord) {
+            playSound("practice.tile");
             setSelections(prev => [...prev, word]);
             setPool(prev => prev.filter((_, i) => i !== index));
             setShake(false);
 
             // Check completion
             if (selections.length + 1 === originalScramble.length) {
-                setTimeout(() => setFeedback({ success: true }), 300);
+                setTimeout(() => {
+                    playSound("practice.correct");
+                    setFeedback({ success: true, peeked: translationRevealed });
+                }, 300);
             }
         } else {
+            playSound("practice.incorrect");
             setShake(true);
             setTimeout(() => setShake(false), 500);
         }
     };
 
     const handleNext = () => {
-        if (feedback) onComplete(feedback.success);
+        playSound("ui.tap");
+        if (feedback) onComplete(feedback.success, feedback.peeked);
+    };
+
+    const revealTranslation = () => {
+        if (translationRevealed) return;
+        playSound("practice.reveal");
+        setTranslationRevealed(true);
     };
 
     if (feedback) {
@@ -80,8 +97,8 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
                 className="flex flex-col h-full w-full space-y-6 items-center justify-center p-6 text-center"
             >
                 <div className="flex-1 flex flex-col items-center justify-center space-y-6 w-full">
-                    <div className={`text-xs font-bold uppercase tracking-[0.2em] px-3 py-1 rounded-full ${feedback.success ? 'bg-green-500/10 text-green-500' : 'bg-orange-500/10 text-orange-500'}`}>
-                        {feedback.success ? "Correct!" : "Here is the answer"}
+                    <div className={`text-xs font-bold uppercase tracking-[0.2em] px-3 py-1 rounded-full ${feedback.success && !feedback.peeked ? 'bg-green-500/10 text-green-500' : 'bg-orange-500/10 text-orange-500'}`}>
+                        {feedback.success && !feedback.peeked ? "Correct!" : feedback.success ? "Correct with hint" : "Here is the answer"}
                     </div>
 
                     <div className="space-y-2">
@@ -117,14 +134,14 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -20 }}
-            className="flex flex-col h-full w-full space-y-6"
+            className="flex min-h-full w-full flex-col justify-center gap-8 py-6"
         >
             <div className="space-y-4">
                 <div className="text-center pb-2">
                     <p className="text-xs font-bold text-muted-foreground/40 uppercase tracking-[0.2em] mb-2">Reconstruct the sentence</p>
                 </div>
 
-                <Card className={`p-6 border-2 min-h-[120px] flex flex-wrap content-center justify-center gap-2 bg-secondary/10 transition-colors duration-300 ${shake ? 'border-red-500/50 bg-red-500/5' : ''}`}>
+                <Card className={`relative p-6 border-2 min-h-[120px] flex flex-wrap content-center justify-center gap-2 bg-secondary/10 transition-colors duration-300 ${shake ? 'border-red-500/50 bg-red-500/5' : ''}`}>
                     <div className="w-full flex flex-wrap justify-center items-center gap-x-2 gap-y-3">
                         {prefix.map((w, i) => (
                             <span key={`pre-${i}`} className="text-lg opacity-40 px-1">{w}</span>
@@ -162,10 +179,41 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
                             </motion.span>
                         ))}
                     </div>
+                    <AnimatePresence>
+                        {translationRevealed && translationHint && (
+                            <motion.div
+                                initial={{ opacity: 0, y: 8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: 8 }}
+                                className="mt-5 w-full border-t border-dashed border-border/60 pt-4 text-center text-sm italic text-muted-foreground"
+                            >
+                                {translationHint}
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+                    {translationHint && (
+                        <div className="absolute inset-x-0 -bottom-5 flex justify-center">
+                            <button
+                                type="button"
+                                onClick={revealTranslation}
+                                disabled={translationRevealed}
+                                className="
+                                    grid size-10 place-items-center rounded-full border border-border/70 bg-background text-muted-foreground
+                                    shadow-sm transition-colors hover:bg-muted hover:text-foreground
+                                    disabled:cursor-default disabled:border-primary/25 disabled:bg-primary/10 disabled:text-primary
+                                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50
+                                "
+                                aria-label={translationRevealed ? "Translation shown" : "Reveal translation"}
+                                title={translationRevealed ? "Translation shown" : "Reveal translation"}
+                            >
+                                <Eye className="size-4" />
+                            </button>
+                        </div>
+                    )}
                 </Card>
             </div>
 
-            <div className="flex-1 flex flex-col justify-end pb-8">
+            <div>
                 <motion.div
                     animate={shake ? { x: [-10, 10, -10, 10, 0] } : {}}
                     className="flex flex-wrap justify-center gap-3"
@@ -193,11 +241,14 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
                 </motion.div>
             </div>
 
-            <div className="flex justify-center pb-4">
+            <div className="flex justify-center">
                 <Button
                     variant="ghost"
                     className="h-12 rounded-xl px-8 font-semibold shadow-sm bg-[#7a0115] hover:bg-[#9a0120] text-white"
-                    onClick={() => setFeedback({ success: false })}
+                    onClick={() => {
+                        playSound("practice.reveal");
+                        setFeedback({ success: false, peeked: translationRevealed });
+                    }}
                 >
                     Give Up
                 </Button>

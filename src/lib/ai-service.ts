@@ -1,4 +1,4 @@
-import { ChatOpenAI } from "@langchain/openai";
+import { ChatOpenAI, tools } from "@langchain/openai";
 import OpenAI, { toFile } from "openai";
 import { z } from "zod";
 import { AI_MODELS, OPENAI_TTS_VOICE_MAP } from "@/constants/ai-models";
@@ -66,6 +66,33 @@ export async function textOutput(
         maxTokens: options.maxTokens,
     });
     const response = await model.invoke(messages);
+    const content = response.content;
+    if (typeof content === "string") return content.trim();
+    return content.map(part => typeof part === "string" ? part : part.type === "text" ? part.text : "").join("").trim();
+}
+
+export async function webSearchTextOutput(
+    prompt: string,
+    options: { model?: "chat" | "content" | "fast"; temperature?: number; maxTokens?: number } = {},
+): Promise<string> {
+    const model = new ChatOpenAI({
+        apiKey: getOpenAIApiKey(),
+        model: AI_MODELS[options.model ?? "fast"],
+        temperature: options.temperature ?? 0.4,
+        maxTokens: options.maxTokens,
+    });
+    const response = await model.invoke(prompt, {
+        tools: [
+            tools.webSearch({
+                search_context_size: "medium",
+                userLocation: {
+                    type: "approximate",
+                    country: "IT",
+                    timezone: "Europe/Rome",
+                },
+            }),
+        ],
+    });
     const content = response.content;
     if (typeof content === "string") return content.trim();
     return content.map(part => typeof part === "string" ? part : part.type === "text" ? part.text : "").join("").trim();

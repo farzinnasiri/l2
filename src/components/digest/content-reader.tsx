@@ -14,7 +14,8 @@ import {
     FileText,
     Volume2,
     VolumeX,
-    Loader2
+    Loader2,
+    ExternalLink
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ContentItem, ReadingMode, ContentParagraph, ContentSentence } from "@/types/content";
@@ -29,6 +30,8 @@ import { FEATURES } from "@/constants/features";
 import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
+import { APP_HEADER, CONTROL_PILL, ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 // Text selection state
 interface TextSelection {
@@ -153,6 +156,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
     const { stop: stopTTS } = useTTS();
     const updateReadProgress = useMutation(api.digest.updateProgress);
     const toggleBookmark = useMutation(api.digest.toggleBookmark);
+    const { playSound } = useSoundEffects();
 
     // Stop TTS when component unmounts (user navigates away)
     useEffect(() => {
@@ -317,11 +321,13 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
     const handleBookmark = async () => {
         if (!user?.uid) return;
         await toggleBookmark({ id: item.id as Id<"digestItems"> });
+        playSound(item.isBookmarked ? "ui.tap" : "term.saved");
         onUpdate();
     };
 
     // Start reading
     const handleStart = () => {
+        playSound("ui.tap");
         // Log content read start event
         createWideEvent('content_read_start')
             .setUser(user?.uid || 'anonymous')
@@ -342,6 +348,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
 
     // Mark as completed
     const handleFinish = async () => {
+        playSound("session.complete");
         // Log content read complete event
         createWideEvent('content_read_complete')
             .setUser(user?.uid || 'anonymous')
@@ -411,12 +418,12 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
             className="fixed inset-0 z-50 bg-background flex flex-col"
         >
             {/* Header */}
-            <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-lg border-b border-border/50">
+            <div className={`sticky top-0 z-10 ${APP_HEADER}`}>
                 <div className="max-w-2xl mx-auto px-4 py-3">
                     <div className="flex items-center justify-between">
                         <button
                             onClick={onClose}
-                            className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
+                            className="flex min-w-0 items-center gap-2 text-muted-foreground transition-colors hover:text-foreground"
                         >
                             <ArrowLeft className="w-5 h-5" />
                             <span className="text-sm font-medium truncate max-w-[200px]">
@@ -429,7 +436,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                             <button
                                 onClick={handleBookmark}
                                 className={cn(
-                                    "p-2 rounded-full transition-colors",
+                                    ICON_BUTTON,
                                     item.isBookmarked
                                         ? "text-amber-500 bg-amber-500/10"
                                         : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -459,7 +466,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                     </div>
 
                     {/* Mode selector */}
-                    <div className="flex gap-1 mt-6 p-1 bg-muted rounded-full w-fit mx-auto">
+                    <div className={`${CONTROL_PILL} mx-auto mt-6 flex w-fit gap-1`}>
                         {FEED_CONFIG.readingModes.map((m) => {
                             const Icon = MODE_ICONS[m];
                             const isActive = mode === m;
@@ -471,7 +478,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                                     className={cn(
                                         "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all",
                                         isActive
-                                            ? "bg-background text-foreground shadow-sm"
+                                            ? "bg-primary text-primary-foreground shadow-sm"
                                             : "text-muted-foreground hover:text-foreground"
                                     )}
                                 >
@@ -500,7 +507,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                                 exit={{ opacity: 0, y: -20 }}
                                 className="flex flex-col items-center justify-center min-h-[50vh] text-center"
                             >
-                                <div className="w-full max-w-md p-8 rounded-3xl bg-card border border-border/50">
+                                <div className={cn(SURFACE_CARD, "w-full max-w-md p-8")}>
                                     <h2 className="text-2xl font-bold mb-2">{item.title}</h2>
                                     {/* Hook - English primer */}
                                     {item.hook && (
@@ -518,6 +525,30 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                                                     'Full article'}
                                         </span>
                                     </div>
+                                    {item.sources && item.sources.length > 0 && (
+                                        <div className="mb-6 rounded-xl border bg-secondary/20 p-3 text-left">
+                                            <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                                Sources
+                                            </div>
+                                            <div className="space-y-2">
+                                                {item.sources.map((source) => (
+                                                    <a
+                                                        key={source.url}
+                                                        href={source.url}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="flex items-start gap-2 text-sm text-primary hover:underline"
+                                                    >
+                                                        <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                                        <span className="line-clamp-2">
+                                                            {source.publisher ? `${source.publisher}: ` : ""}
+                                                            {source.title}
+                                                        </span>
+                                                    </a>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
                                     <Button onClick={handleStart} size="lg" className="rounded-full px-8">
                                         Start Reading
                                     </Button>
@@ -562,8 +593,11 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                                 />
 
                                 {/* Action buttons - positioned at bottom right of content */}
-                                <div className="flex justify-end mt-6 gap-2">
-                                    {/* TTS Play Button for full article */}
+                                <div className="mt-6 flex justify-end">
+                                    <ReaderActions
+                                        showTranslation={showTranslation}
+                                        onToggleTranslation={() => setShowTranslation(!showTranslation)}
+                                    >
                                     {FEATURES.TTS_ENABLED && (
                                         <SequenceListeningControls
                                             segments={getArticleSegments(item.paragraphs)}
@@ -571,18 +605,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                                             variant="floating"
                                         />
                                     )}
-                                    <button
-                                        onClick={() => setShowTranslation(!showTranslation)}
-                                        className={cn(
-                                            "p-3 rounded-full transition-all shadow-lg active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                                            showTranslation
-                                                ? "bg-primary/10 text-primary"
-                                                : "text-muted-foreground hover:text-foreground bg-card active:bg-muted border border-border"
-                                        )}
-                                        title="Toggle translation"
-                                    >
-                                        <Languages className="w-5 h-5" />
-                                    </button>
+                                    </ReaderActions>
                                 </div>
 
                                 {/* Finish button for article mode */}
@@ -603,8 +626,8 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                                 exit={{ opacity: 0, scale: 0.9 }}
                                 className="flex flex-col items-center justify-center min-h-[50vh] text-center"
                             >
-                                <div className="w-full max-w-md p-8 rounded-3xl bg-card border border-border/50">
-                                    <div className="text-6xl mb-4">🎉</div>
+                                <div className={cn(SURFACE_CARD, "w-full max-w-md p-8")}>
+                                    <div className="mb-4 text-5xl">✓</div>
                                     <h2 className="text-2xl font-bold mb-2">Completed!</h2>
                                     <p className="text-muted-foreground mb-6">
                                         Great job reading &quot;{item.title}&quot;
@@ -637,82 +660,6 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
 // =============================================================================
 // Listening Controls
 // =============================================================================
-
-function InlineListeningControls({ text }: { text: string }) {
-    const { play, stop, speed, isPlaying, isLoading, currentText, currentSpeed } = useTTS();
-    const isActive = currentText === text;
-    const isThisPlaying = isPlaying && isActive;
-    const isThisLoading = isLoading && isActive;
-    const selectedSpeed = isActive ? currentSpeed ?? speed : speed;
-
-    const togglePlayback = () => {
-        if (isThisPlaying) {
-            stop();
-            return;
-        }
-        if (isThisLoading) return;
-        void play(text, { speedOverride: selectedSpeed });
-    };
-
-    const playAtSpeed = (nextSpeed: Speed) => {
-        void play(text, { speedOverride: nextSpeed });
-    };
-
-    return (
-        <div
-            className={cn(
-                "flex items-center gap-1 rounded-full transition-colors",
-                isActive && "bg-background/95 p-1 shadow-sm ring-1 ring-border"
-            )}
-        >
-            <button
-                onClick={togglePlayback}
-                className={cn(
-                    "grid size-9 place-items-center rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                    (isThisPlaying || isThisLoading)
-                        ? "bg-primary/10 text-primary"
-                        : "text-muted-foreground hover:text-foreground active:bg-muted"
-                )}
-                title={isThisPlaying ? "Stop audio" : "Play audio"}
-            >
-                {isThisLoading ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                ) : isThisPlaying ? (
-                    <VolumeX className="h-5 w-5" />
-                ) : (
-                    <Volume2 className="h-5 w-5" />
-                )}
-            </button>
-
-            <AnimatePresence>
-                {isActive && (
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.96, x: -4 }}
-                        animate={{ opacity: 1, scale: 1, x: 0 }}
-                        exit={{ opacity: 0, scale: 0.96, x: -4 }}
-                        className="flex items-center gap-1"
-                    >
-                        {PLAYBACK_SPEEDS.map((option) => (
-                            <button
-                                key={option.value}
-                                type="button"
-                                onClick={() => playAtSpeed(option.value)}
-                                className={cn(
-                                    "h-7 rounded-full px-2.5 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                                    selectedSpeed === option.value
-                                        ? "bg-primary text-primary-foreground"
-                                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                                )}
-                            >
-                                {option.label}
-                            </button>
-                        ))}
-                    </motion.div>
-                )}
-            </AnimatePresence>
-        </div>
-    );
-}
 
 function SequenceListeningControls({
     segments,
@@ -766,14 +713,44 @@ function SequenceListeningControls({
         return (
             <div
                 className={cn(
-                    "flex items-center gap-1 rounded-full transition-colors",
-                    isActive && "bg-background/95 p-1 shadow-sm ring-1 ring-border"
+                    "flex items-center justify-end gap-1 rounded-full p-1 transition-colors",
+                    isActive ? "bg-background/95 shadow-sm ring-1 ring-border" : "ring-1 ring-transparent"
                 )}
             >
+                <AnimatePresence>
+                    {isActive && (
+                        <motion.div
+                            initial={{ opacity: 0, width: 0, x: 8 }}
+                            animate={{ opacity: 1, width: "auto", x: 0 }}
+                            exit={{ opacity: 0, width: 0, x: 8 }}
+                            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                            className="origin-right overflow-hidden"
+                        >
+                            <div className="flex items-center gap-1 whitespace-nowrap">
+                                {PLAYBACK_SPEEDS.map((option) => (
+                                    <button
+                                        key={option.value}
+                                        type="button"
+                                        onClick={() => playAtSpeed(option.value)}
+                                        className={cn(
+                                            "h-9 min-w-14 rounded-full px-3 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:min-w-16",
+                                            selectedSpeed === option.value
+                                                ? "bg-primary text-primary-foreground"
+                                                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                                        )}
+                                    >
+                                        {option.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
                 <button
                     onClick={start}
                     className={cn(
-                        "grid size-9 place-items-center rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                        "grid size-9 shrink-0 place-items-center rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                         (isThisPlaying || isThisLoading)
                             ? "bg-primary/10 text-primary"
                             : "text-muted-foreground hover:text-foreground active:bg-muted"
@@ -788,33 +765,6 @@ function SequenceListeningControls({
                         <Volume2 className="h-5 w-5" />
                     )}
                 </button>
-
-                <AnimatePresence>
-                    {isActive && (
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.96, x: -4 }}
-                            animate={{ opacity: 1, scale: 1, x: 0 }}
-                            exit={{ opacity: 0, scale: 0.96, x: -4 }}
-                            className="flex items-center gap-1"
-                        >
-                            {PLAYBACK_SPEEDS.map((option) => (
-                                <button
-                                    key={option.value}
-                                    type="button"
-                                    onClick={() => playAtSpeed(option.value)}
-                                    className={cn(
-                                        "h-7 rounded-full px-2.5 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                                        selectedSpeed === option.value
-                                            ? "bg-primary text-primary-foreground"
-                                            : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                                    )}
-                                >
-                                    {option.label}
-                                </button>
-                            ))}
-                        </motion.div>
-                    )}
-                </AnimatePresence>
             </div>
         );
     }
@@ -892,6 +842,41 @@ function SequenceListeningControls({
     );
 }
 
+function ReaderActions({
+    children,
+    showTranslation,
+    onToggleTranslation,
+    countLabel,
+}: {
+    children?: React.ReactNode;
+    showTranslation: boolean;
+    onToggleTranslation: () => void;
+    countLabel?: string;
+}) {
+    return (
+        <div className={`${CONTROL_PILL} mx-auto flex items-center gap-1 p-1`}>
+            {children}
+            <button
+                onClick={onToggleTranslation}
+                className={cn(
+                    "grid size-10 shrink-0 place-items-center rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                    showTranslation
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+                title="Toggle translation"
+            >
+                <Languages className="h-5 w-5" />
+            </button>
+            {countLabel && (
+                <span className="hidden px-3 text-sm font-medium text-muted-foreground sm:inline">
+                    {countLabel}
+                </span>
+            )}
+        </div>
+    );
+}
+
 function ReadingSentence({ text, isActive }: { text: string; isActive: boolean }) {
     return (
         <span
@@ -920,7 +905,10 @@ interface SentenceViewProps {
 }
 
 function SentenceView({ current, index, total, showTranslation, onToggleTranslation, onNext, onPrev }: SentenceViewProps) {
-    const text = current.sentence.text;
+    const segments = [{
+        id: getSentenceSegmentId(current.paragraphIndex, current.sentence.index),
+        text: current.sentence.text,
+    }];
 
     return (
         <motion.div
@@ -929,7 +917,7 @@ function SentenceView({ current, index, total, showTranslation, onToggleTranslat
             exit={{ opacity: 0, x: -20 }}
             className="flex flex-col items-center justify-center min-h-[50vh]"
         >
-            <div className="w-full max-w-lg p-8 pb-16 rounded-3xl bg-card border border-border/50 relative">
+            <div className={cn(SURFACE_CARD, "w-full max-w-lg p-8")}>
                 <p
                     className="text-2xl font-medium text-center leading-relaxed select-text cursor-text"
                 >
@@ -952,49 +940,35 @@ function SentenceView({ current, index, total, showTranslation, onToggleTranslat
                         </motion.div>
                     )}
                 </AnimatePresence>
-
-                {/* Action buttons - bottom right */}
-                <div className="absolute bottom-4 right-4 flex items-center gap-2">
-                    {FEATURES.TTS_ENABLED && (
-                        <InlineListeningControls text={text} />
-                    )}
-                    {/* Translation toggle */}
-                    <button
-                        onClick={onToggleTranslation}
-                        className={cn(
-                            "p-2 rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                            showTranslation
-                                ? "bg-primary/10 text-primary"
-                                : "text-muted-foreground hover:text-foreground active:bg-muted"
-                        )}
-                        title="Toggle translation"
-                    >
-                        <Languages className="w-5 h-5" />
-                    </button>
-                </div>
             </div>
 
             {/* Navigation */}
-            <div className="flex items-center justify-between w-full max-w-md mx-auto mt-8 mb-8">
+            <div className="mt-6 mb-8 grid w-full max-w-md grid-cols-[auto_1fr_auto] items-center gap-3">
                 <Button
                     variant="outline"
                     size="icon"
                     onClick={onPrev}
                     disabled={index === 0}
-                    className="rounded-full w-12 h-12"
+                    className="size-12 rounded-full"
                 >
                     <ChevronLeft className="w-6 h-6" />
                 </Button>
 
-                <span className="text-sm font-medium text-muted-foreground">
-                    {index + 1} / {total}
-                </span>
+                <ReaderActions
+                    showTranslation={showTranslation}
+                    onToggleTranslation={onToggleTranslation}
+                    countLabel={`${index + 1} / ${total}`}
+                >
+                    {FEATURES.TTS_ENABLED && (
+                        <SequenceListeningControls segments={segments} label="sentence" variant="floating" />
+                    )}
+                </ReaderActions>
 
                 <Button
                     variant="outline"
                     size="icon"
                     onClick={onNext}
-                    className="rounded-full w-12 h-12"
+                    className="size-12 rounded-full"
                 >
                     <ChevronRight className="w-6 h-6" />
                 </Button>
@@ -1028,7 +1002,7 @@ function ParagraphView({ current, index, total, showTranslation, onToggleTransla
             exit={{ opacity: 0, x: -20 }}
             className="flex flex-col items-center justify-center min-h-[50vh]"
         >
-            <div className="w-full max-w-lg p-8 pb-16 rounded-3xl bg-card border border-border/50 relative">
+            <div className={cn(SURFACE_CARD, "w-full max-w-lg p-8")}>
                 <p
                     className="text-lg leading-relaxed select-text cursor-text"
                 >
@@ -1057,49 +1031,35 @@ function ParagraphView({ current, index, total, showTranslation, onToggleTransla
                         </motion.div>
                     )}
                 </AnimatePresence>
-
-                {/* Action buttons - bottom right */}
-                <div className="absolute bottom-4 right-4 flex items-center gap-2">
-                    {FEATURES.TTS_ENABLED && (
-                        <SequenceListeningControls segments={segments} label="paragraph" />
-                    )}
-                    {/* Translation toggle */}
-                    <button
-                        onClick={onToggleTranslation}
-                        className={cn(
-                            "p-2 rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                            showTranslation
-                                ? "bg-primary/10 text-primary"
-                                : "text-muted-foreground hover:text-foreground active:bg-muted"
-                        )}
-                        title="Toggle translation"
-                    >
-                        <Languages className="w-5 h-5" />
-                    </button>
-                </div>
             </div>
 
             {/* Navigation */}
-            <div className="flex items-center justify-between w-full max-w-md mx-auto mt-8 mb-8">
+            <div className="mt-6 mb-8 grid w-full max-w-md grid-cols-[auto_1fr_auto] items-center gap-3">
                 <Button
                     variant="outline"
                     size="icon"
                     onClick={onPrev}
                     disabled={index === 0}
-                    className="rounded-full w-12 h-12"
+                    className="size-12 rounded-full"
                 >
                     <ChevronLeft className="w-6 h-6" />
                 </Button>
 
-                <span className="text-sm font-medium text-muted-foreground">
-                    {index + 1} / {total}
-                </span>
+                <ReaderActions
+                    showTranslation={showTranslation}
+                    onToggleTranslation={onToggleTranslation}
+                    countLabel={`${index + 1} / ${total}`}
+                >
+                    {FEATURES.TTS_ENABLED && (
+                        <SequenceListeningControls segments={segments} label="paragraph" variant="floating" />
+                    )}
+                </ReaderActions>
 
                 <Button
                     variant="outline"
                     size="icon"
                     onClick={onNext}
-                    className="rounded-full w-12 h-12"
+                    className="size-12 rounded-full"
                 >
                     <ChevronRight className="w-6 h-6" />
                 </Button>

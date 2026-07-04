@@ -18,6 +18,7 @@ import { useOnboarding } from "@/components/onboarding-provider";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { contentItemFromDoc } from "@/lib/convex-mappers";
+import { APP_HEADER, PAGE_CONTAINER } from "@/constants/ui";
 
 type TabId = 'today' | 'archive' | 'bookmarks';
 
@@ -117,14 +118,17 @@ export default function FeedPage() {
 
     return (
         <>
-            <div className="h-[100dvh] bg-background flex flex-col overflow-hidden">
+            <div className="h-[100dvh] bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background)_34rem)] flex flex-col overflow-hidden">
                 {/* Header */}
-                <div className="flex-none z-40 bg-background/80 backdrop-blur-lg border-b border-border/50">
-                    <div className="max-w-2xl mx-auto px-4 py-4">
-                        <h1 className="text-2xl font-bold mb-4">{FEED_CONFIG.featureName}</h1>
+                <div className={`flex-none z-40 ${APP_HEADER}`}>
+                    <div className={`${PAGE_CONTAINER} py-4`}>
+                        <div className="mb-4">
+                            <h1 className="text-2xl font-bold tracking-tight">{FEED_CONFIG.featureName}</h1>
+                            <p className="text-xs font-medium text-muted-foreground">Reading assignments</p>
+                        </div>
 
                         {/* Tabs */}
-                        <div className="flex justify-center gap-2">
+                        <div className="flex gap-2 overflow-x-auto pb-1">
                             {TABS.map((tab) => {
                                 const isActive = activeTab === tab.id;
                                 const Icon = tab.icon;
@@ -134,10 +138,10 @@ export default function FeedPage() {
                                         key={tab.id}
                                         onClick={() => setActiveTab(tab.id)}
                                         className={cn(
-                                            "flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all",
+                                            "flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                                             isActive
                                                 ? "bg-primary text-primary-foreground"
-                                                : "bg-muted hover:bg-muted/80 text-muted-foreground"
+                                                : "border border-border/60 bg-background/80 text-muted-foreground hover:bg-muted hover:text-foreground"
                                         )}
                                     >
                                         <Icon className="w-4 h-4" />
@@ -151,7 +155,7 @@ export default function FeedPage() {
 
                 {/* Content */}
                 <div className="flex-1 overflow-y-auto pb-32">
-                    <div className="max-w-2xl mx-auto px-4 py-6">
+                    <div className={`${PAGE_CONTAINER} py-6`}>
                         {/* Stale content prompt - only show if user CAN generate */}
                         {activeTab === 'today' && hasStale && canGenerate && (
                             <StaleContentPrompt
@@ -173,7 +177,7 @@ export default function FeedPage() {
                                 animate={{ opacity: 1, y: 0 }}
                                 className="flex flex-col items-center justify-center py-20 text-center"
                             >
-                                <div className="w-20 h-20 rounded-full bg-muted/50 flex items-center justify-center mb-6">
+                                <div className="mb-6 flex size-20 items-center justify-center rounded-2xl border border-border/60 bg-card shadow-sm">
                                     <BookOpen className="w-10 h-10 text-muted-foreground" />
                                 </div>
                                 <h2 className="text-xl font-semibold mb-2">
@@ -194,7 +198,7 @@ export default function FeedPage() {
                                         onClick={() => handleGenerate()}
                                         disabled={isGenerating}
                                         size="lg"
-                                        className="rounded-full"
+                                        className="rounded-full px-6"
                                     >
                                         {isGenerating ? (
                                             <>
@@ -247,7 +251,7 @@ export default function FeedPage() {
                                             disabled={isGenerating}
                                             size="lg"
                                             variant="outline"
-                                            className="w-full max-w-md"
+                                            className="w-full max-w-md rounded-full"
                                         >
                                             {isGenerating ? (
                                                 <>

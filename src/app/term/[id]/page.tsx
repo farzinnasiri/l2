@@ -22,6 +22,7 @@ import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { Id } from "../../../../convex/_generated/dataModel";
 import { termFromDoc } from "@/lib/convex-mappers";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 type SrsLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -40,6 +41,7 @@ export default function TermDetail() {
     const termDoc = useQuery(api.terms.get, shouldQueryTerm ? { id: id as Id<"terms"> } : "skip");
     const updateTerm = useMutation(api.terms.update);
     const removeTerm = useMutation(api.terms.remove);
+    const { playSound } = useSoundEffects();
     const [saving, setSaving] = useState(false);
 
     // Form states
@@ -132,6 +134,7 @@ export default function TermDetail() {
                 id: id as Id<"terms">,
                 favorite: newFavoriteStatus
             });
+            playSound(newFavoriteStatus ? "term.saved" : "ui.tap");
         } catch (error) {
             console.error("Error updating favorite status:", error);
             // Revert on error
@@ -158,6 +161,7 @@ export default function TermDetail() {
                 status: parseSrsLevel(status),
                 favorite,
             });
+            playSound("term.saved");
             toast.success("Saved!");
         } catch (e) {
             console.error(e);

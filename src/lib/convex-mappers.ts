@@ -30,6 +30,7 @@ export function contentItemFromDoc(doc: Doc<"digestItems">): ContentItem {
         hook: doc.hook,
         medium: doc.medium,
         stealables: doc.stealables,
+        sources: doc.sources,
         meta: doc.meta,
         wordCount: doc.wordCount,
         estimatedReadTime: doc.estimatedReadTime,

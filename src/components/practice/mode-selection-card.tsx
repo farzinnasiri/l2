@@ -6,6 +6,7 @@ import { Brain, Clock, Sparkles, Dices, ChevronLeft, ChevronRight } from "lucide
 import { PRACTICE_MODES, PracticeMode } from "@/constants/practice-config";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { SURFACE_CARD } from "@/constants/ui";
 
 interface ModeSelectionCardProps {
     onSelectMode: (termCount: number, mode: PracticeMode) => void;
@@ -60,23 +61,23 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
     };
 
     return (
-        <div className="flex flex-col h-full w-full max-w-lg mx-auto overflow-hidden">
+        <div className="flex h-full w-full max-w-lg flex-col overflow-hidden mx-auto">
             {/* Zone 1: Mode Carousel */}
             <div className="flex-1 flex flex-col items-center justify-center pt-8 pb-4 overflow-hidden">
                 <motion.h1
                     initial={{ opacity: 0, y: -10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="text-3xl font-bold tracking-tight mb-2"
+                    className="mb-2 text-3xl font-bold tracking-tight"
                 >
-                    Practice Mode
+                    Practice
                 </motion.h1>
                 <motion.p
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ delay: 0.1 }}
-                    className="text-muted-foreground text-sm mb-8"
+                    className="mb-8 text-sm font-medium text-muted-foreground"
                 >
-                    Select your focus
+                    Choose the review style for this session
                 </motion.p>
 
                 {/* Carousel with Navigation */}
@@ -106,17 +107,16 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                                 animate={{ opacity: 1, scale: 1 }}
                                 exit={{ opacity: 0, scale: 0.95 }}
                                 transition={{ duration: 0.15 }}
-                                className="absolute h-[320px] w-[min(260px,calc(100vw-7rem))] rounded-2xl p-6
-                                    flex flex-col items-center justify-center text-center
-                                    bg-card
-                                    border border-border
-                                    z-20"
+                                className={cn(
+                                    SURFACE_CARD,
+                                    "absolute z-20 flex h-[320px] w-[min(260px,calc(100vw-7rem))] flex-col items-center justify-center p-6 text-center"
+                                )}
                             >
                                 {(() => {
                                     const Icon = currentMode.icon;
                                     return (
                                         <>
-                                            <div className="w-20 h-20 rounded-xl bg-primary flex items-center justify-center mb-6">
+                                            <div className="mb-6 flex size-20 items-center justify-center rounded-2xl bg-primary">
                                                 <Icon className="w-10 h-10 text-primary-foreground" strokeWidth={1.5} />
                                             </div>
                                             <h2 className="text-2xl font-bold text-foreground mb-3">
@@ -173,7 +173,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
 
             {/* Zone 2: Duration Toggle */}
             <div className="py-6 flex justify-center">
-                <div className="inline-flex rounded-full border bg-muted p-1">
+                <div className="inline-flex rounded-full border border-border/60 bg-background/90 p-1 shadow-sm">
                     {DURATIONS.map((d) => (
                         <button
                             key={d.key}
@@ -184,14 +184,14 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                             {duration === d.key && (
                                 <motion.div
                                     layoutId="duration-pill"
-                                    className="absolute inset-0 rounded-full bg-background shadow-sm"
+                                    className="absolute inset-0 rounded-full bg-primary shadow-sm"
                                     transition={{ type: "spring", stiffness: 400, damping: 30 }}
                                 />
                             )}
-                            <span className={cn("relative z-10", duration === d.key ? "text-foreground" : "text-muted-foreground")}>
+                            <span className={cn("relative z-10", duration === d.key ? "text-primary-foreground" : "text-muted-foreground")}>
                                 {d.label}
                             </span>
-                            <span className={cn("relative z-10 ml-2 font-normal", duration === d.key ? "text-foreground" : "text-muted-foreground")}>
+                            <span className={cn("relative z-10 ml-2 font-normal", duration === d.key ? "text-primary-foreground/80" : "text-muted-foreground")}>
                                 {d.time}
                             </span>
                         </button>
@@ -204,7 +204,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                 <Button
                     size="lg"
                     onClick={handleStart}
-                    className="h-14 w-full rounded-2xl text-lg font-semibold"
+                    className="h-14 w-full rounded-full text-base font-semibold"
                 >
                     Start {currentDuration.label} Session
                 </Button>

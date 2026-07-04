@@ -4,18 +4,20 @@ import { ReactNode, useEffect } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useAuth } from "@/components/auth-context";
-import { applyThemeColor, DEFAULT_THEME_COLOR, isThemeColor } from "@/constants/theme-colors";
+import { DEFAULT_THEME_COLOR, isThemeColor, saveThemeColor } from "@/constants/theme-colors";
 
 export function ThemeColorProvider({ children }: { children: ReactNode }) {
     const { user } = useAuth();
     const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
 
     useEffect(() => {
+        if (user && storedSettings === undefined) return;
+
         const color = isThemeColor(storedSettings?.themeColor)
             ? storedSettings.themeColor
             : DEFAULT_THEME_COLOR;
-        applyThemeColor(color);
-    }, [storedSettings?.themeColor]);
+        saveThemeColor(color);
+    }, [storedSettings, storedSettings?.themeColor, user]);
 
     return <>{children}</>;
 }

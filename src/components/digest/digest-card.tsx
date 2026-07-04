@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Bookmark, BookmarkCheck, Trash2, Clock } from "lucide-react";
+import { Bookmark, BookmarkCheck, Trash2, Clock, ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ContentItem } from "@/types/content";
 import { useAuth } from "@/components/auth-context";
@@ -10,6 +10,7 @@ import { DOMAINS } from "@/constants/onboarding";
 import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
+import { ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
 
 interface DigestCardProps {
     item: ContentItem;
@@ -78,9 +79,8 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
             tabIndex={0}
             aria-label={`Open ${item.title}`}
             className={cn(
-                "relative p-4 rounded-2xl border cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                "bg-card hover:bg-card/80",
-                "border-border/50 hover:border-border",
+                SURFACE_CARD,
+                "relative cursor-pointer p-4 transition-all hover:border-border hover:bg-card/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                 isDeleting && "opacity-50 pointer-events-none"
             )}
         >
@@ -113,6 +113,15 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
                             <Clock className="w-3.5 h-3.5" />
                             <span>{readTimeMinutes} min</span>
                         </span>
+                        {item.sources && item.sources.length > 0 && (
+                            <>
+                                <span className="text-muted-foreground/50">•</span>
+                                <span className="flex items-center gap-1.5 whitespace-nowrap">
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                    <span>{item.sources[0].publisher || "source"}</span>
+                                </span>
+                            </>
+                        )}
                     </div>
                 </div>
 
@@ -121,7 +130,7 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
                     onClick={handleBookmark}
                     aria-label={item.isBookmarked ? `Remove ${item.title} from bookmarks` : `Bookmark ${item.title}`}
                     className={cn(
-                        "flex size-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                        ICON_BUTTON,
                         item.isBookmarked
                             ? "text-amber-500 bg-amber-500/10"
                             : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -172,7 +181,7 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
                 <button
                     onClick={handleDelete}
                     aria-label={`Delete ${item.title}`}
-                    className="flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className={`${ICON_BUTTON} text-muted-foreground hover:bg-red-500/10 hover:text-red-500`}
                 >
                     <Trash2 className="w-4 h-4" />
                 </button>

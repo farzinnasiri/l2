@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { Term } from "@/types";
 import { PracticeTask } from "@/lib/practice-logic";
 import { PRACTICE_MODES, PracticeMode } from "@/constants/practice-config";
@@ -24,6 +24,7 @@ import { Id } from "../../../convex/_generated/dataModel";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { termFromDoc } from "@/lib/convex-mappers";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 type SessionState = 'mode-selection' | 'loading' | 'intro' | 'active' | 'summary';
 
@@ -32,6 +33,7 @@ export function PracticeSession() {
     const { language } = useLanguage();
     const router = useRouter();
     const recordPracticeResult = useMutation(api.terms.recordPracticeResult);
+    const { playSound } = useSoundEffects();
 
     const [state, setState] = useState<SessionState>('mode-selection');
     const [sessionSize, setSessionSize] = useState<number>(10); // Default to 10
@@ -39,6 +41,8 @@ export function PracticeSession() {
     const [selectedTerms, setSelectedTerms] = useState<Term[]>([]);
     const [tasks, setTasks] = useState<PracticeTask[]>([]);
     const [currentIndex, setCurrentIndex] = useState(0);
+    const autoStartedMode = useRef<string | null>(null);
+    const preparingSelectionKey = useRef<string | null>(null);
 
     // Result tracking
     const [promotedIds, setPromotedIds] = useState<string[]>([]);
@@ -56,17 +60,28 @@ export function PracticeSession() {
 
         if (sessionSelection.terms.length === 0) return;
 
+        const selectionKey = sessionSelection.terms.map((term) => term._id).join(":");
+        if (preparingSelectionKey.current === selectionKey) return;
+        preparingSelectionKey.current = selectionKey;
+
         const prepareSession = async () => {
             const selected = sessionSelection.terms.map(termFromDoc);
-            setSelectedTerms(selected);
             try {
                 const tasksWithOptions = await generatePracticeTasksAction(selected);
+                if (tasksWithOptions.length === 0) {
+                    toast.error("No practice tasks could be created from these terms");
+                    setState('mode-selection');
+                    return;
+                }
+                setSelectedTerms(selected);
                 setTasks(tasksWithOptions);
                 setState('intro');
             } catch (error) {
                 console.error("Failed to prepare practice session", error);
                 toast.error("Failed to prepare practice session");
                 setState('mode-selection');
+            } finally {
+                preparingSelectionKey.current = null;
             }
         };
 
@@ -74,6 +89,7 @@ export function PracticeSession() {
     }, [sessionSelection, state]);
 
     const handleModeSelect = (termCount: number, mode: PracticeMode) => {
+        playSound("ui.tap");
         setSessionSize(termCount);
         setPracticeMode(mode);
         setSelectedTerms([]);
@@ -82,17 +98,37 @@ export function PracticeSession() {
         setPromotedIds([]);
         setToughIds([]);
         setPeekedTasks(new Set());
+        preparingSelectionKey.current = null;
         setState('loading');
     };
 
-    const handleStart = () => setState('active');
+    useEffect(() => {
+        if (!user || state !== 'mode-selection' || typeof window === "undefined") return;
+
+        const params = new URLSearchParams(window.location.search);
+        const mode = params.get("mode") as PracticeMode | null;
+        const size = Number(params.get("size"));
+        const validModes = Object.values(PRACTICE_MODES);
+
+        if (!mode || !validModes.includes(mode) || autoStartedMode.current === mode) return;
+
+        autoStartedMode.current = mode;
+        handleModeSelect(size === 5 ? 5 : 10, mode);
+    }, [user, state]);
+
+    const handleStart = () => {
+        playSound("ui.tap");
+        setState('active');
+    };
 
     const handleRestart = () => {
+        playSound("ui.tap");
         setState('mode-selection');
         setCurrentIndex(0);
         setPromotedIds([]);
         setToughIds([]);
         setPeekedTasks(new Set());
+        preparingSelectionKey.current = null;
         setPracticeMode(PRACTICE_MODES.SMART);
     };
 
@@ -147,9 +183,10 @@ export function PracticeSession() {
                 .success()
                 .emit();
 
+            playSound("session.complete");
             setState('summary');
         }
-    }, [currentIndex, tasks, toughIds, promotedIds, user, recordPracticeResult, sessionSize, selectedTerms, peekedTasks]);
+    }, [currentIndex, tasks, toughIds, promotedIds, user, recordPracticeResult, sessionSize, selectedTerms, peekedTasks, playSound]);
 
     if (state === 'mode-selection') return <ModeSelectionCard onSelectMode={handleModeSelect} />;
 
@@ -207,7 +244,7 @@ export function PracticeSession() {
                 </div>
             </header>
 
-            <main className="flex-1 relative mt-4 overflow-y-auto px-2 pb-20">
+            <main className="relative flex min-h-[calc(100dvh-9rem)] flex-1 items-center overflow-y-auto px-2 pb-24">
                 <AnimatePresence mode="wait">
                     {currentTask.type === 'context-inference' ? (
                         <ContextInferenceTask
@@ -222,7 +259,7 @@ export function PracticeSession() {
                             key={currentTask.id}
                             term={currentTask.term}
                             meaningIndex={currentTask.meaningIndex}
-                            onComplete={(success) => handleTaskComplete(success)}
+                            onComplete={handleTaskComplete}
                         />
                     )}
                 </AnimatePresence>

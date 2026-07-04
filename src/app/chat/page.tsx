@@ -21,6 +21,9 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
 import { chatMessageFromDoc, chatSessionFromDoc } from "@/lib/convex-mappers";
+import { APP_HEADER, ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
+import { cn } from "@/lib/utils";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 // =============================================================================
 // Types
@@ -43,6 +46,7 @@ export default function ChatPage() {
     const langConfig = LANGUAGES[language];
     const { user } = useAuth();
     const { profile } = useOnboarding();
+    const { playSound } = useSoundEffects();
 
     // Session state
     const [session, setSession] = useState<ChatSession | null>(null);
@@ -149,6 +153,7 @@ export default function ChatPage() {
 
         setIsLoadingSession(true);
         try {
+            playSound("ui.tap");
             const created = await createSession();
             if (!created) return;
             const newSession = chatSessionFromDoc(created);
@@ -197,6 +202,7 @@ export default function ChatPage() {
         const messageText = input.trim();
         setInput("");
         setIsSending(true);
+        playSound("ui.tap");
 
         // Create temporary user message
         const tempUserId = `temp-user-${Date.now()}`;
@@ -305,7 +311,7 @@ export default function ChatPage() {
                 setIsSending(false);
             }
         }
-    }, [input, user?.uid, session, profile, language, isSending, turnCount, messages, beginTurn, completeTurn]);
+    }, [input, user?.uid, session, profile, language, isSending, turnCount, messages, beginTurn, completeTurn, playSound]);
 
     // ==========================================================================
     // Voice Recording
@@ -409,11 +415,11 @@ export default function ChatPage() {
     const hasReachedLimit = turnCount >= maxTurns;
 
     return (
-        <div className="flex h-screen flex-col overflow-hidden bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background))]">
+        <div className="flex h-screen flex-col overflow-hidden bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background)_34rem)]">
             {/* Header */}
-            <header className="fixed top-0 left-0 right-0 px-6 py-4 flex items-center gap-4 bg-background/70 backdrop-blur-xl border-b border-border/50 z-[100] transition-all duration-300">
+            <header className={`fixed top-0 left-0 right-0 z-[100] flex items-center gap-4 px-6 py-4 transition-all duration-300 ${APP_HEADER}`}>
                 <div className="relative">
-                    <div className="h-10 w-10 rounded-full bg-card shadow-sm flex items-center justify-center border border-border/50">
+                    <div className="flex size-10 items-center justify-center rounded-2xl border border-border/60 bg-card shadow-sm">
                         <span className="font-serif font-black text-xl tracking-tighter text-foreground">L<span className="text-xs align-top">2</span></span>
                     </div>
                     <div className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-background bg-primary"></div>
@@ -427,7 +433,7 @@ export default function ChatPage() {
 
                 {/* Turn Counter */}
                 {!isLoadingSession && session && (
-                    <div className={`px-3 py-1 rounded-full text-xs font-medium ${hasReachedLimit ? 'bg-destructive/10 text-destructive' : 'bg-primary-soft text-primary-soft-foreground'}`}>
+                    <div className={`rounded-full px-3 py-1 text-xs font-semibold ${hasReachedLimit ? 'bg-destructive/10 text-destructive' : 'bg-primary-soft text-primary-soft-foreground'}`}>
                         {turnCount}/{maxTurns}
                     </div>
                 )}
@@ -464,7 +470,7 @@ export default function ChatPage() {
                     {/* Empty State */}
                     {!isLoadingSession && messages.length === 0 && (
                         <div className="flex flex-col items-center justify-center py-16 text-center">
-                            <div className="h-16 w-16 rounded-full bg-white dark:bg-black shadow-sm border border-black/5 dark:border-white/10 flex items-center justify-center mb-4">
+                            <div className="mb-4 flex size-16 items-center justify-center rounded-2xl border border-border/60 bg-card shadow-sm">
                                 <span className="font-serif font-black text-3xl tracking-tighter text-foreground">L<span className="text-lg align-top">2</span></span>
                             </div>
                             <h2 className="text-xl font-bold mb-2">Start a conversation</h2>
@@ -536,7 +542,7 @@ export default function ChatPage() {
                             to continue practicing.
                         </motion.div>
                     )}
-                    <div className={`relative flex items-end bg-white/90 dark:bg-black/90 backdrop-blur-2xl border border-black/10 dark:border-white/20 shadow-2xl rounded-[33px] min-h-[66px] py-1.5 transition-all hover:shadow-xl focus-within:shadow-xl focus-within:ring-2 ring-black/[0.02] dark:ring-white/[0.02] ${hasReachedLimit ? 'opacity-50 pointer-events-none' : ''}`}>
+                    <div className={cn(SURFACE_CARD, `relative flex min-h-[66px] items-end rounded-[28px] bg-background/95 py-1.5 backdrop-blur-2xl transition-all hover:shadow-md focus-within:ring-2 focus-within:ring-primary/20 ${hasReachedLimit ? 'opacity-50 pointer-events-none' : ''}`)}>
                         {isRecording && audioStream ? (
                             <div className="flex-1 px-4 h-[54px] flex items-center self-center">
                                 <LiveWaveform
@@ -573,7 +579,7 @@ export default function ChatPage() {
                                 size="icon"
                                 disabled={isProcessing || isSending}
                                 variant={isRecording ? "default" : "ghost"}
-                                className={`rounded-full h-10 w-10 transition-all duration-300 hover:scale-105 ${isRecording
+                                className={`${ICON_BUTTON} h-10 w-10 transition-all duration-300 hover:scale-105 ${isRecording
                                     ? langConfig.primaryColor
                                     : 'hover:bg-muted'
                                     }`}
@@ -603,7 +609,7 @@ export default function ChatPage() {
                                             onClick={handleSend}
                                             size="icon"
                                             disabled={isProcessing || isRecording || isSending}
-                                            className={`rounded-full h-12 w-12 shadow-sm transition-all duration-300 hover:scale-105 ${langConfig.primaryColor}`}
+                                            className={`h-12 w-12 rounded-full shadow-sm transition-all duration-300 hover:scale-105 ${langConfig.primaryColor}`}
                                         >
                                             {isSending ? (
                                                 <Loader2 className="h-5 w-5 animate-spin" />

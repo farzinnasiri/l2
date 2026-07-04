@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import type { ContextAwareMeaning } from "@/lib/ai-service";
 import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 interface TextSelectionPopoverProps {
     selectedText: string;
@@ -30,6 +31,7 @@ export function TextSelectionPopover({
     const { user } = useAuth();
     const { language } = useLanguage();
     const addOrAppendMeaning = useMutation(api.terms.addOrAppendMeaning);
+    const { playSound } = useSoundEffects();
 
     // Two-step flow: start collapsed (trigger button), expand to bottom sheet
     const [isExpanded, setIsExpanded] = useState(false);
@@ -103,6 +105,7 @@ export function TextSelectionPopover({
             }
 
             setSaved(true);
+            playSound("term.saved");
             onTermSaved?.();
 
             // Close after brief delay to show success

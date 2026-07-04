@@ -4,6 +4,7 @@ import {
   chatRoleValidator,
   contentMetaValidator,
   contentParagraphValidator,
+  contentSourceValidator,
   contentStatusValidator,
   languageValidator,
   missionValidator,
@@ -67,6 +68,7 @@ export default defineSchema({
     hook: v.optional(v.string()),
     medium: v.optional(v.string()),
     stealables: v.optional(v.array(stealablePhraseValidator)),
+    sources: v.optional(v.array(contentSourceValidator)),
     meta: v.optional(contentMetaValidator),
     wordCount: v.number(),
     estimatedReadTime: v.number(),
@@ -100,6 +102,7 @@ export default defineSchema({
     language: v.optional(languageValidator),
     voice: v.optional(v.string()),
     speed: v.optional(v.string()),
+    soundEffectsEnabled: v.optional(v.boolean()),
     updatedAt: v.number(),
   }).index("by_userId", ["userId"]),
 

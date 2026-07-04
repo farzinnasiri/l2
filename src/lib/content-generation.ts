@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { FEED_CONFIG } from "@/constants/feed";
 import { LANGUAGES } from "@/constants/languages";
-import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
+import { DOMAIN_LABELS, PROFICIENCY_LEVELS } from "@/constants/onboarding";
 import { ADJACENT_TOPICS } from "@/constants/adjacent-topics";
 import { STORY_PIPELINE_CONFIG, STORY_LENGTH_CONFIG, StoryLength, pickStoryLength } from "@/constants/story-pipeline";
 import { getLanguagePolishInstructions } from "@/constants/story-language-instructions";
 import { UserProfile } from "@/types/user";
 import { GeneratedContentResponse, ContentParagraph, ContentSentence } from "@/types/content";
-import { structuredOutput } from "@/lib/ai-service";
+import { structuredOutput, webSearchTextOutput } from "@/lib/ai-service";
 
 // =============================================================================
 // Zod Schemas
@@ -57,9 +57,29 @@ const finalStorySchema = z.object({
     paragraphs: z.array(contentParagraphSchema).min(1),
 });
 
+const contentSourceSchema = z.object({
+    title: z.string(),
+    url: z.string().url(),
+    publisher: z.string().optional(),
+});
+
 export type TopicIdea = z.infer<typeof ideaSchema>;
 type StoryDraft = z.infer<typeof storyDraftSchema>;
 type FinalStory = z.infer<typeof finalStorySchema>;
+
+const webSourceBriefSchema = z.object({
+    title: z.string(),
+    topic: z.string(),
+    sourceType: z.enum(["news", "article", "guide", "essay", "other"]),
+    importanceScore: z.number().min(0).max(10),
+    learnerFitScore: z.number().min(0).max(10),
+    factualBrief: z.array(z.string()).min(3).max(6),
+    italianTerms: z.array(z.string()).min(3).max(8),
+    angle: z.string(),
+    sources: z.array(contentSourceSchema).min(1).max(3),
+});
+
+type WebSourceBrief = z.infer<typeof webSourceBriefSchema>;
 
 export interface TopicOverride {
     topic: string;
@@ -356,6 +376,70 @@ Return full JSON with keys:
 - paragraphs`;
 };
 
+const buildWebGroundedTutorPrompt = (
+    user: UserProfile,
+    brief: WebSourceBrief,
+    storyLength: StoryLength,
+    vocabularySeeds: string[],
+    medium: string
+): string => {
+    const lang = getLanguageLabel(user.targetLanguage);
+    const proficiency = PROFICIENCY_LEVELS.find(p => p.id === user.proficiency);
+    const complexity = FEED_CONFIG.complexity[user.proficiency] || FEED_CONFIG.complexity[3];
+    const lengthConfig = STORY_LENGTH_CONFIG[storyLength];
+    const languageInstructions = getLanguagePolishInstructions(user.targetLanguage);
+    const vocabSection = vocabularySeeds.length > 0
+        ? `\nVOCABULARY SEEDS (use naturally, don't force):\n${vocabularySeeds.map(v => `- ${v}`).join("\n")}`
+        : "";
+
+    return `${STORY_PIPELINE_CONFIG.agents.tutor}
+
+TASK:
+Create an original, learner-ready ${lang} digest piece from a web-sourced brief.
+Use the facts and angle, but do not copy source wording or imitate the article sentence-by-sentence.
+
+LEARNER PROFILE:
+- Level: ${user.proficiency}/6 (${proficiency?.title || "learner"})
+- Vocabulary guidance: ${proficiency?.vocabulary || "Use level-appropriate vocabulary."}
+- Sentence guidance: ${proficiency?.sentenceLength || "Use natural sentence lengths for this level."}
+- Feature guidance: ${proficiency?.features || "Balance comprehensibility and native flow."}
+
+SOURCE BRIEF:
+${JSON.stringify(brief, null, 2)}
+
+QUALITY TARGETS:
+- Make it feel like a concise Italian native explainer, not a translation of the source.
+- Stay faithful to the source facts.
+- Adapt complexity to learner level.
+- Keep paragraph count within ${lengthConfig.paragraphRange[0]}-${lengthConfig.paragraphRange[1]}.
+- Aim for sentence length around ${complexity.sentenceLength[0]}-${complexity.sentenceLength[1]} words.
+- Include one concrete detail from the source brief.
+- Mention the main source or publisher in the English hook, not in the ${lang} body.
+
+LANGUAGE-SPECIFIC INSTRUCTION SET (${lang}):
+${languageInstructions}
+
+${vocabSection}
+
+OUTPUT REQUIREMENTS:
+- topic must be brief.topic
+- medium must be exactly "${medium}"
+- hook must be a one-line English primer with the source context and learning value
+- provide 2-3 stealables from the final text
+- paragraphs must include:
+  - text (${lang})
+  - translation (English)
+  - sentences: array of sentence-level text + translation
+
+Return full JSON with keys:
+- title
+- topic
+- hook
+- medium
+- stealables
+- paragraphs`;
+};
+
 const callModel = async<T extends z.ZodType>(
     schema: T,
     prompt: string,
@@ -366,6 +450,76 @@ const callModel = async<T extends z.ZodType>(
         prompt,
         { model: "content", temperature, name: "content_generation" },
     );
+};
+
+const parseJsonObject = (text: string): unknown => {
+    const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    const candidate = fenced?.[1] ?? text;
+    const start = candidate.indexOf("{");
+    const end = candidate.lastIndexOf("}");
+    if (start === -1 || end === -1 || end <= start) {
+        throw new Error("Model did not return a JSON object");
+    }
+    return JSON.parse(candidate.slice(start, end + 1));
+};
+
+const findWebSourceBrief = async (
+    user: UserProfile,
+    idea: TopicIdea,
+    entropyNonce: string
+): Promise<WebSourceBrief> => {
+    const lang = getLanguageLabel(user.targetLanguage);
+    const domainLabel = DOMAIN_LABELS[idea.domainId] || idea.domainId;
+    const today = new Date().toISOString().slice(0, 10);
+    const prompt = `
+Use web search to find the latest and most important ${lang} web stories as of ${today} for a serious language learner.
+
+SEARCH TARGET:
+- Target language: ${lang}
+- User domain: ${domainLabel}
+- Topic seed: ${idea.topic}
+- Current date: ${today}
+- If the domain is sports, search for today's/latest major sports stories, results, transfers, tournaments, or league developments.
+- If the domain is news/current events, search for major public-interest stories, not small local crime.
+- If the domain is food, work, tech, travel, psychology, history, or social life, search for timely articles or useful web pieces from reputable sources.
+- Prefer ${lang} sources. Use at least one source from the last 7 days for news-like domains when available.
+- Search broadly enough to compare at least 4 candidate stories before choosing.
+
+NON-DETERMINISM NONCE:
+${entropyNonce}
+
+SELECTION RULES:
+- Pick the best story for learning value, importance, and user interest.
+- Avoid random local crime, robberies, accidents, celebrity gossip, and isolated tragedy unless the domain explicitly asks for crime/safety.
+- Prefer stories with durable vocabulary, clear stakes, and enough context to explain.
+- The chosen story should feel worth opening the app for.
+
+COPYRIGHT / STYLE RULES:
+- Do not copy long phrases from the source.
+- Extract facts, context, vocabulary, and angle only.
+- The later digest will be an original learner adaptation.
+
+Return only JSON:
+{
+  "title": "short learner-facing title",
+  "topic": "4-10 word topic",
+  "sourceType": "news" | "article" | "guide" | "essay" | "other",
+  "importanceScore": 0-10,
+  "learnerFitScore": 0-10,
+  "factualBrief": ["3-6 source-backed factual bullets, paraphrased"],
+  "italianTerms": ["3-8 useful source-relevant ${lang} words or phrases"],
+  "angle": "one-sentence learner-facing angle",
+  "sources": [
+    { "title": "source page/article title", "url": "https://...", "publisher": "publisher name" }
+  ]
+}`.trim();
+
+    const response = await webSearchTextOutput(prompt, {
+        model: "content",
+        temperature: 0.3,
+        maxTokens: 1200,
+    });
+    return webSourceBriefSchema.parse(parseJsonObject(response));
 };
 
 // =============================================================================
@@ -505,6 +659,54 @@ export const generateSingleContent = async (
             ideaDomainId: idea.domainId,
             isExploration: idea.isExploration,
             vocabularySeeds,
+            entropyNonce,
+        },
+    };
+};
+
+export const generateWebGroundedContent = async (
+    user: UserProfile,
+    itemIndex: number = 0,
+    vocabularySeeds: string[] = [],
+    specificTopic?: TopicOverride | string,
+    seedSalt: string = "default"
+): Promise<GenerationResult> => {
+    const entropyNonce = makeEntropyNonce();
+    const storyLength = pickStoryLength(user.proficiency, itemIndex, `${seedSalt}-${itemIndex}-web`);
+    const medium = `web_digest_${storyLength}`;
+    const fallbackDomain = user.domains[0] || "news_events";
+    const overrideIdea = toIdea(specificTopic, fallbackDomain);
+    const idea = overrideIdea || (await generateTopicIdeas(user, 1, `${seedSalt}-${itemIndex}-${entropyNonce}-web`))[0];
+
+    if (!idea) {
+        throw new Error("Failed to generate a web-grounded idea");
+    }
+
+    const brief = await findWebSourceBrief(user, idea, entropyNonce);
+    const sourceVocabulary = [...new Set([...vocabularySeeds, ...brief.italianTerms])].slice(0, 8);
+    const polished = await callModel(
+        finalStorySchema,
+        buildWebGroundedTutorPrompt(user, brief, storyLength, sourceVocabulary, medium),
+        STORY_PIPELINE_CONFIG.tutorTemperature,
+    );
+
+    return {
+        content: {
+            title: polished.title || brief.title,
+            topic: brief.topic,
+            hook: polished.hook,
+            medium,
+            stealables: polished.stealables,
+            sources: brief.sources,
+            paragraphs: polished.paragraphs,
+        },
+        meta: {
+            pipelineVersion: "story_v1",
+            writerAgent: "storyteller",
+            storyLength,
+            ideaDomainId: idea.domainId,
+            isExploration: idea.isExploration,
+            vocabularySeeds: sourceVocabulary,
             entropyNonce,
         },
     };

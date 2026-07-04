@@ -29,6 +29,7 @@ export const THEME_COLORS = [
 export type ThemeColor = typeof THEME_COLORS[number]["id"];
 
 export const DEFAULT_THEME_COLOR: ThemeColor = "neutral";
+export const THEME_COLOR_STORAGE_KEY = "l2-theme-color";
 
 export function isThemeColor(value: unknown): value is ThemeColor {
     return THEME_COLORS.some((color) => color.id === value);
@@ -37,4 +38,10 @@ export function isThemeColor(value: unknown): value is ThemeColor {
 export function applyThemeColor(color: ThemeColor) {
     if (typeof document === "undefined") return;
     document.documentElement.dataset.themeColor = color;
+}
+
+export function saveThemeColor(color: ThemeColor) {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem(THEME_COLOR_STORAGE_KEY, color);
+    applyThemeColor(color);
 }

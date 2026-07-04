@@ -1,0 +1,391 @@
+"use client";
+
+import Link from "next/link";
+import { useQuery } from "convex/react";
+import {
+    ArrowRight,
+    BatteryCharging,
+    Brain,
+    Dumbbell,
+    Flame,
+    Inbox,
+    Library,
+    Newspaper,
+    Shuffle,
+} from "lucide-react";
+import { api } from "../../convex/_generated/api";
+import { Doc } from "../../convex/_generated/dataModel";
+import { AddTermModal } from "@/components/add-term-modal";
+import { useAuth } from "@/components/auth-context";
+import { useLanguage } from "@/components/language-context";
+import { SettingsDialog } from "@/components/settings-dialog";
+import ProtectedRoute from "@/components/protected-route";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { termFromDoc } from "@/lib/convex-mappers";
+import { cn } from "@/lib/utils";
+import { useSoundEffects } from "@/components/sound-effects-provider";
+
+type DashboardData = {
+    battery: number;
+    activeVocabulary: number;
+    masteredPhrases: number;
+    completedPieces: number;
+    unreadDelivered: number;
+    nextDigestTitle: string;
+    nextDigestPreview: string;
+    recentTerms: Doc<"terms">[];
+    heatmap: number[];
+};
+
+function initials(name?: string | null, email?: string | null) {
+    const source = name || email || "L2";
+    return source
+        .split(/[\s@._-]+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase())
+        .join("") || "L2";
+}
+
+function firstName(name?: string | null, email?: string | null) {
+    const source = name || email?.split("@")[0] || "Your";
+    return source.split(/[\s._-]+/).filter(Boolean)[0] || "Your";
+}
+
+function useDashboardData(): DashboardData | undefined | null {
+    const { user } = useAuth();
+    const { language } = useLanguage();
+    const dashboard = useQuery(api.dashboard.get, user ? { language } : "skip");
+
+    if (dashboard === undefined || dashboard === null) return dashboard;
+    return dashboard;
+}
+
+function LanguageBattery({ value }: { value: number }) {
+    const chargeColor = value < 40
+        ? "bg-destructive"
+        : value < 65
+            ? "bg-amber-500"
+            : value < 85
+                ? "bg-emerald-500"
+                : "bg-primary";
+
+    return (
+        <div>
+            <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                    <BatteryCharging className="size-4 text-primary" />
+                    <h2 className="text-sm font-semibold">Language battery</h2>
+                </div>
+                <span className="text-xl font-bold tabular-nums">{value}%</span>
+            </div>
+            <div className="mt-3 h-2.5 rounded-full bg-muted">
+                <div
+                    className={cn("h-full rounded-full transition-[width]", chargeColor)}
+                    style={{ width: `${value}%` }}
+                />
+            </div>
+        </div>
+    );
+}
+
+function Heatmap({ data }: { data: number[] }) {
+    const colors = ["bg-muted", "bg-primary/15", "bg-primary/30", "bg-primary/55", "bg-primary"];
+    const weekdays = ["M", "", "W", "", "F", "", "S"];
+    const weeks = Array.from({ length: 16 }, (_, weekIndex) =>
+        data.slice(weekIndex * 7, weekIndex * 7 + 7)
+    );
+
+    return (
+        <div className="w-full">
+            <div className="mb-2 ml-6 grid grid-cols-16 gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <span className="col-span-4">16w ago</span>
+                <span className="col-span-4">12w</span>
+                <span className="col-span-3">8w</span>
+                <span className="col-span-3">4w</span>
+                <span className="col-span-2 text-right">now</span>
+            </div>
+            <div className="grid grid-cols-[18px_1fr] gap-2">
+                <div className="grid grid-rows-7 gap-1.5 text-[11px] font-medium leading-4 text-muted-foreground">
+                    {weekdays.map((day, index) => (
+                        <span key={index} className="h-4">
+                            {day}
+                        </span>
+                    ))}
+                </div>
+                <div className="grid grid-cols-16 justify-items-center gap-1.5">
+                    {weeks.map((week, weekIndex) => (
+                        <div key={weekIndex} className="grid grid-rows-7 gap-1.5">
+                            {week.map((level, dayIndex) => (
+                                <div
+                                    key={`${weekIndex}-${dayIndex}`}
+                                    className={cn("size-4 rounded-[4px]", colors[level])}
+                                    title={`Activity level ${level}`}
+                                />
+                            ))}
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function ConsistencyPanel({ charge, heatmap }: { charge: number; heatmap: number[] }) {
+    return (
+        <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+            <div className="mb-5">
+                <h2 className="text-sm font-semibold">Consistency</h2>
+            </div>
+            <div className="space-y-5">
+                <LanguageBattery value={charge} />
+                <Heatmap data={heatmap} />
+            </div>
+        </section>
+    );
+}
+
+function Metric({ label, value }: { label: string; value: number }) {
+    return (
+        <div className="min-w-0 text-center">
+            <div className="text-lg font-semibold tabular-nums">{value}</div>
+            <div className="mt-0.5 truncate text-xs text-muted-foreground">{label}</div>
+        </div>
+    );
+}
+
+function ActionRow({
+    href,
+    icon: Icon,
+    title,
+    detail,
+    primary,
+}: {
+    href: string;
+    icon: React.ElementType;
+    title: string;
+    detail: string;
+    primary?: boolean;
+}) {
+    const { playSound } = useSoundEffects();
+
+    return (
+        <Link
+            href={href}
+            onClick={() => playSound("ui.tap")}
+            className={cn(
+                "group flex min-h-16 items-center gap-3 rounded-xl border p-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                primary ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "bg-background hover:bg-accent"
+            )}
+        >
+            <span
+                className={cn(
+                    "flex size-10 shrink-0 items-center justify-center rounded-full",
+                    primary ? "bg-primary-foreground/15" : "bg-primary/10 text-primary"
+                )}
+            >
+                <Icon className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+                <span className="block font-semibold leading-5">{title}</span>
+                <span className={cn("block truncate text-sm", primary ? "text-primary-foreground/75" : "text-muted-foreground")}>
+                    {detail}
+                </span>
+            </span>
+            <ArrowRight className="size-4 shrink-0 opacity-55 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
+        </Link>
+    );
+}
+
+const practiceQuickActions = [
+    {
+        href: "/practice?mode=smart",
+        icon: Brain,
+        title: "Smart review",
+        detail: "Balanced SRS practice.",
+        primary: true,
+    },
+    {
+        href: "/practice?mode=newest",
+        icon: Flame,
+        title: "Newest terms",
+        detail: "Drill recent captures.",
+    },
+    {
+        href: "/practice?mode=hardest",
+        icon: Shuffle,
+        title: "Hardest terms",
+        detail: "Target weak recall.",
+    },
+];
+
+function RecentTerms({ terms }: { terms: Doc<"terms">[] }) {
+    const { playSound } = useSoundEffects();
+
+    if (terms.length === 0) {
+        return (
+            <div className="text-sm text-muted-foreground">
+                Capture a phrase and L2 can turn it into review material.
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-3">
+            {terms.slice(0, 3).map((doc) => {
+                const term = termFromDoc(doc);
+                return (
+                <Link
+                    key={term.id}
+                    href={`/term/${term.id}`}
+                    onClick={() => playSound("ui.tap")}
+                    className="group flex items-start justify-between gap-3 transition hover:text-primary"
+                >
+                    <span className="min-w-0">
+                        <span className="block truncate font-medium">{term.term}</span>
+                        <span className="mt-0.5 block truncate text-sm text-muted-foreground">{term.meanings[0]?.translation ?? "Saved phrase"}</span>
+                    </span>
+                    <span className="mt-0.5 shrink-0 text-xs font-medium text-muted-foreground group-hover:text-primary">
+                        L{term.status}
+                    </span>
+                </Link>
+                );
+            })}
+        </div>
+    );
+}
+
+function InboxPanel({ data }: { data: DashboardData }) {
+    const { playSound } = useSoundEffects();
+
+    return (
+        <div className="grid gap-4 md:grid-cols-2">
+            <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+                <div className="mb-5 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                        <Inbox className="size-4 text-primary" />
+                        <h2 className="text-sm font-semibold">Inbox</h2>
+                        <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                            {data.unreadDelivered}
+                        </span>
+                    </div>
+                    <Button asChild variant="ghost" size="icon-sm" aria-label="Open inbox">
+                        <Link href="/feed" onClick={() => playSound("ui.tap")}>
+                            <ArrowRight className="size-4" />
+                        </Link>
+                    </Button>
+                </div>
+
+                <Link href="/feed" onClick={() => playSound("ui.tap")} className="group block transition hover:text-primary">
+                    <div className="mb-3 flex items-center gap-2 text-xs font-medium text-primary">
+                        <Newspaper className="size-4" />
+                        <span>Unread digest</span>
+                    </div>
+                    <h3 className="line-clamp-2 text-base font-semibold leading-6">{data.nextDigestTitle}</h3>
+                    <p className="mt-2 line-clamp-3 text-sm leading-5 text-muted-foreground">
+                        {data.nextDigestPreview}
+                    </p>
+                    <div className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-primary">
+                        Open
+                        <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
+                    </div>
+                </Link>
+            </section>
+
+            <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+                <div className="mb-5 flex items-center gap-2">
+                    <Library className="size-4 text-primary" />
+                    <h2 className="text-sm font-semibold">Recently captured</h2>
+                </div>
+                <RecentTerms terms={data.recentTerms} />
+            </section>
+        </div>
+    );
+}
+
+export function HomeDashboard() {
+    const { user, loading } = useAuth();
+    const data = useDashboardData();
+    const { playSound } = useSoundEffects();
+
+    if (loading || !user || data === undefined) {
+        return (
+            <main className="min-h-screen px-5 py-8">
+                <div className="mx-auto max-w-3xl space-y-4">
+                    <Skeleton className="h-12 w-36" />
+                    <Skeleton className="h-36 rounded-xl" />
+                    <Skeleton className="h-64 rounded-xl" />
+                </div>
+            </main>
+        );
+    }
+
+    if (data === null) return null;
+
+    return (
+        <ProtectedRoute>
+            <main className="min-h-screen bg-background pb-28">
+                <div className="mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-8">
+                    <header className="mb-6 flex items-center justify-between gap-4">
+                        <div>
+                            <h1 className="text-3xl font-bold tracking-tight">Home</h1>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                {firstName(user.displayName, user.email)}&apos;s dashboard
+                            </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Avatar className="size-9 border border-border shadow-sm">
+                                <AvatarImage src={user.imageUrl} alt={user.displayName || user.email || "User avatar"} />
+                                <AvatarFallback className="text-xs font-semibold">
+                                    {initials(user.displayName, user.email)}
+                                </AvatarFallback>
+                            </Avatar>
+                            <SettingsDialog triggerClassName="size-12" />
+                        </div>
+                    </header>
+
+                    <div className="space-y-5">
+                        <section className="grid grid-cols-3 gap-5 border-y py-4">
+                            <Metric label="Active vocabulary" value={data.activeVocabulary} />
+                            <Metric label="Mastered phrases" value={data.masteredPhrases} />
+                            <Metric label="Pieces read" value={data.completedPieces} />
+                        </section>
+
+                        <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+                            <div className="mb-4">
+                                <h2 className="text-sm font-semibold">Quick actions</h2>
+                            </div>
+                            <div className="grid gap-3">
+                                {practiceQuickActions.map((action) => (
+                                    <ActionRow
+                                        key={action.href}
+                                        href={action.href}
+                                        icon={action.icon}
+                                        title={action.title}
+                                        detail={action.detail}
+                                        primary={action.primary}
+                                    />
+                                ))}
+                            </div>
+                        </section>
+
+                        <ConsistencyPanel charge={data.battery} heatmap={data.heatmap} />
+
+                        <InboxPanel data={data} />
+                    </div>
+                </div>
+
+                <div className="fixed bottom-24 right-[max(1.25rem,calc((100vw-48rem)/2-5rem))] z-40 flex flex-col items-center gap-3">
+                    <Button asChild size="icon" className="h-14 w-14 rounded-full shadow-lg" aria-label="Start practice">
+                        <Link href="/practice" onClick={() => playSound("ui.tap")}>
+                            <Dumbbell className="h-6 w-6" />
+                        </Link>
+                    </Button>
+                    <AddTermModal uid={user.uid} onTermAdded={() => undefined} />
+                </div>
+            </main>
+        </ProtectedRoute>
+    );
+}

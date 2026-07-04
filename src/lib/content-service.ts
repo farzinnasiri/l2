@@ -3,6 +3,7 @@ import { getVocabSeedCountForLength, pickStoryLength } from "@/constants/story-p
 import { ContentItem, ContentItemInput } from "@/types/content";
 import { UserProfile } from "@/types/user";
 import {
+    generateWebGroundedContent,
     generateSingleContent,
     generateTopicIdeas,
     processGeneratedContent,
@@ -107,13 +108,35 @@ export const generateContentStreaming = async (
             );
             allVocabSeeds.push(...vocabSeeds);
 
-            const result = await generateSingleContent(
-                userProfile,
-                index,
-                vocabSeeds,
-                topicOverride,
-                generationSeedSalt,
-            );
+            const shouldUseWebSource = index === 0;
+            let result;
+            try {
+                result = shouldUseWebSource
+                    ? await generateWebGroundedContent(
+                        userProfile,
+                        index,
+                        vocabSeeds,
+                        topicOverride,
+                        generationSeedSalt,
+                    )
+                    : await generateSingleContent(
+                        userProfile,
+                        index,
+                        vocabSeeds,
+                        topicOverride,
+                        generationSeedSalt,
+                    );
+            } catch (error) {
+                if (!shouldUseWebSource) throw error;
+                console.warn("Web-grounded content generation failed, falling back to story pipeline:", error);
+                result = await generateSingleContent(
+                    userProfile,
+                    index,
+                    vocabSeeds,
+                    topicOverride,
+                    generationSeedSalt,
+                );
+            }
             const processed = processGeneratedContent(result.content);
 
             storyLengthsUsed.push(result.meta.storyLength);
@@ -126,6 +149,7 @@ export const generateContentStreaming = async (
                 hook: result.content.hook,
                 medium: result.content.medium,
                 stealables: result.content.stealables,
+                sources: result.content.sources,
                 paragraphs: processed.paragraphs,
                 generatedForDate: today,
                 meta: result.meta,

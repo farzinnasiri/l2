@@ -22,6 +22,7 @@ export const save = mutation({
     language: v.optional(languageValidator),
     voice: v.optional(v.string()),
     speed: v.optional(v.string()),
+    soundEffectsEnabled: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const userId = await getOrCreateUserId(ctx);

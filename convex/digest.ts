@@ -4,6 +4,7 @@ import { Id } from "./_generated/dataModel";
 import {
   contentMetaValidator,
   contentParagraphValidator,
+  contentSourceValidator,
   contentStatusValidator,
   stealablePhraseValidator,
 } from "./validators";
@@ -28,6 +29,7 @@ const generatedContentInputValidator = v.object({
   hook: v.optional(v.string()),
   medium: v.optional(v.string()),
   stealables: v.optional(v.array(stealablePhraseValidator)),
+  sources: v.optional(v.array(contentSourceValidator)),
   paragraphs: v.array(contentParagraphValidator),
   generatedForDate: v.string(),
   meta: v.optional(contentMetaValidator),
@@ -104,6 +106,7 @@ async function insertGeneratedItem(
     hook?: string;
     medium?: string;
     stealables?: Array<{ phrase: string; explanation: string }>;
+    sources?: Array<{ title: string; url: string; publisher?: string }>;
     paragraphs: Array<{ text: string; translation: string; sentences: Array<{ text: string; translation: string; index: number }>; index: number }>;
     generatedForDate: string;
     meta?: {
@@ -125,6 +128,7 @@ async function insertGeneratedItem(
     hook: input.hook,
     medium: input.medium,
     stealables: input.stealables,
+    sources: input.sources,
     paragraphs: input.paragraphs,
     meta: input.meta,
     wordCount: stats.wordCount,

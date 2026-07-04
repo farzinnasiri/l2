@@ -1,27 +1,70 @@
-# L2 - Language Learning App
+# L2
 
-A modern language learning application for vocabulary, personalized reading, practice, chat, transcription, and text-to-speech. Built with Next.js, Convex, Clerk, and OpenAI.
+L2 is a language-learning app for building a personal vocabulary library,
+reading generated daily material, practicing terms, and chatting with an AI tutor.
 
-## Tech Stack
+It is built with Next.js, Convex, Clerk, Tailwind, and OpenAI.
+
+## What It Does
+
+- Save terms with meanings, context phrases, notes, favorites, and SRS status.
+- Read personalized daily digest items with sentence/paragraph/article modes.
+- Practice terms through Convex-backed sessions and cooldown rules.
+- Chat with an AI tutor using persisted conversation history.
+- Use speech features for transcription and text-to-speech playback.
+- Complete onboarding to set target language, proficiency, interests, and tone.
+
+## Stack
 
 - Next.js 16 App Router
-- TypeScript
-- Tailwind CSS v4 and shadcn/ui
-- Convex backend and database
-- Clerk authentication
-- LangChain/OpenAI for chat, content, translation, transcription, and speech
-- Vercel-ready frontend deployment
+- React 19 and TypeScript
+- Tailwind CSS v4 with shadcn/Radix UI primitives
+- Convex for database, queries, mutations, and generated types
+- Clerk for authentication
+- OpenAI and LangChain for AI features
+- `framer-motion` for interaction motion
 
-## Environment
+## Setup
 
-Use the matching example file for each environment:
+Install dependencies:
+
+```bash
+npm install
+```
+
+Create local env files from the examples:
 
 ```bash
 cp .env.development.example .env.development.local
 cp .env.production.example .env.production.local
 ```
 
-Required values:
+Fill in the Clerk, Convex, and OpenAI values in those files.
+
+## Development
+
+Run the Next dev server:
+
+```bash
+npm run dev
+```
+
+Run Convex locally for function sync and generated types:
+
+```bash
+npx convex dev
+```
+
+Useful checks:
+
+```bash
+npm run lint
+npm run build
+```
+
+## Environment
+
+Required app wiring:
 
 - `NEXT_PUBLIC_CONVEX_URL`
 - `NEXT_PUBLIC_CONVEX_SITE_URL`
@@ -31,7 +74,7 @@ Required values:
 - `CLERK_JWT_ISSUER_DOMAIN`
 - `OPENAI_API_KEY`
 
-Model selection is environment-driven:
+Model and voice selection:
 
 - `CHAT_MODEL`
 - `CONTENT_MODEL`
@@ -41,22 +84,19 @@ Model selection is environment-driven:
 - `TTS_FEMALE_VOICE`
 - `TTS_MALE_VOICE`
 
-## Development
+## Project Layout
 
-```bash
-npm install
-npm run dev
-```
+- `src/app/` - routes and server actions
+- `src/components/` - feature UI and shared components
+- `src/lib/` - app logic, AI services, mappers, caches
+- `src/constants/` - config, feature flags, prompt constants
+- `src/types/` - shared TypeScript types
+- `convex/` - schema, validators, queries, mutations
 
-For Convex schema/function deployment and type generation:
+## Deployment
 
-```bash
-npx convex dev
-```
-
-## Production
-
-The app is intended to be deployed on Vercel from GitHub. Configure the production environment variables in Vercel and the production Convex deployment before building.
+The app is intended for Vercel plus a production Convex deployment. Configure the
+production environment variables in Vercel before building or deploying.
 
 ```bash
 npm run build

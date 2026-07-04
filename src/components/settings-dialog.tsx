@@ -34,10 +34,12 @@ import { useAuth } from "@/components/auth-context";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Switch } from "@/components/ui/switch";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 import {
-    applyThemeColor,
     DEFAULT_THEME_COLOR,
     isThemeColor,
+    saveThemeColor,
     THEME_COLORS,
     ThemeColor,
 } from "@/constants/theme-colors";
@@ -51,10 +53,11 @@ function getInitials(name?: string | null, email?: string | null) {
     return words.slice(0, 2).map((word) => word[0]?.toUpperCase()).join("") || "L2";
 }
 
-export function SettingsDialog() {
+export function SettingsDialog({ triggerClassName }: { triggerClassName?: string }) {
     const { theme, setTheme } = useTheme();
     const { language, setLanguage } = useLanguage();
     const { voice, setVoice, speed, setSpeed, play, clearCache, getCacheStats } = useTTS();
+    const { enabled: soundEffectsEnabled, setEnabled: setSoundEffectsEnabled, playSound } = useSoundEffects();
     const { user, logout } = useAuth();
     const { profile } = useOnboarding();
     const router = useRouter();
@@ -73,6 +76,7 @@ export function SettingsDialog() {
     const [initialLanguage, setInitialLanguage] = useState<LanguageCode>("it");
     const [initialVoice, setInitialVoice] = useState<string>(DEFAULT_VOICE);
     const [initialSpeed, setInitialSpeed] = useState<Speed>(Speed.Normal);
+    const [initialSoundEffectsEnabled, setInitialSoundEffectsEnabled] = useState(true);
 
     useEffect(() => {
         if (!storedSettings) return;
@@ -80,11 +84,14 @@ export function SettingsDialog() {
         if (storedSettings.speed) setSpeed(storedSettings.speed as Speed);
         if (storedSettings.language) setLanguage(storedSettings.language as LanguageCode);
         if (storedSettings.theme) setTheme(storedSettings.theme);
+        if (typeof storedSettings.soundEffectsEnabled === "boolean") {
+            setSoundEffectsEnabled(storedSettings.soundEffectsEnabled);
+        }
         const storedThemeColor = isThemeColor(storedSettings.themeColor)
             ? storedSettings.themeColor
             : DEFAULT_THEME_COLOR;
         setThemeColor(storedThemeColor);
-        applyThemeColor(storedThemeColor);
+        saveThemeColor(storedThemeColor);
     }, [storedSettings, setVoice, setSpeed, setLanguage, setTheme]);
 
     // Capture initial state when dialog opens
@@ -95,20 +102,22 @@ export function SettingsDialog() {
             setInitialLanguage(language);
             setInitialVoice(voice);
             setInitialSpeed(speed);
+            setInitialSoundEffectsEnabled(soundEffectsEnabled);
             // Load cache stats
             getCacheStats().then(setCacheStats);
         }
         wasOpen.current = open;
-    }, [open, theme, themeColor, language, voice, speed, getCacheStats]);
+    }, [open, theme, themeColor, language, voice, speed, soundEffectsEnabled, getCacheStats]);
 
     const handleCancel = () => {
         // Revert immediate changes
         if (initialTheme) setTheme(initialTheme);
         setThemeColor(initialThemeColor);
-        applyThemeColor(initialThemeColor);
+        saveThemeColor(initialThemeColor);
         setLanguage(initialLanguage);
         setVoice(initialVoice);
         setSpeed(initialSpeed);
+        setSoundEffectsEnabled(initialSoundEffectsEnabled);
         setOpen(false);
     };
 
@@ -126,6 +135,7 @@ export function SettingsDialog() {
                 language,
                 theme,
                 themeColor,
+                soundEffectsEnabled,
             });
             toast.success("Settings saved");
             setOpen(false);
@@ -146,9 +156,9 @@ export function SettingsDialog() {
         <Dialog open={open} onOpenChange={(val) => {
             if (!val) handleCancel();
             else setOpen(true);
-        }}>
+            }}>
             <DialogTrigger asChild>
-                <Button variant="ghost" size="icon" className="rounded-full">
+                <Button variant="ghost" size="icon" className={cn("rounded-full", triggerClassName)}>
                     <Settings className="h-5 w-5" />
                     <span className="sr-only">Settings</span>
                 </Button>
@@ -328,7 +338,7 @@ export function SettingsDialog() {
                                                 )}
                                                 onClick={() => {
                                                     setThemeColor(color.id);
-                                                    applyThemeColor(color.id);
+                                                    saveThemeColor(color.id);
                                                 }}
                                             >
                                                 <span
@@ -350,6 +360,26 @@ export function SettingsDialog() {
 
                     {/* Voice Tab */}
                     <TabsContent value="voice" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-left-2 duration-200">
+                        <div className="space-y-3">
+                            <Label className="text-sm font-medium">Sound Effects</Label>
+                            <div className="flex items-center justify-between gap-4 rounded-lg bg-secondary/20 p-3">
+                                <div className="min-w-0">
+                                    <div className="text-sm font-medium">Tactile feedback</div>
+                                    <p className="text-xs text-muted-foreground">
+                                        Subtle sounds for practice, saving, navigation, and completion.
+                                    </p>
+                                </div>
+                                <Switch
+                                    checked={soundEffectsEnabled}
+                                    onCheckedChange={(checked) => {
+                                        setSoundEffectsEnabled(checked);
+                                        if (checked) playSound("ui.tap");
+                                    }}
+                                    aria-label="Toggle sound effects"
+                                />
+                            </div>
+                        </div>
+
                         <div className="space-y-3">
                             <Label className="text-sm font-medium">Select Voice</Label>
                             <div className="grid grid-cols-1 gap-2">

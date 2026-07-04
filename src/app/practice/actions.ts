@@ -5,6 +5,17 @@ import { generateTasks, PracticeTask } from "@/lib/practice-logic";
 import { createWideEvent } from "@/lib/wide-events";
 import { generateDistractors } from "@/lib/ai-service";
 
+const DISTRACTOR_TIMEOUT_MS = 5000;
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+    return await Promise.race([
+        promise,
+        new Promise<never>((_, reject) => {
+            setTimeout(() => reject(new Error(`Timed out after ${timeoutMs}ms`)), timeoutMs);
+        }),
+    ]);
+}
+
 export async function generatePracticeTasksAction(
     terms: Term[],
     language = "Italian",
@@ -41,7 +52,10 @@ export async function generatePracticeTasksAction(
         if (!contextPhrase) return task;
 
         try {
-            const options = await generateDistractors(task.term.term, contextPhrase, language);
+            const options = await withTimeout(
+                generateDistractors(task.term.term, contextPhrase, language),
+                DISTRACTOR_TIMEOUT_MS,
+            );
             return { ...task, options };
         } catch (error) {
             wideEvent.set("practice.distractor_generation_error", error instanceof Error ? error.message : String(error));

@@ -3,16 +3,24 @@
 import React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Library, MessageCircle, BookOpen } from "lucide-react";
+import { Home, Library, MessageCircle, BookOpen, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useContent } from "@/components/content-context";
 import { FEED_CONFIG } from "@/constants/feed";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
-const NAV_ITEMS = [
+type NavItem = {
+    name: string;
+    path: string;
+    icon?: LucideIcon;
+    hasBadge?: boolean;
+};
+
+const NAV_ITEMS: NavItem[] = [
     {
-        name: "Library",
-        path: "/",
-        icon: Library,
+        name: "Home",
+        path: "/home",
+        icon: Home,
     },
     {
         name: "Chat",
@@ -25,12 +33,17 @@ const NAV_ITEMS = [
         icon: BookOpen,
         hasBadge: true,
     },
+    {
+        name: "Library",
+        path: "/",
+        icon: Library,
+    },
 ];
 
 function UnreadBadge({ count, hasStale }: { count: number; hasStale: boolean }) {
     if (count === 0) return null;
 
-    let badgeClass = "bg-primary text-primary-foreground";
+    let badgeClass = "bg-notification text-notification-foreground";
     if (hasStale) {
         if (count > FEED_CONFIG.badgeThresholds.warning) {
             badgeClass = "bg-destructive text-white";
@@ -48,7 +61,7 @@ function UnreadBadge({ count, hasStale }: { count: number; hasStale: boolean }) 
             className={cn(
                 "absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full",
                 "flex items-center justify-center",
-                "text-[10px] font-bold text-white",
+                "text-[10px] font-bold",
                 "px-1",
                 badgeClass,
                 staleRing
@@ -62,6 +75,7 @@ function UnreadBadge({ count, hasStale }: { count: number; hasStale: boolean }) 
 export function FloatingDock() {
     const pathname = usePathname();
     const router = useRouter();
+    const { playSound } = useSoundEffects();
 
     // Safely try to use content context (may not be available yet)
     let unreadCount = 0;
@@ -94,7 +108,10 @@ export function FloatingDock() {
                     return (
                         <button
                             key={item.path}
-                            onClick={() => router.push(item.path)}
+                            onClick={() => {
+                                if (pathname !== item.path) playSound("ui.tap");
+                                router.push(item.path);
+                            }}
                             className="relative flex size-12 items-center justify-center rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                             aria-label={item.name}
                             aria-current={isActive ? "page" : undefined}
@@ -113,12 +130,14 @@ export function FloatingDock() {
                                     transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
                                 />
                             )}
-                            <Icon
-                                className={cn(
-                                    "relative z-10 h-6 w-6 transition-colors duration-300",
-                                    isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-                                )}
-                            />
+                            {Icon ? (
+                                <Icon
+                                    className={cn(
+                                        "relative z-10 h-6 w-6 transition-colors duration-300",
+                                        isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                />
+                            ) : null}
                             {/* Badge for Digest */}
                             {item.hasBadge && (
                                 <UnreadBadge count={unreadCount} hasStale={hasStale} />

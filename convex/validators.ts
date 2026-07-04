@@ -64,6 +64,12 @@ export const stealablePhraseValidator = v.object({
   explanation: v.string(),
 });
 
+export const contentSourceValidator = v.object({
+  title: v.string(),
+  url: v.string(),
+  publisher: v.optional(v.string()),
+});
+
 export const contentMetaValidator = v.object({
   pipelineVersion: v.literal("story_v1"),
   writerAgent: v.literal("storyteller"),

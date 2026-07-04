@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Eye, LayoutGrid } from "lucide-react";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 interface ContextInferenceTaskProps {
     term: Term;
@@ -15,27 +16,34 @@ interface ContextInferenceTaskProps {
 }
 
 export function ContextInferenceTask({ term, meaningIndex, options = [], onComplete }: ContextInferenceTaskProps) {
+    const { playSound } = useSoundEffects();
     const [revealed, setRevealed] = useState(false);
     const [showingOptions, setShowingOptions] = useState(false);
     const [feedback, setFeedback] = useState<{ success: boolean; peeked: boolean } | null>(null);
     const meaning = term.meanings[meaningIndex];
 
     const sentence = meaning.contextPhrase || `${term.term} translation is ${meaning.translation}`;
-
-    // Highlight the term in the sentence
-    const parts = sentence.split(new RegExp(`(\\b${term.term}\\b)`, 'gi'));
+    const maskedSentence = maskPracticeTerm(sentence, term.term, meaning.contextTranslation, meaning.translation);
 
     const handleOptionSelect = (option: string) => {
         const isCorrect = option.toLowerCase() === term.term.toLowerCase();
+        playSound(isCorrect ? "practice.correct" : "practice.incorrect");
         setFeedback({ success: isCorrect, peeked: true });
     };
 
     const handleGrade = (success: boolean) => {
+        playSound(success ? "practice.correct" : "practice.incorrect");
         setFeedback({ success, peeked: showingOptions });
     };
 
     const handleNext = () => {
+        playSound("ui.tap");
         if (feedback) onComplete(feedback.success, feedback.peeked);
+    };
+
+    const revealTerm = () => {
+        if (!revealed) playSound("practice.reveal");
+        setRevealed(true);
     };
 
     // Feedback screen after interaction
@@ -93,11 +101,11 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
                 <Card className="p-8 border-2 shadow-xl bg-card relative overflow-hidden">
 
                     <div className="text-2xl leading-relaxed text-center font-medium">
-                        {parts.map((part, i) => (
-                            part.toLowerCase() === term.term.toLowerCase() ? (
+                        {maskedSentence.map((part, i) => (
+                            part.isHidden ? (
                                 <span
                                     key={i}
-                                    onClick={() => setRevealed(true)}
+                                    onClick={revealTerm}
                                     className={`
                                         relative cursor-pointer px-4 py-1 rounded-lg transition-all duration-500 select-none inline-flex items-center justify-center
                                         ${revealed
@@ -120,10 +128,10 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
                                             }}
                                         />
                                     )}
-                                    {part}
+                                    {part.text}
                                 </span>
                             ) : (
-                                <span key={i}>{part}</span>
+                                <span key={i}>{part.text}</span>
                             )
                         ))}
                     </div>
@@ -176,7 +184,10 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
                                     variant="ghost"
                                     size="lg"
                                     className="h-14 rounded-2xl text-base font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-all"
-                                    onClick={() => setShowingOptions(true)}
+                                    onClick={() => {
+                                        playSound("ui.tap");
+                                        setShowingOptions(true);
+                                    }}
                                 >
                                     <LayoutGrid className="mr-2 h-4 w-4" />
                                     Show Options
@@ -190,7 +201,7 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
                             variant="default"
                             size="lg"
                             className="h-16 rounded-2xl text-lg font-bold shadow-lg"
-                            onClick={() => setRevealed(true)}
+                            onClick={revealTerm}
                         >
                             <Eye className="mr-2 h-5 w-5" />
                             Reveal Term
@@ -220,4 +231,67 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
 
         </motion.div>
     );
+}
+
+type MaskedSentencePart = {
+    text: string;
+    isHidden: boolean;
+};
+
+function escapeRegExp(value: string) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function splitByMatch(sentence: string, matchStart: number, matchEnd: number): MaskedSentencePart[] {
+    return [
+        { text: sentence.slice(0, matchStart), isHidden: false },
+        { text: sentence.slice(matchStart, matchEnd), isHidden: true },
+        { text: sentence.slice(matchEnd), isHidden: false },
+    ].filter((part) => part.text.length > 0);
+}
+
+function findExactTermRange(sentence: string, term: string) {
+    const escaped = escapeRegExp(term.trim());
+    if (!escaped) return null;
+    const exactMatch = new RegExp(`(^|[^\\p{L}\\p{N}_])(${escaped})(?=$|[^\\p{L}\\p{N}_])`, "iu").exec(sentence);
+    if (!exactMatch || exactMatch.index === undefined) return null;
+    const prefixLength = exactMatch[1]?.length ?? 0;
+    const start = exactMatch.index + prefixLength;
+    return { start, end: start + exactMatch[2].length };
+}
+
+function findAlignedRange(sentence: string, contextTranslation?: string, targetTranslation?: string) {
+    if (!contextTranslation || !targetTranslation) return null;
+
+    const sourceWords = Array.from(sentence.matchAll(/[\p{L}\p{N}'’]+/gu));
+    const translationWords = contextTranslation.match(/[\p{L}\p{N}'’]+/gu) ?? [];
+    const targetWordCount = Math.max(1, targetTranslation.match(/[\p{L}\p{N}'’]+/gu)?.length ?? 1);
+
+    if (sourceWords.length === 0 || translationWords.length === 0) return null;
+
+    const targetIndex = contextTranslation.toLowerCase().indexOf(targetTranslation.toLowerCase());
+    const translationPrefix = targetIndex >= 0 ? contextTranslation.slice(0, targetIndex) : "";
+    const wordsBeforeTarget = translationPrefix.match(/[\p{L}\p{N}'’]+/gu)?.length ?? 0;
+    const sourceIndex = Math.min(sourceWords.length - 1, Math.max(0, wordsBeforeTarget));
+    const sourceSpan = Math.min(sourceWords.length - sourceIndex, targetWordCount);
+    const start = sourceWords[sourceIndex].index ?? 0;
+    const lastWord = sourceWords[sourceIndex + sourceSpan - 1];
+    const end = (lastWord.index ?? start) + lastWord[0].length;
+
+    return { start, end };
+}
+
+function maskPracticeTerm(
+    sentence: string,
+    term: string,
+    contextTranslation?: string,
+    targetTranslation?: string,
+): MaskedSentencePart[] {
+    const exactRange = findExactTermRange(sentence, term);
+    if (exactRange) return splitByMatch(sentence, exactRange.start, exactRange.end);
+
+    const alignedRange = findAlignedRange(sentence, contextTranslation, targetTranslation);
+    if (alignedRange) return splitByMatch(sentence, alignedRange.start, alignedRange.end);
+
+    return [{ text: sentence, isHidden: false }];
 }

@@ -12,6 +12,8 @@ import { TTSProvider } from "@/components/tts-context";
 import { ContentProvider } from "@/components/content-context";
 import { FloatingDock } from "@/components/navigation-dock";
 import { ThemeColorProvider } from "@/components/theme-color-provider";
+import { THEME_COLOR_STORAGE_KEY } from "@/constants/theme-colors";
+import { SoundEffectsProvider } from "@/components/sound-effects-provider";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -25,6 +27,17 @@ import { OnboardingProvider } from "@/components/onboarding-provider";
 import { WalkthroughProvider } from "@/components/walkthrough-provider";
 import { DevServiceWorkerCleanup } from "@/components/dev-sw-cleanup";
 
+const themeColorScript = `
+(() => {
+  try {
+    const color = window.localStorage.getItem("${THEME_COLOR_STORAGE_KEY}");
+    if (["neutral", "blue", "green", "orange", "rose"].includes(color)) {
+      document.documentElement.dataset.themeColor = color;
+    }
+  } catch (_) {}
+})();
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -32,6 +45,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeColorScript }} />
+      </head>
       <body className={inter.className} suppressHydrationWarning>
         <ClerkProvider>
           <ConvexClientProvider>
@@ -49,13 +65,15 @@ export default function RootLayout({
                       <FilterProvider>
                         <LanguageProvider>
                           <TTSProvider>
-                            <ContentProvider>
-                              <div className="min-h-screen relative">
-                                {children}
-                              </div>
-                              <FloatingDock />
-                              <Toaster />
-                            </ContentProvider>
+                            <SoundEffectsProvider>
+                              <ContentProvider>
+                                <div className="min-h-screen relative">
+                                  {children}
+                                </div>
+                                <FloatingDock />
+                                <Toaster />
+                              </ContentProvider>
+                            </SoundEffectsProvider>
                           </TTSProvider>
                         </LanguageProvider>
                       </FilterProvider>

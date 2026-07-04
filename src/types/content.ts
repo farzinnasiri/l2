@@ -25,6 +25,12 @@ export interface StealablePhrase {
     explanation: string; // Why it sounds native
 }
 
+export interface ContentSource {
+    title: string;
+    url: string;
+    publisher?: string;
+}
+
 // Main content item stored in Convex
 export interface ContentItem {
     id: string;
@@ -39,6 +45,7 @@ export interface ContentItem {
     hook?: string; // English primer explaining the "social move"
     medium?: string; // e.g., "whatsapp", "work_chat", "blog_post"
     stealables?: StealablePhrase[]; // Native phrases to learn
+    sources?: ContentSource[]; // Original web sources for web-grounded digest items
 
     // Story pipeline metadata (for analytics/debugging)
     meta?: {
@@ -92,6 +99,7 @@ export interface GeneratedContentResponse {
     hook: string; // English primer sentence
     medium: string; // The artifact type used
     stealables: { phrase: string; explanation: string }[]; // Native phrases
+    sources?: ContentSource[];
     paragraphs: {
         text: string;
         translation: string;

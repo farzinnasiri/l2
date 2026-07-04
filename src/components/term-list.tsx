@@ -30,6 +30,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Id } from "../../convex/_generated/dataModel";
 import { termFromDoc } from "@/lib/convex-mappers";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 const termListCache = new Map<string, Term[]>();
 
@@ -52,6 +53,7 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
     });
     const updateTerm = useMutation(api.terms.update);
     const removeTerm = useMutation(api.terms.remove);
+    const { playSound } = useSoundEffects();
     const queryCacheKey = useMemo(() => JSON.stringify({ language, search, sortBy, sortDir, activeTab }), [language, search, sortBy, sortDir, activeTab]);
     const cachedTerms = termListCache.get(queryCacheKey) ?? null;
     const fetchedTerms = useMemo(() => termDocs?.map(termFromDoc), [termDocs]);
@@ -89,6 +91,7 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
     const handleFavorite = async (id: string, favorite: boolean) => {
         try {
             await updateTerm({ id: id as Id<"terms">, favorite });
+            playSound(favorite ? "term.saved" : "ui.tap");
             toast.success(favorite ? "Added to favorites" : "Removed from favorites");
         } catch (error) {
             console.error(error);
