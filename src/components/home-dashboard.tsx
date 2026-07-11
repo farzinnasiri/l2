@@ -22,10 +22,20 @@ import { SettingsDialog } from "@/components/settings-dialog";
 import ProtectedRoute from "@/components/protected-route";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { termFromDoc } from "@/lib/convex-mappers";
 import { cn } from "@/lib/utils";
 import { useSoundEffects } from "@/components/sound-effects-provider";
+import { useOnboarding } from "@/components/onboarding-provider";
+import { LanguageLevelCard } from "@/components/language-level-card";
 import { LearningActionsPanel } from "@/components/learning-actions-panel";
 
 type DashboardData = {
@@ -34,8 +44,13 @@ type DashboardData = {
     masteredPhrases: number;
     completedPieces: number;
     unreadDelivered: number;
-    nextDigestTitle: string;
-    nextDigestPreview: string;
+    nextDigestTitle?: string;
+    nextDigestPreview?: string;
+    inboxItems?: Array<{
+        id: Doc<"digestItems">["_id"];
+        title: string;
+        preview: string;
+    }>;
     recentTerms: Doc<"terms">[];
     heatmap: number[];
 };
@@ -148,15 +163,6 @@ function ConsistencyPanel({ charge, heatmap }: { charge: number; heatmap: number
     );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
-    return (
-        <div className="min-w-0 text-center">
-            <div className="text-lg font-semibold tabular-nums">{value}</div>
-            <div className="mt-0.5 truncate text-xs text-muted-foreground">{label}</div>
-        </div>
-    );
-}
-
 function ActionRow({
     href,
     icon: Icon,
@@ -258,58 +264,99 @@ function RecentTerms({ terms }: { terms: Doc<"terms">[] }) {
     );
 }
 
-function InboxPanel({ data }: { data: DashboardData }) {
+function HeaderInbox({ data }: { data: DashboardData }) {
+    const { playSound } = useSoundEffects();
+    const countLabel = data.unreadDelivered > 99 ? "99+" : String(data.unreadDelivered);
+    const inboxItems = data.inboxItems ?? (
+        data.unreadDelivered > 0 && data.nextDigestTitle
+            ? [{ id: "next-digest", title: data.nextDigestTitle, preview: data.nextDigestPreview ?? "" }]
+            : []
+    );
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="relative size-12 rounded-full"
+                    aria-label={data.unreadDelivered > 0 ? `Inbox, ${data.unreadDelivered} unread` : "Inbox"}
+                >
+                    <Inbox className="size-5" />
+                    {data.unreadDelivered > 0 && (
+                        <span className="absolute right-0.5 top-0.5 grid min-w-4.5 -translate-y-0.5 translate-x-0.5 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-4 text-destructive-foreground ring-2 ring-background">
+                            {countLabel}
+                        </span>
+                    )}
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={8} className="w-[min(22rem,calc(100vw-2rem))] p-2">
+                <DropdownMenuLabel className="flex items-center justify-between px-2 py-2">
+                    <span>Inbox</span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                        {data.unreadDelivered} unread
+                    </span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {inboxItems.length > 0 ? (
+                    inboxItems.map((item) => (
+                        <Link
+                            key={item.id}
+                            href="/feed"
+                            onClick={() => playSound("ui.tap")}
+                            className="flex w-full gap-3 rounded-sm px-2 py-3 outline-none transition-colors hover:bg-accent focus-visible:bg-accent"
+                        >
+                            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                                <Newspaper className="size-4" />
+                            </span>
+                            <span className="min-w-0">
+                                <span className="block truncate text-sm font-semibold">{item.title}</span>
+                                <span className="mt-0.5 block line-clamp-2 text-xs leading-4 text-muted-foreground">
+                                    {item.preview}
+                                </span>
+                            </span>
+                        </Link>
+                    ))
+                ) : (
+                    <div className="px-2 py-6 text-center text-sm text-muted-foreground">
+                        You&apos;re all caught up.
+                    </div>
+                )}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild className="p-0">
+                    <Link
+                        href="/feed"
+                        onClick={() => playSound("ui.tap")}
+                        className="flex w-full items-center justify-between px-2 py-2 text-sm font-medium"
+                    >
+                        View all
+                        <ArrowRight className="size-4" />
+                    </Link>
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+function RecentlyCapturedPanel({ terms }: { terms: Doc<"terms">[] }) {
     const { playSound } = useSoundEffects();
 
     return (
-        <div className="grid gap-4 md:grid-cols-2">
-            <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
-                <div className="mb-5 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                        <Inbox className="size-4 text-primary" />
-                        <h2 className="text-sm font-semibold">Inbox</h2>
-                        <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-                            {data.unreadDelivered}
-                        </span>
-                    </div>
-                    <Button asChild variant="ghost" size="icon-sm" aria-label="Open inbox">
-                        <Link href="/feed" onClick={() => playSound("ui.tap")}>
-                            <ArrowRight className="size-4" />
-                        </Link>
-                    </Button>
+        <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+            <div className="mb-5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                    <Library className="size-4 text-primary" />
+                    <h2 className="text-sm font-semibold">Recently captured</h2>
                 </div>
-
-                <Link href="/feed" onClick={() => playSound("ui.tap")} className="group block transition hover:text-primary">
-                    <div className="mb-3 flex items-center gap-2 text-xs font-medium text-primary">
-                        <Newspaper className="size-4" />
-                        <span>Unread digest</span>
-                    </div>
-                    <h3 className="line-clamp-2 text-base font-semibold leading-6">{data.nextDigestTitle}</h3>
-                    <p className="mt-2 line-clamp-3 text-sm leading-5 text-muted-foreground">
-                        {data.nextDigestPreview}
-                    </p>
-                    <div className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-primary">
-                        Open
-                        <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
-                    </div>
-                </Link>
-            </section>
-
-            <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
-                <div className="mb-5 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                        <Library className="size-4 text-primary" />
-                        <h2 className="text-sm font-semibold">Recently captured</h2>
-                    </div>
-                    <Button asChild variant="ghost" size="icon-sm" aria-label="Open term library">
-                        <Link href="/" onClick={() => playSound("ui.tap")}>
-                            <ArrowRight className="size-4" />
-                        </Link>
-                    </Button>
-                </div>
-                <RecentTerms terms={data.recentTerms} />
-            </section>
-        </div>
+                <Button asChild variant="ghost" size="icon-sm" aria-label="Open term library">
+                    <Link href="/" onClick={() => playSound("ui.tap")}>
+                        <ArrowRight className="size-4" />
+                    </Link>
+                </Button>
+            </div>
+            <RecentTerms terms={terms} />
+        </section>
     );
 }
 
@@ -317,6 +364,7 @@ export function HomeDashboard() {
     const { user, loading } = useAuth();
     const data = useDashboardData();
     const { playSound } = useSoundEffects();
+    const { profile } = useOnboarding();
 
     if (loading || !user || data === undefined) {
         return (
@@ -350,16 +398,16 @@ export function HomeDashboard() {
                                     {initials(user.displayName, user.email)}
                                 </AvatarFallback>
                             </Avatar>
+                            <HeaderInbox data={data} />
                             <SettingsDialog triggerClassName="size-12" />
                         </div>
                     </header>
 
                     <div className="space-y-5">
-                        <section className="grid grid-cols-3 gap-5 border-y py-4">
-                            <Metric label="Active vocabulary" value={data.activeVocabulary} />
-                            <Metric label="Mastered phrases" value={data.masteredPhrases} />
-                            <Metric label="Pieces read" value={data.completedPieces} />
-                        </section>
+                        <LanguageLevelCard
+                            data={data}
+                            profile={profile}
+                        />
 
                         <div className="grid gap-5 lg:grid-cols-2">
                             <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
@@ -385,7 +433,7 @@ export function HomeDashboard() {
 
                         <ConsistencyPanel charge={data.battery} heatmap={data.heatmap} />
 
-                        <InboxPanel data={data} />
+                        <RecentlyCapturedPanel terms={data.recentTerms} />
                     </div>
                 </div>
 

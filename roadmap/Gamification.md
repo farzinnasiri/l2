@@ -213,7 +213,7 @@ When today’s slice hits 0 unread:
 * One completion stamp (minimal).
 * A compact recap card:
 
-  * “Stealables learned: 3”
+  * “New terms practiced: 3”
   * “Recurring mistake improved: X” (optional)
   * “Domains trained: Social + Professional”
 * Momentum ring fills.
@@ -296,7 +296,7 @@ Ship in two phases.
 ## 11. Experimentation plan
 
 * A/B Momentum decay window: 48h vs 72h.
-* A/B completion recap card content: “stealables + mistakes” vs “domains + momentum.”
+* A/B completion recap card content: “terms + mistakes” vs “domains + momentum.”
 * Radar visibility: profile-only vs small feed header preview.
 * Threads opt-in vs automatic insertion.
 

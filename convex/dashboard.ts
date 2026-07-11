@@ -113,21 +113,28 @@ export const get = query({
       .order("desc")
       .take(200);
 
+    const activeTerms = terms.filter((term) => !term.isArchived);
     const unreadItems = digestItems
       .filter((item) => item.status !== "complete")
       .sort((a, b) => b.createdAt - a.createdAt);
     const nextDigest = unreadItems[0] ?? digestItems[0];
-    const activity = buildActivityBuckets(terms, digestItems, Date.now());
+    const inboxItems = unreadItems.slice(0, 3).map((item) => ({
+      id: item._id,
+      title: item.title,
+      preview: digestPreview(item),
+    }));
+    const activity = buildActivityBuckets(activeTerms, digestItems, Date.now());
 
     return {
       battery: languageBattery(activity.dailyScores),
       heatmap: activity.heatmap,
-      activeVocabulary: terms.filter((term) => term.status >= 1 || term.reviewCount > 0).length,
-      masteredPhrases: terms.filter((term) => term.status >= 4).length,
+      activeVocabulary: activeTerms.filter((term) => term.status >= 1 || term.reviewCount > 0).length,
+      masteredPhrases: activeTerms.filter((term) => term.status >= 4).length,
       completedPieces: digestItems.filter((item) => item.status === "complete").length,
       unreadDelivered: unreadItems.length,
       nextDigestTitle: nextDigest?.title ?? "A short reading from L2 is ready",
       nextDigestPreview: digestPreview(nextDigest),
+      inboxItems,
       recentTerms: terms.slice(0, 4),
     };
   },

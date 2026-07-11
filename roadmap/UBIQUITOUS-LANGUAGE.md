@@ -53,7 +53,6 @@
 | **Story Pipeline** | Active content-generation flow: idea → storyteller draft → tutor/polisher. | `content-generation.ts` |
 | **Graded Realism** | Older content-director concept for artifact-like content. Treat as legacy/experimental unless reactivated. | `content-pipeline.ts`, `content-director.ts` |
 | **Hook** | An English one-liner explaining the "social move" in the content. | `ContentItem.hook` |
-| **Stealable** | A native-sounding phrase highlighted for the user to "steal" and use. | `ContentItem.stealables[]` |
 | **Reading Mode** | UI display mode: `sentence`, `paragraph`, or `article`. | `FEED_CONFIG.readingModes` |
 | **Content Status** | Lifecycle stage: `unread` → `in_progress` → `complete`. | `ContentItem.status` |
 | **Stale Content** | An unread item older than 1 day. Triggers "Generate Fresh Content" prompt. | `FEED_CONFIG.staleContentDays` |
@@ -67,7 +66,7 @@
 | :--- | :--- | :--- |
 | **Topic Idea** | First-pass LLM output describing topic, domain, premise, conflict, and ending style. | `TopicIdea` in `content-generation.ts` |
 | **Story Draft** | Second-pass story-only output before learner adaptation and translations. | `generateStoryDraft()` |
-| **Tutor Polish** | Third-pass output that adapts the draft to proficiency, native flow, translations, and stealables. | `polishStory()` |
+| **Tutor Polish** | Third-pass output that adapts the draft to proficiency, native flow, and translations. | `polishStory()` |
 | **Story Length** | `short`, `medium`, or `long`; controls story size and vocabulary seed count. | `story-pipeline.ts` |
 | **Vocabulary Seeder** | Currently disabled because Convex owns term reads and the active generation path runs through Next server actions. | [vocabulary-seeder.ts](file:///Users/farzin/MyProjects/L2/src/lib/vocabulary-seeder.ts) |
 

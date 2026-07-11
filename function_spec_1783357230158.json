@@ -1,0 +1,2560 @@
+{
+  "url": "https://impressive-jay-592.eu-west-1.convex.cloud",
+  "functions": [
+    {
+      "args": {
+        "type": "object",
+        "value": {}
+      },
+      "functionType": "Query",
+      "identifier": "chat.js:getMostRecentSession",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "paginationOpts": {
+            "fieldType": {
+              "type": "object",
+              "value": {
+                "cursor": {
+                  "fieldType": {
+                    "type": "union",
+                    "value": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "optional": false
+                },
+                "endCursor": {
+                  "fieldType": {
+                    "type": "union",
+                    "value": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "optional": true
+                },
+                "id": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": true
+                },
+                "maximumBytesRead": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": true
+                },
+                "maximumRowsRead": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": true
+                },
+                "numItems": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": false
+                }
+              }
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Query",
+      "identifier": "chat.js:listSessionHistory",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {}
+      },
+      "functionType": "Mutation",
+      "identifier": "chat.js:createSession",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "limit": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "sessionId": {
+            "fieldType": {
+              "tableName": "chatSessions",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Query",
+      "identifier": "chat.js:listMessages",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "content": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "sessionId": {
+            "fieldType": {
+              "tableName": "chatSessions",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "chat.js:beginTurn",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "content": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "sessionId": {
+            "fieldType": {
+              "tableName": "chatSessions",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "chat.js:completeTurn",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "filter": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "all"
+                },
+                {
+                  "type": "literal",
+                  "value": "unread"
+                },
+                {
+                  "type": "literal",
+                  "value": "bookmarked"
+                },
+                {
+                  "type": "literal",
+                  "value": "archived"
+                }
+              ]
+            },
+            "optional": true
+          }
+        }
+      },
+      "functionType": "Query",
+      "identifier": "digest.js:list",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "id": {
+            "fieldType": {
+              "tableName": "digestItems",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Query",
+      "identifier": "digest.js:get",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {}
+      },
+      "functionType": "Query",
+      "identifier": "digest.js:unreadCount",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "maxDailyItems": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "maxUnreadBeforeBlock": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          }
+        }
+      },
+      "functionType": "Query",
+      "identifier": "digest.js:generationStatus",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "force": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": true
+          },
+          "items": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "object",
+                "value": {
+                  "generatedForDate": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": false
+                  },
+                  "hook": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": true
+                  },
+                  "medium": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": true
+                  },
+                  "meta": {
+                    "fieldType": {
+                      "type": "object",
+                      "value": {
+                        "entropyNonce": {
+                          "fieldType": {
+                            "type": "string"
+                          },
+                          "optional": false
+                        },
+                        "ideaDomainId": {
+                          "fieldType": {
+                            "type": "string"
+                          },
+                          "optional": false
+                        },
+                        "isExploration": {
+                          "fieldType": {
+                            "type": "boolean"
+                          },
+                          "optional": false
+                        },
+                        "pipelineVersion": {
+                          "fieldType": {
+                            "type": "literal",
+                            "value": "story_v1"
+                          },
+                          "optional": false
+                        },
+                        "storyLength": {
+                          "fieldType": {
+                            "type": "union",
+                            "value": [
+                              {
+                                "type": "literal",
+                                "value": "short"
+                              },
+                              {
+                                "type": "literal",
+                                "value": "medium"
+                              },
+                              {
+                                "type": "literal",
+                                "value": "long"
+                              }
+                            ]
+                          },
+                          "optional": false
+                        },
+                        "vocabularySeeds": {
+                          "fieldType": {
+                            "type": "array",
+                            "value": {
+                              "type": "string"
+                            }
+                          },
+                          "optional": false
+                        },
+                        "writerAgent": {
+                          "fieldType": {
+                            "type": "literal",
+                            "value": "storyteller"
+                          },
+                          "optional": false
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "paragraphs": {
+                    "fieldType": {
+                      "type": "array",
+                      "value": {
+                        "type": "object",
+                        "value": {
+                          "index": {
+                            "fieldType": {
+                              "type": "number"
+                            },
+                            "optional": false
+                          },
+                          "sentences": {
+                            "fieldType": {
+                              "type": "array",
+                              "value": {
+                                "type": "object",
+                                "value": {
+                                  "index": {
+                                    "fieldType": {
+                                      "type": "number"
+                                    },
+                                    "optional": false
+                                  },
+                                  "text": {
+                                    "fieldType": {
+                                      "type": "string"
+                                    },
+                                    "optional": false
+                                  },
+                                  "translation": {
+                                    "fieldType": {
+                                      "type": "string"
+                                    },
+                                    "optional": false
+                                  }
+                                }
+                              }
+                            },
+                            "optional": false
+                          },
+                          "text": {
+                            "fieldType": {
+                              "type": "string"
+                            },
+                            "optional": false
+                          },
+                          "translation": {
+                            "fieldType": {
+                              "type": "string"
+                            },
+                            "optional": false
+                          }
+                        }
+                      }
+                    },
+                    "optional": false
+                  },
+                  "sources": {
+                    "fieldType": {
+                      "type": "array",
+                      "value": {
+                        "type": "object",
+                        "value": {
+                          "publisher": {
+                            "fieldType": {
+                              "type": "string"
+                            },
+                            "optional": true
+                          },
+                          "title": {
+                            "fieldType": {
+                              "type": "string"
+                            },
+                            "optional": false
+                          },
+                          "url": {
+                            "fieldType": {
+                              "type": "string"
+                            },
+                            "optional": false
+                          }
+                        }
+                      }
+                    },
+                    "optional": true
+                  },
+                  "title": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": false
+                  },
+                  "topic": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": false
+                  }
+                }
+              }
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "digest.js:saveGeneratedBatch",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "currentSentenceIndex": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": false
+          },
+          "id": {
+            "fieldType": {
+              "tableName": "digestItems",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "progress": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "digest.js:updateProgress",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "id": {
+            "fieldType": {
+              "tableName": "digestItems",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "status": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "unread"
+                },
+                {
+                  "type": "literal",
+                  "value": "in_progress"
+                },
+                {
+                  "type": "literal",
+                  "value": "complete"
+                }
+              ]
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "digest.js:setStatus",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "id": {
+            "fieldType": {
+              "tableName": "digestItems",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "digest.js:toggleBookmark",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "id": {
+            "fieldType": {
+              "tableName": "digestItems",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "digest.js:softDelete",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {}
+      },
+      "functionType": "Query",
+      "identifier": "settings.js:get",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "language": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "it"
+                },
+                {
+                  "type": "literal",
+                  "value": "de"
+                },
+                {
+                  "type": "literal",
+                  "value": "es"
+                }
+              ]
+            },
+            "optional": true
+          },
+          "soundEffectsEnabled": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": true
+          },
+          "speed": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "theme": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "themeColor": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "voice": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "settings.js:save",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "difficulty": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "simple"
+                },
+                {
+                  "type": "literal",
+                  "value": "adaptive"
+                },
+                {
+                  "type": "literal",
+                  "value": "challenge"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "language": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "it"
+                },
+                {
+                  "type": "literal",
+                  "value": "de"
+                },
+                {
+                  "type": "literal",
+                  "value": "es"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "length": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "short"
+                },
+                {
+                  "type": "literal",
+                  "value": "medium"
+                },
+                {
+                  "type": "literal",
+                  "value": "long"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "seed": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "userId": {
+            "fieldType": {
+              "tableName": "users",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Query",
+      "identifier": "terms.js:selectReadingLabSeeds",
+      "returns": null,
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "favoriteOnly": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": true
+          },
+          "language": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "it"
+                },
+                {
+                  "type": "literal",
+                  "value": "de"
+                },
+                {
+                  "type": "literal",
+                  "value": "es"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "search": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "sortBy": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "createdAt"
+                },
+                {
+                  "type": "literal",
+                  "value": "status"
+                },
+                {
+                  "type": "literal",
+                  "value": "reviewCount"
+                }
+              ]
+            },
+            "optional": true
+          },
+          "sortDir": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "asc"
+                },
+                {
+                  "type": "literal",
+                  "value": "desc"
+                }
+              ]
+            },
+            "optional": true
+          }
+        }
+      },
+      "functionType": "Query",
+      "identifier": "terms.js:list",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "id": {
+            "fieldType": {
+              "tableName": "terms",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Query",
+      "identifier": "terms.js:get",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "language": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "it"
+                },
+                {
+                  "type": "literal",
+                  "value": "de"
+                },
+                {
+                  "type": "literal",
+                  "value": "es"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "meanings": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "object",
+                "value": {
+                  "contextPhrase": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": true
+                  },
+                  "contextTranslation": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": true
+                  },
+                  "grammaticalContext": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": true
+                  },
+                  "translation": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": false
+                  }
+                }
+              }
+            },
+            "optional": false
+          },
+          "notes": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "status": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": 0
+                },
+                {
+                  "type": "literal",
+                  "value": 1
+                },
+                {
+                  "type": "literal",
+                  "value": 2
+                },
+                {
+                  "type": "literal",
+                  "value": 3
+                },
+                {
+                  "type": "literal",
+                  "value": 4
+                }
+              ]
+            },
+            "optional": false
+          },
+          "term": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "terms.js:create",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "language": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "it"
+                },
+                {
+                  "type": "literal",
+                  "value": "de"
+                },
+                {
+                  "type": "literal",
+                  "value": "es"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "meaning": {
+            "fieldType": {
+              "type": "object",
+              "value": {
+                "contextPhrase": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": true
+                },
+                "contextTranslation": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": true
+                },
+                "grammaticalContext": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": true
+                },
+                "translation": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                }
+              }
+            },
+            "optional": false
+          },
+          "term": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "terms.js:addOrAppendMeaning",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "favorite": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": true
+          },
+          "id": {
+            "fieldType": {
+              "tableName": "terms",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "meanings": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "object",
+                "value": {
+                  "contextPhrase": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": true
+                  },
+                  "contextTranslation": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": true
+                  },
+                  "grammaticalContext": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": true
+                  },
+                  "translation": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": false
+                  }
+                }
+              }
+            },
+            "optional": true
+          },
+          "notes": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "status": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": 0
+                },
+                {
+                  "type": "literal",
+                  "value": 1
+                },
+                {
+                  "type": "literal",
+                  "value": 2
+                },
+                {
+                  "type": "literal",
+                  "value": 3
+                },
+                {
+                  "type": "literal",
+                  "value": 4
+                }
+              ]
+            },
+            "optional": true
+          },
+          "term": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "terms.js:update",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "id": {
+            "fieldType": {
+              "tableName": "terms",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "terms.js:remove",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "id": {
+            "fieldType": {
+              "tableName": "terms",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "outcome": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "promote"
+                },
+                {
+                  "type": "literal",
+                  "value": "review"
+                }
+              ]
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "terms.js:recordPracticeResult",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "displayName": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "email": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "imageUrl": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "users.js:ensureCurrentUser",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {}
+      },
+      "functionType": "Query",
+      "identifier": "users.js:getCurrentProfile",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "status": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "completed"
+                },
+                {
+                  "type": "literal",
+                  "value": "skipped"
+                }
+              ]
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "users.js:markWalkthrough",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "birthYear": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": false
+          },
+          "displayName": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "domains": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "string"
+              }
+            },
+            "optional": false
+          },
+          "missions": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "union",
+                "value": [
+                  {
+                    "type": "literal",
+                    "value": 1
+                  },
+                  {
+                    "type": "literal",
+                    "value": 2
+                  },
+                  {
+                    "type": "literal",
+                    "value": 3
+                  },
+                  {
+                    "type": "literal",
+                    "value": 4
+                  },
+                  {
+                    "type": "literal",
+                    "value": 5
+                  }
+                ]
+              }
+            },
+            "optional": false
+          },
+          "persona": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": 1
+                },
+                {
+                  "type": "literal",
+                  "value": 2
+                },
+                {
+                  "type": "literal",
+                  "value": 3
+                },
+                {
+                  "type": "literal",
+                  "value": 4
+                },
+                {
+                  "type": "literal",
+                  "value": 5
+                }
+              ]
+            },
+            "optional": false
+          },
+          "proficiency": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": 1
+                },
+                {
+                  "type": "literal",
+                  "value": 2
+                },
+                {
+                  "type": "literal",
+                  "value": 3
+                },
+                {
+                  "type": "literal",
+                  "value": 4
+                },
+                {
+                  "type": "literal",
+                  "value": 5
+                },
+                {
+                  "type": "literal",
+                  "value": 6
+                }
+              ]
+            },
+            "optional": false
+          },
+          "targetLanguage": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "it"
+                },
+                {
+                  "type": "literal",
+                  "value": "de"
+                },
+                {
+                  "type": "literal",
+                  "value": "es"
+                }
+              ]
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "users.js:saveOnboarding",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "language": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "it"
+                },
+                {
+                  "type": "literal",
+                  "value": "de"
+                },
+                {
+                  "type": "literal",
+                  "value": "es"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "mode": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "smart"
+                },
+                {
+                  "type": "literal",
+                  "value": "newest"
+                },
+                {
+                  "type": "literal",
+                  "value": "hardest"
+                },
+                {
+                  "type": "literal",
+                  "value": "random"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "sessionSize": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": 5
+                },
+                {
+                  "type": "literal",
+                  "value": 10
+                }
+              ]
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Query",
+      "identifier": "practice.js:selectSessionTerms",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "language": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "it"
+                },
+                {
+                  "type": "literal",
+                  "value": "de"
+                },
+                {
+                  "type": "literal",
+                  "value": "es"
+                }
+              ]
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Query",
+      "identifier": "dashboard.js:get",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "language": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "text": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Action",
+      "identifier": "ai.js:explainGrammar",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "language": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "term": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Action",
+      "identifier": "ai.js:generateMeanings",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "speed": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "slow"
+                },
+                {
+                  "type": "literal",
+                  "value": "normal"
+                },
+                {
+                  "type": "literal",
+                  "value": "fast"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "text": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "voiceId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Action",
+      "identifier": "ai.js:generateSpeech",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "contextSentence": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "language": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "term": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Action",
+      "identifier": "ai.js:getTermMeaning",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "base64Audio": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "language": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "mimeType": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Action",
+      "identifier": "ai.js:transcribe",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "language": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "text": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Action",
+      "identifier": "ai.js:translateChatText",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "contextPhrase": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "term": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Action",
+      "identifier": "ai.js:translate",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "content": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "language": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "quickAction": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "main_idea"
+                },
+                {
+                  "type": "literal",
+                  "value": "vocabulary"
+                },
+                {
+                  "type": "literal",
+                  "value": "grammar"
+                },
+                {
+                  "type": "literal",
+                  "value": "discuss"
+                }
+              ]
+            },
+            "optional": true
+          },
+          "sessionId": {
+            "fieldType": {
+              "tableName": "chatSessions",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Action",
+      "identifier": "chatActions.js:sendMessage",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "language": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "terms": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "object",
+                "value": {
+                  "createdAt": {
+                    "fieldType": {
+                      "type": "number"
+                    },
+                    "optional": false
+                  },
+                  "favorite": {
+                    "fieldType": {
+                      "type": "boolean"
+                    },
+                    "optional": true
+                  },
+                  "id": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": false
+                  },
+                  "lastReviewedAt": {
+                    "fieldType": {
+                      "type": "union",
+                      "value": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "optional": false
+                  },
+                  "meanings": {
+                    "fieldType": {
+                      "type": "array",
+                      "value": {
+                        "type": "object",
+                        "value": {
+                          "contextPhrase": {
+                            "fieldType": {
+                              "type": "string"
+                            },
+                            "optional": true
+                          },
+                          "contextTranslation": {
+                            "fieldType": {
+                              "type": "string"
+                            },
+                            "optional": true
+                          },
+                          "grammaticalContext": {
+                            "fieldType": {
+                              "type": "string"
+                            },
+                            "optional": true
+                          },
+                          "translation": {
+                            "fieldType": {
+                              "type": "string"
+                            },
+                            "optional": false
+                          }
+                        }
+                      }
+                    },
+                    "optional": false
+                  },
+                  "notes": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": true
+                  },
+                  "reviewCount": {
+                    "fieldType": {
+                      "type": "number"
+                    },
+                    "optional": false
+                  },
+                  "status": {
+                    "fieldType": {
+                      "type": "number"
+                    },
+                    "optional": false
+                  },
+                  "term": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": false
+                  },
+                  "termLower": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": true
+                  },
+                  "uid": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": false
+                  },
+                  "updatedAt": {
+                    "fieldType": {
+                      "type": "number"
+                    },
+                    "optional": false
+                  }
+                }
+              }
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Action",
+      "identifier": "practiceActions.js:generatePracticeTasks",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "sessionId": {
+            "fieldType": {
+              "tableName": "chatSessions",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Query",
+      "identifier": "readingLab.js:getForSession",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {}
+      },
+      "functionType": "Query",
+      "identifier": "readingLab.js:listRecent",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "error": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "id": {
+            "fieldType": {
+              "tableName": "readingLabPieces",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "readingLab.js:markFailed",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "request": {
+            "fieldType": {
+              "type": "object",
+              "value": {
+                "difficulty": {
+                  "fieldType": {
+                    "type": "union",
+                    "value": [
+                      {
+                        "type": "literal",
+                        "value": "simple"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "adaptive"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "challenge"
+                      }
+                    ]
+                  },
+                  "optional": false
+                },
+                "domainId": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": true
+                },
+                "format": {
+                  "fieldType": {
+                    "type": "union",
+                    "value": [
+                      {
+                        "type": "literal",
+                        "value": "essay"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "article"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "dialogue"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "letter"
+                      }
+                    ]
+                  },
+                  "optional": false
+                },
+                "language": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "length": {
+                  "fieldType": {
+                    "type": "union",
+                    "value": [
+                      {
+                        "type": "literal",
+                        "value": "short"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "medium"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "long"
+                      }
+                    ]
+                  },
+                  "optional": false
+                },
+                "topic": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "topicSource": {
+                  "fieldType": {
+                    "type": "union",
+                    "value": [
+                      {
+                        "type": "literal",
+                        "value": "interest"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "adjacent"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "custom"
+                      },
+                      {
+                        "type": "literal",
+                        "value": "surprise"
+                      }
+                    ]
+                  },
+                  "optional": false
+                },
+                "vocabularySeeds": {
+                  "fieldType": {
+                    "type": "array",
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "optional": true
+                }
+              }
+            },
+            "optional": false
+          },
+          "sessionId": {
+            "fieldType": {
+              "tableName": "chatSessions",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "readingLab.js:createPending",
+      "returns": null,
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "id": {
+            "fieldType": {
+              "tableName": "readingLabPieces",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "scenario": {
+            "fieldType": {
+              "type": "object",
+              "value": {
+                "angle": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "domainId": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "entropyNonce": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "isExploration": {
+                  "fieldType": {
+                    "type": "boolean"
+                  },
+                  "optional": false
+                },
+                "take": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "targetLevel": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": false
+                },
+                "targetWordCount": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": false
+                },
+                "tone": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "topic": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                }
+              }
+            },
+            "optional": true
+          },
+          "status": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "queued"
+                },
+                {
+                  "type": "literal",
+                  "value": "planning"
+                },
+                {
+                  "type": "literal",
+                  "value": "drafting"
+                },
+                {
+                  "type": "literal",
+                  "value": "reviewing"
+                },
+                {
+                  "type": "literal",
+                  "value": "structuring"
+                },
+                {
+                  "type": "literal",
+                  "value": "ready"
+                },
+                {
+                  "type": "literal",
+                  "value": "failed"
+                }
+              ]
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "readingLab.js:updateProgress",
+      "returns": null,
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "coachPrompt": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "hook": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "id": {
+            "fieldType": {
+              "tableName": "readingLabPieces",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "paragraphs": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "object",
+                "value": {
+                  "index": {
+                    "fieldType": {
+                      "type": "number"
+                    },
+                    "optional": false
+                  },
+                  "sentences": {
+                    "fieldType": {
+                      "type": "array",
+                      "value": {
+                        "type": "object",
+                        "value": {
+                          "index": {
+                            "fieldType": {
+                              "type": "number"
+                            },
+                            "optional": false
+                          },
+                          "text": {
+                            "fieldType": {
+                              "type": "string"
+                            },
+                            "optional": false
+                          },
+                          "translation": {
+                            "fieldType": {
+                              "type": "string"
+                            },
+                            "optional": false
+                          }
+                        }
+                      }
+                    },
+                    "optional": false
+                  },
+                  "text": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": false
+                  },
+                  "translation": {
+                    "fieldType": {
+                      "type": "string"
+                    },
+                    "optional": false
+                  }
+                }
+              }
+            },
+            "optional": false
+          },
+          "scenario": {
+            "fieldType": {
+              "type": "object",
+              "value": {
+                "angle": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "domainId": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "entropyNonce": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "isExploration": {
+                  "fieldType": {
+                    "type": "boolean"
+                  },
+                  "optional": false
+                },
+                "take": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "targetLevel": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": false
+                },
+                "targetWordCount": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": false
+                },
+                "tone": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "topic": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                }
+              }
+            },
+            "optional": false
+          },
+          "title": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "topic": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "readingLab.js:complete",
+      "returns": null,
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "error": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "id": {
+            "fieldType": {
+              "tableName": "readingLabPieces",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Mutation",
+      "identifier": "readingLab.js:fail",
+      "returns": null,
+      "visibility": {
+        "kind": "internal"
+      }
+    },
+    {
+      "args": {
+        "type": "object",
+        "value": {
+          "difficulty": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "simple"
+                },
+                {
+                  "type": "literal",
+                  "value": "adaptive"
+                },
+                {
+                  "type": "literal",
+                  "value": "challenge"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "domainId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "format": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "essay"
+                },
+                {
+                  "type": "literal",
+                  "value": "article"
+                },
+                {
+                  "type": "literal",
+                  "value": "dialogue"
+                },
+                {
+                  "type": "literal",
+                  "value": "letter"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "language": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "length": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "short"
+                },
+                {
+                  "type": "literal",
+                  "value": "medium"
+                },
+                {
+                  "type": "literal",
+                  "value": "long"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "sessionId": {
+            "fieldType": {
+              "tableName": "chatSessions",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "topic": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "topicSource": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "interest"
+                },
+                {
+                  "type": "literal",
+                  "value": "adjacent"
+                },
+                {
+                  "type": "literal",
+                  "value": "custom"
+                },
+                {
+                  "type": "literal",
+                  "value": "surprise"
+                }
+              ]
+            },
+            "optional": false
+          }
+        }
+      },
+      "functionType": "Action",
+      "identifier": "readingLabActions.js:generate",
+      "returns": null,
+      "visibility": {
+        "kind": "public"
+      }
+    }
+  ]
+}
