@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { paginationOptsValidator } from "convex/server";
+import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
 
 const CHAT_LIMITS = {
@@ -20,6 +21,81 @@ export const getMostRecentSession = query({
   },
 });
 
+export const getSession = query({
+  args: {
+    sessionId: v.id("chatSessions"),
+  },
+  handler: async (ctx, args) => {
+    const userId = await maybeUserId(ctx);
+    if (!userId) return null;
+
+    const session = await ctx.db.get(args.sessionId);
+    if (!session || session.userId !== userId) return null;
+    return session;
+  },
+});
+
+export const listSessionHistory = query({
+  args: {
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (ctx, args) => {
+    const userId = await maybeUserId(ctx);
+    if (!userId) {
+      return {
+        page: [],
+        isDone: true,
+        continueCursor: "",
+      };
+    }
+
+    const sessions = await ctx.db
+      .query("coachSessions")
+      .withIndex("by_userId_and_historyVisible_and_updatedAt", (q) =>
+        q.eq("userId", userId).eq("historyVisible", true),
+      )
+      .order("desc")
+      .paginate(args.paginationOpts);
+
+    return {
+      ...sessions,
+      page: await Promise.all(sessions.page.map(async (coachSession) => {
+        const legacySession = coachSession.legacyChatSessionId
+          ? await ctx.db.get(coachSession.legacyChatSessionId)
+          : null;
+        if (!legacySession || legacySession.userId !== userId) return null;
+
+        const reading = coachSession.readingLabSessionId
+          ? await ctx.db.get(coachSession.readingLabSessionId)
+          : null;
+        const roleplay = coachSession.roleplaySessionId
+          ? await ctx.db.get(coachSession.roleplaySessionId)
+          : null;
+        return {
+          coachSessionId: coachSession._id,
+          mode: coachSession.mode,
+          activityAt: coachSession.updatedAt,
+          session: legacySession,
+          readingLabPiece: reading ? {
+            _id: reading._id,
+            title: reading.title,
+            topic: reading.topic,
+            format: reading.request.format,
+            estimatedReadTime: reading.estimatedReadTime,
+            createdAt: reading.createdAt,
+          } : null,
+          roleplaySession: roleplay ? {
+            _id: roleplay._id,
+            title: roleplay.scenario?.title,
+            setting: roleplay.scenario?.setting,
+            createdAt: roleplay.createdAt,
+          } : null,
+        };
+      })).then((items) => items.filter((item) => item !== null)),
+    };
+  },
+});
+
 export const createSession = mutation({
   args: {},
   handler: async (ctx) => {
@@ -31,6 +107,16 @@ export const createSession = mutation({
       createdAt: now,
       updatedAt: now,
     });
+    const coachSessionId = await ctx.db.insert("coachSessions", {
+      userId,
+      mode: "general",
+      historyVisible: false,
+      legacyChatSessionId: id,
+      turnCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.patch(id, { coachSessionId });
     return await ctx.db.get(id);
   },
 });
@@ -48,60 +134,101 @@ export const listMessages = query({
     const limit = Math.min(args.limit ?? CHAT_LIMITS.defaultMessageLimit, CHAT_LIMITS.defaultMessageLimit);
     const messages = await ctx.db
       .query("chatMessages")
-      .withIndex("by_sessionId_and_createdAt", (q) => q.eq("sessionId", args.sessionId))
+      .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", args.sessionId))
       .order("desc")
       .take(limit);
     return messages.reverse();
   },
 });
 
-export const beginTurn = mutation({
-  args: {
-    sessionId: v.id("chatSessions"),
-    content: v.string(),
-  },
+export const getTurnByClientId = internalQuery({
+  args: { sessionId: v.id("chatSessions"), clientTurnId: v.string() },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.userId !== userId) throw new ConvexError("Session not found");
-    if (session.turnCount >= CHAT_LIMITS.maxTurnsPerSession) {
-      throw new ConvexError("Session limit reached");
-    }
-    const now = Date.now();
-    const id = await ctx.db.insert("chatMessages", {
-      userId,
-      sessionId: args.sessionId,
-      role: "user",
-      content: args.content,
-      createdAt: now,
-    });
-    await ctx.db.patch(args.sessionId, { updatedAt: now });
-    return await ctx.db.get(id);
+    const userMessage = await ctx.db
+      .query("chatMessages")
+      .withIndex("by_sessionId_and_clientTurnId", (q) =>
+        q.eq("sessionId", args.sessionId).eq("clientTurnId", args.clientTurnId),
+      )
+      .unique();
+    if (!userMessage || userMessage.sequence === undefined) return null;
+    const assistantMessage = await ctx.db
+      .query("chatMessages")
+      .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", args.sessionId).gt("sequence", userMessage.sequence))
+      .first();
+    return { userMessage, assistantMessage, turnCount: session.turnCount };
   },
 });
 
-export const completeTurn = mutation({
+export const appendTurn = internalMutation({
   args: {
     sessionId: v.id("chatSessions"),
-    content: v.string(),
+    clientTurnId: v.string(),
+    expectedTurnCount: v.number(),
+    userContent: v.string(),
+    assistantContent: v.string(),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    const existing = await ctx.db
+      .query("chatMessages")
+      .withIndex("by_sessionId_and_clientTurnId", (q) =>
+        q.eq("sessionId", args.sessionId).eq("clientTurnId", args.clientTurnId),
+      )
+      .unique();
+    if (existing) {
+      if (existing.sequence === undefined) throw new ConvexError("Stored chat turn has no sequence");
+      const assistantMessage = await ctx.db
+        .query("chatMessages")
+        .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", args.sessionId).gt("sequence", existing.sequence))
+        .first();
+      return { userMessage: existing, assistantMessage, turnCount: session.turnCount };
+    }
+    if (session.turnCount !== args.expectedTurnCount) throw new ConvexError("CHAT_TURN_CONFLICT");
     if (session.turnCount >= CHAT_LIMITS.maxTurnsPerSession) {
       throw new ConvexError("Session limit reached");
     }
     const now = Date.now();
-    const id = await ctx.db.insert("chatMessages", {
+    const latestMessage = await ctx.db
+      .query("chatMessages")
+      .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", args.sessionId))
+      .order("desc")
+      .first();
+    const sequence = (latestMessage?.sequence ?? -1) + 1;
+    const userMessageId = await ctx.db.insert("chatMessages", {
+      userId,
+      sessionId: args.sessionId,
+      role: "user",
+      content: args.userContent,
+      sequence,
+      clientTurnId: args.clientTurnId,
+      createdAt: now,
+    });
+    const assistantMessageId = await ctx.db.insert("chatMessages", {
       userId,
       sessionId: args.sessionId,
       role: "assistant",
-      content: args.content,
+      content: args.assistantContent,
+      sequence: sequence + 1,
       createdAt: now,
     });
     const turnCount = session.turnCount + 1;
     await ctx.db.patch(args.sessionId, { turnCount, updatedAt: now });
-    return { message: await ctx.db.get(id), turnCount };
+    if (session.coachSessionId) {
+      await ctx.db.patch(session.coachSessionId, {
+        historyVisible: true,
+        turnCount,
+        updatedAt: now,
+      });
+    }
+    return {
+      userMessage: await ctx.db.get(userMessageId),
+      assistantMessage: await ctx.db.get(assistantMessageId),
+      turnCount,
+    };
   },
 });

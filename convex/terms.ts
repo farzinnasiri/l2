@@ -43,6 +43,7 @@ export const list = query({
 
     const search = args.search?.trim().toLowerCase();
     const filtered = terms.filter((term) => {
+      if (term.isArchived) return false;
       if (args.favoriteOnly && !term.favorite) return false;
       if (!search) return true;
       return (
@@ -99,6 +100,7 @@ export const create = mutation({
       meanings: args.meanings,
       notes: args.notes,
       favorite: false,
+      isArchived: false,
       status: args.status,
       reviewCount: 0,
       lastReviewedAt: null,
@@ -130,13 +132,15 @@ export const addOrAppendMeaning = mutation({
       const duplicate = existing.meanings.some(
         (m) => m.contextPhrase && m.contextPhrase === args.meaning.contextPhrase,
       );
-      if (!duplicate) {
+      const restored = existing.isArchived === true;
+      if (!duplicate || restored) {
         await ctx.db.patch(existing._id, {
-          meanings: [...existing.meanings, args.meaning],
+          ...(duplicate ? {} : { meanings: [...existing.meanings, args.meaning] }),
+          ...(restored ? { isArchived: false } : {}),
           updatedAt: Date.now(),
         });
       }
-      return { id: existing._id, created: false, duplicate };
+      return { id: existing._id, created: false, duplicate, restored };
     }
 
     const now = Date.now();
@@ -148,13 +152,14 @@ export const addOrAppendMeaning = mutation({
       meanings: [args.meaning],
       notes: "",
       favorite: false,
+      isArchived: false,
       status: 0,
       reviewCount: 0,
       lastReviewedAt: null,
       createdAt: now,
       updatedAt: now,
     });
-    return { id, created: true, duplicate: false };
+    return { id, created: true, duplicate: false, restored: false };
   },
 });
 
@@ -207,6 +212,22 @@ export const remove = mutation({
       throw new ConvexError("Term not found");
     }
     await ctx.db.delete(args.id);
+    return null;
+  },
+});
+
+export const archive = mutation({
+  args: { id: v.id("terms") },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const term = await ctx.db.get(args.id);
+    if (!term || term.userId !== userId) {
+      throw new ConvexError("Term not found");
+    }
+    await ctx.db.patch(args.id, {
+      isArchived: true,
+      updatedAt: Date.now(),
+    });
     return null;
   },
 });

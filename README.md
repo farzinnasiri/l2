@@ -39,7 +39,8 @@ cp .env.development.example .env.development.local
 cp .env.production.example .env.production.local
 ```
 
-Fill in the Clerk, Convex, and OpenAI values in those files.
+Fill in the Clerk and Convex frontend values locally. Put OpenAI/model/TTS values
+on Convex with `npx convex env set`; they are backend secrets.
 
 ## Development
 
@@ -49,7 +50,7 @@ Run the Next dev server:
 npm run dev
 ```
 
-Run Convex locally for function sync and generated types:
+Run Convex for function sync, generated types, and backend actions:
 
 ```bash
 npx convex dev
@@ -64,13 +65,19 @@ npm run build
 
 ## Environment
 
-Required app wiring:
+Vercel/Next frontend environment:
 
 - `NEXT_PUBLIC_CONVEX_URL`
 - `NEXT_PUBLIC_CONVEX_SITE_URL`
 - `CONVEX_DEPLOYMENT`
 - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
 - `CLERK_SECRET_KEY`
+
+`CLERK_SECRET_KEY` is still needed by Vercel because route protection runs in
+Clerk middleware. OpenAI/model/TTS secrets should not be configured in Vercel.
+
+Convex backend environment:
+
 - `CLERK_JWT_ISSUER_DOMAIN`
 - `OPENAI_API_KEY`
 
@@ -86,17 +93,58 @@ Model and voice selection:
 
 ## Project Layout
 
-- `src/app/` - routes and server actions
+- `src/app/` - routes and pages
 - `src/components/` - feature UI and shared components
 - `src/lib/` - app logic, AI services, mappers, caches
 - `src/constants/` - config, feature flags, prompt constants
 - `src/types/` - shared TypeScript types
-- `convex/` - schema, validators, queries, mutations
+- `convex/` - backend schema, validators, queries, mutations, and actions
 
 ## Deployment
 
-The app is intended for Vercel plus a production Convex deployment. Configure the
-production environment variables in Vercel before building or deploying.
+The app is intended for Vercel plus Convex. Vercel hosts the Next frontend and
+Clerk middleware; Convex owns the database and AI/backend work.
+
+For a Vercel deployment pointed at the development backend, set Vercel env vars
+to the development Convex and Clerk values. The committed
+`.env.vercel-development.example` is the frontend-only copy list:
+
+```bash
+CONVEX_DEPLOYMENT=dev:impressive-jay-592
+NEXT_PUBLIC_CONVEX_URL=https://impressive-jay-592.eu-west-1.convex.cloud
+NEXT_PUBLIC_CONVEX_SITE_URL=https://impressive-jay-592.eu-west-1.convex.site
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
+CLERK_SECRET_KEY=sk_test_...
+```
+
+For production, use the production Convex and Clerk values:
+
+```bash
+CONVEX_DEPLOYMENT=prod:aware-salamander-508
+NEXT_PUBLIC_CONVEX_URL=https://aware-salamander-508.eu-west-1.convex.cloud
+NEXT_PUBLIC_CONVEX_SITE_URL=https://aware-salamander-508.eu-west-1.convex.site
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_...
+CLERK_SECRET_KEY=sk_live_...
+```
+
+The committed `.env.vercel-production.example` has the production frontend-only
+copy list.
+
+Set AI/model/TTS values on the matching Convex deployment, not in Vercel:
+
+```bash
+npx convex env set CLERK_JWT_ISSUER_DOMAIN "https://your-clerk-issuer"
+npx convex env set OPENAI_API_KEY "..."
+npx convex env set CHAT_MODEL "gpt-5.4-mini"
+npx convex env set CONTENT_MODEL "gpt-5.4"
+npx convex env set FAST_MODEL "gpt-5.4-mini"
+npx convex env set TRANSCRIPTION_MODEL "gpt-4o-transcribe"
+npx convex env set TTS_MODEL "gpt-4o-mini-tts"
+npx convex env set TTS_FEMALE_VOICE "marin"
+npx convex env set TTS_MALE_VOICE "cedar"
+```
+
+Then verify:
 
 ```bash
 npm run build

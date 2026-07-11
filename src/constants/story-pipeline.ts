@@ -1,3 +1,5 @@
+import { shuffleWithSeed } from "@/lib/deterministic-random";
+
 export type StoryLength = "short" | "medium" | "long";
 
 export interface StoryLengthConfig {
@@ -49,24 +51,6 @@ export const STORY_PIPELINE_CONFIG = {
         tutor: "You are a language tutor and editor. Keep the same story events, but adapt language quality and difficulty to the learner level while preserving natural native flow.",
     },
 } as const;
-
-const seededRandom = (seed: string): number => {
-    let hash = 0;
-    for (let i = 0; i < seed.length; i++) {
-        hash = ((hash << 5) - hash) + seed.charCodeAt(i);
-        hash |= 0;
-    }
-    return Math.abs(hash % 1000) / 1000;
-};
-
-const shuffleWithSeed = <T>(arr: T[], seed: string): T[] => {
-    const result = [...arr];
-    for (let i = result.length - 1; i > 0; i--) {
-        const j = Math.floor(seededRandom(`${seed}-${i}`) * (i + 1));
-        [result[i], result[j]] = [result[j], result[i]];
-    }
-    return result;
-};
 
 export const pickStoryLength = (
     proficiency: number,

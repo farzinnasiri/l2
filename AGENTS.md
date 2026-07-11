@@ -15,7 +15,7 @@ The main product surfaces are:
 
 Use the existing module boundaries before inventing new ones:
 
-- `src/app/` - routes and server actions
+- `src/app/` - App Router routes and pages
 - `src/components/` - UI and feature components
 - `src/components/ui/` - shadcn/Radix primitives
 - `src/lib/` - client/server domain logic and service wrappers
@@ -56,16 +56,21 @@ change build tooling casually.
 
 - Convex schema and indexes: `convex/schema.ts`
 - Convex validators: `convex/validators.ts`
+- Backend work with secrets or external APIs belongs in Convex actions, not
+  Next Server Actions.
 - User/profile state: `convex/users.ts`, `src/types/user.ts`
 - Terms and SRS writes: `convex/terms.ts`
 - Practice term selection/cooldowns: `convex/practice.ts`
 - Digest listing, persistence, and generation limits: `convex/digest.ts`
-- Digest generation pipeline: `src/lib/content-generation.ts`,
-  `src/lib/content-director.ts`, `src/constants/story-pipeline.ts`
+- Digest delivery and persistence: `convex/digest.ts`
+- Reading Lab generation pipeline: `src/lib/reading-lab-generation.ts`,
+  `src/lib/reading-lab-director.ts`, `convex/readingLab.ts`,
+  `convex/readingLabActions.ts`
 - Chat turn persistence: use `convex/chat.ts` turn APIs rather than manually
   pairing low-level message writes with separate counters.
-- TTS playback/cache: `src/components/tts-context.ts`, `src/lib/tts-cache.ts`,
-  `src/app/tts-actions.ts`
+- TTS playback/cache: `src/components/tts-context.ts`, `src/lib/tts-cache.ts`
+- AI, TTS, transcription, chat, digest generation, and practice task generation:
+  Convex actions in `convex/`
 - AI model names: `src/constants/ai-models.ts`
 
 ## UI Expectations
@@ -93,8 +98,9 @@ outcomes are applied through `convex/terms.ts`.
 Clerk development test emails use the `+clerk_test` suffix. If a local
 verification code is requested, Clerk's fixed development code is `424242`.
 
-Do not commit test-user passwords. Use local secrets such as
-`L2_TEST_USER_PASSWORD` or ask the project owner.
+All test user passwords are: AB12CD34ef
+
+Current test users: test1+clerk_test@example.com -> italian
 
 ## Verification
 

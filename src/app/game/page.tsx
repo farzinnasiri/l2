@@ -27,7 +27,7 @@ export default function GamePage() {
         initialized.current = true;
 
         let delay = 0;
-        BOOT_SEQUENCE.forEach((line, index) => {
+        BOOT_SEQUENCE.forEach((line) => {
             delay += Math.random() * 500 + 200; // Increased delays
             setTimeout(() => {
                 setLines((prev) => [...prev, line]);

@@ -2,7 +2,6 @@
 
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
 
 interface ProficiencyStepProps {
@@ -14,7 +13,7 @@ interface ProficiencyStepProps {
 }
 
 
-export function ProficiencyStep({ name, language, value, onChange, onNext }: ProficiencyStepProps) {
+export function ProficiencyStep({ name, value, onChange }: ProficiencyStepProps) {
     return (
         <div className="flex flex-col items-center gap-8 w-full max-w-lg mx-auto px-4">
             <div className="text-center space-y-2">

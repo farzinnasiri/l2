@@ -11,14 +11,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, Trash2, Wand2, Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
-import { generateMeanings } from "@/app/actions";
 import { LevelSlider } from "@/components/level-slider";
 import { MagicWandPicker } from "@/components/magic-wand-picker";
 import { MeaningsEditor } from "@/components/meanings-editor";
 import type { MeaningSuggestion } from "@/lib/ai-service";
 import { TTSPlayButton } from "@/components/tts-play-button";
 import { DeleteAlertDialog } from "@/components/delete-alert-dialog";
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { Id } from "../../../../convex/_generated/dataModel";
 import { termFromDoc } from "@/lib/convex-mappers";
@@ -41,6 +40,7 @@ export default function TermDetail() {
     const termDoc = useQuery(api.terms.get, shouldQueryTerm ? { id: id as Id<"terms"> } : "skip");
     const updateTerm = useMutation(api.terms.update);
     const removeTerm = useMutation(api.terms.remove);
+    const generateMeanings = useAction(api.ai.generateMeanings);
     const { playSound } = useSoundEffects();
     const [saving, setSaving] = useState(false);
 
@@ -97,7 +97,7 @@ export default function TermDetail() {
         setLoadingSuggestions(true);
         setShowPicker(true);
         try {
-            const result = await generateMeanings(termText, LANGUAGES[language].label);
+            const result = await generateMeanings({ term: termText, language: LANGUAGES[language].label });
             setSuggestions(result);
         } catch (error) {
             console.error(error);

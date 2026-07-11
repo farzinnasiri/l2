@@ -6,7 +6,7 @@ import { motion, AnimatePresence, PanInfo } from "framer-motion";
 import { ChevronLeft, ChevronRight, X, Library, MessageCircle, BookOpen, Plus, Dumbbell, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { WALKTHROUGH_SLIDES, WALKTHROUGH_ICONS } from "@/constants/walkthrough";
+import { WALKTHROUGH_SLIDES } from "@/constants/walkthrough";
 
 interface IntroductionWalkthroughProps {
     onComplete: () => void;

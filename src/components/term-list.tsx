@@ -28,7 +28,7 @@ import { toast } from "sonner";
 import { useFilter } from "@/components/filter-context";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { Id } from "../../convex/_generated/dataModel";
+import { Doc, Id } from "../../convex/_generated/dataModel";
 import { termFromDoc } from "@/lib/convex-mappers";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 
@@ -56,7 +56,7 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
     const { playSound } = useSoundEffects();
     const queryCacheKey = useMemo(() => JSON.stringify({ language, search, sortBy, sortDir, activeTab }), [language, search, sortBy, sortDir, activeTab]);
     const cachedTerms = termListCache.get(queryCacheKey) ?? null;
-    const fetchedTerms = useMemo(() => termDocs?.map(termFromDoc), [termDocs]);
+    const fetchedTerms = useMemo(() => termDocs?.map((term: Doc<"terms">) => termFromDoc(term)), [termDocs]);
     const isLoading = termDocs === undefined && cachedTerms === null;
 
     useEffect(() => {

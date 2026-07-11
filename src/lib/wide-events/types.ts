@@ -18,7 +18,14 @@ export type WideEventType =
     | 'translation_request'
     // Chat
     | 'chat_session_create'
-    | 'chat_message_send';
+    | 'chat_message_send'
+    // Roleplay
+    | 'roleplay_scenario_generate'
+    | 'roleplay_turn_generate'
+    | 'roleplay_coach_turn'
+    | 'roleplay_review_generate'
+    // Reading Lab
+    | 'reading_lab_generate';
 
 /**
  * Base wide event structure following the wide event philosophy.

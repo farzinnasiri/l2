@@ -96,7 +96,7 @@ export function useAudioRecorder(): UseAudioRecorderResult {
             let mediaRecorder: MediaRecorder;
             try {
                 mediaRecorder = new MediaRecorder(stream, { mimeType });
-            } catch (e) {
+            } catch {
                 console.warn(`Failed to create MediaRecorder with ${mimeType}, trying default`);
                 mediaRecorder = new MediaRecorder(stream);
             }

@@ -32,6 +32,7 @@ import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
 import { APP_HEADER, CONTROL_PILL, ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
 import { useSoundEffects } from "@/components/sound-effects-provider";
+import { extractSentenceSelectionContext } from "@/lib/text-selection-context";
 
 // Text selection state
 interface TextSelection {
@@ -42,78 +43,6 @@ interface TextSelection {
 
 // Max words that can be selected
 const MAX_SELECTION_WORDS = 5;
-
-/**
- * Extract context: 5 words before and 5 words after the selection,
- * but strictly bounded by the current sentence.
- */
-function extractSentenceContext(fullText: string, selectionStart: number, selectionLength: number): string {
-    const selectionEnd = selectionStart + selectionLength;
-    const NUM_WORDS_CONTEXT = 5;
-
-    // 1. Find the sentence boundaries first
-    const sentenceEnders = /[.!?;]/;
-
-    // Find sentence start
-    let sentenceStart = 0;
-    for (let i = selectionStart - 1; i >= 0; i--) {
-        const char = fullText[i];
-        if (sentenceEnders.test(char)) {
-            // Found a sentence ender, look for start of next sentence
-            sentenceStart = i + 1;
-            while (sentenceStart < selectionStart && /\s/.test(fullText[sentenceStart])) {
-                sentenceStart++;
-            }
-            break;
-        }
-    }
-
-    // Find sentence end
-    let sentenceEnd = fullText.length;
-    for (let i = selectionEnd; i < fullText.length; i++) {
-        const char = fullText[i];
-        if (sentenceEnders.test(char)) {
-            sentenceEnd = i + 1;
-            break;
-        }
-    }
-
-    // Get the full sentence for processing
-    const sentenceRaw = fullText.slice(sentenceStart, sentenceEnd);
-    // Calculate selection relative to this new sentence string
-    const relStart = selectionStart - sentenceStart;
-    const relEnd = relStart + selectionLength;
-
-    // 2. Grab words surrounding the selection within this sentence
-    const beforePart = sentenceRaw.slice(0, relStart);
-    const selectedPart = sentenceRaw.slice(relStart, relEnd);
-    const afterPart = sentenceRaw.slice(relEnd);
-
-    // Get last N words from beforePart
-    // We match non-whitespace sequences
-    const beforeWords = beforePart.match(/\S+/g) || [];
-    const contextBefore = beforeWords.slice(-NUM_WORDS_CONTEXT).join(" ");
-
-    // Get first N words from afterPart
-    const afterWords = afterPart.match(/\S+/g) || [];
-    const contextAfter = afterWords.slice(0, NUM_WORDS_CONTEXT).join(" ");
-
-    // Reconstruct with ellipses if needed
-    const hasMoreBefore = beforeWords.length > NUM_WORDS_CONTEXT;
-    const hasMoreAfter = afterWords.length > NUM_WORDS_CONTEXT;
-
-    let result = "";
-    if (hasMoreBefore) result += "...";
-    result += contextBefore ? (hasMoreBefore ? " " : "") + contextBefore + " " : "";
-
-    // Append the selected word(s)
-    result += selectedPart.trim();
-
-    result += contextAfter ? " " + contextAfter : "";
-    if (hasMoreAfter) result += "...";
-
-    return result.trim();
-}
 
 interface ContentReaderProps {
     item: ContentItem;
@@ -179,11 +108,6 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
     const [selection, setSelection] = useState<TextSelection | null>(null);
     const contentRef = useRef<HTMLDivElement>(null);
 
-    // Handle text selection from any view
-    const handleTextSelect = useCallback((sel: TextSelection) => {
-        setSelection(sel);
-    }, []);
-
     const clearSelection = useCallback(() => {
         setSelection(null);
         // Also clear browser selection
@@ -236,7 +160,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                 }
 
                 // Extract the sentence containing the selection
-                const context = extractSentenceContext(fullText, selectionStart, text.length);
+                const context = extractSentenceSelectionContext(fullText, selectionStart, text.length);
 
                 // Get selection position
                 const rect = range.getBoundingClientRect();
@@ -276,7 +200,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
     // Calculate progress based on mode
     // Progress = 0% at start, increases as you complete items
     // On item 1 of 10 = 0%, on item 2 = 10%, ..., completed = 100%
-    const calculateProgress = (): number => {
+    const calculateProgress = useCallback((): number => {
         if (phase === 'start') return 0;
         if (phase === 'end') return 100;
 
@@ -293,7 +217,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
             default:
                 return 0;
         }
-    };
+    }, [mode, paragraphIndex, phase, sentenceIndex, totalParagraphs, totalSentences]);
 
     const progress = calculateProgress();
 
@@ -315,7 +239,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
 
         const debounce = setTimeout(saveProgress, 500);
         return () => clearTimeout(debounce);
-    }, [sentenceIndex, paragraphIndex, phase, mode, user?.uid, item.id]);
+    }, [calculateProgress, sentenceIndex, paragraphIndex, phase, mode, user?.uid, item.id, onUpdate, updateReadProgress]);
 
     // Handle bookmark
     const handleBookmark = async () => {

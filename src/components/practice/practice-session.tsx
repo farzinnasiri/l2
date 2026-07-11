@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { Term } from "@/types";
 import { PracticeTask } from "@/lib/practice-logic";
 import { PRACTICE_MODES, PracticeMode } from "@/constants/practice-config";
-import { generatePracticeTasksAction } from "@/app/practice/actions";
 import { ModeSelectionCard } from "./mode-selection-card";
 import { IntroCard } from "./intro-card";
 import { ContextInferenceTask } from "./context-inference-task";
@@ -18,9 +17,9 @@ import { useAuth } from "@/components/auth-context";
 import { useLanguage } from "@/components/language-context";
 import { AnimatePresence } from "framer-motion";
 import { createWideEvent } from "@/lib/wide-events";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
-import { Id } from "../../../convex/_generated/dataModel";
+import { Doc, Id } from "../../../convex/_generated/dataModel";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { termFromDoc } from "@/lib/convex-mappers";
@@ -33,6 +32,7 @@ export function PracticeSession() {
     const { language } = useLanguage();
     const router = useRouter();
     const recordPracticeResult = useMutation(api.terms.recordPracticeResult);
+    const generatePracticeTasks = useAction(api.practiceActions.generatePracticeTasks);
     const { playSound } = useSoundEffects();
 
     const [state, setState] = useState<SessionState>('mode-selection');
@@ -60,14 +60,17 @@ export function PracticeSession() {
 
         if (sessionSelection.terms.length === 0) return;
 
-        const selectionKey = sessionSelection.terms.map((term) => term._id).join(":");
+        const selectionKey = sessionSelection.terms.map((term: Doc<"terms">) => term._id).join(":");
         if (preparingSelectionKey.current === selectionKey) return;
         preparingSelectionKey.current = selectionKey;
 
         const prepareSession = async () => {
             const selected = sessionSelection.terms.map(termFromDoc);
             try {
-                const tasksWithOptions = await generatePracticeTasksAction(selected);
+                const tasksWithOptions = await generatePracticeTasks({
+                    termIds: sessionSelection.terms.map((term: Doc<"terms">) => term._id),
+                    language,
+                }) as PracticeTask[];
                 if (tasksWithOptions.length === 0) {
                     toast.error("No practice tasks could be created from these terms");
                     setState('mode-selection');
@@ -86,9 +89,9 @@ export function PracticeSession() {
         };
 
         prepareSession();
-    }, [sessionSelection, state]);
+    }, [generatePracticeTasks, language, sessionSelection, state]);
 
-    const handleModeSelect = (termCount: number, mode: PracticeMode) => {
+    const handleModeSelect = useCallback((termCount: number, mode: PracticeMode) => {
         playSound("ui.tap");
         setSessionSize(termCount);
         setPracticeMode(mode);
@@ -100,7 +103,7 @@ export function PracticeSession() {
         setPeekedTasks(new Set());
         preparingSelectionKey.current = null;
         setState('loading');
-    };
+    }, [playSound]);
 
     useEffect(() => {
         if (!user || state !== 'mode-selection' || typeof window === "undefined") return;
@@ -114,7 +117,7 @@ export function PracticeSession() {
 
         autoStartedMode.current = mode;
         handleModeSelect(size === 5 ? 5 : 10, mode);
-    }, [user, state]);
+    }, [handleModeSelect, user, state]);
 
     const handleStart = () => {
         playSound("ui.tap");

@@ -12,7 +12,7 @@ interface MissionStepProps {
 }
 
 
-export function MissionStep({ name, value, onChange, onNext }: MissionStepProps) {
+export function MissionStep({ name, value, onChange }: MissionStepProps) {
     const toggleMission = (id: number) => {
         if (value.includes(id)) {
             onChange(value.filter((m) => m !== id));
@@ -20,8 +20,6 @@ export function MissionStep({ name, value, onChange, onNext }: MissionStepProps)
             onChange([...value, id]);
         }
     };
-
-    const isCountValid = value.length >= 1 && value.length <= 2;
 
     return (
         <div className="flex flex-col items-center gap-8 w-full max-w-lg mx-auto px-4">

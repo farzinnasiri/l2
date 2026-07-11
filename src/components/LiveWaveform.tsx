@@ -1,9 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Button } from '@/components/ui/button';
-import { X } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 interface LiveWaveformProps {
     audioStream: MediaStream | null;
@@ -16,7 +14,7 @@ type AudioContextWindow = Window & typeof globalThis & {
     webkitAudioContext?: typeof AudioContext;
 };
 
-export function LiveWaveform({ audioStream, onStop, onCancel, duration }: LiveWaveformProps) {
+export function LiveWaveform({ audioStream }: LiveWaveformProps) {
     // Sample fewer bars for better responsiveness and visibility
     const [audioData, setAudioData] = useState<number[]>(new Array(60).fill(0));
     const analyserRef = useRef<AnalyserNode | null>(null);
@@ -83,12 +81,6 @@ export function LiveWaveform({ audioStream, onStop, onCancel, duration }: LiveWa
             }
         };
     }, [audioStream]);
-
-    const formatDuration = (seconds: number): string => {
-        const mins = Math.floor(seconds / 60);
-        const secs = seconds % 60;
-        return `${mins}:${secs.toString().padStart(2, '0')}`;
-    };
 
     return (
         <div className="flex items-center justify-between gap-[2px] h-10 w-full overflow-hidden">

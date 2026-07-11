@@ -4,11 +4,12 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import { usePathname } from "next/navigation";
 import { Speed } from "@/types";
 import { DEFAULT_VOICE, VOICES } from "@/lib/tts-config";
-import { generateSpeech } from "@/app/tts-actions";
 import { decodeAudioData, decodeBase64ToBytes, OPENAI_AUDIO_SAMPLE_RATE } from "@/lib/audio-utils";
 import { useLanguage, LANGUAGES } from "@/components/language-context";
 import { toast } from "sonner";
 import { ttsCache } from "@/lib/tts-cache";
+import { useAction } from "convex/react";
+import { api } from "../../convex/_generated/api";
 
 export interface TTSSegment {
     id: string;
@@ -71,6 +72,7 @@ function getSavedSpeed(): Speed {
 export function TTSProvider({ children }: { children: React.ReactNode }) {
     const { language } = useLanguage();
     const pathname = usePathname();
+    const generateSpeech = useAction(api.ai.generateSpeech);
     const [voice, setVoice] = useState<string>(getSavedVoice);
     const [speed, setSpeed] = useState<Speed>(getSavedSpeed);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -152,12 +154,15 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
         let base64Audio = await ttsCache.get(cacheKey);
 
         if (!base64Audio) {
-            base64Audio = await generateSpeech(text, playbackSpeed, voice);
+            base64Audio = await generateSpeech({ text, speed: playbackSpeed, voiceId: voice });
+            if (!base64Audio) {
+                throw new Error("TTS action returned no audio");
+            }
             await ttsCache.set(cacheKey, base64Audio);
         }
 
         return base64Audio;
-    }, [language, voice]);
+    }, [generateSpeech, language, voice]);
 
     const prefetchAudio = useCallback(async (text: string, playbackSpeed: Speed) => {
         try {

@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { termFromDoc } from "@/lib/convex-mappers";
 import { cn } from "@/lib/utils";
 import { useSoundEffects } from "@/components/sound-effects-provider";
+import { LearningActionsPanel } from "@/components/learning-actions-panel";
 
 type DashboardData = {
     battery: number;
@@ -295,9 +296,16 @@ function InboxPanel({ data }: { data: DashboardData }) {
             </section>
 
             <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
-                <div className="mb-5 flex items-center gap-2">
-                    <Library className="size-4 text-primary" />
-                    <h2 className="text-sm font-semibold">Recently captured</h2>
+                <div className="mb-5 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                        <Library className="size-4 text-primary" />
+                        <h2 className="text-sm font-semibold">Recently captured</h2>
+                    </div>
+                    <Button asChild variant="ghost" size="icon-sm" aria-label="Open term library">
+                        <Link href="/" onClick={() => playSound("ui.tap")}>
+                            <ArrowRight className="size-4" />
+                        </Link>
+                    </Button>
                 </div>
                 <RecentTerms terms={data.recentTerms} />
             </section>
@@ -353,23 +361,27 @@ export function HomeDashboard() {
                             <Metric label="Pieces read" value={data.completedPieces} />
                         </section>
 
-                        <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
-                            <div className="mb-4">
-                                <h2 className="text-sm font-semibold">Quick actions</h2>
-                            </div>
-                            <div className="grid gap-3">
-                                {practiceQuickActions.map((action) => (
-                                    <ActionRow
-                                        key={action.href}
-                                        href={action.href}
-                                        icon={action.icon}
-                                        title={action.title}
-                                        detail={action.detail}
-                                        primary={action.primary}
-                                    />
-                                ))}
-                            </div>
-                        </section>
+                        <div className="grid gap-5 lg:grid-cols-2">
+                            <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+                                <div className="mb-4">
+                                    <h2 className="text-sm font-semibold">Quick actions</h2>
+                                </div>
+                                <div className="grid gap-3">
+                                    {practiceQuickActions.map((action) => (
+                                        <ActionRow
+                                            key={action.href}
+                                            href={action.href}
+                                            icon={action.icon}
+                                            title={action.title}
+                                            detail={action.detail}
+                                            primary={action.primary}
+                                        />
+                                    ))}
+                                </div>
+                            </section>
+
+                            <LearningActionsPanel />
+                        </div>
 
                         <ConsistencyPanel charge={data.battery} heatmap={data.heatmap} />
 

@@ -19,10 +19,23 @@ export type MeaningSuggestion = {
 };
 
 export type ContextAwareMeaning = {
+    term: string;
     translation: string;
     grammaticalContext: string;
     contextTranslation: string;
 };
+
+export type TextModelKind =
+    | "chat"
+    | "content"
+    | "fast"
+    | "roleplayScenario"
+    | "roleplayPromptCompiler"
+    | "roleplayReviewer"
+    | "readingPlanner"
+    | "readingWriter"
+    | "readingReviewer"
+    | "readingStructurer";
 
 export const getOpenAIApiKey = (): string => {
     const apiKey = process.env.OPENAI_API_KEY;
@@ -30,24 +43,41 @@ export const getOpenAIApiKey = (): string => {
     return apiKey;
 };
 
-export function createChatModel(kind: "chat" | "content" | "fast", temperature = 0.7) {
-    return new ChatOpenAI({
+function modelSupportsTemperature(model: string) {
+    return !/^(gpt-5|o[134])(?:[.-]|$)/i.test(model);
+}
+
+function chatModelOptions(
+    kind: TextModelKind,
+    temperature?: number,
+    maxTokens?: number,
+    reasoningEffort?: "low" | "medium" | "high",
+) {
+    const model = AI_MODELS[kind];
+    return {
         apiKey: getOpenAIApiKey(),
-        model: AI_MODELS[kind],
-        temperature,
-    });
+        model,
+        ...(modelSupportsTemperature(model) && temperature !== undefined ? { temperature } : {}),
+        ...(maxTokens !== undefined ? { maxTokens } : {}),
+        ...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
+    };
+}
+
+export function createChatModel(kind: TextModelKind, temperature = 0.7) {
+    return new ChatOpenAI(chatModelOptions(kind, temperature));
 }
 
 export async function structuredOutput<T extends z.ZodType>(
     schema: T,
     prompt: string,
     options: {
-        model?: "chat" | "content" | "fast";
+        model?: TextModelKind;
         temperature?: number;
+        reasoningEffort?: "low" | "medium" | "high";
         name: string;
     },
 ): Promise<z.infer<T>> {
-    const model = createChatModel(options.model ?? "fast", options.temperature ?? 0.4);
+    const model = new ChatOpenAI(chatModelOptions(options.model ?? "fast", options.temperature ?? 0.4, undefined, options.reasoningEffort));
     const structured = model.withStructuredOutput(schema, {
         name: options.name,
         strict: true,
@@ -57,14 +87,9 @@ export async function structuredOutput<T extends z.ZodType>(
 
 export async function textOutput(
     messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
-    options: { model?: "chat" | "content" | "fast"; temperature?: number; maxTokens?: number } = {},
+    options: { model?: TextModelKind; temperature?: number; maxTokens?: number } = {},
 ): Promise<string> {
-    const model = new ChatOpenAI({
-        apiKey: getOpenAIApiKey(),
-        model: AI_MODELS[options.model ?? "fast"],
-        temperature: options.temperature ?? 0.7,
-        maxTokens: options.maxTokens,
-    });
+    const model = new ChatOpenAI(chatModelOptions(options.model ?? "fast", options.temperature ?? 0.7, options.maxTokens));
     const response = await model.invoke(messages);
     const content = response.content;
     if (typeof content === "string") return content.trim();
@@ -73,14 +98,9 @@ export async function textOutput(
 
 export async function webSearchTextOutput(
     prompt: string,
-    options: { model?: "chat" | "content" | "fast"; temperature?: number; maxTokens?: number } = {},
+    options: { model?: TextModelKind; temperature?: number; maxTokens?: number } = {},
 ): Promise<string> {
-    const model = new ChatOpenAI({
-        apiKey: getOpenAIApiKey(),
-        model: AI_MODELS[options.model ?? "fast"],
-        temperature: options.temperature ?? 0.4,
-        maxTokens: options.maxTokens,
-    });
+    const model = new ChatOpenAI(chatModelOptions(options.model ?? "fast", options.temperature ?? 0.4, options.maxTokens));
     const response = await model.invoke(prompt, {
         tools: [
             tools.webSearch({
@@ -124,10 +144,41 @@ Return only the requested structured fields.
 };
 
 const contextAwareMeaningSchema = z.object({
+    term: z.string().trim().min(1),
     translation: z.string(),
     grammaticalContext: z.string(),
     contextTranslation: z.string(),
 });
+
+function resolveSaveableTerm(proposedTerm: string, contextSentence: string): string {
+    const cleanTerm = proposedTerm.trim().replace(/^["“”']+|["“”']+$/g, "");
+    const contextLower = contextSentence.toLocaleLowerCase();
+    const directIndex = contextLower.indexOf(cleanTerm.toLocaleLowerCase());
+
+    if (directIndex >= 0) {
+        return contextSentence.slice(directIndex, directIndex + cleanTerm.length).trim();
+    }
+
+    // A model can occasionally join fragments from adjacent sentences. Keep the
+    // first complete fragment that actually exists in the supplied context.
+    const matchingFragment = cleanTerm
+        .split(/[.!?;]+/)
+        .map((fragment) => fragment.trim())
+        .filter(Boolean)
+        .map((fragment) => ({
+            fragment,
+            index: contextLower.indexOf(fragment.toLocaleLowerCase()),
+        }))
+        .find(({ index }) => index >= 0);
+
+    if (matchingFragment) {
+        return contextSentence
+            .slice(matchingFragment.index, matchingFragment.index + matchingFragment.fragment.length)
+            .trim();
+    }
+
+    return cleanTerm;
+}
 
 export const getContextAwareMeaning = async (
     term: string,
@@ -145,11 +196,24 @@ export const getContextAwareMeaning = async (
         const result = await structuredOutput(
             contextAwareMeaningSchema,
             `
-You are a language learning assistant. A user is learning ${language} and has selected the word/phrase "${term}" from this sentence:
+You are a language learning assistant. A user is learning ${language} and selected these characters from a sentence:
+
+"${term}"
+
+Sentence context:
 
 "${contextSentence}"
 
-Provide the meaning of "${term}" as it is used in THIS SPECIFIC context.
+Return a term field containing the canonical, saveable ${language} word or short phrase to add to the learner's term library.
+
+The selected characters may begin or end mid-word, include a typo-like fragment, or cross two unrelated words. Resolve them from the sentence context:
+- Return one coherent word or a single natural phrase, not arbitrary selected characters.
+- Complete an obvious partial word or phrase using the exact text in the context.
+- Never merge fragments across a sentence boundary or save a mash-up of unrelated words.
+- When a selection crosses a boundary, choose the most useful complete word or phrase it overlaps.
+- Keep the term in ${language}; do not return English, ellipses, quotation marks, or an explanation in the term field.
+
+Then provide the meaning, grammatical context, and context translation for the resolved term as used in this specific context. Do not describe the user selection as OCR or malformed text.
 `.trim(),
             { model: "fast", temperature: 0.2, name: "context_aware_meaning" },
         );
@@ -160,7 +224,10 @@ Provide the meaning of "${term}" as it is used in THIS SPECIFIC context.
             .success()
             .emit();
 
-        return result;
+        return {
+            ...result,
+            term: resolveSaveableTerm(result.term, contextSentence),
+        };
     } catch (error) {
         wideEvent
             .endTiming('llm_call')

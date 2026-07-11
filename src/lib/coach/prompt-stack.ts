@@ -1,0 +1,50 @@
+import { CHAT_CONFIG } from "@/constants/chat-config";
+import { BASE_COACH_SYSTEM_PROMPT } from "./base-prompt";
+import { buildAdaptiveCoachPolicy } from "./adaptive-policy";
+import { buildCoachProfileBlock } from "./profile-block";
+import type { CoachProfile } from "./types";
+
+export type CoachPromptMessage = {
+  role: "system" | "user" | "assistant";
+  content: string;
+};
+
+export type CoachPromptStackInput = {
+  profile: CoachProfile;
+  targetLanguage: string;
+  flowPrompt: string;
+  history?: CoachPromptMessage[];
+  userMessage: string;
+  extraSystemPrompts?: string[];
+};
+
+export function buildStableCoachContext(profile: CoachProfile, targetLanguage: string): CoachPromptMessage[] {
+  return [
+    { role: "system", content: BASE_COACH_SYSTEM_PROMPT },
+    { role: "system", content: buildCoachProfileBlock(profile, targetLanguage) },
+    { role: "system", content: buildAdaptiveCoachPolicy(profile, targetLanguage) },
+  ];
+}
+
+export function buildCoachPromptStack(input: CoachPromptStackInput): CoachPromptMessage[] {
+  return [
+    ...buildStableCoachContext(input.profile, input.targetLanguage),
+    { role: "system", content: input.flowPrompt },
+    ...(input.extraSystemPrompts ?? []).map((content) => ({ role: "system" as const, content })),
+    ...(input.history ?? []),
+    { role: "user", content: input.userMessage },
+  ];
+}
+
+export function logCoachPromptStack(label: string, messages: CoachPromptMessage[]) {
+  if (!CHAT_CONFIG.debugMode) return;
+  const sensitive = process.env.NODE_ENV === "development" && process.env.COACH_PROMPT_DEBUG_SENSITIVE === "true";
+  console.log("[coach.prompt]", {
+    mode: label,
+    messages: messages.map((message) => ({
+      role: message.role,
+      characters: message.content.length,
+      ...(sensitive ? { content: message.content } : {}),
+    })),
+  });
+}

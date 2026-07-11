@@ -1,8 +1,8 @@
 // =============================================================================
-// ADJACENT TOPICS - Exploration topics related to each user domain
+// READING LAB TOPICS - Exploration topics related to each user domain
 // =============================================================================
-// These are intellectually adjacent topics that spark discovery.
-// Used when the Director rolls "Exploration" mode (~20% of the time).
+// Used by the Reading Lab wizard and generator when the user asks for an
+// adjacent or surprise topic.
 
 export const ADJACENT_TOPICS: Record<string, string[]> = {
     // =========================================================================

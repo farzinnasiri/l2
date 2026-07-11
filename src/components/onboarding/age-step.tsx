@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { motion, useScroll, useSpring, useTransform } from "framer-motion";
-import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 interface AgeStepProps {
@@ -13,8 +11,8 @@ interface AgeStepProps {
     onNext: () => void;
 }
 
-export function AgeStep({ name, value, onChange, onNext }: AgeStepProps) {
-    const years = Array.from({ length: 2026 - 1950 }, (_, i) => 1950 + i).reverse();
+export function AgeStep({ name, value, onChange }: AgeStepProps) {
+    const years = useMemo(() => Array.from({ length: 2026 - 1950 }, (_, index) => 1950 + index).reverse(), []);
     const scrollRef = useRef<HTMLDivElement>(null);
     const [isScrolling, setIsScrolling] = useState(false);
     const itemHeight = 60;
@@ -27,7 +25,7 @@ export function AgeStep({ name, value, onChange, onNext }: AgeStepProps) {
                 scrollRef.current.scrollTop = index * itemHeight;
             }
         }
-    }, []);
+    }, [value, years]);
 
     const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
         const container = e.currentTarget;
@@ -67,7 +65,7 @@ export function AgeStep({ name, value, onChange, onNext }: AgeStepProps) {
                     onScrollEnd={handleScrollEnd}
                     className="h-full w-full overflow-y-scroll snap-y snap-mandatory no-scrollbar py-[120px] z-20"
                 >
-                    {years.map((year, i) => {
+                    {years.map((year) => {
                         const isActive = value === year;
                         return (
                             <div

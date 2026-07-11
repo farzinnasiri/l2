@@ -9,11 +9,6 @@ import { PERSONAS, PROFICIENCY_LEVELS } from './onboarding';
 
 export const CHAT_CONFIG = {
     // =========================================================================
-    // AI Model Configuration
-    // =========================================================================
-    model: process.env.CHAT_MODEL || "gpt-5.4-mini",
-
-    // =========================================================================
     // Debug Mode
     // =========================================================================
     /** When true, logs the full system prompt to console on each turn */
@@ -27,16 +22,6 @@ export const CHAT_CONFIG = {
      * This is the single source of truth for the turn limit.
      */
     maxTurnsPerSession: 20,
-
-    // =========================================================================
-    // History Management
-    // =========================================================================
-    /** 
-     * Maximum number of messages to include in AI context (rolling window).
-     * This is the total count including both user and assistant messages.
-     * Future enhancement: could add summarization for longer conversations.
-     */
-    maxHistoryMessages: 20,
 
     // =========================================================================
     // Language Rules

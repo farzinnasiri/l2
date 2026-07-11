@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Loader2, Wand2 } from "lucide-react";
-import { translate, generateMeanings } from "@/app/actions";
 import { toast } from "sonner";
 import { LevelSlider } from "@/components/level-slider";
 import { MagicWandPicker } from "@/components/magic-wand-picker";
@@ -16,7 +15,7 @@ import { MeaningsEditor } from "@/components/meanings-editor";
 import { Term, TermMeaning } from "@/types";
 import type { MeaningSuggestion } from "@/lib/ai-service";
 import { createWideEvent } from "@/lib/wide-events";
-import { useMutation } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { termFromDoc } from "@/lib/convex-mappers";
 import { useSoundEffects } from "@/components/sound-effects-provider";
@@ -50,6 +49,8 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
 
     const { language } = useLanguage();
     const createTerm = useMutation(api.terms.create);
+    const translate = useAction(api.ai.translate);
+    const generateMeanings = useAction(api.ai.generateMeanings);
     const { playSound } = useSoundEffects();
 
     const handleGenerateMeanings = async () => {
@@ -61,7 +62,7 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
         setLoadingSuggestions(true);
         setShowPicker(true);
         try {
-            const result = await generateMeanings(term, LANGUAGES[language].label);
+            const result = await generateMeanings({ term, language: LANGUAGES[language].label });
             setSuggestions(result);
         } catch (error) {
             console.error(error);
@@ -98,7 +99,7 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
 
             // If no meanings selected/added, fall back to single translation
             if (finalMeanings.length === 0) {
-                const translation = await translate(term);
+                const translation = await translate({ term });
                 finalMeanings = [{
                     translation: translation.termTranslation,
                 }];

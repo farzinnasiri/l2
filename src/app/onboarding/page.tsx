@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useOnboarding } from "@/components/onboarding-provider";
 import { UserProfile } from "@/types/user";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
+import { ChevronLeft, ArrowRight } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { useMutation } from "convex/react";

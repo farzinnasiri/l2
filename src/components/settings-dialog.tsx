@@ -92,7 +92,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
             : DEFAULT_THEME_COLOR;
         setThemeColor(storedThemeColor);
         saveThemeColor(storedThemeColor);
-    }, [storedSettings, setVoice, setSpeed, setLanguage, setTheme]);
+    }, [storedSettings, setVoice, setSpeed, setLanguage, setTheme, setSoundEffectsEnabled]);
 
     // Capture initial state when dialog opens
     useEffect(() => {

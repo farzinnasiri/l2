@@ -28,9 +28,8 @@ export const FEED_CONFIG = {
     featureRoute: "/feed",
 
     // =========================================================================
-    // AI Model Configuration
+    // Content Generation Tuning
     // =========================================================================
-    model: process.env.CONTENT_MODEL || "gpt-5.4",
     thinkingLevel: "LOW" as const,
     qualityPassEnabled: true,
     qualityPassTemperature: 0.6,

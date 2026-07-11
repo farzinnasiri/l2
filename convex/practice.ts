@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query } from "./_generated/server";
+import { internalQuery, query } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { languageValidator } from "./validators";
 import { requireUserId } from "./users";
@@ -46,9 +46,23 @@ export const selectSessionTerms = query({
       .take(PRACTICE_LIMITS.candidateTerms);
 
     return {
-      terms: selectTerms(candidates, args.sessionSize, args.mode, Date.now()),
-      hasTerms: candidates.length > 0,
+      terms: selectTerms(candidates.filter((term) => !term.isArchived), args.sessionSize, args.mode, Date.now()),
+      hasTerms: candidates.some((term) => !term.isArchived),
     };
+  },
+});
+
+export const getTermsForTaskGeneration = internalQuery({
+  args: {
+    termIds: v.array(v.id("terms")),
+    language: languageValidator,
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const terms = await Promise.all(args.termIds.map((termId) => ctx.db.get(termId)));
+    return terms.filter((term): term is TermDoc => (
+      term !== null && term.userId === userId && term.language === args.language && !term.isArchived
+    ));
   },
 });
 

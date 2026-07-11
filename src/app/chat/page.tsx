@@ -1,29 +1,48 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
-import { Send, Mic, ArrowUp, Loader2, Square, Plus } from "lucide-react";
+import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useId } from "react";
+import { ArrowUp, BookOpen, Bookmark, ChevronRight, Clock3, Flag, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+    MessageScroller,
+    MessageScrollerButton,
+    MessageScrollerContent,
+    MessageScrollerItem,
+    MessageScrollerProvider,
+    MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
 import { useLanguage, LANGUAGES } from "@/components/language-context";
 import { useAuth } from "@/components/auth-context";
 import { useOnboarding } from "@/components/onboarding-provider";
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
+import { useRoleplayPace } from "@/hooks/use-roleplay-pace";
+import { clearStoredRoleplaySessionId, readStoredRoleplaySessionId, useActiveRoleplaySession } from "@/hooks/use-active-roleplay-session";
 import { LiveWaveform } from "@/components/LiveWaveform";
 import { convertBlobToBase64 } from "@/lib/audio-utils";
-import { transcribeAudioAction } from "@/app/transcribe-actions";
-import { sendChatMessageToAI, translateTextAction, explainGrammarAction } from "@/app/chat-actions";
 import { ChatMessage as ChatMessageType, ChatSession } from "@/types/chat";
+import type { RoleplayReview, RoleplayReviewTermCandidate } from "@/types/roleplay";
 import { CHAT_CONFIG } from "@/constants/chat-config";
 import { ChatBubble } from "@/components/chat/chat-bubble";
+import { ReadingLabEmptyEntry, ReadingLabFlow, type ReadingQuickAction } from "@/components/chat/reading-lab-flow";
+import { RoleplayFlow } from "@/components/chat/roleplay-flow";
+import { RoleplaySceneCard } from "@/components/chat/roleplay-conversation";
+import { RoleplayPaceIndicator } from "@/components/chat/roleplay-pace-indicator";
+import { CoachActionDock } from "@/components/chat/coach-action-dock";
+import { ROLEPLAY_COACH_ACTIONS, ROLEPLAY_DRAFT_ACTION, RoleplayCoachSidebar, type RoleplayCoachQuickAction } from "@/components/chat/roleplay-coach-sidebar";
+import { TextSelectionPopover } from "@/components/digest/text-selection-popover";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
 import { useTTS } from "@/components/tts-context";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
-import { Id } from "../../../convex/_generated/dataModel";
-import { chatMessageFromDoc, chatSessionFromDoc } from "@/lib/convex-mappers";
+import { Doc, Id } from "../../../convex/_generated/dataModel";
+import { chatMessageFromDoc, chatSessionFromDoc, roleplayMessageFromDoc } from "@/lib/convex-mappers";
 import { APP_HEADER, ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
 import { cn } from "@/lib/utils";
 import { useSoundEffects } from "@/components/sound-effects-provider";
+import { calculateRoleplayPaceTargetMs } from "@/lib/roleplay/roleplay-pace";
 
 // =============================================================================
 // Types
@@ -37,6 +56,53 @@ interface DisplayMessage {
     isLoading?: boolean;
 }
 
+type RoleplayCanvasMessage = {
+    id: string;
+    role: "user" | "npc" | "scene";
+    speakerName?: string;
+    content: string;
+    translation?: string;
+    sceneIndex: number;
+    turnIndex: number;
+    paceTargetMs?: number;
+    createdAt: Date;
+    isLoading?: boolean;
+    isError?: boolean;
+};
+
+type RoleplayTextSelection = {
+    text: string;
+    context: string;
+    position: { x: number; y: number };
+};
+
+const READING_QUICK_ACTION_MESSAGES: Record<ReadingQuickAction, string> = {
+    main_idea: "Help me find the main idea of this reading.",
+    vocabulary: "Show me useful vocabulary from this reading.",
+    grammar: "Teach me one useful grammar point from this reading.",
+    discuss: "Ask me a question about the ideas in this reading.",
+};
+
+const READING_QUICK_ACTIONS: Array<{ id: ReadingQuickAction; label: string }> = [
+    { id: "main_idea", label: "Main idea" },
+    { id: "vocabulary", label: "Vocabulary" },
+    { id: "grammar", label: "Grammar" },
+    { id: "discuss", label: "Discuss" },
+];
+
+const ACTIVE_CHAT_SESSION_KEY = "l2.activeChatSessionId";
+const ACTIVE_CHAT_MODE_KEY = "l2.activeChatMode";
+type ActiveChatMode = "chat" | "reading_lab" | "roleplay";
+
+function setStoredChatMode(mode: ActiveChatMode) {
+    window.localStorage.setItem(ACTIVE_CHAT_MODE_KEY, mode);
+}
+
+function getStoredChatMode(): ActiveChatMode {
+    const mode = window.localStorage.getItem(ACTIVE_CHAT_MODE_KEY);
+    return mode === "reading_lab" || mode === "roleplay" ? mode : "chat";
+}
+
 // =============================================================================
 // Component
 // =============================================================================
@@ -47,11 +113,19 @@ export default function ChatPage() {
     const { user } = useAuth();
     const { profile } = useOnboarding();
     const { playSound } = useSoundEffects();
+    const sendChatMessage = useAction(api.chatActions.sendMessage);
+    const sendRoleplayTurn = useAction(api.roleplayActions.sendRoleplayTurn);
+    const generateRoleplayReview = useAction(api.roleplayActions.generateReview);
+    const generateRoleplayScenario = useAction(api.roleplayActions.generateScenario);
+    const finishRoleplay = useMutation(api.roleplay.finish);
+    const translateChatText = useAction(api.ai.translateChatText);
+    const transcribeAudio = useAction(api.ai.transcribe);
 
     // Session state
     const [session, setSession] = useState<ChatSession | null>(null);
     const [isLoadingSession, setIsLoadingSession] = useState(true);
     const [turnCount, setTurnCount] = useState(0);
+    const [selectedSessionId, setSelectedSessionId] = useState<Id<"chatSessions"> | null>(null);
 
     // Audio recording
     const {
@@ -69,25 +143,87 @@ export default function ChatPage() {
 
     // Messages
     const [messages, setMessages] = useState<DisplayMessage[]>([]);
+    const [optimisticRoleplayMessages, setOptimisticRoleplayMessages] = useState<RoleplayCanvasMessage[]>([]);
     const [input, setInput] = useState("");
-    const bottomRef = useRef<HTMLDivElement>(null);
+    const [isReadingLabActive, setIsReadingLabActive] = useState(false);
+    const [isRoleplayActive, setIsRoleplayActive] = useState(false);
+    const [isFinishingRoleplay, setIsFinishingRoleplay] = useState(false);
+    const [activeRoleplaySessionId, setActiveRoleplaySessionId] = useState<Id<"roleplaySessions"> | null>(null);
+    const [coachOpen, setCoachOpen] = useState(false);
+    const [pendingCoachAction, setPendingCoachAction] = useState<RoleplayCoachQuickAction | null>(null);
+    const [pendingCoachPrompt, setPendingCoachPrompt] = useState<string | null>(null);
+    const [roleplayTextSelection, setRoleplayTextSelection] = useState<RoleplayTextSelection | null>(null);
+    const [quickActionsOpen, setQuickActionsOpen] = useState(true);
+    const [roleplayActionsOpen, setRoleplayActionsOpen] = useState(false);
+    const [historyOpen, setHistoryOpen] = useState(false);
+    const [shouldResumeSessionArtifact, setShouldResumeSessionArtifact] = useState(false);
+    const [openedReadingPiece, setOpenedReadingPiece] = useState<Doc<"readingLabPieces"> | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
 
     // TTS
     const { play: playTTS, stop: stopTTS, isPlaying: isTTSPlaying, currentText: currentTTSText } = useTTS();
-    const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
 
     // Abort controller for cancelling requests
     const abortControllerRef = useRef<AbortController | null>(null);
     const isMountedRef = useRef(true);
+    const syncedMessageSessionIdRef = useRef<string | null>(null);
+    const reviewGenerationSessionRef = useRef<string | null>(null);
     const recentSessionDoc = useQuery(api.chat.getMostRecentSession, user ? {} : "skip");
+    const selectedSessionDoc = useQuery(
+        api.chat.getSession,
+        user && selectedSessionId ? { sessionId: selectedSessionId } : "skip",
+    );
     const messageDocs = useQuery(
         api.chat.listMessages,
         session ? { sessionId: session.id as Id<"chatSessions"> } : "skip",
     );
+    const sessionReadingPiece = useQuery(
+        api.readingLab.getForSession,
+        session ? { sessionId: session.id as Id<"chatSessions"> } : "skip",
+    );
+    const sessionRoleplay = useActiveRoleplaySession(activeRoleplaySessionId);
+    const sessionRoleplayReview = sessionRoleplay
+        ? (sessionRoleplay as { review?: RoleplayReview }).review
+        : undefined;
+    const roleplayMessageDocs = useQuery(
+        api.roleplay.listMessages,
+        activeRoleplaySessionId ? { roleplaySessionId: activeRoleplaySessionId } : "skip",
+    );
+    const roleplayCanvasMessages: RoleplayCanvasMessage[] = [
+        ...(roleplayMessageDocs ?? []).map(roleplayMessageFromDoc),
+        ...optimisticRoleplayMessages,
+    ];
+    const isRoleplayConversationActive = isRoleplayActive && Boolean(activeRoleplaySessionId);
+    const lastStableRoleplayPrompt = [...roleplayCanvasMessages]
+        .reverse()
+        .find((message) => (message.role === "npc" || message.role === "scene") && !message.isLoading && !message.isError);
+    const lastStableRoleplayPromptId = lastStableRoleplayPrompt?.id;
+    const scenarioPaceTargetMs = sessionRoleplay?.scenario && lastStableRoleplayPrompt
+        ? calculateRoleplayPaceTargetMs({
+            baseSeconds: sessionRoleplay.scenario.turnTimeLimitSeconds,
+            promptText: lastStableRoleplayPrompt.content,
+            pressure: sessionRoleplay.request.pressure,
+            difficulty: sessionRoleplay.request.difficulty,
+        })
+        : undefined;
+    const {
+        view: roleplayPaceView,
+        capture: captureRoleplayPace,
+        resume: resumeRoleplayPace,
+        markTranslationUsed: markRoleplayTranslationUsed,
+        setSystemWaiting: setRoleplaySystemWaiting,
+    } = useRoleplayPace({
+        enabled: isRoleplayConversationActive && sessionRoleplay?.status === "active",
+        promptId: lastStableRoleplayPromptId,
+        targetMs: lastStableRoleplayPrompt?.paceTargetMs ?? scenarioPaceTargetMs,
+    });
+    const sessionHistory = usePaginatedQuery(
+        api.chat.listSessionHistory,
+        user && historyOpen ? {} : "skip",
+        { initialNumItems: 12 },
+    );
     const createSession = useMutation(api.chat.createSession);
-    const beginTurn = useMutation(api.chat.beginTurn);
-    const completeTurn = useMutation(api.chat.completeTurn);
+    const startRoleplay = useMutation(api.roleplay.start);
 
     // ==========================================================================
     // Session Initialization
@@ -103,43 +239,146 @@ export default function ChatPage() {
     }, []);
 
     useEffect(() => {
-        const initSession = async () => {
-            if (!user?.uid) return;
+        if (!user?.uid) {
+            setSelectedSessionId(null);
+            setSession(null);
+            setMessages([]);
+            setTurnCount(0);
+            window.localStorage.removeItem(ACTIVE_CHAT_MODE_KEY);
+            setShouldResumeSessionArtifact(false);
+            setIsLoadingSession(false);
+            return;
+        }
 
-            setIsLoadingSession(true);
-            try {
-                if (recentSessionDoc === undefined) return;
-                let nextSession = recentSessionDoc ? chatSessionFromDoc(recentSessionDoc) : null;
-                if (!nextSession) {
-                    const created = await createSession();
-                    if (!created) return;
-                    nextSession = chatSessionFromDoc(created);
-                }
-                if (!isMountedRef.current) return;
-
-                setSession(nextSession);
-                setTurnCount(nextSession.turnCount);
-            } catch (error) {
-                console.error('Failed to initialize session:', error);
-            } finally {
-                if (isMountedRef.current) {
-                    setIsLoadingSession(false);
-                }
-            }
-        };
-
-        initSession();
-    }, [user?.uid, recentSessionDoc, createSession]);
+        const cachedSessionId = window.localStorage.getItem(ACTIVE_CHAT_SESSION_KEY) as Id<"chatSessions"> | null;
+        if (cachedSessionId) {
+            setSelectedSessionId(cachedSessionId);
+        } else {
+            setIsLoadingSession(false);
+        }
+    }, [user?.uid]);
 
     useEffect(() => {
-        if (!messageDocs) return;
+        if (!user?.uid || !selectedSessionId) return;
+        if (selectedSessionDoc === undefined) {
+            setIsLoadingSession(true);
+            return;
+        }
+
+        if (!selectedSessionDoc) {
+            window.localStorage.removeItem(ACTIVE_CHAT_SESSION_KEY);
+            setSelectedSessionId(null);
+            setSession(null);
+            setMessages([]);
+            setTurnCount(0);
+            setIsReadingLabActive(false);
+            setIsRoleplayActive(false);
+            setActiveRoleplaySessionId(null);
+            setCoachOpen(false);
+            setOpenedReadingPiece(null);
+            setShouldResumeSessionArtifact(false);
+            setIsLoadingSession(false);
+            return;
+        }
+
+        const nextSession = chatSessionFromDoc(selectedSessionDoc);
+        setSession(nextSession);
+        setTurnCount(nextSession.turnCount);
+        const storedMode = getStoredChatMode();
+        setIsReadingLabActive(storedMode === "reading_lab");
+        setIsRoleplayActive(storedMode === "roleplay");
+        if (storedMode === "roleplay" && !activeRoleplaySessionId) {
+            const storedRoleplayId = readStoredRoleplaySessionId();
+            if (storedRoleplayId) setActiveRoleplaySessionId(storedRoleplayId);
+        }
+        setShouldResumeSessionArtifact(storedMode !== "chat");
+        setIsLoadingSession(false);
+    }, [activeRoleplaySessionId, selectedSessionDoc, selectedSessionId, user?.uid]);
+
+    const ensureSession = useCallback(async () => {
+        if (session) return session;
+        const baseSessionDoc = recentSessionDoc ?? await createSession();
+        if (!baseSessionDoc) return null;
+        const nextSession = chatSessionFromDoc(baseSessionDoc);
+        window.localStorage.setItem(ACTIVE_CHAT_SESSION_KEY, nextSession.id);
+        setSelectedSessionId(nextSession.id as Id<"chatSessions">);
+        setSession(nextSession);
+        setTurnCount(nextSession.turnCount);
+        return nextSession;
+    }, [createSession, recentSessionDoc, session]);
+
+    useEffect(() => {
+        if (!messageDocs || !session) return;
+        const currentSessionId = session.id;
+        const isDifferentSession = syncedMessageSessionIdRef.current !== currentSessionId;
         const existingMessages = messageDocs.map(chatMessageFromDoc);
-        setMessages(existingMessages.map((m: ChatMessageType) => ({
+        const nextMessages = existingMessages.map((m: ChatMessageType) => ({
             id: m.id,
-            role: m.role === 'user' ? 'user' : 'ai',
+            role: m.role === 'user' ? 'user' as const : 'ai' as const,
             content: m.content,
-        })));
-    }, [messageDocs]);
+        }));
+        setMessages((prev) => {
+            const hasInFlightOptimisticReply = prev.some((message) => message.id.startsWith("temp-") && message.isLoading);
+            if (!isDifferentSession && (hasInFlightOptimisticReply || nextMessages.length < prev.length)) {
+                return prev;
+            }
+            const isSame =
+                nextMessages.length === prev.length &&
+                nextMessages.every((message, index) => (
+                    message.id === prev[index]?.id &&
+                    message.role === prev[index]?.role &&
+                    message.content === prev[index]?.content
+                ));
+            return isSame ? prev : nextMessages;
+        });
+        syncedMessageSessionIdRef.current = currentSessionId;
+    }, [messageDocs, session]);
+
+    useEffect(() => {
+        setOptimisticRoleplayMessages([]);
+        setCoachOpen(false);
+        setPendingCoachAction(null);
+        setPendingCoachPrompt(null);
+        setRoleplayTextSelection(null);
+    }, [activeRoleplaySessionId]);
+
+    const roleplayResumeState = sessionRoleplay === undefined
+        ? "loading"
+        : sessionRoleplay?._id ?? null;
+
+    useEffect(() => {
+        if (!shouldResumeSessionArtifact || !session?.id || getStoredChatMode() !== "roleplay") return;
+        if (roleplayResumeState === "loading") return;
+        if (!roleplayResumeState) {
+            setIsRoleplayActive(false);
+            setActiveRoleplaySessionId(null);
+            setCoachOpen(false);
+            setStoredChatMode("chat");
+            setShouldResumeSessionArtifact(false);
+            return;
+        }
+        setIsRoleplayActive(true);
+        setIsReadingLabActive(false);
+        setOpenedReadingPiece(null);
+        setActiveRoleplaySessionId(roleplayResumeState);
+        setCoachOpen(false);
+    }, [roleplayResumeState, session?.id, shouldResumeSessionArtifact]);
+
+    useEffect(() => {
+        if (isReadingLabActive && sessionReadingPiece?.status === "ready") {
+            setShouldResumeSessionArtifact(true);
+        }
+    }, [isReadingLabActive, sessionReadingPiece?.status]);
+
+    useEffect(() => {
+        if (!activeRoleplaySessionId || sessionRoleplay?.status !== "completed" || sessionRoleplayReview) return;
+        if (reviewGenerationSessionRef.current === activeRoleplaySessionId) return;
+        reviewGenerationSessionRef.current = activeRoleplaySessionId;
+        void generateRoleplayReview({ roleplaySessionId: activeRoleplaySessionId }).catch((error) => {
+            console.error("Failed to generate roleplay review:", error);
+            reviewGenerationSessionRef.current = null;
+        });
+    }, [activeRoleplaySessionId, generateRoleplayReview, sessionRoleplay?.status, sessionRoleplayReview]);
 
     // ==========================================================================
     // New Session
@@ -150,6 +389,7 @@ export default function ChatPage() {
 
         // Cancel any pending request
         abortControllerRef.current?.abort();
+        stopTTS();
 
         setIsLoadingSession(true);
         try {
@@ -159,9 +399,20 @@ export default function ChatPage() {
             const newSession = chatSessionFromDoc(created);
             if (!isMountedRef.current) return;
 
+            syncedMessageSessionIdRef.current = null;
+            window.localStorage.setItem(ACTIVE_CHAT_SESSION_KEY, newSession.id);
+            setStoredChatMode("chat");
+            setShouldResumeSessionArtifact(false);
+            setSelectedSessionId(newSession.id as Id<"chatSessions">);
             setSession(newSession);
             setMessages([]);
             setTurnCount(0);
+            setIsReadingLabActive(false);
+            setIsRoleplayActive(false);
+            setActiveRoleplaySessionId(null);
+            setCoachOpen(false);
+            setOpenedReadingPiece(null);
+            setHistoryOpen(false);
         } catch (error) {
             console.error('Failed to create new session:', error);
         } finally {
@@ -184,23 +435,20 @@ export default function ChatPage() {
     }, [stopTTS]);
 
     const handleTranslate = useCallback(async (text: string): Promise<string> => {
-        return await translateTextAction(text, langConfig.label);
-    }, [langConfig.label]);
-
-    const handleGrammar = useCallback(async (text: string): Promise<string> => {
-        return await explainGrammarAction(text, langConfig.label);
-    }, [langConfig.label]);
+        return await translateChatText({ text, language: langConfig.label });
+    }, [langConfig.label, translateChatText]);
 
     // ==========================================================================
     // Send Message
     // ==========================================================================
 
-    const handleSend = useCallback(async () => {
+    const sendMessageText = useCallback(async (messageText: string, quickAction?: ReadingQuickAction) => {
         const hasReachedLimit = turnCount >= CHAT_CONFIG.maxTurnsPerSession;
-        if (!input.trim() || !user?.uid || !session || !profile || isSending || hasReachedLimit) return;
+        const trimmedMessage = messageText.trim();
+        if (!trimmedMessage || !user?.uid || !profile || isSending || hasReachedLimit) return;
+        const activeSession = await ensureSession();
+        if (!activeSession) return;
 
-        const messageText = input.trim();
-        setInput("");
         setIsSending(true);
         playSound("ui.tap");
 
@@ -210,7 +458,7 @@ export default function ChatPage() {
 
         setMessages(prev => [
             ...prev,
-            { id: tempUserId, role: 'user', content: messageText },
+            { id: tempUserId, role: 'user', content: trimmedMessage },
             { id: tempAiId, role: 'ai', content: '', isLoading: true },
         ]);
 
@@ -218,55 +466,19 @@ export default function ChatPage() {
         abortControllerRef.current = new AbortController();
 
         try {
-            const userMessageDoc = await beginTurn({
-                sessionId: session.id as Id<"chatSessions">,
-                content: messageText,
+            const completedTurn = await sendChatMessage({
+                sessionId: activeSession.id as Id<"chatSessions">,
+                clientTurnId: crypto.randomUUID(),
+                expectedTurnCount: turnCount,
+                content: trimmedMessage,
+                language,
+                ...(quickAction ? { quickAction } : {}),
             });
+            const userMessageDoc = completedTurn.userMessage;
+            const aiMessageDoc = completedTurn.assistantMessage;
             if (!userMessageDoc) throw new Error("Failed to save user message");
-            const userMessage = chatMessageFromDoc(userMessageDoc);
-
-            const history: ChatMessageType[] = messages
-                .filter((m) => !m.isLoading && !m.isError)
-                .map((m) => ({
-                    id: m.id,
-                    role: m.role === "user" ? "user" : "assistant",
-                    content: m.content,
-                    createdAt: new Date(),
-                }));
-
-            const sanitizedProfile = {
-                displayName: profile.displayName,
-                birthYear: profile.birthYear,
-                targetLanguage: profile.targetLanguage,
-                proficiency: profile.proficiency,
-                domains: profile.domains,
-                persona: profile.persona,
-                missions: profile.missions,
-                onboardingStatus: profile.onboardingStatus,
-            };
-
-            const sanitizedHistory = history
-                .map(m => ({
-                    id: m.id,
-                    role: m.role,
-                    content: m.content,
-                    createdAt: m.createdAt instanceof Date ? m.createdAt.toISOString() : m.createdAt,
-                }));
-
-            // Call AI (server action)
-            const aiResponseText = await sendChatMessageToAI(
-                messageText,
-                sanitizedHistory,
-                sanitizedProfile,
-                language
-            );
-
-            const completedTurn = await completeTurn({
-                sessionId: session.id as Id<"chatSessions">,
-                content: aiResponseText,
-            });
-            const aiMessageDoc = completedTurn.message;
             if (!aiMessageDoc) throw new Error("Failed to save AI message");
+            const userMessage = chatMessageFromDoc(userMessageDoc);
             const aiMessage = chatMessageFromDoc(aiMessageDoc);
 
             // Check if we should update state
@@ -287,7 +499,6 @@ export default function ChatPage() {
                 }
                 return m;
             }));
-
             setTurnCount(completedTurn.turnCount);
         } catch (error) {
             console.error('Failed to send message:', error);
@@ -306,12 +517,117 @@ export default function ChatPage() {
                 }
                 return m;
             }));
+            setInput((current) => current.trim() ? current : trimmedMessage);
+            toast.error("Your message was not sent. It has been restored so you can retry.");
         } finally {
             if (isMountedRef.current) {
                 setIsSending(false);
             }
         }
-    }, [input, user?.uid, session, profile, language, isSending, turnCount, messages, beginTurn, completeTurn, playSound]);
+    }, [ensureSession, user?.uid, profile, language, isSending, turnCount, sendChatMessage, playSound]);
+
+    const handleSend = useCallback(async () => {
+        const messageText = input.trim();
+        if (!messageText) return;
+        if (isRoleplayActive) {
+            if (activeRoleplaySessionId) {
+                const trimmedMessage = messageText.trim();
+                if (!trimmedMessage || isSending) return;
+                setInput("");
+                const now = new Date();
+                setOptimisticRoleplayMessages([
+                    {
+                        id: `temp-roleplay-user-${Date.now()}`,
+                        role: "user",
+                        speakerName: "You",
+                        content: trimmedMessage,
+                        sceneIndex: sessionRoleplay?.currentSceneIndex ?? 0,
+                        turnIndex: (sessionRoleplay?.turnCount ?? 0) + 1,
+                        createdAt: now,
+                    },
+                    {
+                        id: `temp-roleplay-ai-${Date.now()}`,
+                        role: "npc",
+                        speakerName: sessionRoleplay?.scenario?.characters[0]?.name ?? "NPC",
+                        content: "",
+                        sceneIndex: sessionRoleplay?.currentSceneIndex ?? 0,
+                        turnIndex: (sessionRoleplay?.turnCount ?? 0) + 1,
+                        createdAt: now,
+                        isLoading: true,
+                    },
+                ]);
+                setIsSending(true);
+                playSound("ui.tap");
+                try {
+                    const paceTiming = captureRoleplayPace();
+                    await sendRoleplayTurn({
+                        roleplaySessionId: activeRoleplaySessionId,
+                        clientTurnId: crypto.randomUUID(),
+                        expectedTurnCount: sessionRoleplay?.turnCount ?? 0,
+                        content: trimmedMessage,
+                        ...(paceTiming ?? {}),
+                    });
+                } catch (error) {
+                    console.error("Failed to send roleplay turn:", error);
+                    resumeRoleplayPace();
+                    setInput((current) => current.trim() ? current : trimmedMessage);
+                    toast.error("Your reply was not sent. It has been restored so you can retry.");
+                } finally {
+                    if (isMountedRef.current) {
+                        setIsSending(false);
+                        setOptimisticRoleplayMessages([]);
+                    }
+                }
+            }
+            if (!activeRoleplaySessionId) setInput("");
+            return;
+        }
+        setInput("");
+        await sendMessageText(messageText);
+    }, [input, isRoleplayActive, activeRoleplaySessionId, isSending, sessionRoleplay, sendRoleplayTurn, playSound, sendMessageText, captureRoleplayPace, resumeRoleplayPace]);
+
+    const handleReadingQuickAction = useCallback((action: ReadingQuickAction) => {
+        void sendMessageText(READING_QUICK_ACTION_MESSAGES[action], action);
+    }, [sendMessageText]);
+
+    const handleRoleplayCoachAction = useCallback((action: RoleplayCoachQuickAction) => {
+        setRoleplayActionsOpen(false);
+        setPendingCoachPrompt(null);
+        setPendingCoachAction(action);
+        setCoachOpen(true);
+    }, []);
+
+    const handleCoachActionHandled = useCallback(() => {
+        setPendingCoachAction(null);
+    }, []);
+
+    const handleExplainRoleplayResponse = useCallback((text: string) => {
+        setPendingCoachAction(null);
+        setPendingCoachPrompt([
+            "Teach me what I should take away from this response as my L2 teacher:",
+            "",
+            `\"${text}\"`,
+        ].join("\n"));
+        setCoachOpen(true);
+    }, []);
+
+    const handleCoachPromptHandled = useCallback(() => {
+        setPendingCoachPrompt(null);
+    }, []);
+
+    const clearRoleplayTextSelection = useCallback(() => {
+        setRoleplayTextSelection(null);
+        window.getSelection()?.removeAllRanges();
+    }, []);
+
+    const handleSelectionAskAI = useCallback((selection: { text: string; context: string }) => {
+        const quotedMessage = [
+            `> ${selection.text}`,
+            "",
+            "Can you help me understand this part in context?",
+        ].join("\n");
+        void sendMessageText(quotedMessage);
+    }, [sendMessageText]);
 
     // ==========================================================================
     // Voice Recording
@@ -347,11 +663,11 @@ export default function ChatPage() {
             const base64Audio = await convertBlobToBase64(audioBlob);
             const mimeType = audioBlob.type;
 
-            const transcription = await transcribeAudioAction(
+            const transcription = await transcribeAudio({
                 base64Audio,
                 mimeType,
-                langConfig.label
-            );
+                language: langConfig.label,
+            });
 
             setInput(prev => {
                 const trimmed = prev.trim();
@@ -377,10 +693,153 @@ export default function ChatPage() {
         }
     }, [recordingError]);
 
-    // Auto-scroll
-    useEffect(() => {
-        bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, [messages]);
+    const handleStartReadingLab = useCallback(() => {
+        void (async () => {
+            const activeSession = await ensureSession();
+            if (!activeSession) return;
+            setStoredChatMode("reading_lab");
+            setShouldResumeSessionArtifact(false);
+            setOpenedReadingPiece(null);
+            setIsReadingLabActive(true);
+            setIsRoleplayActive(false);
+            setActiveRoleplaySessionId(null);
+            setCoachOpen(false);
+            setHistoryOpen(false);
+        })();
+    }, [ensureSession]);
+
+    const handleStartRoleplay = useCallback(() => {
+        void (async () => {
+            const activeSession = await ensureSession();
+            if (!activeSession) return;
+            abortControllerRef.current?.abort();
+            stopTTS();
+            playSound("ui.tap");
+            setStoredChatMode("roleplay");
+            setShouldResumeSessionArtifact(false);
+            setIsRoleplayActive(true);
+            setActiveRoleplaySessionId(null);
+            setCoachOpen(false);
+            setIsReadingLabActive(false);
+            setOpenedReadingPiece(null);
+            setHistoryOpen(false);
+        })();
+    }, [ensureSession, playSound, stopTTS]);
+
+    const handleExitRoleplay = useCallback(() => {
+        playSound("ui.tap");
+        setStoredChatMode("chat");
+        setShouldResumeSessionArtifact(false);
+        setIsRoleplayActive(false);
+        setActiveRoleplaySessionId(null);
+        clearStoredRoleplaySessionId();
+        setCoachOpen(false);
+    }, [playSound]);
+
+    const handleFinishRoleplay = useCallback(async () => {
+        if (!activeRoleplaySessionId || isFinishingRoleplay || isSending) return;
+        setIsFinishingRoleplay(true);
+        setRoleplayActionsOpen(false);
+        stopTTS();
+        try {
+            await finishRoleplay({ roleplaySessionId: activeRoleplaySessionId });
+            toast.success("Roleplay finished. Building your review...");
+        } catch (error) {
+            console.error("Failed to finish roleplay:", error);
+            toast.error("Could not finish the roleplay. Please try again.");
+        } finally {
+            setIsFinishingRoleplay(false);
+        }
+    }, [activeRoleplaySessionId, finishRoleplay, isFinishingRoleplay, isSending, stopTTS]);
+
+    const handleOpenHistoryItem = useCallback((item: SessionHistoryItem) => {
+        abortControllerRef.current?.abort();
+        stopTTS();
+        playSound("ui.tap");
+        const nextSession = chatSessionFromDoc(item.session);
+        syncedMessageSessionIdRef.current = null;
+        window.localStorage.setItem(ACTIVE_CHAT_SESSION_KEY, nextSession.id);
+        setStoredChatMode(item.readingLabPiece ? "reading_lab" : item.roleplaySession ? "roleplay" : "chat");
+        setShouldResumeSessionArtifact(Boolean(item.readingLabPiece || item.roleplaySession));
+        setSelectedSessionId(nextSession.id as Id<"chatSessions">);
+        setSession(nextSession);
+        setTurnCount(nextSession.turnCount);
+        setMessages([]);
+        setInput("");
+        setOpenedReadingPiece(null);
+        setIsReadingLabActive(Boolean(item.readingLabPiece));
+        setIsRoleplayActive(Boolean(item.roleplaySession));
+        setActiveRoleplaySessionId(item.roleplaySession?._id ?? null);
+        setCoachOpen(false);
+        setHistoryOpen(false);
+    }, [playSound, stopTTS]);
+
+    const handleExitReadingLab = useCallback(() => {
+        abortControllerRef.current?.abort();
+        stopTTS();
+        playSound("ui.tap");
+        window.localStorage.removeItem(ACTIVE_CHAT_SESSION_KEY);
+        setStoredChatMode("chat");
+        setShouldResumeSessionArtifact(false);
+        syncedMessageSessionIdRef.current = null;
+        setSelectedSessionId(null);
+        setSession(null);
+        setMessages([]);
+        setTurnCount(0);
+        setInput("");
+        setIsReadingLabActive(false);
+        setIsRoleplayActive(false);
+        setActiveRoleplaySessionId(null);
+        setCoachOpen(false);
+        setOpenedReadingPiece(null);
+        setHistoryOpen(false);
+        setIsLoadingSession(false);
+    }, [playSound, stopTTS]);
+
+    const handleRetryWeakMoment = useCallback(async () => {
+        if (!session || !sessionRoleplay || !sessionRoleplayReview || isSending) return;
+        const review = sessionRoleplayReview;
+        const scenario = sessionRoleplay.scenario;
+        const retrySituation = [
+            "Create a short focused retry roleplay from a weak moment in a previous simulation.",
+            `Original situation: ${scenario?.title ?? sessionRoleplay.request.situation}`,
+            `Original objective: ${scenario?.objective ?? "survive the situation"}`,
+            `Weak moment: ${review.repairMoment ?? review.weakPoints[0] ?? "the learner had trouble repairing or answering clearly"}`,
+            `Priority: ${review.priority ?? review.weakPoints[0] ?? "one useful phrase pattern"}`,
+            `Retry drill: ${review.retryDrill ?? review.suggestedDrills[0] ?? "repeat the hard exchange with a clearer reply"}`,
+            "Keep it brief: one focused exchange, same world if possible, but do not repeat the whole scenario.",
+        ].join("\n");
+
+        setIsSending(true);
+        try {
+            const generated = await generateRoleplayScenario({
+                chatSessionId: session.id as Id<"chatSessions">,
+                situation: retrySituation,
+                pressure: "gentle",
+                difficulty: "simple",
+                castMode: "one",
+                language: langConfig.label,
+            });
+            if (!generated) throw new Error("Could not create retry roleplay.");
+            const started = await startRoleplay({ roleplaySessionId: generated._id });
+            if (!started) throw new Error("Could not start retry roleplay.");
+            setStoredChatMode("roleplay");
+            setShouldResumeSessionArtifact(true);
+            setIsRoleplayActive(true);
+            setIsReadingLabActive(false);
+            setOpenedReadingPiece(null);
+            setActiveRoleplaySessionId(generated._id);
+            setCoachOpen(false);
+            setInput("");
+            setOptimisticRoleplayMessages([]);
+        } catch (error) {
+            console.error("Failed to retry weak moment:", error);
+        } finally {
+            if (isMountedRef.current) {
+                setIsSending(false);
+            }
+        }
+    }, [generateRoleplayScenario, isSending, langConfig.label, session, sessionRoleplay, sessionRoleplayReview, startRoleplay]);
 
     // Keep textarea height stable across input/value/layout changes
     const resizeTextarea = useCallback(() => {
@@ -411,8 +870,20 @@ export default function ChatPage() {
     // Render
     // ==========================================================================
 
-    const maxTurns = CHAT_CONFIG.maxTurnsPerSession;
-    const hasReachedLimit = turnCount >= maxTurns;
+    const activeReadingPiece = openedReadingPiece ?? (shouldResumeSessionArtifact && isReadingLabActive && sessionReadingPiece?.status === "ready" ? sessionReadingPiece : null);
+    const isReadingLabSurfaceActive = isReadingLabActive || Boolean(activeReadingPiece);
+    const hasRoleplayTurnLimit = isRoleplayConversationActive && typeof sessionRoleplay?.maxTurns === "number";
+    const maxTurns = hasRoleplayTurnLimit ? sessionRoleplay.maxTurns : CHAT_CONFIG.maxTurnsPerSession;
+    const displayedTurnCount = hasRoleplayTurnLimit ? sessionRoleplay.turnCount : turnCount;
+    const showTurnCounter = !isRoleplayActive || hasRoleplayTurnLimit;
+    const hasReachedLimit = hasRoleplayTurnLimit
+        ? sessionRoleplay.status === "completed"
+        : !isRoleplayActive && turnCount >= maxTurns;
+    const shouldShowChatMessages = !isRoleplayConversationActive;
+    const isRoleplayLanding = isRoleplayConversationActive
+        && sessionRoleplay?.status === "active"
+        && typeof sessionRoleplay.maxTurns === "number"
+        && sessionRoleplay.turnCount >= sessionRoleplay.maxTurns;
 
     return (
         <div className="flex h-screen flex-col overflow-hidden bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background)_34rem)]">
@@ -433,10 +904,40 @@ export default function ChatPage() {
 
                 {/* Turn Counter */}
                 {!isLoadingSession && session && (
-                    <div className={`rounded-full px-3 py-1 text-xs font-semibold ${hasReachedLimit ? 'bg-destructive/10 text-destructive' : 'bg-primary-soft text-primary-soft-foreground'}`}>
-                        {turnCount}/{maxTurns}
+                    <div className="flex items-center gap-2">
+                        {isReadingLabSurfaceActive && (
+                            <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
+                                <BookOpen className="size-3.5" />
+                                <span className="hidden sm:inline">Reading Lab</span>
+                            </div>
+                        )}
+                        {isRoleplayActive && (
+                            <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
+                                <MessageCircle className="size-3.5" />
+                                <span className="hidden sm:inline">Roleplay</span>
+                            </div>
+                        )}
+                        {showTurnCounter && (
+                            <div className={`rounded-full px-3 py-1 text-xs font-semibold ${hasReachedLimit ? 'bg-destructive/10 text-destructive' : 'bg-primary-soft text-primary-soft-foreground'}`}>
+                                {displayedTurnCount}/{maxTurns}
+                            </div>
+                        )}
                     </div>
                 )}
+
+                <Button
+                    onClick={() => {
+                        playSound("ui.tap");
+                        setHistoryOpen((open) => !open);
+                    }}
+                    variant="ghost"
+                    size="icon"
+                    className="h-10 w-10 rounded-full"
+                    disabled={isLoadingSession}
+                >
+                    <Clock3 className="h-5 w-5" />
+                    <span className="sr-only">Session history</span>
+                </Button>
 
                 {/* New Chat Button */}
                 <Button
@@ -451,88 +952,210 @@ export default function ChatPage() {
                 </Button>
             </header>
 
+            <AnimatePresence>
+                {historyOpen && (
+                    <SessionHistoryDialog
+                        items={sessionHistory.results}
+                        status={sessionHistory.status}
+                        onLoadMore={() => sessionHistory.loadMore(12)}
+                        onClose={() => setHistoryOpen(false)}
+                        onOpenItem={handleOpenHistoryItem}
+                    />
+                )}
+            </AnimatePresence>
+
             {/* Chat Area */}
-            <ScrollArea
-                className="flex-1 w-full h-full relative z-0"
-                style={{
-                    WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 120px, black calc(100% - 250px), transparent calc(100% - 140px))',
-                    maskImage: 'linear-gradient(to bottom, transparent, black 120px, black calc(100% - 250px), transparent calc(100% - 140px))'
-                }}
-            >
-                <div className="flex flex-col gap-6 px-4 sm:px-6 min-h-0 max-w-2xl mx-auto pt-28 pb-64">
-                    {/* Loading Session */}
-                    {isLoadingSession && (
-                        <div className="flex justify-center py-8">
-                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                        </div>
-                    )}
+            <MessageScrollerProvider autoScroll defaultScrollPosition="end">
+                <MessageScroller className="flex-1 w-full h-full relative z-0">
+                    <MessageScrollerViewport
+                        style={{
+                            WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 120px, black calc(100% - 250px), transparent calc(100% - 140px))',
+                            maskImage: 'linear-gradient(to bottom, transparent, black 120px, black calc(100% - 250px), transparent calc(100% - 140px))'
+                        }}
+                    >
+                        <MessageScrollerContent
+                            className={cn(
+                                "gap-6 px-4 sm:px-6 min-h-full mx-auto pt-28",
+                                "max-w-2xl pb-64",
+                            )}
+                        >
+                            {/* Loading Session */}
+                            {isLoadingSession && !isRoleplayActive && (
+                                <MessageScrollerItem>
+                                    <div className="flex justify-center py-8">
+                                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                                    </div>
+                                </MessageScrollerItem>
+                            )}
 
-                    {/* Empty State */}
-                    {!isLoadingSession && messages.length === 0 && (
-                        <div className="flex flex-col items-center justify-center py-16 text-center">
-                            <div className="mb-4 flex size-16 items-center justify-center rounded-2xl border border-border/60 bg-card shadow-sm">
-                                <span className="font-serif font-black text-3xl tracking-tighter text-foreground">L<span className="text-lg align-top">2</span></span>
-                            </div>
-                            <h2 className="text-xl font-bold mb-2">Start a conversation</h2>
-                            <p className="text-muted-foreground text-sm max-w-xs">
-                                Type or speak in {langConfig.label} and I&apos;ll help you practice.
-                            </p>
-                        </div>
-                    )}
+                            {/* Empty State / Local Flow Entry */}
+                            {!isLoadingSession && messages.length === 0 && !isReadingLabSurfaceActive && !isRoleplayActive && (
+                                <MessageScrollerItem>
+                                    <ReadingLabEmptyEntry onStart={handleStartReadingLab} onStartRoleplay={handleStartRoleplay} />
+                                </MessageScrollerItem>
+                            )}
 
-                    {/* Messages */}
-                    <AnimatePresence initial={false}>
-                        {messages.map((msg) => (
-                            <motion.div
-                                key={msg.id}
-                                initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                                animate={{ opacity: 1, y: 0, scale: 1 }}
-                                transition={{ duration: 0.3, ease: "easeOut" }}
-                                className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-                            >
-                                <div className={`flex gap-3 max-w-[85%] ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
+                            {isRoleplayActive && !activeRoleplaySessionId && (
+                                <MessageScrollerItem scrollAnchor>
+                                    {session ? (
+                                        <RoleplayFlow
+                                            chatSessionId={session.id as Id<"chatSessions">}
+                                            languageLabel={langConfig.label}
+                                            onExit={handleExitRoleplay}
+                                            onStarted={(roleplaySessionId) => {
+                                                setShouldResumeSessionArtifact(true);
+                                                setActiveRoleplaySessionId(roleplaySessionId);
+                                                setCoachOpen(false);
+                                            }}
+                                        />
+                                    ) : null}
+                                </MessageScrollerItem>
+                            )}
 
-                                    {/* Avatar (AI Only) */}
-                                    {msg.role === "ai" && (
-                                        <div className="shrink-0 mt-1">
-                                            <div className="h-8 w-8 rounded-full bg-card shadow-sm border border-border/50 flex items-center justify-center">
-                                                <span className="font-serif font-black text-base tracking-tighter text-foreground">L<span className="text-[8px] align-top">2</span></span>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {/* Message Bubble */}
-                                    <ChatBubble
-                                        content={msg.content}
-                                        role={msg.role === "user" ? "user" : "ai"}
-                                        isLoading={msg.isLoading}
-                                        isError={msg.isError}
-                                        onSpeak={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleSpeak : undefined}
-                                        onStopSpeak={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleStopSpeak : undefined}
-                                        onTranslate={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleTranslate : undefined}
-                                        onGrammar={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleGrammar : undefined}
-                                        isSpeaking={isTTSPlaying && currentTTSText === msg.content}
+                            {!isLoadingSession && session && isReadingLabSurfaceActive && (
+                                <MessageScrollerItem scrollAnchor>
+                                    <ReadingLabFlow
+                                        sessionId={session.id as Id<"chatSessions">}
+                                        profile={profile}
+                                        languageLabel={langConfig.label}
+                                        onExit={handleExitReadingLab}
+                                        onAskAI={handleSelectionAskAI}
+                                        initialPiece={activeReadingPiece}
                                     />
-                                </div>
-                            </motion.div>
-                        ))}
-                    </AnimatePresence>
+                                </MessageScrollerItem>
+                            )}
 
-                    <div ref={bottomRef} className="h-4" />
-                </div>
-            </ScrollArea>
+                            {/* Messages */}
+                            <AnimatePresence initial={false}>
+                                {isRoleplayConversationActive && roleplayCanvasMessages.map((msg, index) => (
+                                    <MessageScrollerItem
+                                        key={msg.id}
+                                        messageId={msg.id}
+                                        scrollAnchor={index === roleplayCanvasMessages.length - 1}
+                                    >
+                                        {msg.role === "scene" ? (
+                                            <motion.div
+                                                initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                transition={{ duration: 0.3, ease: "easeOut" }}
+                                            >
+                                                <RoleplaySceneCard
+                                                    message={msg}
+                                                    isSpeaking={isTTSPlaying && currentTTSText === msg.content}
+                                                    onSpeak={handleSpeak}
+                                                    onStopSpeak={handleStopSpeak}
+                                                />
+                                            </motion.div>
+                                        ) : (
+                                            <motion.div
+                                                initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                transition={{ duration: 0.3, ease: "easeOut" }}
+                                                className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                                            >
+                                                <div className={`flex gap-3 max-w-[85%] ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
+                                                    {msg.role === "npc" && (
+                                                        <div className="shrink-0 mt-1">
+                                                            <div className="h-8 w-8 rounded-full bg-card shadow-sm border border-border/50 flex items-center justify-center">
+                                                                <span className="font-serif font-black text-base tracking-tighter text-foreground">L<span className="text-[8px] align-top">2</span></span>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                    <ChatBubble
+                                                        content={msg.content}
+                                                        role={msg.role === "user" ? "user" : "ai"}
+                                                        speakerLabel={msg.role === "user" ? "You" : msg.speakerName ?? "NPC"}
+                                                        translation={msg.translation}
+                                                        isLoading={msg.isLoading}
+                                                        isError={msg.isError}
+                                                        onSpeak={msg.role === "npc" && !msg.isLoading && !msg.isError ? handleSpeak : undefined}
+                                                        onStopSpeak={msg.role === "npc" && !msg.isLoading && !msg.isError ? handleStopSpeak : undefined}
+                                                        onTranslate={msg.role === "npc" && !msg.isLoading && !msg.isError && msg.translation ? async () => {
+                                                            if (msg.id === lastStableRoleplayPromptId) markRoleplayTranslationUsed();
+                                                            return msg.translation ?? "";
+                                                        } : undefined}
+                                                        onExplainWithCoach={msg.role === "npc" && !msg.isLoading && !msg.isError ? handleExplainRoleplayResponse : undefined}
+                                                        isSpeaking={msg.role === "npc" && isTTSPlaying && currentTTSText === msg.content}
+                                                        ttsSpeedControls={msg.role === "npc"}
+                                                        onTextSelection={!msg.isLoading && !msg.isError ? setRoleplayTextSelection : undefined}
+                                                    />
+                                                </div>
+                                            </motion.div>
+                                        )}
+                                    </MessageScrollerItem>
+                                ))}
+
+                                {isRoleplayConversationActive && sessionRoleplay?.status === "completed" && (
+                                    <MessageScrollerItem scrollAnchor>
+                                        <RoleplayReviewCard
+                                            review={sessionRoleplayReview}
+                                            isLoading={!sessionRoleplayReview}
+                                            isRetrying={isSending}
+                                            onRetry={handleRetryWeakMoment}
+                                            onSpeak={handleSpeak}
+                                            onStopSpeak={handleStopSpeak}
+                                            currentTTSText={currentTTSText}
+                                            isTTSPlaying={isTTSPlaying}
+                                        />
+                                    </MessageScrollerItem>
+                                )}
+
+                                {shouldShowChatMessages && messages.map((msg, index) => (
+                                    <MessageScrollerItem
+                                        key={msg.id}
+                                        messageId={msg.id}
+                                        scrollAnchor={index === messages.length - 1}
+                                    >
+                                        <motion.div
+                                            initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                                            transition={{ duration: 0.3, ease: "easeOut" }}
+                                            className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                                        >
+                                            <div className={`flex gap-3 max-w-[85%] ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
+
+                                                {/* Avatar (AI Only) */}
+                                                {msg.role === "ai" && (
+                                                    <div className="shrink-0 mt-1">
+                                                        <div className="h-8 w-8 rounded-full bg-card shadow-sm border border-border/50 flex items-center justify-center">
+                                                            <span className="font-serif font-black text-base tracking-tighter text-foreground">L<span className="text-[8px] align-top">2</span></span>
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {/* Message Bubble */}
+                                                <ChatBubble
+                                                    content={msg.content}
+                                                    role={msg.role === "user" ? "user" : "ai"}
+                                                    isLoading={msg.isLoading}
+                                                    isError={msg.isError}
+                                                    onSpeak={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleSpeak : undefined}
+                                                    onStopSpeak={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleStopSpeak : undefined}
+                                                    onTranslate={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleTranslate : undefined}
+                                                    isSpeaking={isTTSPlaying && currentTTSText === msg.content}
+                                                />
+                                            </div>
+                                        </motion.div>
+                                    </MessageScrollerItem>
+                                ))}
+                            </AnimatePresence>
+                        </MessageScrollerContent>
+                    </MessageScrollerViewport>
+                    <MessageScrollerButton />
+                </MessageScroller>
+            </MessageScrollerProvider>
 
             {/* Input Area */}
             <div className="fixed bottom-32 left-0 right-0 px-4 z-[60] pointer-events-none">
                 <div className="max-w-2xl mx-auto relative pointer-events-auto">
                     {/* Limit Reached Notification */}
-                    {hasReachedLimit && (
+                    {hasReachedLimit && !isRoleplayConversationActive && (
                         <motion.div
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
                             className="mb-3 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-sm text-center"
                         >
-                            <span className="font-medium">Session limit reached.</span>{" "}
+                            <span className="font-medium">{isRoleplayConversationActive ? "Roleplay complete." : "Session limit reached."}</span>{" "}
                             <button
                                 onClick={handleNewChat}
                                 className="underline underline-offset-2 hover:text-amber-900 dark:hover:text-amber-100 transition-colors"
@@ -540,6 +1163,60 @@ export default function ChatPage() {
                                 Start a new chat
                             </button>{" "}
                             to continue practicing.
+                        </motion.div>
+                    )}
+                    {isReadingLabSurfaceActive && !hasReachedLimit && (
+                        <ReadingQuickActionDock
+                            open={quickActionsOpen}
+                            disabled={isSending || isProcessing || isLoadingSession}
+                            onToggle={() => setQuickActionsOpen((open) => !open)}
+                            onAction={handleReadingQuickAction}
+                        />
+                    )}
+                    {isRoleplayConversationActive && !hasReachedLimit && (
+                        <div className="mb-2 flex items-end justify-between gap-3">
+                            <RoleplayQuickActionDock
+                                open={roleplayActionsOpen}
+                                disabled={isSending || isProcessing || isLoadingSession}
+                                hasDraft={Boolean(input.trim())}
+                                onToggle={() => setRoleplayActionsOpen((open) => !open)}
+                                onAction={handleRoleplayCoachAction}
+                            />
+                            <div className="flex shrink-0 items-center gap-2">
+                                {roleplayPaceView && (
+                                    <RoleplayPaceIndicator
+                                        elapsedMs={roleplayPaceView.elapsedMs}
+                                        targetMs={roleplayPaceView.targetMs}
+                                        submitted={roleplayPaceView.submitted}
+                                    />
+                                )}
+                                <TooltipProvider delayDuration={300}>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <button
+                                                type="button"
+                                                onClick={() => void handleFinishRoleplay()}
+                                                disabled={isFinishingRoleplay || isSending || isProcessing}
+                                                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-background/90 px-3 text-xs font-semibold text-muted-foreground shadow-sm backdrop-blur-xl transition-colors hover:border-primary/30 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                                {isFinishingRoleplay ? <Loader2 className="size-3.5 animate-spin" /> : <Flag className="size-3.5" />}
+                                                <span className="hidden sm:inline">Finish</span>
+                                                <span className="sr-only sm:hidden">Finish roleplay</span>
+                                            </button>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="top">Finish now and review this attempt</TooltipContent>
+                                    </Tooltip>
+                                </TooltipProvider>
+                            </div>
+                        </div>
+                    )}
+                    {isRoleplayLanding && (
+                        <motion.div
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="mb-3 rounded-2xl border border-primary/20 bg-primary/10 px-4 py-2 text-center text-xs font-bold text-primary"
+                        >
+                            Time to land the conversation.
                         </motion.div>
                     )}
                     <div className={cn(SURFACE_CARD, `relative flex min-h-[66px] items-end rounded-[28px] bg-background/95 py-1.5 backdrop-blur-2xl transition-all hover:shadow-md focus-within:ring-2 focus-within:ring-primary/20 ${hasReachedLimit ? 'opacity-50 pointer-events-none' : ''}`)}>
@@ -555,7 +1232,7 @@ export default function ChatPage() {
                         ) : (
                             <textarea
                                 ref={textareaRef}
-                                placeholder={`Type in ${langConfig.label}...`}
+                                placeholder={isRoleplayConversationActive ? `Reply in ${langConfig.label}...` : isReadingLabSurfaceActive ? `Reply in ${langConfig.label}...` : `Type in ${langConfig.label}...`}
                                 value={input}
                                 onChange={(e) => {
                                     setInput(e.target.value);
@@ -625,6 +1302,1085 @@ export default function ChatPage() {
                     </div>
                 </div>
             </div>
+            <AnimatePresence>
+                {isRoleplayConversationActive && roleplayTextSelection && (
+                    <TextSelectionPopover
+                        selectedText={roleplayTextSelection.text}
+                        contextSentence={roleplayTextSelection.context}
+                        position={roleplayTextSelection.position}
+                        onClose={clearRoleplayTextSelection}
+                        showAskAI={false}
+                    />
+                )}
+            </AnimatePresence>
+            <RoleplayCoachSidebar
+                roleplaySessionId={activeRoleplaySessionId}
+                languageLabel={langConfig.label}
+                currentDraft={input}
+                phase={sessionRoleplay?.status === "completed" ? "review" : "live"}
+                open={coachOpen}
+                onOpenChange={setCoachOpen}
+                requestedAction={pendingCoachAction}
+                onRequestedActionHandled={handleCoachActionHandled}
+                requestedPrompt={pendingCoachPrompt}
+                onRequestedPromptHandled={handleCoachPromptHandled}
+                onBusyChange={setRoleplaySystemWaiting}
+            />
         </div>
     );
+}
+
+type SessionHistoryItem = {
+    coachSessionId: Id<"coachSessions">;
+    mode: "general" | "reading_lab" | "roleplay";
+    activityAt: number;
+    session: Doc<"chatSessions">;
+    readingLabPiece: {
+        _id: Id<"readingLabPieces">;
+        title?: string;
+        topic?: string;
+        format?: string;
+        estimatedReadTime?: number;
+        createdAt: number;
+    } | null;
+    roleplaySession: {
+        _id: Id<"roleplaySessions">;
+        title?: string;
+        setting?: string;
+        createdAt: number;
+    } | null;
+};
+
+function RoleplayReviewCard({
+    review,
+    isLoading,
+    isRetrying,
+    onRetry,
+    onSpeak,
+    onStopSpeak,
+    currentTTSText,
+    isTTSPlaying,
+}: {
+    review: RoleplayReview | undefined;
+    isLoading: boolean;
+    isRetrying: boolean;
+    onRetry: () => void;
+    onSpeak: (text: string) => void;
+    onStopSpeak: () => void;
+    currentTTSText: string | null;
+    isTTSPlaying: boolean;
+}) {
+    const [criteriaOpen, setCriteriaOpen] = useState(false);
+    const [paceOpen, setPaceOpen] = useState(false);
+    const [savingTerm, setSavingTerm] = useState<string | null>(null);
+    const [savedTermIds, setSavedTermIds] = useState<Map<string, Id<"terms">>>(new Map());
+    const { language } = useLanguage();
+    const { playSound } = useSoundEffects();
+    const getTermMeaning = useAction(api.ai.getTermMeaning);
+    const addOrAppendMeaning = useMutation(api.terms.addOrAppendMeaning);
+    const archiveTerm = useMutation(api.terms.archive);
+
+    if (isLoading || !review) {
+        return (
+            <div className={cn(SURFACE_CARD, "mx-auto w-full max-w-2xl rounded-[1.5rem] bg-card/80 p-5")}>
+                <div className="flex items-center gap-3">
+                    <div className="grid size-10 place-items-center rounded-full bg-primary-soft text-primary">
+                        <Loader2 className="size-5 animate-spin" />
+                    </div>
+                    <div>
+                        <h3 className="text-sm font-bold">Building your review</h3>
+                        <p className="mt-0.5 text-sm text-muted-foreground">Checking what you understood, produced, and expressed.</p>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    const reviewScore = normalizeScore(review.score ?? (review.survived ? 7 : 5));
+    const scoreBand = getRoleplayScoreBand(reviewScore);
+    const criteria = normalizeReviewCriteria(review);
+    const termCandidates = getReviewTermCandidates(review);
+    const nextActions = getReviewNextActions(review);
+
+    const isSpeakingReviewText = (text: string) => isTTSPlaying && currentTTSText === text;
+    const handleSaveTerm = async (candidate: RoleplayReviewTermCandidate) => {
+        const termKey = candidate.term.toLowerCase();
+        setSavingTerm(termKey);
+        try {
+            const contextSentence = candidate.contextPhrase ?? candidate.term;
+            const meaning = await getTermMeaning({
+                term: candidate.term,
+                contextSentence,
+                language: LANGUAGES[language].label,
+            });
+            const result = await addOrAppendMeaning({
+                language,
+                term: meaning.term,
+                meaning: {
+                    translation: meaning.translation,
+                    grammaticalContext: meaning.grammaticalContext,
+                    contextPhrase: contextSentence,
+                    contextTranslation: meaning.contextTranslation,
+                },
+            });
+
+            if (result.restored) {
+                toast.success("Term restored to library");
+            } else if (result.duplicate) {
+                toast.info("This context already saved for this term");
+            } else if (result.created) {
+                toast.success("Term saved to library");
+            } else {
+                toast.success("New meaning added to existing term");
+            }
+            setSavedTermIds((current) => new Map(current).set(termKey, result.id));
+            playSound("term.saved");
+        } catch (error) {
+            console.error("Failed to save roleplay review term:", error);
+            toast.error("Failed to save term");
+        } finally {
+            setSavingTerm(null);
+        }
+    };
+
+    const handleArchiveTerm = async (candidate: RoleplayReviewTermCandidate) => {
+        const termKey = candidate.term.toLowerCase();
+        const termId = savedTermIds.get(termKey);
+        if (!termId) return;
+        setSavingTerm(termKey);
+        try {
+            await archiveTerm({ id: termId });
+            setSavedTermIds((current) => {
+                const next = new Map(current);
+                next.delete(termKey);
+                return next;
+            });
+            toast.success("Term archived");
+            playSound("ui.tap");
+        } catch (error) {
+            console.error("Failed to archive roleplay review term:", error);
+            toast.error("Failed to archive term");
+        } finally {
+            setSavingTerm(null);
+        }
+    };
+
+    return (
+        <TooltipProvider>
+        <div className={cn(SURFACE_CARD, "mx-auto w-full max-w-2xl overflow-hidden rounded-[1.35rem] bg-card/90")}>
+            {/* Header: gauge + verdict + actions */}
+            <div className="relative border-b border-border/55 px-5 py-6 sm:px-8 sm:py-8 overflow-hidden bg-gradient-to-br from-card to-card/95">
+                {/* Background watermarks */}
+                <div className="absolute inset-0 pointer-events-none overflow-hidden select-none">
+                    <MessageCircle className="absolute right-1/4 top-4 size-24 text-foreground/[0.015] stroke-[0.75]" />
+                    <BookOpen className="absolute right-12 bottom-2 size-28 text-foreground/[0.015] stroke-[0.75]" />
+                </div>
+
+                <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8">
+                    {/* Left side: Gauge */}
+                    <div className="relative flex items-center justify-center w-36 h-36 shrink-0 rounded-full border border-foreground/[0.025] bg-foreground/[0.01] select-none">
+                        <ScoreGauge score={reviewScore} tone={scoreBand.tone} size="lg" />
+                    </div>
+
+                    {/* Right side: Responsive container with title/desc on left, buttons on right */}
+                    <div className="flex-1 min-w-0 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+                        <div className="space-y-1 flex-1 min-w-0">
+                            <h3 className="text-[1.7rem] font-black leading-tight tracking-tight text-foreground sm:text-[2.35rem]">
+                                {scoreBand.title}
+                            </h3>
+                            <p className="text-sm leading-relaxed text-muted-foreground">
+                                {scoreBand.description}
+                            </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                className="h-8 rounded-lg px-3.5 text-xs font-semibold bg-muted hover:bg-muted/80 text-foreground"
+                                onClick={onRetry}
+                                disabled={isRetrying}
+                            >
+                                {isRetrying ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <RotateCcw className="mr-1.5 size-3.5" />}
+                                Retry Task
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => setCriteriaOpen((open) => !open)}
+                    className="absolute bottom-4 right-4 z-20 flex size-8 items-center justify-center rounded-full border border-border/70 bg-background/95 shadow-sm transition-colors hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    aria-label="Toggle scoring details"
+                >
+                    <ChevronRight className={cn("size-5 text-muted-foreground transition-transform duration-200", criteriaOpen && "rotate-90 text-primary")} />
+                </button>
+            </div>
+
+            <div className="divide-y divide-border/45">
+                {/* Criteria sub-gauges (rendered inline without the darker container frame) */}
+                <AnimatePresence initial={false}>
+                    {criteriaOpen && (
+                        <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.18, ease: "easeOut" }}
+                            className="relative overflow-hidden border-b border-border/45 px-5 py-5 sm:px-6"
+                        >
+                            <div className="grid grid-cols-3 gap-2 pb-7">
+                                {criteria.map((criterion) => (
+                                    <CriterionGauge key={criterion.id} criterion={criterion} />
+                                ))}
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+                {/* Criterion sections — question heading + paragraph text */}
+                {criteria.map((criterion) => (
+                    <CriterionSection
+                        key={criterion.id}
+                        criterion={criterion}
+                        isSpeaking={isSpeakingReviewText(criterion.rationale)}
+                        onSpeak={onSpeak}
+                        onStopSpeak={onStopSpeak}
+                    />
+                ))}
+
+                {review.pace && (
+                    <ReviewPaceSection
+                        pace={review.pace}
+                        open={paceOpen}
+                        onToggle={() => setPaceOpen((open) => !open)}
+                    />
+                )}
+
+                {termCandidates.length > 0 && (
+                    <ReviewTermCandidatesSection
+                        terms={termCandidates}
+                        savedTermIds={savedTermIds}
+                        savingTerm={savingTerm}
+                        onSave={handleSaveTerm}
+                        onArchive={handleArchiveTerm}
+                    />
+                )}
+
+                {nextActions.length > 0 && (
+                    <ReviewNextActionsSection actions={nextActions} />
+                )}
+            </div>
+        </div>
+        </TooltipProvider>
+    );
+}
+
+function ReviewPaceSection({
+    pace,
+    open,
+    onToggle,
+}: {
+    pace: NonNullable<RoleplayReview["pace"]>;
+    open: boolean;
+    onToggle: () => void;
+}) {
+    return (
+        <section className="px-5 py-5 sm:px-6">
+            <button
+                type="button"
+                onClick={onToggle}
+                className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                aria-expanded={open}
+            >
+                <Clock3 className="mt-0.5 size-5 shrink-0 text-primary" />
+                <div className="min-w-0 flex-1">
+                    <h4 className="text-[12px] font-black uppercase tracking-[0.18em] text-primary">Conversation pace</h4>
+                    <p className="mt-1 text-sm text-muted-foreground/85">
+                        Typical response {formatPaceTime(pace.medianActiveMs)} · expected {formatPaceTime(pace.medianTargetMs)}
+                    </p>
+                </div>
+                <div className="flex items-center gap-3 pt-px">
+                    <span className="whitespace-nowrap text-sm font-bold text-foreground">
+                        <span className="hidden sm:inline">{pace.onPaceTurns} of {pace.eligibleTurns} turns on pace</span>
+                        <span className="sm:hidden">{pace.onPaceTurns}/{pace.eligibleTurns} on pace</span>
+                    </span>
+                    <ChevronRight className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90 text-primary")} />
+                </div>
+            </button>
+
+            <AnimatePresence initial={false}>
+                {open && (
+                    <motion.div
+                        initial={{ opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: "easeOut" }}
+                        className="mt-5 grid gap-3 pl-8"
+                    >
+                        {pace.turns.map((turn) => {
+                            const meta = paceBandMeta(turn.band);
+                            return (
+                                <div key={turn.turnIndex} className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-3 text-sm">
+                                    <span className="text-xs font-bold tabular-nums text-primary">{String(turn.turnIndex).padStart(2, "0")}</span>
+                                    <span className="text-muted-foreground">
+                                        {formatPaceTime(turn.activeMs)} / {formatPaceTime(turn.targetMs)}
+                                        {turn.assisted && <span className="ml-2 text-xs">· assisted</span>}
+                                    </span>
+                                    <span className={cn("text-xs font-bold", meta.className)}>{meta.label}</span>
+                                </div>
+                            );
+                        })}
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </section>
+    );
+}
+
+function formatPaceTime(ms: number) {
+    return `${Math.max(0, Math.round(ms / 1000))}s`;
+}
+
+function paceBandMeta(band: NonNullable<RoleplayReview["pace"]>["turns"][number]["band"]) {
+    switch (band) {
+        case "fluid":
+            return { label: "Fluid", className: "text-emerald-500" };
+        case "on_pace":
+            return { label: "On pace", className: "text-primary" };
+        case "deliberate":
+            return { label: "Took a moment", className: "text-amber-500" };
+        case "stalled":
+            return { label: "Lost the flow", className: "text-rose-500" };
+    }
+}
+
+function ReviewTermCandidatesSection({
+    terms,
+    savedTermIds,
+    savingTerm,
+    onSave,
+    onArchive,
+}: {
+    terms: RoleplayReviewTermCandidate[];
+    savedTermIds: Map<string, Id<"terms">>;
+    savingTerm: string | null;
+    onSave: (candidate: RoleplayReviewTermCandidate) => Promise<void>;
+    onArchive: (candidate: RoleplayReviewTermCandidate) => Promise<void>;
+}) {
+    return (
+        <section className="px-5 py-5 sm:px-6">
+            <div className="flex items-center gap-3 text-primary">
+                <BookOpen className="size-5 shrink-0" />
+                <h4 className="text-[12px] font-black uppercase tracking-[0.18em]">From the conversation</h4>
+            </div>
+            <div className="mt-5 grid gap-5">
+                {terms.map((candidate) => {
+                    const termKey = candidate.term.toLowerCase();
+                    const isSaved = savedTermIds.has(termKey);
+                    const isSaving = savingTerm === termKey;
+                    return (
+                        <div key={termKey} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+                            <div className="min-w-0">
+                                <p className="text-[15px] font-black leading-5 tracking-tight text-foreground">{candidate.term}</p>
+                                <p className="mt-1 max-w-[38rem] text-sm leading-5 text-muted-foreground/85">{candidate.meaning}</p>
+                            </div>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <button
+                                        type="button"
+                                        onClick={() => (isSaved ? onArchive(candidate) : onSave(candidate))}
+                                        disabled={isSaving}
+                                        aria-label={isSaved ? `Archive ${candidate.term}` : `Save ${candidate.term}`}
+                                        className={cn(
+                                            "grid size-8 shrink-0 place-items-center transition-colors duration-200 active:scale-95",
+                                            isSaved
+                                                ? "text-primary"
+                                                : "text-muted-foreground hover:text-primary",
+                                            isSaving && "cursor-wait",
+                                        )}
+                                    >
+                                        {isSaving ? (
+                                            <Loader2 className="size-4 animate-spin" />
+                                        ) : isSaved ? (
+                                            <Bookmark className="size-4 fill-current" />
+                                        ) : (
+                                            <Bookmark className="size-4" />
+                                        )}
+                                    </button>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" sideOffset={8}>
+                                    {isSaved ? "Archive term" : "Save to terms"}
+                                </TooltipContent>
+                            </Tooltip>
+                        </div>
+                    );
+                })}
+            </div>
+        </section>
+    );
+}
+
+function ReviewNextActionsSection({ actions }: { actions: NonNullable<RoleplayReview["nextActions"]> }) {
+    return (
+        <section className="px-5 py-5 sm:px-6">
+            <div className="flex items-center gap-3 text-primary">
+                <Clock3 className="size-5 shrink-0" />
+                <h4 className="text-[12px] font-black uppercase tracking-[0.18em]">Next actions</h4>
+            </div>
+            <div className="mt-5 grid gap-5">
+                {actions.map((action, index) => (
+                    <div
+                        key={action.title}
+                        className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-start gap-3"
+                    >
+                        <span className="pt-0.5 font-mono text-xs font-bold text-primary">0{index + 1}</span>
+                        <div className="min-w-0">
+                            <p className="text-[15px] font-black leading-5 tracking-tight text-foreground">{action.title}</p>
+                            {action.detail && (
+                                <p className="mt-1.5 text-sm leading-5 text-muted-foreground/85">{action.detail}</p>
+                            )}
+                        </div>
+                        <span className="mt-0.5 shrink-0 font-mono text-xs font-bold text-primary">
+                            {action.count}x
+                        </span>
+                    </div>
+                ))}
+            </div>
+        </section>
+    );
+}
+
+function getReviewTermCandidates(review: RoleplayReview): RoleplayReviewTermCandidate[] {
+    return review.termCandidates?.slice(0, 4) ?? [];
+}
+
+function getReviewNextActions(review: RoleplayReview): NonNullable<RoleplayReview["nextActions"]> {
+    return review.nextActions?.slice(0, 2) ?? [];
+}
+
+type ScoreTone = "danger" | "amber" | "primary" | "success";
+
+function normalizeScore(score: number) {
+    return Math.max(0, Math.min(10, Math.round(score * 10) / 10));
+}
+
+function getRoleplayScoreBand(score: number): {
+    title: string;
+    description: string;
+    tone: ScoreTone;
+} {
+    if (score >= 9.5) {
+        return {
+            title: "You owned that",
+            description: "Clear, natural, and in control the whole way.",
+            tone: "success",
+        };
+    }
+    if (score >= 8) {
+        return {
+            title: "Ready for the real thing",
+            description: "You’d handle this outside the app.",
+            tone: "success",
+        };
+    }
+    if (score >= 6.5) {
+        return {
+            title: "You got through it",
+            description: "The goal was met, but the language was limited.",
+            tone: "primary",
+        };
+    }
+    if (score >= 5) {
+        return {
+            title: "Rough but alive",
+            description: "You kept it going — one or two moves need work.",
+            tone: "amber",
+        };
+    }
+    return {
+        title: "It fell apart",
+        description: "Good. Now retry the hard part.",
+        tone: "danger",
+    };
+}
+
+function normalizeReviewCriteria(review: RoleplayReview) {
+    const order = ["comprehension", "response", "expression"] as const;
+    return order.map((id) => {
+        const criterion = review.criteria.find((candidate) => candidate.id === id);
+        if (!criterion) throw new Error(`Missing roleplay review criterion: ${id}`);
+        return { ...criterion, score: normalizeScore(criterion.score) };
+    });
+}
+
+function scoreToneClasses(tone: ScoreTone) {
+    switch (tone) {
+        case "success":
+            return {
+                colors: ["#22d3ee", "#2dd4bf", "#34d399"],
+                pointer: "#d1fae5",
+                empty: "#0b2033",
+            };
+        case "primary":
+            return {
+                colors: ["#38bdf8", "#60a5fa", "#2563eb"],
+                pointer: "#bfdbfe",
+                empty: "#0b2033",
+            };
+        case "amber":
+            return {
+                colors: ["#fde047", "#f59e0b", "#f97316"],
+                pointer: "#fef3c7",
+                empty: "#0b2033",
+            };
+        case "danger":
+            return {
+                colors: ["#fb7185", "#ef4444", "#dc2626"],
+                pointer: "#fecaca",
+                empty: "#0b2033",
+            };
+    }
+}
+
+function ScoreGauge({ score, tone, size = "sm" }: { score: number; tone: ScoreTone; size?: "sm" | "lg" | "xl" }) {
+    const normalized = normalizeScore(score);
+    const colors = scoreToneClasses(tone);
+    const gradientId = useId().replace(/:/g, "");
+    const widthClass = size === "xl" ? "w-36" : size === "lg" ? "w-32" : "w-24";
+    const geometry = getGaugeGeometry(size);
+    const valueAngle = 180 - (normalized / 10) * 180;
+    const needleEnd = polarPoint(geometry.centerX, geometry.centerY, geometry.needleLength, valueAngle);
+    const showDenominator = size !== "sm";
+
+    return (
+        <div
+            className={cn("shrink-0", widthClass)}
+            aria-label={`Score ${normalized} out of 10`}
+        >
+            <svg
+                viewBox={geometry.viewBox}
+                role="img"
+                aria-hidden="true"
+                className="block h-auto w-full"
+            >
+                <defs>
+                    <linearGradient id={gradientId} x1={geometry.centerX - geometry.radius} x2={geometry.centerX + geometry.radius} y1={geometry.centerY} y2={geometry.centerY} gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stopColor={colors.colors[0]} />
+                        <stop offset="58%" stopColor={colors.colors[1]} />
+                        <stop offset="100%" stopColor={colors.colors[2]} />
+                    </linearGradient>
+                    <linearGradient id={`${gradientId}-needle`} x1={geometry.centerX} x2={needleEnd.x} y1={geometry.centerY} y2={needleEnd.y} gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stopColor="#f8fafc" />
+                        <stop offset="100%" stopColor={colors.pointer} />
+                    </linearGradient>
+                </defs>
+                <path
+                    d={arcPath(geometry.centerX, geometry.centerY, geometry.radius, 180, 0)}
+                    fill="none"
+                    stroke={colors.empty}
+                    strokeLinecap="round"
+                    strokeWidth={geometry.strokeWidth}
+                />
+                {normalized > 0 && (
+                    <path
+                        d={arcPath(geometry.centerX, geometry.centerY, geometry.radius, 180, valueAngle)}
+                        fill="none"
+                        stroke={`url(#${gradientId})`}
+                        strokeLinecap="round"
+                        strokeWidth={geometry.strokeWidth}
+                    />
+                )}
+                <line
+                    x1={geometry.centerX}
+                    x2={needleEnd.x}
+                    y1={geometry.centerY}
+                    y2={needleEnd.y}
+                    stroke={`url(#${gradientId}-needle)`}
+                    strokeLinecap="round"
+                    strokeWidth={geometry.needleWidth}
+                />
+                <circle cx={geometry.centerX} cy={geometry.centerY} r={geometry.hubRadius} fill="currentColor" className="text-card" />
+                <circle cx={geometry.centerX} cy={geometry.centerY} r={geometry.hubDot} fill="#f8fafc" />
+                <text
+                    x={geometry.centerX}
+                    y={geometry.valueY}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    className="fill-foreground font-black"
+                    style={{ fontSize: geometry.valueFontSize, letterSpacing: "-0.02em" }}
+                >
+                    {normalized}
+                </text>
+                {showDenominator && (
+                    <text
+                        x={geometry.centerX}
+                        y={geometry.denominatorY}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        className="fill-muted-foreground font-bold"
+                        style={{ fontSize: geometry.denominatorFontSize, letterSpacing: 0 }}
+                    >
+                        /10
+                    </text>
+                )}
+                {size === "xl" && (
+                    <>
+                        <text
+                            x={geometry.centerX - geometry.radius}
+                            y={geometry.centerY + geometry.strokeWidth / 2 + 10}
+                            textAnchor="middle"
+                            dominantBaseline="hanging"
+                            className="fill-muted-foreground/60 font-bold uppercase tracking-wider animate-in fade-in duration-300"
+                            style={{ fontSize: 9 }}
+                        >
+                            LOW
+                        </text>
+                        <text
+                            x={geometry.centerX + geometry.radius}
+                            y={geometry.centerY + geometry.strokeWidth / 2 + 10}
+                            textAnchor="middle"
+                            dominantBaseline="hanging"
+                            className="fill-muted-foreground/60 font-bold uppercase tracking-wider animate-in fade-in duration-300"
+                            style={{ fontSize: 9 }}
+                        >
+                            HIGH
+                        </text>
+                    </>
+                )}
+            </svg>
+        </div>
+    );
+}
+
+function getGaugeGeometry(size: "sm" | "lg" | "xl") {
+    // Layout rules (all sizes):
+    //   - dominantBaseline="central" centers text at y
+    //   - number bottom ≈ valueY + valueFontSize * 0.5 (cap-height half)
+    //   - denominatorY = number bottom + gap + denominatorFontSize * 0.5
+    //   - viewBox bottom extends to denominatorY + denominatorFontSize * 0.5 + pad
+    const pad = 4;
+    if (size === "xl") {
+        const cx = 100, cy = 80, r = 64, sw = 16;
+        const top = cy - r - sw / 2 - pad;
+        const vfs = 42, dfs = 16, gap = 10;
+        const valueY = cy + 34;
+        const denominatorY = valueY + vfs * 0.5 + gap + dfs * 0.5;
+        const bottom = denominatorY + dfs * 0.5 + pad;
+        return {
+            centerX: cx, centerY: cy, radius: r,
+            strokeWidth: sw,
+            needleLength: 48, needleWidth: 5,
+            hubRadius: 8, hubDot: 4,
+            valueY,
+            valueFontSize: vfs,
+            denominatorY,
+            denominatorFontSize: dfs,
+            viewBox: `${cx - r - sw / 2 - pad} ${top} ${(r + sw / 2 + pad) * 2} ${bottom - top}`,
+        };
+    }
+    if (size === "lg") {
+        const cx = 100, cy = 78, r = 60, sw = 14;
+        const top = cy - r - sw / 2 - pad;
+        const vfs = 38, dfs = 15, gap = 8;
+        const valueY = cy + 32;
+        const denominatorY = valueY + vfs * 0.5 + gap + dfs * 0.5;
+        const bottom = denominatorY + dfs * 0.5 + pad;
+        return {
+            centerX: cx, centerY: cy, radius: r,
+            strokeWidth: sw,
+            needleLength: 44, needleWidth: 5,
+            hubRadius: 7, hubDot: 3.5,
+            valueY,
+            valueFontSize: vfs,
+            denominatorY,
+            denominatorFontSize: dfs,
+            viewBox: `${cx - r - sw / 2 - pad} ${top} ${(r + sw / 2 + pad) * 2} ${bottom - top}`,
+        };
+    }
+    // sm — no denominator shown, but keep field for type consistency
+    const cx = 100, cy = 76, r = 56, sw = 12;
+    const top = cy - r - sw / 2 - pad;
+    const vfs = 28, dfs = 11, gap = 7;
+    const valueY = cy + 28;
+    const denominatorY = valueY + vfs * 0.5 + gap + dfs * 0.5;
+    const bottom = denominatorY + dfs * 0.5 + pad;
+    return {
+        centerX: cx, centerY: cy, radius: r,
+        strokeWidth: sw,
+        needleLength: 40, needleWidth: 4,
+        hubRadius: 6, hubDot: 3,
+        valueY,
+        valueFontSize: vfs,
+        denominatorY,
+        denominatorFontSize: dfs,
+        viewBox: `${cx - r - sw / 2 - pad} ${top} ${(r + sw / 2 + pad) * 2} ${bottom - top}`,
+    };
+}
+
+function polarPoint(cx: number, cy: number, radius: number, angleDeg: number) {
+    const angleRad = (Math.PI / 180) * angleDeg;
+    return {
+        x: cx + radius * Math.cos(angleRad),
+        y: cy - radius * Math.sin(angleRad),
+    };
+}
+
+function arcPath(cx: number, cy: number, radius: number, startAngle: number, endAngle: number) {
+    const start = polarPoint(cx, cy, radius, startAngle);
+    const end = polarPoint(cx, cy, radius, endAngle);
+    const largeArcFlag = Math.abs(endAngle - startAngle) > 180 ? 1 : 0;
+    return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArcFlag} 1 ${end.x} ${end.y}`;
+}
+
+function CriterionGauge({ criterion }: { criterion: ReturnType<typeof normalizeReviewCriteria>[number] }) {
+    const score = normalizeScore(criterion.score);
+    const tone = getRoleplayScoreBand(score).tone;
+    const label = criterionGaugeLabel(criterion.id);
+    const description = criterionGaugeDescription(criterion.id);
+
+    return (
+        <div className="flex flex-col items-center gap-3 p-3">
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <button
+                        type="button"
+                        aria-label={`${label}: ${description}`}
+                        className="min-h-8 max-w-full rounded-md px-1.5 text-center text-[10px] font-bold uppercase leading-4 tracking-[0.12em] text-primary underline-offset-4 transition-colors hover:text-foreground hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    >
+                        {label}
+                    </button>
+                </TooltipTrigger>
+                <TooltipContent side="top" sideOffset={8}>
+                    {description}
+                </TooltipContent>
+            </Tooltip>
+            <ScoreGauge score={score} tone={tone} size="xl" />
+        </div>
+    );
+}
+
+function criterionGaugeLabel(id: ReturnType<typeof normalizeReviewCriteria>[number]["id"]) {
+    switch (id) {
+        case "comprehension":
+            return "Comprehension";
+        case "response":
+            return "Response";
+        case "expression":
+            return "Expression";
+    }
+}
+
+function criterionGaugeDescription(id: ReturnType<typeof normalizeReviewCriteria>[number]["id"]) {
+    switch (id) {
+        case "comprehension":
+            return "How well you understood the speaker, situation, options, and what the task required.";
+        case "response":
+            return "How well your replies moved the real-world task forward and got the job done.";
+        case "expression":
+            return "How natural, idiomatic, and level-appropriate your phrasing sounded in the moment.";
+    }
+}
+
+function CriterionSection({
+    criterion,
+    isSpeaking,
+    onSpeak,
+    onStopSpeak,
+}: {
+    criterion: ReturnType<typeof normalizeReviewCriteria>[number];
+    isSpeaking: boolean;
+    onSpeak: (text: string) => void;
+    onStopSpeak: () => void;
+}) {
+    const [translationOpen, setTranslationOpen] = useState(false);
+    const translation = criterion.rationaleTranslation ?? "English translation is not available for this older review.";
+
+    const handleTranslate = async () => {
+        if (translationOpen) { setTranslationOpen(false); return; }
+        setTranslationOpen(true);
+    };
+
+    return (
+        <div className="px-5 py-5 sm:px-6">
+            <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-primary">
+                {criterion.label}
+            </p>
+            <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
+                {criterion.rationale}
+            </p>
+            <div className="-ml-2 mt-1 flex items-center">
+                <ReviewActionButton
+                    label={isSpeaking ? "Stop" : "Listen"}
+                    isActive={isSpeaking}
+                    onClick={() => isSpeaking ? onStopSpeak() : onSpeak(criterion.rationale)}
+                >
+                    {isSpeaking ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+                </ReviewActionButton>
+                <ReviewActionButton
+                    label={translationOpen ? "Hide translation" : "Translate"}
+                    isActive={translationOpen}
+                    onClick={handleTranslate}
+                >
+                    <Languages className="size-4" />
+                </ReviewActionButton>
+            </div>
+            <AnimatePresence initial={false}>
+                {translationOpen && (
+                    <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.18, ease: "easeOut" }}
+                        className="overflow-hidden"
+                    >
+                        <div className="mt-2 border-t border-border/50 pt-3">
+                            <div className="rounded-lg bg-muted px-3 py-2.5 text-sm leading-relaxed dark:bg-secondary/50">
+                                <span className="text-foreground">{translation}</span>
+                            </div>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </div>
+    );
+}
+
+function ReviewActionButton({
+    children,
+    label,
+    isActive,
+    isLoading,
+    onClick,
+}: {
+    children: React.ReactNode;
+    label: string;
+    isActive?: boolean;
+    isLoading?: boolean;
+    onClick: () => void;
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            aria-label={label}
+            className={cn(
+                "grid size-11 place-items-center rounded-full text-muted-foreground transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                isActive && "text-primary",
+            )}
+        >
+            {isLoading ? <Loader2 className="size-4 animate-spin" /> : children}
+        </button>
+    );
+}
+
+
+
+function SessionHistoryDialog({
+    items,
+    status,
+    onLoadMore,
+    onClose,
+    onOpenItem,
+}: {
+    items: SessionHistoryItem[];
+    status: "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted";
+    onLoadMore: () => void;
+    onClose: () => void;
+    onOpenItem: (item: SessionHistoryItem) => void;
+}) {
+    const groups = groupSessionHistory(items);
+
+    return (
+        <motion.div
+            className="fixed inset-0 z-[140] flex items-start justify-center bg-background/35 px-4 pt-24 backdrop-blur-sm"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onMouseDown={onClose}
+        >
+            <motion.section
+                className={cn(SURFACE_CARD, "flex h-[min(78vh,42rem)] w-full max-w-lg flex-col overflow-hidden rounded-[1.75rem] bg-background/95 shadow-2xl")}
+                initial={{ opacity: 0, y: -10, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -8, scale: 0.98 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                onMouseDown={(event) => event.stopPropagation()}
+            >
+                <div className="flex items-center justify-between border-b border-border/60 px-5 py-4">
+                    <div>
+                        <h2 className="text-base font-bold tracking-tight">Session history</h2>
+                    </div>
+                    <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" onClick={onClose}>
+                        <X className="size-4" />
+                        <span className="sr-only">Close session history</span>
+                    </Button>
+                </div>
+
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                    <div className="space-y-5 p-3">
+                        {status === "LoadingFirstPage" && (
+                            <div className="flex items-center justify-center py-10 text-muted-foreground">
+                                <Loader2 className="size-5 animate-spin" />
+                            </div>
+                        )}
+
+                        {status !== "LoadingFirstPage" && items.length === 0 && (
+                            <div className="rounded-2xl border border-dashed border-border/70 px-4 py-8 text-center">
+                                <p className="font-medium">No sessions yet</p>
+                                <p className="mt-1 text-sm text-muted-foreground">Your readings and chats will appear here.</p>
+                            </div>
+                        )}
+
+                        {groups.map((group) => (
+                            <section key={group.label}>
+                                <h3 className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                    {group.label}
+                                </h3>
+                                <div className="space-y-1.5">
+                                    {group.items.map((item) => (
+                                        <button
+                                            key={item.coachSessionId}
+                                            type="button"
+                                            onClick={() => onOpenItem(item)}
+                                            className="group flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                        >
+                                            <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
+                                                {item.readingLabPiece ? <BookOpen className="size-4" /> : <MessageCircle className="size-4" />}
+                                            </div>
+                                            <div className="min-w-0 flex-1 overflow-hidden">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="truncate text-sm font-semibold">
+                                                        {item.readingLabPiece ? "Reading Lab" : item.roleplaySession ? "Roleplay" : "Chat"}
+                                                    </span>
+                                                    <span className="shrink-0 text-xs text-muted-foreground">
+                                                        {formatClock(sessionHistoryTimestamp(item))}
+                                                    </span>
+                                                </div>
+                                                <p className="mt-0.5 truncate text-sm leading-5 text-muted-foreground">
+                                                    {sessionHistorySubtitle(item)}
+                                                </p>
+                                            </div>
+                                            <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+                                        </button>
+                                    ))}
+                                </div>
+                            </section>
+                        ))}
+
+                        {(status === "CanLoadMore" || status === "LoadingMore") && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="h-10 w-full rounded-full"
+                                onClick={onLoadMore}
+                                disabled={status === "LoadingMore"}
+                            >
+                                {status === "LoadingMore" ? <Loader2 className="size-4 animate-spin" /> : "Load more"}
+                            </Button>
+                        )}
+                    </div>
+                </div>
+            </motion.section>
+        </motion.div>
+    );
+}
+
+function sessionHistorySubtitle(item: SessionHistoryItem) {
+    const piece = item.readingLabPiece;
+    if (!piece && item.roleplaySession) {
+        return [item.roleplaySession.title, item.roleplaySession.setting].filter(Boolean).join(" · ");
+    }
+    if (!piece) {
+        return `${item.session.turnCount} ${item.session.turnCount === 1 ? "turn" : "turns"}`;
+    }
+    const format = piece.format;
+    const topic = piece.topic || piece.title;
+    const minutes = piece.estimatedReadTime ? Math.max(1, Math.round(piece.estimatedReadTime / 60)) : null;
+    return [format, topic, minutes ? `${minutes} min read` : null].filter(Boolean).join(" · ");
+}
+
+function groupSessionHistory(items: SessionHistoryItem[]) {
+    const groups = new Map<string, SessionHistoryItem[]>();
+    for (const item of items) {
+        const label = formatHistoryDate(sessionHistoryTimestamp(item));
+        groups.set(label, [...(groups.get(label) ?? []), item]);
+    }
+    return Array.from(groups.entries()).map(([label, groupedItems]) => ({ label, items: groupedItems }));
+}
+
+function sessionHistoryTimestamp(item: SessionHistoryItem) {
+    return item.activityAt;
+}
+
+function ReadingQuickActionDock({
+    open,
+    disabled,
+    onToggle,
+    onAction,
+}: {
+    open: boolean;
+    disabled: boolean;
+    onToggle: () => void;
+    onAction: (action: ReadingQuickAction) => void;
+}) {
+    return (
+        <CoachActionDock
+            open={open}
+            disabled={disabled}
+            actions={READING_QUICK_ACTIONS}
+            closedIcon={Wrench}
+            openLabel="Hide reading actions"
+            closedLabel="Show reading actions"
+            onToggle={onToggle}
+            onAction={onAction}
+        />
+    );
+}
+
+function RoleplayQuickActionDock({
+    open,
+    disabled,
+    hasDraft,
+    onToggle,
+    onAction,
+}: {
+    open: boolean;
+    disabled: boolean;
+    hasDraft: boolean;
+    onToggle: () => void;
+    onAction: (action: RoleplayCoachQuickAction) => void;
+}) {
+    const actions = hasDraft
+        ? [...ROLEPLAY_COACH_ACTIONS, ROLEPLAY_DRAFT_ACTION]
+        : ROLEPLAY_COACH_ACTIONS;
+
+    return (
+        <CoachActionDock
+            open={open}
+            disabled={disabled}
+            actions={actions.map((action) => ({ id: action.type, label: action.label, icon: action.icon }))}
+            closedIcon={Sparkles}
+            openLabel="Hide roleplay actions"
+            closedLabel="Show roleplay actions"
+            onToggle={onToggle}
+            onAction={onAction}
+        />
+    );
+}
+
+function formatHistoryDate(timestamp: number) {
+    const date = new Date(timestamp);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    if (isSameDay(date, today)) return "Today";
+    if (isSameDay(date, yesterday)) return "Yesterday";
+    return date.toLocaleDateString(undefined, { month: "long", day: "numeric" });
+}
+
+function formatClock(timestamp: number) {
+    return new Date(timestamp).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+function isSameDay(a: Date, b: Date) {
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }

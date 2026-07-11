@@ -19,12 +19,6 @@ export interface ContentParagraph {
     index: number;
 }
 
-// A "stealable" phrase the user should learn (native-sounding expressions)
-export interface StealablePhrase {
-    phrase: string;
-    explanation: string; // Why it sounds native
-}
-
 export interface ContentSource {
     title: string;
     url: string;
@@ -44,7 +38,6 @@ export interface ContentItem {
     // Graded Realism fields (optional for backwards compatibility)
     hook?: string; // English primer explaining the "social move"
     medium?: string; // e.g., "whatsapp", "work_chat", "blog_post"
-    stealables?: StealablePhrase[]; // Native phrases to learn
     sources?: ContentSource[]; // Original web sources for web-grounded digest items
 
     // Story pipeline metadata (for analytics/debugging)
@@ -98,7 +91,6 @@ export interface GeneratedContentResponse {
     topic: string;
     hook: string; // English primer sentence
     medium: string; // The artifact type used
-    stealables: { phrase: string; explanation: string }[]; // Native phrases
     sources?: ContentSource[];
     paragraphs: {
         text: string;

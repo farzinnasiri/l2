@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Volume2, VolumeX, Languages, BookOpen, Loader2 } from "lucide-react";
+import { Volume2, VolumeX, Languages, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { extractSelectionContext } from "@/lib/text-selection-context";
+import { TTSPlayButton } from "@/components/tts-play-button";
 
 // =============================================================================
 // Types
@@ -26,15 +28,23 @@ export interface ChatBubbleProps {
     onStopSpeak?: () => void;
     /** Callback for translation - returns translated text */
     onTranslate?: (text: string) => Promise<string>;
-    /** Callback for grammar explanation - returns grammar info */
-    onGrammar?: (text: string) => Promise<string>;
+    /** Precomputed translation, used when a backend already generated it */
+    translation?: string;
+    /** Opens L2 with this message as the teaching focus */
+    onExplainWithCoach?: (text: string) => void;
+    /** Optional compact label rendered above the message body */
+    speakerLabel?: string;
     /** Whether speaking is currently active for this message */
     isSpeaking?: boolean;
+    /** Uses the shared Digest-style playback speed selector */
+    ttsSpeedControls?: boolean;
+    /** Called when text inside this bubble is selected */
+    onTextSelection?: (selection: { text: string; context: string; position: { x: number; y: number } }) => void;
     /** Custom className */
     className?: string;
 }
 
-type ExpandedPanel = "translate" | "grammar" | null;
+type ExpandedPanel = "translate" | null;
 
 // =============================================================================
 // Action Button Component
@@ -53,6 +63,7 @@ function ActionButton({ icon, label, isActive, isLoading, onClick }: ActionButto
         <button
             onClick={onClick}
             aria-label={label}
+            title={label}
             className={cn(
                 // Base: 44x44px touch target with centered 16px icon
                 "relative flex items-center justify-center",
@@ -120,16 +131,19 @@ export function ChatBubble({
     onSpeak,
     onStopSpeak,
     onTranslate,
-    onGrammar,
+    translation,
+    onExplainWithCoach,
+    speakerLabel,
     isSpeaking,
+    ttsSpeedControls = false,
+    onTextSelection,
     className,
 }: ChatBubbleProps) {
     // Expansion state
     const [expandedPanel, setExpandedPanel] = useState<ExpandedPanel>(null);
     const [translationResult, setTranslationResult] = useState<string>("");
-    const [grammarResult, setGrammarResult] = useState<string>("");
     const [isTranslating, setIsTranslating] = useState(false);
-    const [isGrammarLoading, setIsGrammarLoading] = useState(false);
+    const contentRef = useRef<HTMLDivElement>(null);
 
     // Format timestamp
     const formattedTime = timestamp
@@ -155,40 +169,43 @@ export function ChatBubble({
         setExpandedPanel("translate");
 
         // Only fetch if we don't have cached result
+        if (!translationResult && translation) {
+            setTranslationResult(translation);
+            return;
+        }
+
         if (!translationResult && onTranslate) {
             setIsTranslating(true);
             try {
                 const result = await onTranslate(content);
                 setTranslationResult(result);
-            } catch (error) {
+            } catch {
                 setTranslationResult("Translation failed. Please try again.");
             } finally {
                 setIsTranslating(false);
             }
         }
-    }, [expandedPanel, translationResult, onTranslate, content]);
+    }, [expandedPanel, translationResult, translation, onTranslate, content]);
 
-    const handleGrammar = useCallback(async () => {
-        if (expandedPanel === "grammar") {
-            setExpandedPanel(null);
-            return;
-        }
+    const handleTextSelection = useCallback(() => {
+        if (!onTextSelection) return;
 
-        setExpandedPanel("grammar");
+        window.setTimeout(() => {
+            const browserSelection = window.getSelection();
+            if (!browserSelection || browserSelection.isCollapsed || !contentRef.current) return;
+            const selectedText = browserSelection.toString().trim().replace(/\s+/g, " ");
+            if (!selectedText || selectedText.split(/\s+/).filter(Boolean).length > 24) return;
 
-        // Only fetch if we don't have cached result
-        if (!grammarResult && onGrammar) {
-            setIsGrammarLoading(true);
-            try {
-                const result = await onGrammar(content);
-                setGrammarResult(result);
-            } catch (error) {
-                setGrammarResult("Failed to load grammar info. Please try again.");
-            } finally {
-                setIsGrammarLoading(false);
-            }
-        }
-    }, [expandedPanel, grammarResult, onGrammar, content]);
+            const range = browserSelection.getRangeAt(0);
+            if (!contentRef.current.contains(range.commonAncestorContainer)) return;
+            const rect = range.getBoundingClientRect();
+            onTextSelection({
+                text: selectedText,
+                context: extractSelectionContext(content, selectedText),
+                position: { x: rect.left + rect.width / 2, y: rect.top },
+            });
+        }, 0);
+    }, [content, onTextSelection]);
 
     // Determine bubble styling based on role and state
     const bubbleStyles = cn(
@@ -208,15 +225,26 @@ export function ChatBubble({
         <div className={bubbleStyles}>
             {/* Message Content */}
             {isMessageLoading ? (
-                <div className="flex items-center gap-1 h-6">
-                    <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
-                    <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
-                    <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce"></span>
+                <div className="flex min-h-8 items-center gap-1 pr-2 text-muted-foreground" aria-label="Thinking">
+                    <span className="h-1.5 w-1.5 rounded-full bg-foreground/40 animate-bounce [animation-delay:-0.3s]" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-foreground/40 animate-bounce [animation-delay:-0.15s]" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-foreground/40 animate-bounce" />
                 </div>
             ) : (
-                <div className="text-[15px] leading-relaxed whitespace-pre-wrap">
-                    {content}
-                </div>
+                <>
+                    {speakerLabel && (
+                        <div className="mb-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                            {speakerLabel}
+                        </div>
+                    )}
+                    <div
+                        ref={contentRef}
+                        onPointerUp={handleTextSelection}
+                        className="text-[15px] leading-relaxed whitespace-pre-wrap"
+                    >
+                        {content}
+                    </div>
+                </>
             )}
 
             {/* Utility Footer */}
@@ -224,14 +252,20 @@ export function ChatBubble({
                 <div className="flex items-center justify-between pt-3 -mx-1">
                     {/* Action Icons (Left) */}
                     <div className="flex items-center -ml-2">
-                        {onSpeak && (
+                        {onSpeak && (ttsSpeedControls ? (
+                            <TTSPlayButton
+                                text={content}
+                                speedControls
+                                className="size-11 bg-transparent hover:bg-transparent"
+                            />
+                        ) : (
                             <ActionButton
                                 icon={isSpeaking ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                                 label={isSpeaking ? "Stop" : "Listen"}
                                 isActive={isSpeaking}
                                 onClick={handleSpeak}
                             />
-                        )}
+                        ))}
                         {onTranslate && (
                             <ActionButton
                                 icon={<Languages className="h-4 w-4" />}
@@ -241,23 +275,22 @@ export function ChatBubble({
                                 onClick={handleTranslate}
                             />
                         )}
-                        {onGrammar && (
+                    </div>
+
+                    <div className="flex items-center">
+                        {formattedTime && (
+                            <span className="pr-1 text-[11px] text-muted-foreground">
+                                {formattedTime}
+                            </span>
+                        )}
+                        {onExplainWithCoach && (
                             <ActionButton
-                                icon={<BookOpen className="h-4 w-4" />}
-                                label="Grammar"
-                                isActive={expandedPanel === "grammar"}
-                                isLoading={isGrammarLoading}
-                                onClick={handleGrammar}
+                                icon={<Sparkles className="h-4 w-4" />}
+                                label="Explain with L2"
+                                onClick={() => onExplainWithCoach(content)}
                             />
                         )}
                     </div>
-
-                    {/* Timestamp (Right) */}
-                    {formattedTime && (
-                        <span className="text-[11px] text-muted-foreground pr-1">
-                            {formattedTime}
-                        </span>
-                    )}
                 </div>
             )}
 
@@ -267,12 +300,6 @@ export function ChatBubble({
                     <ResultPanel
                         content={translationResult}
                         isLoading={isTranslating}
-                    />
-                )}
-                {expandedPanel === "grammar" && (
-                    <ResultPanel
-                        content={grammarResult}
-                        isLoading={isGrammarLoading}
                     />
                 )}
             </AnimatePresence>

@@ -2,7 +2,6 @@
 
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { PERSONAS } from "@/constants/onboarding";
 import { useRef } from "react";
 
@@ -14,7 +13,7 @@ interface PersonaStepProps {
 }
 
 
-export function PersonaStep({ name, value, onChange, onNext }: PersonaStepProps) {
+export function PersonaStep({ name, value, onChange }: PersonaStepProps) {
     const scrollRef = useRef<HTMLDivElement>(null);
 
     return (

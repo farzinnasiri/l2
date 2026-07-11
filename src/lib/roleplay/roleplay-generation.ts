@@ -1,0 +1,168 @@
+import { z } from "zod";
+import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
+import { structuredOutput } from "@/lib/ai-service";
+import type { UserProfile } from "@/types/user";
+import type { RoleplayCastMode, RoleplayDifficulty, RoleplayPressure, RoleplayScenario } from "@/types/roleplay";
+
+export type RoleplayGenerationInput = {
+  situation: string;
+  pressure: RoleplayPressure;
+  difficulty?: RoleplayDifficulty;
+  castMode: RoleplayCastMode;
+  language: string;
+};
+
+export const roleplayScenarioSchema = z.object({
+  title: z.string(),
+  setting: z.string(),
+  participantRole: z.string(),
+  worldContext: z.string(),
+  participantContext: z.string(),
+  relationshipContext: z.string(),
+  stakes: z.string(),
+  objective: z.string(),
+  pressure: z.enum(["gentle", "realistic", "chaotic"]),
+  castMode: z.enum(["one", "multi", "moving"]),
+  characters: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    role: z.string(),
+    personality: z.string(),
+    privateContext: z.string(),
+    motivation: z.string(),
+    relationshipToParticipant: z.string(),
+    conversationalHabits: z.string(),
+    bigFive: z.object({
+      openness: z.number().min(1).max(5),
+      conscientiousness: z.number().min(1).max(5),
+      extraversion: z.number().min(1).max(5),
+      agreeableness: z.number().min(1).max(5),
+      neuroticism: z.number().min(1).max(5),
+    }),
+    speakingStyle: z.string(),
+  })).min(1).max(4),
+  scenes: z.array(z.object({
+    index: z.number().int().nonnegative(),
+    title: z.string(),
+    objective: z.string(),
+    setup: z.string(),
+    setupTranslation: z.string(),
+    successCriteria: z.array(z.string()).min(1).max(4),
+  })).min(2).max(5),
+  keyPhrases: z.array(z.string()).min(3).max(8),
+  opener: z.object({
+    speakerName: z.string(),
+    content: z.string(),
+    translation: z.string(),
+  }),
+  maxTurns: z.number().int().min(6).max(10),
+  turnTimeLimitSeconds: z.number().int().min(30).max(60),
+}).superRefine((scenario, ctx) => {
+  scenario.scenes.forEach((scene, index) => {
+    if (scene.index !== index) ctx.addIssue({ code: "custom", path: ["scenes", index, "index"], message: "Scene indexes must be consecutive" });
+  });
+  if (!scenario.characters.some((character) => character.name === scenario.opener.speakerName)) {
+    ctx.addIssue({ code: "custom", path: ["opener", "speakerName"], message: "Opener must use a scenario character" });
+  }
+});
+
+function languageName(profile: UserProfile, input: RoleplayGenerationInput) {
+  return input.language || profile.targetLanguage || "Italian";
+}
+
+function levelName(level: number | undefined) {
+  return PROFICIENCY_LEVELS.find((entry) => entry.id === level)?.level ?? "Beginner";
+}
+
+function pressureInstruction(pressure: RoleplayPressure) {
+  if (pressure === "gentle") return "The situation should feel low-stakes but still real: one small friction point, enough time to recover.";
+  if (pressure === "chaotic") return "The situation should feel busy and pressured through human behavior: short follow-ups, interruption, impatience, ambiguity, or competing priorities where the context supports it.";
+  return "The situation should feel realistic: natural pace, one meaningful complication, and a real need to repair or clarify.";
+}
+
+function castInstruction(castMode: RoleplayCastMode) {
+  if (castMode === "one") return "Use one NPC only.";
+  if (castMode === "multi") return "Use two or three NPCs who can naturally interrupt or redirect the interaction.";
+  return "Create a moving sequence of mini-scenes, such as arrive, ask, clarify, pay, leave.";
+}
+
+function difficultyInstruction(difficulty: RoleplayDifficulty | undefined) {
+  if (difficulty === "simple") {
+    return "Difficulty mode: SIMPLE. Use shorter NPC turns, clearer high-frequency language, slower conversational escalation, and generous repair tolerance. Ambiguity should be small and recoverable.";
+  }
+  if (difficulty === "challenge") {
+    return "Difficulty mode: CHALLENGE. Use natural interruptions, idioms where context supports them, register shifts, personality pressure, and less perfectly shaped grammar. Still keep the task survivable.";
+  }
+  return "Difficulty mode: ADAPTIVE. Use normal conversational rhythm, mild ambiguity, natural follow-ups, and enough repair opportunities to keep the participant moving.";
+}
+
+export async function generateRoleplayScenario(
+  profile: UserProfile,
+  input: RoleplayGenerationInput,
+): Promise<RoleplayScenario> {
+  const language = languageName(profile, input);
+  const level = levelName(profile.proficiency);
+
+  const prompt = `
+Design a concrete human situation for a live ${language} conversation.
+
+This is not a language-class scenario. Build a small believable world with people, stakes, roles, and prior context. The conversation must feel like the participant entered a real moment already in progress.
+
+TARGET LANGUAGE: ${language}
+TARGET SPEECH COMPLEXITY: ${level}
+USER SITUATION REQUEST:
+${input.situation}
+
+PRESSURE:
+${pressureInstruction(input.pressure)}
+
+DIFFICULTY:
+${difficultyInstruction(input.difficulty)}
+
+CAST:
+${castInstruction(input.castMode)}
+
+PRODUCT RULES:
+- Make the scenario specific enough to feel like a real incident, not a category label.
+- If the user request is generic, invent plausible proper context: named company, neighborhood, venue, account, event, object, deadline, social relationship, errand, weather, queue, prior message, or shared obligation.
+- Do not use generic titles like "Task Delay in a Fast Work Chat" or "Restaurant Conversation". Use specific titles like "Intel CRM Notes Slipping Before the 16:00 Review".
+- setting must be a concrete place/channel and moment in time, not a category.
+- participantRole must say who the participant is in the world in one concise role sentence.
+- worldContext must explain what happened before the first message and why the conversation is happening now.
+- participantContext must say who the participant is in the world: job/relationship/status, responsibility, what they know, what they owe, and what constraints they have.
+- relationshipContext must explain the social relationship, power balance, familiarity, tension, and what would feel rude or normal here.
+- stakes must be concrete: what goes wrong if the participant fails, what the other person personally cares about, and what a believable save looks like.
+- Scene setup must include concrete background and stakes. Do not write only "you need to respond quickly"; explain what happened, what is due, who is waiting, and what the participant can realistically say.
+- Characters are people, not functions. Their personality and speakingStyle should describe lived behavior: rhythm, patience, warmth, directness, evasiveness, humor, tension, and social habits.
+- Every character must be a human who can speak directly with the participant. Background announcements, queues, trains, objects, and generic voices belong in the setting or scene setup, never in characters.
+- For each character, privateContext must include what they know, what they do not know, what they assume, and what mood they bring into the chat.
+- For each character, motivation must name what they want personally right now, not just the scene objective.
+- For each character, relationshipToParticipant must describe how they see the participant.
+- For each character, conversationalHabits must translate their psychology into exact speaking behavior: message length, fillers, interruptions, emotional leakage, indirectness, bluntness, humor, silence, or local texture.
+- The in-scene characters are regular people inside their own world. They must not know about any product, practice mode, or outside framing.
+- The coach is separate and not part of this scenario object.
+- The scenario should train survivability: understand, ask, repair, continue.
+- Keep the opening NPC message natural and in the target language.
+- The opener must sound like this specific character in this specific situation. Avoid neutral textbook openings.
+- Include English translations for every scene setup and the opener.
+- Key phrases must be target-language phrases useful in the scenario.
+- Each key phrase must be one short target-language phrase only. Never place JSON, labels, translations, or multiple phrases inside one keyPhrases item.
+- Design every character with a Big Five profile from 1-5. Use it to shape behavior and speaking style:
+  openness, conscientiousness, extraversion, agreeableness, neuroticism.
+- Big Five should create realistic character variation, not cartoon traits.
+- Do not expect the next prompt to turn generic traits into magic. Put concrete human behavior in the fields now.
+- maxTurns should be 6-10.
+- turnTimeLimitSeconds should be 30-60.
+- Scene indexes must start at 0 and increase by 1.
+- Keep target-language phrasing within the target speech complexity, but never mention practice or outside framing inside the scene.
+- Avoid "chaotic", "realistic", or numeric traits as explanations. Convert them into observable behavior and context.
+
+Return only the structured scenario.
+`.trim();
+
+  return await structuredOutput(roleplayScenarioSchema, prompt, {
+    model: "roleplayScenario",
+    temperature: 0.7,
+    name: "roleplay_scenario",
+  }) as RoleplayScenario;
+}

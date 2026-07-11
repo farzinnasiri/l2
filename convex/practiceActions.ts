@@ -1,0 +1,102 @@
+"use node";
+
+import { v } from "convex/values";
+import { action } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { languageValidator } from "./validators";
+import { generateTasks } from "../src/lib/practice-logic";
+import { generateDistractors } from "../src/lib/ai-service";
+import type { Term } from "../src/types";
+import { createWideEvent } from "../src/lib/wide-events";
+import type { Doc } from "./_generated/dataModel";
+
+const DISTRACTOR_TIMEOUT_MS = 5000;
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return await Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error(`Timed out after ${timeoutMs}ms`)), timeoutMs);
+    }),
+  ]);
+}
+
+function termFromDoc(doc: Doc<"terms">): Term {
+  return {
+    id: doc._id,
+    uid: doc.userId,
+    term: doc.term,
+    termLower: doc.termLower,
+    meanings: doc.meanings,
+    notes: doc.notes,
+    favorite: doc.favorite,
+    status: doc.status,
+    reviewCount: doc.reviewCount,
+    lastReviewedAt: doc.lastReviewedAt,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+}
+
+export const generatePracticeTasks = action({
+  args: {
+    termIds: v.array(v.id("terms")),
+    language: languageValidator,
+  },
+  handler: async (_ctx, args) => {
+    const termDocs = await _ctx.runQuery(internal.practice.getTermsForTaskGeneration, {
+      termIds: args.termIds,
+      language: args.language,
+    }) as Doc<"terms">[];
+    const terms = termDocs.map(termFromDoc);
+    const wideEvent = createWideEvent("practice_session_start")
+      .set("practice.terms_count", terms.length)
+      .set("practice.language", args.language)
+      .startTiming("task_generation");
+
+    const level0Count = terms.filter(t => t.status === 0).length;
+    const levelMidCount = terms.filter(t => t.status > 0 && t.status < 4).length;
+    const masteredCount = terms.filter(t => t.status >= 4).length;
+
+    wideEvent
+      .set("practice.selection.level_0_total", level0Count)
+      .set("practice.selection.mid_level", levelMidCount)
+      .set("practice.selection.mastered", masteredCount);
+
+    const tasks = generateTasks(terms);
+    wideEvent.endTiming("task_generation");
+    wideEvent.set("practice.tasks.total", tasks.length);
+    wideEvent.set(
+      "practice.tasks.context_inference",
+      tasks.filter(t => t.type === "context-inference").length,
+    );
+
+    wideEvent.startTiming("distractor_generation");
+
+    const result = await Promise.all(tasks.map(async (task) => {
+      if (task.type !== "context-inference") return task;
+
+      const meaning = task.term.meanings[task.meaningIndex];
+      const contextPhrase = meaning.contextPhrase || "";
+      if (!contextPhrase) return task;
+
+      try {
+        const options = await withTimeout(
+          generateDistractors(task.term.term, contextPhrase, args.language),
+          DISTRACTOR_TIMEOUT_MS,
+        );
+        return { ...task, options };
+      } catch (error) {
+        wideEvent.set("practice.distractor_generation_error", error instanceof Error ? error.message : String(error));
+        return task;
+      }
+    }));
+
+    wideEvent
+      .endTiming("distractor_generation")
+      .success()
+      .emit();
+
+    return result;
+  },
+});

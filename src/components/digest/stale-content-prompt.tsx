@@ -2,16 +2,14 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Calendar, RefreshCw, Loader2, X } from "lucide-react";
+import { Calendar, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface StaleContentPromptProps {
     onDismiss: () => void;
-    onGenerateNew: () => void;
-    isGenerating: boolean;
 }
 
-export function StaleContentPrompt({ onDismiss, onGenerateNew, isGenerating }: StaleContentPromptProps) {
+export function StaleContentPrompt({ onDismiss }: StaleContentPromptProps) {
     return (
         <motion.div
             initial={{ opacity: 0, y: -10 }}
@@ -36,7 +34,7 @@ export function StaleContentPrompt({ onDismiss, onGenerateNew, isGenerating }: S
                 <div className="flex-1">
                     <h3 className="font-semibold text-sm">You have unread content</h3>
                     <p className="text-sm text-muted-foreground mt-1">
-                        Continue where you left off, or generate fresh content for today.
+                        Continue where you left off.
                     </p>
 
                     <div className="flex flex-wrap items-center gap-2 mt-3">
@@ -47,19 +45,6 @@ export function StaleContentPrompt({ onDismiss, onGenerateNew, isGenerating }: S
                             className="rounded-full"
                         >
                             Continue Reading
-                        </Button>
-                        <Button
-                            size="sm"
-                            onClick={onGenerateNew}
-                            disabled={isGenerating}
-                            className="rounded-full"
-                        >
-                            {isGenerating ? (
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                            ) : (
-                                <RefreshCw className="w-4 h-4" />
-                            )}
-                            Generate New
                         </Button>
                     </div>
                 </div>

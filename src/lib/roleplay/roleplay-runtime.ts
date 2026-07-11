@@ -1,0 +1,188 @@
+import { z } from "zod";
+import { structuredOutput } from "@/lib/ai-service";
+import type { RoleplayDifficulty, RoleplayScenario } from "@/types/roleplay";
+
+export type RoleplayRuntimeMessage = {
+  role: "user" | "npc" | "scene";
+  speakerName?: string;
+  content: string;
+  sceneIndex: number;
+  turnIndex: number;
+};
+
+export type RoleplayTurnContext = {
+  scenario: RoleplayScenario;
+  simulationPrompt?: string;
+  difficulty?: RoleplayDifficulty;
+  currentSceneIndex: number;
+  turnCount: number;
+  graceTurns: number;
+  userMessage: string;
+  history: RoleplayRuntimeMessage[];
+  responseMs?: number;
+  responseTargetMs?: number;
+};
+
+export type RoleplayTurnOutput = {
+  npcMessages: Array<{
+    speakerName: string;
+    content: string;
+    translation: string;
+  }>;
+  sceneEvent?: string;
+  sceneEventTranslation?: string;
+  nextSceneIndex: number;
+  completed: boolean;
+  objectiveProgress: string;
+};
+
+const turnSchema = z.object({
+  npcMessages: z.array(z.object({
+    speakerName: z.string(),
+    content: z.string(),
+    translation: z.string(),
+  })).min(1).max(3),
+  sceneEvent: z.string().nullable(),
+  sceneEventTranslation: z.string().nullable(),
+  nextSceneIndex: z.number().int().nonnegative(),
+  completed: z.boolean(),
+  objectiveProgress: z.string(),
+});
+
+function transcript(history: RoleplayRuntimeMessage[]) {
+  return history
+    .map((message) => {
+      if (message.role === "scene") return `[Scene] ${message.content}`;
+      if (message.role === "user") return `[Participant] ${message.content}`;
+      return `[${message.speakerName ?? "NPC"}] ${message.content}`;
+    })
+    .join("\n");
+}
+
+function fallbackSimulationPrompt(scenario: RoleplayScenario) {
+  const primary = scenario.characters[0];
+  const primaryName = primary?.name ?? "the main in-scene character";
+  return `
+You are ${primaryName}, ${primary?.role ?? "a person in this situation"}.
+You are inside a real conversation, not a lesson. You do not know the participant is practicing.
+Your behavior comes from your situation, relationship, mood, and personality: ${primary?.personality ?? "specific and human"}.
+Speak with this cadence and texture: ${primary?.speakingStyle ?? "natural, context-specific speech"}.
+Stay focused on what you personally want in this moment. If the participant is unclear, react as this person would: ask, press, misunderstand, soften, tease, or move on depending on the relationship and stakes.
+Do not explain grammar, praise language ability, or sound like an assistant.
+Keep friction human and survivable. Never humiliate.
+
+Other people in the scene, if present:
+${scenario.characters.map((character) => {
+  const traits = character.bigFive
+    ? `Big Five O${character.bigFive.openness}/C${character.bigFive.conscientiousness}/E${character.bigFive.extraversion}/A${character.bigFive.agreeableness}/N${character.bigFive.neuroticism}`
+    : "Big Five not specified";
+  return `- ${character.name}: ${character.role}; ${character.personality}; ${traits}; ${character.speakingStyle}`;
+}).join("\n")}
+`.trim();
+}
+
+function participantRole(scenario: RoleplayScenario) {
+  return scenario.participantRole ?? scenario.learnerRole ?? "the participant in this situation";
+}
+
+function runtimeDifficultyInstruction(difficulty: RoleplayDifficulty | undefined) {
+  if (difficulty === "simple") {
+    return [
+      "SIMPLE runtime:",
+      "- Keep each NPC message short, usually one or two simple sentences.",
+      "- Prefer clear, high-frequency language and concrete questions.",
+      "- If the participant is unclear, repair generously with simpler wording.",
+      "- Avoid idioms, stacked follow-up questions, and abrupt topic shifts.",
+    ].join("\n");
+  }
+  if (difficulty === "challenge") {
+    return [
+      "CHALLENGE runtime:",
+      "- Use realistic interruptions, incomplete thoughts, idioms, register shifts, and personality pressure when plausible.",
+      "- Characters may misunderstand, redirect, or press for specifics.",
+      "- If the participant delays, the character may naturally prompt or continue, but never as a system timeout.",
+      "- Keep pressure human and survivable; do not become hostile unless the scenario clearly calls for conflict.",
+    ].join("\n");
+  }
+  return [
+    "ADAPTIVE runtime:",
+    "- Use normal conversational rhythm with mild ambiguity and natural follow-up questions.",
+    "- Repair unclear participant messages without teaching grammar in-scene.",
+    "- Keep the scene moving, but do not overprotect the learner from real conversational friction.",
+  ].join("\n");
+}
+
+export async function generateRoleplayTurn(context: RoleplayTurnContext): Promise<RoleplayTurnOutput> {
+  const activeScene = context.scenario.scenes[context.currentSceneIndex] ?? context.scenario.scenes[0];
+  const simulationPrompt = context.simulationPrompt?.trim() || fallbackSimulationPrompt(context.scenario);
+  const hardCap = context.scenario.maxTurns + context.graceTurns;
+  const isLandingPhase = context.turnCount >= context.scenario.maxTurns;
+  const prompt = `
+${simulationPrompt}
+
+APP OUTPUT CONTRACT:
+You must return structured output only. The in-scene text must stay fully inside the character prompt above.
+The structure may include NPC message(s), a rare scene event, English translations, progress state, and completion state.
+
+CONVERSATION CONTEXT:
+Title: ${context.scenario.title}
+Setting: ${context.scenario.setting}
+Participant role: ${participantRole(context.scenario)}
+Objective: ${context.scenario.objective}
+Pressure: ${context.scenario.pressure}
+Cast mode: ${context.scenario.castMode}
+
+DIFFICULTY BEHAVIOR:
+${runtimeDifficultyInstruction(context.difficulty)}
+
+CURRENT MOMENT:
+Index: ${activeScene.index}
+Title: ${activeScene.title}
+Objective: ${activeScene.objective}
+Setup: ${activeScene.setup}
+Success criteria:
+${activeScene.successCriteria.map((criterion) => `- ${criterion}`).join("\n")}
+
+MECHANICS:
+- The character prompt above is the authority for behavior, register, cadence, and texture.
+- NPC message content must be in the target language unless a tiny clarification in another language is realistically necessary.
+- Include an English translation for every NPC message and scene event.
+- Target turns: ${context.scenario.maxTurns}. Grace turns: ${context.graceTurns}. Hard cap: ${hardCap}. Current completed participant turns before this one: ${context.turnCount}.
+- ${isLandingPhase ? "The conversation is now in its landing phase. Do not abruptly stop; make the in-scene character naturally close, confirm, say goodbye, or resolve the situation." : "Do not rush the ending before the objective is naturally satisfied."}
+- Response timing signal: ${context.responseMs ? `${Math.round(context.responseMs / 1000)} seconds against an expected ${Math.round((context.responseTargetMs ?? context.responseMs) / 1000)} seconds.` : "not available"} If the response exceeded its expected pace and this character would notice, let it affect the character subtly.
+- Produce a sceneEvent only when the situation changes outside dialogue. Do not narrate routine emotion as a scene event.
+- Advance nextSceneIndex only when the moment is satisfied or the story naturally moves.
+- Mark completed when the whole scenario objective is done, when the scene has naturally landed, or when the hard cap is reached. If current turn reaches the hard cap, you must complete.
+
+TRANSCRIPT SO FAR:
+${transcript(context.history) || "No messages yet."}
+
+LATEST PARTICIPANT MESSAGE:
+${context.userMessage}
+
+Return structured output only.
+`.trim();
+
+  const parsed = await structuredOutput(turnSchema, prompt, {
+    model: "chat",
+    temperature: 0.65,
+    name: "roleplay_turn",
+  });
+
+  if (parsed.nextSceneIndex >= context.scenario.scenes.length) {
+    throw new Error("Roleplay runtime returned an invalid scene index");
+  }
+  const characterNames = new Set(context.scenario.characters.map((character) => character.name));
+  if (parsed.npcMessages.some((message) => !characterNames.has(message.speakerName))) {
+    throw new Error("Roleplay runtime returned an unknown speaker");
+  }
+
+  return {
+    npcMessages: parsed.npcMessages,
+    sceneEvent: parsed.sceneEvent || undefined,
+    sceneEventTranslation: parsed.sceneEventTranslation || undefined,
+    nextSceneIndex: parsed.nextSceneIndex,
+    completed: parsed.completed,
+    objectiveProgress: parsed.objectiveProgress,
+  };
+}

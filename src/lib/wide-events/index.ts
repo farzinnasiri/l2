@@ -32,7 +32,7 @@ function isDevelopment(): boolean {
  * Called automatically on first use if not explicitly initialized.
  */
 export function initWideEvents(config?: Partial<WideEventConfig>): void {
-    const enabled = config?.enabled ?? isDevelopment();
+    const enabled = config?.enabled ?? process.env.WIDE_EVENTS_ENABLED !== 'false';
 
     if (!enabled) {
         globalConfig = {
@@ -47,17 +47,18 @@ export function initWideEvents(config?: Partial<WideEventConfig>): void {
     // Default sinks: console in development
     const sinks = config?.sinks ?? [new ConsoleSink()];
 
-    // Wrap in async queue for non-blocking behavior
-    asyncQueue = new AsyncEventQueue(sinks, {
+    // Serverless production requests may end before an async queue flushes.
+    // Console events are emitted synchronously there and collected by the host.
+    asyncQueue = isDevelopment() ? new AsyncEventQueue(sinks, {
         batchSize: 5,
         idleDelayMs: 50,
-    });
+    }) : null;
 
     globalConfig = {
         enabled: true,
         serviceName: config?.serviceName ?? 'l2',
         serviceVersion: config?.serviceVersion ?? '0.1.0',
-        sinks: [asyncQueue],
+        sinks: asyncQueue ? [asyncQueue] : sinks,
     };
 }
 

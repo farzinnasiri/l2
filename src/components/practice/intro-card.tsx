@@ -1,7 +1,6 @@
 "use client";
 
 import type { Term } from "@/types";
-import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 
 interface IntroCardProps {
