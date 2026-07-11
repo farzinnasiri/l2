@@ -1,0 +1,168 @@
+import { convexTest } from "convex-test";
+import { describe, expect, it } from "vitest";
+import { internal } from "./_generated/api";
+import schema from "./schema";
+
+const modules = import.meta.glob("./**/*.*s");
+const DATE = "2026-07-11";
+
+function generatedInput(index: number) {
+  return {
+    title: `Generated ${index}`,
+    topic: `Generated topic ${index}`,
+    paragraphs: [{
+      text: "Una frase.",
+      translation: "A sentence.",
+      sentences: [{ text: "Una frase.", translation: "A sentence.", index: 0 }],
+      index: 0,
+    }],
+    generatedForDate: DATE,
+  };
+}
+
+async function digestFixture(unfinishedCount: number, proficiency: 1 | 2 | 3 | 4 | 5 | 6 = 6) {
+  const t = convexTest(schema, modules);
+  const userId = await t.run(async (ctx) => {
+    const now = Date.now();
+    const id = await ctx.db.insert("users", {
+      tokenIdentifier: `test|digest-${unfinishedCount}-${proficiency}`,
+      clerkUserId: `digest-${unfinishedCount}-${proficiency}`,
+      targetLanguage: "it",
+      proficiency,
+      domains: ["news_events", "tech_software"],
+      persona: 2,
+      missions: [4],
+      onboardingStatus: "completed",
+      createdAt: now,
+      updatedAt: now,
+    });
+    for (let index = 0; index < unfinishedCount; index++) {
+      await ctx.db.insert("digestItems", {
+        userId: id,
+        title: `Existing ${index}`,
+        topic: `Topic ${index}`,
+        paragraphs: [{
+          text: "Una frase.",
+          translation: "A sentence.",
+          sentences: [{ text: "Una frase.", translation: "A sentence.", index: 0 }],
+          index: 0,
+        }],
+        wordCount: 2,
+        estimatedReadTime: 60,
+        status: "unread",
+        readProgress: 0,
+        currentSentenceIndex: 0,
+        isBookmarked: false,
+        isDeleted: false,
+        generatedForDate: "2026-07-10",
+        lastReadAt: null,
+        completedAt: null,
+        createdAt: now + index,
+      });
+    }
+    return id;
+  });
+  return { t, userId };
+}
+
+describe("daily digest generation claims", () => {
+  it("claims only the remaining backlog capacity and deduplicates the date", async () => {
+    const { t, userId } = await digestFixture(3, 6);
+    const first = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    expect(first.shouldGenerate).toBe(true);
+    if (first.shouldGenerate) expect(first.count).toBe(2);
+
+    const second = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    expect(second).toEqual({ shouldGenerate: false, reason: "already_claimed" });
+  });
+
+  it("does not create a claim when the unfinished backlog is full", async () => {
+    const { t, userId } = await digestFixture(5, 3);
+    const result = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    expect(result).toEqual({ shouldGenerate: false, reason: "backlog_full" });
+    const logs = await t.run(async (ctx) => ctx.db.query("digestLogs").collect());
+    expect(logs).toHaveLength(0);
+  });
+
+  it("allows a failed claim to retry up to the configured limit", async () => {
+    const { t, userId } = await digestFixture(0, 1);
+    const first = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    if (!first.shouldGenerate) throw new Error("Expected generation claim");
+    await t.mutation(internal.digest.failGeneration, {
+      userId,
+      date: DATE,
+      attemptCount: first.attemptCount,
+      error: "temporary",
+    });
+    const retry = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    expect(retry.shouldGenerate).toBe(true);
+    const logs = await t.run(async (ctx) => ctx.db.query("digestLogs").collect());
+    expect(logs[0]?.attemptCount).toBe(2);
+  });
+
+  it("reclaims an interrupted running job after its lease expires", async () => {
+    const { t, userId } = await digestFixture(0, 3);
+    await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    await t.run(async (ctx) => {
+      const log = await ctx.db.query("digestLogs").unique();
+      if (log) await ctx.db.patch(log._id, { triggeredAt: 0 });
+    });
+    const retry = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    expect(retry.shouldGenerate).toBe(true);
+  });
+
+  it("fences a stale attempt after a lease retry", async () => {
+    const { t, userId } = await digestFixture(0, 3);
+    const first = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    if (!first.shouldGenerate) throw new Error("Expected first claim");
+    await t.run(async (ctx) => {
+      const log = await ctx.db.query("digestLogs").unique();
+      if (log) await ctx.db.patch(log._id, { triggeredAt: 0 });
+    });
+    const second = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    if (!second.shouldGenerate) throw new Error("Expected retry claim");
+
+    await t.mutation(internal.digest.failGeneration, {
+      userId,
+      date: DATE,
+      attemptCount: first.attemptCount,
+      error: "stale failure",
+    });
+    const log = await t.run(async (ctx) => ctx.db.query("digestLogs").unique());
+    expect(log?.status).toBe("running");
+    expect(log?.attemptCount).toBe(second.attemptCount);
+  });
+
+  it("rechecks backlog capacity when generated items are committed", async () => {
+    const { t, userId } = await digestFixture(3, 6);
+    const claim = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    if (!claim.shouldGenerate) throw new Error("Expected generation claim");
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      await ctx.db.insert("digestItems", {
+        userId,
+        title: "Concurrent item",
+        topic: "Concurrent topic",
+        paragraphs: generatedInput(9).paragraphs,
+        wordCount: 2,
+        estimatedReadTime: 60,
+        status: "unread",
+        readProgress: 0,
+        currentSentenceIndex: 0,
+        isBookmarked: false,
+        isDeleted: false,
+        generatedForDate: DATE,
+        lastReadAt: null,
+        completedAt: null,
+        createdAt: now,
+      });
+    });
+    const saved = await t.mutation(internal.digest.completeGeneration, {
+      userId,
+      date: DATE,
+      attemptCount: claim.attemptCount,
+      items: [generatedInput(1), generatedInput(2)],
+    });
+    expect(saved).toHaveLength(1);
+  });
+});

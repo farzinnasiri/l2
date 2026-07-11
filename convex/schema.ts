@@ -41,6 +41,7 @@ export default defineSchema({
     domains: v.optional(v.array(v.string())),
     persona: v.optional(personaValidator),
     missions: v.optional(v.array(missionValidator)),
+    timezoneOffsetMinutes: v.optional(v.number()),
     onboardingStatus: v.union(v.literal("completed"), v.literal("pending")),
     introWalkthroughStatus: v.optional(
       v.union(v.literal("completed"), v.literal("skipped"), v.null()),
@@ -50,7 +51,8 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_tokenIdentifier", ["tokenIdentifier"])
-    .index("by_clerkUserId", ["clerkUserId"]),
+    .index("by_clerkUserId", ["clerkUserId"])
+    .index("by_onboardingStatus", ["onboardingStatus"]),
 
   terms: defineTable({
     userId: v.id("users"),
@@ -127,6 +129,16 @@ export default defineSchema({
     date: v.string(),
     generatedCount: v.number(),
     triggeredAt: v.number(),
+    status: v.optional(v.union(
+      v.literal("running"),
+      v.literal("complete"),
+      v.literal("failed"),
+      v.literal("skipped"),
+    )),
+    requestedCount: v.optional(v.number()),
+    attemptCount: v.optional(v.number()),
+    error: v.optional(v.string()),
+    completedAt: v.optional(v.number()),
   }).index("by_userId_and_date", ["userId", "date"]),
 
 	settings: defineTable({

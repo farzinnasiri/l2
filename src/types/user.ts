@@ -26,6 +26,7 @@ export interface UserProfile {
      */
     persona: number;
     missions: number[]; // 1: Social, 2: Professional, 3: Explorer, 4: Intellectual, 5: Resident
+    timezoneOffsetMinutes?: number;
 
     // Meta
     onboardingStatus: 'completed' | 'pending';

@@ -42,8 +42,8 @@ export interface ContentItem {
 
     // Story pipeline metadata (for analytics/debugging)
     meta?: {
-        pipelineVersion: "story_v1";
-        writerAgent: "storyteller";
+        pipelineVersion: "story_v1" | "daily_digest_v2";
+        writerAgent: "storyteller" | "source_editor";
         storyLength: "short" | "medium" | "long";
         ideaDomainId: string;
         isExploration: boolean;

@@ -66,8 +66,8 @@ export const contentSourceValidator = v.object({
 });
 
 export const contentMetaValidator = v.object({
-  pipelineVersion: v.literal("story_v1"),
-  writerAgent: v.literal("storyteller"),
+  pipelineVersion: v.union(v.literal("story_v1"), v.literal("daily_digest_v2")),
+  writerAgent: v.union(v.literal("storyteller"), v.literal("source_editor")),
   storyLength: v.union(v.literal("short"), v.literal("medium"), v.literal("long")),
   ideaDomainId: v.string(),
   isExploration: v.boolean(),

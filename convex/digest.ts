@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, MutationCtx, query, QueryCtx } from "./_generated/server";
+import { internalMutation, mutation, MutationCtx, query, QueryCtx } from "./_generated/server";
 import { Id } from "./_generated/dataModel";
 import {
   contentMetaValidator,
@@ -7,11 +7,11 @@ import {
   contentSourceValidator,
   contentStatusValidator,
 } from "./validators";
-import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
+import { maybeUserId, requireUserId } from "./users";
+import { FEED_CONFIG } from "../src/constants/feed";
+import { digestEligibility } from "../src/lib/digest-policy";
 
 const DIGEST_LIMITS = {
-  maxDailyItems: 20,
-  maxUnreadBeforeBlock: 15,
   listLimit: 100,
 };
 
@@ -33,11 +33,11 @@ const generatedContentInputValidator = v.object({
   meta: v.optional(contentMetaValidator),
 });
 
-function todayLocalDateString() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
+function localDateString(timezoneOffsetMinutes = 0, now = Date.now()) {
+  const localTime = new Date(now - timezoneOffsetMinutes * 60_000);
+  const year = localTime.getUTCFullYear();
+  const month = String(localTime.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(localTime.getUTCDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
 
@@ -78,8 +78,9 @@ async function unreadItems(ctx: DigestCtx, userId: UserId) {
 async function currentGenerationState(
   ctx: DigestCtx,
   userId: UserId,
+  timezoneOffsetMinutes = 0,
 ) {
-  const today = todayLocalDateString();
+  const today = localDateString(timezoneOffsetMinutes);
   const unread = await unreadItems(ctx, userId);
   const hasStale = unread.some((item) => item.generatedForDate < today);
   const log = await ctx.db
@@ -107,8 +108,8 @@ async function insertGeneratedItem(
     paragraphs: Array<{ text: string; translation: string; sentences: Array<{ text: string; translation: string; index: number }>; index: number }>;
     generatedForDate: string;
     meta?: {
-      pipelineVersion: "story_v1";
-      writerAgent: "storyteller";
+      pipelineVersion: "story_v1" | "daily_digest_v2";
+      writerAgent: "storyteller" | "source_editor";
       storyLength: "short" | "medium" | "long";
       ideaDomainId: string;
       isExploration: boolean;
@@ -198,10 +199,7 @@ export const unreadCount = query({
 });
 
 export const generationStatus = query({
-  args: {
-    maxDailyItems: v.optional(v.number()),
-    maxUnreadBeforeBlock: v.optional(v.number()),
-  },
+  args: {},
   handler: async (ctx) => {
     const userId = await maybeUserId(ctx);
     if (!userId) {
@@ -213,10 +211,11 @@ export const generationStatus = query({
         generatedCount: 0,
       };
     }
-    const state = await currentGenerationState(ctx, userId);
+    const user = await ctx.db.get(userId);
+    const state = await currentGenerationState(ctx, userId, user?.timezoneOffsetMinutes);
     const unreadCount = state.unread.length;
 
-    if (unreadCount >= DIGEST_LIMITS.maxUnreadBeforeBlock) {
+    if (unreadCount >= FEED_CONFIG.maxUnfinishedItems) {
       return {
         shouldGenerate: false,
         reason: `You have ${unreadCount} unread items. Read some first!`,
@@ -225,7 +224,8 @@ export const generationStatus = query({
         generatedCount: state.generatedCount,
       };
     }
-    if (state.generatedCount >= DIGEST_LIMITS.maxDailyItems) {
+    const dailyAllocation = FEED_CONFIG.dailyItemsByLevel[user?.proficiency ?? 3];
+    if (state.generatedCount >= dailyAllocation) {
       return {
         shouldGenerate: false,
         reason: "Daily content already generated.",
@@ -234,68 +234,150 @@ export const generationStatus = query({
         generatedCount: state.generatedCount,
       };
     }
-    if (state.hasStale && unreadCount > 0) {
-      return {
-        shouldGenerate: false,
-        reason: "You have unread content from previous days.",
-        hasStale: true,
-        unreadCount,
-        generatedCount: state.generatedCount,
-      };
-    }
-
     return {
       shouldGenerate: true,
-      reason: "Ready to generate fresh content!",
-      hasStale: false,
+      reason: "There is room for fresh content.",
+      hasStale: state.hasStale,
       unreadCount,
       generatedCount: state.generatedCount,
     };
   },
 });
 
-export const saveGeneratedBatch = mutation({
+export const prepareGeneration = internalMutation({
   args: {
-    items: v.array(generatedContentInputValidator),
-    force: v.optional(v.boolean()),
+    userId: v.id("users"),
+    date: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const userId = await getOrCreateUserId(ctx);
-    if (args.items.length === 0) return [];
+    const user = await ctx.db.get(args.userId);
+    if (!user) return { shouldGenerate: false as const, reason: "user_missing" };
 
-    const state = await currentGenerationState(ctx, userId);
-    if (state.generatedCount + args.items.length > DIGEST_LIMITS.maxDailyItems) {
-      throw new ConvexError("Daily content already generated.");
+    const date = args.date ?? localDateString(user.timezoneOffsetMinutes);
+    const existingLog = await ctx.db
+      .query("digestLogs")
+      .withIndex("by_userId_and_date", (q) => q.eq("userId", args.userId).eq("date", date))
+      .unique();
+    const runningClaimIsFresh = existingLog?.status === "running"
+      && Date.now() - existingLog.triggeredAt < FEED_CONFIG.generationLeaseMs;
+    if (existingLog?.status === "complete" || runningClaimIsFresh) {
+      return { shouldGenerate: false as const, reason: "already_claimed" };
     }
-    if (!args.force && state.unread.length >= DIGEST_LIMITS.maxUnreadBeforeBlock) {
-      throw new ConvexError(`You have ${state.unread.length} unread items. Read some first!`);
+    if (existingLog && !existingLog.status && existingLog.generatedCount > 0) {
+      return { shouldGenerate: false as const, reason: "already_generated" };
     }
-    if (!args.force && state.hasStale && state.unread.length > 0) {
-      throw new ConvexError("You have unread content from previous days.");
+    const attemptCount = existingLog?.attemptCount ?? 0;
+    if (attemptCount >= FEED_CONFIG.maxGenerationAttempts) {
+      return { shouldGenerate: false as const, reason: "attempts_exhausted" };
     }
 
-    const saved = [];
-    for (const item of args.items) {
-      const doc = await insertGeneratedItem(ctx, userId, item);
-      if (doc) saved.push(doc);
+    const unfinished = await unreadItems(ctx, args.userId);
+    const eligibility = digestEligibility({
+      onboardingCompleted: user.onboardingStatus === "completed",
+      hasLearningProfile: !!user.targetLanguage && !!user.proficiency && !!user.persona,
+      proficiency: user.proficiency ?? 3,
+      unfinishedCount: unfinished.length,
+    });
+    if (eligibility.requestedCount === 0) {
+      return { shouldGenerate: false as const, reason: eligibility.reason };
     }
 
-    const generatedBy = saved.length;
-    if (generatedBy === 0) return saved;
-    if (state.log) {
-      await ctx.db.patch(state.log._id, {
-        generatedCount: state.log.generatedCount + generatedBy,
-        triggeredAt: Date.now(),
+    const recentItems = await ctx.db
+      .query("digestItems")
+      .withIndex("by_userId_and_isDeleted_and_createdAt", (q) =>
+        q.eq("userId", args.userId).eq("isDeleted", false),
+      )
+      .order("desc")
+      .take(12);
+    const now = Date.now();
+    if (existingLog) {
+      await ctx.db.patch(existingLog._id, {
+        status: "running",
+        requestedCount: eligibility.requestedCount,
+        attemptCount: attemptCount + 1,
+        error: undefined,
+        triggeredAt: now,
       });
     } else {
       await ctx.db.insert("digestLogs", {
-        userId,
-        date: state.today,
-        generatedCount: generatedBy,
-        triggeredAt: Date.now(),
+        userId: args.userId,
+        date,
+        generatedCount: 0,
+        requestedCount: eligibility.requestedCount,
+        attemptCount: 1,
+        status: "running",
+        triggeredAt: now,
       });
     }
+
+    return {
+      shouldGenerate: true as const,
+      date,
+      attemptCount: attemptCount + 1,
+      count: eligibility.requestedCount,
+      recentTopics: recentItems.map((item) => item.topic),
+      profile: {
+        targetLanguage: user.targetLanguage!,
+        proficiency: user.proficiency!,
+        domains: user.domains ?? [],
+        persona: user.persona!,
+        missions: user.missions ?? [],
+      },
+    };
+  },
+});
+
+export const completeGeneration = internalMutation({
+  args: {
+    userId: v.id("users"),
+    date: v.string(),
+    attemptCount: v.number(),
+    items: v.array(generatedContentInputValidator),
+  },
+  handler: async (ctx, args) => {
+    const log = await ctx.db
+      .query("digestLogs")
+      .withIndex("by_userId_and_date", (q) => q.eq("userId", args.userId).eq("date", args.date))
+      .unique();
+    if (!log || log.status !== "running" || log.attemptCount !== args.attemptCount) return [];
+    const unfinished = await unreadItems(ctx, args.userId);
+    const availableSlots = Math.max(0, FEED_CONFIG.maxUnfinishedItems - unfinished.length);
+    const count = Math.min(args.items.length, log.requestedCount ?? args.items.length, availableSlots);
+    const saved = [];
+    for (const item of args.items.slice(0, count)) {
+      const doc = await insertGeneratedItem(ctx, args.userId, item);
+      if (doc) saved.push(doc);
+    }
+    await ctx.db.patch(log._id, {
+      status: "complete",
+      generatedCount: saved.length,
+      completedAt: Date.now(),
+      error: undefined,
+    });
     return saved;
+  },
+});
+
+export const failGeneration = internalMutation({
+  args: {
+    userId: v.id("users"),
+    date: v.string(),
+    attemptCount: v.number(),
+    error: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const log = await ctx.db
+      .query("digestLogs")
+      .withIndex("by_userId_and_date", (q) => q.eq("userId", args.userId).eq("date", args.date))
+      .unique();
+    if (log?.status === "running" && log.attemptCount === args.attemptCount) {
+      await ctx.db.patch(log._id, {
+        status: "failed",
+        error: args.error.slice(0, 1000),
+        completedAt: Date.now(),
+      });
+    }
+    return null;
   },
 });
 

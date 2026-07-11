@@ -50,6 +50,7 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
                 email: user.email || undefined,
                 imageUrl: user.imageUrl || undefined,
                 displayName: user.displayName || undefined,
+                timezoneOffsetMinutes: new Date().getTimezoneOffset(),
             }).catch((error) => {
                 console.error("Failed to create Convex user profile:", error);
             });

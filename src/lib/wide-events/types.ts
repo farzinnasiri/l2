@@ -4,6 +4,7 @@
 export type WideEventType =
     // Content Generation
     | 'content_generation'
+    | 'daily_digest_generation'
     // Content Reading
     | 'content_read_start'
     | 'content_read_complete'

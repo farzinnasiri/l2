@@ -6,7 +6,6 @@ import { ContentItem } from "@/types/content";
 import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { contentItemFromDoc } from "@/lib/convex-mappers";
-import { FEED_CONFIG } from "@/constants/feed";
 
 // =============================================================================
 // Types
@@ -70,10 +69,7 @@ export function ContentProvider({ children }: ContentProviderProps) {
     const allItems = useQuery(api.digest.list, shouldQuery ? { filter: "all" } : "skip");
     const generationStatus = useQuery(
         api.digest.generationStatus,
-        shouldQuery ? {
-            maxDailyItems: FEED_CONFIG.maxDailyItems,
-            maxUnreadBeforeBlock: FEED_CONFIG.maxUnreadBeforeBlock,
-        } : "skip",
+        shouldQuery ? {} : "skip",
     );
 
     // State

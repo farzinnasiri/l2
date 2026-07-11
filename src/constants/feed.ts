@@ -40,14 +40,43 @@ export const FEED_CONFIG = {
     // =========================================================================
     // Content Generation Rules
     // =========================================================================
-    /** Number of content items generated per day */
-    maxDailyItems: 20,
+    /** Daily allocation by learner proficiency. */
+    dailyItemsByLevel: {
+        1: 2,
+        2: 2,
+        3: 3,
+        4: 3,
+        5: 4,
+        6: 4,
+    } as Record<number, number>,
 
-    /** Number of items per generation batch */
-    batchSize: 1,
+    /** Length variety for each daily batch. */
+    digestLengthMixByLevel: {
+        1: ["short", "short"],
+        2: ["short", "short"],
+        3: ["short", "medium", "medium"],
+        4: ["short", "medium", "medium"],
+        5: ["medium", "long", "medium", "long"],
+        6: ["medium", "long", "medium", "long"],
+    } as Record<number, Array<"short" | "medium" | "long">>,
 
-    /** Don't generate new content if user has >= this many unread items */
-    maxUnreadBeforeBlock: 15,
+    /** Source formats rotate across each user's daily allocation. */
+    digestMediumRotation: ["news", "blog", "guide", "culture"] as const,
+
+    /** Hard ceiling for unfinished items carried across days. */
+    maxUnfinishedItems: 5,
+
+    /** Users scanned per dispatcher transaction. */
+    dispatchBatchSize: 50,
+
+    /** Dispatcher frequency; idempotent claims keep generation daily. */
+    cronIntervalHours: 1,
+
+    /** Failed daily jobs may be claimed again by a later hourly dispatch. */
+    maxGenerationAttempts: 3,
+
+    /** Running claims older than this are considered interrupted and retryable. */
+    generationLeaseMs: 60 * 60 * 1000,
 
     /** 
      * Content complexity mapping by proficiency level.
