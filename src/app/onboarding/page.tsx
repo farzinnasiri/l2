@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/components/auth-context";
 import { useRouter } from "next/navigation";
@@ -10,9 +10,11 @@ import { Button } from "@/components/ui/button";
 import { ChevronLeft, ArrowRight } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useTTS } from "@/components/tts-context";
+import { useTheme } from "next-themes";
+import { DEFAULT_THEME_COLOR, isThemeColor, saveThemeColor, ThemeColor } from "@/constants/theme-colors";
 
 // Sub-components will be imported here
 import { NameStep } from "@/components/onboarding/name-step";
@@ -24,9 +26,10 @@ import { DomainStep } from "@/components/onboarding/domain-step";
 import { PersonaStep } from "@/components/onboarding/persona-step";
 import { MissionStep } from "@/components/onboarding/mission-step";
 import { VoiceStep } from "@/components/onboarding/voice-step";
+import { AppearanceStep } from "@/components/onboarding/appearance-step";
 import { SummaryStep } from "@/components/onboarding/summary-step";
 
-const TOTAL_STEPS = 10; // 0 to 9 (including Gap and voice setup pages)
+const TOTAL_STEPS = 11;
 
 type Proficiency = 1 | 2 | 3 | 4 | 5 | 6;
 type Persona = 1 | 2 | 3 | 4 | 5;
@@ -72,11 +75,26 @@ export default function OnboardingPage() {
     const { user } = useAuth();
     const { profile } = useOnboarding();
     const { voice, speed } = useTTS();
+    const { theme = "system", setTheme } = useTheme();
     const router = useRouter();
     const saveOnboarding = useMutation(api.users.saveOnboarding);
     const saveSettings = useMutation(api.settings.save);
+    const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
     const [step, setStep] = useState(0);
     const [formDraft, setFormDraft] = useState<Partial<UserProfile>>({});
+    const [themeColor, setThemeColor] = useState<ThemeColor>(DEFAULT_THEME_COLOR);
+    const hydratedSettings = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (!storedSettings) return;
+        const settingsVersion = `${storedSettings._id}:${storedSettings.updatedAt}`;
+        if (hydratedSettings.current === settingsVersion) return;
+        hydratedSettings.current = settingsVersion;
+        if (storedSettings.theme) setTheme(storedSettings.theme);
+        const savedColor = isThemeColor(storedSettings.themeColor) ? storedSettings.themeColor : DEFAULT_THEME_COLOR;
+        setThemeColor(savedColor);
+        saveThemeColor(savedColor);
+    }, [storedSettings, setTheme]);
     const profileFormData = useMemo(() => profileToFormData(profile), [profile]);
     const formData = useMemo(() => ({
         ...profileFormData,
@@ -106,6 +124,8 @@ export default function OnboardingPage() {
             await saveSettings({
                 voice,
                 speed,
+                theme,
+                themeColor,
             });
             router.push("/");
         } catch (error) {
@@ -140,8 +160,9 @@ export default function OnboardingPage() {
                         {step === 5 && <DomainStep name={formData.displayName || ""} value={formData.domains || []} onChange={(v: string[]) => updateData({ domains: v })} />}
                         {step === 6 && <PersonaStep name={formData.displayName || ""} value={formData.persona || 0} onChange={(v: number) => updateData({ persona: v })} onNext={nextStep} />}
                         {step === 7 && <MissionStep name={formData.displayName || ""} value={formData.missions || []} onChange={(v: number[]) => updateData({ missions: v })} onNext={nextStep} />}
-                        {step === 8 && <VoiceStep />}
-                        {step === 9 && <SummaryStep data={formData} onBack={prevStep} onComplete={handleComplete} />}
+                        {step === 8 && <AppearanceStep theme={theme} themeColor={themeColor} onThemeChange={setTheme} onThemeColorChange={setThemeColor} />}
+                        {step === 9 && <VoiceStep />}
+                        {step === 10 && <SummaryStep data={formData} onBack={prevStep} onComplete={handleComplete} />}
                     </motion.div>
                 </AnimatePresence>
             </div>

@@ -33,6 +33,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { termFromDoc } from "@/lib/convex-mappers";
 import { cn } from "@/lib/utils";
+import { HomeMarginConcepts } from "@/components/home-margin-concepts";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { useOnboarding } from "@/components/onboarding-provider";
 import { LanguageLevelCard } from "@/components/language-level-card";
@@ -382,8 +383,9 @@ export function HomeDashboard() {
 
     return (
         <ProtectedRoute>
-            <main className="min-h-screen bg-background pb-28">
-                <div className="mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-8">
+            <main className="relative isolate min-h-screen overflow-hidden bg-background pb-28">
+                <HomeMarginConcepts />
+                <div className="relative z-10 mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-8">
                     <header className="mb-6 flex items-center justify-between gap-4">
                         <div>
                             <h1 className="text-3xl font-bold tracking-tight">Home</h1>

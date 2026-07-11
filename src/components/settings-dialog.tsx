@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
-import { Settings, Moon, Sun, Laptop, Save, Volume2, Turtle, Rabbit, Globe, Palette, LogOut, User, Pencil } from "lucide-react";
+import { Settings, Save, Volume2, Turtle, Rabbit, Globe, Palette, LogOut, User, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useOnboarding } from "@/components/onboarding-provider";
 import { useTheme } from "next-themes";
@@ -40,9 +40,9 @@ import {
     DEFAULT_THEME_COLOR,
     isThemeColor,
     saveThemeColor,
-    THEME_COLORS,
     ThemeColor,
 } from "@/constants/theme-colors";
+import { AppearancePicker } from "@/components/appearance-picker";
 
 
 
@@ -65,6 +65,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
     const saveSettings = useMutation(api.settings.save);
     const [open, setOpen] = useState(false);
     const wasOpen = useRef(false);
+    const hydratedSettings = useRef<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [cacheStats, setCacheStats] = useState<{ count: number; estimatedSize: number }>({ count: 0, estimatedSize: 0 });
     const [clearingCache, setClearingCache] = useState(false);
@@ -80,6 +81,9 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
 
     useEffect(() => {
         if (!storedSettings) return;
+        const settingsVersion = `${storedSettings._id}:${storedSettings.updatedAt}`;
+        if (hydratedSettings.current === settingsVersion) return;
+        hydratedSettings.current = settingsVersion;
         if (storedSettings.voice) setVoice(storedSettings.voice);
         if (storedSettings.speed) setSpeed(storedSettings.speed as Speed);
         if (storedSettings.language) setLanguage(storedSettings.language as LanguageCode);
@@ -292,70 +296,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
 
                     {/* Appearance Tab */}
                     <TabsContent value="appearance" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-left-2 duration-200">
-                        <div className="space-y-3">
-                            <Label className="text-sm font-medium">Mode</Label>
-	                            <div className="flex items-center gap-2 bg-secondary/20 p-3 rounded-lg">
-	                                <Button
-	                                    variant={theme === 'light' ? 'default' : 'outline'}
-                                    size="sm"
-                                    className="flex-1"
-                                    onClick={() => setTheme('light')}
-                                >
-                                    <Sun className="mr-2 h-4 w-4" /> Light
-                                </Button>
-                                <Button
-                                    variant={theme === 'dark' ? 'default' : 'outline'}
-                                    size="sm"
-                                    className="flex-1"
-                                    onClick={() => setTheme('dark')}
-                                >
-                                    <Moon className="mr-2 h-4 w-4" /> Dark
-                                </Button>
-                                <Button
-                                    variant={theme === 'system' ? 'default' : 'outline'}
-                                    size="sm"
-                                    className="flex-1"
-                                    onClick={() => setTheme('system')}
-                                >
-                                    <Laptop className="mr-2 h-4 w-4" /> System
-	                                </Button>
-	                            </div>
-	                        </div>
-                            <div className="space-y-3">
-                                <Label className="text-sm font-medium">Color</Label>
-                                <div className="flex items-center gap-3 rounded-lg bg-secondary/20 p-3">
-                                    {THEME_COLORS.map((color) => {
-                                        const selected = themeColor === color.id;
-                                        return (
-                                            <button
-                                                key={color.id}
-                                                type="button"
-                                                aria-label={`${color.label} theme color`}
-                                                title={color.label}
-                                                className={cn(
-                                                    "relative flex size-9 items-center justify-center rounded-full border transition-all hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                                                    selected ? "border-foreground shadow-sm" : "border-border"
-                                                )}
-                                                onClick={() => {
-                                                    setThemeColor(color.id);
-                                                    saveThemeColor(color.id);
-                                                }}
-                                            >
-                                                <span
-                                                    className="size-6 rounded-full border border-black/10 dark:border-white/15"
-                                                    style={{ backgroundColor: color.swatch }}
-                                                />
-                                                {selected && (
-                                                    <span className="absolute inset-1 rounded-full border-2 border-background" />
-                                                )}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                                <p className="px-1 text-[10px] text-muted-foreground">
-                                    Changes preview instantly and are saved with your settings.
-                                </p>
-                            </div>
+                        <AppearancePicker theme={theme} themeColor={themeColor} onThemeChange={setTheme} onThemeColorChange={setThemeColor} />
 	                    </TabsContent>
 
                     {/* Voice Tab */}
