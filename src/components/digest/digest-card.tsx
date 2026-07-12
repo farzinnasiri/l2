@@ -2,15 +2,16 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Bookmark, BookmarkCheck, Trash2, Clock, ExternalLink } from "lucide-react";
+import { Bookmark, BookmarkCheck, Check, Clock, ExternalLink, Pencil, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ContentItem } from "@/types/content";
 import { useAuth } from "@/components/auth-context";
-import { DOMAINS } from "@/constants/onboarding";
 import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
 import { ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
+import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
 
 interface DigestCardProps {
     item: ContentItem;
@@ -21,16 +22,18 @@ interface DigestCardProps {
 export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
     const { user } = useAuth();
     const [isDeleting, setIsDeleting] = React.useState(false);
+    const [isEditingTitle, setIsEditingTitle] = React.useState(false);
+    const [isSavingTitle, setIsSavingTitle] = React.useState(false);
+    const [draftTitle, setDraftTitle] = React.useState(item.title);
     const toggleBookmark = useMutation(api.digest.toggleBookmark);
     const softDelete = useMutation(api.digest.softDelete);
+    const updateTitle = useMutation(api.digest.updateTitle);
 
-    // Prefer the explicit story-domain metadata, then fallback to label/topic matching
-    const domainFromMeta = item.meta?.ideaDomainId
-        ? DOMAINS.find(d => d.id === item.meta?.ideaDomainId)
-        : undefined;
-    const domain = domainFromMeta || DOMAINS.find(d => d.label === item.topic) || { label: item.topic, icon: "📖" };
+    React.useEffect(() => setDraftTitle(item.title), [item.title]);
     const mediumLabel = item.medium?.startsWith("story_")
         ? `story ${item.medium.replace("story_", "")}`
+        : item.origin === "imported"
+            ? item.importKind === "images" ? "photos" : item.importKind ?? "imported"
         : item.medium?.replace(/_/g, " ");
 
     // Format read time
@@ -59,9 +62,35 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
     };
 
     const handleOpenKeyDown = (e: React.KeyboardEvent) => {
+        if (isEditingTitle) return;
         if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             onClick();
+        }
+    };
+
+    const cancelTitleEdit = (e?: React.SyntheticEvent) => {
+        e?.stopPropagation();
+        setDraftTitle(item.title);
+        setIsEditingTitle(false);
+    };
+
+    const saveTitle = async (e?: React.SyntheticEvent) => {
+        e?.stopPropagation();
+        const title = draftTitle.trim();
+        if (!title || title === item.title || isSavingTitle) {
+            if (title === item.title) setIsEditingTitle(false);
+            return;
+        }
+        setIsSavingTitle(true);
+        try {
+            await updateTitle({ id: item.id as Id<"digestItems">, title });
+            setIsEditingTitle(false);
+            onUpdate();
+        } catch {
+            toast.error("Couldn’t rename this reading.");
+        } finally {
+            setIsSavingTitle(false);
         }
     };
 
@@ -87,7 +116,43 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
             {/* Header */}
             <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-lg truncate">{item.title}</h3>
+                    {isEditingTitle ? (
+                        <div className="flex items-center gap-1.5" onClick={(event) => event.stopPropagation()}>
+                            <Input
+                                autoFocus
+                                value={draftTitle}
+                                maxLength={160}
+                                onChange={(event) => setDraftTitle(event.target.value)}
+                                onKeyDown={(event) => {
+                                    if (event.key === "Enter") void saveTitle(event);
+                                    if (event.key === "Escape") cancelTitleEdit(event);
+                                }}
+                                className="h-9 text-base font-semibold"
+                                aria-label="Reading title"
+                            />
+                            <button type="button" className={ICON_BUTTON} onClick={(event) => void saveTitle(event)} aria-label="Save title" disabled={isSavingTitle}>
+                                <Check className="size-4" />
+                            </button>
+                            <button type="button" className={ICON_BUTTON} onClick={cancelTitleEdit} aria-label="Cancel title editing">
+                                <X className="size-4" />
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="flex min-w-0 items-center gap-1.5">
+                            <h3 className="truncate text-lg font-semibold">{item.title}</h3>
+                            <button
+                                type="button"
+                                className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    setIsEditingTitle(true);
+                                }}
+                                aria-label={`Rename ${item.title}`}
+                            >
+                                <Pencil className="size-3.5" />
+                            </button>
+                        </div>
+                    )}
                     {/* Hook - English primer explaining the social move */}
                     {item.hook && (
                         <p className="text-sm text-muted-foreground/80 mt-1 line-clamp-2">
@@ -104,11 +169,6 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
                                 <span className="text-muted-foreground/50">•</span>
                             </>
                         )}
-                        <span className="flex items-center gap-1.5">
-                            <span>{domain.icon}</span>
-                            <span className="truncate max-w-[150px]">{domain.label}</span>
-                        </span>
-                        <span className="text-muted-foreground/50">•</span>
                         <span className="flex items-center gap-1.5 whitespace-nowrap">
                             <Clock className="w-3.5 h-3.5" />
                             <span>{readTimeMinutes} min</span>

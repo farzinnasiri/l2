@@ -1,6 +1,6 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.*s");
@@ -164,5 +164,19 @@ describe("daily digest generation claims", () => {
       items: [generatedInput(1), generatedInput(2)],
     });
     expect(saved).toHaveLength(1);
+  });
+});
+
+describe("reading titles", () => {
+  it("lets the owner rename a reading and trims the title", async () => {
+    const { t, userId } = await digestFixture(1);
+    const itemId = await t.run(async (ctx) => (await ctx.db.query("digestItems").unique())!._id);
+    const asUser = t.withIdentity({ tokenIdentifier: `test|digest-1-6` });
+
+    await asUser.mutation(api.digest.updateTitle, { id: itemId, title: "  My Egyptian reading  " });
+
+    const item = await t.run(async (ctx) => ctx.db.get(itemId));
+    expect(item?.userId).toBe(userId);
+    expect(item?.title).toBe("My Egyptian reading");
   });
 });

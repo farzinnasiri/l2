@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Archive, Bookmark, Loader2 } from "lucide-react";
+import { BookOpen, Archive, Bookmark, FileText, Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/auth-context";
 import { useContent } from "@/components/content-context";
@@ -15,11 +15,15 @@ import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { contentItemFromDoc } from "@/lib/convex-mappers";
 import { APP_HEADER, PAGE_CONTAINER } from "@/constants/ui";
+import { AddReadingDialog } from "@/components/digest/add-reading-dialog";
+import { FEATURES } from "@/constants/features";
+import { Button } from "@/components/ui/button";
 
-type TabId = 'today' | 'archive' | 'bookmarks';
+type TabId = 'today' | 'imports' | 'archive' | 'bookmarks';
 
 const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
     { id: 'today', label: 'Today', icon: BookOpen },
+    { id: 'imports', label: 'My Reads', icon: FileText },
     { id: 'archive', label: 'Archive', icon: Archive },
     { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark },
 ];
@@ -31,9 +35,12 @@ export default function FeedPage() {
     const [activeTab, setActiveTab] = useState<TabId>('today');
     const [items, setItems] = useState<ContentItem[]>([]);
     const [selectedItem, setSelectedItem] = useState<ContentItem | null>(null);
+    const [targetDigestId, setTargetDigestId] = useState<string | null>(null);
+    const [addReadingOpen, setAddReadingOpen] = useState(false);
 
-    const filter: 'all' | 'unread' | 'bookmarked' | 'archived' =
+    const filter: 'all' | 'unread' | 'imports' | 'bookmarked' | 'archived' =
         activeTab === 'today' ? 'unread' :
+            activeTab === 'imports' ? 'imports' :
             activeTab === 'archive' ? 'archived' :
                 activeTab === 'bookmarks' ? 'bookmarked' :
                     'all';
@@ -41,9 +48,24 @@ export default function FeedPage() {
 
     useEffect(() => {
         if (!digestDocs) return;
-        setItems(digestDocs.map(contentItemFromDoc));
+        const nextItems = digestDocs.map(contentItemFromDoc);
+        setItems(nextItems);
         refreshItems();
     }, [digestDocs, refreshItems]);
+
+    useEffect(() => {
+        if (!targetDigestId) return;
+        const target = items.find((item) => item.id === targetDigestId);
+        if (target) setSelectedItem(target);
+    }, [items, targetDigestId]);
+
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        const readingId = new URLSearchParams(window.location.search).get("reading");
+        if (!readingId) return;
+        setActiveTab('imports');
+        setTargetDigestId(readingId);
+    }, []);
 
     // Refresh on mount
     useEffect(() => {
@@ -72,9 +94,16 @@ export default function FeedPage() {
                 {/* Header */}
                 <div className={`flex-none z-40 ${APP_HEADER}`}>
                     <div className={`${PAGE_CONTAINER} py-4`}>
-                        <div className="mb-4">
-                            <h1 className="text-2xl font-bold tracking-tight">{FEED_CONFIG.featureName}</h1>
-                            <p className="text-xs font-medium text-muted-foreground">Reading assignments</p>
+                        <div className="mb-4 flex items-start justify-between gap-4">
+                            <div>
+                                <h1 className="text-2xl font-bold tracking-tight">{FEED_CONFIG.featureName}</h1>
+                                <p className="text-xs font-medium text-muted-foreground">Your daily and imported readings</p>
+                            </div>
+                            {FEATURES.READING_IMPORT_ENABLED && (
+                                <Button size="sm" className="hidden sm:inline-flex" onClick={() => setAddReadingOpen(true)}>
+                                    <Plus /> Add reading
+                                </Button>
+                            )}
                         </div>
 
                         {/* Tabs */}
@@ -129,12 +158,15 @@ export default function FeedPage() {
                                 </div>
                                 <h2 className="text-xl font-semibold mb-2">
                                     {activeTab === 'today' ? 'No content yet' :
+                                        activeTab === 'imports' ? 'No imported readings' :
                                         activeTab === 'archive' ? 'No archived content' :
                                             'No bookmarks'}
                                 </h2>
                                 <p className="text-muted-foreground mb-6 max-w-sm">
                                     {activeTab === 'today'
                                         ? 'New reading assignments will appear here when they are available.'
+                                        : activeTab === 'imports'
+                                            ? 'Add photos, paste text, or choose a PDF to create your first reading.'
                                         : activeTab === 'archive'
                                             ? 'Completed content will appear here.'
                                             : 'Bookmark content you want to revisit later.'}
@@ -164,6 +196,28 @@ export default function FeedPage() {
 
 
             </div>
+
+            {FEATURES.READING_IMPORT_ENABLED && (
+                <>
+                    <Button
+                        size="icon"
+                        className="fixed right-4 bottom-[calc(7rem+env(safe-area-inset-bottom))] z-40 h-14 w-14 rounded-full shadow-lg sm:hidden"
+                        aria-label="Add reading"
+                        onClick={() => setAddReadingOpen(true)}
+                    >
+                        <Plus className="size-6" />
+                    </Button>
+                    <AddReadingDialog
+                        open={addReadingOpen}
+                        onOpenChange={setAddReadingOpen}
+                        trigger={null}
+                        onImported={(readingId) => {
+                            setActiveTab('imports');
+                            setTargetDigestId(readingId);
+                        }}
+                    />
+                </>
+            )}
 
             {/* Content Reader Modal */}
             <AnimatePresence>

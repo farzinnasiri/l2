@@ -18,6 +18,7 @@ const DIGEST_LIMITS = {
 const filterValidator = v.union(
   v.literal("all"),
   v.literal("unread"),
+  v.literal("imports"),
   v.literal("bookmarked"),
   v.literal("archived"),
 );
@@ -72,7 +73,9 @@ async function unreadItems(ctx: DigestCtx, userId: UserId) {
     )
     .order("desc")
     .take(DIGEST_LIMITS.listLimit);
-  return [...unread, ...inProgress].sort((a, b) => b.createdAt - a.createdAt);
+  return [...unread, ...inProgress]
+    .filter((item) => item.origin !== "imported")
+    .sort((a, b) => b.createdAt - a.createdAt);
 }
 
 async function currentGenerationState(
@@ -128,6 +131,7 @@ async function insertGeneratedItem(
     sources: input.sources,
     paragraphs: input.paragraphs,
     meta: input.meta,
+    origin: "daily",
     wordCount: stats.wordCount,
     estimatedReadTime: stats.estimatedReadTime,
     status: "unread",
@@ -150,6 +154,16 @@ export const list = query({
     if (!userId) return [];
     const filter = args.filter ?? "all";
     if (filter === "unread") return unreadItems(ctx, userId);
+    if (filter === "imports") {
+      const items = await ctx.db
+        .query("digestItems")
+        .withIndex("by_userId_and_isDeleted_and_createdAt", (q) =>
+          q.eq("userId", userId).eq("isDeleted", false),
+        )
+        .order("desc")
+        .take(DIGEST_LIMITS.listLimit);
+      return items.filter((item) => item.origin === "imported");
+    }
     if (filter === "bookmarked") {
       return await ctx.db
         .query("digestItems")
@@ -413,6 +427,20 @@ export const setStatus = mutation({
       status: args.status,
       completedAt: args.status === "complete" ? Date.now() : item.completedAt,
     });
+    return null;
+  },
+});
+
+export const updateTitle = mutation({
+  args: { id: v.id("digestItems"), title: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const item = await ctx.db.get(args.id);
+    if (!item || item.userId !== userId) throw new ConvexError("Content not found");
+    const title = args.title.trim();
+    if (!title || title.length > 160) throw new ConvexError("Title must be between 1 and 160 characters");
+    await ctx.db.patch(args.id, { title });
     return null;
   },
 });

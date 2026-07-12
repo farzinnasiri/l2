@@ -346,3 +346,13 @@ export const readingLabScenarioValidator = v.object({
   targetLevel: v.number(),
   entropyNonce: v.string(),
 });
+export const contentOriginValidator = v.union(
+  v.literal("daily"),
+  v.literal("imported"),
+);
+
+export const readingImportKindValidator = v.union(
+  v.literal("text"),
+  v.literal("images"),
+  v.literal("pdf"),
+);

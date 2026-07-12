@@ -34,6 +34,9 @@ export interface ContentItem {
     title: string;
     topic: string;
     paragraphs: ContentParagraph[];
+    origin?: 'daily' | 'imported';
+    importKind?: 'text' | 'images' | 'pdf';
+    importModel?: string;
 
     // Graded Realism fields (optional for backwards compatibility)
     hook?: string; // English primer explaining the "social move"

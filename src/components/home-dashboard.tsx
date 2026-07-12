@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import { Doc } from "../../convex/_generated/dataModel";
-import { AddTermModal } from "@/components/add-term-modal";
+import { QuickCaptureLauncher } from "@/components/quick-capture-launcher";
 import { useAuth } from "@/components/auth-context";
 import { useLanguage } from "@/components/language-context";
 import { SettingsDialog } from "@/components/settings-dialog";
@@ -439,13 +439,13 @@ export function HomeDashboard() {
                     </div>
                 </div>
 
-                <div className="fixed bottom-24 right-[max(1.25rem,calc((100vw-48rem)/2-5rem))] z-40 flex flex-col items-center gap-3">
+                <div className="fixed right-4 bottom-[calc(7rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-center gap-3 sm:right-[max(1.25rem,calc((100vw-48rem)/2-5rem))] sm:bottom-24">
                     <Button asChild size="icon" className="h-14 w-14 rounded-full shadow-lg" aria-label="Start practice">
                         <Link href="/practice" onClick={() => playSound("ui.tap")}>
                             <Dumbbell className="h-6 w-6" />
                         </Link>
                     </Button>
-                    <AddTermModal uid={user.uid} onTermAdded={() => undefined} />
+                    <QuickCaptureLauncher uid={user.uid} />
                 </div>
             </main>
         </ProtectedRoute>

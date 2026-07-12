@@ -14,6 +14,7 @@ import { api } from "../../convex/_generated/api";
 export interface TTSSegment {
     id: string;
     text: string;
+    language?: string;
 }
 
 type PlayOptions = {
@@ -22,6 +23,7 @@ type PlayOptions = {
 
 type SequenceOptions = PlayOptions & {
     startIndex?: number;
+    onComplete?: () => void;
 };
 
 interface TTSContextType {
@@ -147,8 +149,8 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
         resetPlaybackState();
     }, [resetPlaybackState, stopActiveSource]);
 
-    const loadAudio = useCallback(async (text: string, playbackSpeed: Speed) => {
-        const languageName = LANGUAGES[language].label;
+    const loadAudio = useCallback(async (text: string, playbackSpeed: Speed, languageOverride?: string) => {
+        const languageName = languageOverride ?? LANGUAGES[language].label;
         const cacheKey = getCacheKey(text, voice, playbackSpeed, languageName);
 
         let base64Audio = await ttsCache.get(cacheKey);
@@ -164,9 +166,9 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
         return base64Audio;
     }, [generateSpeech, language, voice]);
 
-    const prefetchAudio = useCallback(async (text: string, playbackSpeed: Speed) => {
+    const prefetchAudio = useCallback(async (text: string, playbackSpeed: Speed, languageOverride?: string) => {
         try {
-            await loadAudio(text, playbackSpeed);
+            await loadAudio(text, playbackSpeed, languageOverride);
         } catch (error) {
             console.warn("TTS prefetch failed:", error);
         }
@@ -344,7 +346,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
                 setActiveSegmentId(segment.id);
                 setSequenceIndex(index);
 
-                const base64Audio = await loadAudio(segment.text, playbackSpeed);
+                const base64Audio = await loadAudio(segment.text, playbackSpeed, segment.language);
 
                 if (thisRequestId !== requestIdRef.current || thisSequenceId !== sequenceIdRef.current) return;
 
@@ -355,7 +357,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
 
                 const nextSegment = playableSegments[index + 1];
                 if (nextSegment) {
-                    void prefetchAudio(nextSegment.text, playbackSpeed);
+                    void prefetchAudio(nextSegment.text, playbackSpeed, nextSegment.language);
                 }
 
                 await startSource(audioBuffer, segment.text, playbackSpeed, thisRequestId, segment.id);
@@ -363,6 +365,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
 
             if (thisRequestId === requestIdRef.current && thisSequenceId === sequenceIdRef.current) {
                 resetPlaybackState();
+                options?.onComplete?.();
             }
         } catch (error) {
             if (thisRequestId === requestIdRef.current && thisSequenceId === sequenceIdRef.current) {
