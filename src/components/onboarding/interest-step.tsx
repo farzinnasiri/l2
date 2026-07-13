@@ -1,6 +1,7 @@
 "use client";
 
 import { InterestPicker } from "@/components/interests/interest-picker";
+import { MAX_DIGEST_INTERESTS } from "@/constants/interests";
 
 type InterestStepProps = {
     name: string;
@@ -16,7 +17,7 @@ export function InterestStep({ name, value, onChange }: InterestStepProps) {
                     What do you want to read about, {name}?
                 </h2>
                 <p className="text-muted-foreground">
-                    Pick up to 15. L2 will use these to find your Daily Digest.
+                    Pick up to {MAX_DIGEST_INTERESTS}. L2 will use these to find your Daily Digest.
                 </p>
             </div>
             <InterestPicker value={value} onChange={onChange} />

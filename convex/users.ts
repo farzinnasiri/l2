@@ -171,6 +171,38 @@ export const saveOnboarding = mutation({
   },
 });
 
+export const updateProfile = mutation({
+  args: {
+    displayName: v.optional(v.string()),
+    birthYear: v.optional(v.number()),
+    targetLanguage: v.optional(languageValidator),
+    proficiency: v.optional(proficiencyValidator),
+    domains: v.optional(v.array(v.string())),
+    persona: v.optional(personaValidator),
+    learningGoals: v.optional(v.array(missionValidator)),
+    trainingRhythm: v.optional(trainingRhythmValidator),
+    exposureChannels: v.optional(v.array(exposureChannelValidator)),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    await ctx.db.patch("users", userId, {
+      ...(args.displayName !== undefined ? { displayName: args.displayName } : {}),
+      ...(args.birthYear !== undefined ? { birthYear: args.birthYear } : {}),
+      ...(args.targetLanguage !== undefined ? { targetLanguage: args.targetLanguage } : {}),
+      ...(args.proficiency !== undefined ? { proficiency: args.proficiency } : {}),
+      ...(args.domains !== undefined ? { domains: args.domains } : {}),
+      ...(args.persona !== undefined ? { persona: args.persona } : {}),
+      ...(args.learningGoals !== undefined
+        ? { learningGoals: args.learningGoals, missions: args.learningGoals }
+        : {}),
+      ...(args.trainingRhythm !== undefined ? { trainingRhythm: args.trainingRhythm } : {}),
+      ...(args.exposureChannels !== undefined ? { exposureChannels: args.exposureChannels } : {}),
+      updatedAt: Date.now(),
+    });
+    return await ctx.db.get(userId);
+  },
+});
+
 export const updateDigestInterests = mutation({
   args: {
     interests: v.array(v.string()),

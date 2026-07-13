@@ -187,6 +187,12 @@ Buttons are compact, legible, and tactile. Primary buttons use the active learne
 
 Fields use a quiet border and background tone. Focus strengthens the border and adds a restrained three-pixel ring without changing layout. Error state uses the destructive role and must include explanatory text, not color alone.
 
+### Interest Picker
+
+The shared interest picker at `src/components/interests/interest-picker.tsx` owns categorized browsing, search, the selected-interest summary, and the selection limit for Daily Digest interests. Onboarding and Settings reuse it rather than creating local catalogue selectors. Category and item emojis accelerate recognition, while borders, checkmarks, labels, and pressed state remain the authoritative selection cues. Show one category at a time on mobile and keep search available across the full catalogue.
+
+Settings edits to onboarding-backed profile data are focused: each row-level edit action opens only its existing onboarding editor with a compact title bar and Cancel/Save navigation. Saving patches only that profile section and returns home; it must not replay onboarding, mark completion, or resubmit unrelated profile values. Feature-specific data with its own editor and mutation, such as Daily Digest interests, stays inline in Settings.
+
 ### Chat Composer
 
 General chat and the roleplay coach share the composer surface, microphone action, and send reveal from `src/components/chat/composer-parts.tsx`. Feature code owns recording and send behavior; the shared module owns only interaction styling and reveal motion. New conversational surfaces must reuse these parts before adding a local variant.

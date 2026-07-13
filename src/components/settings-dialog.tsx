@@ -56,6 +56,21 @@ function getInitials(name?: string | null, email?: string | null) {
     return words.slice(0, 2).map((word) => word[0]?.toUpperCase()).join("") || "L2";
 }
 
+function ProfileEditButton({ label, onClick }: { label: string; onClick: () => void }) {
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={onClick}
+            aria-label={`Edit ${label}`}
+            className="rounded-full text-muted-foreground hover:text-primary"
+        >
+            <Pencil className="size-3" />
+        </Button>
+    );
+}
+
 export function SettingsDialog({ triggerClassName }: { triggerClassName?: string }) {
     const { theme, setTheme } = useTheme();
     const { language, setLanguage } = useLanguage();
@@ -181,6 +196,11 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
         }
     };
 
+    const openProfileEditor = (section: string) => {
+        setOpen(false);
+        router.push(`/onboarding?edit=${section}`);
+    };
+
     return (
         <Dialog open={open} onOpenChange={(val) => {
             if (!val) handleCancel();
@@ -229,21 +249,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                     <TabsContent value="profile" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 duration-150">
                         {profile ? (
                             <div className="space-y-4 px-1">
-                                <div className="flex items-center justify-between">
-                                    <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Your Summary</Label>
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-8 gap-2 text-xs rounded-full hover:bg-primary/10 hover:text-primary transition-colors"
-                                        onClick={() => {
-                                            router.push('/onboarding');
-                                            setOpen(false);
-                                        }}
-	                                    >
-	                                        <Pencil className="h-3 w-3" />
-	                                        Edit
-	                                    </Button>
-	                                </div>
+                                <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Your Summary</Label>
                                     <div className="flex items-center gap-3 rounded-2xl border border-muted/50 bg-secondary/20 p-3">
                                         <Avatar className="size-12 border border-border shadow-sm">
                                             <AvatarImage src={user?.imageUrl} alt={user?.displayName || user?.email || "User avatar"} />
@@ -261,33 +267,48 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                         </div>
                                     </div>
 	                                <div className="bg-secondary/20 rounded-[1.5rem] border border-muted/50 p-4 space-y-3 backdrop-blur-sm">
-	                                    <div className="flex justify-between items-center py-1 border-b border-muted/30">
+	                                    <div className="flex justify-between items-center gap-3 py-1 border-b border-muted/30">
 	                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Name</span>
-	                                        <span className="text-sm font-bold tracking-tight">{profile.displayName}</span>
+	                                        <div className="flex items-center gap-1">
+	                                            <span className="text-sm font-bold tracking-tight">{profile.displayName}</span>
+                                                <ProfileEditButton label="name" onClick={() => openProfileEditor("name")} />
+                                            </div>
 	                                    </div>
                                         <div className="flex justify-between items-center gap-4 py-1 border-b border-muted/30">
                                             <span className="text-[10px] text-muted-foreground uppercase font-semibold">Email</span>
                                             <span className="truncate text-sm font-bold tracking-tight">{user?.email || "Not available"}</span>
                                         </div>
-	                                    <div className="flex justify-between items-center py-1 border-b border-muted/30">
+	                                    <div className="flex justify-between items-center gap-3 py-1 border-b border-muted/30">
 	                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Born</span>
-                                        <span className="text-sm font-bold tracking-tight">{profile.birthYear}</span>
+                                        <div className="flex items-center gap-1">
+                                            <span className="text-sm font-bold tracking-tight">{profile.birthYear}</span>
+                                            <ProfileEditButton label="birth year" onClick={() => openProfileEditor("birthYear")} />
+                                        </div>
                                     </div>
-                                    <div className="flex justify-between items-center py-1 border-b border-muted/30">
+                                    <div className="flex justify-between items-center gap-3 py-1 border-b border-muted/30">
                                         <span className="text-[10px] text-muted-foreground uppercase font-semibold">Learning</span>
-                                        <span className="text-sm font-bold tracking-tight flex items-center gap-2">
-                                            <span>{LANGUAGES[profile.targetLanguage as LanguageCode]?.flag}</span>
-                                            {LANGUAGES[profile.targetLanguage as LanguageCode]?.label}
-                                        </span>
+                                        <div className="flex items-center gap-1">
+                                            <span className="text-sm font-bold tracking-tight flex items-center gap-2">
+                                                <span>{LANGUAGES[profile.targetLanguage as LanguageCode]?.flag}</span>
+                                                {LANGUAGES[profile.targetLanguage as LanguageCode]?.label}
+                                            </span>
+                                            <ProfileEditButton label="learning language" onClick={() => openProfileEditor("language")} />
+                                        </div>
                                     </div>
-                                    <div className="flex justify-between items-center py-1 border-b border-muted/30">
+                                    <div className="flex justify-between items-center gap-3 py-1 border-b border-muted/30">
                                         <span className="text-[10px] text-muted-foreground uppercase font-semibold">Proficiency</span>
-                                        <span className="text-sm font-bold tracking-tight">
-                                            {PROFICIENCY_LEVELS.find(l => l.id === profile.proficiency)?.title || "Not selected"}
-                                        </span>
+                                        <div className="flex items-center gap-1">
+                                            <span className="text-sm font-bold tracking-tight">
+                                                {PROFICIENCY_LEVELS.find(l => l.id === profile.proficiency)?.title || "Not selected"}
+                                            </span>
+                                            <ProfileEditButton label="proficiency" onClick={() => openProfileEditor("proficiency")} />
+                                        </div>
                                     </div>
                                     <div className="flex flex-col gap-2 py-1 border-b border-muted/30">
-                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Domains</span>
+                                        <div className="flex items-center justify-between gap-3">
+                                            <span className="text-[10px] text-muted-foreground uppercase font-semibold">Domains</span>
+                                            <ProfileEditButton label="domains" onClick={() => openProfileEditor("domains")} />
+                                        </div>
                                         <div className="flex flex-wrap gap-1.5">
                                             {profile.domains?.map(id => (
                                                 <div key={id} className="px-2.5 py-0.5 bg-background/50 rounded-full text-[10px] border border-muted/50 font-medium">
@@ -326,15 +347,21 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                             )}
                                         </div>
                                     </div>
-                                    <div className="flex justify-between items-center py-1 border-b border-muted/30">
+                                    <div className="flex justify-between items-center gap-3 py-1 border-b border-muted/30">
                                         <span className="text-[10px] text-muted-foreground uppercase font-semibold">Voice Persona</span>
-                                        <span className="text-sm font-bold tracking-tight flex items-center gap-2">
-                                            <span>{PERSONAS.find(p => p.id === profile.persona)?.icon}</span>
-                                            {PERSONAS.find(p => p.id === profile.persona)?.title || "Regular"}
-                                        </span>
+                                        <div className="flex items-center gap-1">
+                                            <span className="text-sm font-bold tracking-tight flex items-center gap-2">
+                                                <span>{PERSONAS.find(p => p.id === profile.persona)?.icon}</span>
+                                                {PERSONAS.find(p => p.id === profile.persona)?.title || "Regular"}
+                                            </span>
+                                            <ProfileEditButton label="voice persona" onClick={() => openProfileEditor("persona")} />
+                                        </div>
                                     </div>
-                                    <div className="flex flex-col gap-2 py-1">
-                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Learning goals</span>
+                                    <div className="flex flex-col gap-2 py-1 border-b border-muted/30">
+                                        <div className="flex items-center justify-between gap-3">
+                                            <span className="text-[10px] text-muted-foreground uppercase font-semibold">Learning goals</span>
+                                            <ProfileEditButton label="learning goals" onClick={() => openProfileEditor("goals")} />
+                                        </div>
                                         <div className="flex flex-wrap gap-1.5">
                                             {(profile.learningGoals ?? profile.missions ?? []).map(id => {
                                                 const goal = LEARNING_GOALS.find(m => m.id === id);
@@ -345,6 +372,16 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                                 ) : null;
                                             })}
                                         </div>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-3 py-1">
+                                        <div>
+                                            <span className="block text-[10px] text-muted-foreground uppercase font-semibold">Language life</span>
+                                            <span className="text-xs text-muted-foreground">
+                                                {profile.trainingRhythm === "pulse" ? "Pulse" : profile.trainingRhythm === "immersion" ? "Immersion" : "Flow"}
+                                                {` · ${profile.exposureChannels?.length || 1} exposure ${(profile.exposureChannels?.length ?? 1) === 1 ? "source" : "sources"}`}
+                                            </span>
+                                        </div>
+                                        <ProfileEditButton label="language life" onClick={() => openProfileEditor("life")} />
                                     </div>
                                 </div>
                             </div>

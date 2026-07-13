@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { Check, Search, X } from "lucide-react";
-import { motion } from "framer-motion";
 import {
     INTEREST_CATEGORIES,
     interestById,
     MAX_DIGEST_INTERESTS,
 } from "@/constants/interests";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type InterestPickerProps = {
@@ -61,17 +61,19 @@ export function InterestPicker({ value, onChange, compact = false, className }: 
                         const interest = interestById(id);
                         if (!interest) return null;
                         return (
-                            <button
+                            <Button
                                 key={id}
                                 type="button"
+                                variant="outline"
+                                size="sm"
                                 onClick={() => toggleInterest(id)}
-                                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors duration-[var(--duration-fast)] hover:border-primary/40"
+                                className="min-h-9 rounded-full border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-foreground hover:border-primary/40 hover:bg-primary/10"
                                 aria-label={`Remove ${interest.label}`}
                             >
                                 <span aria-hidden="true">{interest.emoji}</span>
                                 {interest.label}
                                 <X className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                            </button>
+                            </Button>
                         );
                     })}
                 </div>
@@ -93,21 +95,22 @@ export function InterestPicker({ value, onChange, compact = false, className }: 
                     {INTEREST_CATEGORIES.map((category) => {
                         const isActive = category.id === categoryId;
                         return (
-                            <button
+                            <Button
                                 key={category.id}
                                 type="button"
+                                variant={isActive ? "default" : "outline"}
                                 onClick={() => setCategoryId(category.id)}
                                 className={cn(
-                                    "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-medium transition-colors duration-[var(--duration-fast)]",
+                                    "min-h-10 shrink-0 rounded-full px-3.5 py-2 text-sm font-medium",
                                     isActive
-                                        ? "border-primary bg-primary text-primary-foreground"
-                                        : "border-border bg-background hover:border-primary/40",
+                                        ? "border border-primary"
+                                        : "hover:border-primary/40 hover:bg-background",
                                 )}
                                 aria-pressed={isActive}
                             >
                                 <span className="text-base" aria-hidden="true">{category.emoji}</span>
                                 {category.label}
-                            </button>
+                            </Button>
                         );
                     })}
                 </div>
@@ -118,18 +121,18 @@ export function InterestPicker({ value, onChange, compact = false, className }: 
                     const isSelected = value.includes(item.id);
                     const isDisabled = atLimit && !isSelected;
                     return (
-                        <motion.button
+                        <Button
                             key={item.id}
                             type="button"
-                            whileTap={isDisabled ? undefined : { scale: 0.97 }}
+                            variant="outline"
                             onClick={() => toggleInterest(item.id)}
                             disabled={isDisabled}
                             aria-pressed={isSelected}
                             className={cn(
-                                "relative flex min-h-20 items-center gap-3 rounded-xl border p-3 text-left transition-[background-color,border-color,color,opacity] duration-[var(--duration-fast)]",
+                                "relative min-h-20 justify-start gap-3 whitespace-normal rounded-xl p-3 text-left",
                                 isSelected
-                                    ? "border-primary bg-primary/10"
-                                    : "border-border bg-background hover:border-primary/40",
+                                    ? "border-primary bg-primary/10 hover:bg-primary/10"
+                                    : "hover:border-primary/40 hover:bg-background",
                                 isDisabled && "cursor-not-allowed opacity-35",
                             )}
                         >
@@ -140,7 +143,7 @@ export function InterestPicker({ value, onChange, compact = false, className }: 
                                     <Check className="size-3" strokeWidth={3} aria-hidden="true" />
                                 </span>
                             )}
-                        </motion.button>
+                        </Button>
                     );
                 })}
             </div>

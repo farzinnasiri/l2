@@ -46,3 +46,31 @@ describe("digest interests", () => {
     })).rejects.toThrow("Choose interests from the available list");
   });
 });
+
+describe("profile section updates", () => {
+  it("patches only the requested onboarding-backed fields", async () => {
+    const asUser = await userFixture();
+
+    await asUser.mutation(api.users.updateProfile, {
+      displayName: "Farzin",
+    });
+
+    const profile = await asUser.query(api.users.getCurrentProfile, {});
+    expect(profile?.displayName).toBe("Farzin");
+    expect(profile?.domains).toEqual(["news_events", "science"]);
+    expect(profile?.learningGoals).toEqual([4]);
+    expect(profile?.onboardingStatus).toBe("completed");
+  });
+
+  it("keeps the legacy missions mirror in sync with learning goals", async () => {
+    const asUser = await userFixture();
+
+    await asUser.mutation(api.users.updateProfile, {
+      learningGoals: [1, 3],
+    });
+
+    const profile = await asUser.query(api.users.getCurrentProfile, {});
+    expect(profile?.learningGoals).toEqual([1, 3]);
+    expect(profile?.missions).toEqual([1, 3]);
+  });
+});
