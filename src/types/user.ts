@@ -17,6 +17,7 @@ export interface UserProfile {
 
     // Personalization
     domains: string[]; // e.g., ['tech_software', 'food_dining']
+    interests?: string[]; // Daily Digest catalogue item IDs
     /**
      * 1: The Insider
      * 2: The Journalist

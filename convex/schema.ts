@@ -58,6 +58,7 @@ export default defineSchema({
     targetLanguage: v.optional(languageValidator),
     proficiency: v.optional(proficiencyValidator),
     domains: v.optional(v.array(v.string())),
+    interests: v.optional(v.array(v.string())),
     persona: v.optional(personaValidator),
     missions: v.optional(v.array(missionValidator)),
     learningGoals: v.optional(v.array(missionValidator)),

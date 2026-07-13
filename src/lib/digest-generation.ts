@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { DOMAIN_LABELS, LEARNING_GOALS, PERSONAS, PROFICIENCY_LEVELS } from "@/constants/onboarding";
+import { LEARNING_GOALS, PERSONAS, PROFICIENCY_LEVELS } from "@/constants/onboarding";
 import { STORY_LENGTH_CONFIG, type StoryLength } from "@/constants/story-pipeline";
 import { getLanguagePolishInstructions } from "@/constants/story-language-instructions";
 import { LANGUAGES } from "@/constants/languages";
 import { webSearchTextOutput } from "@/lib/ai-service";
 import { FEED_CONFIG } from "@/constants/feed";
+import type { ResolvedDigestInterest } from "@/lib/digest-interests";
 
 const sourceSchema = z.object({
     title: z.string().min(1),
@@ -31,7 +32,6 @@ const generatedDigestSchema = z.object({
 export type DigestGenerationProfile = {
     targetLanguage: "it" | "de" | "es";
     proficiency: 1 | 2 | 3 | 4 | 5 | 6;
-    domains: string[];
     persona: 1 | 2 | 3 | 4 | 5;
     learningGoals: Array<1 | 2 | 3 | 4 | 5>;
 };
@@ -54,6 +54,8 @@ export type GeneratedDigestInput = {
         writerAgent: "source_editor";
         storyLength: StoryLength;
         ideaDomainId: string;
+        contentFocusId: string;
+        contentFocusSource: ResolvedDigestInterest["source"];
         isExploration: boolean;
         vocabularySeeds: string[];
         entropyNonce: string;
@@ -69,22 +71,17 @@ function extractJson(text: string): unknown {
     return JSON.parse(candidate.slice(start, end + 1));
 }
 
-function labelList(ids: string[], labels: Record<string, string | { label: string }>) {
-    return ids.map((id) => {
-        const value = labels[id];
-        return typeof value === "string" ? value : value?.label ?? id;
-    }).join(", ");
-}
-
 export async function generateWebDigest(input: {
     profile: DigestGenerationProfile;
+    interest: ResolvedDigestInterest;
+    allInterests: ResolvedDigestInterest[];
     itemIndex: number;
     length: StoryLength;
     date: string;
     recentTopics: string[];
     entropyNonce: string;
 }): Promise<GeneratedDigestInput> {
-    const { profile, itemIndex, length, date, recentTopics, entropyNonce } = input;
+    const { profile, interest, allInterests, itemIndex, length, date, recentTopics, entropyNonce } = input;
     const language = LANGUAGES[profile.targetLanguage].label;
     const level = PROFICIENCY_LEVELS.find((entry) => entry.id === profile.proficiency);
     const persona = PERSONAS.find((entry) => entry.id === profile.persona);
@@ -94,9 +91,7 @@ export async function generateWebDigest(input: {
         .join(", ");
     const desiredMedium = FEED_CONFIG.digestMediumRotation[itemIndex % FEED_CONFIG.digestMediumRotation.length];
     const lengthConfig = STORY_LENGTH_CONFIG[length];
-    const domainLabels = labelList(profile.domains, DOMAIN_LABELS);
-    const focusDomain = profile.domains[itemIndex % Math.max(1, profile.domains.length)] ?? "general";
-    const focusDomainLabel = labelList([focusDomain], DOMAIN_LABELS);
+    const interestLabels = allInterests.map((item) => item.label).join(", ");
 
     const prompt = `
 You are the source editor for a daily ${language} reading digest for one language learner.
@@ -108,8 +103,8 @@ LEARNER:
 - Proficiency: ${profile.proficiency}/6 (${level?.level ?? "intermediate"})
 - Vocabulary: ${level?.vocabulary ?? "level appropriate"}
 - Sentence guidance: ${level?.sentenceLength ?? "natural"}
-- Interests: ${domainLabels || "general culture and daily life"}
-- Primary interest for this piece: ${focusDomainLabel}
+- Daily Digest interests: ${interestLabels}
+- Primary interest for this piece: ${interest.label}
 - Learning goals: ${learningGoalLabels || "general fluency"}
 - Preferred voice: ${persona?.tone ?? "clear and engaging"}
 
@@ -153,8 +148,6 @@ Return only JSON with this exact shape:
         maxTokens: 4000,
     });
     const generated = generatedDigestSchema.parse(extractJson(response));
-    const primaryDomain = focusDomain;
-
     return {
         ...generated,
         paragraphs: generated.paragraphs.map((paragraph, paragraphIndex) => {
@@ -174,8 +167,10 @@ Return only JSON with this exact shape:
             pipelineVersion: "daily_digest_v2",
             writerAgent: "source_editor",
             storyLength: length,
-            ideaDomainId: primaryDomain,
-            isExploration: !profile.domains.includes(primaryDomain),
+            ideaDomainId: interest.id,
+            contentFocusId: interest.id,
+            contentFocusSource: interest.source,
+            isExploration: interest.source === "fallback",
             vocabularySeeds: [],
             entropyNonce,
         },

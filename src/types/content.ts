@@ -49,6 +49,8 @@ export interface ContentItem {
         writerAgent: "storyteller" | "source_editor";
         storyLength: "short" | "medium" | "long";
         ideaDomainId: string;
+        contentFocusId?: string;
+        contentFocusSource?: "interest" | "legacy_domain" | "fallback";
         isExploration: boolean;
         vocabularySeeds: string[];
         entropyNonce: string;

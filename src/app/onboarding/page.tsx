@@ -21,9 +21,9 @@ import { useSoundEffects } from "@/components/sound-effects-provider";
 import { NameStep } from "@/components/onboarding/name-step";
 import { AgeStep } from "@/components/onboarding/age-step";
 import { LanguageStep } from "@/components/onboarding/language-step";
-import { GapStep } from "@/components/onboarding/gap-step";
 import { ProficiencyStep } from "@/components/onboarding/proficiency-step";
 import { DomainStep } from "@/components/onboarding/domain-step";
+import { InterestStep } from "@/components/onboarding/interest-step";
 import { PersonaStep } from "@/components/onboarding/persona-step";
 import { LearningGoalStep } from "@/components/onboarding/learning-goal-step";
 import { LanguageLifeStep } from "@/components/onboarding/language-life-step";
@@ -55,6 +55,7 @@ const DEFAULT_FORM_DATA: Partial<UserProfile> = {
     targetLanguage: "",
     proficiency: 0,
     domains: [],
+    interests: [],
     persona: 0,
     learningGoals: [],
     trainingRhythm: "flow",
@@ -70,6 +71,7 @@ function profileToFormData(profile: UserProfile | null): Partial<UserProfile> {
         targetLanguage: profile.targetLanguage || "",
         proficiency: profile.proficiency || 0,
         domains: profile.domains || [],
+        interests: profile.interests || [],
         persona: profile.persona || 0,
         learningGoals: profile.learningGoals || profile.missions || [],
         trainingRhythm: profile.trainingRhythm || "flow",
@@ -133,6 +135,7 @@ export default function OnboardingPage() {
                 targetLanguage: formData.targetLanguage as "it" | "de" | "es",
                 proficiency: toProficiency(formData.proficiency),
                 domains: formData.domains || [],
+                interests: formData.interests || [],
                 persona: toPersona(formData.persona),
                 learningGoals: toLearningGoals(formData.learningGoals),
                 trainingRhythm: formData.trainingRhythm || "flow",
@@ -175,9 +178,9 @@ export default function OnboardingPage() {
                         {step === 0 && <NameStep value={formData.displayName || ""} onChange={(v: string) => updateData({ displayName: v })} onNext={nextStep} />}
                         {step === 1 && <AgeStep name={formData.displayName || ""} value={formData.birthYear || 2000} onChange={(v: number) => updateData({ birthYear: v })} onNext={nextStep} />}
                         {step === 2 && <LanguageStep name={formData.displayName || ""} value={formData.targetLanguage || ""} onChange={(v: string) => updateData({ targetLanguage: v })} />}
-                        {step === 3 && <GapStep name={formData.displayName || ""} onNext={nextStep} />}
-                        {step === 4 && <ProficiencyStep name={formData.displayName || ""} language={formData.targetLanguage || ""} value={formData.proficiency || 0} onChange={(v: number) => updateData({ proficiency: v })} onNext={nextStep} />}
-                        {step === 5 && <DomainStep name={formData.displayName || ""} value={formData.domains || []} onChange={(v: string[]) => updateData({ domains: v })} />}
+                        {step === 3 && <ProficiencyStep name={formData.displayName || ""} language={formData.targetLanguage || ""} value={formData.proficiency || 0} onChange={(v: number) => updateData({ proficiency: v })} onNext={nextStep} />}
+                        {step === 4 && <DomainStep name={formData.displayName || ""} value={formData.domains || []} onChange={(v: string[]) => updateData({ domains: v })} />}
+                        {step === 5 && <InterestStep name={formData.displayName || ""} value={formData.interests || []} onChange={(v: string[]) => updateData({ interests: v })} />}
                         {step === 6 && <PersonaStep name={formData.displayName || ""} value={formData.persona || 0} onChange={(v: number) => updateData({ persona: v })} onNext={nextStep} />}
                         {step === 7 && <LearningGoalStep name={formData.displayName || ""} value={formData.learningGoals || []} onChange={(v: number[]) => updateData({ learningGoals: v })} onNext={nextStep} />}
                         {step === 8 && <LanguageLifeStep rhythm={formData.trainingRhythm || "flow"} exposure={formData.exposureChannels || ["l2_only"]} onRhythmChange={(value) => updateData({ trainingRhythm: value })} onExposureChange={(value) => updateData({ exposureChannels: value })} />}
@@ -207,7 +210,7 @@ export default function OnboardingPage() {
                 {/* Continue/Next Button */}
                 <div className="pointer-events-auto">
                     <AnimatePresence>
-                        {(step !== 3 && step !== TOTAL_STEPS - 1) && (
+                        {step !== TOTAL_STEPS - 1 && (
                             <motion.div
                                 initial={{ scale: 0.94, opacity: 0 }}
                                 animate={{ scale: 1, opacity: 1 }}
@@ -220,8 +223,9 @@ export default function OnboardingPage() {
                                         (step === 0 && !formData.displayName) ||
                                         (step === 1 && !formData.birthYear) ||
                                         (step === 2 && !formData.targetLanguage) ||
-                                        (step === 4 && !formData.proficiency) ||
-                                        (step === 5 && (formData.domains?.length || 0) > 5) ||
+                                        (step === 3 && !formData.proficiency) ||
+                                        (step === 4 && (formData.domains?.length || 0) > 5) ||
+                                        (step === 5 && (formData.interests?.length || 0) > 15) ||
                                         (step === 6 && !formData.persona) ||
                                         (step === 7 && (formData.learningGoals?.length || 0) < 1)
                                     }
@@ -232,9 +236,9 @@ export default function OnboardingPage() {
                                             (step === 0 && formData.displayName) ||
                                             (step === 1 && formData.birthYear) ||
                                             (step === 2 && formData.targetLanguage) ||
-                                            (step === 3) || // Gap step always ready
-                                            (step === 4 && formData.proficiency) ||
-                                            (step === 5) || // Domains optional
+                                            (step === 3 && formData.proficiency) ||
+                                            step === 4 || // Domains optional
+                                            step === 5 || // Interests optional
                                             (step === 6 && formData.persona) ||
                                             (step === 7 && (formData.learningGoals?.length || 0) >= 1) ||
                                             step === 8 ||

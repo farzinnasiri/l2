@@ -344,10 +344,15 @@ export const prepareGeneration = internalMutation({
       attemptCount: attemptCount + 1,
       count: eligibility.requestedCount,
       recentTopics: recentItems.map((item) => item.topic),
+      recentInterestIds: recentItems.flatMap((item) => {
+        const id = item.meta?.contentFocusId ?? item.meta?.ideaDomainId;
+        return id ? [id] : [];
+      }),
       profile: {
         targetLanguage: user.targetLanguage!,
         proficiency: user.proficiency!,
         domains: user.domains ?? [],
+        interests: user.interests ?? [],
         persona: user.persona!,
         learningGoals: user.learningGoals ?? user.missions ?? [],
       },

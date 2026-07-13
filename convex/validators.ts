@@ -70,6 +70,12 @@ export const contentMetaValidator = v.object({
   writerAgent: v.union(v.literal("storyteller"), v.literal("source_editor")),
   storyLength: v.union(v.literal("short"), v.literal("medium"), v.literal("long")),
   ideaDomainId: v.string(),
+  contentFocusId: v.optional(v.string()),
+  contentFocusSource: v.optional(v.union(
+    v.literal("interest"),
+    v.literal("legacy_domain"),
+    v.literal("fallback"),
+  )),
   isExploration: v.boolean(),
   vocabularySeeds: v.array(v.string()),
   entropyNonce: v.string(),

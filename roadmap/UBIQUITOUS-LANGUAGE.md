@@ -27,6 +27,7 @@
 | **Mission** | A verified activity prescribed in today's Daily Plan. | Opens the owning feature with a stored prescription. |
 | **Daily Plan** | The persisted set of Missions for one learner, language, and local date. | Deterministic and policy-versioned. |
 | **Domain** | A topic category (e.g., `food_dining`, `tech_software`). User selects 1+ during onboarding. | Used by the story pipeline to shape idea generation and exploration. |
+| **Digest Interest** | A specific catalogue topic the learner wants in sourced daily reading, such as Formula One, physics, or geopolitics. | Used only by Daily Digest targeting; distinct from situational Domains. |
 | **Exploration Topic** | An "adjacent" topic the system may pick to introduce variety. | Current story pipeline controls the exact exploration mix. |
 
 ---

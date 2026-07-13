@@ -8,6 +8,7 @@ import { UserProfile } from "@/types/user";
 import { LANGUAGES } from "@/components/language-context";
 import { CheckCircle2, ArrowLeft, ChevronDown, ChevronUp } from "lucide-react";
 import { DOMAIN_LABELS, PERSONAS } from "@/constants/onboarding";
+import { interestById } from "@/constants/interests";
 
 interface SummaryStepProps {
     data: Partial<UserProfile>;
@@ -18,13 +19,18 @@ interface SummaryStepProps {
 export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
     const [isDomainsExpanded, setIsDomainsExpanded] = useState(false);
     const language = LANGUAGES[data.targetLanguage as keyof typeof LANGUAGES];
+    const personaTitle = PERSONAS.find(p => p.id === data.persona)?.title || "The Insider";
+    const interestPreview = data.interests?.length
+        ? `${data.interests.slice(0, 4).map((id) => interestById(id)?.emoji).filter(Boolean).join(" ")}${data.interests.length > 4 ? ` +${data.interests.length - 4}` : ""}`
+        : "None";
 
     const sections = [
         { id: "name", label: "Name", value: data.displayName, icon: "👤" },
         { id: "born", label: "Born", value: data.birthYear, icon: "📅" },
         { id: "learning", label: "Learning", value: language?.label, icon: language?.flag },
         { id: "domains", label: "Domains", value: data.domains?.length ? `${data.domains.length} topics` : "None", icon: "🌈" },
-        { id: "voice", label: "Voice", value: PERSONAS.find(p => p.id === data.persona)?.title || "The Insider", icon: "🎙️" },
+        { id: "interests", label: "Daily interests", value: interestPreview, icon: "🗞️" },
+        { id: "voice", label: "Voice", value: personaTitle, icon: "🎙️" },
     ];
 
 
@@ -40,7 +46,7 @@ export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
 
             <div className="text-center space-y-2">
                 <h2 className="text-3xl font-bold">You&apos;re all set!</h2>
-                <p className="text-muted-foreground">Ready to start your journey as a {sections[4].value}?</p>
+                <p className="text-muted-foreground">Ready to start your journey as a {personaTitle}?</p>
             </div>
 
             <div className="w-full space-y-4 bg-muted/30 p-6 rounded-[2rem] border border-muted backdrop-blur-sm">
@@ -92,7 +98,7 @@ export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
                                 )}
                             </AnimatePresence>
                         )}
-                        {s.id !== "voice" && <div className="h-px bg-muted/50 w-full" />}
+                        {s.id !== sections.at(-1)?.id && <div className="h-px bg-muted/50 w-full" />}
                     </div>
                 ))}
             </div>

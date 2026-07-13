@@ -30,6 +30,7 @@ async function digestFixture(unfinishedCount: number, proficiency: 1 | 2 | 3 | 4
       targetLanguage: "it",
       proficiency,
       domains: ["news_events", "tech_software"],
+      interests: ["formula_one", "physics", "geopolitics"],
       persona: 2,
       missions: [4],
       onboardingStatus: "completed",
@@ -70,7 +71,10 @@ describe("daily digest generation claims", () => {
     const { t, userId } = await digestFixture(3, 6);
     const first = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
     expect(first.shouldGenerate).toBe(true);
-    if (first.shouldGenerate) expect(first.count).toBe(2);
+    if (first.shouldGenerate) {
+      expect(first.count).toBe(2);
+      expect(first.profile.interests).toEqual(["formula_one", "physics", "geopolitics"]);
+    }
 
     const second = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
     expect(second).toEqual({ shouldGenerate: false, reason: "already_claimed" });

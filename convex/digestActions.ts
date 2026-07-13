@@ -11,6 +11,7 @@ import {
 } from "../src/lib/digest-generation";
 import { digestLengthFor } from "../src/lib/digest-policy";
 import { createWideEvent } from "../src/lib/wide-events";
+import { planDigestInterests, resolveDigestInterests } from "../src/lib/digest-interests";
 
 type PrepareResult =
   | { shouldGenerate: false; reason: string }
@@ -20,7 +21,11 @@ type PrepareResult =
       date: string;
       attemptCount: number;
       recentTopics: string[];
-      profile: DigestGenerationProfile;
+      recentInterestIds: string[];
+      profile: DigestGenerationProfile & {
+        domains: string[];
+        interests: string[];
+      };
     };
 
 export const generateForUser = internalAction({
@@ -42,15 +47,26 @@ export const generateForUser = internalAction({
 
     try {
       const items: GeneratedDigestInput[] = [];
+      const { domains, interests, ...generationProfile } = claim.profile;
+      const interestPlan = planDigestInterests({
+        interestIds: interests,
+        legacyDomainIds: domains,
+        date: claim.date,
+        count: claim.count,
+        recentInterestIds: claim.recentInterestIds,
+      });
+      const allInterests = resolveDigestInterests(interests, domains);
       for (let start = 0; start < claim.count; start += 2) {
         const indexes = Array.from(
           { length: Math.min(2, claim.count - start) },
           (_, offset) => start + offset,
         );
         const batch = await Promise.all(indexes.map((index) => generateWebDigest({
-            profile: claim.profile,
+            profile: generationProfile,
+            interest: interestPlan[index],
+            allInterests,
             itemIndex: index,
-            length: digestLengthFor(claim.profile.proficiency, index),
+            length: digestLengthFor(generationProfile.proficiency, index),
             date: claim.date,
             recentTopics: [...claim.recentTopics, ...items.map((item) => item.topic)],
             entropyNonce: `${args.userId}:${claim.date}:${index}:${crypto.randomUUID()}`,

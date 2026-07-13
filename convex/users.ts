@@ -9,6 +9,19 @@ import {
   trainingRhythmValidator,
   exposureChannelValidator,
 } from "./validators";
+import { interestById, MAX_DIGEST_INTERESTS } from "../src/constants/interests";
+import { normalizeDigestInterestIds } from "../src/lib/digest-interests";
+
+function validatedDigestInterests(interests: string[]) {
+  if (interests.some((interest) => !interestById(interest))) {
+    throw new ConvexError("Choose interests from the available list");
+  }
+  const normalized = normalizeDigestInterestIds(interests);
+  if (new Set(interests).size > MAX_DIGEST_INTERESTS) {
+    throw new ConvexError(`Choose up to ${MAX_DIGEST_INTERESTS} interests`);
+  }
+  return normalized;
+}
 
 async function identityUser(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
@@ -136,6 +149,7 @@ export const saveOnboarding = mutation({
     targetLanguage: languageValidator,
     proficiency: proficiencyValidator,
     domains: v.array(v.string()),
+    interests: v.optional(v.array(v.string())),
     persona: personaValidator,
     learningGoals: v.array(missionValidator),
     trainingRhythm: trainingRhythmValidator,
@@ -143,13 +157,32 @@ export const saveOnboarding = mutation({
   },
   handler: async (ctx, args) => {
     const userId = await getOrCreateUserId(ctx);
+    const interests = args.interests === undefined
+      ? undefined
+      : validatedDigestInterests(args.interests);
     await ctx.db.patch("users", userId, {
       ...args,
+      ...(interests === undefined ? {} : { interests }),
       missions: args.learningGoals,
       onboardingStatus: "completed",
       updatedAt: Date.now(),
     });
     return await ctx.db.get(userId);
+  },
+});
+
+export const updateDigestInterests = mutation({
+  args: {
+    interests: v.array(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const interests = validatedDigestInterests(args.interests);
+    await ctx.db.patch("users", userId, {
+      interests,
+      updatedAt: Date.now(),
+    });
+    return interests;
   },
 });
 

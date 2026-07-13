@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
-import { Settings, Save, Volume2, Turtle, Rabbit, Globe, Palette, LogOut, User, Pencil } from "lucide-react";
+import { ArrowLeft, Settings, Save, Volume2, Turtle, Rabbit, Globe, Palette, LogOut, User, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useOnboarding } from "@/components/onboarding-provider";
 import { useTheme } from "next-themes";
@@ -44,6 +44,8 @@ import {
 } from "@/constants/theme-colors";
 import { AppearancePicker } from "@/components/appearance-picker";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
+import { InterestPicker } from "@/components/interests/interest-picker";
+import { interestById } from "@/constants/interests";
 
 
 
@@ -64,12 +66,15 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
     const router = useRouter();
     const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
     const saveSettings = useMutation(api.settings.save);
+    const updateDigestInterests = useMutation(api.users.updateDigestInterests);
     const [open, setOpen] = useState(false);
     const wasOpen = useRef(false);
     const hydratedSettings = useRef<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [cacheStats, setCacheStats] = useState<{ count: number; estimatedSize: number }>({ count: 0, estimatedSize: 0 });
     const [clearingCache, setClearingCache] = useState(false);
+    const [editingInterests, setEditingInterests] = useState(false);
+    const [interestDraft, setInterestDraft] = useState<string[]>([]);
 
     // Initial state to revert to if canceled
     const [initialTheme, setInitialTheme] = useState<string | undefined>(undefined);
@@ -107,11 +112,12 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
             setInitialVoice(voice);
             setInitialSpeed(speed);
             setInitialSoundEffectsEnabled(soundEffectsEnabled);
+            setInterestDraft(profile?.interests ?? []);
             // Load cache stats
             getCacheStats().then(setCacheStats);
         }
         wasOpen.current = open;
-    }, [open, theme, themeColor, language, voice, speed, soundEffectsEnabled, getCacheStats]);
+    }, [open, theme, themeColor, language, voice, speed, soundEffectsEnabled, getCacheStats, profile?.interests]);
 
     const handleCancel = () => {
         // Revert immediate changes
@@ -122,7 +128,24 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
         setVoice(initialVoice);
         setSpeed(initialSpeed);
         setSoundEffectsEnabled(initialSoundEffectsEnabled);
+        setEditingInterests(false);
         setOpen(false);
+    };
+
+    const handleInterestSave = async () => {
+        setSaving(true);
+        try {
+            await updateDigestInterests({ interests: interestDraft });
+            playSound("notification.success");
+            toast.success("Daily Digest interests saved");
+            setEditingInterests(false);
+        } catch (error) {
+            console.error("Failed to save Daily Digest interests", error);
+            playSound("notification.error");
+            toast.error("Failed to save interests");
+        } finally {
+            setSaving(false);
+        }
     };
 
     const handleSave = async () => {
@@ -171,9 +194,17 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
             </DialogTrigger>
             <DialogContent className="flex h-[min(680px,calc(100dvh-2rem))] max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>Settings</DialogTitle>
+                    <DialogTitle>{editingInterests ? "Daily Digest interests" : "Settings"}</DialogTitle>
                 </DialogHeader>
 
+                {editingInterests ? (
+                    <div className="min-h-0 flex-1 overflow-y-auto py-2 pr-1">
+                        <p className="mb-5 text-sm text-muted-foreground">
+                            New choices shape future Daily Digests. Existing readings stay unchanged.
+                        </p>
+                        <InterestPicker value={interestDraft} onChange={setInterestDraft} compact />
+                    </div>
+                ) : (
                 <Tabs defaultValue="profile" className="flex-1 flex flex-col min-h-0">
                     <TabsList className="grid w-full grid-cols-4 h-11 p-1">
                         <TabsTrigger value="profile" aria-label="Profile settings" className="text-[10px] sm:text-xs py-2 px-1 sm:px-2">
@@ -263,6 +294,36 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                                     {DOMAIN_LABELS[id]?.icon} {DOMAIN_LABELS[id]?.label}
                                                 </div>
                                             ))}
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-col gap-2 py-1 border-b border-muted/30">
+                                        <div className="flex items-center justify-between gap-3">
+                                            <span className="text-[10px] text-muted-foreground uppercase font-semibold">Daily Digest interests</span>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-7 gap-1.5 rounded-full px-2 text-[10px]"
+                                                onClick={() => {
+                                                    setInterestDraft(profile.interests ?? []);
+                                                    setEditingInterests(true);
+                                                }}
+                                            >
+                                                <Pencil className="size-3" />
+                                                Edit
+                                            </Button>
+                                        </div>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {profile.interests?.length ? profile.interests.map((id) => {
+                                                const interest = interestById(id);
+                                                return interest ? (
+                                                    <div key={id} className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-[10px] font-medium">
+                                                        {interest.emoji} {interest.label}
+                                                    </div>
+                                                ) : null;
+                                            }) : (
+                                                <span className="text-xs text-muted-foreground">Using your broad domains until you choose specific interests.</span>
+                                            )}
                                         </div>
                                     </div>
                                     <div className="flex justify-between items-center py-1 border-b border-muted/30">
@@ -461,7 +522,20 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                         </div>
                     </TabsContent>
                 </Tabs>
+                )}
 
+                {editingInterests ? (
+                    <DialogFooter className="flex-row items-center justify-between gap-2 border-t pt-4">
+                        <Button variant="ghost" size="sm" onClick={() => setEditingInterests(false)}>
+                            <ArrowLeft className="mr-2 size-4" />
+                            Back
+                        </Button>
+                        <Button size="sm" onClick={handleInterestSave} disabled={saving}>
+                            <Save className="mr-2 size-4" />
+                            {saving ? "Saving…" : "Save interests"}
+                        </Button>
+                    </DialogFooter>
+                ) : (
                 <DialogFooter className="pt-4 border-t flex items-center justify-between sm:justify-between w-full gap-2">
                     <Button
                         variant="ghost"
@@ -483,6 +557,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                         </Button>
                     </div>
                 </DialogFooter>
+                )}
             </DialogContent>
         </Dialog>
     );
