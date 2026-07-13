@@ -26,6 +26,7 @@ import type * as lib_mastery_activity_catalog from "../lib/mastery/activity_cata
 import type * as lib_mastery_battery from "../lib/mastery/battery.js";
 import type * as lib_mastery_evidence_adapters from "../lib/mastery/evidence_adapters.js";
 import type * as lib_mastery_level_readiness from "../lib/mastery/level_readiness.js";
+import type * as lib_mastery_overview from "../lib/mastery/overview.js";
 import type * as lib_mastery_planner from "../lib/mastery/planner.js";
 import type * as lib_mastery_policy from "../lib/mastery/policy.js";
 import type * as lib_mastery_state from "../lib/mastery/state.js";
@@ -72,6 +73,7 @@ declare const fullApi: ApiFromModules<{
   "lib/mastery/battery": typeof lib_mastery_battery;
   "lib/mastery/evidence_adapters": typeof lib_mastery_evidence_adapters;
   "lib/mastery/level_readiness": typeof lib_mastery_level_readiness;
+  "lib/mastery/overview": typeof lib_mastery_overview;
   "lib/mastery/planner": typeof lib_mastery_planner;
   "lib/mastery/policy": typeof lib_mastery_policy;
   "lib/mastery/state": typeof lib_mastery_state;

@@ -1,7 +1,9 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import {
     ArrowRight,
     BatteryCharging,
@@ -63,7 +65,10 @@ type DashboardData = {
     }>;
     recentTerms: Doc<"terms">[];
     heatmap: number[];
+    mastery: MasteryOverview;
 };
+
+type MasteryOverview = FunctionReturnType<typeof api.mastery.getOverview>;
 
 function initials(name?: string | null, email?: string | null) {
     const source = name || email || "L2";
@@ -83,22 +88,31 @@ function firstName(name?: string | null) {
 function useDashboardData(): DashboardData | undefined | null {
     const { user } = useAuth();
     const { language } = useLanguage();
+    const [timeContext] = useState(() => {
+        const now = new Date();
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        const parts = new Intl.DateTimeFormat("en-CA", {
+            timeZone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+        }).formatToParts(now);
+        const date = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+        return {
+            timeZone,
+            localDate: `${date.year}-${date.month}-${date.day}`,
+            timezoneOffsetMinutes: now.getTimezoneOffset(),
+            now: Math.floor(now.getTime() / 3_600_000) * 3_600_000,
+        };
+    });
+    const args = useMemo(() => ({ language, ...timeContext }), [language, timeContext]);
     const dashboard = useQuery(
         api.dashboard.get,
-        user ? { language, timezoneOffsetMinutes: new Date().getTimezoneOffset() } : "skip",
+        user ? args : "skip",
     );
 
     if (dashboard === undefined || dashboard === null) return dashboard;
     return dashboard;
-}
-
-function useMasteryOverview() {
-    const { user } = useAuth();
-    const { language } = useLanguage();
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-    const date = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-    return useQuery(api.mastery.getOverview, user ? { language, timeZone, localDate: `${date.year}-${date.month}-${date.day}` } : "skip");
 }
 
 function LanguageBattery({ value }: { value: number }) {
@@ -385,12 +399,11 @@ function RecentlyCapturedPanel({ terms }: { terms: Doc<"terms">[] }) {
 export function HomeDashboard() {
     const { user, loading } = useAuth();
     const data = useDashboardData();
-    const mastery = useMasteryOverview();
     const { playSound } = useSoundEffects();
     const { profile } = useOnboarding();
     const learnerName = firstName(profile?.displayName) ?? firstName(user?.displayName);
 
-    if (loading || !user || data === undefined || mastery === undefined) {
+    if (loading || !user || data === undefined) {
         return (
             <main className="min-h-screen px-5 py-8">
                 <div className="mx-auto max-w-3xl space-y-4">
@@ -403,6 +416,7 @@ export function HomeDashboard() {
     }
 
     if (data === null) return null;
+    const mastery = data.mastery;
 
     return (
         <ProtectedRoute>
@@ -433,6 +447,7 @@ export function HomeDashboard() {
                             <HomeCoachPreview
                                 firstName={learnerName}
                                 data={data}
+                                mastery={mastery}
                             />
                         )}
 

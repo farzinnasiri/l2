@@ -43,7 +43,7 @@ const MAX_SELECTION_WORDS = 5;
 interface ContentReaderProps {
     item: ContentItem;
     onClose: () => void;
-    onUpdate: () => void;
+    onUnreadStateChange: () => Promise<void>;
     masteryMissionId?: Id<"masteryMissions">;
 }
 
@@ -70,12 +70,14 @@ function getSentenceSegmentId(paragraphIndex: number, sentenceIndex: number): st
     return sentenceSegmentId(paragraphIndex, sentenceIndex);
 }
 
-export function ContentReader({ item, onClose, onUpdate, masteryMissionId }: ContentReaderProps) {
+export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissionId }: ContentReaderProps) {
     const { user } = useAuth();
     const { stop: stopTTS, activeSegmentId } = useTTS();
     const updateReadProgress = useMutation(api.digest.updateProgress);
     const toggleBookmark = useMutation(api.digest.toggleBookmark);
     const { playSound } = useSoundEffects();
+    const lastPersistedCheckpoint = useRef<string | null>(null);
+    const completionStarted = useRef(false);
 
     // Stop TTS when component unmounts (user navigates away)
     useEffect(() => {
@@ -223,30 +225,37 @@ export function ContentReader({ item, onClose, onUpdate, masteryMissionId }: Con
     // Save progress on change
     useEffect(() => {
         if (!user?.uid) return;
-        if (phase === 'start') return; // Don't save on start screen
+        if (phase !== 'reading') return;
 
-        const saveProgress = async () => {
-            const currentProgress = calculateProgress();
-            const currentIdx = mode === 'sentence' ? sentenceIndex : paragraphIndex;
-            await updateReadProgress({
+        const currentProgress = calculateProgress();
+        const currentIdx = mode === 'sentence' ? sentenceIndex : paragraphIndex;
+        const checkpoint = `${item.id}:${currentProgress}:${currentIdx}`;
+        if (lastPersistedCheckpoint.current === checkpoint) return;
+
+        const saveProgress = () => {
+            lastPersistedCheckpoint.current = checkpoint;
+            void updateReadProgress({
                 id: item.id as Id<"digestItems">,
                 progress: currentProgress,
                 currentSentenceIndex: currentIdx,
                 masteryMissionId,
+            }).catch((error) => {
+                if (lastPersistedCheckpoint.current === checkpoint) {
+                    lastPersistedCheckpoint.current = null;
+                }
+                console.error("Could not save reading progress", error);
             });
-            onUpdate();
         };
 
         const debounce = setTimeout(saveProgress, 500);
         return () => clearTimeout(debounce);
-    }, [calculateProgress, sentenceIndex, paragraphIndex, phase, mode, user?.uid, item.id, masteryMissionId, onUpdate, updateReadProgress]);
+    }, [calculateProgress, sentenceIndex, paragraphIndex, phase, mode, user?.uid, item.id, masteryMissionId, updateReadProgress]);
 
     // Handle bookmark
     const handleBookmark = async () => {
         if (!user?.uid) return;
         await toggleBookmark({ id: item.id as Id<"digestItems"> });
         playSound(item.isBookmarked ? "ui.tap" : "term.saved");
-        onUpdate();
     };
 
     // Start reading
@@ -272,6 +281,8 @@ export function ContentReader({ item, onClose, onUpdate, masteryMissionId }: Con
 
     // Mark as completed
     const handleFinish = async () => {
+        if (completionStarted.current) return;
+        completionStarted.current = true;
         playSound("session.complete");
         // Log content read complete event
         createWideEvent('content_read_complete')
@@ -286,13 +297,23 @@ export function ContentReader({ item, onClose, onUpdate, masteryMissionId }: Con
 
         setPhase('end');
         if (user?.uid) {
-            await updateReadProgress({
-                id: item.id as Id<"digestItems">,
-                progress: 100,
-                currentSentenceIndex: 0,
-                masteryMissionId,
-            });
-            onUpdate();
+            const checkpoint = `${item.id}:100:0`;
+            lastPersistedCheckpoint.current = checkpoint;
+            try {
+                await updateReadProgress({
+                    id: item.id as Id<"digestItems">,
+                    progress: 100,
+                    currentSentenceIndex: 0,
+                    masteryMissionId,
+                });
+                await onUnreadStateChange();
+            } catch (error) {
+                completionStarted.current = false;
+                if (lastPersistedCheckpoint.current === checkpoint) {
+                    lastPersistedCheckpoint.current = null;
+                }
+                console.error("Could not complete reading", error);
+            }
         }
     };
 

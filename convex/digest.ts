@@ -213,6 +213,19 @@ export const unreadCount = query({
   },
 });
 
+export const navigationStatus = query({
+  args: { localDate: v.string() },
+  handler: async (ctx, args) => {
+    const userId = await maybeUserId(ctx);
+    if (!userId) return { unreadCount: 0, hasStale: false };
+    const unread = await unreadItems(ctx, userId);
+    return {
+      unreadCount: unread.length,
+      hasStale: unread.some((item) => item.generatedForDate < args.localDate),
+    };
+  },
+});
+
 export const generationStatus = query({
   args: {},
   handler: async (ctx) => {
@@ -407,12 +420,20 @@ export const updateProgress = mutation({
     const userId = await requireUserId(ctx);
     const item = await ctx.db.get(args.id);
     if (!item || item.userId !== userId) throw new ConvexError("Content not found");
+    const status = args.progress >= 100 ? "complete" : "in_progress";
+    if (
+      item.readProgress === args.progress
+      && item.currentSentenceIndex === args.currentSentenceIndex
+      && item.status === status
+    ) {
+      return null;
+    }
     const now = Date.now();
     await ctx.db.patch(args.id, {
       readProgress: args.progress,
       currentSentenceIndex: args.currentSentenceIndex,
       lastReadAt: now,
-      status: args.progress >= 100 ? "complete" : "in_progress",
+      status,
       completedAt: args.progress >= 100 ? now : item.completedAt,
     });
     if (args.progress >= 100 && item.status !== "complete") {

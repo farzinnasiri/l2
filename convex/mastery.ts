@@ -1,10 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx } from "./_generated/server";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc } from "./_generated/dataModel";
 import { languageValidator } from "./validators";
 import { requireUserId } from "./users";
 import { collectMasteryState } from "./lib/mastery/evidence_adapters";
-import { calculateLevelReadiness } from "./lib/mastery/level_readiness";
+import { masteryOverview } from "./lib/mastery/overview";
 import { MASTERY_MAX_DAILY_MISSIONS, MASTERY_POLICY_VERSION } from "./lib/mastery/policy";
 import { planDailyMissions, type PlannedMission } from "./lib/mastery/planner";
 import { validatedLocalDate } from "./lib/mastery/time";
@@ -14,87 +14,6 @@ const dateArgs = {
   localDate: v.string(),
   timeZone: v.string(),
 };
-
-function missionHref(mission: Doc<"masteryMissions">) {
-  const route = mission.launch.kind === "practice"
-    ? "/practice"
-    : mission.launch.kind === "digest"
-      ? "/feed"
-      : mission.launch.kind === "capture"
-        ? "/"
-        : "/chat";
-  return `${route}?mission=${mission._id}`;
-}
-
-function missionView(mission: Doc<"masteryMissions">) {
-  return {
-    id: mission._id,
-    activityId: mission.activityId,
-    family: mission.family,
-    title: mission.title,
-    detail: mission.detail,
-    status: mission.status,
-    cycle: mission.cycle,
-    href: missionHref(mission),
-  };
-}
-
-async function planView(ctx: Parameters<typeof collectMasteryState>[0], plan: Doc<"masteryPlans"> | null) {
-  if (!plan) return null;
-  const missions = await ctx.db.query("masteryMissions")
-    .withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id))
-    .take(MASTERY_MAX_DAILY_MISSIONS + 4);
-  const visible = missions.filter((mission) => mission.status !== "replaced");
-  const base = visible.filter((mission) => mission.cycle === 0);
-  return {
-    id: plan._id,
-    status: plan.status,
-    swapUsed: plan.swapUsed,
-    supplementalAdded: plan.supplementalAdded,
-    baseComplete: base.length > 0 && base.every((mission) => mission.status === "completed"),
-    completedCount: visible.filter((mission) => mission.status === "completed").length,
-    totalCount: visible.length,
-    missions: visible.map(missionView),
-  };
-}
-
-async function overview(ctx: Parameters<typeof collectMasteryState>[0], input: {
-  userId: Id<"users">;
-  language: "it" | "de" | "es";
-  localDate: string;
-  timeZone: string;
-}) {
-  const now = Date.now();
-  const localDate = validatedLocalDate(input.localDate, input.timeZone, now);
-  const [state, plan] = await Promise.all([
-    collectMasteryState(ctx, { ...input, localDate, now }),
-    ctx.db.query("masteryPlans")
-      .withIndex("by_userId_and_language_and_localDate", (q) =>
-        q.eq("userId", input.userId).eq("language", input.language).eq("localDate", localDate),
-      )
-      .unique(),
-  ]);
-  return {
-    localDate,
-    battery: state.battery,
-    heatmap: state.heatmap,
-    daysSinceActivity: state.daysSinceActivity,
-    stats: {
-      termCount: state.termCount,
-      activeVocabulary: state.activeVocabulary,
-      masteredPhrases: state.masteredPhrases,
-      completedPieces: state.completedPieces,
-    },
-    level: calculateLevelReadiness({
-      proficiency: state.proficiency,
-      activeVocabulary: state.activeVocabulary,
-      masteredPhrases: state.masteredPhrases,
-      completedPieces: state.completedPieces,
-      activeDaysLast14: state.activeDaysLast14,
-    }),
-    plan: await planView(ctx, plan),
-  };
-}
 
 async function insertMissions(ctx: MutationCtx, input: {
   plan: Doc<"masteryPlans">;
@@ -128,7 +47,7 @@ export const getOverview = query({
   args: dateArgs,
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
-    return await overview(ctx, { userId, ...args });
+    return await masteryOverview(ctx, { userId, ...args });
   },
 });
 

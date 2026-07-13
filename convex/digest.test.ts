@@ -180,3 +180,36 @@ describe("reading titles", () => {
     expect(item?.title).toBe("My Egyptian reading");
   });
 });
+
+describe("reading progress", () => {
+  it("does not rewrite an unchanged checkpoint", async () => {
+    const { t } = await digestFixture(1);
+    const itemId = await t.run(async (ctx) => (await ctx.db.query("digestItems").unique())!._id);
+    const asUser = t.withIdentity({ tokenIdentifier: "test|digest-1-6" });
+
+    await asUser.mutation(api.digest.updateProgress, {
+      id: itemId,
+      progress: 20,
+      currentSentenceIndex: 2,
+    });
+    await t.run(async (ctx) => ctx.db.patch(itemId, { lastReadAt: 123 }));
+
+    await asUser.mutation(api.digest.updateProgress, {
+      id: itemId,
+      progress: 20,
+      currentSentenceIndex: 2,
+    });
+
+    const item = await t.run(async (ctx) => ctx.db.get(itemId));
+    expect(item?.lastReadAt).toBe(123);
+  });
+
+  it("returns the lightweight navigation status for an explicit local date", async () => {
+    const { t } = await digestFixture(1);
+    const asUser = t.withIdentity({ tokenIdentifier: "test|digest-1-6" });
+
+    const status = await asUser.query(api.digest.navigationStatus, { localDate: DATE });
+
+    expect(status).toEqual({ unreadCount: 1, hasStale: true });
+  });
+});

@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { L2Face } from "@/components/l2-face/l2-face";
 import { buildHomeBrief } from "@/lib/home-brief";
-import { MasteryMissions } from "@/components/mastery-missions";
+import { MasteryMissions, type MasteryOverview } from "@/components/mastery-missions";
 import { useL2ExpressionSequence } from "@/components/l2-face/use-l2-expression-sequence";
 
 type BriefData = {
@@ -20,7 +20,11 @@ type BriefData = {
   unreadDelivered: number;
 };
 
-export function HomeCoachPreview({ firstName, data }: { firstName: string | null; data: BriefData }) {
+export function HomeCoachPreview({ firstName, data, mastery }: {
+  firstName: string | null;
+  data: BriefData;
+  mastery: MasteryOverview;
+}) {
   const brief = useMemo(() => buildHomeBrief({
     firstName,
     ...data,
@@ -49,7 +53,7 @@ export function HomeCoachPreview({ firstName, data }: { firstName: string | null
         </div>
       </div>
       <div className="relative z-10 mt-2 w-full">
-        <MasteryMissions />
+        <MasteryMissions overview={mastery} />
       </div>
     </section>
   );

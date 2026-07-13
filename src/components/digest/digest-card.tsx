@@ -16,10 +16,10 @@ import { toast } from "sonner";
 interface DigestCardProps {
     item: ContentItem;
     onClick: () => void;
-    onUpdate: () => void;
+    onUnreadStateChange: () => Promise<void>;
 }
 
-export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
+export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardProps) {
     const { user } = useAuth();
     const [isDeleting, setIsDeleting] = React.useState(false);
     const [isEditingTitle, setIsEditingTitle] = React.useState(false);
@@ -49,7 +49,6 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
         if (!user?.uid) return;
 
         await toggleBookmark({ id: item.id as Id<"digestItems"> });
-        onUpdate();
     };
 
     const handleDelete = async (e: React.MouseEvent) => {
@@ -58,7 +57,7 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
 
         setIsDeleting(true);
         await softDelete({ id: item.id as Id<"digestItems"> });
-        onUpdate();
+        await onUnreadStateChange();
     };
 
     const handleOpenKeyDown = (e: React.KeyboardEvent) => {
@@ -86,7 +85,6 @@ export function DigestCard({ item, onClick, onUpdate }: DigestCardProps) {
         try {
             await updateTitle({ id: item.id as Id<"digestItems">, title });
             setIsEditingTitle(false);
-            onUpdate();
         } catch {
             toast.error("Couldn’t rename this reading.");
         } finally {

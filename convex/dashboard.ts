@@ -3,6 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { languageValidator } from "./validators";
 import { maybeUserId } from "./users";
+import { masteryOverview } from "./lib/mastery/overview";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HEATMAP_WEEKS = 16;
@@ -120,6 +121,9 @@ export const get = query({
   args: {
     language: languageValidator,
     timezoneOffsetMinutes: v.number(),
+    localDate: v.string(),
+    timeZone: v.string(),
+    now: v.number(),
   },
   handler: async (ctx, args) => {
     const userId = await maybeUserId(ctx);
@@ -151,7 +155,7 @@ export const get = query({
       title: item.title,
       preview: digestPreview(item),
     }));
-    const now = Date.now();
+    const now = args.now;
     const activity = buildActivityBuckets(activeTerms, digestItems, now, args.timezoneOffsetMinutes);
     const todayStart = startOfLocalDay(now, args.timezoneOffsetMinutes);
     const todayActivity = {
@@ -161,6 +165,15 @@ export const get = query({
         item.status === "complete" && (item.completedAt ?? item.lastReadAt ?? item.createdAt) >= todayStart
       ).length,
     };
+
+    const mastery = await masteryOverview(ctx, {
+      userId,
+      language: args.language,
+      localDate: args.localDate,
+      timeZone: args.timeZone,
+      now,
+      evidence: { terms, digests: digestItems },
+    });
 
     return {
       battery: languageBattery(activity.dailyScores),
@@ -176,6 +189,7 @@ export const get = query({
       nextDigestPreview: digestPreview(nextDigest),
       inboxItems,
       recentTerms: terms.slice(0, 4),
+      mastery,
     };
   },
 });

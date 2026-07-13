@@ -1,34 +1,21 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, ReactNode } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode } from "react";
 import { useAuth } from "@/components/auth-context";
-import { ContentItem } from "@/types/content";
-import { useConvexAuth, useQuery } from "convex/react";
+import { useConvexAuth, useConvex } from "convex/react";
+import { usePathname } from "next/navigation";
 import { api } from "../../convex/_generated/api";
-import { contentItemFromDoc } from "@/lib/convex-mappers";
 
 // =============================================================================
 // Types
 // =============================================================================
 
 interface ContentContextValue {
-    // Data
-    items: ContentItem[];
     unreadCount: number;
     hasStale: boolean;
-
-    // Loading states
     isLoading: boolean;
-    isGenerating: boolean;
-
-    // Actions
-    refreshItems: () => Promise<void>;
     refreshUnreadCount: () => Promise<void>;
     acknowledgeStale: () => void;
-
-    // Generation status
-    canGenerate: boolean;
-    generationBlockReason: string | null;
 }
 
 const ContentContext = createContext<ContentContextValue | undefined>(undefined);
@@ -40,7 +27,11 @@ const ContentContext = createContext<ContentContextValue | undefined>(undefined)
 const STALE_ACK_KEY = "l2_stale_acknowledged_date";
 
 function getToday(): string {
-    return new Date().toISOString().split('T')[0];
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
 }
 
 function isStaleAcknowledgedToday(): boolean {
@@ -65,23 +56,60 @@ interface ContentProviderProps {
 export function ContentProvider({ children }: ContentProviderProps) {
     const { user } = useAuth();
     const { isAuthenticated, isLoading: convexAuthLoading } = useConvexAuth();
+    const convex = useConvex();
+    const pathname = usePathname();
     const shouldQuery = !!user && isAuthenticated;
-    const allItems = useQuery(api.digest.list, shouldQuery ? { filter: "all" } : "skip");
-    const generationStatus = useQuery(
-        api.digest.generationStatus,
-        shouldQuery ? {} : "skip",
-    );
+    const [navigationStatus, setNavigationStatus] = useState<{
+        unreadCount: number;
+        hasStale: boolean;
+    } | null>();
+    const requestId = useRef(0);
+    const inFlightRefresh = useRef<Promise<void> | null>(null);
 
     // State
     const [staleAcknowledged, setStaleAcknowledged] = useState(isStaleAcknowledgedToday);
 
-    // Computed: hasStale is false if already acknowledged today
-    const items = (allItems ?? []).map(contentItemFromDoc);
-    const unreadCount = generationStatus?.unreadCount ?? 0;
-    const hasStale = !!generationStatus?.hasStale && !staleAcknowledged;
-    const isLoading = user ? convexAuthLoading || allItems === undefined || generationStatus === undefined : false;
-    const canGenerate = generationStatus?.shouldGenerate ?? false;
-    const generationBlockReason = generationStatus?.shouldGenerate ? null : generationStatus?.reason ?? null;
+    const refreshUnreadCount = useCallback(() => {
+        if (!shouldQuery) {
+            requestId.current += 1;
+            inFlightRefresh.current = null;
+            setNavigationStatus(null);
+            return Promise.resolve();
+        }
+        if (inFlightRefresh.current) return inFlightRefresh.current;
+
+        const currentRequest = ++requestId.current;
+        const request = convex.query(api.digest.navigationStatus, { localDate: getToday() })
+            .then((status) => {
+                if (currentRequest !== requestId.current) return;
+                setStaleAcknowledged(isStaleAcknowledgedToday());
+                setNavigationStatus(status);
+            })
+            .catch((error) => {
+                if (currentRequest !== requestId.current) return;
+                console.error("Could not refresh reading status", error);
+                setNavigationStatus(null);
+            })
+            .finally(() => {
+                if (inFlightRefresh.current === request) inFlightRefresh.current = null;
+            });
+        inFlightRefresh.current = request;
+        return request;
+    }, [convex, shouldQuery]);
+
+    useEffect(() => {
+        void refreshUnreadCount();
+    }, [pathname, refreshUnreadCount]);
+
+    useEffect(() => {
+        const handleFocus = () => void refreshUnreadCount();
+        window.addEventListener("focus", handleFocus);
+        return () => window.removeEventListener("focus", handleFocus);
+    }, [refreshUnreadCount]);
+
+    const unreadCount = navigationStatus?.unreadCount ?? 0;
+    const hasStale = !!navigationStatus?.hasStale && !staleAcknowledged;
+    const isLoading = user ? convexAuthLoading || navigationStatus === undefined : false;
 
     // Acknowledge stale content (dismiss prompt)
     const acknowledgeStale = useCallback(() => {
@@ -89,20 +117,12 @@ export function ContentProvider({ children }: ContentProviderProps) {
         setStaleAcknowledged(true);
     }, []);
 
-    const refreshUnreadCount = useCallback(async () => { }, []);
-    const refreshItems = useCallback(async () => { }, []);
-
     const value: ContentContextValue = {
-        items,
         unreadCount,
         hasStale,
         isLoading,
-        isGenerating: false,
-        refreshItems,
         refreshUnreadCount,
         acknowledgeStale,
-        canGenerate,
-        generationBlockReason,
     };
 
     return (

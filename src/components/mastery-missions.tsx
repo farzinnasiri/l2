@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Circle, Loader2, RefreshCw, RotateCcw } from "lucide-react";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { useLanguage } from "@/components/language-context";
@@ -22,10 +23,11 @@ function todayArgs(language: "it" | "de" | "es") {
   return { language, timeZone, localDate: `${value.year}-${value.month}-${value.day}` };
 }
 
-export function MasteryMissions() {
+export type MasteryOverview = FunctionReturnType<typeof api.mastery.getOverview>;
+
+export function MasteryMissions({ overview }: { overview: MasteryOverview }) {
   const { language } = useLanguage();
   const args = useMemo(() => todayArgs(language), [language]);
-  const overview = useQuery(api.mastery.getOverview, args);
   const ensureToday = useMutation(api.mastery.ensureToday);
   const swapMission = useMutation(api.mastery.swapMission);
   const addMore = useMutation(api.mastery.addMore);
@@ -34,7 +36,7 @@ export function MasteryMissions() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (overview === undefined || overview.plan) return;
+    if (overview.plan) return;
     setError(null);
     void ensureToday(args).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not prepare Missions."));
   }, [args, ensureToday, overview]);
@@ -44,7 +46,7 @@ export function MasteryMissions() {
     void ensureToday(args).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not prepare Missions."));
   };
 
-  if (overview === undefined || (!overview.plan && !error)) {
+  if (!overview.plan && !error) {
     return <div className="mt-5 flex min-h-20 items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Preparing today&apos;s Missions</div>;
   }
   if (error || !overview.plan) {

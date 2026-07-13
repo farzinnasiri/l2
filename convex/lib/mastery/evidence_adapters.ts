@@ -10,6 +10,11 @@ type ReadCtx = QueryCtx | MutationCtx;
 const DAY_MS = 86_400_000;
 const SRS_INTERVAL_DAYS = [0, 1, 3, 7, 30];
 
+export type MasteryEvidenceSnapshot = {
+  terms: Doc<"terms">[];
+  digests: Doc<"digestItems">[];
+};
+
 function daysSince(timestamp: number | null | undefined, now: number) {
   return timestamp ? Math.max(0, Math.floor((now - timestamp) / DAY_MS)) : null;
 }
@@ -33,13 +38,14 @@ export async function collectMasteryState(ctx: ReadCtx, input: {
   localDate: string;
   timeZone: string;
   now: number;
+  evidence?: MasteryEvidenceSnapshot;
 }): Promise<MasteryState> {
   const [profile, terms, digests, readings, roleplays, sessions, actions, recentPlans] = await Promise.all([
     ctx.db.get(input.userId),
-    ctx.db.query("terms")
+    input.evidence?.terms ?? ctx.db.query("terms")
       .withIndex("by_userId_and_language_and_createdAt", (q) => q.eq("userId", input.userId).eq("language", input.language))
       .order("desc").take(500),
-    ctx.db.query("digestItems")
+    input.evidence?.digests ?? ctx.db.query("digestItems")
       .withIndex("by_userId_and_isDeleted_and_createdAt", (q) => q.eq("userId", input.userId).eq("isDeleted", false))
       .order("desc").take(200),
     ctx.db.query("readingLabPieces")

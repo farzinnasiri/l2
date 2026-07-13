@@ -30,7 +30,7 @@ const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
 
 export default function FeedPage() {
     const { user } = useAuth();
-    const { refreshItems } = useContent();
+    const { refreshUnreadCount } = useContent();
 
     const [activeTab, setActiveTab] = useState<TabId>('today');
     const [items, setItems] = useState<ContentItem[]>([]);
@@ -53,8 +53,7 @@ export default function FeedPage() {
         if (!digestDocs) return;
         const nextItems = digestDocs.map(contentItemFromDoc);
         setItems(nextItems);
-        refreshItems();
-    }, [digestDocs, refreshItems]);
+    }, [digestDocs]);
 
     useEffect(() => {
         if (!targetDigestId) return;
@@ -84,25 +83,14 @@ export default function FeedPage() {
         });
     }, [openMission, user]);
 
-    // Refresh on mount
-    useEffect(() => {
-        refreshItems();
-    }, [refreshItems]);
-
     // Handle item click (open reader)
     const handleItemClick = (item: ContentItem) => {
         setSelectedItem(item);
     };
 
     // Close reader and refresh data
-    const handleCloseReader = async () => {
+    const handleCloseReader = () => {
         setSelectedItem(null);
-        refreshItems();
-    };
-
-    // Refresh list after actions
-    const handleItemUpdate = async () => {
-        refreshItems();
     };
 
     return (
@@ -196,7 +184,7 @@ export default function FeedPage() {
                                             key={item.id}
                                             item={item}
                                             onClick={() => handleItemClick(item)}
-                                            onUpdate={handleItemUpdate}
+                                            onUnreadStateChange={refreshUnreadCount}
                                         />
                                     ))}
                                 </AnimatePresence>
@@ -225,6 +213,7 @@ export default function FeedPage() {
                         onImported={(readingId) => {
                             setActiveTab('imports');
                             setTargetDigestId(readingId);
+                            void refreshUnreadCount();
                         }}
                     />
                 </>
@@ -237,7 +226,7 @@ export default function FeedPage() {
                         item={selectedItem}
                         masteryMissionId={masteryMissionId ?? undefined}
                         onClose={handleCloseReader}
-                        onUpdate={handleItemUpdate}
+                        onUnreadStateChange={refreshUnreadCount}
                     />
                 )}
             </AnimatePresence>
