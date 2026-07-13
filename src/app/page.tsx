@@ -8,17 +8,31 @@ import { AddTermModal } from "@/components/add-term-modal";
 import { Term } from "@/types";
 import ProtectedRoute from "@/components/protected-route";
 import { APP_HEADER, APP_SHELL, PAGE_CONTAINER } from "@/constants/ui";
+import type { Id } from "../../convex/_generated/dataModel";
+import { useMutation } from "convex/react";
+import { api } from "../../convex/_generated/api";
 
 export default function Home() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [latestTerm, setLatestTerm] = useState<Term | null>(null);
+  const [masteryMissionId, setMasteryMissionId] = useState<Id<"masteryMissions"> | null>(null);
+  const openMission = useMutation(api.mastery.openMission);
 
   useEffect(() => {
     if (!loading && !user) {
       router.push("/login");
     }
   }, [user, loading, router]);
+
+  useEffect(() => {
+    if (!user) return;
+    const missionId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
+    if (!missionId) return;
+    void openMission({ missionId }).then((launch) => {
+      if (launch.kind === "capture") setMasteryMissionId(missionId);
+    });
+  }, [openMission, user]);
 
   if (loading || !user) {
     return <div className="flex h-screen items-center justify-center">Loading...</div>;
@@ -41,7 +55,7 @@ export default function Home() {
         </div>
 
         <div className="fixed bottom-24 right-[max(1.25rem,calc((100vw-48rem)/2-5rem))] z-40 flex flex-col items-center gap-3">
-          <AddTermModal uid={user.uid} onTermAdded={setLatestTerm} />
+          <AddTermModal uid={user.uid} onTermAdded={setLatestTerm} masteryMissionId={masteryMissionId ?? undefined} defaultOpen={Boolean(masteryMissionId)} />
         </div>
 
 

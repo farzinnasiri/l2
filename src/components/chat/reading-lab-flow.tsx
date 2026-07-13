@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
+  BrainCircuit,
   BookOpen,
   Check,
   ChevronRight,
@@ -34,7 +35,9 @@ import { ADJACENT_TOPICS } from "@/lib/reading-lab-topics";
 import { cn } from "@/lib/utils";
 import { extractSelectionContext } from "@/lib/text-selection-context";
 import type { UserProfile } from "@/types/user";
-import { useAction, useQuery } from "convex/react";
+import type { TextSelection } from "@/types/text-selection";
+import type { ReadingMissionLaunch } from "@/types/mastery";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 
@@ -51,12 +54,6 @@ type TopicOption = {
   domainId: string;
 };
 
-type ReadingSelection = {
-  text: string;
-  context: string;
-  position: { x: number; y: number };
-};
-
 type ReaderSidebarState = "collapsed" | "open" | "expanded";
 
 type ReadingLabFlowProps = {
@@ -66,6 +63,8 @@ type ReadingLabFlowProps = {
   onExit: () => void;
   onAskAI?: (selection: { text: string; context: string }) => void;
   initialPiece?: ReadingLabPiece | null;
+  preset?: ReadingMissionLaunch;
+  masteryMissionId?: Id<"masteryMissions">;
 };
 
 export type ReadingQuickAction = "main_idea" | "vocabulary" | "grammar" | "discuss";
@@ -182,11 +181,19 @@ function seededShuffle<T>(items: T[], seed: number): T[] {
   return shuffled;
 }
 
-function ReadingLabEmptyEntry({ onStart, onStartRoleplay }: { onStart: () => void; onStartRoleplay?: () => void }) {
+function ReadingLabEmptyEntry({
+  onStart,
+  onStartRoleplay,
+  onStartGuidedLearning,
+}: {
+  onStart: () => void;
+  onStartRoleplay?: () => void;
+  onStartGuidedLearning?: () => void;
+}) {
   const flows = [
     { label: "Reading Lab", description: "Write a reading", icon: BookOpen, active: true, onClick: onStart },
     { label: "Roleplay", description: "Act out a scene", icon: MessageSquareText, active: Boolean(onStartRoleplay), onClick: onStartRoleplay },
-    { label: "Speaking", description: "Speak out loud", icon: Volume2 },
+    { label: "Learn with L2", description: "Build one useful skill", icon: BrainCircuit, active: Boolean(onStartGuidedLearning), onClick: onStartGuidedLearning },
     { label: "Practice Terms", description: "Use your words", icon: Check },
   ];
 
@@ -288,24 +295,28 @@ export function ReadingLabFlow({
   onExit,
   onAskAI,
   initialPiece = null,
+  preset,
+  masteryMissionId,
 }: ReadingLabFlowProps) {
   const generateReading = useAction(api.readingLabActions.generate);
+  const recordConsumption = useMutation(api.readingLab.recordConsumption);
   const [relatedSeed, setRelatedSeed] = useState(1);
   const topicOptions = useMemo(() => makeTopicOptions(profile, relatedSeed), [profile, relatedSeed]);
-  const [stage, setStage] = useState<WizardStage>(initialPiece ? "ready" : "choice");
-  const [format, setFormat] = useState<ReadingFormat>("essay");
-  const [topicId, setTopicId] = useState(topicOptions[0]?.id ?? "interest-philosophy");
-  const [customTopic, setCustomTopic] = useState("");
-  const [length, setLength] = useState<ReadingLength>("medium");
-  const [difficulty, setDifficulty] = useState<DifficultyMode>("adaptive");
+  const [stage, setStage] = useState<WizardStage>(initialPiece ? "ready" : preset ? "review" : "choice");
+  const [format, setFormat] = useState<ReadingFormat>(preset?.format ?? "essay");
+  const [topicId, setTopicId] = useState(preset ? CUSTOM_TOPIC_ID : topicOptions[0]?.id ?? "interest-philosophy");
+  const [customTopic, setCustomTopic] = useState(preset?.topic ?? "");
+  const [length, setLength] = useState<ReadingLength>(preset?.length ?? "medium");
+  const [difficulty, setDifficulty] = useState<DifficultyMode>(preset?.difficulty ?? "adaptive");
   const [customizeStep, setCustomizeStep] = useState<CustomizeStep>("format");
   const [generationStartedAt, setGenerationStartedAt] = useState<number | null>(null);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [completedPiece, setCompletedPiece] = useState<ReadingLabPiece | null>(initialPiece);
   const [readerSidebarState, setReaderSidebarState] = useState<ReaderSidebarState>(initialPiece ? "collapsed" : "open");
-  const [selection, setSelection] = useState<ReadingSelection | null>(null);
+  const [selection, setSelection] = useState<TextSelection | null>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const readerContentRef = useRef<HTMLDivElement>(null);
+  const consumptionRecordedRef = useRef(false);
   const generatedPiece = useQuery(api.readingLab.getForSession, generationStartedAt ? { sessionId } : "skip");
   const readingPiece = completedPiece ?? generatedPiece ?? initialPiece;
 
@@ -426,7 +437,7 @@ export function ReadingLabFlow({
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target) return;
-      if (target.closest("[data-reading-selection-popover]")) return;
+      if (target.closest("[data-text-selection-popover]")) return;
       if (readerContentRef.current?.contains(target)) return;
       setSelection(null);
       window.getSelection()?.removeAllRanges();
@@ -440,6 +451,22 @@ export function ReadingLabFlow({
       document.removeEventListener("pointerdown", handlePointerDown);
     };
   }, [stage]);
+
+  useEffect(() => {
+    if (stage !== "ready" || !readingPiece || consumptionRecordedRef.current) return;
+    const container = readerContentRef.current;
+    const sentinel = container?.lastElementChild;
+    if (!sentinel) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting) || consumptionRecordedRef.current) return;
+      consumptionRecordedRef.current = true;
+      void recordConsumption({ id: readingPiece._id, progress: 100 }).catch(() => {
+        consumptionRecordedRef.current = false;
+      });
+    }, { threshold: 0.75 });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [readingPiece, recordConsumption, stage]);
 
   const clearSelection = () => {
     setSelection(null);
@@ -487,6 +514,7 @@ export function ReadingLabFlow({
         length,
         difficulty,
         language: languageLabel,
+        masteryMissionId,
       };
       const result = await generateReading(
         isCustomTopicSelected || !selectedTopic?.domainId
@@ -808,9 +836,7 @@ export function ReadingLabFlow({
             </dl>
 
             <div className="mt-6 flex gap-2">
-              <Button type="button" variant="outline" className="h-11 flex-1 rounded-full" onClick={() => setStage("customize")}>
-                Back
-              </Button>
+              {!preset && <Button type="button" variant="outline" className="h-11 flex-1 rounded-full" onClick={() => setStage("customize")}>Back</Button>}
               <Button type="button" className="h-11 flex-1 rounded-full" onClick={startGeneration}>
                 Start
               </Button>

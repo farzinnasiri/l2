@@ -1,0 +1,32 @@
+import type { ExposureChannel, TrainingRhythm } from "../../../src/types/mastery";
+
+export type MasteryState = {
+  userId: string;
+  language: string;
+  localDate: string;
+  timeZone: string;
+  proficiency: number;
+  learningGoals: number[];
+  domains: string[];
+  rhythm: TrainingRhythm;
+  exposureChannels: ExposureChannel[];
+  battery: number;
+  heatmap: number[];
+  daysSinceActivity: number | null;
+  activeDaysLast14: number;
+  termCount: number;
+  activeVocabulary: number;
+  masteredPhrases: number;
+  overdueTerms: number;
+  freshTerms: number;
+  hardTerms: number;
+  completedPieces: number;
+  unreadDigests: Array<{ id: string; title: string; topic: string }>;
+  consumedReadingCount: number;
+  reviewedRoleplayCount: number;
+  daysSinceInput: number | null;
+  daysSinceProduction: number | null;
+  recurringActions: Array<{ id: string; title: string; detail: string; count: number }>;
+  recentActivityIds: string[];
+  previousDeepPulseCompleted: boolean;
+};

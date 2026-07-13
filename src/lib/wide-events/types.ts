@@ -26,7 +26,10 @@ export type WideEventType =
     | 'roleplay_coach_turn'
     | 'roleplay_review_generate'
     // Reading Lab
-    | 'reading_lab_generate';
+    | 'reading_lab_generate'
+    // Guided Learning
+    | 'guided_learning_start'
+    | 'guided_learning_turn';
 
 /**
  * Base wide event structure following the wide event philosophy.

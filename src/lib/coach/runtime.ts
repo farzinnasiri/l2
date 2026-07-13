@@ -26,8 +26,14 @@ export async function runCoachTurn(request: CoachRuntimeRequest) {
     extraSystemPrompts: request.extraSystemPrompts,
   });
   logCoachPromptStack(request.mode, messages);
+  const model = request.mode === "reading_lab"
+    ? "readingCoach"
+    : request.mode === "roleplay_live" || request.mode === "roleplay_review"
+      ? "roleplayCoach"
+      : null;
+  if (!model) throw new Error("General chat must use the OpenRouter runtime");
   const response = await textOutput(messages, {
-    model: "chat",
+    model,
     temperature: request.temperature,
     maxTokens: request.maxTokens,
   });

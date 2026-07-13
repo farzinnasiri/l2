@@ -116,4 +116,15 @@ export const backfillChatMessageSequence = migrations.define({
   },
 });
 
+export const backfillMasteryProfile = migrations.define({
+  table: "users",
+  migrateOne: async (ctx, user) => {
+    await ctx.db.patch(user._id, {
+      learningGoals: user.learningGoals ?? user.missions ?? [],
+      trainingRhythm: user.trainingRhythm ?? "flow",
+      exposureChannels: user.exposureChannels?.length ? user.exposureChannels : ["l2_only"],
+    });
+  },
+});
+
 export const run = migrations.runner();

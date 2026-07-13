@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DOMAIN_LABELS, MISSIONS, PERSONAS, PROFICIENCY_LEVELS } from "@/constants/onboarding";
+import { DOMAIN_LABELS, LEARNING_GOALS, PERSONAS, PROFICIENCY_LEVELS } from "@/constants/onboarding";
 import { STORY_LENGTH_CONFIG, type StoryLength } from "@/constants/story-pipeline";
 import { getLanguagePolishInstructions } from "@/constants/story-language-instructions";
 import { LANGUAGES } from "@/constants/languages";
@@ -33,7 +33,7 @@ export type DigestGenerationProfile = {
     proficiency: 1 | 2 | 3 | 4 | 5 | 6;
     domains: string[];
     persona: 1 | 2 | 3 | 4 | 5;
-    missions: Array<1 | 2 | 3 | 4 | 5>;
+    learningGoals: Array<1 | 2 | 3 | 4 | 5>;
 };
 
 export type GeneratedDigestInput = {
@@ -88,8 +88,8 @@ export async function generateWebDigest(input: {
     const language = LANGUAGES[profile.targetLanguage].label;
     const level = PROFICIENCY_LEVELS.find((entry) => entry.id === profile.proficiency);
     const persona = PERSONAS.find((entry) => entry.id === profile.persona);
-    const missionLabels = profile.missions
-        .map((id) => MISSIONS.find((mission) => mission.id === id)?.title)
+    const learningGoalLabels = profile.learningGoals
+        .map((id) => LEARNING_GOALS.find((goal) => goal.id === id)?.title)
         .filter(Boolean)
         .join(", ");
     const desiredMedium = FEED_CONFIG.digestMediumRotation[itemIndex % FEED_CONFIG.digestMediumRotation.length];
@@ -110,7 +110,7 @@ LEARNER:
 - Sentence guidance: ${level?.sentenceLength ?? "natural"}
 - Interests: ${domainLabels || "general culture and daily life"}
 - Primary interest for this piece: ${focusDomainLabel}
-- Learning missions: ${missionLabels || "general fluency"}
+- Learning goals: ${learningGoalLabels || "general fluency"}
 - Preferred voice: ${persona?.tone ?? "clear and engaging"}
 
 ASSIGNMENT:

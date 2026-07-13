@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useId } from "react";
-import { ArrowUp, BookOpen, Bookmark, ChevronRight, Clock3, Flag, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
+import { ArrowUp, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Flag, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import { CHAT_CONFIG } from "@/constants/chat-config";
 import { ChatBubble } from "@/components/chat/chat-bubble";
 import { ReadingLabEmptyEntry, ReadingLabFlow, type ReadingQuickAction } from "@/components/chat/reading-lab-flow";
 import { RoleplayFlow } from "@/components/chat/roleplay-flow";
+import { GuidedLearningFlow, GuidedLearningSessionBanner } from "@/components/chat/guided-learning-flow";
 import { RoleplaySceneCard } from "@/components/chat/roleplay-conversation";
 import { RoleplayPaceIndicator } from "@/components/chat/roleplay-pace-indicator";
 import { CoachActionDock } from "@/components/chat/coach-action-dock";
@@ -43,6 +44,14 @@ import { APP_HEADER, ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
 import { cn } from "@/lib/utils";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { calculateRoleplayPaceTargetMs } from "@/lib/roleplay/roleplay-pace";
+import type { MasteryLaunch } from "@/types/mastery";
+import { L2Face } from "@/components/l2-face/l2-face";
+import { useL2ExpressionSequence } from "@/components/l2-face/use-l2-expression-sequence";
+import { triggerL2Expression } from "@/lib/l2-expression-events";
+import type { L2Expression } from "@/types/l2-expression";
+import type { TextSelection } from "@/types/text-selection";
+import type { LearningTarget } from "@/lib/learning-targets/types";
+import { customLearningTarget } from "@/lib/learning-targets/catalog";
 
 // =============================================================================
 // Types
@@ -50,10 +59,12 @@ import { calculateRoleplayPaceTargetMs } from "@/lib/roleplay/roleplay-pace";
 
 interface DisplayMessage {
     id: string;
+    renderKey?: string;
     role: "user" | "ai";
     content: string;
     isError?: boolean;
     isLoading?: boolean;
+    expression?: L2Expression;
 }
 
 type RoleplayCanvasMessage = {
@@ -70,12 +81,6 @@ type RoleplayCanvasMessage = {
     isError?: boolean;
 };
 
-type RoleplayTextSelection = {
-    text: string;
-    context: string;
-    position: { x: number; y: number };
-};
-
 const READING_QUICK_ACTION_MESSAGES: Record<ReadingQuickAction, string> = {
     main_idea: "Help me find the main idea of this reading.",
     vocabulary: "Show me useful vocabulary from this reading.",
@@ -90,9 +95,23 @@ const READING_QUICK_ACTIONS: Array<{ id: ReadingQuickAction; label: string }> = 
     { id: "discuss", label: "Discuss" },
 ];
 
+type GeneralQuickAction = "simplify" | "explain_more" | "help_reply";
+
+const GENERAL_QUICK_ACTION_MESSAGES: Record<GeneralQuickAction, string> = {
+    simplify: "Say that again in simpler language.",
+    explain_more: "Explain that a little more.",
+    help_reply: "Help me think of a response.",
+};
+
+const GENERAL_QUICK_ACTIONS: Array<{ id: GeneralQuickAction; label: string }> = [
+    { id: "simplify", label: "Simplify" },
+    { id: "explain_more", label: "Explain more" },
+    { id: "help_reply", label: "Help me reply" },
+];
+
 const ACTIVE_CHAT_SESSION_KEY = "l2.activeChatSessionId";
 const ACTIVE_CHAT_MODE_KEY = "l2.activeChatMode";
-type ActiveChatMode = "chat" | "reading_lab" | "roleplay";
+type ActiveChatMode = "chat" | "reading_lab" | "roleplay" | "guided_learning";
 
 function setStoredChatMode(mode: ActiveChatMode) {
     window.localStorage.setItem(ACTIVE_CHAT_MODE_KEY, mode);
@@ -100,7 +119,7 @@ function setStoredChatMode(mode: ActiveChatMode) {
 
 function getStoredChatMode(): ActiveChatMode {
     const mode = window.localStorage.getItem(ACTIVE_CHAT_MODE_KEY);
-    return mode === "reading_lab" || mode === "roleplay" ? mode : "chat";
+    return mode === "reading_lab" || mode === "roleplay" || mode === "guided_learning" ? mode : "chat";
 }
 
 // =============================================================================
@@ -115,9 +134,11 @@ export default function ChatPage() {
     const { playSound } = useSoundEffects();
     const sendChatMessage = useAction(api.chatActions.sendMessage);
     const sendRoleplayTurn = useAction(api.roleplayActions.sendRoleplayTurn);
+    const sendGuidedLearningTurn = useAction(api.guidedLearningActions.sendTurn);
     const generateRoleplayReview = useAction(api.roleplayActions.generateReview);
     const generateRoleplayScenario = useAction(api.roleplayActions.generateScenario);
     const finishRoleplay = useMutation(api.roleplay.finish);
+    const openMasteryMission = useMutation(api.mastery.openMission);
     const translateChatText = useAction(api.ai.translateChatText);
     const transcribeAudio = useAction(api.ai.transcribe);
 
@@ -143,22 +164,36 @@ export default function ChatPage() {
 
     // Messages
     const [messages, setMessages] = useState<DisplayMessage[]>([]);
+    const [chatSettledExpression, setChatSettledExpression] = useState<L2Expression>("happy");
     const [optimisticRoleplayMessages, setOptimisticRoleplayMessages] = useState<RoleplayCanvasMessage[]>([]);
+    const [optimisticGuidedLearningMessages, setOptimisticGuidedLearningMessages] = useState<DisplayMessage[]>([]);
     const [input, setInput] = useState("");
     const [isReadingLabActive, setIsReadingLabActive] = useState(false);
     const [isRoleplayActive, setIsRoleplayActive] = useState(false);
+    const [isGuidedLearningActive, setIsGuidedLearningActive] = useState(false);
+    const [masteryMissionId, setMasteryMissionId] = useState<Id<"masteryMissions"> | null>(null);
+    const [masteryLaunch, setMasteryLaunch] = useState<MasteryLaunch | null>(null);
+    const missionResolvedRef = useRef(false);
     const [isFinishingRoleplay, setIsFinishingRoleplay] = useState(false);
     const [activeRoleplaySessionId, setActiveRoleplaySessionId] = useState<Id<"roleplaySessions"> | null>(null);
+    const [pendingRoleplayLearningFocus, setPendingRoleplayLearningFocus] = useState<LearningTarget | null>(null);
+    const [activeGuidedLearningSessionId, setActiveGuidedLearningSessionId] = useState<Id<"guidedLearningSessions"> | null>(null);
+    const [pendingGuidedLearningTarget, setPendingGuidedLearningTarget] = useState<LearningTarget | null>(null);
     const [coachOpen, setCoachOpen] = useState(false);
     const [pendingCoachAction, setPendingCoachAction] = useState<RoleplayCoachQuickAction | null>(null);
     const [pendingCoachPrompt, setPendingCoachPrompt] = useState<string | null>(null);
-    const [roleplayTextSelection, setRoleplayTextSelection] = useState<RoleplayTextSelection | null>(null);
+    const [roleplayTextSelection, setRoleplayTextSelection] = useState<TextSelection | null>(null);
+    const [chatTextSelection, setChatTextSelection] = useState<TextSelection | null>(null);
     const [quickActionsOpen, setQuickActionsOpen] = useState(true);
     const [roleplayActionsOpen, setRoleplayActionsOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [shouldResumeSessionArtifact, setShouldResumeSessionArtifact] = useState(false);
     const [openedReadingPiece, setOpenedReadingPiece] = useState<Doc<"readingLabPieces"> | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const chatFaceExpression = useL2ExpressionSequence({
+        target: "main-chat",
+        settleExpression: chatSettledExpression,
+    });
 
     // TTS
     const { play: playTTS, stop: stopTTS, isPlaying: isTTSPlaying, currentText: currentTTSText } = useTTS();
@@ -168,7 +203,6 @@ export default function ChatPage() {
     const isMountedRef = useRef(true);
     const syncedMessageSessionIdRef = useRef<string | null>(null);
     const reviewGenerationSessionRef = useRef<string | null>(null);
-    const recentSessionDoc = useQuery(api.chat.getMostRecentSession, user ? {} : "skip");
     const selectedSessionDoc = useQuery(
         api.chat.getSession,
         user && selectedSessionId ? { sessionId: selectedSessionId } : "skip",
@@ -189,11 +223,35 @@ export default function ChatPage() {
         api.roleplay.listMessages,
         activeRoleplaySessionId ? { roleplaySessionId: activeRoleplaySessionId } : "skip",
     );
+    const resumableGuidedLearningSession = useQuery(
+        api.guidedLearning.getForChatSession,
+        isGuidedLearningActive && shouldResumeSessionArtifact && session
+            ? { chatSessionId: session.id as Id<"chatSessions"> }
+            : "skip",
+    );
+    const guidedLearningSession = useQuery(
+        api.guidedLearning.get,
+        activeGuidedLearningSessionId ? { sessionId: activeGuidedLearningSessionId } : "skip",
+    );
+    const guidedLearningMessageDocs = useQuery(
+        api.guidedLearning.listMessages,
+        activeGuidedLearningSessionId ? { sessionId: activeGuidedLearningSessionId } : "skip",
+    );
+    const guidedLearningMessages: DisplayMessage[] = [
+        ...(guidedLearningMessageDocs ?? []).map((message) => ({
+            id: message._id,
+            renderKey: message._id,
+            role: message.role === "user" ? "user" as const : "ai" as const,
+            content: message.content,
+        })),
+        ...optimisticGuidedLearningMessages,
+    ];
     const roleplayCanvasMessages: RoleplayCanvasMessage[] = [
         ...(roleplayMessageDocs ?? []).map(roleplayMessageFromDoc),
         ...optimisticRoleplayMessages,
     ];
     const isRoleplayConversationActive = isRoleplayActive && Boolean(activeRoleplaySessionId);
+    const isGuidedLearningConversationActive = isGuidedLearningActive && Boolean(activeGuidedLearningSessionId);
     const lastStableRoleplayPrompt = [...roleplayCanvasMessages]
         .reverse()
         .find((message) => (message.role === "npc" || message.role === "scene") && !message.isLoading && !message.isError);
@@ -243,6 +301,7 @@ export default function ChatPage() {
             setSelectedSessionId(null);
             setSession(null);
             setMessages([]);
+            setChatSettledExpression("happy");
             setTurnCount(0);
             window.localStorage.removeItem(ACTIVE_CHAT_MODE_KEY);
             setShouldResumeSessionArtifact(false);
@@ -270,10 +329,13 @@ export default function ChatPage() {
             setSelectedSessionId(null);
             setSession(null);
             setMessages([]);
+            setChatSettledExpression("happy");
             setTurnCount(0);
             setIsReadingLabActive(false);
             setIsRoleplayActive(false);
+            setIsGuidedLearningActive(false);
             setActiveRoleplaySessionId(null);
+            setActiveGuidedLearningSessionId(null);
             setCoachOpen(false);
             setOpenedReadingPiece(null);
             setShouldResumeSessionArtifact(false);
@@ -287,6 +349,7 @@ export default function ChatPage() {
         const storedMode = getStoredChatMode();
         setIsReadingLabActive(storedMode === "reading_lab");
         setIsRoleplayActive(storedMode === "roleplay");
+        setIsGuidedLearningActive(storedMode === "guided_learning");
         if (storedMode === "roleplay" && !activeRoleplaySessionId) {
             const storedRoleplayId = readStoredRoleplaySessionId();
             if (storedRoleplayId) setActiveRoleplaySessionId(storedRoleplayId);
@@ -297,7 +360,7 @@ export default function ChatPage() {
 
     const ensureSession = useCallback(async () => {
         if (session) return session;
-        const baseSessionDoc = recentSessionDoc ?? await createSession();
+        const baseSessionDoc = await createSession();
         if (!baseSessionDoc) return null;
         const nextSession = chatSessionFromDoc(baseSessionDoc);
         window.localStorage.setItem(ACTIVE_CHAT_SESSION_KEY, nextSession.id);
@@ -305,7 +368,7 @@ export default function ChatPage() {
         setSession(nextSession);
         setTurnCount(nextSession.turnCount);
         return nextSession;
-    }, [createSession, recentSessionDoc, session]);
+    }, [createSession, session]);
 
     useEffect(() => {
         if (!messageDocs || !session) return;
@@ -314,9 +377,13 @@ export default function ChatPage() {
         const existingMessages = messageDocs.map(chatMessageFromDoc);
         const nextMessages = existingMessages.map((m: ChatMessageType) => ({
             id: m.id,
+            renderKey: m.id,
             role: m.role === 'user' ? 'user' as const : 'ai' as const,
             content: m.content,
+            expression: m.expression,
         }));
+        const lastExpression = [...existingMessages].reverse().find((message) => message.role === "assistant" && message.expression)?.expression;
+        if (lastExpression) setChatSettledExpression(lastExpression);
         setMessages((prev) => {
             const hasInFlightOptimisticReply = prev.some((message) => message.id.startsWith("temp-") && message.isLoading);
             if (!isDifferentSession && (hasInFlightOptimisticReply || nextMessages.length < prev.length)) {
@@ -342,6 +409,11 @@ export default function ChatPage() {
         setRoleplayTextSelection(null);
     }, [activeRoleplaySessionId]);
 
+    useEffect(() => {
+        setOptimisticGuidedLearningMessages([]);
+        setChatTextSelection(null);
+    }, [activeGuidedLearningSessionId]);
+
     const roleplayResumeState = sessionRoleplay === undefined
         ? "loading"
         : sessionRoleplay?._id ?? null;
@@ -359,10 +431,30 @@ export default function ChatPage() {
         }
         setIsRoleplayActive(true);
         setIsReadingLabActive(false);
+        setIsGuidedLearningActive(false);
+        setActiveGuidedLearningSessionId(null);
         setOpenedReadingPiece(null);
         setActiveRoleplaySessionId(roleplayResumeState);
         setCoachOpen(false);
     }, [roleplayResumeState, session?.id, shouldResumeSessionArtifact]);
+
+    useEffect(() => {
+        if (!shouldResumeSessionArtifact || !session?.id || getStoredChatMode() !== "guided_learning") return;
+        if (resumableGuidedLearningSession === undefined) return;
+        if (!resumableGuidedLearningSession || resumableGuidedLearningSession.status === "failed") {
+            setIsGuidedLearningActive(false);
+            setActiveGuidedLearningSessionId(null);
+            setStoredChatMode("chat");
+            setShouldResumeSessionArtifact(false);
+            return;
+        }
+        setIsGuidedLearningActive(true);
+        setIsReadingLabActive(false);
+        setIsRoleplayActive(false);
+        setActiveRoleplaySessionId(null);
+        setActiveGuidedLearningSessionId(resumableGuidedLearningSession._id);
+        setCoachOpen(false);
+    }, [resumableGuidedLearningSession, session?.id, shouldResumeSessionArtifact]);
 
     useEffect(() => {
         if (isReadingLabActive && sessionReadingPiece?.status === "ready") {
@@ -406,10 +498,13 @@ export default function ChatPage() {
             setSelectedSessionId(newSession.id as Id<"chatSessions">);
             setSession(newSession);
             setMessages([]);
+            setChatSettledExpression("happy");
             setTurnCount(0);
             setIsReadingLabActive(false);
             setIsRoleplayActive(false);
+            setIsGuidedLearningActive(false);
             setActiveRoleplaySessionId(null);
+            setActiveGuidedLearningSessionId(null);
             setCoachOpen(false);
             setOpenedReadingPiece(null);
             setHistoryOpen(false);
@@ -442,7 +537,7 @@ export default function ChatPage() {
     // Send Message
     // ==========================================================================
 
-    const sendMessageText = useCallback(async (messageText: string, quickAction?: ReadingQuickAction) => {
+    const sendMessageText = useCallback(async (messageText: string, quickAction?: ReadingQuickAction | GeneralQuickAction) => {
         const hasReachedLimit = turnCount >= CHAT_CONFIG.maxTurnsPerSession;
         const trimmedMessage = messageText.trim();
         if (!trimmedMessage || !user?.uid || !profile || isSending || hasReachedLimit) return;
@@ -458,8 +553,8 @@ export default function ChatPage() {
 
         setMessages(prev => [
             ...prev,
-            { id: tempUserId, role: 'user', content: trimmedMessage },
-            { id: tempAiId, role: 'ai', content: '', isLoading: true },
+            { id: tempUserId, renderKey: tempUserId, role: 'user', content: trimmedMessage },
+            { id: tempAiId, renderKey: tempAiId, role: 'ai', content: '', isLoading: true },
         ]);
 
         // Create new abort controller for this request
@@ -495,28 +590,25 @@ export default function ChatPage() {
                         role: 'ai' as const,
                         content: aiMessage.content,
                         isLoading: false,
+                        expression: aiMessage.expression,
                     };
                 }
                 return m;
             }));
+            if (aiMessage.expression) {
+                setChatSettledExpression(aiMessage.expression);
+                triggerL2Expression("chat_response", {
+                    target: "main-chat",
+                    settleExpression: aiMessage.expression,
+                });
+            }
             setTurnCount(completedTurn.turnCount);
         } catch (error) {
             console.error('Failed to send message:', error);
 
             if (!isMountedRef.current) return;
 
-            // Show error state on the AI message
-            setMessages(prev => prev.map(m => {
-                if (m.id === tempAiId) {
-                    return {
-                        ...m,
-                        content: 'Failed to get response. Please try again.',
-                        isLoading: false,
-                        isError: true,
-                    };
-                }
-                return m;
-            }));
+            setMessages(prev => prev.filter(m => m.id !== tempUserId && m.id !== tempAiId));
             setInput((current) => current.trim() ? current : trimmedMessage);
             toast.error("Your message was not sent. It has been restored so you can retry.");
         } finally {
@@ -529,6 +621,36 @@ export default function ChatPage() {
     const handleSend = useCallback(async () => {
         const messageText = input.trim();
         if (!messageText) return;
+        if (isGuidedLearningActive) {
+            if (!activeGuidedLearningSessionId || !guidedLearningSession || guidedLearningSession.status !== "active" || isSending) return;
+            const tempUserId = `temp-guided-user-${Date.now()}`;
+            const tempAiId = `temp-guided-ai-${Date.now()}`;
+            setInput("");
+            setOptimisticGuidedLearningMessages([
+                { id: tempUserId, renderKey: tempUserId, role: "user", content: messageText },
+                { id: tempAiId, renderKey: tempAiId, role: "ai", content: "", isLoading: true },
+            ]);
+            setIsSending(true);
+            playSound("ui.tap");
+            try {
+                await sendGuidedLearningTurn({
+                    sessionId: activeGuidedLearningSessionId,
+                    clientTurnId: crypto.randomUUID(),
+                    expectedTurnCount: guidedLearningSession.turnCount,
+                    content: messageText,
+                });
+            } catch (error) {
+                console.error("Failed to send guided learning turn:", error);
+                setInput((current) => current.trim() ? current : messageText);
+                toast.error("Your response was not sent. It has been restored so you can retry.");
+            } finally {
+                if (isMountedRef.current) {
+                    setIsSending(false);
+                    setOptimisticGuidedLearningMessages([]);
+                }
+            }
+            return;
+        }
         if (isRoleplayActive) {
             if (activeRoleplaySessionId) {
                 const trimmedMessage = messageText.trim();
@@ -584,10 +706,14 @@ export default function ChatPage() {
         }
         setInput("");
         await sendMessageText(messageText);
-    }, [input, isRoleplayActive, activeRoleplaySessionId, isSending, sessionRoleplay, sendRoleplayTurn, playSound, sendMessageText, captureRoleplayPace, resumeRoleplayPace]);
+    }, [input, isGuidedLearningActive, activeGuidedLearningSessionId, guidedLearningSession, isSending, playSound, sendGuidedLearningTurn, isRoleplayActive, activeRoleplaySessionId, sessionRoleplay, sendRoleplayTurn, sendMessageText, captureRoleplayPace, resumeRoleplayPace]);
 
     const handleReadingQuickAction = useCallback((action: ReadingQuickAction) => {
         void sendMessageText(READING_QUICK_ACTION_MESSAGES[action], action);
+    }, [sendMessageText]);
+
+    const handleGeneralQuickAction = useCallback((action: GeneralQuickAction) => {
+        void sendMessageText(GENERAL_QUICK_ACTION_MESSAGES[action], action);
     }, [sendMessageText]);
 
     const handleRoleplayCoachAction = useCallback((action: RoleplayCoachQuickAction) => {
@@ -619,6 +745,15 @@ export default function ChatPage() {
         setRoleplayTextSelection(null);
         window.getSelection()?.removeAllRanges();
     }, []);
+
+    const clearChatTextSelection = useCallback(() => {
+        setChatTextSelection(null);
+        window.getSelection()?.removeAllRanges();
+    }, []);
+
+    useEffect(() => {
+        setChatTextSelection(null);
+    }, [isReadingLabActive, isRoleplayActive, session?.id]);
 
     const handleSelectionAskAI = useCallback((selection: { text: string; context: string }) => {
         const quotedMessage = [
@@ -702,7 +837,9 @@ export default function ChatPage() {
             setOpenedReadingPiece(null);
             setIsReadingLabActive(true);
             setIsRoleplayActive(false);
+            setIsGuidedLearningActive(false);
             setActiveRoleplaySessionId(null);
+            setActiveGuidedLearningSessionId(null);
             setCoachOpen(false);
             setHistoryOpen(false);
         })();
@@ -718,13 +855,115 @@ export default function ChatPage() {
             setStoredChatMode("roleplay");
             setShouldResumeSessionArtifact(false);
             setIsRoleplayActive(true);
+            setPendingRoleplayLearningFocus(null);
             setActiveRoleplaySessionId(null);
             setCoachOpen(false);
             setIsReadingLabActive(false);
+            setIsGuidedLearningActive(false);
+            setActiveGuidedLearningSessionId(null);
             setOpenedReadingPiece(null);
             setHistoryOpen(false);
         })();
     }, [ensureSession, playSound, stopTTS]);
+
+    const handleStartFocusedRoleplay = useCallback((learningFocus: LearningTarget) => {
+        void (async () => {
+            const activeSession = await ensureSession();
+            if (!activeSession) return;
+            abortControllerRef.current?.abort();
+            stopTTS();
+            playSound("ui.tap");
+            setStoredChatMode("roleplay");
+            setShouldResumeSessionArtifact(false);
+            setPendingRoleplayLearningFocus(learningFocus);
+            setIsRoleplayActive(true);
+            setActiveRoleplaySessionId(null);
+            setIsReadingLabActive(false);
+            setIsGuidedLearningActive(false);
+            setActiveGuidedLearningSessionId(null);
+            setCoachOpen(false);
+            setHistoryOpen(false);
+        })();
+    }, [ensureSession, playSound, stopTTS]);
+
+    const handleStartGuidedLearning = useCallback(() => {
+        void (async () => {
+            const activeSession = await ensureSession();
+            if (!activeSession) return;
+            abortControllerRef.current?.abort();
+            stopTTS();
+            playSound("ui.tap");
+            setStoredChatMode("guided_learning");
+            setShouldResumeSessionArtifact(false);
+            setIsGuidedLearningActive(true);
+            setPendingGuidedLearningTarget(null);
+            setActiveGuidedLearningSessionId(null);
+            setIsReadingLabActive(false);
+            setOpenedReadingPiece(null);
+            setIsRoleplayActive(false);
+            setActiveRoleplaySessionId(null);
+            setCoachOpen(false);
+            setHistoryOpen(false);
+        })();
+    }, [ensureSession, playSound, stopTTS]);
+
+    const handleStartFocusedGuidedLearning = useCallback((learningTarget: LearningTarget) => {
+        void (async () => {
+            const activeSession = await ensureSession();
+            if (!activeSession) return;
+            abortControllerRef.current?.abort();
+            stopTTS();
+            playSound("ui.tap");
+            setStoredChatMode("guided_learning");
+            setShouldResumeSessionArtifact(false);
+            setPendingGuidedLearningTarget(learningTarget);
+            setIsGuidedLearningActive(true);
+            setActiveGuidedLearningSessionId(null);
+            setIsReadingLabActive(false);
+            setIsRoleplayActive(false);
+            setActiveRoleplaySessionId(null);
+            setCoachOpen(false);
+            setHistoryOpen(false);
+        })();
+    }, [ensureSession, playSound, stopTTS]);
+
+    const handleExitGuidedLearning = useCallback(() => {
+        abortControllerRef.current?.abort();
+        stopTTS();
+        playSound("ui.tap");
+        setStoredChatMode("chat");
+        setShouldResumeSessionArtifact(false);
+        setIsGuidedLearningActive(false);
+        setActiveGuidedLearningSessionId(null);
+        setOptimisticGuidedLearningMessages([]);
+    }, [playSound, stopTTS]);
+
+    useEffect(() => {
+        if (missionResolvedRef.current || isLoadingSession) return;
+        const missionId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
+        if (!missionId) return;
+        missionResolvedRef.current = true;
+        void (async () => {
+            try {
+                const activeSession = session ?? await ensureSession();
+                if (!activeSession) throw new Error("Could not open this Mission.");
+                const launch = await openMasteryMission({ missionId }) as MasteryLaunch;
+                if (launch.kind !== "reading_lab" && launch.kind !== "roleplay") throw new Error("This Mission opens elsewhere.");
+                setMasteryMissionId(missionId);
+                setMasteryLaunch(launch);
+                setShouldResumeSessionArtifact(false);
+                setOpenedReadingPiece(null);
+                setActiveRoleplaySessionId(null);
+                setActiveGuidedLearningSessionId(null);
+                setIsReadingLabActive(launch.kind === "reading_lab");
+                setIsRoleplayActive(launch.kind === "roleplay");
+                setIsGuidedLearningActive(false);
+                setStoredChatMode(launch.kind);
+            } catch (error) {
+                toast.error(error instanceof Error ? error.message : "Could not open this Mission.");
+            }
+        })();
+    }, [ensureSession, isLoadingSession, openMasteryMission, session]);
 
     const handleExitRoleplay = useCallback(() => {
         playSound("ui.tap");
@@ -759,8 +998,8 @@ export default function ChatPage() {
         const nextSession = chatSessionFromDoc(item.session);
         syncedMessageSessionIdRef.current = null;
         window.localStorage.setItem(ACTIVE_CHAT_SESSION_KEY, nextSession.id);
-        setStoredChatMode(item.readingLabPiece ? "reading_lab" : item.roleplaySession ? "roleplay" : "chat");
-        setShouldResumeSessionArtifact(Boolean(item.readingLabPiece || item.roleplaySession));
+        setStoredChatMode(item.readingLabPiece ? "reading_lab" : item.roleplaySession ? "roleplay" : item.guidedLearningSession ? "guided_learning" : "chat");
+        setShouldResumeSessionArtifact(Boolean(item.readingLabPiece || item.roleplaySession || item.guidedLearningSession));
         setSelectedSessionId(nextSession.id as Id<"chatSessions">);
         setSession(nextSession);
         setTurnCount(nextSession.turnCount);
@@ -769,7 +1008,9 @@ export default function ChatPage() {
         setOpenedReadingPiece(null);
         setIsReadingLabActive(Boolean(item.readingLabPiece));
         setIsRoleplayActive(Boolean(item.roleplaySession));
+        setIsGuidedLearningActive(Boolean(item.guidedLearningSession));
         setActiveRoleplaySessionId(item.roleplaySession?._id ?? null);
+        setActiveGuidedLearningSessionId(item.guidedLearningSession?._id ?? null);
         setCoachOpen(false);
         setHistoryOpen(false);
     }, [playSound, stopTTS]);
@@ -789,7 +1030,9 @@ export default function ChatPage() {
         setInput("");
         setIsReadingLabActive(false);
         setIsRoleplayActive(false);
+        setIsGuidedLearningActive(false);
         setActiveRoleplaySessionId(null);
+        setActiveGuidedLearningSessionId(null);
         setCoachOpen(false);
         setOpenedReadingPiece(null);
         setHistoryOpen(false);
@@ -827,6 +1070,8 @@ export default function ChatPage() {
             setShouldResumeSessionArtifact(true);
             setIsRoleplayActive(true);
             setIsReadingLabActive(false);
+            setIsGuidedLearningActive(false);
+            setActiveGuidedLearningSessionId(null);
             setOpenedReadingPiece(null);
             setActiveRoleplaySessionId(generated._id);
             setCoachOpen(false);
@@ -840,6 +1085,15 @@ export default function ChatPage() {
             }
         }
     }, [generateRoleplayScenario, isSending, langConfig.label, session, sessionRoleplay, sessionRoleplayReview, startRoleplay]);
+
+    const handleLearnRoleplayWeakPoint = useCallback(() => {
+        if (!sessionRoleplayReview) return;
+        const focus = sessionRoleplayReview.priority
+            ?? sessionRoleplayReview.weakPoints[0]
+            ?? sessionRoleplayReview.retryDrill
+            ?? "repair a difficult conversation moment";
+        handleStartFocusedGuidedLearning(customLearningTarget(focus));
+    }, [handleStartFocusedGuidedLearning, sessionRoleplayReview]);
 
     // Keep textarea height stable across input/value/layout changes
     const resizeTextarea = useCallback(() => {
@@ -875,11 +1129,13 @@ export default function ChatPage() {
     const hasRoleplayTurnLimit = isRoleplayConversationActive && typeof sessionRoleplay?.maxTurns === "number";
     const maxTurns = hasRoleplayTurnLimit ? sessionRoleplay.maxTurns : CHAT_CONFIG.maxTurnsPerSession;
     const displayedTurnCount = hasRoleplayTurnLimit ? sessionRoleplay.turnCount : turnCount;
-    const showTurnCounter = !isRoleplayActive || hasRoleplayTurnLimit;
-    const hasReachedLimit = hasRoleplayTurnLimit
+    const showTurnCounter = !isGuidedLearningActive && (!isRoleplayActive || hasRoleplayTurnLimit);
+    const hasReachedLimit = isGuidedLearningActive
+        ? guidedLearningSession?.status === "completed"
+        : hasRoleplayTurnLimit
         ? sessionRoleplay.status === "completed"
         : !isRoleplayActive && turnCount >= maxTurns;
-    const shouldShowChatMessages = !isRoleplayConversationActive;
+    const shouldShowChatMessages = !isRoleplayConversationActive && !isGuidedLearningActive;
     const isRoleplayLanding = isRoleplayConversationActive
         && sessionRoleplay?.status === "active"
         && typeof sessionRoleplay.maxTurns === "number"
@@ -888,8 +1144,9 @@ export default function ChatPage() {
     return (
         <div className="flex h-screen flex-col overflow-hidden bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background)_34rem)]">
             {/* Header */}
-            <header className={`fixed top-0 left-0 right-0 z-[100] flex items-center gap-4 px-6 py-4 transition-all duration-300 ${APP_HEADER}`}>
-                <div className="relative">
+            <header className={`fixed left-0 right-0 top-0 z-[100] px-4 py-4 transition-all duration-300 ${APP_HEADER}`}>
+              <div className="relative mx-auto flex min-h-18 w-full max-w-2xl items-center gap-3">
+                <div className="relative grid size-10 shrink-0 place-items-center">
                     <div className="flex size-10 items-center justify-center rounded-2xl border border-border/60 bg-card shadow-sm">
                         <span className="font-serif font-black text-xl tracking-tighter text-foreground">L<span className="text-xs align-top">2</span></span>
                     </div>
@@ -901,6 +1158,12 @@ export default function ChatPage() {
                         {langConfig.label}
                     </span>
                 </div>
+
+                {!isReadingLabActive && !isRoleplayActive && !isGuidedLearningActive && (
+                    <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+                        <L2Face expression={chatFaceExpression} size="guide" />
+                    </div>
+                )}
 
                 {/* Turn Counter */}
                 {!isLoadingSession && session && (
@@ -917,8 +1180,14 @@ export default function ChatPage() {
                                 <span className="hidden sm:inline">Roleplay</span>
                             </div>
                         )}
+                        {isGuidedLearningActive && (
+                            <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
+                                <BrainCircuit className="size-3.5" />
+                                <span className="hidden sm:inline">Learn with L2</span>
+                            </div>
+                        )}
                         {showTurnCounter && (
-                            <div className={`rounded-full px-3 py-1 text-xs font-semibold ${hasReachedLimit ? 'bg-destructive/10 text-destructive' : 'bg-primary-soft text-primary-soft-foreground'}`}>
+                            <div className={`hidden rounded-full px-3 py-1 text-xs font-semibold sm:block ${hasReachedLimit ? 'bg-destructive/10 text-destructive' : 'bg-primary-soft text-primary-soft-foreground'}`}>
                                 {displayedTurnCount}/{maxTurns}
                             </div>
                         )}
@@ -950,6 +1219,7 @@ export default function ChatPage() {
                     <Plus className="h-5 w-5" />
                     <span className="sr-only">New Chat</span>
                 </Button>
+              </div>
             </header>
 
             <AnimatePresence>
@@ -975,7 +1245,7 @@ export default function ChatPage() {
                     >
                         <MessageScrollerContent
                             className={cn(
-                                "gap-6 px-4 sm:px-6 min-h-full mx-auto pt-28",
+                                "gap-6 px-4 sm:px-6 min-h-full mx-auto pt-28 justify-end",
                                 "max-w-2xl pb-64",
                             )}
                         >
@@ -989,9 +1259,30 @@ export default function ChatPage() {
                             )}
 
                             {/* Empty State / Local Flow Entry */}
-                            {!isLoadingSession && messages.length === 0 && !isReadingLabSurfaceActive && !isRoleplayActive && (
+                            {!isLoadingSession && messages.length === 0 && !isReadingLabSurfaceActive && !isRoleplayActive && !isGuidedLearningActive && (
                                 <MessageScrollerItem>
-                                    <ReadingLabEmptyEntry onStart={handleStartReadingLab} onStartRoleplay={handleStartRoleplay} />
+                                    <ReadingLabEmptyEntry
+                                        onStart={handleStartReadingLab}
+                                        onStartRoleplay={handleStartRoleplay}
+                                        onStartGuidedLearning={handleStartGuidedLearning}
+                                    />
+                                </MessageScrollerItem>
+                            )}
+
+                            {isGuidedLearningActive && !activeGuidedLearningSessionId && (
+                                <MessageScrollerItem scrollAnchor>
+                                    {session ? (
+                                        <GuidedLearningFlow
+                                            chatSessionId={session.id as Id<"chatSessions">}
+                                            languageLabel={langConfig.label}
+                                            initialTarget={pendingGuidedLearningTarget ?? undefined}
+                                            onExit={handleExitGuidedLearning}
+                                            onStarted={(guidedLearningSessionId) => {
+                                                setShouldResumeSessionArtifact(true);
+                                                setActiveGuidedLearningSessionId(guidedLearningSessionId);
+                                            }}
+                                        />
+                                    ) : null}
                                 </MessageScrollerItem>
                             )}
 
@@ -1001,6 +1292,9 @@ export default function ChatPage() {
                                         <RoleplayFlow
                                             chatSessionId={session.id as Id<"chatSessions">}
                                             languageLabel={langConfig.label}
+                                            preset={masteryLaunch?.kind === "roleplay" ? masteryLaunch : undefined}
+                                            masteryMissionId={masteryMissionId ?? undefined}
+                                            initialLearningFocus={pendingRoleplayLearningFocus ?? undefined}
                                             onExit={handleExitRoleplay}
                                             onStarted={(roleplaySessionId) => {
                                                 setShouldResumeSessionArtifact(true);
@@ -1021,6 +1315,18 @@ export default function ChatPage() {
                                         onExit={handleExitReadingLab}
                                         onAskAI={handleSelectionAskAI}
                                         initialPiece={activeReadingPiece}
+                                        preset={masteryLaunch?.kind === "reading_lab" ? masteryLaunch : undefined}
+                                        masteryMissionId={masteryMissionId ?? undefined}
+                                    />
+                                </MessageScrollerItem>
+                            )}
+
+                            {isGuidedLearningConversationActive && guidedLearningSession && (
+                                <MessageScrollerItem>
+                                    <GuidedLearningSessionBanner
+                                        session={guidedLearningSession}
+                                        onExit={handleExitGuidedLearning}
+                                        onStartRoleplay={() => handleStartFocusedRoleplay(guidedLearningSession.request.target)}
                                     />
                                 </MessageScrollerItem>
                             )}
@@ -1092,6 +1398,7 @@ export default function ChatPage() {
                                             isLoading={!sessionRoleplayReview}
                                             isRetrying={isSending}
                                             onRetry={handleRetryWeakMoment}
+                                            onLearnWeakPoint={handleLearnRoleplayWeakPoint}
                                             onSpeak={handleSpeak}
                                             onStopSpeak={handleStopSpeak}
                                             currentTTSText={currentTTSText}
@@ -1100,13 +1407,47 @@ export default function ChatPage() {
                                     </MessageScrollerItem>
                                 )}
 
-                                {shouldShowChatMessages && messages.map((msg, index) => (
+                                {isGuidedLearningConversationActive && guidedLearningMessages.map((msg, index) => (
                                     <MessageScrollerItem
-                                        key={msg.id}
+                                        key={msg.renderKey ?? msg.id}
                                         messageId={msg.id}
-                                        scrollAnchor={index === messages.length - 1}
+                                        scrollAnchor={index === guidedLearningMessages.length - 1}
                                     >
                                         <motion.div
+                                            layout="position"
+                                            initial={{ opacity: 0, y: 10, scale: 0.97 }}
+                                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                                            transition={{ duration: 0.25, ease: "easeOut" }}
+                                            className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                                        >
+                                            <div className={`flex max-w-[85%] gap-3 ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
+                                                {msg.role === "ai" && (
+                                                    <div className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-full border border-border/50 bg-card shadow-sm">
+                                                        <span className="font-serif text-base font-black tracking-tighter text-foreground">L<span className="align-top text-[8px]">2</span></span>
+                                                    </div>
+                                                )}
+                                                <ChatBubble
+                                                    content={msg.content}
+                                                    role={msg.role === "user" ? "user" : "ai"}
+                                                    isLoading={msg.isLoading}
+                                                    isError={msg.isError}
+                                                    onSpeak={msg.role === "ai" && !msg.isLoading ? handleSpeak : undefined}
+                                                    onStopSpeak={msg.role === "ai" && !msg.isLoading ? handleStopSpeak : undefined}
+                                                    onTranslate={msg.role === "ai" && !msg.isLoading ? handleTranslate : undefined}
+                                                    isSpeaking={isTTSPlaying && currentTTSText === msg.content}
+                                                />
+                                            </div>
+                                        </motion.div>
+                                    </MessageScrollerItem>
+                                ))}
+
+                                {shouldShowChatMessages && messages.map((msg) => (
+                                    <MessageScrollerItem
+                                        key={msg.renderKey ?? msg.id}
+                                        messageId={msg.id}
+                                    >
+                                        <motion.div
+                                            layout="position"
                                             initial={{ opacity: 0, y: 10, scale: 0.95 }}
                                             animate={{ opacity: 1, y: 0, scale: 1 }}
                                             transition={{ duration: 0.3, ease: "easeOut" }}
@@ -1133,6 +1474,7 @@ export default function ChatPage() {
                                                     onStopSpeak={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleStopSpeak : undefined}
                                                     onTranslate={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleTranslate : undefined}
                                                     isSpeaking={isTTSPlaying && currentTTSText === msg.content}
+                                                    onTextSelection={!msg.isLoading && !msg.isError ? setChatTextSelection : undefined}
                                                 />
                                             </div>
                                         </motion.div>
@@ -1155,14 +1497,29 @@ export default function ChatPage() {
                             animate={{ opacity: 1, y: 0 }}
                             className="mb-3 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-sm text-center"
                         >
-                            <span className="font-medium">{isRoleplayConversationActive ? "Roleplay complete." : "Session limit reached."}</span>{" "}
-                            <button
-                                onClick={handleNewChat}
-                                className="underline underline-offset-2 hover:text-amber-900 dark:hover:text-amber-100 transition-colors"
-                            >
-                                Start a new chat
-                            </button>{" "}
-                            to continue practicing.
+                            {isGuidedLearningConversationActive && guidedLearningSession ? (
+                                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+                                    <span className="font-medium">You reached this session&apos;s takeaway.</span>
+                                    <button
+                                        onClick={() => handleStartFocusedRoleplay(guidedLearningSession.request.target)}
+                                        className="font-semibold underline underline-offset-2 transition-colors hover:text-amber-900 dark:hover:text-amber-100"
+                                    >
+                                        Use it in roleplay
+                                    </button>
+                                    <button
+                                        onClick={handleExitGuidedLearning}
+                                        className="underline underline-offset-2 transition-colors hover:text-amber-900 dark:hover:text-amber-100"
+                                    >
+                                        Leave
+                                    </button>
+                                </div>
+                            ) : (
+                                <>
+                                    <span className="font-medium">Session limit reached.</span>{" "}
+                                    <button onClick={handleNewChat} className="underline underline-offset-2 transition-colors hover:text-amber-900 dark:hover:text-amber-100">Start a new chat</button>{" "}
+                                    to continue practicing.
+                                </>
+                            )}
                         </motion.div>
                     )}
                     {isReadingLabSurfaceActive && !hasReachedLimit && (
@@ -1171,6 +1528,14 @@ export default function ChatPage() {
                             disabled={isSending || isProcessing || isLoadingSession}
                             onToggle={() => setQuickActionsOpen((open) => !open)}
                             onAction={handleReadingQuickAction}
+                        />
+                    )}
+                    {!isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !hasReachedLimit && messages.some((message) => message.role === "ai" && !message.isLoading) && (
+                        <GeneralQuickActionDock
+                            open={quickActionsOpen}
+                            disabled={isSending || isProcessing || isLoadingSession}
+                            onToggle={() => setQuickActionsOpen((open) => !open)}
+                            onAction={handleGeneralQuickAction}
                         />
                     )}
                     {isRoleplayConversationActive && !hasReachedLimit && (
@@ -1232,7 +1597,7 @@ export default function ChatPage() {
                         ) : (
                             <textarea
                                 ref={textareaRef}
-                                placeholder={isRoleplayConversationActive ? `Reply in ${langConfig.label}...` : isReadingLabSurfaceActive ? `Reply in ${langConfig.label}...` : `Type in ${langConfig.label}...`}
+                                placeholder={isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : isReadingLabSurfaceActive ? `Reply in ${langConfig.label}...` : `Type in ${langConfig.label}...`}
                                 value={input}
                                 onChange={(e) => {
                                     setInput(e.target.value);
@@ -1303,6 +1668,15 @@ export default function ChatPage() {
                 </div>
             </div>
             <AnimatePresence>
+                {!isRoleplayActive && !isReadingLabSurfaceActive && chatTextSelection && (
+                    <TextSelectionPopover
+                        selectedText={chatTextSelection.text}
+                        contextSentence={chatTextSelection.context}
+                        position={chatTextSelection.position}
+                        onClose={clearChatTextSelection}
+                        showAskAI={false}
+                    />
+                )}
                 {isRoleplayConversationActive && roleplayTextSelection && (
                     <TextSelectionPopover
                         selectedText={roleplayTextSelection.text}
@@ -1332,7 +1706,7 @@ export default function ChatPage() {
 
 type SessionHistoryItem = {
     coachSessionId: Id<"coachSessions">;
-    mode: "general" | "reading_lab" | "roleplay";
+    mode: "general" | "reading_lab" | "roleplay" | "guided_learning";
     activityAt: number;
     session: Doc<"chatSessions">;
     readingLabPiece: {
@@ -1349,6 +1723,14 @@ type SessionHistoryItem = {
         setting?: string;
         createdAt: number;
     } | null;
+    guidedLearningSession: {
+        _id: Id<"guidedLearningSessions">;
+        targetLabel: string;
+        targetOutcome: string;
+        difficulty: string;
+        status: string;
+        createdAt: number;
+    } | null;
 };
 
 function RoleplayReviewCard({
@@ -1356,6 +1738,7 @@ function RoleplayReviewCard({
     isLoading,
     isRetrying,
     onRetry,
+    onLearnWeakPoint,
     onSpeak,
     onStopSpeak,
     currentTTSText,
@@ -1365,6 +1748,7 @@ function RoleplayReviewCard({
     isLoading: boolean;
     isRetrying: boolean;
     onRetry: () => void;
+    onLearnWeakPoint: () => void;
     onSpeak: (text: string) => void;
     onStopSpeak: () => void;
     currentTTSText: string | null;
@@ -1493,6 +1877,16 @@ function RoleplayReviewCard({
                             </p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-8 rounded-lg px-3.5 text-xs font-semibold"
+                                onClick={onLearnWeakPoint}
+                            >
+                                <BrainCircuit className="mr-1.5 size-3.5" />
+                                Learn this
+                            </Button>
                             <Button
                                 type="button"
                                 size="sm"
@@ -2244,12 +2638,12 @@ function SessionHistoryDialog({
                                             className="group flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                         >
                                             <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-                                                {item.readingLabPiece ? <BookOpen className="size-4" /> : <MessageCircle className="size-4" />}
+                                                {item.readingLabPiece ? <BookOpen className="size-4" /> : item.guidedLearningSession ? <BrainCircuit className="size-4" /> : <MessageCircle className="size-4" />}
                                             </div>
                                             <div className="min-w-0 flex-1 overflow-hidden">
                                                 <div className="flex items-center gap-2">
                                                     <span className="truncate text-sm font-semibold">
-                                                        {item.readingLabPiece ? "Reading Lab" : item.roleplaySession ? "Roleplay" : "Chat"}
+                                                        {item.readingLabPiece ? "Reading Lab" : item.roleplaySession ? "Roleplay" : item.guidedLearningSession ? "Learn with L2" : "Chat"}
                                                     </span>
                                                     <span className="shrink-0 text-xs text-muted-foreground">
                                                         {formatClock(sessionHistoryTimestamp(item))}
@@ -2286,6 +2680,9 @@ function SessionHistoryDialog({
 
 function sessionHistorySubtitle(item: SessionHistoryItem) {
     const piece = item.readingLabPiece;
+    if (!piece && item.guidedLearningSession) {
+        return [item.guidedLearningSession.targetLabel, item.guidedLearningSession.difficulty].filter(Boolean).join(" · ");
+    }
     if (!piece && item.roleplaySession) {
         return [item.roleplaySession.title, item.roleplaySession.setting].filter(Boolean).join(" · ");
     }
@@ -2330,6 +2727,31 @@ function ReadingQuickActionDock({
             closedIcon={Wrench}
             openLabel="Hide reading actions"
             closedLabel="Show reading actions"
+            onToggle={onToggle}
+            onAction={onAction}
+        />
+    );
+}
+
+function GeneralQuickActionDock({
+    open,
+    disabled,
+    onToggle,
+    onAction,
+}: {
+    open: boolean;
+    disabled: boolean;
+    onToggle: () => void;
+    onAction: (action: GeneralQuickAction) => void;
+}) {
+    return (
+        <CoachActionDock
+            open={open}
+            disabled={disabled}
+            actions={GENERAL_QUICK_ACTIONS}
+            closedIcon={Wrench}
+            openLabel="Hide quick actions"
+            closedLabel="Show quick actions"
             onToggle={onToggle}
             onAction={onAction}
         />

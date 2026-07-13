@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design Language-Learning Products"
+  short_description: "Full-spectrum language app product design"
+  default_prompt: "Use $design-language-learning-products to shape this language-learning product idea across learning science, UX, psychology, taste, retention, copy, and metrics."

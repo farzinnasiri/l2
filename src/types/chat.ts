@@ -10,6 +10,7 @@ export interface ChatMessage {
     role: 'user' | 'assistant';
     content: string;
     createdAt: Date;
+    expression?: import("@/types/l2-expression").L2Expression;
 }
 
 /**

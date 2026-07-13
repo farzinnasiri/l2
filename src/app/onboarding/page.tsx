@@ -24,16 +24,17 @@ import { GapStep } from "@/components/onboarding/gap-step";
 import { ProficiencyStep } from "@/components/onboarding/proficiency-step";
 import { DomainStep } from "@/components/onboarding/domain-step";
 import { PersonaStep } from "@/components/onboarding/persona-step";
-import { MissionStep } from "@/components/onboarding/mission-step";
+import { LearningGoalStep } from "@/components/onboarding/learning-goal-step";
+import { LanguageLifeStep } from "@/components/onboarding/language-life-step";
 import { VoiceStep } from "@/components/onboarding/voice-step";
 import { AppearanceStep } from "@/components/onboarding/appearance-step";
 import { SummaryStep } from "@/components/onboarding/summary-step";
 
-const TOTAL_STEPS = 11;
+const TOTAL_STEPS = 12;
 
 type Proficiency = 1 | 2 | 3 | 4 | 5 | 6;
 type Persona = 1 | 2 | 3 | 4 | 5;
-type Mission = 1 | 2 | 3 | 4 | 5;
+type LearningGoal = 1 | 2 | 3 | 4 | 5;
 
 function toProficiency(value: number | undefined): Proficiency {
     return value && value >= 1 && value <= 6 ? value as Proficiency : 1;
@@ -43,8 +44,8 @@ function toPersona(value: number | undefined): Persona {
     return value && value >= 1 && value <= 5 ? value as Persona : 1;
 }
 
-function toMissions(values: number[] | undefined): Mission[] {
-    return (values || []).filter((value): value is Mission => value >= 1 && value <= 5);
+function toLearningGoals(values: number[] | undefined): LearningGoal[] {
+    return (values || []).filter((value): value is LearningGoal => value >= 1 && value <= 5);
 }
 
 const DEFAULT_FORM_DATA: Partial<UserProfile> = {
@@ -54,7 +55,9 @@ const DEFAULT_FORM_DATA: Partial<UserProfile> = {
     proficiency: 0,
     domains: [],
     persona: 0,
-    missions: [],
+    learningGoals: [],
+    trainingRhythm: "flow",
+    exposureChannels: ["l2_only"],
 };
 
 function profileToFormData(profile: UserProfile | null): Partial<UserProfile> {
@@ -67,7 +70,9 @@ function profileToFormData(profile: UserProfile | null): Partial<UserProfile> {
         proficiency: profile.proficiency || 0,
         domains: profile.domains || [],
         persona: profile.persona || 0,
-        missions: profile.missions || [],
+        learningGoals: profile.learningGoals || profile.missions || [],
+        trainingRhythm: profile.trainingRhythm || "flow",
+        exposureChannels: profile.exposureChannels?.length ? profile.exposureChannels : ["l2_only"],
     };
 }
 
@@ -119,7 +124,9 @@ export default function OnboardingPage() {
                 proficiency: toProficiency(formData.proficiency),
                 domains: formData.domains || [],
                 persona: toPersona(formData.persona),
-                missions: toMissions(formData.missions),
+                learningGoals: toLearningGoals(formData.learningGoals),
+                trainingRhythm: formData.trainingRhythm || "flow",
+                exposureChannels: formData.exposureChannels?.length ? formData.exposureChannels : ["l2_only"],
             });
             await saveSettings({
                 voice,
@@ -159,10 +166,11 @@ export default function OnboardingPage() {
                         {step === 4 && <ProficiencyStep name={formData.displayName || ""} language={formData.targetLanguage || ""} value={formData.proficiency || 0} onChange={(v: number) => updateData({ proficiency: v })} onNext={nextStep} />}
                         {step === 5 && <DomainStep name={formData.displayName || ""} value={formData.domains || []} onChange={(v: string[]) => updateData({ domains: v })} />}
                         {step === 6 && <PersonaStep name={formData.displayName || ""} value={formData.persona || 0} onChange={(v: number) => updateData({ persona: v })} onNext={nextStep} />}
-                        {step === 7 && <MissionStep name={formData.displayName || ""} value={formData.missions || []} onChange={(v: number[]) => updateData({ missions: v })} onNext={nextStep} />}
-                        {step === 8 && <AppearanceStep theme={theme} themeColor={themeColor} onThemeChange={setTheme} onThemeColorChange={setThemeColor} />}
-                        {step === 9 && <VoiceStep />}
-                        {step === 10 && <SummaryStep data={formData} onBack={prevStep} onComplete={handleComplete} />}
+                        {step === 7 && <LearningGoalStep name={formData.displayName || ""} value={formData.learningGoals || []} onChange={(v: number[]) => updateData({ learningGoals: v })} onNext={nextStep} />}
+                        {step === 8 && <LanguageLifeStep rhythm={formData.trainingRhythm || "flow"} exposure={formData.exposureChannels || ["l2_only"]} onRhythmChange={(value) => updateData({ trainingRhythm: value })} onExposureChange={(value) => updateData({ exposureChannels: value })} />}
+                        {step === 9 && <AppearanceStep theme={theme} themeColor={themeColor} onThemeChange={setTheme} onThemeColorChange={setThemeColor} />}
+                        {step === 10 && <VoiceStep />}
+                        {step === 11 && <SummaryStep data={formData} onBack={prevStep} onComplete={handleComplete} />}
                     </motion.div>
                 </AnimatePresence>
             </div>
@@ -202,7 +210,7 @@ export default function OnboardingPage() {
                                         (step === 4 && !formData.proficiency) ||
                                         (step === 5 && (formData.domains?.length || 0) > 5) ||
                                         (step === 6 && !formData.persona) ||
-                                        (step === 7 && (formData.missions?.length || 0) < 1)
+                                        (step === 7 && (formData.learningGoals?.length || 0) < 1)
                                     }
                                     size="lg"
                                     className={cn(
@@ -215,8 +223,9 @@ export default function OnboardingPage() {
                                             (step === 4 && formData.proficiency) ||
                                             (step === 5) || // Domains optional
                                             (step === 6 && formData.persona) ||
-                                            (step === 7 && (formData.missions?.length || 0) >= 1) ||
-                                            step === 8
+                                            (step === 7 && (formData.learningGoals?.length || 0) >= 1) ||
+                                            step === 8 ||
+                                            step === 9
                                         )
                                             ? "bg-primary text-primary-foreground shadow-primary/30 hover:scale-105 active:scale-95 opacity-100"
                                             : "bg-muted text-muted-foreground opacity-50 grayscale hover:scale-100 cursor-not-allowed"

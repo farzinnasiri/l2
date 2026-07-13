@@ -29,7 +29,10 @@ import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
 import { cn } from "@/lib/utils";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import type { RoleplayCastMode, RoleplayDifficulty, RoleplayPressure } from "@/types/roleplay";
+import type { RoleplayCastMode, RoleplayDifficulty, RoleplayLearningFocus, RoleplayPressure } from "@/types/roleplay";
+import type { RoleplayMissionLaunch } from "@/types/mastery";
+import { customLearningTarget, DEFAULT_LEARNING_TARGET, LEARNING_TARGET_CATEGORIES } from "@/lib/learning-targets/catalog";
+import type { LearningTarget } from "@/lib/learning-targets/types";
 import {
   pickSituationVariation,
   pickSurpriseSituation,
@@ -41,13 +44,27 @@ type RoleplayFlowProps = {
   languageLabel: string;
   onExit: () => void;
   onStarted: (roleplaySessionId: Id<"roleplaySessions">) => void;
+  preset?: RoleplayMissionLaunch;
+  masteryMissionId?: Id<"masteryMissions">;
+  initialLearningFocus?: LearningTarget;
 };
 
 type RoleplayStage = "choose" | "generating";
+type RoleplayEntryPath = "situation" | "skill";
 type SituationSuggestionAction = "surprise" | "remix" | "shape" | null;
 
 type SituationBucket = SituationBucketSeed & {
   icon: LucideIcon;
+};
+
+const skillCategoryIcons: Record<string, LucideIcon> = {
+  numbers: Type,
+  money: Store,
+  time: ClipboardList,
+  timeframes: Shuffle,
+  description: Wand2,
+  interaction: HeartHandshake,
+  extended: BriefcaseBusiness,
 };
 
 const situationBuckets: SituationBucket[] = [
@@ -458,17 +475,21 @@ function randomCastMode(): RoleplayCastMode {
   return castOptions[Math.floor(Math.random() * castOptions.length)]?.id ?? "multi";
 }
 
-export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted }: RoleplayFlowProps) {
+export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted, preset, masteryMissionId, initialLearningFocus }: RoleplayFlowProps) {
   const generateScenario = useAction(api.roleplayActions.generateScenario);
   const suggestSituation = useAction(api.roleplayActions.suggestSituation);
   const startRoleplay = useMutation(api.roleplay.start);
   const [stage, setStage] = useState<RoleplayStage>("choose");
+  const [entryPath, setEntryPath] = useState<RoleplayEntryPath>(initialLearningFocus ? "skill" : "situation");
   const [bucketId, setBucketId] = useState("food");
   const [selectedSceneId, setSelectedSceneId] = useState("busy_counter");
-  const [customSituation, setCustomSituation] = useState("");
-  const [difficulty, setDifficulty] = useState<RoleplayDifficulty>("adaptive");
+  const [customSituation, setCustomSituation] = useState(preset?.situation ?? "");
+  const [skillCategoryId, setSkillCategoryId] = useState(initialLearningFocus?.categoryId ?? DEFAULT_LEARNING_TARGET.categoryId);
+  const [skillId, setSkillId] = useState(initialLearningFocus?.id ?? DEFAULT_LEARNING_TARGET.id);
+  const [customSkill, setCustomSkill] = useState(initialLearningFocus?.id === "custom" ? initialLearningFocus.label : "");
+  const [difficulty, setDifficulty] = useState<RoleplayDifficulty>(preset?.difficulty ?? "adaptive");
   const [randomCast] = useState<RoleplayCastMode>(() => randomCastMode());
-  const [explicitCast, setExplicitCast] = useState<RoleplayCastMode | null>(null);
+  const [explicitCast, setExplicitCast] = useState<RoleplayCastMode | null>(preset?.castMode ?? null);
   const [showAdjust, setShowAdjust] = useState(false);
   const [suggestionAction, setSuggestionAction] = useState<SituationSuggestionAction>(null);
   const [error, setError] = useState<string | null>(null);
@@ -477,12 +498,23 @@ export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted }
   const selectedBucket = situationBuckets.find((bucket) => bucket.id === bucketId) ?? situationBuckets[1];
   const selectedScene = selectedBucket.scenes.find((scene) => scene.id === selectedSceneId) ?? selectedBucket.scenes[0];
   const selectedDifficulty = difficultyOptions.find((option) => option.id === difficulty) ?? difficultyOptions[1];
+  const selectedSkillCategory = LEARNING_TARGET_CATEGORIES.find((category) => category.id === skillCategoryId) ?? LEARNING_TARGET_CATEGORIES[0];
+  const selectedSkill = selectedSkillCategory.targets.find((skill) => skill.id === skillId) ?? selectedSkillCategory.targets[0] ?? DEFAULT_LEARNING_TARGET;
+  const learningFocus: RoleplayLearningFocus | undefined = entryPath === "skill"
+    ? initialLearningFocus && !customSkill.trim() && initialLearningFocus.id === skillId
+      ? initialLearningFocus
+      : customSkill.trim()
+      ? customLearningTarget(customSkill)
+      : selectedSkill
+    : undefined;
   const castMode = explicitCast ?? randomCast;
   const selectedCast = castOptions.find((option) => option.id === castMode) ?? castOptions[1];
   const trimmedCustomSituation = customSituation.trim();
   const isSuggesting = suggestionAction !== null;
-  const situationForGeneration = trimmedCustomSituation || selectedScene.seed;
-  const situationLabel = trimmedCustomSituation || selectedScene.title;
+  const situationForGeneration = learningFocus
+    ? `Create a realistic situation where the participant needs to ${learningFocus.outcome.toLowerCase()}`
+    : trimmedCustomSituation || selectedScene.seed;
+  const situationLabel = learningFocus?.label ?? (trimmedCustomSituation || selectedScene.title);
   const setupSummary = `${selectedDifficulty.label} · ${explicitCast ? selectedCast.label : "Auto scene shape"}`;
 
   useEffect(() => {
@@ -516,10 +548,12 @@ export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted }
       const generated = await generateScenario({
         chatSessionId,
         situation: situationForGeneration,
-        pressure: selectedDifficulty.pressure,
+        learningFocus,
+        pressure: preset?.pressure ?? selectedDifficulty.pressure,
         difficulty,
         castMode,
         language: languageLabel,
+        masteryMissionId,
       });
       if (!generated) throw new Error("Could not create roleplay.");
       const started = await startRoleplay({ roleplaySessionId: generated._id });
@@ -593,7 +627,21 @@ export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted }
       </div>
 
       <AnimatePresence mode="wait">
-        {stage === "choose" && (
+        {stage === "choose" && preset && (
+          <motion.section key="prescribed" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className={cn(SURFACE_CARD, "p-5")}>
+            <h2 className="text-xl font-bold tracking-tight">Your prescribed roleplay</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">{preset.situation}</p>
+            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+              <dt className="text-muted-foreground">Difficulty</dt><dd className="font-medium capitalize">{preset.difficulty}</dd>
+              <dt className="text-muted-foreground">Pressure</dt><dd className="font-medium capitalize">{preset.pressure}</dd>
+              <dt className="text-muted-foreground">Cast</dt><dd className="font-medium capitalize">{preset.castMode}</dd>
+            </dl>
+            {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
+            <div className="mt-6 flex gap-2"><Button type="button" variant="outline" className="h-11 flex-1 rounded-full" onClick={onExit}>Back</Button><Button type="button" className="h-11 flex-1 rounded-full" onClick={handleGenerateAndStart}>Start</Button></div>
+          </motion.section>
+        )}
+
+        {stage === "choose" && !preset && (
           <motion.section
             key="choose"
             initial={{ opacity: 0, y: 12 }}
@@ -604,12 +652,16 @@ export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted }
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-xl font-bold tracking-tight">Choose a moment</h2>
+                <h2 className="text-xl font-bold tracking-tight">
+                  {entryPath === "skill" ? "Choose a skill" : "Choose a moment"}
+                </h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Pick a real-world challenge. L2 will build the scene.
+                  {entryPath === "skill"
+                    ? "Pick what you want to handle. L2 will turn it into a real scene."
+                    : "Pick a real-world challenge. L2 will build the scene."}
                 </p>
               </div>
-              <button
+              {entryPath === "situation" && <button
                 type="button"
                 onClick={handleSurpriseSituation}
                 disabled={isSuggesting}
@@ -617,9 +669,29 @@ export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted }
               >
                 {suggestionAction === "surprise" ? <Loader2 className="size-3.5 animate-spin" /> : <Dices className="size-3.5" />}
                 Surprise me
-              </button>
+              </button>}
             </div>
 
+            <div className="mt-5 grid grid-cols-2 rounded-full bg-muted/60 p-1">
+              {([
+                { id: "situation", label: "Choose a situation" },
+                { id: "skill", label: "Train a skill" },
+              ] as const).map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setEntryPath(option.id)}
+                  className={cn(
+                    "rounded-full px-3 py-2 text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                    entryPath === option.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+
+            {entryPath === "situation" ? <>
             <div className="mt-5">
               <CustomSituationField
                 value={customSituation}
@@ -694,6 +766,77 @@ export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted }
                 })}
               </div>
             </div>
+            </> : (
+              <div className="mt-5 space-y-5">
+                <div>
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">Skill family</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {LEARNING_TARGET_CATEGORIES.map((category) => {
+                      const Icon = skillCategoryIcons[category.id] ?? Wand2;
+                      return (
+                        <button
+                          key={category.id}
+                          type="button"
+                          onClick={() => {
+                            setSkillCategoryId(category.id);
+                            setSkillId(category.targets[0]?.id ?? "");
+                            setCustomSkill("");
+                          }}
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                            category.id === skillCategoryId && !customSkill.trim()
+                              ? "bg-primary text-primary-foreground shadow-sm"
+                              : "bg-muted/60 text-foreground hover:bg-muted",
+                          )}
+                        >
+                          <Icon className="size-3.5" />
+                          {category.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">What do you want to handle?</p>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {selectedSkillCategory.targets.map((skill) => {
+                      const selected = skill.id === skillId && !customSkill.trim();
+                      return (
+                        <button
+                          key={skill.id}
+                          type="button"
+                          onClick={() => {
+                            setSkillId(skill.id);
+                            setCustomSkill("");
+                          }}
+                          className={cn(
+                            "flex min-h-32 flex-col rounded-2xl border p-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                            selected
+                              ? "border-primary bg-primary-soft shadow-sm ring-1 ring-primary/20"
+                              : "border-border/60 bg-muted/25 hover:border-border hover:bg-muted/40",
+                          )}
+                        >
+                          <span className="text-sm font-semibold leading-5">{skill.label}</span>
+                          <span className="mt-1 text-xs leading-5 text-muted-foreground">{skill.outcome}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <label className="block rounded-2xl border border-border/60 bg-muted/25 p-3 focus-within:border-primary/40 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/15">
+                  <span className="text-sm font-semibold">Something specific</span>
+                  <textarea
+                    value={customSkill}
+                    onChange={(event) => setCustomSkill(event.target.value)}
+                    rows={2}
+                    placeholder="e.g. understand football scores or explain a medical symptom"
+                    className="mt-1 block min-h-12 w-full resize-none bg-transparent text-sm font-medium leading-5 text-foreground outline-none placeholder:text-muted-foreground/55"
+                  />
+                </label>
+              </div>
+            )}
 
             <div className="mt-4">
               <button

@@ -6,6 +6,7 @@ import { Volume2, VolumeX, Languages, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { extractSelectionContext } from "@/lib/text-selection-context";
 import { TTSPlayButton } from "@/components/tts-play-button";
+import type { TextSelection } from "@/types/text-selection";
 
 // =============================================================================
 // Types
@@ -39,7 +40,7 @@ export interface ChatBubbleProps {
     /** Uses the shared Digest-style playback speed selector */
     ttsSpeedControls?: boolean;
     /** Called when text inside this bubble is selected */
-    onTextSelection?: (selection: { text: string; context: string; position: { x: number; y: number } }) => void;
+    onTextSelection?: (selection: TextSelection) => void;
     /** Custom className */
     className?: string;
 }
@@ -222,16 +223,33 @@ export function ChatBubble({
     const showFooter = role === "ai" && !isMessageLoading && !isError;
 
     return (
-        <div className={bubbleStyles}>
+        <motion.div
+            layout
+            transition={{ layout: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
+            className={bubbleStyles}
+        >
             {/* Message Content */}
-            {isMessageLoading ? (
-                <div className="flex min-h-8 items-center gap-1 pr-2 text-muted-foreground" aria-label="Thinking">
+            <AnimatePresence mode="popLayout" initial={false}>
+              {isMessageLoading ? (
+                <motion.div
+                    key="typing"
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.92 }}
+                    className="flex min-h-8 items-center gap-1 pr-2 text-muted-foreground"
+                    aria-label="Thinking"
+                >
                     <span className="h-1.5 w-1.5 rounded-full bg-foreground/40 animate-bounce [animation-delay:-0.3s]" />
                     <span className="h-1.5 w-1.5 rounded-full bg-foreground/40 animate-bounce [animation-delay:-0.15s]" />
                     <span className="h-1.5 w-1.5 rounded-full bg-foreground/40 animate-bounce" />
-                </div>
-            ) : (
-                <>
+                </motion.div>
+              ) : (
+                <motion.div
+                    key="message"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
+                >
                     {speakerLabel && (
                         <div className="mb-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
                             {speakerLabel}
@@ -244,8 +262,9 @@ export function ChatBubble({
                     >
                         {content}
                     </div>
-                </>
-            )}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* Utility Footer */}
             {showFooter && (
@@ -303,6 +322,6 @@ export function ChatBubble({
                     />
                 )}
             </AnimatePresence>
-        </div>
+        </motion.div>
     );
 }

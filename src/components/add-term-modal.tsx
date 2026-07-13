@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useLanguage, LANGUAGES } from "@/components/language-context";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { MagicWandPicker } from "@/components/magic-wand-picker";
 import { MeaningsEditor } from "@/components/meanings-editor";
 import { Term, TermMeaning } from "@/types";
 import type { MeaningSuggestion } from "@/lib/ai-service";
+import type { Id } from "../../convex/_generated/dataModel";
 import { createWideEvent } from "@/lib/wide-events";
 import { useAction, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
@@ -31,10 +32,15 @@ function parseSrsLevel(value: string): SrsLevel {
 interface AddTermModalProps {
     uid: string;
     onTermAdded?: (term: Term) => void;
+    masteryMissionId?: Id<"masteryMissions">;
+    defaultOpen?: boolean;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    trigger?: ReactNode | null;
 }
 
-export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
-    const [open, setOpen] = useState(false);
+export function AddTermModal({ uid, onTermAdded, masteryMissionId, defaultOpen = false, open: controlledOpen, onOpenChange, trigger }: AddTermModalProps) {
+    const [internalOpen, setInternalOpen] = useState(defaultOpen);
     const [loading, setLoading] = useState(false);
     const [term, setTerm] = useState("");
     const [notes, setNotes] = useState("");
@@ -52,6 +58,16 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
     const translate = useAction(api.ai.translate);
     const generateMeanings = useAction(api.ai.generateMeanings);
     const { playSound } = useSoundEffects();
+    const open = controlledOpen ?? internalOpen;
+
+    const setOpen = (next: boolean) => {
+        if (controlledOpen === undefined) setInternalOpen(next);
+        onOpenChange?.(next);
+    };
+
+    useEffect(() => {
+        if (defaultOpen && controlledOpen === undefined) setInternalOpen(true);
+    }, [controlledOpen, defaultOpen]);
 
     const handleGenerateMeanings = async () => {
         if (!term.trim()) {
@@ -111,6 +127,7 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
                 meanings: finalMeanings,
                 notes,
                 status: parseSrsLevel(status),
+                masteryMissionId,
             });
             if (!saved) {
                 throw new Error("Term was not saved");
@@ -165,11 +182,15 @@ export function AddTermModal({ uid, onTermAdded }: AddTermModalProps) {
                 handleClose();
             }
         }}>
-            <DialogTrigger asChild>
-                <Button size="icon" className="h-14 w-14 rounded-full shadow-lg">
-                    <Plus className="h-6 w-6" />
-                </Button>
-            </DialogTrigger>
+            {trigger !== null && (
+                <DialogTrigger asChild>
+                    {trigger ?? (
+                        <Button size="icon" className="h-14 w-14 rounded-full shadow-lg" aria-label="Add term">
+                            <Plus className="h-6 w-6" />
+                        </Button>
+                    )}
+                </DialogTrigger>
+            )}
             <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto overflow-x-hidden">
                 <DialogHeader>
                     <DialogTitle>Add New Term</DialogTitle>

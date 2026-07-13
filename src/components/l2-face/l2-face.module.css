@@ -1,0 +1,171 @@
+.face {
+  --ease-expression: cubic-bezier(0.22, 1, 0.36, 1);
+  aspect-ratio: 1;
+  display: block;
+  flex: none;
+  perspective: 500px;
+  contain: layout style;
+}
+
+.dock { width: 38px; }
+.guide { width: clamp(68px, 17vw, 82px); }
+.header { width: clamp(54px, 8vw, 72px); }
+.companion { width: clamp(96px, 20vw, 124px); }
+.card { width: clamp(174px, 31vw, 232px); }
+
+.outerRing,
+.innerRing,
+.surface {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition: background-color 650ms var(--ease-expression), transform 650ms var(--ease-expression);
+}
+
+.outerRing {
+  width: 100%;
+  background: var(--face-outer);
+}
+
+.innerRing {
+  width: 90%;
+  background: var(--face-inner);
+}
+
+.surface {
+  width: 88%;
+  overflow: hidden;
+  background: var(--face-surface);
+}
+
+.eyeStage {
+  --eye-size: 28%;
+  --eye-gap: 13%;
+  width: 72%;
+  display: grid;
+  grid-template-columns: var(--eye-size) var(--eye-gap) var(--eye-size);
+  grid-template-areas: "left . right";
+  justify-content: center;
+  padding-bottom: 12%;
+  transform: rotateX(var(--face-rotation-x)) rotateY(var(--face-rotation-y)) rotateZ(var(--face-rotation-z));
+  transition: transform 700ms var(--ease-expression);
+}
+
+.eye {
+  --blink-upper: 0%;
+  --blink-lower: 0%;
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #f9fbf6;
+  box-shadow: 0 0 0 max(1px, 0.025em) var(--face-surface);
+  animation: blink 5.2s ease-in-out infinite;
+  transform-origin: center;
+  transition: box-shadow 650ms var(--ease-expression), transform 500ms var(--ease-expression);
+}
+
+.left { grid-area: left; }
+.right { grid-area: right; }
+
+.lidLayer {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--rotation));
+  transition: transform 500ms var(--ease-expression);
+}
+
+.lid {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  background: var(--face-surface);
+  transition: background-color 650ms var(--ease-expression), inset 500ms var(--ease-expression);
+}
+
+.lower .lid { top: calc(100% - var(--position) - var(--blink-lower)); }
+.upper .lid { bottom: calc(100% - var(--position) - var(--blink-upper)); }
+
+.left .lower { --rotation: var(--left-lower-rotation); --position: var(--left-lower-position); }
+.left .upper { --rotation: var(--left-upper-rotation); --position: var(--left-upper-position); }
+.right .lower { --rotation: var(--right-lower-rotation); --position: var(--right-lower-position); }
+.right .upper { --rotation: var(--right-upper-rotation); --position: var(--right-upper-position); }
+
+.face[data-expression="surprised"] .eye {
+  animation: blink 5.5s ease-in-out infinite, surprised 1.8s ease-in-out infinite;
+}
+.face[data-expression="sleepy"] .eye {
+  animation: blink 8s ease-in-out infinite, sleepy 3.8s ease-in-out infinite;
+}
+.face[data-expression="thinking"] .left {
+  animation: blink 6.5s ease-in-out infinite, thinking-left 2.8s ease-in-out infinite;
+}
+.face[data-expression="thinking"] .right {
+  animation: blink 6.5s ease-in-out infinite, thinking-right 2.8s ease-in-out infinite;
+}
+.face[data-expression="excited"] .left {
+  animation: blink 3.8s ease-in-out infinite, excited-left 1.3s ease-in-out infinite;
+}
+.face[data-expression="excited"] .right {
+  animation: blink 3.8s ease-in-out infinite, excited-right 1.3s ease-in-out infinite;
+}
+.face[data-expression="winking"] .right { animation: none; }
+.face[data-expression="winking"] .right .upper .lid { animation: wink-upper 2.4s ease-in-out infinite; }
+.face[data-expression="winking"] .right .lower .lid { animation: wink-lower 2.4s ease-in-out infinite; }
+
+@keyframes blink {
+  0%, 90%, 100% { --blink-upper: 0%; --blink-lower: 0%; }
+  95% { --blink-upper: 50%; --blink-lower: 50%; }
+}
+@keyframes surprised {
+  0%, 100% { transform: scale(1); }
+  18% { transform: scale(1.18); }
+  36% { transform: scale(1.06); }
+  56% { transform: scale(1.12); }
+}
+@keyframes sleepy {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  35% { transform: translateY(5%) scaleY(.82); }
+  70% { transform: translateY(8%) scaleY(.76); }
+}
+@keyframes thinking-left {
+  0%, 100% { transform: translate(0) scaleY(1); }
+  28%, 64% { transform: translate(-10%, 2%) scaleY(.9); }
+  80% { transform: translate(-3%, 0) scaleY(.96); }
+}
+@keyframes thinking-right {
+  0%, 100% { transform: translate(0) scaleY(1); }
+  28%, 64% { transform: translate(-5%, 0) scaleY(.96); }
+  80% { transform: translate(-2%, 0) scaleY(.98); }
+}
+@keyframes excited-left {
+  0%, 100% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(-7%) scale(1.08, .9); }
+  50% { transform: translateY(2%) scale(.98, 1.08); }
+  75% { transform: translateY(-5%) scale(1.06, .92); }
+}
+@keyframes excited-right {
+  0%, 100% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(2%) scale(.98, 1.08); }
+  50% { transform: translateY(-7%) scale(1.08, .9); }
+  75% { transform: translateY(-3%) scale(1.04, .94); }
+}
+@keyframes wink-upper {
+  0%, 18%, 100% { transform: translateY(0); }
+  28%, 64% { transform: translateY(28%); }
+  78% { transform: translateY(10%); }
+}
+@keyframes wink-lower {
+  0%, 18%, 100% { transform: translateY(0); }
+  28%, 64% { transform: translateY(-28%); }
+  78% { transform: translateY(-10%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face *, .face *::before, .face *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

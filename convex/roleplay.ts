@@ -9,6 +9,7 @@ import {
   languageValidator,
 } from "./validators";
 import { maybeUserId, requireUserId } from "./users";
+import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
 import { calculateRoleplayPaceTargetMs } from "../src/lib/roleplay/roleplay-pace";
 import { applyReviewProposalsInMutation } from "./learningActions";
 
@@ -206,6 +207,7 @@ export const createPending = internalMutation({
   args: {
     chatSessionId: v.id("chatSessions"),
     request: roleplayRequestValidator,
+    masteryMissionId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
@@ -218,6 +220,7 @@ export const createPending = internalMutation({
       chatSessionId: args.chatSessionId,
       status: "draft",
       request: args.request,
+      masteryMissionId: args.masteryMissionId,
       currentSceneIndex: 0,
       turnCount: 0,
       maxTurns: 8,
@@ -509,6 +512,11 @@ export const finalizeReview = internalMutation({
       updatedAt: now,
     });
     if (session.coachSessionId) await ctx.db.patch(session.coachSessionId, { updatedAt: now });
+    await completeMasteryMission(ctx, {
+      userId,
+      missionId: session.masteryMissionId,
+      sourceId: String(session._id),
+    });
     return await ctx.db.get(args.id);
   },
 });

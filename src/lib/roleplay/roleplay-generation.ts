@@ -2,10 +2,11 @@ import { z } from "zod";
 import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
 import { structuredOutput } from "@/lib/ai-service";
 import type { UserProfile } from "@/types/user";
-import type { RoleplayCastMode, RoleplayDifficulty, RoleplayPressure, RoleplayScenario } from "@/types/roleplay";
+import type { RoleplayCastMode, RoleplayDifficulty, RoleplayLearningFocus, RoleplayPressure, RoleplayScenario } from "@/types/roleplay";
 
 export type RoleplayGenerationInput = {
   situation: string;
+  learningFocus?: RoleplayLearningFocus;
   pressure: RoleplayPressure;
   difficulty?: RoleplayDifficulty;
   castMode: RoleplayCastMode;
@@ -112,6 +113,13 @@ TARGET LANGUAGE: ${language}
 TARGET SPEECH COMPLEXITY: ${level}
 USER SITUATION REQUEST:
 ${input.situation}
+
+${input.learningFocus ? `LEARNING FOCUS:
+Capability: ${input.learningFocus.label}
+Practical goal: ${input.learningFocus.outcome}
+Practice strategy: ${input.learningFocus.strategy}
+
+Design a believable situation that repeatedly creates a natural need for this capability. Make each scene's successCriteria name concrete, observable uses of the capability while still serving the real-world objective. Vary the use cases across the scene sequence. The characters remain ordinary people in their world and must never act like teachers or mention the learning focus.` : ""}
 
 PRESSURE:
 ${pressureInstruction(input.pressure)}

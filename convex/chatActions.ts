@@ -28,6 +28,9 @@ export const sendMessage = action({
       v.literal("vocabulary"),
       v.literal("grammar"),
       v.literal("discuss"),
+      v.literal("simplify"),
+      v.literal("explain_more"),
+      v.literal("help_reply"),
     )),
   },
   handler: async (ctx, args): Promise<SendMessageResult> => {
@@ -65,7 +68,7 @@ export const sendMessage = action({
       }) as Doc<"readingLabPieces"> | null;
 
       event.set("history.count", history.length).startTiming("ai_call");
-      const aiResponseText = await generateCoachReply({
+      const aiResponse = await generateCoachReply({
         profile,
         targetLanguage: args.language,
         userMessage: content,
@@ -75,14 +78,15 @@ export const sendMessage = action({
           ? { kind: "reading_lab", piece: readingLabPiece }
           : { kind: "general" },
       });
-      event.endTiming("ai_call").set("ai_response.length", aiResponseText.length);
+      event.endTiming("ai_call").set("ai_response.length", aiResponse.content.length);
 
       const completedTurn = await ctx.runMutation(internal.chat.appendTurn, {
         sessionId: args.sessionId as Id<"chatSessions">,
         clientTurnId: args.clientTurnId,
         expectedTurnCount: args.expectedTurnCount,
         userContent: content,
-        assistantContent: aiResponseText,
+        assistantContent: aiResponse.content,
+        assistantExpression: aiResponse.expression,
       }) as {
         userMessage: Doc<"chatMessages"> | null;
         assistantMessage: Doc<"chatMessages"> | null;

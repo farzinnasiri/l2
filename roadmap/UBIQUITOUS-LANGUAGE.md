@@ -22,7 +22,10 @@
 | :--- | :--- | :--- |
 | **Proficiency Level** (1-6) | A self-reported skill level controlling content complexity. | Determines word counts, grammar, and "grime" rules. |
 | **Persona** (1-5) | The "voice" AI uses to speak to the user. Defines style, vocabulary, and cultural register. | • 1: The Insider • 2: The Journalist • 3: The Thinker • 4: The Catalyst • 5: The Tourguide |
-| **Mission** (1-5) | User's primary learning goal. Informs content topic selection. | • 1: Social Ninja • 2: The Professional • 3: The Explorer • 4: The Intellectual • 5: The Resident |
+| **Learning Goal** (1-5) | The learner's selected purpose for studying. Informs activity and content prescriptions. | • 1: Social Ninja • 2: The Professional • 3: The Explorer • 4: The Intellectual • 5: The Resident |
+| **Mastery Engine** | The bounded domain that plans Missions and calculates Battery, consistency, and level readiness from verified evidence. | Does not deliver activities or promote proficiency. |
+| **Mission** | A verified activity prescribed in today's Daily Plan. | Opens the owning feature with a stored prescription. |
+| **Daily Plan** | The persisted set of Missions for one learner, language, and local date. | Deterministic and policy-versioned. |
 | **Domain** | A topic category (e.g., `food_dining`, `tech_software`). User selects 1+ during onboarding. | Used by the story pipeline to shape idea generation and exploration. |
 | **Exploration Topic** | An "adjacent" topic the system may pick to introduce variety. | Current story pipeline controls the exact exploration mix. |
 

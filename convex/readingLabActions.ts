@@ -27,6 +27,7 @@ export const generate = action({
     length: readingLabLengthValidator,
     difficulty: readingLabDifficultyValidator,
     language: v.string(),
+    masteryMissionId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args): Promise<GenerateReadingLabResult> => {
     const profile = await requireAiAccess(ctx, "reading_generation", 30);
@@ -60,6 +61,7 @@ export const generate = action({
     const pending = await ctx.runMutation(internal.readingLab.createPending, {
       sessionId: args.sessionId,
       request: requestWithDomain,
+      masteryMissionId: args.masteryMissionId,
     }) as Doc<"readingLabPieces"> | null;
     if (!pending) throw new Error("Failed to create reading.");
 

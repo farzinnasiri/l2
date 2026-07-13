@@ -25,7 +25,11 @@ export interface UserProfile {
      * 5: The Tourguide
      */
     persona: number;
-    missions: number[]; // 1: Social, 2: Professional, 3: Explorer, 4: Intellectual, 5: Resident
+    learningGoals: number[]; // 1: Social, 2: Professional, 3: Explorer, 4: Intellectual, 5: Resident
+    /** Deprecated compatibility field. Use learningGoals. */
+    missions?: number[];
+    trainingRhythm: 'pulse' | 'flow' | 'immersion';
+    exposureChannels: Array<'l2_only' | 'media' | 'people' | 'work_study' | 'local_environment'>;
     timezoneOffsetMinutes?: number;
 
     // Meta

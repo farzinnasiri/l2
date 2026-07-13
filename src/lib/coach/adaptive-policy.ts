@@ -3,7 +3,7 @@ import { LANGUAGES } from "@/constants/languages";
 import { DOMAIN_LABELS } from "@/constants/onboarding";
 import type { CoachProfile } from "./types";
 
-const MISSION_GUIDANCE: Record<number, string> = {
+const LEARNING_GOAL_GUIDANCE: Record<number, string> = {
   1: "The learner wants social language: comments, jokes, texts, group-chat tone, and informal reactions.",
   2: "The learner wants professional language: meetings, email phrasing, polite disagreement, decisions, and technical discussion.",
   3: "The learner wants travel language: navigation, restaurants, logistics, asking for help, and short real-world exchanges.",
@@ -68,7 +68,7 @@ export function buildAdaptiveCoachPolicy(profile: CoachProfile, targetLanguage: 
   const proficiency = getProficiencyById(proficiencyId);
   const persona = getPersonaById(profile.persona ?? 1);
   const domains = (profile.domains ?? []).map((domain) => DOMAIN_LABELS[domain]?.label ?? domain);
-  const missionGuidance = (profile.missions ?? []).map((mission) => MISSION_GUIDANCE[mission]).filter(Boolean);
+  const learningGoalGuidance = (profile.learningGoals ?? profile.missions ?? []).map((goal) => LEARNING_GOAL_GUIDANCE[goal]).filter(Boolean);
   const personaGuidance = PERSONA_GUIDANCE[profile.persona ?? 1] ?? PERSONA_GUIDANCE[1];
 
   return `ADAPTIVE COACHING POLICY
@@ -87,7 +87,7 @@ ${levelPolicy(proficiencyId, language)}
 
 Use-case guidance:
 Interests: ${compactList(domains)}
-${missionGuidance.length ? missionGuidance.map((guidance) => `- ${guidance}`).join("\n") : "- No explicit mission selected; keep examples broadly useful."}
+${learningGoalGuidance.length ? learningGoalGuidance.map((guidance) => `- ${guidance}`).join("\n") : "- No explicit learning goal selected; keep examples broadly useful."}
 
 Coach persona:
 Base voice: ${persona.title} - ${persona.tone}

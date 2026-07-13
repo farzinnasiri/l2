@@ -17,7 +17,7 @@ import { useAuth } from "@/components/auth-context";
 import { useLanguage } from "@/components/language-context";
 import { AnimatePresence } from "framer-motion";
 import { createWideEvent } from "@/lib/wide-events";
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Doc, Id } from "../../../convex/_generated/dataModel";
 import { Spinner } from "@/components/ui/spinner";
@@ -31,7 +31,9 @@ export function PracticeSession() {
     const { user } = useAuth();
     const { language } = useLanguage();
     const router = useRouter();
-    const recordPracticeResult = useMutation(api.terms.recordPracticeResult);
+    const startPracticeSession = useMutation(api.practice.startSession);
+    const recordPracticeResult = useMutation(api.practice.recordResult);
+    const openMission = useMutation(api.mastery.openMission);
     const generatePracticeTasks = useAction(api.practiceActions.generatePracticeTasks);
     const { playSound } = useSoundEffects();
 
@@ -41,6 +43,9 @@ export function PracticeSession() {
     const [selectedTerms, setSelectedTerms] = useState<Term[]>([]);
     const [tasks, setTasks] = useState<PracticeTask[]>([]);
     const [currentIndex, setCurrentIndex] = useState(0);
+    const [practiceSessionId, setPracticeSessionId] = useState<Id<"practiceSessions"> | null>(null);
+    const [masteryMissionId, setMasteryMissionId] = useState<Id<"masteryMissions"> | null>(null);
+    const [sessionSelection, setSessionSelection] = useState<{ terms: Doc<"terms">[]; hasTerms: boolean } | undefined>();
     const autoStartedMode = useRef<string | null>(null);
     const preparingSelectionKey = useRef<string | null>(null);
 
@@ -49,11 +54,27 @@ export function PracticeSession() {
     const [toughIds, setToughIds] = useState<string[]>([]);
     const [peekedTasks, setPeekedTasks] = useState<Set<string>>(new Set());
 
-    const sessionSelection = useQuery(api.practice.selectSessionTerms, user && state === 'loading' ? {
-        language,
-        sessionSize: sessionSize === 5 ? 5 : 10,
-        mode: practiceMode,
-    } : "skip");
+    useEffect(() => {
+        if (!user || state !== 'loading') return;
+        const key = `${practiceMode}:${sessionSize}:${masteryMissionId ?? "normal"}`;
+        if (preparingSelectionKey.current === key) return;
+        preparingSelectionKey.current = key;
+        setSessionSelection(undefined);
+        void startPracticeSession({
+            language,
+            sessionSize: sessionSize === 5 ? 5 : 10,
+            mode: practiceMode,
+            masteryMissionId: masteryMissionId ?? undefined,
+        }).then((selection) => {
+            setPracticeSessionId(selection.sessionId);
+            setSessionSelection({ terms: selection.terms, hasTerms: selection.hasTerms });
+        }).catch((error) => {
+            console.error("Failed to start practice session", error);
+            toast.error("Failed to start practice session");
+            preparingSelectionKey.current = null;
+            setState('mode-selection');
+        });
+    }, [language, masteryMissionId, practiceMode, sessionSize, startPracticeSession, state, user]);
 
     useEffect(() => {
         if (state !== 'loading' || sessionSelection === undefined) return;
@@ -83,8 +104,6 @@ export function PracticeSession() {
                 console.error("Failed to prepare practice session", error);
                 toast.error("Failed to prepare practice session");
                 setState('mode-selection');
-            } finally {
-                preparingSelectionKey.current = null;
             }
         };
 
@@ -102,6 +121,8 @@ export function PracticeSession() {
         setToughIds([]);
         setPeekedTasks(new Set());
         preparingSelectionKey.current = null;
+        setSessionSelection(undefined);
+        setPracticeSessionId(null);
         setState('loading');
     }, [playSound]);
 
@@ -109,15 +130,28 @@ export function PracticeSession() {
         if (!user || state !== 'mode-selection' || typeof window === "undefined") return;
 
         const params = new URLSearchParams(window.location.search);
+        const missionId = params.get("mission") as Id<"masteryMissions"> | null;
         const mode = params.get("mode") as PracticeMode | null;
         const size = Number(params.get("size"));
         const validModes = Object.values(PRACTICE_MODES);
+
+        if (missionId && autoStartedMode.current !== missionId) {
+            autoStartedMode.current = missionId;
+            void openMission({ missionId }).then((launch) => {
+                if (launch.kind !== "practice") throw new Error("This Mission does not open Practice");
+                setMasteryMissionId(missionId);
+                handleModeSelect(launch.size, launch.mode);
+            }).catch((error) => {
+                toast.error(error instanceof Error ? error.message : "Could not open Mission");
+            });
+            return;
+        }
 
         if (!mode || !validModes.includes(mode) || autoStartedMode.current === mode) return;
 
         autoStartedMode.current = mode;
         handleModeSelect(size === 5 ? 5 : 10, mode);
-    }, [handleModeSelect, user, state]);
+    }, [handleModeSelect, openMission, user, state]);
 
     const handleStart = () => {
         playSound("ui.tap");
@@ -132,6 +166,9 @@ export function PracticeSession() {
         setToughIds([]);
         setPeekedTasks(new Set());
         preparingSelectionKey.current = null;
+        setSessionSelection(undefined);
+        setPracticeSessionId(null);
+        setMasteryMissionId(null);
         setPracticeMode(PRACTICE_MODES.SMART);
     };
 
@@ -155,17 +192,21 @@ export function PracticeSession() {
 
             if (!hasFailedAny && !promotedIds.includes(term.id)) {
                 setPromotedIds(prev => [...prev, term.id]);
-                if (user) {
+                if (user && practiceSessionId) {
                     await recordPracticeResult({
-                        id: term.id as Id<"terms">,
+                        sessionId: practiceSessionId,
+                        termId: term.id as Id<"terms">,
                         outcome: "promote",
+                        difficult: false,
                     });
                 }
             } else {
-                if (user) {
+                if (user && practiceSessionId) {
                     await recordPracticeResult({
-                        id: term.id as Id<"terms">,
+                        sessionId: practiceSessionId,
+                        termId: term.id as Id<"terms">,
                         outcome: "review",
+                        difficult: true,
                     });
                 }
             }
@@ -189,7 +230,7 @@ export function PracticeSession() {
             playSound("session.complete");
             setState('summary');
         }
-    }, [currentIndex, tasks, toughIds, promotedIds, user, recordPracticeResult, sessionSize, selectedTerms, peekedTasks, playSound]);
+    }, [currentIndex, tasks, toughIds, promotedIds, user, practiceSessionId, recordPracticeResult, sessionSize, selectedTerms, peekedTasks, playSound]);
 
     if (state === 'mode-selection') return <ModeSelectionCard onSelectMode={handleModeSelect} />;
 

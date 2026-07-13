@@ -74,16 +74,23 @@ Vercel/Next frontend environment:
 - `CLERK_SECRET_KEY`
 
 `CLERK_SECRET_KEY` is still needed by Vercel because route protection runs in
-Clerk middleware. OpenAI/model/TTS secrets should not be configured in Vercel.
+Clerk middleware. OpenAI/OpenRouter/model/TTS secrets should not be configured in Vercel.
 
 Convex backend environment:
 
 - `CLERK_JWT_ISSUER_DOMAIN`
 - `OPENAI_API_KEY`
+- `OPENROUTER_API_KEY`
 
 Model and voice selection:
 
-- `CHAT_MODEL`
+- `GENERAL_CHAT_MODEL`
+- `GUIDED_LEARNING_MODEL`
+- `READING_IMPORT_MODEL`
+- `GENERAL_CHAT_FALLBACK_MODEL`
+- `READING_COACH_MODEL`
+- `ROLEPLAY_LIVE_MODEL`
+- `ROLEPLAY_COACH_MODEL`
 - `CONTENT_MODEL`
 - `FAST_MODEL`
 - `TRANSCRIPTION_MODEL`
@@ -135,7 +142,14 @@ Set AI/model/TTS values on the matching Convex deployment, not in Vercel:
 ```bash
 npx convex env set CLERK_JWT_ISSUER_DOMAIN "https://your-clerk-issuer"
 npx convex env set OPENAI_API_KEY "..."
-npx convex env set CHAT_MODEL "gpt-5.4-mini"
+npx convex env set OPENROUTER_API_KEY "..."
+npx convex env set GENERAL_CHAT_MODEL "x-ai/grok-4.5"
+npx convex env set GUIDED_LEARNING_MODEL "gpt-5.5"
+npx convex env set READING_IMPORT_MODEL "google/gemini-3.1-flash-lite"
+npx convex env set GENERAL_CHAT_FALLBACK_MODEL "openai/gpt-5.4"
+npx convex env set READING_COACH_MODEL "gpt-5.4"
+npx convex env set ROLEPLAY_LIVE_MODEL "gpt-5.4"
+npx convex env set ROLEPLAY_COACH_MODEL "gpt-5.4"
 npx convex env set CONTENT_MODEL "gpt-5.4"
 npx convex env set FAST_MODEL "gpt-5.4-mini"
 npx convex env set TRANSCRIPTION_MODEL "gpt-4o-transcribe"

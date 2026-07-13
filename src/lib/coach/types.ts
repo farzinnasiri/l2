@@ -15,7 +15,10 @@ export type CoachQuickAction =
   | "main_idea"
   | "vocabulary"
   | "grammar"
-  | "discuss";
+  | "discuss"
+  | "simplify"
+  | "explain_more"
+  | "help_reply";
 
 export type CoachTurnContext = {
   profile: CoachProfile;

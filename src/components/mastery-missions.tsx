@@ -1,0 +1,93 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, Check, Circle, Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { useMutation, useQuery } from "convex/react";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
+import { useLanguage } from "@/components/language-context";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+function todayArgs(language: "it" | "de" | "es") {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return { language, timeZone, localDate: `${value.year}-${value.month}-${value.day}` };
+}
+
+export function MasteryMissions() {
+  const { language } = useLanguage();
+  const args = useMemo(() => todayArgs(language), [language]);
+  const overview = useQuery(api.mastery.getOverview, args);
+  const ensureToday = useMutation(api.mastery.ensureToday);
+  const swapMission = useMutation(api.mastery.swapMission);
+  const addMore = useMutation(api.mastery.addMore);
+  const [expanded, setExpanded] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (overview === undefined || overview.plan) return;
+    setError(null);
+    void ensureToday(args).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not prepare Missions."));
+  }, [args, ensureToday, overview]);
+
+  const retry = () => {
+    setError(null);
+    void ensureToday(args).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not prepare Missions."));
+  };
+
+  if (overview === undefined || (!overview.plan && !error)) {
+    return <div className="mt-5 flex min-h-20 items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Preparing today&apos;s Missions</div>;
+  }
+  if (error || !overview.plan) {
+    return <div className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-destructive/20 px-3 py-2 text-sm"><span>{error ?? "Missions are unavailable."}</span><Button size="sm" variant="ghost" onClick={retry}><RefreshCw className="mr-1 size-4" />Retry</Button></div>;
+  }
+
+  const plan = overview.plan;
+  const visible = expanded ? plan.missions : plan.missions.slice(0, 3);
+  return (
+    <div className="mt-5 min-w-0">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h3 className="text-sm font-bold">Today&apos;s Missions</h3>
+        <span className="text-xs font-semibold tabular-nums text-muted-foreground">{plan.completedCount} of {plan.totalCount}</span>
+      </div>
+      <ul className="divide-y divide-border/60 border-y border-border/60">
+        {visible.map((mission) => {
+          const completed = mission.status === "completed";
+          return (
+            <li key={mission.id} className={cn("group flex min-h-14 items-center gap-3 py-2", completed && "opacity-55")}>
+              <span className={cn("grid size-7 shrink-0 place-items-center rounded-full border", completed ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground")}>
+                {completed ? <Check className="size-4" /> : mission.status === "in_progress" ? <Loader2 className="size-4" /> : <Circle className="size-3" />}
+              </span>
+              <Link href={mission.href} className="min-w-0 flex-1 rounded-sm py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className={cn("block truncate text-sm font-semibold", completed && "line-through")}>{mission.title}</span>
+                <span className="block truncate text-xs text-muted-foreground">{mission.detail}</span>
+              </Link>
+              {!completed && mission.status === "pending" && !plan.swapUsed && (
+                <button
+                  type="button"
+                  disabled={busyId === mission.id}
+                  onClick={() => { setBusyId(mission.id); void swapMission({ missionId: mission.id as Id<"masteryMissions"> }).finally(() => setBusyId(null)); }}
+                  className="inline-flex min-h-11 items-center gap-1 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                ><RotateCcw className={cn("size-3.5", busyId === mission.id && "animate-spin")} /><span className="hidden sm:inline">Swap</span></button>
+              )}
+              <Link href={mission.href} aria-label={`Open ${mission.title}`} className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowRight className="size-4" /></Link>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        {plan.missions.length > 3 ? <button type="button" className="min-h-11 text-xs font-semibold text-muted-foreground hover:text-foreground" onClick={() => setExpanded((value) => !value)}>{expanded ? "Show less" : `Show ${plan.missions.length - 3} more`}</button> : <span />}
+        {plan.baseComplete && !plan.supplementalAdded && <Button size="sm" variant="ghost" onClick={() => void addMore({ planId: plan.id as Id<"masteryPlans"> })}>Add more</Button>}
+      </div>
+    </div>
+  );
+}

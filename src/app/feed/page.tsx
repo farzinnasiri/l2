@@ -1,18 +1,18 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { BookOpen, Archive, Bookmark, FileText, Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/auth-context";
 import { useContent } from "@/components/content-context";
 import { DigestCard } from "@/components/digest/digest-card";
-import { StaleContentPrompt } from "@/components/digest/stale-content-prompt";
 import { ContentReader } from "@/components/digest/content-reader";
 import { ContentItem } from "@/types/content";
 import { FEED_CONFIG } from "@/constants/feed";
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
+import type { Id } from "../../../convex/_generated/dataModel";
 import { contentItemFromDoc } from "@/lib/convex-mappers";
 import { APP_HEADER, PAGE_CONTAINER } from "@/constants/ui";
 import { AddReadingDialog } from "@/components/digest/add-reading-dialog";
@@ -30,13 +30,16 @@ const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
 
 export default function FeedPage() {
     const { user } = useAuth();
-    const { refreshItems, hasStale, acknowledgeStale } = useContent();
+    const { refreshItems } = useContent();
 
     const [activeTab, setActiveTab] = useState<TabId>('today');
     const [items, setItems] = useState<ContentItem[]>([]);
     const [selectedItem, setSelectedItem] = useState<ContentItem | null>(null);
+    const [masteryMissionId, setMasteryMissionId] = useState<Id<"masteryMissions"> | null>(null);
     const [targetDigestId, setTargetDigestId] = useState<string | null>(null);
     const [addReadingOpen, setAddReadingOpen] = useState(false);
+    const missionOpened = useRef(false);
+    const openMission = useMutation(api.mastery.openMission);
 
     const filter: 'all' | 'unread' | 'imports' | 'bookmarked' | 'archived' =
         activeTab === 'today' ? 'unread' :
@@ -66,6 +69,20 @@ export default function FeedPage() {
         setActiveTab('imports');
         setTargetDigestId(readingId);
     }, []);
+
+    useEffect(() => {
+        if (!user || missionOpened.current || typeof window === "undefined") return;
+        const missionId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
+        if (!missionId) return;
+        missionOpened.current = true;
+        void openMission({ missionId }).then((launch) => {
+            if (launch.kind !== "digest") throw new Error("This Mission does not open the Digest");
+            setMasteryMissionId(missionId);
+            setTargetDigestId(String(launch.digestItemId));
+        }).catch((error) => {
+            console.error("Could not open Digest Mission", error);
+        });
+    }, [openMission, user]);
 
     // Refresh on mount
     useEffect(() => {
@@ -135,12 +152,6 @@ export default function FeedPage() {
                 {/* Content */}
                 <div className="flex-1 overflow-y-auto pb-32">
                     <div className={`${PAGE_CONTAINER} py-6`}>
-                        {activeTab === 'today' && hasStale && (
-                            <StaleContentPrompt
-                                onDismiss={acknowledgeStale}
-                            />
-                        )}
-
                         {/* Loading state */}
                         {digestDocs === undefined ? (
                             <div className="flex items-center justify-center py-20">
@@ -224,6 +235,7 @@ export default function FeedPage() {
                 {selectedItem && (
                     <ContentReader
                         item={selectedItem}
+                        masteryMissionId={masteryMissionId ?? undefined}
                         onClose={handleCloseReader}
                         onUpdate={handleItemUpdate}
                     />

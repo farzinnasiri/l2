@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { languageValidator, srsLevelValidator, termMeaningValidator } from "./validators";
 import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
+import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
 
 const sortFieldValidator = v.union(
   v.literal("createdAt"),
@@ -74,6 +75,7 @@ export const create = mutation({
     meanings: v.array(termMeaningValidator),
     notes: v.optional(v.string()),
     status: srsLevelValidator,
+    masteryMissionId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args) => {
     const userId = await getOrCreateUserId(ctx);
@@ -107,6 +109,13 @@ export const create = mutation({
       createdAt: now,
       updatedAt: now,
     });
+    if (args.masteryMissionId) {
+      const mission = await ctx.db.get(args.masteryMissionId);
+      if (!mission || mission.userId !== userId || mission.launch.kind !== "capture") {
+        throw new ConvexError("Capture Mission not found");
+      }
+      await completeMasteryMission(ctx, { userId, missionId: mission._id, sourceId: String(id) });
+    }
     return await ctx.db.get(id);
   },
 });

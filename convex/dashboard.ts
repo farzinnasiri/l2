@@ -1,5 +1,6 @@
 import { query } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
+import { v } from "convex/values";
 import { languageValidator } from "./validators";
 import { maybeUserId } from "./users";
 
@@ -11,23 +12,30 @@ const BATTERY_DAYS = 14;
 type ActivityBuckets = {
   heatmap: number[];
   dailyScores: number[];
+  daysSinceActivity: number | null;
 };
 
-function startOfUtcDay(timestamp: number) {
-  const date = new Date(timestamp);
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+function startOfLocalDay(timestamp: number, timezoneOffsetMinutes: number) {
+  const offsetMs = timezoneOffsetMinutes * 60 * 1000;
+  const localDate = new Date(timestamp - offsetMs);
+  return Date.UTC(localDate.getUTCFullYear(), localDate.getUTCMonth(), localDate.getUTCDate()) + offsetMs;
 }
 
-function startOfUtcWeek(timestamp: number) {
-  const dayStart = startOfUtcDay(timestamp);
-  const weekday = new Date(dayStart).getUTCDay();
+function startOfLocalWeek(timestamp: number, timezoneOffsetMinutes: number) {
+  const dayStart = startOfLocalDay(timestamp, timezoneOffsetMinutes);
+  const weekday = new Date(dayStart - timezoneOffsetMinutes * 60 * 1000).getUTCDay();
   const mondayOffset = weekday === 0 ? 6 : weekday - 1;
   return dayStart - mondayOffset * DAY_MS;
 }
 
-function addActivity(scoreByDay: Map<number, number>, timestamp: number | null, score: number) {
+function addActivity(
+  scoreByDay: Map<number, number>,
+  timestamp: number | null,
+  score: number,
+  timezoneOffsetMinutes: number,
+) {
   if (timestamp === null) return;
-  const day = startOfUtcDay(timestamp);
+  const day = startOfLocalDay(timestamp, timezoneOffsetMinutes);
   scoreByDay.set(day, (scoreByDay.get(day) ?? 0) + score);
 }
 
@@ -39,23 +47,28 @@ function heatmapLevel(score: number) {
   return 4;
 }
 
-function buildActivityBuckets(terms: Doc<"terms">[], digestItems: Doc<"digestItems">[], now: number): ActivityBuckets {
+function buildActivityBuckets(
+  terms: Doc<"terms">[],
+  digestItems: Doc<"digestItems">[],
+  now: number,
+  timezoneOffsetMinutes: number,
+): ActivityBuckets {
   const scoreByDay = new Map<number, number>();
 
   for (const term of terms) {
-    addActivity(scoreByDay, term.createdAt, 1);
-    addActivity(scoreByDay, term.lastReviewedAt, 2);
+    addActivity(scoreByDay, term.createdAt, 1, timezoneOffsetMinutes);
+    addActivity(scoreByDay, term.lastReviewedAt, 2, timezoneOffsetMinutes);
   }
 
   for (const item of digestItems) {
     if (item.status === "complete") {
-      addActivity(scoreByDay, item.completedAt ?? item.lastReadAt ?? item.createdAt, 3);
+      addActivity(scoreByDay, item.completedAt ?? item.lastReadAt ?? item.createdAt, 3, timezoneOffsetMinutes);
     }
   }
 
-  const currentWeekStart = startOfUtcWeek(now);
+  const currentWeekStart = startOfLocalWeek(now, timezoneOffsetMinutes);
   const heatmapStart = currentWeekStart - (HEATMAP_WEEKS - 1) * 7 * DAY_MS;
-  const today = startOfUtcDay(now);
+  const today = startOfLocalDay(now, timezoneOffsetMinutes);
   const heatmap = Array.from({ length: HEATMAP_DAYS }, (_, index) => {
     const day = heatmapStart + index * DAY_MS;
     if (day > today) return 0;
@@ -68,7 +81,19 @@ function buildActivityBuckets(terms: Doc<"terms">[], digestItems: Doc<"digestIte
     return scoreByDay.get(day) ?? 0;
   });
 
-  return { heatmap, dailyScores };
+  let daysSinceActivity: number | null = null;
+  for (let index = dailyScores.length - 1; index >= 0; index -= 1) {
+    if (dailyScores[index] > 0) {
+      daysSinceActivity = dailyScores.length - 1 - index;
+      break;
+    }
+  }
+
+  return {
+    heatmap,
+    dailyScores,
+    daysSinceActivity,
+  };
 }
 
 function languageBattery(dailyScores: number[]) {
@@ -92,7 +117,10 @@ function digestPreview(item: Doc<"digestItems"> | undefined) {
 }
 
 export const get = query({
-  args: { language: languageValidator },
+  args: {
+    language: languageValidator,
+    timezoneOffsetMinutes: v.number(),
+  },
   handler: async (ctx, args) => {
     const userId = await maybeUserId(ctx);
     if (!userId) return null;
@@ -123,14 +151,26 @@ export const get = query({
       title: item.title,
       preview: digestPreview(item),
     }));
-    const activity = buildActivityBuckets(activeTerms, digestItems, Date.now());
+    const now = Date.now();
+    const activity = buildActivityBuckets(activeTerms, digestItems, now, args.timezoneOffsetMinutes);
+    const todayStart = startOfLocalDay(now, args.timezoneOffsetMinutes);
+    const todayActivity = {
+      reviewedTerms: activeTerms.filter((term) => term.lastReviewedAt !== null && term.lastReviewedAt >= todayStart).length,
+      capturedTerms: activeTerms.filter((term) => term.createdAt >= todayStart).length,
+      completedPieces: digestItems.filter((item) =>
+        item.status === "complete" && (item.completedAt ?? item.lastReadAt ?? item.createdAt) >= todayStart
+      ).length,
+    };
 
     return {
       battery: languageBattery(activity.dailyScores),
+      todayActivity,
+      daysSinceActivity: activity.daysSinceActivity,
       heatmap: activity.heatmap,
       activeVocabulary: activeTerms.filter((term) => term.status >= 1 || term.reviewCount > 0).length,
       masteredPhrases: activeTerms.filter((term) => term.status >= 4).length,
       completedPieces: digestItems.filter((item) => item.status === "complete").length,
+      termCount: activeTerms.length,
       unreadDelivered: unreadItems.length,
       nextDigestTitle: nextDigest?.title ?? "A short reading from L2 is ready",
       nextDigestPreview: digestPreview(nextDigest),

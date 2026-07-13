@@ -5,6 +5,7 @@ import { z } from "zod";
 import { action, type ActionCtx } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import {
+  learningTargetValidator,
   roleplayCoachToolTypeValidator,
   roleplayDifficultyValidator,
   roleplayCastModeValidator,
@@ -181,36 +182,49 @@ export const generateScenario = action({
   args: {
     chatSessionId: v.id("chatSessions"),
     situation: v.string(),
+    learningFocus: v.optional(learningTargetValidator),
     pressure: roleplayPressureValidator,
     difficulty: v.optional(roleplayDifficultyValidator),
     castMode: roleplayCastModeValidator,
     language: v.string(),
+    masteryMissionId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args): Promise<Doc<"roleplaySessions"> | null> => {
     const profile = await requireAiAccess(ctx, "roleplay_scenario", 30);
     const situation = boundedText(args.situation, "Situation", 1200);
+    const learningFocus = args.learningFocus ? {
+      id: boundedText(args.learningFocus.id, "Learning focus id", 120),
+      categoryId: boundedText(args.learningFocus.categoryId, "Learning focus category", 120),
+      label: boundedText(args.learningFocus.label, "Learning focus label", 200),
+      outcome: boundedText(args.learningFocus.outcome, "Learning focus outcome", 600),
+      strategy: args.learningFocus.strategy,
+    } : undefined;
     const event = createWideEvent("roleplay_scenario_generate")
       .setUser(String(profile._id), { proficiency: profile.proficiency })
       .set("request.language", args.language)
       .set("request.pressure", args.pressure)
       .set("request.cast_mode", args.castMode)
+      .set("request.learning_focus", learningFocus?.id ?? "none")
       .startTiming("total");
 
     const pending = await ctx.runMutation(internal.roleplay.createPending, {
       chatSessionId: args.chatSessionId,
       request: {
         situation,
+        ...(learningFocus ? { learningFocus } : {}),
         pressure: args.pressure,
         ...(args.difficulty ? { difficulty: args.difficulty } : {}),
         castMode: args.castMode,
         language: args.language,
       },
+      masteryMissionId: args.masteryMissionId,
     }) as Doc<"roleplaySessions"> | null;
     if (!pending) throw new Error("Failed to create roleplay session.");
 
     try {
       const scenario = await generateRoleplayScenario(profile as UserProfile, {
         situation,
+        learningFocus,
         pressure: args.pressure,
         difficulty: args.difficulty,
         castMode: args.castMode,
@@ -513,6 +527,9 @@ Now create a concise evidence-based review for this language roleplay.
 
 Scenario: ${scenario.title}
 Objective: ${scenario.objective}
+${session.request.learningFocus ? `Selected learning focus: ${session.request.learningFocus.label}
+Practical focus goal: ${session.request.learningFocus.outcome}
+Judge whether the learner used this capability across the scenario's different contexts. Reflect concrete evidence in the existing response and expression criteria, without adding a fourth criterion or rewarding attempts that failed the real-world objective.` : ""}
 
 Precalculated conversation pace evidence:
 ${pace

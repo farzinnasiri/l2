@@ -22,14 +22,15 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
 import { cn } from "@/lib/utils";
-import type { UserProfile } from "@/types/user";
+import type { MasteryCriterion } from "@/types/mastery";
 
-type DashboardLevelData = {
-  battery: number;
-  activeVocabulary: number;
-  masteredPhrases: number;
-  completedPieces: number;
-  heatmap: number[];
+type MasteryLevel = {
+  currentLevel: number;
+  nextLevel: number;
+  criteria: MasteryCriterion[];
+  readiness: number;
+  isMaxLevel: boolean;
+  assessmentReady: boolean;
 };
 
 type Criterion = {
@@ -41,21 +42,9 @@ type Criterion = {
   icon: LucideIcon;
 };
 
-const levelTargets: Record<number, { active: number; mastered: number; pieces: number; days: number }> = {
-  1: { active: 30, mastered: 10, pieces: 5, days: 4 },
-  2: { active: 100, mastered: 35, pieces: 12, days: 7 },
-  3: { active: 220, mastered: 90, pieces: 24, days: 9 },
-  4: { active: 420, mastered: 180, pieces: 42, days: 10 },
-  5: { active: 700, mastered: 320, pieces: 70, days: 11 },
-};
-
 function pct(current: number, target: number) {
   if (target <= 0) return 100;
   return Math.round(Math.min(100, (current / target) * 100));
-}
-
-function activeDaysLast14(heatmap: number[]) {
-  return heatmap.slice(-14).filter((level) => level > 0).length;
 }
 
 function levelMeta(id: number) {
@@ -80,63 +69,20 @@ const levelIcons: Record<number, LucideIcon> = {
   6: Diamond,
 };
 
-function buildModel(data: DashboardLevelData, profile: UserProfile | null) {
-  const currentId = Math.min(Math.max(profile?.proficiency ?? 1, 1), 6);
-  const isMaxLevel = currentId >= 6;
-  const nextId = Math.min(currentId + 1, 6);
+function buildModel(level: MasteryLevel) {
+  const currentId = level.currentLevel;
+  const isMaxLevel = level.isMaxLevel;
+  const nextId = level.nextLevel;
   const current = levelMeta(currentId);
   const next = levelMeta(nextId);
-  const targets = levelTargets[currentId] ?? levelTargets[5];
-  const criteria: Criterion[] = [
-    {
-      id: "active",
-      label: "Active vocabulary",
-      current: data.activeVocabulary,
-      target: targets.active,
-      unit: "terms",
-      icon: Dumbbell,
-    },
-    {
-      id: "mastered",
-      label: "Stable phrases",
-      current: data.masteredPhrases,
-      target: targets.mastered,
-      unit: "phrases",
-      icon: CheckCircle2,
-    },
-    {
-      id: "reading",
-      label: "Reading exposure",
-      current: data.completedPieces,
-      target: targets.pieces,
-      unit: "pieces",
-      icon: BookOpenCheck,
-    },
-    {
-      id: "rhythm",
-      label: "Practice rhythm",
-      current: activeDaysLast14(data.heatmap),
-      target: targets.days,
-      unit: "days",
-      icon: Gauge,
-    },
-  ];
-  const readiness = Math.round(
-    criteria.reduce((sum, criterion) => sum + pct(criterion.current, criterion.target), 0) / criteria.length,
-  );
-  const ready = readiness >= 100 && !isMaxLevel;
+  const icons: Record<MasteryCriterion["id"], LucideIcon> = { active: Dumbbell, mastered: CheckCircle2, reading: BookOpenCheck, rhythm: Gauge };
+  const criteria: Criterion[] = level.criteria.map((criterion) => ({ ...criterion, icon: icons[criterion.id] }));
 
-  return { currentId, current, next, criteria, readiness, ready, isMaxLevel };
+  return { currentId, current, next, criteria, readiness: level.readiness, ready: level.assessmentReady, isMaxLevel };
 }
 
-export function LanguageLevelCard({
-  data,
-  profile,
-}: {
-  data: DashboardLevelData;
-  profile: UserProfile | null;
-}) {
-  const model = buildModel(data, profile);
+export function LanguageLevelCard({ level }: { level: MasteryLevel }) {
+  const model = buildModel(level);
   const [expanded, setExpanded] = useState(false);
   const AssessmentIcon = model.ready || model.isMaxLevel ? GraduationCap : Lock;
   const CurrentIcon = levelIcons[model.currentId] ?? CircleHelp;

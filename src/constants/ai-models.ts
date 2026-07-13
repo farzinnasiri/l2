@@ -1,8 +1,11 @@
 export const AI_MODELS = {
-    chat: process.env.CHAT_MODEL || "gpt-5.4",
+    guidedLearning: process.env.GUIDED_LEARNING_MODEL || "gpt-5.5",
+    readingCoach: process.env.READING_COACH_MODEL || "gpt-5.4",
+    roleplayLive: process.env.ROLEPLAY_LIVE_MODEL || "gpt-5.4",
+    roleplayCoach: process.env.ROLEPLAY_COACH_MODEL || "gpt-5.4",
     content: process.env.CONTENT_MODEL || "gpt-5.4",
     fast: process.env.FAST_MODEL || "gpt-5.4-mini",
-    roleplayScenario: process.env.ROLEPLAY_SCENARIO_MODEL || process.env.CHAT_MODEL || "gpt-5.4",
+    roleplayScenario: process.env.ROLEPLAY_SCENARIO_MODEL || "gpt-5.4",
     roleplayPromptCompiler: process.env.ROLEPLAY_PROMPT_COMPILER_MODEL || "gpt-5.4",
     roleplayReviewer: process.env.ROLEPLAY_REVIEWER_MODEL || "gpt-5",
     readingPlanner: process.env.READING_PLANNER_MODEL || "gpt-5.4-mini",

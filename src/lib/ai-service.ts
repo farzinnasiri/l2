@@ -26,7 +26,10 @@ export type ContextAwareMeaning = {
 };
 
 export type TextModelKind =
-    | "chat"
+    | "guidedLearning"
+    | "readingCoach"
+    | "roleplayLive"
+    | "roleplayCoach"
     | "content"
     | "fast"
     | "roleplayScenario"

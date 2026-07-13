@@ -164,7 +164,7 @@ Return structured output only.
 `.trim();
 
   const parsed = await structuredOutput(turnSchema, prompt, {
-    model: "chat",
+    model: "roleplayLive",
     temperature: 0.65,
     name: "roleplay_turn",
   });

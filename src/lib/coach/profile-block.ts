@@ -3,7 +3,7 @@ import { DOMAIN_LABELS } from "@/constants/onboarding";
 import { LANGUAGES } from "@/constants/languages";
 import type { CoachProfile } from "./types";
 
-const MISSION_LABELS: Record<number, string> = {
+const LEARNING_GOAL_LABELS: Record<number, string> = {
   1: "Social connections",
   2: "Professional advancement",
   3: "Travel and exploration",
@@ -27,7 +27,7 @@ export function buildCoachProfileBlock(profile: CoachProfile, targetLanguage: st
   const persona = getPersonaById(profile.persona ?? 1);
   const proficiency = getProficiencyById(profile.proficiency ?? 1);
   const domains = (profile.domains ?? []).map((domain) => DOMAIN_LABELS[domain]?.label ?? domain);
-  const missions = (profile.missions ?? []).map((mission) => MISSION_LABELS[mission] ?? `Mission ${mission}`);
+  const learningGoals = (profile.learningGoals ?? profile.missions ?? []).map((goal) => LEARNING_GOAL_LABELS[goal] ?? `Goal ${goal}`);
 
   return `USER PROFILE
 Name: ${profile.displayName ?? "Learner"}
@@ -38,7 +38,7 @@ Vocabulary range: ${proficiency.vocabulary}
 Sentence range: ${proficiency.sentenceLength}
 Allowed features: ${proficiency.features}
 Interests: ${compactList(domains)}
-Goals: ${compactList(missions)}
+Goals: ${compactList(learningGoals)}
 Preferred coach persona: ${persona.title}
 Preferred tone: ${persona.tone}
 Correction style: ${persona.correctionLevel}`;

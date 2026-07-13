@@ -10,6 +10,7 @@ import {
 import { maybeUserId, requireUserId } from "./users";
 import { FEED_CONFIG } from "../src/constants/feed";
 import { digestEligibility } from "../src/lib/digest-policy";
+import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
 
 const DIGEST_LIMITS = {
   listLimit: 100,
@@ -335,7 +336,7 @@ export const prepareGeneration = internalMutation({
         proficiency: user.proficiency!,
         domains: user.domains ?? [],
         persona: user.persona!,
-        missions: user.missions ?? [],
+        learningGoals: user.learningGoals ?? user.missions ?? [],
       },
     };
   },
@@ -400,6 +401,7 @@ export const updateProgress = mutation({
     id: v.id("digestItems"),
     progress: v.number(),
     currentSentenceIndex: v.number(),
+    masteryMissionId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
@@ -413,6 +415,13 @@ export const updateProgress = mutation({
       status: args.progress >= 100 ? "complete" : "in_progress",
       completedAt: args.progress >= 100 ? now : item.completedAt,
     });
+    if (args.progress >= 100 && item.status !== "complete") {
+      await completeMasteryMission(ctx, {
+        userId,
+        missionId: args.masteryMissionId,
+        sourceId: String(item._id),
+      });
+    }
     return null;
   },
 });

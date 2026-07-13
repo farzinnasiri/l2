@@ -1,0 +1,31 @@
+import type { LearningTarget, LearningTargetStrategy } from "@/lib/learning-targets/types";
+
+export type { LearningTarget } from "@/lib/learning-targets/types";
+
+export type GuidedLearningDifficulty = "simple" | "adaptive" | "challenge";
+export type GuidedLearningStrategy = LearningTargetStrategy;
+export type GuidedLearningPhase = "check" | "show" | "try" | "use" | "takeaway";
+export type GuidedLearningSupport = "high" | "medium" | "low";
+export type GuidedLearningEvidence = "not_assessed" | "struggling" | "supported" | "independent";
+export type GuidedLearningContextFamily = "transaction" | "schedule" | "personal" | "work" | "travel" | "social" | "service" | "narrative" | "instruction" | "comparison" | "other";
+
+export type GuidedLearningRequest = {
+  target: LearningTarget;
+  difficulty: GuidedLearningDifficulty;
+  language: string;
+};
+
+export type GuidedLearningTurn = {
+  message: string;
+  phase: GuidedLearningPhase;
+  support: GuidedLearningSupport;
+  challengeLevel: number;
+  evidence: {
+    result: GuidedLearningEvidence;
+    observation: string;
+    contextKey: string;
+    contextFamily: GuidedLearningContextFamily;
+  };
+  nextGoal: string;
+  completed: boolean;
+};

@@ -7,6 +7,7 @@ import {
   contentParagraphValidator,
 } from "./validators";
 import { maybeUserId, requireUserId } from "./users";
+import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
 
 const READING_LAB_LIMITS = {
   listLimit: 20,
@@ -81,6 +82,7 @@ export const createPending = internalMutation({
   args: {
     sessionId: v.id("chatSessions"),
     request: readingLabRequestValidator,
+    masteryMissionId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
@@ -93,6 +95,8 @@ export const createPending = internalMutation({
       sessionId: args.sessionId,
       status: "queued",
       request: args.request,
+      readProgress: 0,
+      masteryMissionId: args.masteryMissionId,
       completedAt: null,
       createdAt: now,
       updatedAt: now,
@@ -109,6 +113,36 @@ export const createPending = internalMutation({
     });
     await ctx.db.patch(id, { coachSessionId });
     return await ctx.db.get(id);
+  },
+});
+
+export const recordConsumption = mutation({
+  args: {
+    id: v.id("readingLabPieces"),
+    progress: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const piece = await ctx.db.get(args.id);
+    if (!piece || piece.userId !== userId) throw new ConvexError("Reading not found");
+    if (piece.status !== "ready") throw new ConvexError("Reading is not ready");
+
+    const now = Date.now();
+    const progress = Math.max(piece.readProgress ?? 0, Math.min(100, Math.round(args.progress)));
+    await ctx.db.patch(args.id, {
+      readProgress: progress,
+      startedReadingAt: piece.startedReadingAt ?? now,
+      consumedAt: progress >= 100 ? piece.consumedAt ?? now : piece.consumedAt,
+      updatedAt: now,
+    });
+    if (progress >= 100 && !piece.consumedAt) {
+      await completeMasteryMission(ctx, {
+        userId,
+        missionId: piece.masteryMissionId,
+        sourceId: String(piece._id),
+      });
+    }
+    return { progress };
   },
 });
 

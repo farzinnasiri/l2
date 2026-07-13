@@ -1,0 +1,204 @@
+import type { MasteryFamily, MasteryLaunch } from "../../../src/types/mastery";
+import type { MasteryState } from "./state";
+
+export type MasteryCandidate = {
+  activityId: string;
+  family: MasteryFamily;
+  title: string;
+  detail: string;
+  reasonCode: string;
+  launch: MasteryLaunch;
+  need: number;
+  urgency: number;
+  goalFit: number;
+  levelFit: number;
+  variety: number;
+  continuity: number;
+};
+
+const GOAL_NAMES: Record<number, string> = {
+  1: "social situations",
+  2: "professional communication",
+  3: "travel and navigation",
+  4: "complex ideas",
+  5: "daily life",
+};
+
+const DOMAIN_NAMES: Record<string, string> = {
+  food_dining: "food and eating out",
+  work_office: "work and office life",
+  tech_software: "technology",
+  social_life: "social life",
+  travel_nav: "travel and navigation",
+  news_events: "current events",
+  psychology: "psychology",
+  history: "history and society",
+  philosophy: "philosophy and ideas",
+  science: "science",
+};
+
+function bounded(value: number) {
+  return Math.max(0, Math.min(1, value));
+}
+
+function common(input: MasteryState, activityId: string, family: MasteryFamily) {
+  const repeated = input.recentActivityIds.includes(activityId);
+  const externalSupply = family === "input" && input.exposureChannels.includes("media")
+    || family === "production" && input.exposureChannels.includes("people");
+  return {
+    goalFit: input.learningGoals.length > 0 ? 1 : 0.45,
+    levelFit: input.proficiency <= 2 ? 0.9 : 0.75,
+    variety: repeated ? 0 : 1,
+    continuity: externalSupply ? 0.45 : 1,
+  };
+}
+
+function focus(input: MasteryState) {
+  const domainId = input.domains[0];
+  const goal = GOAL_NAMES[input.learningGoals[0] ?? 5] ?? "daily life";
+  return {
+    domainId,
+    topic: domainId ? DOMAIN_NAMES[domainId] ?? domainId.replaceAll("_", " ") : goal,
+    goal,
+  };
+}
+
+export function buildCandidates(input: MasteryState, options: { recovery: boolean }): MasteryCandidate[] {
+  const candidates: MasteryCandidate[] = [];
+  const selectedFocus = focus(input);
+  const practiceSize = input.rhythm === "immersion" && !options.recovery ? 10 : 5;
+  const readingLength = options.recovery ? "short" : input.rhythm === "immersion" ? "long" : "medium";
+  const difficulty = options.recovery ? "simple" : input.battery >= 70 ? "challenge" : "adaptive";
+
+  if (input.termCount === 0) {
+    candidates.push({
+      activityId: "capture_first_term",
+      family: "capture",
+      title: "Capture your first useful phrase",
+      detail: `Start a working vocabulary for ${selectedFocus.topic}.`,
+      reasonCode: "library_empty",
+      launch: { kind: "capture", targetCount: 1, domainId: selectedFocus.domainId },
+      need: 1,
+      urgency: 1,
+      ...common(input, "capture_first_term", "capture"),
+    });
+  }
+
+  if (input.termCount > 0 && input.overdueTerms > 0) {
+    candidates.push({
+      activityId: "practice_overdue",
+      family: "retrieval",
+      title: `Review ${Math.min(practiceSize, input.overdueTerms)} due terms`,
+      detail: "Retrieve them before their memory trace cools.",
+      reasonCode: "terms_due",
+      launch: { kind: "practice", mode: "smart", size: practiceSize, sessionPurpose: "Recover due vocabulary" },
+      need: bounded(input.overdueTerms / practiceSize),
+      urgency: 1,
+      ...common(input, "practice_overdue", "retrieval"),
+    });
+  }
+
+  if (input.hardTerms > 0) {
+    candidates.push({
+      activityId: "practice_hardest",
+      family: "retrieval",
+      title: "Revisit your hardest terms",
+      detail: "Repair vocabulary that has resisted earlier reviews.",
+      reasonCode: "hard_terms",
+      launch: { kind: "practice", mode: "hardest", size: practiceSize, sessionPurpose: "Repair difficult vocabulary" },
+      need: bounded(input.hardTerms / practiceSize),
+      urgency: 0.72,
+      ...common(input, "practice_hardest", "retrieval"),
+    });
+  }
+
+  if (input.freshTerms > 0) {
+    candidates.push({
+      activityId: "practice_newest",
+      family: "retrieval",
+      title: "Stabilize your newest terms",
+      detail: "Use recent captures while their context is still fresh.",
+      reasonCode: "fresh_terms",
+      launch: { kind: "practice", mode: "newest", size: practiceSize, sessionPurpose: "Stabilize recent vocabulary" },
+      need: bounded(input.freshTerms / practiceSize),
+      urgency: 0.68,
+      ...common(input, "practice_newest", "retrieval"),
+    });
+  }
+
+  const unread = input.unreadDigests[0];
+  if (unread) {
+    candidates.push({
+      activityId: "digest_unread",
+      family: "input",
+      title: `Read “${unread.title}”`,
+      detail: "Close an open reading loop before adding more input.",
+      reasonCode: "digest_waiting",
+      launch: { kind: "digest", digestItemId: unread.id },
+      need: bounded((input.daysSinceInput ?? 4) / 4),
+      urgency: 0.9,
+      ...common(input, "digest_unread", "input"),
+    });
+  }
+
+  candidates.push({
+    activityId: "reading_goal_domain",
+    family: "input",
+    title: `${readingLength === "long" ? "Read deeply" : "Read"} about ${selectedFocus.topic}`,
+    detail: `Build comprehension through a ${difficulty} ${readingLength} reading.`,
+    reasonCode: "input_range",
+    launch: {
+      kind: "reading_lab",
+      format: input.proficiency <= 2 ? "dialogue" : "essay",
+      topic: selectedFocus.topic,
+      topicSource: selectedFocus.domainId ? "interest" : "custom",
+      domainId: selectedFocus.domainId,
+      length: readingLength,
+      difficulty,
+    },
+    need: bounded((input.daysSinceInput ?? 5) / 5),
+    urgency: input.unreadDigests.length ? 0.35 : 0.7,
+    ...common(input, "reading_goal_domain", "input"),
+  });
+
+  candidates.push({
+    activityId: "roleplay_goal_domain",
+    family: "production",
+    title: `Handle a ${selectedFocus.goal} conversation`,
+    detail: `Practice producing language in ${selectedFocus.topic}.`,
+    reasonCode: "production_gap",
+    launch: {
+      kind: "roleplay",
+      situation: `A realistic ${selectedFocus.goal} situation involving ${selectedFocus.topic}. The learner must reach a clear practical outcome.`,
+      difficulty,
+      pressure: difficulty === "simple" ? "gentle" : difficulty === "challenge" ? "chaotic" : "realistic",
+      castMode: options.recovery ? "one" : input.rhythm === "immersion" ? "moving" : "multi",
+    },
+    need: bounded((input.daysSinceProduction ?? 7) / 7),
+    urgency: 0.7,
+    ...common(input, "roleplay_goal_domain", "production"),
+  });
+
+  const recurring = input.recurringActions.find((action) => action.count >= 2);
+  if (recurring) {
+    candidates.push({
+      activityId: "repair_recurring_issue",
+      family: "repair",
+      title: recurring.title,
+      detail: "Put this recurring issue under pressure in a new conversation.",
+      reasonCode: "recurring_issue",
+      launch: {
+        kind: "roleplay",
+        situation: `Create a short realistic conversation that repeatedly requires the learner to repair this issue: ${recurring.title}. ${recurring.detail}`,
+        difficulty: "adaptive",
+        pressure: "realistic",
+        castMode: "one",
+      },
+      need: bounded(recurring.count / 5),
+      urgency: bounded(recurring.count / 4),
+      ...common(input, "repair_recurring_issue", "repair"),
+    });
+  }
+
+  return candidates;
+}

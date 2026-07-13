@@ -2,9 +2,9 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { MISSIONS } from "@/constants/onboarding";
+import { LEARNING_GOALS } from "@/constants/onboarding";
 
-interface MissionStepProps {
+interface LearningGoalStepProps {
     name: string;
     value: number[];
     onChange: (value: number[]) => void;
@@ -12,8 +12,8 @@ interface MissionStepProps {
 }
 
 
-export function MissionStep({ name, value, onChange }: MissionStepProps) {
-    const toggleMission = (id: number) => {
+export function LearningGoalStep({ name, value, onChange }: LearningGoalStepProps) {
+    const toggleLearningGoal = (id: number) => {
         if (value.includes(id)) {
             onChange(value.filter((m) => m !== id));
         } else if (value.length < 2) {
@@ -25,18 +25,18 @@ export function MissionStep({ name, value, onChange }: MissionStepProps) {
         <div className="flex flex-col items-center gap-8 w-full max-w-lg mx-auto px-4">
             <div className="text-center space-y-2">
                 <h2 className="text-3xl font-bold">Final one, {name} 😉</h2>
-                <p className="text-muted-foreground">What&apos;s your primary mission? (Select 1-2)</p>
+                <p className="text-muted-foreground">What do you want this language to help you do? (Select 1-2)</p>
             </div>
 
             <div className="flex flex-col gap-4 w-full">
-                {MISSIONS.map((mission) => {
+                {LEARNING_GOALS.map((mission) => {
                     const isSelected = value.includes(mission.id);
                     return (
                         <motion.button
                             key={mission.id}
                             whileHover={{ x: 10 }}
                             whileTap={{ scale: 0.98 }}
-                            onClick={() => toggleMission(mission.id)}
+                            onClick={() => toggleLearningGoal(mission.id)}
                             className={cn(
                                 "relative w-full rounded-3xl text-left transition-colors duration-300 group bg-card border-2",
                                 isSelected ? "border-transparent" : "border-muted"

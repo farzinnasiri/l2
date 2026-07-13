@@ -6,6 +6,8 @@ import {
   missionValidator,
   personaValidator,
   proficiencyValidator,
+  trainingRhythmValidator,
+  exposureChannelValidator,
 } from "./validators";
 
 async function identityUser(ctx: QueryCtx | MutationCtx) {
@@ -135,12 +137,15 @@ export const saveOnboarding = mutation({
     proficiency: proficiencyValidator,
     domains: v.array(v.string()),
     persona: personaValidator,
-    missions: v.array(missionValidator),
+    learningGoals: v.array(missionValidator),
+    trainingRhythm: trainingRhythmValidator,
+    exposureChannels: v.array(exposureChannelValidator),
   },
   handler: async (ctx, args) => {
     const userId = await getOrCreateUserId(ctx);
     await ctx.db.patch("users", userId, {
       ...args,
+      missions: args.learningGoals,
       onboardingStatus: "completed",
       updatedAt: Date.now(),
     });

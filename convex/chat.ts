@@ -2,10 +2,11 @@ import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
+import { l2ExpressionValidator } from "./validators";
 
 const CHAT_LIMITS = {
-  maxTurnsPerSession: 20,
-  defaultMessageLimit: 80,
+  maxTurnsPerSession: 30,
+  defaultMessageLimit: 60,
 };
 
 export const getMostRecentSession = query({
@@ -71,6 +72,9 @@ export const listSessionHistory = query({
         const roleplay = coachSession.roleplaySessionId
           ? await ctx.db.get(coachSession.roleplaySessionId)
           : null;
+        const guidedLearning = coachSession.guidedLearningSessionId
+          ? await ctx.db.get(coachSession.guidedLearningSessionId)
+          : null;
         return {
           coachSessionId: coachSession._id,
           mode: coachSession.mode,
@@ -89,6 +93,14 @@ export const listSessionHistory = query({
             title: roleplay.scenario?.title,
             setting: roleplay.scenario?.setting,
             createdAt: roleplay.createdAt,
+          } : null,
+          guidedLearningSession: guidedLearning ? {
+            _id: guidedLearning._id,
+            targetLabel: guidedLearning.request.target.label,
+            targetOutcome: guidedLearning.request.target.outcome,
+            difficulty: guidedLearning.request.difficulty,
+            status: guidedLearning.status,
+            createdAt: guidedLearning.createdAt,
           } : null,
         };
       })).then((items) => items.filter((item) => item !== null)),
@@ -169,6 +181,7 @@ export const appendTurn = internalMutation({
     expectedTurnCount: v.number(),
     userContent: v.string(),
     assistantContent: v.string(),
+    assistantExpression: v.optional(l2ExpressionValidator),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
@@ -213,6 +226,7 @@ export const appendTurn = internalMutation({
       sessionId: args.sessionId,
       role: "assistant",
       content: args.assistantContent,
+      expression: args.assistantExpression,
       sequence: sequence + 1,
       createdAt: now,
     });

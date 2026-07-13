@@ -3,6 +3,8 @@
  * Toggle experimental or optional features on/off.
  */
 export const FEATURES = {
+    /** Experimental animated L2 coach identity */
+    COACH_FACE_ENABLED: true,
     /** Text-to-Speech functionality for terms and sentences */
     TTS_ENABLED: true,
     /** Import user-provided material into the shared reading experience */

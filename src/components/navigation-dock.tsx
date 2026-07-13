@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { useContent } from "@/components/content-context";
 import { FEED_CONFIG } from "@/constants/feed";
 import { useSoundEffects } from "@/components/sound-effects-provider";
+import { L2Face } from "@/components/l2-face/l2-face";
+import { FEATURES } from "@/constants/features";
 
 type NavItem = {
     name: string;
@@ -93,10 +95,10 @@ export function FloatingDock() {
     }
 
     return (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 sm:bottom-6">
             <motion.div
                 layout
-                className="flex items-center gap-2 rounded-full border bg-card/95 p-2 shadow-lg ring-1 ring-border/50 backdrop-blur-md"
+                className="flex items-center gap-2.5 rounded-full border bg-card/95 p-2.5 shadow-lg ring-1 ring-border/50 backdrop-blur-md"
                 initial={{ y: 100, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 transition={{ type: "spring", damping: 20, stiffness: 300 }}
@@ -112,7 +114,7 @@ export function FloatingDock() {
                                 if (pathname !== item.path) playSound("ui.tap");
                                 router.push(item.path);
                             }}
-                            className="relative flex size-12 items-center justify-center rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                            className="group relative flex size-14 items-center justify-center rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                             aria-label={item.name}
                             aria-current={isActive ? "page" : undefined}
                         >
@@ -131,12 +133,20 @@ export function FloatingDock() {
                                 />
                             )}
                             {Icon ? (
-                                <Icon
-                                    className={cn(
-                                        "relative z-10 h-6 w-6 transition-colors duration-300",
-                                        isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-                                    )}
-                                />
+                                item.path === "/chat" && FEATURES.COACH_FACE_ENABLED ? (
+                                    <L2Face
+                                        expression={isActive ? "happy" : "neutral"}
+                                        size="dock"
+                                        className="relative z-10 transition-transform duration-200 group-hover:scale-105"
+                                    />
+                                ) : (
+                                    <Icon
+                                        className={cn(
+                                            "relative z-10 h-6 w-6 transition-colors duration-300",
+                                            isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                                        )}
+                                    />
+                                )
                             ) : null}
                             {/* Badge for Digest */}
                             {item.hasBadge && (

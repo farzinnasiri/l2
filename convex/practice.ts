@@ -1,8 +1,10 @@
 import { v } from "convex/values";
-import { internalQuery, query } from "./_generated/server";
+import { ConvexError } from "convex/values";
+import { internalQuery, mutation, query } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
-import { languageValidator } from "./validators";
+import { languageValidator, practiceModeValidator, practiceSizeValidator } from "./validators";
 import { requireUserId } from "./users";
+import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
 
 const PRACTICE_LIMITS = {
   candidateTerms: 200,
@@ -17,22 +19,13 @@ const PRACTICE_LIMITS = {
   },
 } as const;
 
-const practiceModeValidator = v.union(
-  v.literal("smart"),
-  v.literal("newest"),
-  v.literal("hardest"),
-  v.literal("random"),
-);
-
-const sessionSizeValidator = v.union(v.literal(5), v.literal(10));
-
 type PracticeMode = "smart" | "newest" | "hardest" | "random";
 type TermDoc = Doc<"terms">;
 
 export const selectSessionTerms = query({
   args: {
     language: languageValidator,
-    sessionSize: sessionSizeValidator,
+    sessionSize: practiceSizeValidator,
     mode: practiceModeValidator,
   },
   handler: async (ctx, args) => {
@@ -49,6 +42,89 @@ export const selectSessionTerms = query({
       terms: selectTerms(candidates.filter((term) => !term.isArchived), args.sessionSize, args.mode, Date.now()),
       hasTerms: candidates.some((term) => !term.isArchived),
     };
+  },
+});
+
+export const startSession = mutation({
+  args: {
+    language: languageValidator,
+    sessionSize: practiceSizeValidator,
+    mode: practiceModeValidator,
+    masteryMissionId: v.optional(v.id("masteryMissions")),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    let mode = args.mode;
+    let sessionSize = args.sessionSize;
+    if (args.masteryMissionId) {
+      const mission = await ctx.db.get(args.masteryMissionId);
+      if (!mission || mission.userId !== userId || mission.launch.kind !== "practice") throw new ConvexError("Practice Mission not found");
+      if (mission.status === "completed" || mission.status === "replaced" || mission.status === "blocked") throw new ConvexError("Practice Mission is unavailable");
+      mode = mission.launch.mode;
+      sessionSize = mission.launch.size;
+      if (mission.status === "pending") {
+        await ctx.db.patch(mission._id, { status: "in_progress", startedAt: Date.now(), updatedAt: Date.now() });
+      }
+    }
+    const candidates = await ctx.db.query("terms")
+      .withIndex("by_userId_and_language_and_createdAt", (q) => q.eq("userId", userId).eq("language", args.language))
+      .order("desc").take(PRACTICE_LIMITS.candidateTerms);
+    const terms = selectTerms(candidates.filter((term) => !term.isArchived), sessionSize, mode, Date.now());
+    if (!terms.length) return { sessionId: null, terms, hasTerms: candidates.some((term) => !term.isArchived) };
+    const sessionId = await ctx.db.insert("practiceSessions", {
+      userId,
+      language: args.language,
+      masteryMissionId: args.masteryMissionId,
+      mode,
+      requestedSize: sessionSize,
+      termIds: terms.map((term) => term._id),
+      completedTermIds: [],
+      promotedTermIds: [],
+      difficultTermIds: [],
+      status: "active",
+      startedAt: Date.now(),
+    });
+    return { sessionId, terms, hasTerms: true };
+  },
+});
+
+export const recordResult = mutation({
+  args: {
+    sessionId: v.id("practiceSessions"),
+    termId: v.id("terms"),
+    outcome: v.union(v.literal("promote"), v.literal("review")),
+    difficult: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const userId = await requireUserId(ctx);
+    const [session, term] = await Promise.all([ctx.db.get(args.sessionId), ctx.db.get(args.termId)]);
+    if (!session || session.userId !== userId || session.status !== "active") throw new ConvexError("Practice session not found");
+    if (!term || term.userId !== userId || !session.termIds.includes(args.termId)) throw new ConvexError("Practice term not found");
+    if (session.completedTermIds.includes(args.termId)) return null;
+    const now = Date.now();
+    const nextStatus = args.outcome === "promote" ? Math.min(4, term.status + 1) : term.status;
+    await ctx.db.patch(term._id, {
+      status: nextStatus as 0 | 1 | 2 | 3 | 4,
+      reviewCount: term.reviewCount + 1,
+      lastReviewedAt: now,
+      lastPracticeSessionId: session._id,
+      updatedAt: now,
+    });
+    const completedTermIds = [...session.completedTermIds, term._id];
+    const promotedTermIds = args.outcome === "promote" ? [...session.promotedTermIds, term._id] : session.promotedTermIds;
+    const difficultTermIds = args.difficult ? [...session.difficultTermIds, term._id] : session.difficultTermIds;
+    const completed = completedTermIds.length >= session.termIds.length;
+    await ctx.db.patch(session._id, {
+      completedTermIds,
+      promotedTermIds,
+      difficultTermIds,
+      status: completed ? "completed" : "active",
+      completedAt: completed ? now : undefined,
+    });
+    if (completed) {
+      await completeMasteryMission(ctx, { userId, missionId: session.masteryMissionId, sourceId: String(session._id) });
+    }
+    return null;
   },
 });
 

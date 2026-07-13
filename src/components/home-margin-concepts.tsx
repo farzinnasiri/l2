@@ -65,7 +65,7 @@ function MarginColumn({ side }: { side: "left" | "right" }) {
                 {GLYPHS.filter((glyph) => glyph.side === side).map((glyph, index) => (
                     <span
                         key={`${side}-${glyph.character}-${index}`}
-                        className="absolute select-none text-foreground opacity-[0.045] dark:opacity-[0.07]"
+                        className="absolute select-none text-foreground opacity-[0.09] dark:opacity-[0.07]"
                         style={{
                             left: `${glyph.x}%`,
                             top: `${glyph.y}%`,

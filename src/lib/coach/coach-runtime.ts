@@ -2,13 +2,20 @@ import { CHAT_CONFIG } from "@/constants/chat-config";
 import type { ChatMessage } from "@/types/chat";
 import { buildFlowPrompt } from "./flow-prompts";
 import { runCoachTurn } from "./runtime";
+import { buildCoachPromptStack, logCoachPromptStack } from "./prompt-stack";
+import { buildGeneralChatPersonality } from "./general-chat-prompt";
+import { runGeneralChatTurn, type GeneralChatReply } from "./general-chat-runtime";
 import type { CoachQuickAction, CoachTurnContext } from "./types";
 
 function historyMessages(history: ChatMessage[]) {
   return history.map((message) => ({
     role: message.role === "assistant" ? ("assistant" as const) : ("user" as const),
-    content: message.content,
+    content: `[${promptTimestamp(message.createdAt)}] ${message.content}`,
   }));
+}
+
+export function promptTimestamp(date: Date) {
+  return `${date.toISOString().slice(0, 19).replace("T", " ")} UTC`;
 }
 
 function buildQuickActionPrompt(action: CoachQuickAction) {
@@ -21,12 +28,34 @@ The user asked for useful vocabulary. Pick a small number of high-value words or
 The user asked for a grammar point. Choose one structure that matters in the reading. Explain it briefly in context and give one tiny practice prompt.`,
     discuss: `QUICK ACTION: DISCUSS
 The user wants to discuss the ideas in the reading. Ask a concrete opinion question tied to the reading's topic. Keep it conversational, not academic.`,
+    simplify: `QUICK ACTION: SIMPLIFY
+Restate your previous response in simpler, shorter language appropriate for the learner's level. Preserve the meaning, use more familiar words and sentence structures, and do not add a new lesson or question.`,
+    explain_more: `QUICK ACTION: EXPLAIN MORE
+Elaborate on your previous response. Clarify the idea with one useful detail or concrete example, while staying concise and appropriate for the learner's level.`,
+    help_reply: `QUICK ACTION: HELP ME REPLY
+The learner's mind has gone blank. Help them form their own response to the current conversation. Offer two short, natural reply options in the target language with meaningfully different directions or tones. Add a brief English gloss only if it helps at their level.`,
   };
   return prompts[action];
 }
 
-export async function generateCoachReply(context: CoachTurnContext) {
-  return await runCoachTurn({
+export async function generateCoachReply(context: CoachTurnContext): Promise<GeneralChatReply> {
+  if (context.flow.kind === "general") {
+    const messages = buildCoachPromptStack({
+      profile: context.profile,
+      targetLanguage: context.targetLanguage,
+      flowPrompt: buildFlowPrompt(context.flow),
+      extraSystemPrompts: [
+        buildGeneralChatPersonality(context.profile, context.targetLanguage),
+        ...(context.quickAction ? [buildQuickActionPrompt(context.quickAction)] : []),
+      ],
+      history: historyMessages(context.history),
+      userMessage: `[${promptTimestamp(new Date())}] ${context.userMessage}`,
+    });
+    logCoachPromptStack("general", messages);
+    return await runGeneralChatTurn(messages);
+  }
+
+  const content = await runCoachTurn({
     mode: context.flow.kind === "reading_lab" ? "reading_lab" : "general",
     profile: context.profile,
     targetLanguage: context.targetLanguage,
@@ -37,4 +66,5 @@ export async function generateCoachReply(context: CoachTurnContext) {
     temperature: 0.75,
     maxTokens: CHAT_CONFIG.maxResponseTokens,
   });
+  return { content };
 }

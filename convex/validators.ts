@@ -81,13 +81,240 @@ export const contentStatusValidator = v.union(
   v.literal("complete"),
 );
 
+export const contentOriginValidator = v.union(
+  v.literal("daily"),
+  v.literal("imported"),
+);
+
+export const readingImportKindValidator = v.union(
+  v.literal("text"),
+  v.literal("images"),
+  v.literal("pdf"),
+);
+
+export const trainingRhythmValidator = v.union(
+  v.literal("pulse"),
+  v.literal("flow"),
+  v.literal("immersion"),
+);
+
+export const exposureChannelValidator = v.union(
+  v.literal("l2_only"),
+  v.literal("media"),
+  v.literal("people"),
+  v.literal("work_study"),
+  v.literal("local_environment"),
+);
+
+export const masteryFamilyValidator = v.union(
+  v.literal("retrieval"),
+  v.literal("input"),
+  v.literal("production"),
+  v.literal("repair"),
+  v.literal("capture"),
+);
+
+export const masteryMissionStatusValidator = v.union(
+  v.literal("pending"),
+  v.literal("in_progress"),
+  v.literal("completed"),
+  v.literal("replaced"),
+  v.literal("blocked"),
+);
+
+export const l2ExpressionValidator = v.union(
+  v.literal("neutral"),
+  v.literal("happy"),
+  v.literal("sad"),
+  v.literal("angry"),
+  v.literal("confused"),
+  v.literal("suspicious"),
+  v.literal("wideEyed"),
+  v.literal("pokerFace"),
+  v.literal("oneEyeClosed"),
+  v.literal("sideEye"),
+  v.literal("playful"),
+  v.literal("surprised"),
+  v.literal("sleepy"),
+  v.literal("winking"),
+  v.literal("thinking"),
+  v.literal("excited"),
+);
+
+export const masteryPlanStatusValidator = v.union(v.literal("active"), v.literal("completed"));
+
+export const practiceModeValidator = v.union(
+  v.literal("smart"),
+  v.literal("newest"),
+  v.literal("hardest"),
+  v.literal("random"),
+);
+
+export const practiceSizeValidator = v.union(v.literal(5), v.literal(10));
+
+export const masteryLaunchValidator = v.union(
+  v.object({
+    kind: v.literal("practice"),
+    mode: practiceModeValidator,
+    size: practiceSizeValidator,
+    sessionPurpose: v.string(),
+  }),
+  v.object({
+    kind: v.literal("digest"),
+    digestItemId: v.id("digestItems"),
+  }),
+  v.object({
+    kind: v.literal("reading_lab"),
+    format: v.union(v.literal("essay"), v.literal("article"), v.literal("dialogue"), v.literal("letter")),
+    topic: v.string(),
+    topicSource: v.union(v.literal("interest"), v.literal("adjacent"), v.literal("custom"), v.literal("surprise")),
+    domainId: v.optional(v.string()),
+    length: v.union(v.literal("short"), v.literal("medium"), v.literal("long")),
+    difficulty: v.union(v.literal("simple"), v.literal("adaptive"), v.literal("challenge")),
+  }),
+  v.object({
+    kind: v.literal("roleplay"),
+    situation: v.string(),
+    difficulty: v.union(v.literal("simple"), v.literal("adaptive"), v.literal("challenge")),
+    pressure: v.union(v.literal("gentle"), v.literal("realistic"), v.literal("chaotic")),
+    castMode: v.union(v.literal("one"), v.literal("multi"), v.literal("moving")),
+  }),
+  v.object({
+    kind: v.literal("capture"),
+    targetCount: v.number(),
+    domainId: v.optional(v.string()),
+  }),
+);
+
+export const practiceSessionStatusValidator = v.union(
+  v.literal("active"),
+  v.literal("completed"),
+  v.literal("abandoned"),
+);
+
 export const chatRoleValidator = v.union(v.literal("user"), v.literal("assistant"));
 
 export const coachSessionModeValidator = v.union(
   v.literal("general"),
   v.literal("reading_lab"),
   v.literal("roleplay"),
+  v.literal("guided_learning"),
 );
+
+export const guidedLearningDifficultyValidator = v.union(
+  v.literal("simple"),
+  v.literal("adaptive"),
+  v.literal("challenge"),
+);
+
+export const learningTargetStrategyValidator = v.union(
+  v.literal("systems"),
+  v.literal("communication"),
+);
+
+export const learningContextFamilyValidator = v.union(
+  v.literal("transaction"),
+  v.literal("schedule"),
+  v.literal("personal"),
+  v.literal("work"),
+  v.literal("travel"),
+  v.literal("social"),
+  v.literal("service"),
+  v.literal("narrative"),
+  v.literal("instruction"),
+  v.literal("comparison"),
+  v.literal("other"),
+);
+
+export const learningTargetValidator = v.object({
+  id: v.string(),
+  categoryId: v.string(),
+  label: v.string(),
+  outcome: v.string(),
+  strategy: learningTargetStrategyValidator,
+});
+
+export const guidedLearningRequestValidator = v.object({
+  target: learningTargetValidator,
+  difficulty: guidedLearningDifficultyValidator,
+  language: v.string(),
+});
+
+export const guidedLearningStatusValidator = v.union(
+  v.literal("starting"),
+  v.literal("active"),
+  v.literal("completed"),
+  v.literal("failed"),
+);
+
+export const guidedLearningPhaseValidator = v.union(
+  v.literal("check"),
+  v.literal("show"),
+  v.literal("try"),
+  v.literal("use"),
+  v.literal("takeaway"),
+);
+
+export const guidedLearningSupportValidator = v.union(
+  v.literal("high"),
+  v.literal("medium"),
+  v.literal("low"),
+);
+
+export const guidedLearningEvidenceValidator = v.union(
+  v.literal("not_assessed"),
+  v.literal("struggling"),
+  v.literal("supported"),
+  v.literal("independent"),
+);
+
+export const guidedLearningMessageRoleValidator = v.union(
+  v.literal("user"),
+  v.literal("assistant"),
+);
+
+export const guidedLearningSessionValidator = v.object({
+  _id: v.id("guidedLearningSessions"),
+  _creationTime: v.number(),
+  userId: v.id("users"),
+  chatSessionId: v.id("chatSessions"),
+  coachSessionId: v.optional(v.id("coachSessions")),
+  status: guidedLearningStatusValidator,
+  request: guidedLearningRequestValidator,
+  phase: guidedLearningPhaseValidator,
+  support: guidedLearningSupportValidator,
+  challengeLevel: v.number(),
+  turnCount: v.number(),
+  softTurnTarget: v.number(),
+  hardTurnLimit: v.number(),
+  independentSuccesses: v.number(),
+  independentContextFamilies: v.optional(v.array(learningContextFamilyValidator)),
+  nextGoal: v.string(),
+  error: v.optional(v.string()),
+  createdAt: v.number(),
+  updatedAt: v.number(),
+  completedAt: v.union(v.number(), v.null()),
+});
+
+export const guidedLearningMessageValidator = v.object({
+  _id: v.id("guidedLearningMessages"),
+  _creationTime: v.number(),
+  userId: v.id("users"),
+  guidedLearningSessionId: v.id("guidedLearningSessions"),
+  role: guidedLearningMessageRoleValidator,
+  content: v.string(),
+  sequence: v.number(),
+  clientTurnId: v.optional(v.string()),
+  evidence: v.optional(guidedLearningEvidenceValidator),
+  evidenceObservation: v.optional(v.string()),
+  createdAt: v.number(),
+});
+
+export const guidedLearningCompletedTurnValidator = v.object({
+  session: v.union(guidedLearningSessionValidator, v.null()),
+  userMessage: v.union(guidedLearningMessageValidator, v.null()),
+  assistantMessage: v.union(guidedLearningMessageValidator, v.null()),
+});
 
 export const roleplayReviewStatusValidator = v.union(
   v.literal("pending"),
@@ -201,6 +428,7 @@ export const roleplayScenarioValidator = v.object({
 
 export const roleplayRequestValidator = v.object({
   situation: v.string(),
+  learningFocus: v.optional(learningTargetValidator),
   pressure: roleplayPressureValidator,
   difficulty: v.optional(roleplayDifficultyValidator),
   castMode: roleplayCastModeValidator,
@@ -346,13 +574,3 @@ export const readingLabScenarioValidator = v.object({
   targetLevel: v.number(),
   entropyNonce: v.string(),
 });
-export const contentOriginValidator = v.union(
-  v.literal("daily"),
-  v.literal("imported"),
-);
-
-export const readingImportKindValidator = v.union(
-  v.literal("text"),
-  v.literal("images"),
-  v.literal("pdf"),
-);

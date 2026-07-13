@@ -166,7 +166,7 @@ export function TextSelectionPopover({
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest("[data-reading-selection-popover]")) return;
+      if (target?.closest("[data-text-selection-popover]")) return;
       onClose();
     };
 
@@ -183,7 +183,7 @@ export function TextSelectionPopover({
   return createPortal(
     <AnimatePresence>
       <motion.div
-        data-reading-selection-popover
+        data-text-selection-popover
         layout
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}

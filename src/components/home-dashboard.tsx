@@ -38,9 +38,18 @@ import { useSoundEffects } from "@/components/sound-effects-provider";
 import { useOnboarding } from "@/components/onboarding-provider";
 import { LanguageLevelCard } from "@/components/language-level-card";
 import { LearningActionsPanel } from "@/components/learning-actions-panel";
+import { HomeCoachPreview } from "@/components/home-coach-preview";
+import { FEATURES } from "@/constants/features";
 
 type DashboardData = {
     battery: number;
+    todayActivity: {
+        reviewedTerms: number;
+        capturedTerms: number;
+        completedPieces: number;
+    };
+    daysSinceActivity: number | null;
+    termCount: number;
     activeVocabulary: number;
     masteredPhrases: number;
     completedPieces: number;
@@ -66,23 +75,35 @@ function initials(name?: string | null, email?: string | null) {
         .join("") || "L2";
 }
 
-function firstName(name?: string | null, email?: string | null) {
-    const source = name || email?.split("@")[0] || "Your";
-    return source.split(/[\s._-]+/).filter(Boolean)[0] || "Your";
+function firstName(name?: string | null) {
+    if (!name || name.includes("@")) return null;
+    return name.split(/[\s._-]+/).filter(Boolean)[0] || null;
 }
 
 function useDashboardData(): DashboardData | undefined | null {
     const { user } = useAuth();
     const { language } = useLanguage();
-    const dashboard = useQuery(api.dashboard.get, user ? { language } : "skip");
+    const dashboard = useQuery(
+        api.dashboard.get,
+        user ? { language, timezoneOffsetMinutes: new Date().getTimezoneOffset() } : "skip",
+    );
 
     if (dashboard === undefined || dashboard === null) return dashboard;
     return dashboard;
 }
 
+function useMasteryOverview() {
+    const { user } = useAuth();
+    const { language } = useLanguage();
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+    const date = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    return useQuery(api.mastery.getOverview, user ? { language, timeZone, localDate: `${date.year}-${date.month}-${date.day}` } : "skip");
+}
+
 function LanguageBattery({ value }: { value: number }) {
     const chargeColor = value < 40
-        ? "bg-destructive"
+        ? "bg-amber-500"
         : value < 65
             ? "bg-amber-500"
             : value < 85
@@ -364,10 +385,12 @@ function RecentlyCapturedPanel({ terms }: { terms: Doc<"terms">[] }) {
 export function HomeDashboard() {
     const { user, loading } = useAuth();
     const data = useDashboardData();
+    const mastery = useMasteryOverview();
     const { playSound } = useSoundEffects();
     const { profile } = useOnboarding();
+    const learnerName = firstName(profile?.displayName) ?? firstName(user?.displayName);
 
-    if (loading || !user || data === undefined) {
+    if (loading || !user || data === undefined || mastery === undefined) {
         return (
             <main className="min-h-screen px-5 py-8">
                 <div className="mx-auto max-w-3xl space-y-4">
@@ -390,7 +413,7 @@ export function HomeDashboard() {
                         <div>
                             <h1 className="text-3xl font-bold tracking-tight">Home</h1>
                             <p className="mt-1 text-sm text-muted-foreground">
-                                {firstName(user.displayName, user.email)}&apos;s dashboard
+                                {learnerName ? `${learnerName}’s dashboard` : "Your dashboard"}
                             </p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -406,12 +429,16 @@ export function HomeDashboard() {
                     </header>
 
                     <div className="space-y-5">
-                        <LanguageLevelCard
-                            data={data}
-                            profile={profile}
-                        />
+                        {FEATURES.COACH_FACE_ENABLED && (
+                            <HomeCoachPreview
+                                firstName={learnerName}
+                                data={data}
+                            />
+                        )}
 
-                        <div className="grid gap-5 lg:grid-cols-2">
+                        <LanguageLevelCard level={mastery.level} />
+
+                        <div id="learning-options" className="grid scroll-mt-6 gap-5 lg:grid-cols-2">
                             <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
                                 <div className="mb-4">
                                     <h2 className="text-sm font-semibold">Quick actions</h2>
@@ -433,7 +460,7 @@ export function HomeDashboard() {
                             <LearningActionsPanel />
                         </div>
 
-                        <ConsistencyPanel charge={data.battery} heatmap={data.heatmap} />
+                        <ConsistencyPanel charge={mastery.battery} heatmap={mastery.heatmap} />
 
                         <RecentlyCapturedPanel terms={data.recentTerms} />
                     </div>

@@ -24,6 +24,7 @@ import { FEED_CONFIG } from "@/constants/feed";
 import { useAuth } from "@/components/auth-context";
 import { Button } from "@/components/ui/button";
 import { TextSelectionPopover } from "@/components/digest/text-selection-popover";
+import type { TextSelection } from "@/types/text-selection";
 import { createWideEvent } from "@/lib/wide-events";
 import { TTSSegment, useTTS } from "@/components/tts-context";
 import { FEATURES } from "@/constants/features";
@@ -36,14 +37,6 @@ import { extractSentenceSelectionContext } from "@/lib/text-selection-context";
 import { paragraphPlaybackSegments, playbackPosition, readingPlaybackSegments, sentenceSegmentId } from "@/lib/reading-playback";
 
 // Text selection state
-interface TextSelection {
-    text: string;
-    position: { x: number; y: number };
-    sentenceId: string;
-    sentenceText: string;
-    contextBefore?: string;
-    contextAfter?: string;
-}
 // Max words that can be selected
 const MAX_SELECTION_WORDS = 5;
 
@@ -51,6 +44,7 @@ interface ContentReaderProps {
     item: ContentItem;
     onClose: () => void;
     onUpdate: () => void;
+    masteryMissionId?: Id<"masteryMissions">;
 }
 
 // Mode icons
@@ -76,7 +70,7 @@ function getSentenceSegmentId(paragraphIndex: number, sentenceIndex: number): st
     return sentenceSegmentId(paragraphIndex, sentenceIndex);
 }
 
-export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
+export function ContentReader({ item, onClose, onUpdate, masteryMissionId }: ContentReaderProps) {
     const { user } = useAuth();
     const { stop: stopTTS, activeSegmentId } = useTTS();
     const updateReadProgress = useMutation(api.digest.updateProgress);
@@ -238,13 +232,14 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                 id: item.id as Id<"digestItems">,
                 progress: currentProgress,
                 currentSentenceIndex: currentIdx,
+                masteryMissionId,
             });
             onUpdate();
         };
 
         const debounce = setTimeout(saveProgress, 500);
         return () => clearTimeout(debounce);
-    }, [calculateProgress, sentenceIndex, paragraphIndex, phase, mode, user?.uid, item.id, onUpdate, updateReadProgress]);
+    }, [calculateProgress, sentenceIndex, paragraphIndex, phase, mode, user?.uid, item.id, masteryMissionId, onUpdate, updateReadProgress]);
 
     // Handle bookmark
     const handleBookmark = async () => {
@@ -295,6 +290,7 @@ export function ContentReader({ item, onClose, onUpdate }: ContentReaderProps) {
                 id: item.id as Id<"digestItems">,
                 progress: 100,
                 currentSentenceIndex: 0,
+                masteryMissionId,
             });
             onUpdate();
         }

@@ -21,7 +21,7 @@ export const CHAT_CONFIG = {
      * Maximum number of user turns per session before requiring a new session.
      * This is the single source of truth for the turn limit.
      */
-    maxTurnsPerSession: 20,
+    maxTurnsPerSession: 30,
 
     // =========================================================================
     // Language Rules

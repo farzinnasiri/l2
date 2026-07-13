@@ -64,6 +64,7 @@ export function chatMessageFromDoc(doc: Doc<"chatMessages">): ChatMessage {
         id: doc._id,
         role: doc.role,
         content: doc.content,
+        expression: doc.expression,
         createdAt: new Date(doc.createdAt),
     };
 }

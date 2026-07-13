@@ -1,7 +1,11 @@
+import type { LearningTarget } from "@/lib/learning-targets/types";
+
 export type RoleplayPressure = "gentle" | "realistic" | "chaotic";
 export type RoleplayDifficulty = "simple" | "adaptive" | "challenge";
 export type RoleplayCastMode = "one" | "multi" | "moving";
 export type RoleplayStatus = "draft" | "ready" | "active" | "completed" | "failed";
+
+export type RoleplayLearningFocus = LearningTarget;
 
 export type RoleplayCharacter = {
   id: string;
@@ -57,6 +61,7 @@ export type RoleplayScenario = {
 
 export type RoleplayRequest = {
   situation: string;
+  learningFocus?: RoleplayLearningFocus;
   pressure: RoleplayPressure;
   difficulty?: RoleplayDifficulty;
   castMode: RoleplayCastMode;

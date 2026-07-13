@@ -1,0 +1,162 @@
+"use node";
+
+import { v } from "convex/values";
+import { action } from "./_generated/server";
+import { internal } from "./_generated/api";
+import {
+  guidedLearningDifficultyValidator,
+  guidedLearningCompletedTurnValidator,
+  guidedLearningSessionValidator,
+  learningTargetValidator,
+} from "./validators";
+import { boundedText, requireAiAccess } from "./lib/aiAccess";
+import { createWideEvent } from "../src/lib/wide-events";
+import { generateGuidedLearningTurn } from "../src/lib/guided-learning/runtime";
+import type { GuidedLearningRequest } from "../src/lib/guided-learning/types";
+import type { Doc, Id } from "./_generated/dataModel";
+
+type GuidedLearningCompletedTurn = {
+  session: Doc<"guidedLearningSessions"> | null;
+  userMessage: Doc<"guidedLearningMessages"> | null;
+  assistantMessage: Doc<"guidedLearningMessages"> | null;
+};
+
+export const start = action({
+  args: {
+    chatSessionId: v.id("chatSessions"),
+    target: learningTargetValidator,
+    difficulty: guidedLearningDifficultyValidator,
+    language: v.string(),
+  },
+  returns: v.union(guidedLearningSessionValidator, v.null()),
+  handler: async (ctx, args): Promise<Doc<"guidedLearningSessions"> | null> => {
+    const profile = await requireAiAccess(ctx, "guided_learning", 80);
+    const request: GuidedLearningRequest = {
+      target: {
+        ...args.target,
+        label: boundedText(args.target.label, "Learning target", 120),
+        outcome: boundedText(args.target.outcome, "Learning outcome", 500),
+      },
+      difficulty: args.difficulty,
+      language: boundedText(args.language, "Language", 80),
+    };
+    const event = createWideEvent("guided_learning_start")
+      .setUser(String(profile._id), { proficiency: profile.proficiency })
+      .set("target.id", request.target.id)
+      .set("target.strategy", request.target.strategy)
+      .set("difficulty", request.difficulty)
+      .startTiming("total");
+
+    const pending = await ctx.runMutation(internal.guidedLearning.create, {
+      chatSessionId: args.chatSessionId,
+      request,
+    }) as Doc<"guidedLearningSessions"> | null;
+    if (!pending) throw new Error("Could not create the learning session.");
+
+    try {
+      const opening = await generateGuidedLearningTurn({
+        profile,
+        request,
+        phase: pending.phase,
+        support: pending.support,
+        challengeLevel: pending.challengeLevel,
+        turnCount: 0,
+        independentSuccesses: 0,
+        history: [],
+        userMessage: "Begin this learning session with the smallest useful diagnostic.",
+        opening: true,
+      });
+      const active = await ctx.runMutation(internal.guidedLearning.activate, {
+        sessionId: pending._id,
+        message: opening.message,
+        phase: opening.phase,
+        support: opening.support,
+        challengeLevel: opening.challengeLevel,
+        nextGoal: opening.nextGoal,
+      }) as Doc<"guidedLearningSessions"> | null;
+      event.endTiming("total").set("session.id", String(pending._id)).success().emit();
+      return active;
+    } catch (error) {
+      await ctx.runMutation(internal.guidedLearning.fail, {
+        sessionId: pending._id,
+        error: error instanceof Error ? error.message : "Learning session failed to start.",
+      });
+      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error").emit();
+      throw error;
+    }
+  },
+});
+
+export const sendTurn = action({
+  args: {
+    sessionId: v.id("guidedLearningSessions"),
+    clientTurnId: v.string(),
+    expectedTurnCount: v.number(),
+    content: v.string(),
+  },
+  returns: guidedLearningCompletedTurnValidator,
+  handler: async (ctx, args): Promise<GuidedLearningCompletedTurn> => {
+    const persisted = await ctx.runQuery(internal.guidedLearning.getTurnByClientId, {
+      sessionId: args.sessionId,
+      clientTurnId: args.clientTurnId,
+    });
+    if (persisted?.assistantMessage) return persisted;
+
+    const profile = await requireAiAccess(ctx, "guided_learning", 80);
+    const content = boundedText(args.content, "Response", 4000);
+    const runtime = await ctx.runQuery(internal.guidedLearning.getRuntime, {
+      sessionId: args.sessionId,
+    }) as {
+      session: Doc<"guidedLearningSessions">;
+      messages: Doc<"guidedLearningMessages">[];
+    };
+    if (runtime.session.status !== "active") throw new Error("This learning session is no longer active.");
+
+    const event = createWideEvent("guided_learning_turn")
+      .setUser(String(profile._id), { proficiency: profile.proficiency })
+      .set("session.id", String(args.sessionId))
+      .set("target.id", runtime.session.request.target.id)
+      .set("turn.expected", args.expectedTurnCount)
+      .startTiming("total");
+
+    try {
+      const turn = await generateGuidedLearningTurn({
+        profile,
+        request: runtime.session.request,
+        phase: runtime.session.phase,
+        support: runtime.session.support,
+        challengeLevel: runtime.session.challengeLevel,
+        turnCount: runtime.session.turnCount,
+        independentSuccesses: runtime.session.independentSuccesses,
+        history: runtime.messages.map((message) => ({ role: message.role, content: message.content })),
+        userMessage: content,
+      });
+      const completed = await ctx.runMutation(internal.guidedLearning.appendTurn, {
+        sessionId: args.sessionId as Id<"guidedLearningSessions">,
+        clientTurnId: args.clientTurnId,
+        expectedTurnCount: args.expectedTurnCount,
+        userContent: content,
+        assistantContent: turn.message,
+        phase: turn.phase,
+        support: turn.support,
+        challengeLevel: turn.challengeLevel,
+        evidence: turn.evidence.result,
+        evidenceObservation: turn.evidence.observation,
+        evidenceContextKey: turn.evidence.contextKey,
+        evidenceContextFamily: turn.evidence.contextFamily,
+        nextGoal: turn.nextGoal,
+        modelCompleted: turn.completed,
+      });
+      event
+        .endTiming("total")
+        .set("evidence", turn.evidence.result)
+        .set("phase", turn.phase)
+        .success()
+        .emit();
+      return completed;
+    } catch (error) {
+      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error").emit();
+      throw error;
+    }
+  },
+});

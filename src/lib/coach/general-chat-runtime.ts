@@ -1,0 +1,41 @@
+import { ChatOpenRouter } from "@langchain/openrouter";
+import { z } from "zod";
+import { L2_EXPRESSIONS, type L2Expression } from "@/types/l2-expression";
+import type { CoachPromptMessage } from "./prompt-stack";
+
+const generalChatReplySchema = z.object({
+  message: z.string().min(1).describe("The conversational reply shown to the learner. Never include JSON or expression metadata in this text."),
+  expression: z.enum(L2_EXPRESSIONS).nullable().describe("A new visible L2 face expression, or null when the face should remain unchanged."),
+});
+
+export type GeneralChatReply = {
+  content: string;
+  expression?: L2Expression;
+};
+
+function openRouterKey() {
+  const key = process.env.OPENROUTER_API_KEY;
+  if (!key) throw new Error("OPENROUTER_API_KEY is missing from the Convex environment.");
+  return key;
+}
+
+export async function runGeneralChatTurn(messages: CoachPromptMessage[]): Promise<GeneralChatReply> {
+  const primaryModel = process.env.GENERAL_CHAT_MODEL || "x-ai/grok-4.5";
+  const fallbackModel = process.env.GENERAL_CHAT_FALLBACK_MODEL || "openai/gpt-5.4";
+  const model = new ChatOpenRouter(primaryModel, {
+    apiKey: openRouterKey(),
+    models: [primaryModel, fallbackModel],
+    temperature: 0.78,
+    maxTokens: 240,
+    siteName: "L2",
+  });
+  const structured = model.withStructuredOutput(generalChatReplySchema, {
+    name: "l2_general_chat_reply",
+    strict: true,
+  });
+  const response = await structured.invoke(messages);
+  return {
+    content: response.message.trim(),
+    expression: response.expression ?? undefined,
+  };
+}

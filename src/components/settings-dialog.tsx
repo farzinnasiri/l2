@@ -28,7 +28,7 @@ import { toast } from "sonner";
 import { useTTS } from "@/components/tts-context";
 import { VOICES, DEFAULT_VOICE } from "@/lib/tts-config";
 import { Speed } from "@/types";
-import { PROFICIENCY_LEVELS, PERSONAS, MISSIONS, DOMAIN_LABELS } from "@/constants/onboarding";
+import { PROFICIENCY_LEVELS, PERSONAS, LEARNING_GOALS, DOMAIN_LABELS } from "@/constants/onboarding";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/auth-context";
 import { useMutation, useQuery } from "convex/react";
@@ -271,13 +271,13 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                         </span>
                                     </div>
                                     <div className="flex flex-col gap-2 py-1">
-                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Missions</span>
+                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Learning goals</span>
                                         <div className="flex flex-wrap gap-1.5">
-                                            {profile.missions?.map(id => {
-                                                const mission = MISSIONS.find(m => m.id === id);
-                                                return mission ? (
+                                            {(profile.learningGoals ?? profile.missions ?? []).map(id => {
+                                                const goal = LEARNING_GOALS.find(m => m.id === id);
+                                                return goal ? (
                                                     <div key={id} className="px-2.5 py-0.5 bg-primary/10 rounded-full text-[10px] border border-primary/20 font-medium text-primary">
-                                                        {mission.icon} {mission.title}
+                                                        {goal.icon} {goal.title}
                                                     </div>
                                                 ) : null;
                                             })}
