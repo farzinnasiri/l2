@@ -51,6 +51,9 @@ change build tooling casually.
 - If you touch Convex code, read `convex/_generated/ai/guidelines.md` first.
 - New experimental behavior should be behind `src/constants/features.ts` unless
   the feature is clearly permanent.
+- Instrument new features so product usage, outcomes, and failures are observable.
+- Trace AI interactions when a feature calls an LLM, with the relevant user and session context.
+- Use the existing observability infrastructure; inspect the code before extending it.
 
 ## Source-of-Truth Boundaries
 
