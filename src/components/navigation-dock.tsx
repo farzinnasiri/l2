@@ -10,6 +10,8 @@ import { FEED_CONFIG } from "@/constants/feed";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { L2Face } from "@/components/l2-face/l2-face";
 import { FEATURES } from "@/constants/features";
+import { useAuth } from "@/components/auth-context";
+import { shouldShowFloatingDock } from "@/components/navigation-visibility";
 
 type NavItem = {
     name: string;
@@ -78,6 +80,7 @@ export function FloatingDock() {
     const pathname = usePathname();
     const router = useRouter();
     const { playSound } = useSoundEffects();
+    const { user, loading: authLoading } = useAuth();
 
     // Safely try to use content context (may not be available yet)
     let unreadCount = 0;
@@ -90,7 +93,7 @@ export function FloatingDock() {
         // Context not available, show no badge
     }
 
-    if (pathname.startsWith("/onboarding") || pathname.startsWith("/login")) {
+    if (!shouldShowFloatingDock({ pathname, authLoading, signedIn: !!user })) {
         return null;
     }
 
