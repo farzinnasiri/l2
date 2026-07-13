@@ -169,7 +169,7 @@ export function IntroductionWalkthrough({ onComplete, onSkip }: IntroductionWalk
                                 <div className="space-y-8 max-w-md w-full text-center">
                                     {slide.illustration && (
                                         <motion.div
-                                            initial={{ scale: 0 }}
+                                            initial={{ scale: 0.94 }}
                                             animate={{ scale: 1 }}
                                             transition={{ type: "spring", stiffness: 200, damping: 20 }}
                                             className="flex justify-center"
@@ -199,7 +199,7 @@ export function IntroductionWalkthrough({ onComplete, onSkip }: IntroductionWalk
                             {slide.type === 'completion' && (
                                 <div className="space-y-8 max-w-md w-full text-center">
                                     <motion.div
-                                        initial={{ scale: 0 }}
+                                        initial={{ scale: 0.94 }}
                                         animate={{ scale: 1 }}
                                         transition={{ type: "spring", stiffness: 200, damping: 15 }}
                                         className="flex justify-center"

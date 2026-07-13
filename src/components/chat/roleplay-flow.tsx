@@ -682,7 +682,7 @@ export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted, 
                   type="button"
                   onClick={() => setEntryPath(option.id)}
                   className={cn(
-                    "rounded-full px-3 py-2 text-sm font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                    "rounded-full px-3 py-2 text-sm font-semibold transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                     entryPath === option.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -716,7 +716,7 @@ export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted, 
                       type="button"
                       onClick={() => handleSelectBucket(bucket.id)}
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                         selected ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted/60 text-foreground hover:bg-muted",
                       )}
                     >
@@ -753,7 +753,7 @@ export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted, 
                         setCustomSituation("");
                       }}
                       className={cn(
-                        "flex min-h-40 flex-col rounded-2xl border p-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "flex min-h-40 flex-col rounded-2xl border p-3 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                         selected
                           ? "border-primary bg-primary-soft shadow-sm ring-1 ring-primary/20"
                           : "border-border/60 bg-muted/25 hover:border-border hover:bg-muted/40",
@@ -783,7 +783,7 @@ export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted, 
                             setCustomSkill("");
                           }}
                           className={cn(
-                            "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                            "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                             category.id === skillCategoryId && !customSkill.trim()
                               ? "bg-primary text-primary-foreground shadow-sm"
                               : "bg-muted/60 text-foreground hover:bg-muted",
@@ -811,7 +811,7 @@ export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted, 
                             setCustomSkill("");
                           }}
                           className={cn(
-                            "flex min-h-32 flex-col rounded-2xl border p-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                            "flex min-h-32 flex-col rounded-2xl border p-3 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                             selected
                               ? "border-primary bg-primary-soft shadow-sm ring-1 ring-primary/20"
                               : "border-border/60 bg-muted/25 hover:border-border hover:bg-muted/40",
@@ -979,7 +979,7 @@ function CustomSituationField({
   return (
     <div
       className={cn(
-        "rounded-2xl border p-3 transition-all",
+        "rounded-2xl border p-3 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)]",
         selected
           ? "border-primary bg-primary-soft shadow-sm ring-1 ring-primary/20"
           : "border-border/60 bg-muted/25 focus-within:border-primary/40 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/15",

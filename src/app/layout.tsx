@@ -12,8 +12,8 @@ import { TTSProvider } from "@/components/tts-context";
 import { ContentProvider } from "@/components/content-context";
 import { FloatingDock } from "@/components/navigation-dock";
 import { ThemeColorProvider } from "@/components/theme-color-provider";
-import { THEME_COLOR_STORAGE_KEY } from "@/constants/theme-colors";
 import { SoundEffectsProvider } from "@/components/sound-effects-provider";
+import { buildThemeColorBootstrapScript } from "@/lib/theme-color-bootstrap";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -45,16 +45,7 @@ import { OnboardingProvider } from "@/components/onboarding-provider";
 import { WalkthroughProvider } from "@/components/walkthrough-provider";
 import { DevServiceWorkerCleanup } from "@/components/dev-sw-cleanup";
 
-const themeColorScript = `
-(() => {
-  try {
-    const color = window.localStorage.getItem("${THEME_COLOR_STORAGE_KEY}");
-    if (["neutral", "blue", "green", "orange", "rose"].includes(color)) {
-      document.documentElement.dataset.themeColor = color;
-    }
-  } catch (_) {}
-})();
-`;
+const themeColorScript = buildThemeColorBootstrapScript();
 
 export default function RootLayout({
   children,
@@ -62,7 +53,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-theme-color="blue" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeColorScript }} />
       </head>

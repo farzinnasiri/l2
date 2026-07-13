@@ -27,22 +27,22 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
 
     const handleOptionSelect = (option: string) => {
         const isCorrect = option.toLowerCase() === term.term.toLowerCase();
-        playSound(isCorrect ? "practice.correct" : "practice.incorrect");
+        playSound(isCorrect ? "notification.success" : "notification.warning");
         setFeedback({ success: isCorrect, peeked: true });
     };
 
     const handleGrade = (success: boolean) => {
-        playSound(success ? "practice.correct" : "practice.incorrect");
+        playSound(success ? "notification.success" : "notification.warning");
         setFeedback({ success, peeked: showingOptions });
     };
 
     const handleNext = () => {
-        playSound("ui.tap");
+        playSound("navigation.forward");
         if (feedback) onComplete(feedback.success, feedback.peeked);
     };
 
     const revealTerm = () => {
-        if (!revealed) playSound("practice.reveal");
+        if (!revealed) playSound("overlay.expand");
         setRevealed(true);
     };
 
@@ -52,10 +52,11 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
             <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                 className="flex flex-col h-full space-y-6 items-center justify-center p-6 text-center"
             >
                 <div className="flex-1 flex flex-col items-center justify-center space-y-6 w-full">
-                    <div className={`text-xs font-bold uppercase tracking-[0.2em] px-3 py-1 rounded-full ${feedback.success ? 'bg-green-500/10 text-green-500' : 'bg-orange-500/10 text-orange-500'}`}>
+                    <div className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] ${feedback.success ? 'bg-success-soft text-success-foreground' : 'bg-learning-warning-soft text-learning-warning-foreground'}`}>
                         {feedback.success ? "Nicely done!" : "Reviewing soon"}
                     </div>
 
@@ -89,9 +90,10 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
 
     return (
         <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
+            initial={{ opacity: 0, transform: "translateX(16px)" }}
+            animate={{ opacity: 1, transform: "translateX(0px)" }}
+            exit={{ opacity: 0, transform: "translateX(-12px)" }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="flex flex-col h-full w-full space-y-6"
         >
             <div className="flex-1 flex flex-col justify-center">
@@ -107,7 +109,7 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
                                     key={i}
                                     onClick={revealTerm}
                                     className={`
-                                        relative cursor-pointer px-4 py-1 rounded-lg transition-all duration-500 select-none inline-flex items-center justify-center
+                                        relative cursor-pointer px-4 py-1 rounded-lg transition-[color,background-color,box-shadow,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] select-none inline-flex items-center justify-center
                                         ${revealed
                                             ? 'bg-primary/10 text-primary font-bold'
                                             : 'bg-slate-800 dark:bg-slate-200 text-transparent shadow-inner overflow-hidden hover:scale-[1.02]'
@@ -119,11 +121,11 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
                                         <motion.div
                                             className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent dark:via-black/5 w-full h-full"
                                             animate={{
-                                                x: ['-100%', '100%'],
+                                                transform: ['translateX(-100%)', 'translateX(100%)'],
                                             }}
                                             transition={{
-                                                duration: 1.5,
-                                                repeat: Infinity,
+                                                duration: 0.9,
+                                                repeat: 0,
                                                 ease: 'linear'
                                             }}
                                         />
@@ -163,7 +165,7 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
                                         key={i}
                                         variant="outline"
                                         size="lg"
-                                        className="h-14 rounded-xl text-lg font-medium hover:bg-primary/10 hover:border-primary transition-all"
+                                        className="h-14 rounded-xl text-lg font-medium hover:bg-primary/10 hover:border-primary"
                                         onClick={() => handleOptionSelect(option)}
                                     >
                                         {option}
@@ -183,9 +185,9 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
                                 <Button
                                     variant="ghost"
                                     size="lg"
-                                    className="h-14 rounded-2xl text-base font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-all"
+                                    className="h-14 rounded-2xl text-base font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/50"
                                     onClick={() => {
-                                        playSound("ui.tap");
+                                        playSound("overlay.expand");
                                         setShowingOptions(true);
                                     }}
                                 >
@@ -220,7 +222,7 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
                         <Button
                             variant="default"
                             size="lg"
-                            className="h-20 rounded-2xl text-lg font-bold bg-emerald-600 hover:bg-emerald-700"
+                            className="h-20 rounded-2xl bg-success text-lg font-bold text-background hover:bg-success/90"
                             onClick={() => handleGrade(true)}
                         >
                             Knew It

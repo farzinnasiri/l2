@@ -148,7 +148,7 @@ export function TextSelectionPopover({
       }
 
       setSaved(true);
-      playSound("term.saved");
+      playSound("interaction.confirm");
       onTermSaved?.();
       setTimeout(onClose, 700);
     } catch (err) {

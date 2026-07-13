@@ -27,7 +27,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { useSoundEffects } from "@/components/sound-effects-provider";
 
 type LearningAction = {
   id: string;
@@ -124,7 +123,6 @@ function LearningActionRow({
 export function LearningActionsPanel() {
   const { user } = useAuth();
   const { language } = useLanguage();
-  const { playSound } = useSoundEffects();
   const actions = useQuery(api.learningActions.list, user ? { language } : "skip");
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -134,7 +132,6 @@ export function LearningActionsPanel() {
   const paginatedActions = actions?.slice((currentPage - 1) * pageSize, currentPage * pageSize) ?? [];
 
   const openAction = (actionId: string) => {
-    playSound("ui.tap");
     const index = actions?.findIndex((action) => action.id === actionId) ?? 0;
     setPage(Math.floor(Math.max(index, 0) / pageSize) + 1);
     setOpen(true);
@@ -143,13 +140,12 @@ export function LearningActionsPanel() {
   const visibleActions = actions?.slice(0, 3) ?? [];
 
   return (
-    <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+    <section className="rounded-2xl border border-border/60 bg-transparent p-4 sm:p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold">Learning actions</h2>
         <button
           type="button"
           onClick={() => {
-            playSound("ui.tap");
             setPage(1);
             setOpen(true);
           }}

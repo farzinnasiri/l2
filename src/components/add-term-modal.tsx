@@ -150,7 +150,7 @@ export function AddTermModal({ uid, onTermAdded, masteryMissionId, defaultOpen =
                 onTermAdded(termFromDoc(saved));
             }
 
-            playSound("term.saved");
+            playSound("interaction.confirm");
             toast.success("Term added!");
             handleClose();
         } catch (error) {
@@ -176,7 +176,6 @@ export function AddTermModal({ uid, onTermAdded, masteryMissionId, defaultOpen =
     return (
         <Dialog open={open} onOpenChange={(v) => {
             if (v) {
-                playSound("ui.tap");
                 setOpen(true);
             } else {
                 handleClose();

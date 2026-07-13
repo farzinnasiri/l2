@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { L2Face } from "@/components/l2-face/l2-face";
 import { buildHomeBrief } from "@/lib/home-brief";
 import { MasteryMissions, type MasteryOverview } from "@/components/mastery-missions";
@@ -35,26 +36,47 @@ export function HomeCoachPreview({ firstName, data, mastery }: {
     initialEvent: "home_arrival",
     settleExpression: brief.expression,
   });
+  const reduceMotion = useReducedMotion();
 
   return (
-    <section className="relative overflow-hidden border-b border-border/70 px-1 pb-6 pt-2 sm:px-3 sm:pb-8">
+    <motion.section
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+      className="relative overflow-hidden border-b border-border/70 px-1 pb-6 pt-2 sm:px-3 sm:pb-8"
+    >
       <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_7rem] items-start gap-4 sm:grid-cols-[minmax(0,1fr)_9rem] sm:gap-8">
-        <div className="max-w-md">
+        <motion.div
+          initial={reduceMotion ? { opacity: 0 } : { transform: "translateY(12px)", opacity: 0 }}
+          animate={{ transform: "translateY(0px)", opacity: 1 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          className="max-w-md"
+        >
           <h2 className="text-[clamp(1.55rem,5vw,2.35rem)] font-bold leading-[1.02] tracking-[-0.04em]">
             {brief.headline}
           </h2>
-        </div>
+        </motion.div>
 
-        <div className="flex flex-col items-center pt-2">
+        <motion.div
+          initial={reduceMotion ? { opacity: 0 } : { transform: "translateY(8px) scale(0.96) rotate(-2deg)", opacity: 0 }}
+          animate={{ transform: "translateY(0px) scale(1) rotate(0deg)", opacity: 1 }}
+          transition={{ duration: 0.32, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+          className="flex flex-col items-center pt-2"
+        >
           <L2Face
             expression={expression}
             size="companion"
           />
-        </div>
+        </motion.div>
       </div>
-      <div className="relative z-10 mt-2 w-full">
+      <motion.div
+        initial={reduceMotion ? { opacity: 0 } : { transform: "translateY(8px)", opacity: 0 }}
+        animate={{ transform: "translateY(0px)", opacity: 1 }}
+        transition={{ duration: 0.26, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+        className="relative z-10 mt-2 w-full"
+      >
         <MasteryMissions overview={mastery} />
-      </div>
-    </section>
+      </motion.div>
+    </motion.section>
   );
 }

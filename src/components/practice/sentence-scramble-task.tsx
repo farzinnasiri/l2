@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useSoundEffects } from "@/components/sound-effects-provider";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { Eye } from "lucide-react";
 
 interface SentenceScrambleTaskProps {
@@ -59,7 +60,7 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
         const expectedWord = originalScramble[selections.length];
 
         if (word === expectedWord) {
-            playSound("practice.tile");
+            playSound("interaction.subtle");
             setSelections(prev => [...prev, word]);
             setPool(prev => prev.filter((_, i) => i !== index));
             setShake(false);
@@ -67,25 +68,25 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
             // Check completion
             if (selections.length + 1 === originalScramble.length) {
                 setTimeout(() => {
-                    playSound("practice.correct");
+                    playSound("notification.success");
                     setFeedback({ success: true, peeked: translationRevealed });
                 }, 300);
             }
         } else {
-            playSound("practice.incorrect");
+            playSound("notification.warning");
             setShake(true);
             setTimeout(() => setShake(false), 500);
         }
     };
 
     const handleNext = () => {
-        playSound("ui.tap");
+        playSound("navigation.forward");
         if (feedback) onComplete(feedback.success, feedback.peeked);
     };
 
     const revealTranslation = () => {
         if (translationRevealed) return;
-        playSound("practice.reveal");
+        playSound("overlay.expand");
         setTranslationRevealed(true);
     };
 
@@ -97,7 +98,7 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
                 className="flex flex-col h-full w-full space-y-6 items-center justify-center p-6 text-center"
             >
                 <div className="flex-1 flex flex-col items-center justify-center space-y-6 w-full">
-                    <div className={`text-xs font-bold uppercase tracking-[0.2em] px-3 py-1 rounded-full ${feedback.success && !feedback.peeked ? 'bg-green-500/10 text-green-500' : 'bg-orange-500/10 text-orange-500'}`}>
+                    <div className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] ${feedback.success && !feedback.peeked ? 'bg-success-soft text-success-foreground' : 'bg-learning-warning-soft text-learning-warning-foreground'}`}>
                         {feedback.success && !feedback.peeked ? "Correct!" : feedback.success ? "Correct with hint" : "Here is the answer"}
                     </div>
 
@@ -141,7 +142,7 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
                     <p className="text-xs font-bold text-muted-foreground/40 uppercase tracking-[0.2em] mb-2">Reconstruct the sentence</p>
                 </div>
 
-                <Card className={`relative p-6 border-2 min-h-[120px] flex flex-wrap content-center justify-center gap-2 bg-secondary/10 transition-colors duration-300 ${shake ? 'border-red-500/50 bg-red-500/5' : ''}`}>
+                <Card className={`relative flex min-h-[120px] flex-wrap content-center justify-center gap-2 border-2 bg-secondary/10 p-6 transition-colors duration-[var(--duration-fast)] ${shake ? 'border-destructive/50 bg-destructive/5' : ''}`}>
                     <div className="w-full flex flex-wrap justify-center items-center gap-x-2 gap-y-3">
                         {prefix.map((w, i) => (
                             <span key={`pre-${i}`} className="text-lg opacity-40 px-1">{w}</span>
@@ -152,8 +153,9 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
                         {selections.map((w, i) => (
                             <motion.span
                                 key={`sel-${i}`}
-                                initial={{ scale: 0.8, opacity: 0 }}
+                                initial={{ scale: 0.96, opacity: 0 }}
                                 animate={{ scale: 1, opacity: 1 }}
+                                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                                 className="bg-primary text-primary-foreground px-3 py-1 rounded-xl text-lg font-bold shadow-md"
                             >
                                 {w}
@@ -193,21 +195,22 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
                     </AnimatePresence>
                     {translationHint && (
                         <div className="absolute inset-x-0 -bottom-5 flex justify-center">
-                            <button
-                                type="button"
-                                onClick={revealTranslation}
-                                disabled={translationRevealed}
-                                className="
-                                    grid size-10 place-items-center rounded-full border border-border/70 bg-background text-muted-foreground
-                                    shadow-sm transition-colors hover:bg-muted hover:text-foreground
-                                    disabled:cursor-default disabled:border-primary/25 disabled:bg-primary/10 disabled:text-primary
-                                    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50
-                                "
-                                aria-label={translationRevealed ? "Translation shown" : "Reveal translation"}
-                                title={translationRevealed ? "Translation shown" : "Reveal translation"}
-                            >
-                                <Eye className="size-4" />
-                            </button>
+                            <IconTooltip label={translationRevealed ? "Translation shown" : "Reveal translation"}>
+                                <button
+                                    type="button"
+                                    onClick={revealTranslation}
+                                    disabled={translationRevealed}
+                                    className="
+                                        grid size-10 place-items-center rounded-full border border-border/70 bg-background text-muted-foreground
+                                        shadow-sm transition-colors hover:bg-muted hover:text-foreground
+                                        disabled:cursor-default disabled:border-primary/25 disabled:bg-primary/10 disabled:text-primary
+                                        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50
+                                    "
+                                    aria-label={translationRevealed ? "Translation shown" : "Reveal translation"}
+                                >
+                                    <Eye className="size-4" />
+                                </button>
+                            </IconTooltip>
                         </div>
                     )}
                 </Card>
@@ -223,15 +226,17 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
                             <motion.button
                                 key={`${word}-${i}`}
                                 layout
-                                initial={{ scale: 0, opacity: 0 }}
+                                initial={{ scale: 0.96, opacity: 0 }}
                                 animate={{ scale: 1, opacity: 1 }}
-                                exit={{ scale: 0, opacity: 0 }}
+                                exit={{ scale: 0.96, opacity: 0 }}
+                                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                                 onClick={() => handleTileClick(word, i)}
                                 className={`
                                     px-4 py-3 rounded-2xl text-lg font-semibold shadow-md border-b-4 
-                                    bg-card border-border active:border-b-0 active:translate-y-1 transition-all
+                                    bg-card border-border active:border-b-0 active:translate-y-1
+                                    transition-[background-color,border-color,box-shadow,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)]
                                     hover:bg-accent
-                                    ${shake ? 'border-red-500/50' : ''}
+                                    ${shake ? 'border-destructive/50' : ''}
                                 `}
                             >
                                 {word}
@@ -243,10 +248,10 @@ export function SentenceScrambleTask({ term, meaningIndex, onComplete }: Sentenc
 
             <div className="flex justify-center">
                 <Button
-                    variant="ghost"
-                    className="h-12 rounded-xl px-8 font-semibold shadow-sm bg-[#7a0115] hover:bg-[#9a0120] text-white"
+                    variant="destructive"
+                    className="h-12 rounded-xl px-8 font-semibold shadow-sm"
                     onClick={() => {
-                        playSound("practice.reveal");
+                        playSound("overlay.expand");
                         setFeedback({ success: false, peeked: translationRevealed });
                     }}
                 >

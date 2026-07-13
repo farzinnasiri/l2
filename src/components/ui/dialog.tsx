@@ -5,11 +5,42 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { useOptionalSensoryUI } from "@/lib/sensory-ui/config/provider"
+import type { SoundRole } from "@/lib/sensory-ui/config/sound-roles"
 
 function Dialog({
+  sound = "overlay.open",
+  closeSound = "overlay.close",
+  soundVolume,
+  onOpenChange,
+  open,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+}: React.ComponentProps<typeof DialogPrimitive.Root> & {
+  sound?: SoundRole | false
+  closeSound?: SoundRole | false
+  soundVolume?: number
+}) {
+  const sensoryUI = useOptionalSensoryUI()
+  const previousOpen = React.useRef(open)
+  const requestedOpen = React.useRef<boolean | null>(null)
+  const handleOpenChange = React.useCallback((open: boolean) => {
+    requestedOpen.current = open
+    const role = open ? sound : closeSound
+    if (role) void sensoryUI?.playSound(role, { volume: soundVolume })
+    onOpenChange?.(open)
+  }, [closeSound, onOpenChange, sensoryUI, sound, soundVolume])
+
+  React.useEffect(() => {
+    if (open === undefined || previousOpen.current === open) return
+    const wasRequested = requestedOpen.current === open
+    previousOpen.current = open
+    requestedOpen.current = null
+    if (open && !wasRequested && sound) {
+      void sensoryUI?.playSound(sound, { volume: soundVolume })
+    }
+  }, [open, sensoryUI, sound, soundVolume])
+
+  return <DialogPrimitive.Root data-slot="dialog" open={open} onOpenChange={handleOpenChange} {...props} />
 }
 
 function DialogTrigger({
@@ -38,7 +69,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:duration-200 data-[state=closed]:duration-150 ease-[var(--ease-out-quint)] fixed inset-0 z-50 bg-black/50",
         className
       )}
       {...props}
@@ -60,7 +91,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 outline-none sm:max-w-lg",
+          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=open]:duration-200 data-[state=closed]:duration-150 ease-[var(--ease-out-quint)] origin-center fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg outline-none sm:max-w-lg",
           className
         )}
         {...props}
@@ -69,7 +100,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-xs opacity-70 transition-[opacity,background-color,transform] duration-[var(--duration-press)] ease-[var(--ease-out-quint)] hover:opacity-100 active:scale-[0.94] motion-reduce:active:scale-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
             <span className="sr-only">Close</span>

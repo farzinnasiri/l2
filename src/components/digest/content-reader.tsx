@@ -255,12 +255,12 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
     const handleBookmark = async () => {
         if (!user?.uid) return;
         await toggleBookmark({ id: item.id as Id<"digestItems"> });
-        playSound(item.isBookmarked ? "ui.tap" : "term.saved");
+        playSound(item.isBookmarked ? "interaction.toggle" : "interaction.confirm");
     };
 
     // Start reading
     const handleStart = () => {
-        playSound("ui.tap");
+        playSound("navigation.forward");
         // Log content read start event
         createWideEvent('content_read_start')
             .setUser(user?.uid || 'anonymous')
@@ -283,7 +283,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
     const handleFinish = async () => {
         if (completionStarted.current) return;
         completionStarted.current = true;
-        playSound("session.complete");
+        playSound("hero.complete");
         // Log content read complete event
         createWideEvent('content_read_complete')
             .setUser(user?.uid || 'anonymous')

@@ -14,17 +14,14 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@/components/ui/dialog";
-import { useSoundEffects } from "@/components/sound-effects-provider";
 
 export function QuickCaptureLauncher({ uid }: { uid: string }) {
     const router = useRouter();
-    const { playSound } = useSoundEffects();
     const [chooserOpen, setChooserOpen] = useState(false);
     const [termOpen, setTermOpen] = useState(false);
     const [readingOpen, setReadingOpen] = useState(false);
 
     const choose = (kind: "term" | "reading") => {
-        playSound("ui.tap");
         setChooserOpen(false);
         if (kind === "term") setTermOpen(true);
         else setReadingOpen(true);
@@ -38,7 +35,6 @@ export function QuickCaptureLauncher({ uid }: { uid: string }) {
                         size="icon"
                         className="h-14 w-14 rounded-full shadow-lg"
                         aria-label="Capture a term or reading"
-                        onClick={() => playSound("ui.tap")}
                     >
                         <Plus className="h-6 w-6" />
                     </Button>

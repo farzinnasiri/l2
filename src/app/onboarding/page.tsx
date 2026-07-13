@@ -14,7 +14,8 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useTTS } from "@/components/tts-context";
 import { useTheme } from "next-themes";
-import { DEFAULT_THEME_COLOR, isThemeColor, saveThemeColor, ThemeColor } from "@/constants/theme-colors";
+import { DEFAULT_THEME_COLOR, isThemeColor, ThemeColor } from "@/constants/theme-colors";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 // Sub-components will be imported here
 import { NameStep } from "@/components/onboarding/name-step";
@@ -81,11 +82,13 @@ export default function OnboardingPage() {
     const { profile } = useOnboarding();
     const { voice, speed } = useTTS();
     const { theme = "system", setTheme } = useTheme();
+    const { playSound } = useSoundEffects();
     const router = useRouter();
     const saveOnboarding = useMutation(api.users.saveOnboarding);
     const saveSettings = useMutation(api.settings.save);
     const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
     const [step, setStep] = useState(0);
+    const [direction, setDirection] = useState<1 | -1>(1);
     const [formDraft, setFormDraft] = useState<Partial<UserProfile>>({});
     const [themeColor, setThemeColor] = useState<ThemeColor>(DEFAULT_THEME_COLOR);
     const hydratedSettings = useRef<string | null>(null);
@@ -98,7 +101,6 @@ export default function OnboardingPage() {
         if (storedSettings.theme) setTheme(storedSettings.theme);
         const savedColor = isThemeColor(storedSettings.themeColor) ? storedSettings.themeColor : DEFAULT_THEME_COLOR;
         setThemeColor(savedColor);
-        saveThemeColor(savedColor);
     }, [storedSettings, setTheme]);
     const profileFormData = useMemo(() => profileToFormData(profile), [profile]);
     const formData = useMemo(() => ({
@@ -106,8 +108,16 @@ export default function OnboardingPage() {
         ...formDraft,
     }), [profileFormData, formDraft]);
 
-    const nextStep = () => setStep((s) => Math.min(s + 1, TOTAL_STEPS - 1));
-    const prevStep = () => setStep((s) => Math.max(s - 1, 0));
+    const nextStep = () => {
+        setDirection(1);
+        playSound("navigation.forward");
+        setStep((s) => Math.min(s + 1, TOTAL_STEPS - 1));
+    };
+    const prevStep = () => {
+        setDirection(-1);
+        playSound("navigation.backward");
+        setStep((s) => Math.max(s - 1, 0));
+    };
 
     const updateData = (data: Partial<UserProfile>) => {
         setFormDraft((prev) => ({ ...prev, ...data }));
@@ -134,9 +144,11 @@ export default function OnboardingPage() {
                 theme,
                 themeColor,
             });
+            playSound("hero.milestone");
             router.push("/");
         } catch (error) {
             console.error("Error saving profile:", error);
+            playSound("notification.error");
         }
     };
 
@@ -153,10 +165,11 @@ export default function OnboardingPage() {
                 <AnimatePresence mode="wait">
                     <motion.div
                         key={step}
-                        initial={{ x: 20, opacity: 0 }}
-                        animate={{ x: 0, opacity: 1 }}
-                        exit={{ x: -20, opacity: 0 }}
-                        transition={{ duration: 0.3 }}
+                        custom={direction}
+                        initial={{ transform: `translateX(${direction * 24}px)`, opacity: 0 }}
+                        animate={{ transform: "translateX(0px)", opacity: 1 }}
+                        exit={{ transform: `translateX(${direction * -16}px)`, opacity: 0 }}
+                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                         className="w-full"
                     >
                         {step === 0 && <NameStep value={formData.displayName || ""} onChange={(v: string) => updateData({ displayName: v })} onNext={nextStep} />}
@@ -184,7 +197,7 @@ export default function OnboardingPage() {
                             variant="ghost"
                             size="icon"
                             onClick={prevStep}
-                            className="rounded-full w-14 h-14 border border-border bg-background/80 backdrop-blur-xl shadow-lg hover:scale-110 active:scale-95 transition-all text-muted-foreground hover:text-primary"
+                            className="rounded-full w-14 h-14 border border-border bg-background/80 backdrop-blur-xl shadow-lg hover:scale-[1.03] active:scale-95 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] text-muted-foreground hover:text-primary"
                         >
                             <ChevronLeft className="w-6 h-6" />
                         </Button>
@@ -196,9 +209,9 @@ export default function OnboardingPage() {
                     <AnimatePresence>
                         {(step !== 3 && step !== TOTAL_STEPS - 1) && (
                             <motion.div
-                                initial={{ scale: 0.8, opacity: 0 }}
+                                initial={{ scale: 0.94, opacity: 0 }}
                                 animate={{ scale: 1, opacity: 1 }}
-                                exit={{ scale: 0.8, opacity: 0 }}
+                                exit={{ scale: 0.94, opacity: 0 }}
                                 key="continue-btn"
                             >
                                 <Button
@@ -214,7 +227,7 @@ export default function OnboardingPage() {
                                     }
                                     size="lg"
                                     className={cn(
-                                        "rounded-full h-14 px-8 text-lg font-bold shadow-xl transition-all duration-300",
+                                        "rounded-full h-14 px-8 text-lg font-bold shadow-xl transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)]",
                                         (
                                             (step === 0 && formData.displayName) ||
                                             (step === 1 && formData.birthYear) ||

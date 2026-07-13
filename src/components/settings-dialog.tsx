@@ -43,6 +43,7 @@ import {
     ThemeColor,
 } from "@/constants/theme-colors";
 import { AppearancePicker } from "@/components/appearance-picker";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 
 
 
@@ -95,7 +96,6 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
             ? storedSettings.themeColor
             : DEFAULT_THEME_COLOR;
         setThemeColor(storedThemeColor);
-        saveThemeColor(storedThemeColor);
     }, [storedSettings, setVoice, setSpeed, setLanguage, setTheme, setSoundEffectsEnabled]);
 
     // Capture initial state when dialog opens
@@ -141,6 +141,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                 themeColor,
                 soundEffectsEnabled,
             });
+            playSound("notification.success");
             toast.success("Settings saved");
             setOpen(false);
 
@@ -150,6 +151,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
             }
         } catch (e) {
             console.error("Failed to save settings", e);
+            playSound("notification.error");
             toast.error("Failed to save settings");
         } finally {
             setSaving(false);
@@ -193,7 +195,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                     </TabsList>
 
                     {/* Profile Tab */}
-                    <TabsContent value="profile" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-left-2 duration-200">
+                    <TabsContent value="profile" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 duration-150">
                         {profile ? (
                             <div className="space-y-4 px-1">
                                 <div className="flex items-center justify-between">
@@ -295,68 +297,85 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
 
 
                     {/* Appearance Tab */}
-                    <TabsContent value="appearance" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-left-2 duration-200">
+                    <TabsContent value="appearance" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 duration-150">
                         <AppearancePicker theme={theme} themeColor={themeColor} onThemeChange={setTheme} onThemeColorChange={setThemeColor} />
 	                    </TabsContent>
 
                     {/* Voice Tab */}
-                    <TabsContent value="voice" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-left-2 duration-200">
+                    <TabsContent value="voice" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 duration-150">
                         <div className="space-y-3">
-                            <Label className="text-sm font-medium">Sound Effects</Label>
+                            <Label className="text-sm font-medium">Sound</Label>
                             <div className="flex items-center justify-between gap-4 rounded-lg bg-secondary/20 p-3">
                                 <div className="min-w-0">
-                                    <div className="text-sm font-medium">Tactile feedback</div>
+                                    <div className="text-sm font-medium">Sensory feedback</div>
                                     <p className="text-xs text-muted-foreground">
-                                        Subtle sounds for practice, saving, navigation, and completion.
+                                        L2 semantic palette · precise controls, airy surfaces, warm progress, and restrained warnings.
                                     </p>
                                 </div>
-                                <Switch
-                                    checked={soundEffectsEnabled}
-                                    onCheckedChange={(checked) => {
-                                        setSoundEffectsEnabled(checked);
-                                        if (checked) playSound("ui.tap");
-                                    }}
-                                    aria-label="Toggle sound effects"
-                                />
+                                <div className="flex shrink-0 items-center gap-1">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        disabled={!soundEffectsEnabled}
+                                        onClick={() => playSound("notification.success")}
+                                        className="h-8 gap-1.5 px-2 text-xs"
+                                    >
+                                        <Volume2 className="size-3.5" />
+                                        Preview
+                                    </Button>
+                                    <Switch
+                                        checked={soundEffectsEnabled}
+                                        onCheckedChange={(checked) => {
+                                            setSoundEffectsEnabled(checked);
+                                        }}
+                                        aria-label="Toggle sound effects"
+                                    />
+                                </div>
                             </div>
                         </div>
 
-                        <div className="space-y-3">
-                            <Label className="text-sm font-medium">Select Voice</Label>
-                            <div className="grid grid-cols-1 gap-2">
+                        <fieldset className="space-y-3">
+                            <legend className="text-sm font-medium">Select Voice</legend>
+                            <div className="grid grid-cols-1 gap-2" role="radiogroup">
                                 {VOICES.map((v) => (
                                     <div
                                         key={v.id}
                                         className={cn(
-                                            "flex items-center justify-between p-3 rounded-lg border cursor-pointer hover:bg-muted/50 transition-all",
+                                            "flex items-center justify-between rounded-lg border p-3 transition-[background-color,border-color,box-shadow] duration-[var(--duration-fast)]",
                                             voice === v.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border"
                                         )}
-                                        onClick={() => setVoice(v.id)}
                                     >
-                                        <div className="flex items-center gap-3">
-                                            <div className={cn("w-4 h-4 rounded-full border border-primary flex items-center justify-center", voice === v.id ? "bg-primary" : "bg-transparent")}>
-                                                {voice === v.id && <div className="w-1.5 h-1.5 rounded-full bg-primary-foreground" />}
-                                            </div>
+                                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                                            <input
+                                                type="radio"
+                                                name="settings-voice"
+                                                value={v.id}
+                                                checked={voice === v.id}
+                                                onChange={() => setVoice(v.id)}
+                                                className="size-4 accent-primary"
+                                            />
                                             <div>
                                                 <div className="font-medium text-sm">{v.label}</div>
                                                 <div className="text-xs text-muted-foreground">{v.gender} • {v.description}</div>
                                             </div>
-                                        </div>
-                                        <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                play("Ciao, piacere di conoscerti");
-                                            }}
-                                        >
-                                            <Volume2 className="h-4 w-4" />
-                                        </Button>
+                                        </label>
+                                        <IconTooltip label={`Preview ${v.label}`}>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                                onClick={() => play("Ciao, piacere di conoscerti")}
+                                                aria-label={`Preview ${v.label}`}
+                                            >
+                                                <Volume2 className="h-4 w-4" />
+                                            </Button>
+                                        </IconTooltip>
                                     </div>
                                 ))}
                             </div>
-                        </div>
+                        </fieldset>
 
                         <div className="space-y-3">
                             <Label className="text-sm font-medium">Default Speed</Label>
@@ -415,7 +434,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                     </TabsContent>
 
                     {/* Language Tab */}
-                    <TabsContent value="language" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=active]:slide-in-from-left-2 duration-200">
+                    <TabsContent value="language" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 duration-150">
                         <div className="space-y-3">
                             <Label className="text-sm font-medium">Language Workspace</Label>
                             <div className="bg-secondary/20 p-4 rounded-lg">

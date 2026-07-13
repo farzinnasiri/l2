@@ -13,7 +13,7 @@ export function GapStep({ name, onNext }: GapStepProps) {
     return (
         <div className="flex flex-col items-center text-center gap-8 w-full max-w-md mx-auto">
             <motion.div
-                initial={{ scale: 0.8, opacity: 0 }}
+                initial={{ scale: 0.94, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ delay: 0.2 }}
                 className="w-20 h-20 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-4"

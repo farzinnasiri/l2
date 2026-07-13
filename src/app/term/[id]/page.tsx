@@ -134,7 +134,7 @@ export default function TermDetail() {
                 id: id as Id<"terms">,
                 favorite: newFavoriteStatus
             });
-            playSound(newFavoriteStatus ? "term.saved" : "ui.tap");
+            playSound("interaction.toggle");
         } catch (error) {
             console.error("Error updating favorite status:", error);
             // Revert on error
@@ -161,10 +161,11 @@ export default function TermDetail() {
                 status: parseSrsLevel(status),
                 favorite,
             });
-            playSound("term.saved");
+            playSound("interaction.confirm");
             toast.success("Saved!");
         } catch (e) {
             console.error(e);
+            playSound("notification.error");
             toast.error("Failed to save");
         } finally {
             setSaving(false);

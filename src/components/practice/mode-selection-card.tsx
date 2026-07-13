@@ -7,6 +7,7 @@ import { PRACTICE_MODES, PracticeMode } from "@/constants/practice-config";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SURFACE_CARD } from "@/constants/ui";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 interface ModeSelectionCardProps {
     onSelectMode: (termCount: number, mode: PracticeMode) => void;
@@ -49,12 +50,19 @@ type Duration = "short" | "long";
 export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
     const [activeIndex, setActiveIndex] = useState(0);
     const [duration, setDuration] = useState<Duration>("short");
+    const { playSound } = useSoundEffects();
 
     const currentMode = MODES[activeIndex];
     const currentDuration = DURATIONS.find(d => d.key === duration)!;
 
-    const goToPrev = () => setActiveIndex(prev => Math.max(0, prev - 1));
-    const goToNext = () => setActiveIndex(prev => Math.min(MODES.length - 1, prev + 1));
+    const goToPrev = () => {
+        playSound("navigation.backward");
+        setActiveIndex(prev => Math.max(0, prev - 1));
+    };
+    const goToNext = () => {
+        playSound("navigation.forward");
+        setActiveIndex(prev => Math.min(MODES.length - 1, prev + 1));
+    };
 
     const handleStart = () => {
         onSelectMode(currentDuration.termCount, currentMode.key);
@@ -88,7 +96,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                         disabled={activeIndex === 0}
                         aria-label="Previous practice mode"
                         className={cn(
-                            "absolute left-2 z-10 flex size-11 items-center justify-center rounded-full border bg-background/80 text-foreground shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:left-4",
+                            "absolute left-2 z-10 flex size-11 items-center justify-center rounded-full border bg-background/80 text-foreground shadow-sm transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:left-4",
                             activeIndex === 0
                                 ? "cursor-not-allowed opacity-30"
                                 : "opacity-80 hover:bg-muted hover:opacity-100"
@@ -138,7 +146,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                         disabled={activeIndex === MODES.length - 1}
                         aria-label="Next practice mode"
                         className={cn(
-                            "absolute right-2 z-10 flex size-11 items-center justify-center rounded-full border bg-background/80 text-foreground shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:right-4",
+                            "absolute right-2 z-10 flex size-11 items-center justify-center rounded-full border bg-background/80 text-foreground shadow-sm transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:right-4",
                             activeIndex === MODES.length - 1
                                 ? "cursor-not-allowed opacity-30"
                                 : "opacity-80 hover:bg-muted hover:opacity-100"
@@ -153,14 +161,17 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                     {MODES.map((mode, index) => (
                         <button
                             key={index}
-                            onClick={() => setActiveIndex(index)}
+                            onClick={() => {
+                                if (index !== activeIndex) playSound("navigation.tab");
+                                setActiveIndex(index);
+                            }}
                             aria-label={`Select ${mode.label} practice mode`}
                             aria-current={index === activeIndex ? "true" : undefined}
                             className="flex size-7 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         >
                             <span
                                 className={cn(
-                                    "h-1.5 rounded-full transition-all duration-200",
+                                    "h-1.5 rounded-full transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] duration-200",
                                     index === activeIndex
                                         ? "w-6 bg-primary"
                                         : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50"
@@ -177,7 +188,10 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                     {DURATIONS.map((d) => (
                         <button
                             key={d.key}
-                            onClick={() => setDuration(d.key)}
+                            onClick={() => {
+                                if (d.key !== duration) playSound("interaction.toggle");
+                                setDuration(d.key);
+                            }}
                             aria-pressed={duration === d.key}
                             className="relative rounded-full px-6 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         >
@@ -203,6 +217,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
             <div className="pb-24 px-6">
                 <Button
                     size="lg"
+                    sound="interaction.confirm"
                     onClick={handleStart}
                     className="h-14 w-full rounded-full text-base font-semibold"
                 >

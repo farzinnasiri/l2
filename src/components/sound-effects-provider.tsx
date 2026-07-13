@@ -1,36 +1,35 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useAuth } from "@/components/auth-context";
-
-export type SoundEffect =
-    | "ui.tap"
-    | "practice.tile"
-    | "practice.correct"
-    | "practice.incorrect"
-    | "practice.reveal"
-    | "term.saved"
-    | "session.complete";
+import {
+    SensoryUIProvider,
+    useSensoryUI,
+} from "@/lib/sensory-ui/config/provider";
+import type { SensoryUIConfig } from "@/lib/sensory-ui/config/config";
+import type { SoundRole } from "@/lib/sensory-ui/config/sound-roles";
 
 type SoundEffectsContextValue = {
     enabled: boolean;
     setEnabled: (enabled: boolean) => void;
-    playSound: (effect: SoundEffect) => void;
+    playSound: (role: SoundRole) => void;
 };
 
 const SOUND_STORAGE_KEY = "l2-sound-effects-enabled";
-const SOUND_VOLUME = 0.42;
 
-const SOUND_FILES: Record<SoundEffect, string> = {
-    "ui.tap": "/sounds/ui-tap.wav",
-    "practice.tile": "/sounds/tile.wav",
-    "practice.correct": "/sounds/correct.wav",
-    "practice.incorrect": "/sounds/incorrect.wav",
-    "practice.reveal": "/sounds/reveal.wav",
-    "term.saved": "/sounds/save.wav",
-    "session.complete": "/sounds/complete.wav",
+const L2_SOUND_CONFIG: Partial<SensoryUIConfig> = {
+    theme: "l2",
+    volume: 0.38,
+    categories: {
+        interaction: true,
+        overlay: true,
+        navigation: true,
+        notification: true,
+        hero: true,
+    },
+    reducedMotion: "inherit",
 };
 
 const SoundEffectsContext = createContext<SoundEffectsContextValue | undefined>(undefined);
@@ -41,13 +40,37 @@ function getStoredPreference() {
     return stored === null ? true : stored === "true";
 }
 
+function SoundEffectsBridge({
+    children,
+    enabled,
+    setEnabled,
+}: {
+    children: React.ReactNode;
+    enabled: boolean;
+    setEnabled: (enabled: boolean) => void;
+}) {
+    const { playSound: playSensorySound, setMuted } = useSensoryUI();
+
+    useEffect(() => {
+        setMuted(!enabled);
+    }, [enabled, setMuted]);
+
+    const playSound = useCallback((role: SoundRole) => {
+        if (!enabled) return;
+        void playSensorySound(role);
+    }, [enabled, playSensorySound]);
+
+    return (
+        <SoundEffectsContext.Provider value={{ enabled, setEnabled, playSound }}>
+            {children}
+        </SoundEffectsContext.Provider>
+    );
+}
+
 export function SoundEffectsProvider({ children }: { children: React.ReactNode }) {
     const { user } = useAuth();
     const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
     const [enabled, setEnabledState] = useState(getStoredPreference);
-    const audioContextRef = useRef<AudioContext | null>(null);
-    const bufferCache = useRef(new Map<SoundEffect, AudioBuffer>());
-    const lastPlayedAt = useRef(new Map<SoundEffect, number>());
 
     useEffect(() => {
         if (typeof storedSettings?.soundEffectsEnabled !== "boolean") return;
@@ -62,62 +85,12 @@ export function SoundEffectsProvider({ children }: { children: React.ReactNode }
         }
     }, []);
 
-    const getAudioContext = useCallback(() => {
-        if (typeof window === "undefined") return null;
-
-        if (!audioContextRef.current) {
-            audioContextRef.current = new AudioContext();
-        }
-
-        return audioContextRef.current;
-    }, []);
-
-    const loadBuffer = useCallback(async (effect: SoundEffect, ctx: AudioContext) => {
-        const cached = bufferCache.current.get(effect);
-        if (cached) return cached;
-
-        const response = await fetch(SOUND_FILES[effect]);
-        const arrayBuffer = await response.arrayBuffer();
-        const decoded = await ctx.decodeAudioData(arrayBuffer);
-        bufferCache.current.set(effect, decoded);
-        return decoded;
-    }, []);
-
-    const playSound = useCallback((effect: SoundEffect) => {
-        if (!enabled) return;
-
-        const now = Date.now();
-        const last = lastPlayedAt.current.get(effect) ?? 0;
-        if (now - last < 70) return;
-        lastPlayedAt.current.set(effect, now);
-
-        const ctx = getAudioContext();
-        if (!ctx) return;
-
-        void (async () => {
-            try {
-                if (ctx.state === "suspended") {
-                    await ctx.resume();
-                }
-
-                const buffer = await loadBuffer(effect, ctx);
-                const source = ctx.createBufferSource();
-                const gain = ctx.createGain();
-                gain.gain.value = SOUND_VOLUME;
-                source.buffer = buffer;
-                source.connect(gain);
-                gain.connect(ctx.destination);
-                source.start();
-            } catch {
-                // Sound effects are non-critical; failing silently avoids UI interruptions.
-            }
-        })();
-    }, [enabled, getAudioContext, loadBuffer]);
-
     return (
-        <SoundEffectsContext.Provider value={{ enabled, setEnabled, playSound }}>
-            {children}
-        </SoundEffectsContext.Provider>
+        <SensoryUIProvider config={L2_SOUND_CONFIG}>
+            <SoundEffectsBridge enabled={enabled} setEnabled={setEnabled}>
+                {children}
+            </SoundEffectsBridge>
+        </SensoryUIProvider>
     );
 }
 

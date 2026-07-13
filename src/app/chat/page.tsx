@@ -40,7 +40,13 @@ import { useAction, useMutation, usePaginatedQuery, useQuery } from "convex/reac
 import { api } from "../../../convex/_generated/api";
 import { Doc, Id } from "../../../convex/_generated/dataModel";
 import { chatMessageFromDoc, chatSessionFromDoc, roleplayMessageFromDoc } from "@/lib/convex-mappers";
-import { APP_HEADER, ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
+import { APP_HEADER, SURFACE_CARD } from "@/constants/ui";
+import {
+    COMPOSER_MIC_CLASS,
+    COMPOSER_SEND_CLASS,
+    COMPOSER_SURFACE_CLASS,
+    ComposerSendReveal,
+} from "@/components/chat/composer-parts";
 import { cn } from "@/lib/utils";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { calculateRoleplayPaceTargetMs } from "@/lib/roleplay/roleplay-pace";
@@ -485,7 +491,7 @@ export default function ChatPage() {
 
         setIsLoadingSession(true);
         try {
-            playSound("ui.tap");
+            playSound("interaction.tap");
             const created = await createSession();
             if (!created) return;
             const newSession = chatSessionFromDoc(created);
@@ -545,7 +551,7 @@ export default function ChatPage() {
         if (!activeSession) return;
 
         setIsSending(true);
-        playSound("ui.tap");
+        playSound("interaction.confirm");
 
         // Create temporary user message
         const tempUserId = `temp-user-${Date.now()}`;
@@ -602,6 +608,7 @@ export default function ChatPage() {
                     settleExpression: aiMessage.expression,
                 });
             }
+            playSound("notification.info");
             setTurnCount(completedTurn.turnCount);
         } catch (error) {
             console.error('Failed to send message:', error);
@@ -610,6 +617,7 @@ export default function ChatPage() {
 
             setMessages(prev => prev.filter(m => m.id !== tempUserId && m.id !== tempAiId));
             setInput((current) => current.trim() ? current : trimmedMessage);
+            playSound("notification.error");
             toast.error("Your message was not sent. It has been restored so you can retry.");
         } finally {
             if (isMountedRef.current) {
@@ -631,7 +639,7 @@ export default function ChatPage() {
                 { id: tempAiId, renderKey: tempAiId, role: "ai", content: "", isLoading: true },
             ]);
             setIsSending(true);
-            playSound("ui.tap");
+            playSound("interaction.confirm");
             try {
                 await sendGuidedLearningTurn({
                     sessionId: activeGuidedLearningSessionId,
@@ -639,9 +647,11 @@ export default function ChatPage() {
                     expectedTurnCount: guidedLearningSession.turnCount,
                     content: messageText,
                 });
+                playSound("notification.info");
             } catch (error) {
                 console.error("Failed to send guided learning turn:", error);
                 setInput((current) => current.trim() ? current : messageText);
+                playSound("notification.error");
                 toast.error("Your response was not sent. It has been restored so you can retry.");
             } finally {
                 if (isMountedRef.current) {
@@ -679,7 +689,7 @@ export default function ChatPage() {
                     },
                 ]);
                 setIsSending(true);
-                playSound("ui.tap");
+                playSound("interaction.confirm");
                 try {
                     const paceTiming = captureRoleplayPace();
                     await sendRoleplayTurn({
@@ -689,10 +699,12 @@ export default function ChatPage() {
                         content: trimmedMessage,
                         ...(paceTiming ?? {}),
                     });
+                    playSound("notification.info");
                 } catch (error) {
                     console.error("Failed to send roleplay turn:", error);
                     resumeRoleplayPace();
                     setInput((current) => current.trim() ? current : trimmedMessage);
+                    playSound("notification.error");
                     toast.error("Your reply was not sent. It has been restored so you can retry.");
                 } finally {
                     if (isMountedRef.current) {
@@ -851,7 +863,7 @@ export default function ChatPage() {
             if (!activeSession) return;
             abortControllerRef.current?.abort();
             stopTTS();
-            playSound("ui.tap");
+            playSound("navigation.forward");
             setStoredChatMode("roleplay");
             setShouldResumeSessionArtifact(false);
             setIsRoleplayActive(true);
@@ -872,7 +884,7 @@ export default function ChatPage() {
             if (!activeSession) return;
             abortControllerRef.current?.abort();
             stopTTS();
-            playSound("ui.tap");
+            playSound("navigation.forward");
             setStoredChatMode("roleplay");
             setShouldResumeSessionArtifact(false);
             setPendingRoleplayLearningFocus(learningFocus);
@@ -892,7 +904,7 @@ export default function ChatPage() {
             if (!activeSession) return;
             abortControllerRef.current?.abort();
             stopTTS();
-            playSound("ui.tap");
+            playSound("navigation.forward");
             setStoredChatMode("guided_learning");
             setShouldResumeSessionArtifact(false);
             setIsGuidedLearningActive(true);
@@ -913,7 +925,7 @@ export default function ChatPage() {
             if (!activeSession) return;
             abortControllerRef.current?.abort();
             stopTTS();
-            playSound("ui.tap");
+            playSound("navigation.forward");
             setStoredChatMode("guided_learning");
             setShouldResumeSessionArtifact(false);
             setPendingGuidedLearningTarget(learningTarget);
@@ -930,7 +942,7 @@ export default function ChatPage() {
     const handleExitGuidedLearning = useCallback(() => {
         abortControllerRef.current?.abort();
         stopTTS();
-        playSound("ui.tap");
+        playSound("navigation.backward");
         setStoredChatMode("chat");
         setShouldResumeSessionArtifact(false);
         setIsGuidedLearningActive(false);
@@ -966,7 +978,7 @@ export default function ChatPage() {
     }, [ensureSession, isLoadingSession, openMasteryMission, session]);
 
     const handleExitRoleplay = useCallback(() => {
-        playSound("ui.tap");
+        playSound("navigation.backward");
         setStoredChatMode("chat");
         setShouldResumeSessionArtifact(false);
         setIsRoleplayActive(false);
@@ -994,7 +1006,7 @@ export default function ChatPage() {
     const handleOpenHistoryItem = useCallback((item: SessionHistoryItem) => {
         abortControllerRef.current?.abort();
         stopTTS();
-        playSound("ui.tap");
+        playSound("navigation.forward");
         const nextSession = chatSessionFromDoc(item.session);
         syncedMessageSessionIdRef.current = null;
         window.localStorage.setItem(ACTIVE_CHAT_SESSION_KEY, nextSession.id);
@@ -1018,7 +1030,7 @@ export default function ChatPage() {
     const handleExitReadingLab = useCallback(() => {
         abortControllerRef.current?.abort();
         stopTTS();
-        playSound("ui.tap");
+        playSound("navigation.backward");
         window.localStorage.removeItem(ACTIVE_CHAT_SESSION_KEY);
         setStoredChatMode("chat");
         setShouldResumeSessionArtifact(false);
@@ -1144,7 +1156,7 @@ export default function ChatPage() {
     return (
         <div className="flex h-screen flex-col overflow-hidden bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background)_34rem)]">
             {/* Header */}
-            <header className={`fixed left-0 right-0 top-0 z-[100] px-4 py-4 transition-all duration-300 ${APP_HEADER}`}>
+            <header className={`fixed left-0 right-0 top-0 z-[100] px-4 py-4 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] ${APP_HEADER}`}>
               <div className="relative mx-auto flex min-h-18 w-full max-w-2xl items-center gap-3">
                 <div className="relative grid size-10 shrink-0 place-items-center">
                     <div className="flex size-10 items-center justify-center rounded-2xl border border-border/60 bg-card shadow-sm">
@@ -1196,7 +1208,7 @@ export default function ChatPage() {
 
                 <Button
                     onClick={() => {
-                        playSound("ui.tap");
+                        playSound(historyOpen ? "overlay.collapse" : "overlay.expand");
                         setHistoryOpen((open) => !open);
                     }}
                     variant="ghost"
@@ -1584,7 +1596,7 @@ export default function ChatPage() {
                             Time to land the conversation.
                         </motion.div>
                     )}
-                    <div className={cn(SURFACE_CARD, `relative flex min-h-[66px] items-end rounded-[28px] bg-background/95 py-1.5 backdrop-blur-2xl transition-all hover:shadow-md focus-within:ring-2 focus-within:ring-primary/20 ${hasReachedLimit ? 'opacity-50 pointer-events-none' : ''}`)}>
+                    <div className={cn(COMPOSER_SURFACE_CLASS, hasReachedLimit && "pointer-events-none opacity-50")}>
                         {isRecording && audioStream ? (
                             <div className="flex-1 px-4 h-[54px] flex items-center self-center">
                                 <LiveWaveform
@@ -1621,7 +1633,7 @@ export default function ChatPage() {
                                 size="icon"
                                 disabled={isProcessing || isSending}
                                 variant={isRecording ? "default" : "ghost"}
-                                className={`${ICON_BUTTON} h-10 w-10 transition-all duration-300 hover:scale-105 ${isRecording
+                                className={`${COMPOSER_MIC_CLASS} ${isRecording
                                     ? langConfig.primaryColor
                                     : 'hover:bg-muted'
                                     }`}
@@ -1639,19 +1651,12 @@ export default function ChatPage() {
                             </Button>
 
                             {/* Send button */}
-                            <AnimatePresence>
-                                {input.trim() && (
-                                    <motion.div
-                                        initial={{ scale: 0, opacity: 0 }}
-                                        animate={{ scale: 1, opacity: 1 }}
-                                        exit={{ scale: 0, opacity: 0 }}
-                                        transition={{ duration: 0.15 }}
-                                    >
+                            <ComposerSendReveal visible={Boolean(input.trim())}>
                                         <Button
                                             onClick={handleSend}
                                             size="icon"
                                             disabled={isProcessing || isRecording || isSending}
-                                            className={`h-12 w-12 rounded-full shadow-sm transition-all duration-300 hover:scale-105 ${langConfig.primaryColor}`}
+                                            className={`${COMPOSER_SEND_CLASS} ${langConfig.primaryColor}`}
                                         >
                                             {isSending ? (
                                                 <Loader2 className="h-5 w-5 animate-spin" />
@@ -1660,9 +1665,7 @@ export default function ChatPage() {
                                             )}
                                             <span className="sr-only">Send</span>
                                         </Button>
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
+                            </ComposerSendReveal>
                         </div>
                     </div>
                 </div>
@@ -1818,7 +1821,7 @@ function RoleplayReviewCard({
                 toast.success("New meaning added to existing term");
             }
             setSavedTermIds((current) => new Map(current).set(termKey, result.id));
-            playSound("term.saved");
+            playSound("interaction.confirm");
         } catch (error) {
             console.error("Failed to save roleplay review term:", error);
             toast.error("Failed to save term");
@@ -1840,7 +1843,7 @@ function RoleplayReviewCard({
                 return next;
             });
             toast.success("Term archived");
-            playSound("ui.tap");
+            playSound("interaction.confirm");
         } catch (error) {
             console.error("Failed to archive roleplay review term:", error);
             toast.error("Failed to archive term");
@@ -2323,7 +2326,7 @@ function ScoreGauge({ score, tone, size = "sm" }: { score: number; tone: ScoreTo
                             y={geometry.centerY + geometry.strokeWidth / 2 + 10}
                             textAnchor="middle"
                             dominantBaseline="hanging"
-                            className="fill-muted-foreground/60 font-bold uppercase tracking-wider animate-in fade-in duration-300"
+                            className="fill-muted-foreground/60 font-bold uppercase tracking-wider animate-in fade-in duration-[var(--duration-ui)]"
                             style={{ fontSize: 9 }}
                         >
                             LOW
@@ -2333,7 +2336,7 @@ function ScoreGauge({ score, tone, size = "sm" }: { score: number; tone: ScoreTo
                             y={geometry.centerY + geometry.strokeWidth / 2 + 10}
                             textAnchor="middle"
                             dominantBaseline="hanging"
-                            className="fill-muted-foreground/60 font-bold uppercase tracking-wider animate-in fade-in duration-300"
+                            className="fill-muted-foreground/60 font-bold uppercase tracking-wider animate-in fade-in duration-[var(--duration-ui)]"
                             style={{ fontSize: 9 }}
                         >
                             HIGH

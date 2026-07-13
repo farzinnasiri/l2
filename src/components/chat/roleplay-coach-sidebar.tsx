@@ -14,7 +14,12 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { roleplayCoachMessageFromDoc } from "@/lib/convex-mappers";
 import { ChatBubble } from "@/components/chat/chat-bubble";
-import { ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
+import {
+  COMPOSER_MIC_CLASS,
+  COMPOSER_SEND_CLASS,
+  COMPOSER_SURFACE_CLASS,
+  ComposerSendReveal,
+} from "@/components/chat/composer-parts";
 import { cn } from "@/lib/utils";
 
 type RoleplayCoachSidebarProps = {
@@ -437,7 +442,7 @@ export function RoleplayCoachSidebar({
                 );
               })}
             </div>
-            <div className={cn(SURFACE_CARD, "relative flex min-h-[66px] items-end rounded-[28px] bg-background/95 py-1.5 backdrop-blur-2xl transition-all hover:shadow-md focus-within:ring-2 focus-within:ring-primary/20")}>
+            <div className={COMPOSER_SURFACE_CLASS}>
               {isRecording && audioStream ? (
                 <div className="flex h-[54px] flex-1 items-center self-center px-4">
                   <LiveWaveform
@@ -473,7 +478,7 @@ export function RoleplayCoachSidebar({
                   size="icon"
                   disabled={isProcessing}
                   variant={isRecording ? "default" : "ghost"}
-                  className={cn(ICON_BUTTON, "h-10 w-10 transition-all duration-300 hover:scale-105", isRecording ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
+                  className={cn(COMPOSER_MIC_CLASS, isRecording ? "bg-primary text-primary-foreground" : "hover:bg-muted")}
                 >
                   {isProcessing ? (
                     <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -486,27 +491,18 @@ export function RoleplayCoachSidebar({
                     {isProcessing ? "Processing..." : isRecording ? "Stop Recording" : "Record voice"}
                   </span>
                 </Button>
-                <AnimatePresence>
-                  {input.trim() && (
-                    <motion.div
-                      initial={{ scale: 0, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      exit={{ scale: 0, opacity: 0 }}
-                      transition={{ duration: 0.15 }}
-                    >
+                <ComposerSendReveal visible={Boolean(input.trim())}>
                       <Button
                         type="button"
                         size="icon"
-                        className="h-12 w-12 rounded-full shadow-sm transition-all duration-300 hover:scale-105"
+                        className={COMPOSER_SEND_CLASS}
                         onClick={() => void send()}
                         disabled={isSending || isProcessing || isRecording}
                       >
                         {isSending ? <Loader2 className="size-5 animate-spin" /> : <ArrowUp className="size-6 stroke-[2.5px]" />}
                         <span className="sr-only">Send L2 message</span>
                       </Button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                </ComposerSendReveal>
               </div>
             </div>
           </div>

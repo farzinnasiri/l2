@@ -42,6 +42,7 @@ import { LanguageLevelCard } from "@/components/language-level-card";
 import { LearningActionsPanel } from "@/components/learning-actions-panel";
 import { HomeCoachPreview } from "@/components/home-coach-preview";
 import { FEATURES } from "@/constants/features";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 
 type DashboardData = {
     battery: number;
@@ -187,7 +188,7 @@ function Heatmap({ data }: { data: number[] }) {
 
 function ConsistencyPanel({ charge, heatmap }: { charge: number; heatmap: number[] }) {
     return (
-        <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+        <section className="border-t border-border/60 pt-5">
             <div className="mb-5">
                 <h2 className="text-sm font-semibold">Consistency</h2>
             </div>
@@ -217,9 +218,9 @@ function ActionRow({
     return (
         <Link
             href={href}
-            onClick={() => playSound("ui.tap")}
+            onClick={() => playSound("navigation.forward")}
             className={cn(
-                "group flex min-h-16 items-center gap-3 rounded-xl border p-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "group flex min-h-16 items-center gap-3 rounded-xl border p-3 transition-[color,background-color,border-color,box-shadow,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] active:scale-[0.985] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 primary ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "bg-background hover:bg-accent"
             )}
         >
@@ -283,7 +284,7 @@ function RecentTerms({ terms }: { terms: Doc<"terms">[] }) {
                 <Link
                     key={term.id}
                     href={`/term/${term.id}`}
-                    onClick={() => playSound("ui.tap")}
+                    onClick={() => playSound("navigation.forward")}
                     className="group flex items-start justify-between gap-3 transition hover:text-primary"
                 >
                     <span className="min-w-0">
@@ -340,7 +341,7 @@ function HeaderInbox({ data }: { data: DashboardData }) {
                         <Link
                             key={item.id}
                             href="/feed"
-                            onClick={() => playSound("ui.tap")}
+                            onClick={() => playSound("navigation.forward")}
                             className="flex w-full gap-3 rounded-sm px-2 py-3 outline-none transition-colors hover:bg-accent focus-visible:bg-accent"
                         >
                             <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
@@ -363,7 +364,7 @@ function HeaderInbox({ data }: { data: DashboardData }) {
                 <DropdownMenuItem asChild className="p-0">
                     <Link
                         href="/feed"
-                        onClick={() => playSound("ui.tap")}
+                        onClick={() => playSound("navigation.forward")}
                         className="flex w-full items-center justify-between px-2 py-2 text-sm font-medium"
                     >
                         View all
@@ -379,17 +380,19 @@ function RecentlyCapturedPanel({ terms }: { terms: Doc<"terms">[] }) {
     const { playSound } = useSoundEffects();
 
     return (
-        <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+        <section className="border-t border-border/60 pt-5">
             <div className="mb-5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                     <Library className="size-4 text-primary" />
                     <h2 className="text-sm font-semibold">Recently captured</h2>
                 </div>
-                <Button asChild variant="ghost" size="icon-sm" aria-label="Open term library">
-                    <Link href="/" onClick={() => playSound("ui.tap")}>
-                        <ArrowRight className="size-4" />
-                    </Link>
-                </Button>
+                <IconTooltip label="Open term library">
+                    <Button asChild variant="ghost" size="icon-sm" aria-label="Open term library">
+                        <Link href="/" onClick={() => playSound("navigation.forward")}>
+                            <ArrowRight className="size-4" />
+                        </Link>
+                    </Button>
+                </IconTooltip>
             </div>
             <RecentTerms terms={terms} />
         </section>
@@ -454,7 +457,7 @@ export function HomeDashboard() {
                         <LanguageLevelCard level={mastery.level} />
 
                         <div id="learning-options" className="grid scroll-mt-6 gap-5 lg:grid-cols-2">
-                            <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+                            <section className="rounded-2xl border border-primary/20 bg-primary-surface p-4 shadow-sm sm:p-5">
                                 <div className="mb-4">
                                     <h2 className="text-sm font-semibold">Quick actions</h2>
                                 </div>
@@ -483,7 +486,7 @@ export function HomeDashboard() {
 
                 <div className="fixed right-4 bottom-[calc(7rem+env(safe-area-inset-bottom))] z-40 flex flex-col items-center gap-3 sm:right-[max(1.25rem,calc((100vw-48rem)/2-5rem))] sm:bottom-24">
                     <Button asChild size="icon" className="h-14 w-14 rounded-full shadow-lg" aria-label="Start practice">
-                        <Link href="/practice" onClick={() => playSound("ui.tap")}>
+                        <Link href="/practice" onClick={() => playSound("navigation.forward")}>
                             <Dumbbell className="h-6 w-6" />
                         </Link>
                     </Button>

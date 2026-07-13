@@ -7,17 +7,18 @@ import { useAuth } from "@/components/auth-context";
 import { DEFAULT_THEME_COLOR, isThemeColor, saveThemeColor } from "@/constants/theme-colors";
 
 export function ThemeColorProvider({ children }: { children: ReactNode }) {
-    const { user } = useAuth();
+    const { user, loading } = useAuth();
     const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
 
     useEffect(() => {
+        if (loading) return;
         if (user && storedSettings === undefined) return;
 
         const color = isThemeColor(storedSettings?.themeColor)
             ? storedSettings.themeColor
             : DEFAULT_THEME_COLOR;
         saveThemeColor(color);
-    }, [storedSettings, storedSettings?.themeColor, user]);
+    }, [loading, storedSettings, storedSettings?.themeColor, user]);
 
     return <>{children}</>;
 }

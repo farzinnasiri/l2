@@ -111,7 +111,6 @@ export function PracticeSession() {
     }, [generatePracticeTasks, language, sessionSelection, state]);
 
     const handleModeSelect = useCallback((termCount: number, mode: PracticeMode) => {
-        playSound("ui.tap");
         setSessionSize(termCount);
         setPracticeMode(mode);
         setSelectedTerms([]);
@@ -124,7 +123,7 @@ export function PracticeSession() {
         setSessionSelection(undefined);
         setPracticeSessionId(null);
         setState('loading');
-    }, [playSound]);
+    }, []);
 
     useEffect(() => {
         if (!user || state !== 'mode-selection' || typeof window === "undefined") return;
@@ -154,12 +153,12 @@ export function PracticeSession() {
     }, [handleModeSelect, openMission, user, state]);
 
     const handleStart = () => {
-        playSound("ui.tap");
+        playSound("navigation.forward");
         setState('active');
     };
 
     const handleRestart = () => {
-        playSound("ui.tap");
+        playSound("navigation.backward");
         setState('mode-selection');
         setCurrentIndex(0);
         setPromotedIds([]);
@@ -227,7 +226,7 @@ export function PracticeSession() {
                 .success()
                 .emit();
 
-            playSound("session.complete");
+            playSound("hero.complete");
             setState('summary');
         }
     }, [currentIndex, tasks, toughIds, promotedIds, user, practiceSessionId, recordPracticeResult, sessionSize, selectedTerms, peekedTasks, playSound]);

@@ -7,6 +7,8 @@ import {
 
 import { cn } from "@/lib/utils"
 import { buttonVariants, type Button } from "@/components/ui/button"
+import { useOptionalSensoryUI } from "@/lib/sensory-ui/config/provider"
+import type { SoundRole } from "@/lib/sensory-ui/config/sound-roles"
 
 function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
   return (
@@ -66,13 +68,25 @@ function PaginationLink({
 }
 
 type PaginationButtonProps = Pick<React.ComponentProps<typeof Button>, "size"> &
-  React.ComponentProps<"button">
+  React.ComponentProps<"button"> & {
+    sound?: SoundRole | false
+    soundVolume?: number
+  }
 
 function PaginationButton({
   className,
   size = "icon",
+  sound = false,
+  soundVolume,
+  onClick,
   ...props
 }: PaginationButtonProps) {
+  const sensoryUI = useOptionalSensoryUI()
+  const handleClick = React.useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+    if (sound) void sensoryUI?.playSound(sound, { volume: soundVolume })
+    onClick?.(event)
+  }, [onClick, sensoryUI, sound, soundVolume])
+
   return (
     <button
       type="button"
@@ -84,6 +98,7 @@ function PaginationButton({
         }),
         className
       )}
+      onClick={handleClick}
       {...props}
     />
   )
@@ -131,6 +146,7 @@ function PaginationPreviousButton({
     <PaginationButton
       aria-label="Go to previous page"
       size="default"
+      sound="navigation.backward"
       className={cn("gap-1 px-2.5 sm:pl-2.5", className)}
       {...props}
     >
@@ -148,6 +164,7 @@ function PaginationNextButton({
     <PaginationButton
       aria-label="Go to next page"
       size="default"
+      sound="navigation.forward"
       className={cn("gap-1 px-2.5 sm:pr-2.5", className)}
       {...props}
     >

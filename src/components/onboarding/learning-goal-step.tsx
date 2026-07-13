@@ -38,13 +38,13 @@ export function LearningGoalStep({ name, value, onChange }: LearningGoalStepProp
                             whileTap={{ scale: 0.98 }}
                             onClick={() => toggleLearningGoal(mission.id)}
                             className={cn(
-                                "relative w-full rounded-3xl text-left transition-colors duration-300 group bg-card border-2",
+                                "relative w-full rounded-3xl text-left transition-colors duration-[var(--duration-ui)] group bg-card border-2",
                                 isSelected ? "border-transparent" : "border-muted"
                             )}
                         >
                             {/* Clipping Container for Background */}
                             <div className={cn(
-                                "absolute inset-0 overflow-hidden rounded-3xl z-0 transition-opacity duration-300 bg-primary/5",
+                                "absolute inset-0 overflow-hidden rounded-3xl z-0 transition-opacity duration-[var(--duration-ui)] bg-primary/5",
                                 isSelected ? "opacity-100" : "opacity-0"
                             )} />
 
@@ -64,9 +64,9 @@ export function LearningGoalStep({ name, value, onChange }: LearningGoalStepProp
                                     <AnimatePresence>
                                         {isSelected && (
                                             <motion.div
-                                                initial={{ scale: 0, opacity: 0 }}
+                                                initial={{ scale: 0.94, opacity: 0 }}
                                                 animate={{ scale: 1, opacity: 1 }}
-                                                exit={{ scale: 0, opacity: 0 }}
+                                                exit={{ scale: 0.94, opacity: 0 }}
                                                 className="w-6 h-6 rounded-full bg-primary flex items-center justify-center"
                                             >
                                                 <div className="w-2 h-2 rounded-full bg-background" />

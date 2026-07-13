@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import { cn } from "@/lib/utils";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 interface LevelSliderProps {
     value: number;
@@ -19,6 +20,7 @@ const levelConfig = [
 ];
 
 export function LevelSlider({ value, onChange, className, reviewCount }: LevelSliderProps) {
+    const { playSound } = useSoundEffects();
     const currentLevel = levelConfig[value] || levelConfig[0];
     const percent = (value / 4) * 100;
 
@@ -31,8 +33,9 @@ export function LevelSlider({ value, onChange, className, reviewCount }: LevelSl
     } as React.CSSProperties), [currentLevel.color]);
 
     const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+        playSound("interaction.subtle");
         onChange(parseInt(e.target.value, 10));
-    }, [onChange]);
+    }, [onChange, playSound]);
 
     return (
         <div className={cn("w-full", className)}>

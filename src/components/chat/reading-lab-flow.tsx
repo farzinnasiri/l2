@@ -219,14 +219,14 @@ function ReadingLabEmptyEntry({
                 onClick={flow.onClick}
                 className={cn(
                   SURFACE_CARD,
-                  "group flex min-h-44 flex-col rounded-[2rem] p-5 text-left transition-all hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]",
+                  "group flex min-h-44 flex-col rounded-[2rem] p-5 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]",
                 )}
               >
                 <div className="flex items-start justify-between">
                   <div className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
                     <Icon className="size-6" strokeWidth={1.9} />
                   </div>
-                  <ChevronRight className="mt-1 size-5 text-muted-foreground transition-all group-hover:translate-x-0.5 group-hover:text-primary" />
+                  <ChevronRight className="mt-1 size-5 text-muted-foreground transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] group-hover:translate-x-0.5 group-hover:text-primary" />
                 </div>
                 <div className="mt-auto pt-7">
                   <span className="block text-lg font-bold tracking-tight">{flow.label}</span>
@@ -608,7 +608,7 @@ export function ReadingLabFlow({
               <button
                 type="button"
                 onClick={startSurprise}
-                className="group flex w-full items-center gap-4 rounded-xl border border-primary/20 bg-primary-soft/50 p-4 text-left transition-all hover:border-primary/30 hover:bg-primary-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]"
+                className="group flex w-full items-center gap-4 rounded-xl border border-primary/20 bg-primary-soft/50 p-4 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:border-primary/30 hover:bg-primary-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]"
               >
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <Sparkles className="size-4" />
@@ -626,7 +626,7 @@ export function ReadingLabFlow({
                   setCustomizeStep("format");
                   setStage("customize");
                 }}
-                className="group flex w-full items-center gap-4 rounded-xl border border-border/70 bg-background p-4 text-left transition-all hover:border-border hover:bg-muted/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]"
+                className="group flex w-full items-center gap-4 rounded-xl border border-border/70 bg-background p-4 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:border-border hover:bg-muted/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]"
               >
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-card text-foreground">
                   <PenLine className="size-4" />
@@ -961,7 +961,7 @@ function ChoiceButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex items-start gap-3 rounded-xl border p-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        "flex items-start gap-3 rounded-xl border p-3 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
         selected
           ? "border-primary bg-primary-soft text-primary-soft-foreground shadow-sm ring-1 ring-primary/25"
           : "border-border/70 bg-background hover:border-border hover:bg-muted/20",
@@ -995,7 +995,7 @@ function TopicGroup({
             type="button"
             onClick={() => onSelect(topic.id)}
             className={cn(
-              "rounded-full px-3 py-1.5 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+              "rounded-full px-3 py-1.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
               selectedId === topic.id
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "bg-muted/60 text-foreground hover:bg-muted",
@@ -1026,7 +1026,7 @@ function CustomTopicField({
     <div className="mt-5">
       <div
         className={cn(
-          "rounded-2xl border p-3 transition-all",
+          "rounded-2xl border p-3 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)]",
           selected
             ? "border-primary bg-primary-soft shadow-sm ring-1 ring-primary/20"
             : "border-border/60 bg-muted/25 focus-within:border-primary/40 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/15",

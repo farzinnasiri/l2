@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { saveThemeColor, THEME_COLORS, ThemeColor } from "@/constants/theme-colors";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 interface AppearancePickerProps {
     theme: string | undefined;
@@ -14,6 +15,7 @@ interface AppearancePickerProps {
 }
 
 export function AppearancePicker({ theme, themeColor, onThemeChange, onThemeColorChange }: AppearancePickerProps) {
+    const { playSound } = useSoundEffects();
     return (
         <div className="space-y-6">
             <div className="space-y-3">
@@ -29,6 +31,7 @@ export function AppearancePicker({ theme, themeColor, onThemeChange, onThemeColo
                             type="button"
                             variant={theme === id ? "default" : "outline"}
                             size="sm"
+                            sound={theme === id ? false : "interaction.toggle"}
                             className="flex-1"
                             onClick={() => onThemeChange(id)}
                         >
@@ -53,6 +56,7 @@ export function AppearancePicker({ theme, themeColor, onThemeChange, onThemeColo
                                     selected ? "border-foreground shadow-sm" : "border-border",
                                 )}
                                 onClick={() => {
+                                    if (!selected) playSound("interaction.toggle");
                                     onThemeColorChange(color.id);
                                     saveThemeColor(color.id);
                                 }}

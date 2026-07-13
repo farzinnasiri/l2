@@ -26,7 +26,7 @@ export function IntroCard({ terms, onStart }: IntroCardProps) {
                 {terms.slice(0, 10).map((t, i) => (
                     <motion.span
                         key={t.id}
-                        initial={{ opacity: 0, scale: 0.8 }}
+                        initial={{ opacity: 0, scale: 0.96 }}
                         animate={{ opacity: 1, scale: 1 }}
                         transition={{ delay: i * 0.05 }}
                         className="px-3 py-1 bg-secondary rounded-full text-sm font-medium"

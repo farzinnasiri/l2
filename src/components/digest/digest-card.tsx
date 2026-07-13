@@ -12,6 +12,7 @@ import { Id } from "../../../convex/_generated/dataModel";
 import { ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 interface DigestCardProps {
     item: ContentItem;
@@ -20,6 +21,7 @@ interface DigestCardProps {
 }
 
 export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardProps) {
+    const { playSound } = useSoundEffects();
     const { user } = useAuth();
     const [isDeleting, setIsDeleting] = React.useState(false);
     const [isEditingTitle, setIsEditingTitle] = React.useState(false);
@@ -49,6 +51,7 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
         if (!user?.uid) return;
 
         await toggleBookmark({ id: item.id as Id<"digestItems"> });
+        playSound("interaction.toggle");
     };
 
     const handleDelete = async (e: React.MouseEvent) => {
@@ -58,12 +61,14 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
         setIsDeleting(true);
         await softDelete({ id: item.id as Id<"digestItems"> });
         await onUnreadStateChange();
+        playSound("notification.success");
     };
 
     const handleOpenKeyDown = (e: React.KeyboardEvent) => {
         if (isEditingTitle) return;
         if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
+            playSound("navigation.forward");
             onClick();
         }
     };
@@ -85,7 +90,9 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
         try {
             await updateTitle({ id: item.id as Id<"digestItems">, title });
             setIsEditingTitle(false);
+            playSound("interaction.confirm");
         } catch {
+            playSound("notification.error");
             toast.error("Couldn’t rename this reading.");
         } finally {
             setIsSavingTitle(false);
@@ -100,7 +107,10 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
             transition={{ type: "spring", stiffness: 300, damping: 30 }}
             whileHover={{ scale: 1.01 }}
             whileTap={{ scale: 0.99 }}
-            onClick={onClick}
+            onClick={() => {
+                playSound("navigation.forward");
+                onClick();
+            }}
             onKeyDown={handleOpenKeyDown}
             role="button"
             tabIndex={0}

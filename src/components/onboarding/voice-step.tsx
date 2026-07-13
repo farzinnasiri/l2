@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { DEFAULT_VOICE, VOICES } from "@/lib/tts-config";
 import { Speed } from "@/types";
 import { Rabbit, Turtle, Volume2 } from "lucide-react";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 
 const VOICE_DEMO_TEXT = "This is how your daily words and stories will sound.";
 const SPEED_DEMO_TEXT = "You can slow playback down while learning, then return to default speed.";
@@ -33,45 +34,52 @@ export function VoiceStep() {
                     </p>
                 </div>
 
-                <section className="space-y-3">
-                    <div className="text-sm font-semibold">Voice</div>
-                    <div className="grid gap-3">
+                <fieldset className="space-y-3">
+                    <legend className="text-sm font-semibold">Voice</legend>
+                    <div className="grid gap-3" role="radiogroup">
                         {VOICES.map((option) => {
                             const selected = voice === option.id;
                             return (
-                                <button
+                                <div
                                     key={option.id}
-                                    type="button"
-                                    onClick={() => setVoice(option.id)}
                                     className={cn(
-                                        "flex min-h-20 items-center justify-between rounded-2xl border bg-card p-4 text-left shadow-sm transition-all hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                        "flex min-h-20 items-center justify-between rounded-2xl border bg-card p-4 text-left shadow-sm transition-[background-color,border-color,box-shadow] duration-[var(--duration-fast)]",
                                         selected && "border-primary bg-primary/5 ring-1 ring-primary"
                                     )}
                                 >
-                                    <div className="min-w-0">
-                                        <div className="font-semibold">{option.label}</div>
-                                        <div className="text-xs text-muted-foreground">
-                                            {option.gender} - {option.description}
+                                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                                        <input
+                                            type="radio"
+                                            name="onboarding-voice"
+                                            value={option.id}
+                                            checked={selected}
+                                            onChange={() => setVoice(option.id)}
+                                            className="size-4 accent-primary"
+                                        />
+                                        <div className="min-w-0">
+                                            <div className="font-semibold">{option.label}</div>
+                                            <div className="text-xs text-muted-foreground">
+                                                {option.gender} - {option.description}
+                                            </div>
                                         </div>
-                                    </div>
-                                    <Button
-                                        type="button"
-                                        size="icon"
-                                        variant={selected ? "default" : "outline"}
-                                        className="shrink-0 rounded-full"
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            previewVoice(option.id);
-                                        }}
-                                        aria-label={`Preview ${option.label}`}
-                                    >
-                                        <Volume2 className="h-4 w-4" />
-                                    </Button>
-                                </button>
+                                    </label>
+                                    <IconTooltip label={`Preview ${option.label}`}>
+                                        <Button
+                                            type="button"
+                                            size="icon"
+                                            variant={selected ? "default" : "outline"}
+                                            className="shrink-0 rounded-full"
+                                            onClick={() => previewVoice(option.id)}
+                                            aria-label={`Preview ${option.label}`}
+                                        >
+                                            <Volume2 className="h-4 w-4" />
+                                        </Button>
+                                    </IconTooltip>
+                                </div>
                             );
                         })}
                     </div>
-                </section>
+                </fieldset>
 
                 <section className="space-y-3">
                     <div className="flex items-center justify-between">

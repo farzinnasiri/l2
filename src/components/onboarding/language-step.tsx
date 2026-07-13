@@ -30,13 +30,13 @@ export function LanguageStep({ name, value, onChange }: LanguageStepProps) {
                             whileTap={{ scale: 0.95 }}
                             onClick={() => onChange(id as LanguageCode)}
                             className={cn(
-                                "relative p-6 rounded-2xl text-center transition-colors duration-300 flex flex-col items-center gap-4 group bg-card border",
+                                "relative p-6 rounded-2xl text-center transition-colors duration-[var(--duration-ui)] flex flex-col items-center gap-4 group bg-card border",
                                 isSelected ? "border-transparent" : "border-muted"
                             )}
                         >
                             {/* Clipping Container for Background */}
                             <div className={cn(
-                                "absolute inset-0 overflow-hidden rounded-2xl z-0 transition-colors duration-300",
+                                "absolute inset-0 overflow-hidden rounded-2xl z-0 transition-colors duration-[var(--duration-ui)]",
                                 isSelected ? "bg-primary/5" : "bg-transparent"
                             )}>
                                 {/* Background Gradient */}

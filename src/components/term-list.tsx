@@ -31,6 +31,7 @@ import { api } from "../../convex/_generated/api";
 import { Doc, Id } from "../../convex/_generated/dataModel";
 import { termFromDoc } from "@/lib/convex-mappers";
 import { useSoundEffects } from "@/components/sound-effects-provider";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 const termListCache = new Map<string, Term[]>();
 
@@ -91,10 +92,11 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
     const handleFavorite = async (id: string, favorite: boolean) => {
         try {
             await updateTerm({ id: id as Id<"terms">, favorite });
-            playSound(favorite ? "term.saved" : "ui.tap");
+            playSound("interaction.toggle");
             toast.success(favorite ? "Added to favorites" : "Removed from favorites");
         } catch (error) {
             console.error(error);
+            playSound("notification.error");
             toast.error("Failed to update favorite");
         }
     };
@@ -102,16 +104,20 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
     const handleDelete = async (id: string) => {
         try {
             await removeTerm({ id: id as Id<"terms"> });
+            playSound("notification.success");
             toast.success("Term deleted");
         } catch (error) {
             console.error(error);
+            playSound("notification.error");
             toast.error("Failed to delete");
         }
     };
 
     return (
         <div className="space-y-4">
-            <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as "all" | "favorites")}>
+            <Tabs value={activeTab} onValueChange={(value) => {
+                setActiveTab(value as "all" | "favorites");
+            }}>
                 <TabsList className="grid h-11 w-full grid-cols-2 rounded-lg">
                     <TabsTrigger value="all">
                         <List data-icon="inline-start" className="h-4 w-4" />
@@ -142,7 +148,9 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
                         )}
                     </div>
                     <div className="flex items-center gap-2">
-                        <Select value={sortBy} onValueChange={(value: "createdAt" | "status" | "reviewCount") => setSortBy(value)}>
+                        <Select value={sortBy} onValueChange={(value: "createdAt" | "status" | "reviewCount") => {
+                            setSortBy(value);
+                        }}>
                             <SelectTrigger className="w-[140px]">
                                 <SelectValue placeholder="Sort by" />
                             </SelectTrigger>
@@ -156,7 +164,10 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
                         <Button
                             variant="outline"
                             size="icon"
-                            onClick={() => setSortDir(prev => prev === "asc" ? "desc" : "asc")}
+                            sound="interaction.toggle"
+                            onClick={() => {
+                                setSortDir(prev => prev === "asc" ? "desc" : "asc");
+                            }}
                             title={
                                 sortBy === "createdAt"
                                     ? (sortDir === "asc" ? "Oldest first" : "Newest first")
@@ -191,7 +202,10 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
                         <PaginationContent>
 	                            <PaginationItem>
 	                                <PaginationPreviousButton
-	                                    onClick={() => setCurrentPage(page => Math.max(1, page - 1))}
+	                                    onClick={() => {
+                                            playSound("navigation.backward");
+                                            setCurrentPage(page => Math.max(1, page - 1));
+                                        }}
 	                                    disabled={currentPage === 1}
 	                                />
 	                            </PaginationItem>
@@ -202,7 +216,10 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
 
 	                            <PaginationItem>
 	                                <PaginationNextButton
-	                                    onClick={() => setCurrentPage(page => Math.min(totalPages, page + 1))}
+	                                    onClick={() => {
+                                            playSound("navigation.forward");
+                                            setCurrentPage(page => Math.min(totalPages, page + 1));
+                                        }}
 	                                    disabled={currentPage >= totalPages}
 	                                />
 	                            </PaginationItem>
@@ -237,6 +254,8 @@ function TermListBody({
     onFavorite: (id: string, favorite: boolean) => void;
     onDelete: (id: string) => void;
 }) {
+    const reduceMotion = useReducedMotion();
+
     if (terms.length === 0) {
         return (
             <Empty>
@@ -256,15 +275,47 @@ function TermListBody({
     }
 
     return (
-        <div className="space-y-2 relative">
-            {terms.map(term => (
-                <TermCard
-                    key={term.id}
-                    term={term}
-                    onFavorite={onFavorite}
-                    onDelete={onDelete}
-                />
-            ))}
+        <div className="relative space-y-2">
+            <AnimatePresence initial mode="popLayout">
+                {terms.map((term, index) => (
+                    <motion.div
+                        key={term.id}
+                        layout="position"
+                        initial="hidden"
+                        animate="visible"
+                        exit="exit"
+                        custom={index}
+                        variants={{
+                            hidden: reduceMotion
+                                ? { opacity: 0 }
+                                : { transform: "translateY(8px) scale(0.99)", opacity: 0 },
+                            visible: (position: number) => ({
+                                transform: "translateY(0px) scale(1)",
+                                opacity: 1,
+                                transition: {
+                                    duration: 0.18,
+                                    delay: Math.min(position, 5) * 0.03,
+                                    ease: [0.22, 1, 0.36, 1],
+                                },
+                            }),
+                            exit: reduceMotion
+                                ? { opacity: 0, transition: { duration: 0.1 } }
+                                : {
+                                    transform: "translateY(-4px) scale(0.98)",
+                                    opacity: 0,
+                                    transition: { duration: 0.12, ease: [0.22, 1, 0.36, 1] },
+                                },
+                        }}
+                        transition={{ layout: { duration: 0.18, ease: [0.83, 0, 0.17, 1] } }}
+                    >
+                        <TermCard
+                            term={term}
+                            onFavorite={onFavorite}
+                            onDelete={onDelete}
+                        />
+                    </motion.div>
+                ))}
+            </AnimatePresence>
         </div>
     );
 }

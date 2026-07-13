@@ -31,7 +31,7 @@ export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
     return (
         <div className="flex flex-col items-center gap-8 w-full max-w-md mx-auto px-4 pb-48">
             <motion.div
-                initial={{ scale: 0.8, opacity: 0 }}
+                initial={{ scale: 0.94, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 className="w-20 h-20 rounded-full bg-green-500/10 flex items-center justify-center text-green-500 mb-2"
             >

@@ -36,18 +36,18 @@ export function PersonaStep({ name, value, onChange }: PersonaStepProps) {
                             whileTap={{ scale: 0.98 }}
                             onClick={() => onChange(persona.id)}
                             className={cn(
-                                "relative flex-shrink-0 w-[280px] h-[400px] rounded-[2.5rem] text-left transition-colors duration-500 snap-center group bg-card border-2",
+                                "relative flex-shrink-0 w-[280px] h-[400px] rounded-[2.5rem] text-left transition-colors duration-[var(--duration-surface)] snap-center group bg-card border-2",
                                 isSelected ? "border-transparent" : "border-muted"
                             )}
                         >
                             {/* Clipping Container for Background Art */}
                             <div className={cn(
-                                "absolute inset-0 overflow-hidden rounded-[2.5rem] z-0 transition-colors duration-500",
+                                "absolute inset-0 overflow-hidden rounded-[2.5rem] z-0 transition-colors duration-[var(--duration-surface)]",
                                 isSelected ? "bg-primary/5" : "bg-transparent"
                             )}>
                                 {/* Background Accent */}
                                 <div className={cn(
-                                    "absolute top-0 right-0 w-32 h-32 blur-3xl transition-opacity duration-500",
+                                    "absolute top-0 right-0 w-32 h-32 blur-3xl transition-opacity duration-[var(--duration-surface)]",
                                     persona.color,
                                     isSelected ? "opacity-20" : "opacity-0 group-hover:opacity-10"
                                 )} />

@@ -4,10 +4,11 @@ import { Term } from "@/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { LevelProgressRing, levelConfig } from "@/components/level-progress-ring";
 import { useRouter } from "next/navigation";
-import { motion, PanInfo, useAnimation, useMotionValue, useTransform } from "framer-motion";
+import { AnimatePresence, motion, PanInfo, useAnimation, useMotionValue, useTransform } from "framer-motion";
 import { Trash2, Star } from "lucide-react";
 import { useState, useRef } from "react";
 import { TTSPlayButton } from "@/components/tts-play-button";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 interface TermCardProps {
     term: Term;
@@ -18,6 +19,7 @@ interface TermCardProps {
 export function TermCard({ term, onDelete, onFavorite }: TermCardProps) {
     const router = useRouter();
     const controls = useAnimation();
+    const { playSound } = useSoundEffects();
     const [swiped, setSwiped] = useState<"left" | "right" | null>(null);
     // Track if a drag is occurring to prevent click
     const isDragging = useRef(false);
@@ -45,11 +47,13 @@ export function TermCard({ term, onDelete, onFavorite }: TermCardProps) {
 
         // Swipe left (delete)
         if (info.offset.x < -60) {
+            playSound("interaction.subtle");
             controls.start({ x: -80 });
             setSwiped("left");
         }
         // Swipe right (favorite)
         else if (info.offset.x > 60) {
+            playSound("interaction.subtle");
             controls.start({ x: 80 });
             setSwiped("right");
         }
@@ -172,9 +176,19 @@ export function TermCard({ term, onDelete, onFavorite }: TermCardProps) {
                             <TTSPlayButton text={term.term} className="shrink-0" />
                             <div className="min-w-0">
                                 <h3 className="font-medium text-lg flex items-center gap-1.5 break-words">
-                                    {term.favorite && (
-                                        <Star className="h-3.5 w-3.5 text-[#eab308] fill-current shrink-0" />
-                                    )}
+                                    <AnimatePresence initial={false}>
+                                        {term.favorite && (
+                                            <motion.span
+                                                initial={{ transform: "scale(0.8) rotate(-12deg)", opacity: 0 }}
+                                                animate={{ transform: "scale(1) rotate(0deg)", opacity: 1 }}
+                                                exit={{ transform: "scale(0.9) rotate(8deg)", opacity: 0 }}
+                                                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                                                className="shrink-0"
+                                            >
+                                                <Star className="h-3.5 w-3.5 fill-learning-warning text-learning-warning" />
+                                            </motion.span>
+                                        )}
+                                    </AnimatePresence>
                                     {term.term}
                                 </h3>
                                 <p className="text-muted-foreground break-words">

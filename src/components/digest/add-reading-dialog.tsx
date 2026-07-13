@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { READING_IMPORT_LIMITS } from "@/constants/reading-import";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 type ImportKind = "images" | "text" | "pdf";
 
@@ -174,6 +175,7 @@ export function AddReadingDialog({
     trigger?: ReactNode | null;
 }) {
     const { getToken } = useClerkAuth();
+    const { playSound } = useSoundEffects();
     const galleryInput = useRef<HTMLInputElement>(null);
     const cameraInput = useRef<HTMLInputElement>(null);
     const pdfInput = useRef<HTMLInputElement>(null);
@@ -211,6 +213,7 @@ export function AddReadingDialog({
     const selectFiles = (next: FileList | null, nextKind: "images" | "pdf") => {
         const selected = Array.from(next ?? []);
         if (nextKind === "images" && selected.length > READING_IMPORT_LIMITS.maxImages) {
+            playSound("notification.warning");
             toast.error(`Choose up to ${READING_IMPORT_LIMITS.maxImages} photos.`);
             return;
         }
@@ -223,6 +226,7 @@ export function AddReadingDialog({
     const submit = async () => {
         if (!canSubmit || submitting) return;
         if (text.length > READING_IMPORT_LIMITS.maxTextCharacters) {
+            playSound("notification.warning");
             toast.error(`Text must be ${READING_IMPORT_LIMITS.maxTextCharacters.toLocaleString()} characters or fewer.`);
             return;
         }
@@ -235,11 +239,13 @@ export function AddReadingDialog({
             if (kind === "text") body.set("text", text.trim());
             else files.forEach((file) => body.append("files", file));
             const result = await submitWithRetry(`${convexSiteUrl()}/reading-import`, token, body);
+            playSound("hero.complete");
             toast.success("Your reading is ready.");
             setOpen(false);
             reset();
             onImported(result.readingId);
         } catch (error) {
+            playSound("notification.error");
             toast.error(error instanceof Error ? error.message : "We couldn't prepare this reading.");
         } finally {
             setSubmitting(false);
@@ -248,7 +254,9 @@ export function AddReadingDialog({
 
     return (
         <Dialog open={open} onOpenChange={(next) => {
-            if (!submitting) setOpen(next);
+            if (!submitting) {
+                setOpen(next);
+            }
         }}>
             {trigger !== null && (
                 <DialogTrigger asChild>

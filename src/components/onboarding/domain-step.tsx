@@ -128,7 +128,7 @@ export function DomainStep({ name, value, onChange }: DomainStepProps) {
                     onClick={handleSurpriseMe}
                     disabled={isSurprising}
                     className={cn(
-                        "rounded-full h-14 px-10 text-lg font-bold border-2 transition-all duration-500 hover:border-primary/50",
+                        "rounded-full h-14 px-10 text-lg font-bold border-2 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-surface)] ease-[var(--ease-out-quint)] hover:border-primary/50",
                         isSurprising && "animate-pulse border-primary"
                     )}
                 >
@@ -152,14 +152,14 @@ function DomainCard({ domain, isSelected, onClick, isSurprising }: {
             whileTap={{ scale: 0.98 }}
             onClick={onClick}
             className={cn(
-                "flex items-center gap-4 p-4 rounded-2xl border text-left transition-all duration-300",
+                "flex items-center gap-4 p-4 rounded-2xl border text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)]",
                 isSelected
                     ? "border-transparent bg-primary/10 shadow-sm"
                     : "border-muted bg-card hover:border-primary/50",
                 isSurprising && "ring-2 ring-primary animate-pulse"
             )}
         >
-            <div className="text-3xl grayscale-[0.2] group-hover:grayscale-0 transition-all">
+            <div className="text-3xl grayscale-[0.2] group-hover:grayscale-0 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)]">
                 {domain.icon}
             </div>
 
@@ -173,7 +173,7 @@ function DomainCard({ domain, isSelected, onClick, isSurprising }: {
             </div>
 
             <div className={cn(
-                "w-7 h-7 rounded-full border-2 flex items-center justify-center transition-all duration-500",
+                "w-7 h-7 rounded-full border-2 flex items-center justify-center transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-surface)] ease-[var(--ease-out-quint)]",
                 isSelected ? "bg-primary border-primary" : "border-muted"
             )}>
                 {isSelected && <Check className="w-4 h-4 text-primary-foreground stroke-[3]" />}

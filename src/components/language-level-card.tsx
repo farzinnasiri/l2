@@ -23,6 +23,7 @@ import { Progress } from "@/components/ui/progress";
 import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
 import { cn } from "@/lib/utils";
 import type { MasteryCriterion } from "@/types/mastery";
+import { useSoundEffects } from "@/components/sound-effects-provider";
 
 type MasteryLevel = {
   currentLevel: number;
@@ -82,6 +83,7 @@ function buildModel(level: MasteryLevel) {
 }
 
 export function LanguageLevelCard({ level }: { level: MasteryLevel }) {
+  const { playSound } = useSoundEffects();
   const model = buildModel(level);
   const [expanded, setExpanded] = useState(false);
   const AssessmentIcon = model.ready || model.isMaxLevel ? GraduationCap : Lock;
@@ -131,7 +133,10 @@ export function LanguageLevelCard({ level }: { level: MasteryLevel }) {
             className="grid size-11 shrink-0 place-items-center rounded-full border border-border/70 bg-background text-muted-foreground transition hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-10"
             aria-expanded={expanded}
             aria-label={expanded ? "Hide level criteria" : "Show level criteria"}
-            onClick={() => setExpanded((value) => !value)}
+            onClick={() => setExpanded((value) => {
+              playSound(value ? "overlay.collapse" : "overlay.expand");
+              return !value;
+            })}
           >
             <ChevronDown className={cn("size-4 transition-transform", expanded && "rotate-180")} />
           </button>

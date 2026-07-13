@@ -36,7 +36,7 @@ export function ProficiencyStep({ name, value, onChange }: ProficiencyStepProps)
                             // I'll add a continue button for safety since it's a list.
                         }}
                         className={cn(
-                            "flex items-center gap-4 p-4 rounded-2xl border text-left transition-all duration-300",
+                            "flex items-center gap-4 p-4 rounded-2xl border text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)]",
                             value === level.id
                                 ? "border-transparent bg-primary/10 shadow-sm"
                                 : "border-muted bg-card hover:border-primary/50"

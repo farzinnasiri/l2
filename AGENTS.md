@@ -75,6 +75,13 @@ change build tooling casually.
 
 ## UI Expectations
 
+- Before product design, product brainstorming, UX strategy, or feature concept
+  work, read `.agent/skills/design-language-learning-products/SKILL.md` and the
+  references it routes to for the task.
+- Read `DESIGN.md` before changing UI, motion, or sound. Refresh it whenever a
+  change adds or alters durable design tokens, shared components, interaction
+  patterns, animation rules, or sound conventions. Keep transient feature and
+  screen inventories out of it.
 - Match the existing app style before introducing a new visual language.
 - Use shadcn/Radix primitives from `src/components/ui/` where they exist.
 - Use `framer-motion` for gestures, reveal/hide transitions, and layout motion

@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-07-13T10:35:00Z",
+  "title": "Design System: L2",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Quiet Ink",
+        "canonical": "oklch(0.22 0.01 252)",
+        "tonalRamp": [
+          "oklch(0.15 0.008 252)",
+          "oklch(0.25 0.01 252)",
+          "oklch(0.35 0.012 252)",
+          "oklch(0.45 0.012 252)",
+          "oklch(0.58 0.01 252)",
+          "oklch(0.7 0.009 252)",
+          "oklch(0.84 0.006 252)",
+          "oklch(0.95 0.004 252)"
+        ]
+      },
+      "success": {
+        "role": "semantic-feedback",
+        "displayName": "Earned Success",
+        "canonical": "oklch(0.56 0.15 155)",
+        "tonalRamp": [
+          "oklch(0.28 0.08 155)",
+          "oklch(0.42 0.12 155)",
+          "oklch(0.56 0.15 155)",
+          "oklch(0.72 0.13 155)",
+          "oklch(0.96 0.035 155)"
+        ]
+      },
+      "learning-warning": {
+        "role": "semantic-feedback",
+        "displayName": "Gentle Review",
+        "canonical": "oklch(0.68 0.17 55)",
+        "tonalRamp": [
+          "oklch(0.3 0.08 55)",
+          "oklch(0.48 0.13 55)",
+          "oklch(0.68 0.17 55)",
+          "oklch(0.8 0.12 55)",
+          "oklch(0.96 0.04 55)"
+        ]
+      },
+      "theme-blue": {
+        "role": "primary-option",
+        "displayName": "Focused Blue",
+        "canonical": "oklch(0.55 0.18 252)",
+        "tonalRamp": [
+          "oklch(0.15 0.05 252)",
+          "oklch(0.25 0.09 252)",
+          "oklch(0.4 0.14 252)",
+          "oklch(0.55 0.18 252)",
+          "oklch(0.65 0.16 252)",
+          "oklch(0.75 0.12 252)",
+          "oklch(0.86 0.07 252)",
+          "oklch(0.95 0.025 252)"
+        ]
+      },
+      "theme-green": {
+        "role": "primary-option",
+        "displayName": "Growth Green",
+        "canonical": "oklch(0.56 0.15 155)",
+        "tonalRamp": [
+          "oklch(0.15 0.04 155)",
+          "oklch(0.25 0.08 155)",
+          "oklch(0.4 0.12 155)",
+          "oklch(0.56 0.15 155)",
+          "oklch(0.66 0.14 155)",
+          "oklch(0.76 0.1 155)",
+          "oklch(0.86 0.06 155)",
+          "oklch(0.95 0.02 155)"
+        ]
+      },
+      "theme-orange": {
+        "role": "primary-option",
+        "displayName": "Warm Signal",
+        "canonical": "oklch(0.68 0.17 55)",
+        "tonalRamp": [
+          "oklch(0.15 0.04 55)",
+          "oklch(0.25 0.08 55)",
+          "oklch(0.4 0.13 55)",
+          "oklch(0.56 0.17 55)",
+          "oklch(0.68 0.17 55)",
+          "oklch(0.78 0.12 55)",
+          "oklch(0.88 0.07 55)",
+          "oklch(0.96 0.025 55)"
+        ]
+      },
+      "theme-rose": {
+        "role": "primary-option",
+        "displayName": "Personal Rose",
+        "canonical": "oklch(0.58 0.2 12)",
+        "tonalRamp": [
+          "oklch(0.15 0.05 12)",
+          "oklch(0.25 0.1 12)",
+          "oklch(0.4 0.16 12)",
+          "oklch(0.58 0.2 12)",
+          "oklch(0.68 0.17 12)",
+          "oklch(0.78 0.12 12)",
+          "oklch(0.88 0.07 12)",
+          "oklch(0.96 0.025 12)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Companion Statement",
+        "purpose": "Rare high-emphasis learning moments and coach statements."
+      },
+      "body": {
+        "displayName": "Product Body",
+        "purpose": "Controls, learning context, and supporting prose."
+      }
+    },
+    "shadows": [
+      {
+        "name": "quiet-edge",
+        "value": "0 1px 2px 0 rgb(15 23 42 / 0.05)",
+        "purpose": "Inputs and lightly outlined controls."
+      },
+      {
+        "name": "surface-lift",
+        "value": "0 1px 3px 0 rgb(15 23 42 / 0.08), 0 1px 2px -1px rgb(15 23 42 / 0.06)",
+        "purpose": "Content surfaces that need separation from a tinted field."
+      },
+      {
+        "name": "floating-lift",
+        "value": "0 10px 24px -8px rgb(15 23 42 / 0.22)",
+        "purpose": "Dock, dialogs, and temporary overlays only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press",
+        "value": "120ms",
+        "purpose": "Immediate pointer feedback."
+      },
+      {
+        "name": "fast",
+        "value": "160ms",
+        "purpose": "Control state, tooltip, and compact selection changes."
+      },
+      {
+        "name": "ui",
+        "value": "220ms",
+        "purpose": "Standard reveal and view change."
+      },
+      {
+        "name": "surface",
+        "value": "280ms",
+        "purpose": "Larger temporary surfaces and progress movement."
+      },
+      {
+        "name": "ease-out-quint",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Entering, exiting, and feedback motion."
+      },
+      {
+        "name": "ease-in-out-quint",
+        "value": "cubic-bezier(0.83, 0, 0.17, 1)",
+        "purpose": "Movement between visible positions."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The dominant action in the current state.",
+      "html": "<button class=\"ds-btn-primary\">Continue</button>",
+      "css": ".ds-btn-primary { height: 36px; border: 0; border-radius: 6px; padding: 8px 16px; background: var(--primary); color: var(--primary-foreground); font: 600 14px/1 Inter, system-ui, sans-serif; transition: color 120ms, background-color 120ms, box-shadow 120ms, transform 120ms; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-primary:hover { background: color-mix(in oklch, var(--primary) 90%, transparent); } .ds-btn-primary:focus-visible { outline: 3px solid color-mix(in oklch, var(--ring) 50%, transparent); outline-offset: 2px; } .ds-btn-primary:active:not(:focus-visible) { transform: scale(0.97); }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "A secondary action that remains available without competing.",
+      "html": "<button class=\"ds-btn-outline\">Try again</button>",
+      "css": ".ds-btn-outline { height: 36px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 16px; background: var(--background); color: var(--foreground); font: 600 14px/1 Inter, system-ui, sans-serif; box-shadow: 0 1px 2px rgb(15 23 42 / 0.05); transition: color 120ms, background-color 120ms, border-color 120ms, transform 120ms; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-outline:hover { background: var(--accent); } .ds-btn-outline:focus-visible { outline: 3px solid color-mix(in oklch, var(--ring) 50%, transparent); outline-offset: 2px; } .ds-btn-outline:active:not(:focus-visible) { transform: scale(0.97); }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A calm field with a strong, layout-stable focus state.",
+      "html": "<input class=\"ds-input\" placeholder=\"Write in your target language\" />",
+      "css": ".ds-input { width: 100%; height: 36px; border: 1px solid var(--input); border-radius: 6px; padding: 4px 12px; background: var(--background); color: var(--foreground); font: 400 14px/1.5 Inter, system-ui, sans-serif; box-shadow: 0 1px 2px rgb(15 23 42 / 0.05); transition: border-color 160ms, box-shadow 160ms, background-color 160ms; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); } .ds-input:focus { border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); outline: none; }"
+    },
+    {
+      "name": "Surface Card",
+      "kind": "card",
+      "refersTo": "surface-card",
+      "description": "One coherent task or object, flat by default.",
+      "html": "<section class=\"ds-card\"><strong>Smart review</strong><p>Balanced practice from your library.</p></section>",
+      "css": ".ds-card { border: 1px solid var(--border); border-radius: 16px; padding: 16px; background: var(--card); color: var(--card-foreground); box-shadow: 0 1px 3px rgb(15 23 42 / 0.06); font-family: Inter, system-ui, sans-serif; } .ds-card strong { display: block; font-size: 14px; font-weight: 600; } .ds-card p { margin: 4px 0 0; color: var(--muted-foreground); font-size: 13px; line-height: 1.45; }"
+    },
+    {
+      "name": "Current Navigation Item",
+      "kind": "nav",
+      "refersTo": "navigation-current",
+      "description": "The current location in the floating dock.",
+      "html": "<button class=\"ds-nav-current\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 11.5 12 4l9 7.5v8a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/></svg></button>",
+      "css": ".ds-nav-current { display: grid; place-items: center; width: 56px; height: 56px; border: 0; border-radius: 9999px; background: var(--primary); color: var(--primary-foreground); transition: background-color 160ms, transform 160ms; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); } .ds-nav-current svg { width: 24px; height: 24px; } .ds-nav-current:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; } .ds-nav-current:active:not(:focus-visible) { transform: scale(0.96); }"
+    },
+    {
+      "name": "Practice Tile",
+      "kind": "custom",
+      "refersTo": "surface-card",
+      "description": "A tactile word tile for repeated retrieval interactions.",
+      "html": "<button class=\"ds-practice-tile\">parlare</button>",
+      "css": ".ds-practice-tile { border: 1px solid var(--border); border-bottom-width: 4px; border-radius: 16px; padding: 12px 16px; background: var(--card); color: var(--card-foreground); font: 600 18px/1.2 Inter, system-ui, sans-serif; box-shadow: 0 1px 3px rgb(15 23 42 / 0.08); transition: background-color 160ms, border-color 160ms, box-shadow 160ms, transform 160ms; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); } .ds-practice-tile:hover { background: var(--accent); } .ds-practice-tile:focus-visible { outline: 3px solid color-mix(in oklch, var(--ring) 50%, transparent); outline-offset: 2px; } .ds-practice-tile:active:not(:focus-visible) { transform: translateY(4px); border-bottom-width: 1px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Conversation",
+    "overview": "An adult opens L2 during a focused ten-minute break, sometimes on a train with sound off and sometimes at home with headphones. The interface should feel like an attentive partner: calm enough to disappear during effort, responsive enough to feel alive, and warm enough that progress feels personal rather than graded. L2 uses a restrained color strategy. Motion and sound are one feedback language: frequent actions receive tiny acknowledgment, occasional state changes receive spatial explanation, and rare learning milestones earn the richest response.",
+    "keyCharacteristics": [
+      "Adult, calm, intelligent, and personal.",
+      "One dominant action per state; secondary controls stay quiet.",
+      "Tactile controls, origin-aware surfaces, and fast state transitions.",
+      "Expressive details appear at discovery, recovery, and genuine progress.",
+      "Every sound has a visual equivalent; every flow remains complete in silence."
+    ],
+    "rules": [
+      { "name": "The Significance Rule", "body": "Feedback intensity must match learning significance. A routine tap is nearly invisible; a saved term is affirmative; an incorrect answer is a gentle nudge; a completed session may become a short ritual.", "section": "overview" },
+      { "name": "The Frequency Rule", "body": "Repeated controls use only press, color, and focus feedback. Overlays and view changes may animate. Hero motion and sound are reserved for completion or milestones and never block the next action.", "section": "overview" },
+      { "name": "The One Accent Rule", "body": "A screen uses one learner accent for primary action, current selection, and focus. Semantic success, warning, and destructive colors are the only exceptions.", "section": "colors" },
+      { "name": "The Color Earns Meaning Rule", "body": "If removing a color does not make state or hierarchy harder to understand, remove it.", "section": "colors" },
+      { "name": "The Adult Voice Rule", "body": "Typography must never make L2 feel like a children's worksheet. Avoid oversized reward numbers, bubbly display faces, and excessive all-caps encouragement.", "section": "typography" },
+      { "name": "The Flat-by-Default Rule", "body": "Resting content surfaces do not compete through shadow. If every panel floats, none of them has hierarchy.", "section": "elevation" },
+      { "name": "The Temporary Surface Rule", "body": "Dialogs, popovers, tooltips, and the dock may float because they sit above the task. Their shadow disappears with the surface.", "section": "elevation" },
+      { "name": "The Paired Feedback Rule", "body": "Audio enhances a simultaneous visual state; it never carries information by itself.", "section": "components" },
+      { "name": "The Reassuring Error Rule", "body": "Incorrect answers and recoverable failures sound gentle and low-weight. Harsh buzzers, alarms, and punitive tones are forbidden.", "section": "components" },
+      { "name": "The Sensory UI Source Rule", "body": "Use the installed Sensory UI core with the organic pack for all product sound. Do not maintain a parallel synthesizer or audio-file map.", "section": "components" },
+      { "name": "The Signature Motion Rule", "body": "Home arrival, library result changes, directional onboarding, and practice completion are the core signature motion moments; keep routine controls quieter.", "section": "components" }
+    ],
+    "dos": [
+      "Do make the next useful learning action visually dominant.",
+      "Do use the shared motion durations and ease-out curve for product feedback.",
+      "Do keep all interaction motion interruptible and under 300ms.",
+      "Do map sound by semantic intent, not by component name or audio filename.",
+      "Do provide visible focus, visual feedback, reduced-motion behavior, and a global sound control.",
+      "Do reserve the coach's expressive reactions and hero feedback for moments that carry learning meaning."
+    ],
+    "donts": [
+      "Don't imitate childish lesson games, noisy reward mechanics, or mascot-dependent motivation.",
+      "Don't build sterile deck administration or dashboards made of equal-weight cards.",
+      "Don't create generic AI chat surfaces with no memory, learning direction, or product point of view.",
+      "Don't use decorative motion, punitive error sounds, or feedback louder than the learner's actual progress.",
+      "Don't use manipulative streak pressure, artificial urgency, shame, or accidental consent.",
+      "Don't animate from scale(0), use transition: all, bounce routine UI, or attach motion to frequent keyboard actions.",
+      "Don't use gradient text, decorative glass surfaces, colored side stripes, nested cards, or pure black and white neutrals."
+    ]
+  }
+}

@@ -148,7 +148,7 @@ export function GuidedLearningFlow({
                         setCustomTarget("");
                       }}
                       className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                         category.id === categoryId && !customTarget.trim()
                           ? "bg-primary text-primary-foreground shadow-sm"
                           : "bg-muted/60 text-foreground hover:bg-muted",
@@ -176,7 +176,7 @@ export function GuidedLearningFlow({
                         setCustomTarget("");
                       }}
                       className={cn(
-                        "flex min-h-32 flex-col rounded-2xl border p-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "flex min-h-32 flex-col rounded-2xl border p-3 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                         selected
                           ? "border-primary bg-primary-soft shadow-sm ring-1 ring-primary/20"
                           : "border-border/60 bg-muted/25 hover:border-border hover:bg-muted/40",

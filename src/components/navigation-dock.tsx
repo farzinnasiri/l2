@@ -60,8 +60,9 @@ function UnreadBadge({ count, hasStale }: { count: number; hasStale: boolean }) 
 
     return (
         <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
+            initial={{ opacity: 0, scale: 0.92 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className={cn(
                 "absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full",
                 "flex items-center justify-center",
@@ -81,6 +82,7 @@ export function FloatingDock() {
     const router = useRouter();
     const { playSound } = useSoundEffects();
     const { user, loading: authLoading } = useAuth();
+    const [hoveredPath, setHoveredPath] = React.useState<string | null>(null);
 
     // Safely try to use content context (may not be available yet)
     let unreadCount = 0;
@@ -102,9 +104,9 @@ export function FloatingDock() {
             <motion.div
                 layout
                 className="flex items-center gap-2.5 rounded-full border bg-card/95 p-2.5 shadow-lg ring-1 ring-border/50 backdrop-blur-md"
-                initial={{ y: 100, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ type: "spring", damping: 20, stiffness: 300 }}
+                initial={{ transform: "translateY(12px)", opacity: 0 }}
+                animate={{ transform: "translateY(0px)", opacity: 1 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             >
                 {NAV_ITEMS.map((item) => {
                     const isActive = pathname === item.path;
@@ -114,38 +116,35 @@ export function FloatingDock() {
                         <button
                             key={item.path}
                             onClick={() => {
-                                if (pathname !== item.path) playSound("ui.tap");
+                                if (pathname !== item.path) playSound("navigation.tab");
                                 router.push(item.path);
                             }}
-                            className="group relative flex size-14 items-center justify-center rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                            onPointerEnter={(event) => {
+                                if (event.pointerType !== "touch") setHoveredPath(item.path);
+                            }}
+                            onPointerLeave={() => setHoveredPath(null)}
+                            className="group relative flex size-14 items-center justify-center rounded-full transition-[color,background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                             aria-label={item.name}
                             aria-current={isActive ? "page" : undefined}
                         >
                             {isActive && (
                                 <motion.div
-                                    layoutId="bubble"
-                                    className="absolute inset-0 rounded-full bg-primary/10"
-                                    transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
-                                />
-                            )}
-                            {isActive && (
-                                <motion.div
                                     layoutId="active-indicator"
                                     className="absolute inset-0 rounded-full bg-primary"
-                                    transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                                 />
                             )}
                             {Icon ? (
                                 item.path === "/chat" && FEATURES.COACH_FACE_ENABLED ? (
                                     <L2Face
-                                        expression={isActive ? "happy" : "neutral"}
+                                        expression={isActive ? "happy" : hoveredPath === item.path ? "winking" : "neutral"}
                                         size="dock"
-                                        className="relative z-10 transition-transform duration-200 group-hover:scale-105"
+                                        className="relative z-10 transition-transform duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] group-hover:scale-[1.04]"
                                     />
                                 ) : (
                                     <Icon
                                         className={cn(
-                                            "relative z-10 h-6 w-6 transition-colors duration-300",
+                                            "relative z-10 h-6 w-6 transition-colors duration-[var(--duration-fast)]",
                                             isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                                         )}
                                     />
