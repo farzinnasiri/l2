@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { languageValidator } from "./validators";
 import { getOrCreateUserId, maybeUserId } from "./users";
+import { emitSuccess } from "./lib/observability";
 
 export const get = query({
   args: {},
@@ -34,8 +35,17 @@ export const save = mutation({
     const payload = { ...args, updatedAt: Date.now() };
     if (existing) {
       await ctx.db.patch(existing._id, payload);
+      await emitSuccess(ctx, "settings_updated", String(userId), {
+        "settings.changed_fields": Object.keys(args),
+        "settings.created": false,
+      });
       return existing._id;
     }
-    return await ctx.db.insert("settings", { userId, ...payload });
+    const id = await ctx.db.insert("settings", { userId, ...payload });
+    await emitSuccess(ctx, "settings_updated", String(userId), {
+      "settings.changed_fields": Object.keys(args),
+      "settings.created": true,
+    });
+    return id;
   },
 });

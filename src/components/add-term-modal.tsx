@@ -15,7 +15,6 @@ import { MeaningsEditor } from "@/components/meanings-editor";
 import { Term, TermMeaning } from "@/types";
 import type { MeaningSuggestion } from "@/lib/ai-service";
 import type { Id } from "../../convex/_generated/dataModel";
-import { createWideEvent } from "@/lib/wide-events";
 import { useAction, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { termFromDoc } from "@/lib/convex-mappers";
@@ -39,7 +38,7 @@ interface AddTermModalProps {
     trigger?: ReactNode | null;
 }
 
-export function AddTermModal({ uid, onTermAdded, masteryMissionId, defaultOpen = false, open: controlledOpen, onOpenChange, trigger }: AddTermModalProps) {
+export function AddTermModal({ onTermAdded, masteryMissionId, defaultOpen = false, open: controlledOpen, onOpenChange, trigger }: AddTermModalProps) {
     const [internalOpen, setInternalOpen] = useState(defaultOpen);
     const [loading, setLoading] = useState(false);
     const [term, setTerm] = useState("");
@@ -132,19 +131,6 @@ export function AddTermModal({ uid, onTermAdded, masteryMissionId, defaultOpen =
             if (!saved) {
                 throw new Error("Term was not saved");
             }
-
-            // Log term add event
-            createWideEvent('term_add')
-                .setUser(uid)
-                .set('term.id', saved._id)
-                .set('term.text', term)
-                .set('term.language', LANGUAGES[language].label)
-                .set('term.meanings_count', finalMeanings.length)
-                .set('term.has_notes', notes.length > 0)
-                .set('term.initial_level', parseInt(status))
-                .set('term.used_ai_suggestions', selectedSuggestions.length > 0)
-                .success()
-                .emit();
 
             if (onTermAdded) {
                 onTermAdded(termFromDoc(saved));

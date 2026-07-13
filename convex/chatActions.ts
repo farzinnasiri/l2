@@ -4,11 +4,12 @@ import { v } from "convex/values";
 import { action } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import { generateCoachReply } from "../src/lib/coach/coach-runtime";
-import { createWideEvent } from "../src/lib/wide-events";
+import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
 import type { ChatMessage } from "../src/types/chat";
 import type { CoachQuickAction } from "../src/lib/coach/types";
 import type { Doc, Id } from "./_generated/dataModel";
 import { boundedText, requireAiAccess } from "./lib/aiAccess";
+import { withL2AiTrace } from "./lib/aiTelemetry";
 
 type SendMessageResult = {
   userMessage: Doc<"chatMessages">;
@@ -41,12 +42,14 @@ export const sendMessage = action({
     if (persisted?.assistantMessage) return persisted as SendMessageResult;
     const profile = await requireAiAccess(ctx, "coach_chat", 200);
     const content = boundedText(args.content, "Message", 4000);
-    const displayName = profile.displayName ?? "Learner";
     const proficiency = profile.proficiency ?? 1;
     const persona = profile.persona ?? 1;
 
-    const event = createWideEvent("chat_message_send")
-      .setUser(displayName, { proficiency, persona })
+    const event = createConvexWideEvent("chat_message_send")
+      .setUser(String(profile._id), { proficiency, persona })
+      .set("chat.session_id", String(args.sessionId))
+      .set("chat.expected_turn", args.expectedTurnCount)
+      .set("chat.quick_action", args.quickAction ?? "none")
       .set("message.length", content.length)
       .startTiming("total");
 
@@ -68,15 +71,26 @@ export const sendMessage = action({
       }) as Doc<"readingLabPieces"> | null;
 
       event.set("history.count", history.length).startTiming("ai_call");
-      const aiResponse = await generateCoachReply({
-        profile,
-        targetLanguage: args.language,
-        userMessage: content,
-        history,
-        quickAction: args.quickAction as CoachQuickAction | undefined,
-        flow: readingLabPiece?.status === "ready"
-          ? { kind: "reading_lab", piece: readingLabPiece }
-          : { kind: "general" },
+      const aiResponse = await withL2AiTrace({
+        actorId: String(profile._id),
+        feature: readingLabPiece?.status === "ready" ? "reading_lab_chat" : "general_chat",
+        sessionId: String(args.sessionId),
+        correlationId: args.clientTurnId,
+        properties: {
+          "chat.quick_action": args.quickAction ?? "none",
+        },
+      }, async (trace) => {
+        event.set("ai.trace_id", trace.traceId);
+        return await generateCoachReply({
+          profile,
+          targetLanguage: args.language,
+          userMessage: content,
+          history,
+          quickAction: args.quickAction as CoachQuickAction | undefined,
+          flow: readingLabPiece?.status === "ready"
+            ? { kind: "reading_lab", piece: readingLabPiece }
+            : { kind: "general" },
+        });
       });
       event.endTiming("ai_call").set("ai_response.length", aiResponse.content.length);
 
@@ -97,7 +111,8 @@ export const sendMessage = action({
         throw new Error("Failed to save chat turn");
       }
 
-      event.endTiming("total").success().emit();
+      event.endTiming("total").success();
+      await scheduleWideEvent(ctx, event);
 
       return {
         userMessage: completedTurn.userMessage,
@@ -107,8 +122,8 @@ export const sendMessage = action({
     } catch (error) {
       event
         .endTiming("total")
-        .failure(error instanceof Error ? error : "Unknown error")
-        .emit();
+        .failure(error instanceof Error ? error : "Unknown error");
+      await scheduleWideEvent(ctx, event);
       throw error;
     }
   },

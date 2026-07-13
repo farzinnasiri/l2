@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { Doc } from "../../../convex/_generated/dataModel";
 import { buildStableCoachContext, logCoachPromptStack, type CoachPromptMessage } from "@/lib/coach/prompt-stack";
 import { createGuidedLearningModel } from "./model";
+import { observeLangChainCall } from "@/lib/ai-service";
+import { AI_MODELS } from "@/constants/ai-models";
 import { GUIDED_LEARNING_HARD_TURN_LIMIT, GUIDED_LEARNING_SOFT_TURN_TARGET } from "./domain";
 import { formatTeachingBrief } from "./curriculum";
 import type {
@@ -178,6 +180,26 @@ export async function generateGuidedLearningTurn(
   const structured = model.withStructuredOutput(guidedLearningTurnSchema, {
     name: "guided_learning_turn",
     strict: true,
+    includeRaw: true,
   });
-  return await structured.invoke(messages) as GuidedLearningTurn;
+  return await observeLangChainCall(
+    messages,
+    {
+      operation: "guided_learning_turn",
+      provider: "openai",
+      model: AI_MODELS.guidedLearning,
+      modelParameters: { temperature: 0.45 },
+    },
+    async () => {
+      const result = await structured.invoke(messages);
+      if (result.parsed === null) {
+        throw new Error("AI returned invalid structured output for guided learning");
+      }
+      return {
+        response: result.raw,
+        value: result.parsed as GuidedLearningTurn,
+        output: result.parsed,
+      };
+    },
+  );
 }

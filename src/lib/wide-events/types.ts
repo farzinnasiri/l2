@@ -2,34 +2,67 @@
  * Event types for different user flows
  */
 export type WideEventType =
+    // Application Lifecycle
+    | 'application_load'
+    | 'route_view'
+    | 'client_error'
+    | 'user_created'
+    | 'onboarding_completed'
+    | 'profile_updated'
+    | 'settings_updated'
+    | 'digest_interests_updated'
+    | 'walkthrough_completed'
+    | 'walkthrough_skipped'
     // Content Generation
     | 'content_generation'
     | 'daily_digest_generation'
+    | 'reading_import'
     // Content Reading
     | 'content_read_start'
     | 'content_read_complete'
+    | 'reading_bookmark_change'
+    | 'reading_title_update'
+    | 'reading_delete'
     // Practice Sessions
     | 'practice_session_start'
+    | 'practice_preparation'
     | 'practice_session_complete'
+    | 'practice_session_unavailable'
     // Term Management
     | 'term_add'
+    | 'term_meaning_add'
     | 'term_update'
+    | 'term_favorite_change'
+    | 'term_archive'
     | 'term_delete'
     // AI Calls
     | 'translation_request'
+    | 'transcription_request'
+    | 'tts_playback'
     // Chat
     | 'chat_session_create'
     | 'chat_message_send'
+    | 'chat_quick_action'
     // Roleplay
     | 'roleplay_scenario_generate'
+    | 'roleplay_session_start'
+    | 'roleplay_session_complete'
     | 'roleplay_turn_generate'
     | 'roleplay_coach_turn'
     | 'roleplay_review_generate'
+    | 'roleplay_situation_suggest'
     // Reading Lab
     | 'reading_lab_generate'
+    | 'reading_lab_consume'
     // Guided Learning
     | 'guided_learning_start'
-    | 'guided_learning_turn';
+    | 'guided_learning_turn'
+    // Mastery
+    | 'mastery_plan_create'
+    | 'mastery_mission_open'
+    | 'mastery_mission_complete'
+    | 'mastery_mission_swap'
+    | 'mastery_missions_add';
 
 /**
  * Base wide event structure following the wide event philosophy.
@@ -40,6 +73,8 @@ export interface WideEvent {
     'event.type': WideEventType;
     'event.id': string;
     'event.timestamp': string;
+    'main': true;
+    'sample_rate': number;
 
     // Service Context
     'service.name': string;
@@ -61,6 +96,8 @@ export interface WideEvent {
     'error'?: boolean;
     'error.message'?: string;
     'error.type'?: string;
+    'exception.slug'?: string;
+    'exception.type'?: string;
 
     // Allow any additional fields for high dimensionality
     [key: string]: string | number | boolean | string[] | undefined;
@@ -75,7 +112,7 @@ export interface WideEventSink {
      * Send an event to this sink.
      * Should not throw - handle errors internally.
      */
-    send(event: WideEvent): void;
+    send(event: WideEvent): void | Promise<void>;
 
     /**
      * Flush any pending events (for batch sinks).

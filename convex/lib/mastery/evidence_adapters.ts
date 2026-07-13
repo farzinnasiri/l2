@@ -5,6 +5,7 @@ import { calculateBattery, type MasteryActivity } from "./battery";
 import { defaultExposure, defaultRhythm } from "./policy";
 import type { MasteryState } from "./state";
 import { localDateAt, recentLocalDates } from "./time";
+import { emitSuccess } from "../observability";
 
 type ReadCtx = QueryCtx | MutationCtx;
 const DAY_MS = 86_400_000;
@@ -195,4 +196,10 @@ export async function completeMasteryMission(ctx: MutationCtx, input: {
     updatedAt: now,
   });
   await reconcilePlan(ctx, mission.planId, now);
+  await emitSuccess(ctx, "mastery_mission_complete", String(input.userId), {
+    "mastery.mission_id": String(mission._id),
+    "mastery.plan_id": String(mission.planId),
+    "mastery.activity_id": mission.activityId,
+    "mastery.family": mission.family,
+  });
 }

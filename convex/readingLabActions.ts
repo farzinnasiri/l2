@@ -13,7 +13,8 @@ import { generateReadingLabPiece } from "../src/lib/reading-lab-generation";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { UserProfile } from "../src/types/user";
 import { boundedText, requireAiAccess } from "./lib/aiAccess";
-import { createWideEvent } from "../src/lib/wide-events";
+import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
+import { withL2AiTrace } from "./lib/aiTelemetry";
 
 type GenerateReadingLabResult = Doc<"readingLabPieces"> | null;
 
@@ -32,7 +33,7 @@ export const generate = action({
   handler: async (ctx, args): Promise<GenerateReadingLabResult> => {
     const profile = await requireAiAccess(ctx, "reading_generation", 30);
     const topic = boundedText(args.topic, "Topic", 500);
-    const event = createWideEvent("reading_lab_generate")
+    const event = createConvexWideEvent("reading_lab_generate")
       .setUser(String(profile._id), { proficiency: profile.proficiency })
       .set("request.language", args.language)
       .set("request.format", args.format)
@@ -66,17 +67,29 @@ export const generate = action({
     if (!pending) throw new Error("Failed to create reading.");
 
     try {
-      const generated = await generateReadingLabPiece(
-        profile as UserProfile,
-        requestWithDomain,
-        async (status, scenario) => {
-          await ctx.runMutation(internal.readingLab.updateProgress, {
-            id: pending._id as Id<"readingLabPieces">,
-            status,
-            scenario,
-          });
+      const generated = await withL2AiTrace({
+        actorId: String(profile._id),
+        feature: "reading_lab_generation",
+        sessionId: String(args.sessionId),
+        properties: {
+          "reading.id": String(pending._id),
+          "reading.format": args.format,
+          "reading.length": args.length,
         },
-      );
+      }, async (trace) => {
+        event.set("ai.trace_id", trace.traceId);
+        return await generateReadingLabPiece(
+          profile as UserProfile,
+          requestWithDomain,
+          async (status, scenario) => {
+            await ctx.runMutation(internal.readingLab.updateProgress, {
+              id: pending._id as Id<"readingLabPieces">,
+              status,
+              scenario,
+            });
+          },
+        );
+      });
 
       const completed = await ctx.runMutation(internal.readingLab.complete, {
         id: pending._id as Id<"readingLabPieces">,
@@ -87,14 +100,16 @@ export const generate = action({
         coachPrompt: generated.coachPrompt,
         scenario: generated.scenario,
       }) as GenerateReadingLabResult;
-      event.endTiming("total").set("reading.id", String(pending._id)).success().emit();
+      event.endTiming("total").set("reading.id", String(pending._id)).success();
+      await scheduleWideEvent(ctx, event);
       return completed;
     } catch (error) {
       await ctx.runMutation(internal.readingLab.fail, {
         id: pending._id as Id<"readingLabPieces">,
         error: error instanceof Error ? error.message : "Reading generation failed.",
       });
-      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error").emit();
+      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+      await scheduleWideEvent(ctx, event);
       throw error;
     }
   },

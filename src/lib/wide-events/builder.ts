@@ -11,6 +11,10 @@ function generateEventId(): string {
     return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 }
 
+function defaultErrorSlug(eventType: WideEventType): string {
+    return `${eventType.replaceAll('_', '-')}-failed`;
+}
+
 /**
  * WideEventBuilder - Build events progressively as context becomes available.
  * 
@@ -43,6 +47,8 @@ export class WideEventBuilder {
             'event.type': eventType,
             'event.id': generateEventId(),
             'event.timestamp': new Date().toISOString(),
+            'main': true,
+            'sample_rate': 1,
             'service.name': serviceName,
             'service.environment': environment,
             'service.version': serviceVersion,
@@ -129,16 +135,25 @@ export class WideEventBuilder {
     /**
      * Mark the event as failed with error details.
      */
-    failure(error: Error | string): this {
+    failure(error: Error | string, slug?: string): this {
         this.event['success'] = false;
         this.event['error'] = true;
         if (error instanceof Error) {
             this.event['error.message'] = error.message;
             this.event['error.type'] = error.name;
+            this.event['exception.type'] = error.name;
         } else {
             this.event['error.message'] = error;
+            this.event['exception.type'] = 'Error';
         }
+        this.event['exception.slug'] = slug ?? defaultErrorSlug(this.event['event.type']);
         return this;
+    }
+
+    /** Finalize without delivering, for runtimes that schedule delivery. */
+    build(): WideEvent {
+        this.event['duration_ms'] = Math.round(performance.now() - this.startTime);
+        return { ...this.event };
     }
 
     /**
@@ -146,19 +161,30 @@ export class WideEventBuilder {
      * Calculates total duration automatically.
      */
     emit(): WideEvent {
-        // Calculate total duration
-        this.event['duration_ms'] = Math.round(performance.now() - this.startTime);
+        const event = this.build();
 
         // Send to all sinks (non-blocking)
         for (const sink of this.sinks) {
             try {
-                sink.send(this.event);
+                void sink.send(event);
             } catch {
                 // Sinks should not throw, but we protect anyway
             }
         }
 
-        return this.event;
+        return event;
+    }
+
+    async emitAsync(): Promise<WideEvent> {
+        const event = this.build();
+        await Promise.all(this.sinks.map(async (sink) => {
+            try {
+                await sink.send(event);
+            } catch {
+                // Observability must not break the product path.
+            }
+        }));
+        return event;
     }
 
     /**

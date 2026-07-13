@@ -8,6 +8,7 @@ import { masteryOverview } from "./lib/mastery/overview";
 import { MASTERY_MAX_DAILY_MISSIONS, MASTERY_POLICY_VERSION } from "./lib/mastery/policy";
 import { planDailyMissions, type PlannedMission } from "./lib/mastery/planner";
 import { validatedLocalDate } from "./lib/mastery/time";
+import { emitSuccess } from "./lib/observability";
 
 const dateArgs = {
   language: languageValidator,
@@ -81,6 +82,11 @@ export const ensureToday = mutation({
     const plan = await ctx.db.get(planId);
     if (!plan) throw new ConvexError("Could not create today's plan");
     await insertMissions(ctx, { plan, missions: planned.missions, cycle: 0, startOrdinal: 0 });
+    await emitSuccess(ctx, "mastery_plan_create", String(userId), {
+      "mastery.plan_id": String(planId),
+      "mastery.language": args.language,
+      "mastery.mission_count": planned.missions.length,
+    });
     return planId;
   },
 });
@@ -98,6 +104,12 @@ export const openMission = mutation({
     if (mission.status === "pending") {
       await ctx.db.patch(args.missionId, { status: "in_progress", startedAt: Date.now(), updatedAt: Date.now() });
     }
+    await emitSuccess(ctx, "mastery_mission_open", String(userId), {
+      "mastery.mission_id": String(mission._id),
+      "mastery.activity_id": mission.activityId,
+      "mastery.family": mission.family,
+      "mastery.launch_kind": mission.launch.kind,
+    });
     return mission.launch;
   },
 });
@@ -132,6 +144,12 @@ export const swapMission = mutation({
     await ctx.db.patch(mission._id, { status: "replaced", replacedAt: now, updatedAt: now });
     await insertMissions(ctx, { plan, missions: [replacement], cycle: mission.cycle, startOrdinal: mission.ordinal });
     await ctx.db.patch(plan._id, { swapUsed: freeSwap ? plan.swapUsed : true, updatedAt: now });
+    await emitSuccess(ctx, "mastery_mission_swap", String(userId), {
+      "mastery.plan_id": String(plan._id),
+      "mastery.previous_activity_id": mission.activityId,
+      "mastery.replacement_activity_id": replacement.activityId,
+      "mastery.free_swap": freeSwap,
+    });
     return null;
   },
 });
@@ -166,6 +184,10 @@ export const addMore = mutation({
       supplementalAdded: true,
       completedAt: undefined,
       updatedAt: Date.now(),
+    });
+    await emitSuccess(ctx, "mastery_missions_add", String(userId), {
+      "mastery.plan_id": String(plan._id),
+      "mastery.added_count": extra.length,
     });
     return null;
   },

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { AI_MODELS, OPENAI_TTS_VOICE_MAP } from "@/constants/ai-models";
 import { Speed, TermMeaning } from "@/types";
 import { createWideEvent } from "@/lib/wide-events";
+import { observeGeneration, type AiUsage } from "@/lib/ai-telemetry";
 import { TTS_AUDIO_FORMAT } from "@/lib/audio-utils";
 
 export type TranslationResult = {
@@ -70,6 +71,94 @@ export function createChatModel(kind: TextModelKind, temperature = 0.7) {
     return new ChatOpenAI(chatModelOptions(kind, temperature));
 }
 
+type LangChainResponse = {
+    content: unknown;
+    id?: string;
+    usage_metadata?: {
+        input_tokens?: number;
+        output_tokens?: number;
+        input_token_details?: { cache_read?: number; cache_creation?: number };
+        output_token_details?: { reasoning?: number };
+    };
+    response_metadata?: Record<string, unknown>;
+    tool_calls?: unknown[];
+};
+
+type ObservedLangChainCall<T> = {
+    response: LangChainResponse;
+    value: T;
+    output?: unknown;
+};
+
+function numericMetadata(metadata: Record<string, unknown> | undefined, ...keys: string[]) {
+    for (const key of keys) {
+        if (typeof metadata?.[key] === "number") return metadata[key];
+    }
+    return undefined;
+}
+
+function stringMetadata(metadata: Record<string, unknown> | undefined, ...keys: string[]) {
+    for (const key of keys) {
+        if (typeof metadata?.[key] === "string") return metadata[key];
+    }
+    return undefined;
+}
+
+function langChainUsage(response: LangChainResponse): AiUsage | undefined {
+    const usage = response.usage_metadata;
+    if (!usage) return undefined;
+    return {
+        inputTokens: usage.input_tokens,
+        outputTokens: usage.output_tokens,
+        reasoningTokens: usage.output_token_details?.reasoning,
+        cacheReadInputTokens: usage.input_token_details?.cache_read,
+        cacheCreationInputTokens: usage.input_token_details?.cache_creation,
+    };
+}
+
+export async function observeLangChainCall<T>(
+    input: unknown,
+    options: {
+        operation: string;
+        provider: "openai" | "openrouter";
+        model: string;
+        modelParameters?: Record<string, unknown>;
+        tools?: unknown[];
+        baseUrl?: string;
+    },
+    invoke: () => Promise<ObservedLangChainCall<T>>,
+): Promise<T> {
+    return await observeGeneration(
+        {
+            operation: options.operation,
+            provider: options.provider,
+            model: options.model,
+            input,
+            modelParameters: options.modelParameters,
+            tools: options.tools,
+            baseUrl: options.baseUrl,
+        },
+        async () => {
+            const result = await invoke();
+            const metadata = result.response.response_metadata;
+            return {
+                value: result.value,
+                output: result.output ?? {
+                    role: "assistant",
+                    content: result.response.content,
+                    ...(result.response.tool_calls?.length ? { tool_calls: result.response.tool_calls } : {}),
+                },
+                model: stringMetadata(metadata, "model_name", "model"),
+                usage: langChainUsage(result.response),
+                finishReason: stringMetadata(metadata, "finish_reason", "stop_reason"),
+                completionId: result.response.id ?? stringMetadata(metadata, "id", "request_id"),
+                providerMetadata: metadata,
+                httpStatus: numericMetadata(metadata, "http_status", "status"),
+            };
+        },
+    );
+}
+
 export async function structuredOutput<T extends z.ZodType>(
     schema: T,
     prompt: string,
@@ -80,45 +169,98 @@ export async function structuredOutput<T extends z.ZodType>(
         name: string;
     },
 ): Promise<z.infer<T>> {
-    const model = new ChatOpenAI(chatModelOptions(options.model ?? "fast", options.temperature ?? 0.4, undefined, options.reasoningEffort));
+    const kind = options.model ?? "fast";
+    const temperature = options.temperature ?? 0.4;
+    const model = new ChatOpenAI(chatModelOptions(kind, temperature, undefined, options.reasoningEffort));
     const structured = model.withStructuredOutput(schema, {
         name: options.name,
         strict: true,
+        includeRaw: true,
     });
-    return await structured.invoke(prompt) as z.infer<T>;
+    return await observeLangChainCall(
+        prompt,
+        {
+            operation: options.name,
+            provider: "openai",
+            model: AI_MODELS[kind],
+            modelParameters: {
+                temperature,
+                ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
+            },
+        },
+        async () => {
+            const result = await structured.invoke(prompt);
+            if (result.parsed === null) {
+                throw new Error(`AI returned invalid structured output for ${options.name}`);
+            }
+            return {
+                response: result.raw as LangChainResponse,
+                value: result.parsed as z.infer<T>,
+                output: result.parsed,
+            };
+        },
+    );
 }
 
 export async function textOutput(
     messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
-    options: { model?: TextModelKind; temperature?: number; maxTokens?: number } = {},
+    options: { name: string; model?: TextModelKind; temperature?: number; maxTokens?: number },
 ): Promise<string> {
-    const model = new ChatOpenAI(chatModelOptions(options.model ?? "fast", options.temperature ?? 0.7, options.maxTokens));
-    const response = await model.invoke(messages);
-    const content = response.content;
-    if (typeof content === "string") return content.trim();
-    return content.map(part => typeof part === "string" ? part : part.type === "text" ? part.text : "").join("").trim();
+    const kind = options.model ?? "fast";
+    const temperature = options.temperature ?? 0.7;
+    const model = new ChatOpenAI(chatModelOptions(kind, temperature, options.maxTokens));
+    return await observeLangChainCall(
+        messages,
+        {
+            operation: options.name,
+            provider: "openai",
+            model: AI_MODELS[kind],
+            modelParameters: { temperature, ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}) },
+        },
+        async () => {
+            const response = await model.invoke(messages);
+            const content = response.content;
+            const value = typeof content === "string"
+                ? content.trim()
+                : content.map(part => typeof part === "string" ? part : part.type === "text" ? part.text : "").join("").trim();
+            return { response, value };
+        },
+    );
 }
 
 export async function webSearchTextOutput(
     prompt: string,
-    options: { model?: TextModelKind; temperature?: number; maxTokens?: number } = {},
+    options: { name: string; model?: TextModelKind; temperature?: number; maxTokens?: number },
 ): Promise<string> {
-    const model = new ChatOpenAI(chatModelOptions(options.model ?? "fast", options.temperature ?? 0.4, options.maxTokens));
-    const response = await model.invoke(prompt, {
-        tools: [
-            tools.webSearch({
-                search_context_size: "medium",
-                userLocation: {
-                    type: "approximate",
-                    country: "IT",
-                    timezone: "Europe/Rome",
-                },
-            }),
-        ],
+    const kind = options.model ?? "fast";
+    const temperature = options.temperature ?? 0.4;
+    const model = new ChatOpenAI(chatModelOptions(kind, temperature, options.maxTokens));
+    const searchTool = tools.webSearch({
+        search_context_size: "medium",
+        userLocation: {
+            type: "approximate",
+            country: "IT",
+            timezone: "Europe/Rome",
+        },
     });
-    const content = response.content;
-    if (typeof content === "string") return content.trim();
-    return content.map(part => typeof part === "string" ? part : part.type === "text" ? part.text : "").join("").trim();
+    return await observeLangChainCall(
+        prompt,
+        {
+            operation: options.name,
+            provider: "openai",
+            model: AI_MODELS[kind],
+            modelParameters: { temperature, ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}) },
+            tools: [searchTool],
+        },
+        async () => {
+            const response = await model.invoke(prompt, { tools: [searchTool] });
+            const content = response.content;
+            const value = typeof content === "string"
+                ? content.trim()
+                : content.map(part => typeof part === "string" ? part : part.type === "text" ? part.text : "").join("").trim();
+            return { response, value };
+        },
+    );
 }
 
 const translationSchema = z.object({

@@ -7,6 +7,7 @@ import {
 import { ChatOpenRouter } from "@langchain/openrouter";
 import { z } from "zod";
 import { READING_IMPORT_MODEL } from "@/constants/reading-import";
+import { observeLangChainCall } from "@/lib/ai-service";
 
 const sentenceSchema = z.object({
     text: z.string().trim().min(1),
@@ -152,7 +153,7 @@ async function transcribeImages(
     files: Array<{ bytes: Uint8Array; mimeType: string }>,
     targetLanguage: "it" | "de" | "es",
 ): Promise<string> {
-    const response = await model(12_000).invoke([
+    const messages = [
         new SystemMessage(`
 Transcribe all meaningful ${targetLanguage} reading text visible in these page images, preserving their supplied order.
 
@@ -169,8 +170,22 @@ Rules:
                 ...files.map(imageBlockForOpenRouter),
             ] satisfies Array<MessageContentText | MessageContentImageUrl>,
         }),
-    ]);
-    const transcription = textContent(response.content).trim();
+    ];
+    const transcription = await observeLangChainCall(
+        messages,
+        {
+            operation: "reading_import_transcribe_images",
+            provider: "openrouter",
+            model: READING_IMPORT_MODEL,
+            baseUrl: "https://openrouter.ai/api/v1",
+            modelParameters: { temperature: 0.1, max_tokens: 12_000 },
+        },
+        async () => {
+            const response = await model(12_000).invoke(messages);
+            const value = textContent(response.content).trim();
+            return { response, value };
+        },
+    );
     if (!transcription) throw new Error("No readable text was found in the photos.");
     return transcription;
 }
@@ -224,9 +239,22 @@ Return one JSON object with exactly this shape:
             ...sourceBlocks(input.source),
         ],
     });
-    const response = await configuredModel.invoke([system, human]);
-    const content = textContent(response.content);
-    return normalizedReading(canonicalReadingSchema.parse(JSON.parse(content)));
+    return await observeLangChainCall(
+        [system, human],
+        {
+            operation: `reading_import_canonicalize_${sourceKind}`,
+            provider: "openrouter",
+            model: READING_IMPORT_MODEL,
+            baseUrl: "https://openrouter.ai/api/v1",
+            modelParameters: { temperature: 0.1, max_tokens: 16_000 },
+        },
+        async () => {
+            const response = await configuredModel.invoke([system, human]);
+            const content = textContent(response.content);
+            const value = normalizedReading(canonicalReadingSchema.parse(JSON.parse(content)));
+            return { response, value, output: value };
+        },
+    );
 }
 
 export async function extractCanonicalReading(input: {

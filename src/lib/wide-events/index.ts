@@ -142,6 +142,8 @@ class NoOpBuilder extends WideEventBuilder {
     setTiming(): this { return this; }
     success(): this { return this; }
     failure(): this { return this; }
+    build() { return {} as never; }
     emit() { return {} as never; }
+    async emitAsync() { return {} as never; }
     peek() { return {} as never; }
 }

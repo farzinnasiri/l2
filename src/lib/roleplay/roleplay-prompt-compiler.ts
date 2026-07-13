@@ -148,7 +148,7 @@ export async function compileRoleplaySimulationPrompt(
       },
       { role: "user", content: promptCompilerInput },
     ],
-    { model: "roleplayPromptCompiler", temperature: 0.55, maxTokens: 1800 },
+    { name: "roleplay_prompt_compiler", model: "roleplayPromptCompiler", temperature: 0.55, maxTokens: 1800 },
   );
 
   return {

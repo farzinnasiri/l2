@@ -1,6 +1,7 @@
 import { ChatOpenRouter } from "@langchain/openrouter";
 import { z } from "zod";
 import { L2_EXPRESSIONS, type L2Expression } from "@/types/l2-expression";
+import { observeLangChainCall } from "@/lib/ai-service";
 import type { CoachPromptMessage } from "./prompt-stack";
 
 const generalChatReplySchema = z.object({
@@ -32,8 +33,25 @@ export async function runGeneralChatTurn(messages: CoachPromptMessage[]): Promis
   const structured = model.withStructuredOutput(generalChatReplySchema, {
     name: "l2_general_chat_reply",
     strict: true,
+    includeRaw: true,
   });
-  const response = await structured.invoke(messages);
+  const response = await observeLangChainCall(
+    messages,
+    {
+      operation: "chat_general_turn",
+      provider: "openrouter",
+      model: primaryModel,
+      baseUrl: "https://openrouter.ai/api/v1",
+      modelParameters: { temperature: 0.78, max_tokens: 240, fallback_model: fallbackModel },
+    },
+    async () => {
+      const result = await structured.invoke(messages);
+      if (result.parsed === null) {
+        throw new Error("AI returned invalid structured output for general chat");
+      }
+      return { response: result.raw, value: result.parsed, output: result.parsed };
+    },
+  );
   return {
     content: response.message.trim(),
     expression: response.expression ?? undefined,

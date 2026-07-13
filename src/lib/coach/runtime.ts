@@ -33,6 +33,7 @@ export async function runCoachTurn(request: CoachRuntimeRequest) {
       : null;
   if (!model) throw new Error("General chat must use the OpenRouter runtime");
   const response = await textOutput(messages, {
+    name: `${request.mode}_coach_turn`,
     model,
     temperature: request.temperature,
     maxTokens: request.maxTokens,

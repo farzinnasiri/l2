@@ -263,10 +263,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
         playSound("navigation.forward");
         // Log content read start event
         createWideEvent('content_read_start')
-            .setUser(user?.uid || 'anonymous')
             .set('content.id', item.id)
-            .set('content.title', item.title)
-            .set('content.topic', item.topic)
             .set('content.medium', item.medium || 'unknown')
             .set('content.word_count', item.wordCount)
             .set('content.sentences_count', totalSentences)
@@ -284,17 +281,6 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
         if (completionStarted.current) return;
         completionStarted.current = true;
         playSound("hero.complete");
-        // Log content read complete event
-        createWideEvent('content_read_complete')
-            .setUser(user?.uid || 'anonymous')
-            .set('content.id', item.id)
-            .set('content.title', item.title)
-            .set('content.medium', item.medium || 'unknown')
-            .set('reading.mode', mode)
-            .set('reading.final_progress', 100)
-            .success()
-            .emit();
-
         setPhase('end');
         if (user?.uid) {
             const checkpoint = `${item.id}:100:0`;

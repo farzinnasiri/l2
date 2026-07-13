@@ -143,6 +143,7 @@ Return only JSON with this exact shape:
 }`.trim();
 
     const response = await webSearchTextOutput(prompt, {
+        name: "daily_digest_content",
         model: "content",
         temperature: 0.35,
         maxTokens: 4000,

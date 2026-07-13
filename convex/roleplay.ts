@@ -12,6 +12,7 @@ import { maybeUserId, requireUserId } from "./users";
 import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
 import { calculateRoleplayPaceTargetMs } from "../src/lib/roleplay/roleplay-pace";
 import { applyReviewProposalsInMutation } from "./learningActions";
+import { emitSuccess } from "./lib/observability";
 
 const ROLEPLAY_LIMITS = {
   defaultMessageLimit: 120,
@@ -178,6 +179,11 @@ export const start = mutation({
       startedAt: now,
       updatedAt: now,
     });
+    await emitSuccess(ctx, "roleplay_session_start", String(userId), {
+      "roleplay.id": String(args.roleplaySessionId),
+      "roleplay.difficulty": session.request.difficulty ?? "adaptive",
+      "roleplay.pressure": session.request.pressure ?? "medium",
+    });
     return await ctx.db.get(args.roleplaySessionId);
   },
 });
@@ -198,6 +204,10 @@ export const finish = mutation({
       status: "completed",
       completedAt: now,
       updatedAt: now,
+    });
+    await emitSuccess(ctx, "roleplay_session_complete", String(userId), {
+      "roleplay.id": String(args.roleplaySessionId),
+      "roleplay.turn_count": session.turnCount,
     });
     return await ctx.db.get(args.roleplaySessionId);
   },

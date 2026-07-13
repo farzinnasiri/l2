@@ -5,6 +5,7 @@ import type { Doc } from "./_generated/dataModel";
 import { languageValidator, practiceModeValidator, practiceSizeValidator } from "./validators";
 import { requireUserId } from "./users";
 import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
+import { emitSuccess } from "./lib/observability";
 
 const PRACTICE_LIMITS = {
   candidateTerms: 200,
@@ -70,7 +71,16 @@ export const startSession = mutation({
       .withIndex("by_userId_and_language_and_createdAt", (q) => q.eq("userId", userId).eq("language", args.language))
       .order("desc").take(PRACTICE_LIMITS.candidateTerms);
     const terms = selectTerms(candidates.filter((term) => !term.isArchived), sessionSize, mode, Date.now());
-    if (!terms.length) return { sessionId: null, terms, hasTerms: candidates.some((term) => !term.isArchived) };
+    if (!terms.length) {
+      const hasTerms = candidates.some((term) => !term.isArchived);
+      await emitSuccess(ctx, "practice_session_unavailable", String(userId), {
+        "practice.language": args.language,
+        "practice.mode": mode,
+        "practice.requested_size": sessionSize,
+        "practice.has_terms": hasTerms,
+      });
+      return { sessionId: null, terms, hasTerms };
+    }
     const sessionId = await ctx.db.insert("practiceSessions", {
       userId,
       language: args.language,
@@ -83,6 +93,14 @@ export const startSession = mutation({
       difficultTermIds: [],
       status: "active",
       startedAt: Date.now(),
+    });
+    await emitSuccess(ctx, "practice_session_start", String(userId), {
+      "practice.session_id": String(sessionId),
+      "practice.language": args.language,
+      "practice.mode": mode,
+      "practice.requested_size": sessionSize,
+      "practice.term_count": terms.length,
+      "practice.from_mastery_mission": args.masteryMissionId !== undefined,
     });
     return { sessionId, terms, hasTerms: true };
   },
@@ -123,6 +141,14 @@ export const recordResult = mutation({
     });
     if (completed) {
       await completeMasteryMission(ctx, { userId, missionId: session.masteryMissionId, sourceId: String(session._id) });
+      await emitSuccess(ctx, "practice_session_complete", String(userId), {
+        "practice.session_id": String(session._id),
+        "practice.language": session.language,
+        "practice.mode": session.mode,
+        "practice.term_count": session.termIds.length,
+        "practice.promoted_count": promotedTermIds.length,
+        "practice.difficult_count": difficultTermIds.length,
+      });
     }
     return null;
   },

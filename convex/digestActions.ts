@@ -10,8 +10,9 @@ import {
   type GeneratedDigestInput,
 } from "../src/lib/digest-generation";
 import { digestLengthFor } from "../src/lib/digest-policy";
-import { createWideEvent } from "../src/lib/wide-events";
+import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
 import { planDigestInterests, resolveDigestInterests } from "../src/lib/digest-interests";
+import { withL2AiTrace } from "./lib/aiTelemetry";
 
 type PrepareResult =
   | { shouldGenerate: false; reason: string }
@@ -36,7 +37,7 @@ export const generateForUser = internalAction({
     const claim: PrepareResult = await ctx.runMutation(internal.digest.prepareGeneration, args);
     if (!claim.shouldGenerate) return { generated: 0, reason: claim.reason };
 
-    const event = createWideEvent("daily_digest_generation")
+    const event = createConvexWideEvent("daily_digest_generation")
       .setUser(String(args.userId), {
         proficiency: claim.profile.proficiency,
         targetLanguage: claim.profile.targetLanguage,
@@ -46,33 +47,45 @@ export const generateForUser = internalAction({
       .startTiming("generation");
 
     try {
-      const items: GeneratedDigestInput[] = [];
-      const { domains, interests, ...generationProfile } = claim.profile;
-      const interestPlan = planDigestInterests({
-        interestIds: interests,
-        legacyDomainIds: domains,
-        date: claim.date,
-        count: claim.count,
-        recentInterestIds: claim.recentInterestIds,
-      });
-      const allInterests = resolveDigestInterests(interests, domains);
-      for (let start = 0; start < claim.count; start += 2) {
-        const indexes = Array.from(
-          { length: Math.min(2, claim.count - start) },
-          (_, offset) => start + offset,
-        );
-        const batch = await Promise.all(indexes.map((index) => generateWebDigest({
+      const items = await withL2AiTrace({
+        actorId: String(args.userId),
+        feature: "daily_digest_generation",
+        sessionId: `digest:${args.userId}:${claim.date}`,
+        properties: {
+          "digest.date": claim.date,
+          "digest.requested_count": claim.count,
+        },
+      }, async (trace): Promise<GeneratedDigestInput[]> => {
+        event.set("ai.trace_id", trace.traceId);
+        const generatedItems: GeneratedDigestInput[] = [];
+        const { domains, interests, ...generationProfile } = claim.profile;
+        const interestPlan = planDigestInterests({
+          interestIds: interests,
+          legacyDomainIds: domains,
+          date: claim.date,
+          count: claim.count,
+          recentInterestIds: claim.recentInterestIds,
+        });
+        const allInterests = resolveDigestInterests(interests, domains);
+        for (let start = 0; start < claim.count; start += 2) {
+          const indexes = Array.from(
+            { length: Math.min(2, claim.count - start) },
+            (_, offset) => start + offset,
+          );
+          const batch = await Promise.all(indexes.map((index) => generateWebDigest({
             profile: generationProfile,
             interest: interestPlan[index],
             allInterests,
             itemIndex: index,
             length: digestLengthFor(generationProfile.proficiency, index),
             date: claim.date,
-            recentTopics: [...claim.recentTopics, ...items.map((item) => item.topic)],
+            recentTopics: [...claim.recentTopics, ...generatedItems.map((item) => item.topic)],
             entropyNonce: `${args.userId}:${claim.date}:${index}:${crypto.randomUUID()}`,
-        })));
-        items.push(...batch);
-      }
+          })));
+          generatedItems.push(...batch);
+        }
+        return generatedItems;
+      });
 
       const saved: Array<{ _id: Id<"digestItems"> }> = await ctx.runMutation(
         internal.digest.completeGeneration,
@@ -82,8 +95,8 @@ export const generateForUser = internalAction({
         .endTiming("generation")
         .set("digest.generated_count", saved.length)
         .set("digest.topics", items.map((item) => item.topic))
-        .success()
-        .emit();
+        .success();
+      await scheduleWideEvent(ctx, event);
       return { generated: saved.length, reason: "complete" };
     } catch (error) {
       const message = error instanceof Error ? error.message : "Digest generation failed";
@@ -93,7 +106,8 @@ export const generateForUser = internalAction({
         attemptCount: claim.attemptCount,
         error: message,
       });
-      event.endTiming("generation").failure(message).emit();
+      event.endTiming("generation").failure(message);
+      await scheduleWideEvent(ctx, event);
       return { generated: 0, reason: "failed" };
     }
   },

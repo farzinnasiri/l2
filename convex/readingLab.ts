@@ -8,6 +8,7 @@ import {
 } from "./validators";
 import { maybeUserId, requireUserId } from "./users";
 import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
+import { emitSuccess } from "./lib/observability";
 
 const READING_LAB_LIMITS = {
   listLimit: 20,
@@ -140,6 +141,12 @@ export const recordConsumption = mutation({
         userId,
         missionId: piece.masteryMissionId,
         sourceId: String(piece._id),
+      });
+      await emitSuccess(ctx, "reading_lab_consume", String(userId), {
+        "reading.id": String(piece._id),
+        "reading.format": piece.request.format,
+        "reading.length": piece.request.length,
+        "reading.difficulty": piece.request.difficulty,
       });
     }
     return { progress };

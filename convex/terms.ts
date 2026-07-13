@@ -3,6 +3,7 @@ import { mutation, query } from "./_generated/server";
 import { languageValidator, srsLevelValidator, termMeaningValidator } from "./validators";
 import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
 import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
+import { emitSuccess } from "./lib/observability";
 
 const sortFieldValidator = v.union(
   v.literal("createdAt"),
@@ -116,6 +117,13 @@ export const create = mutation({
       }
       await completeMasteryMission(ctx, { userId, missionId: mission._id, sourceId: String(id) });
     }
+    await emitSuccess(ctx, "term_add", String(userId), {
+      "term.id": String(id),
+      "term.language": args.language,
+      "term.meaning_count": args.meanings.length,
+      "term.initial_status": args.status,
+      "term.from_mastery_mission": args.masteryMissionId !== undefined,
+    });
     return await ctx.db.get(id);
   },
 });
@@ -149,6 +157,13 @@ export const addOrAppendMeaning = mutation({
           updatedAt: Date.now(),
         });
       }
+      await emitSuccess(ctx, "term_meaning_add", String(userId), {
+        "term.id": String(existing._id),
+        "term.language": args.language,
+        "term.created": false,
+        "term.duplicate": duplicate,
+        "term.restored": restored,
+      });
       return { id: existing._id, created: false, duplicate, restored };
     }
 
@@ -167,6 +182,13 @@ export const addOrAppendMeaning = mutation({
       lastReviewedAt: null,
       createdAt: now,
       updatedAt: now,
+    });
+    await emitSuccess(ctx, "term_meaning_add", String(userId), {
+      "term.id": String(id),
+      "term.language": args.language,
+      "term.created": true,
+      "term.duplicate": false,
+      "term.restored": false,
     });
     return { id, created: true, duplicate: false, restored: false };
   },
@@ -208,6 +230,16 @@ export const update = mutation({
     if (args.favorite !== undefined) updates.favorite = args.favorite;
 
     await ctx.db.patch(args.id, updates);
+    await emitSuccess(ctx, "term_update", String(userId), {
+      "term.id": String(args.id),
+      "term.changed_fields": Object.keys(args).filter((key) => key !== "id"),
+    });
+    if (args.favorite !== undefined && args.favorite !== term.favorite) {
+      await emitSuccess(ctx, "term_favorite_change", String(userId), {
+        "term.id": String(args.id),
+        "term.favorite": args.favorite,
+      });
+    }
     return await ctx.db.get(args.id);
   },
 });
@@ -221,6 +253,7 @@ export const remove = mutation({
       throw new ConvexError("Term not found");
     }
     await ctx.db.delete(args.id);
+    await emitSuccess(ctx, "term_delete", String(userId), { "term.id": String(args.id) });
     return null;
   },
 });
@@ -237,6 +270,7 @@ export const archive = mutation({
       isArchived: true,
       updatedAt: Date.now(),
     });
+    await emitSuccess(ctx, "term_archive", String(userId), { "term.id": String(args.id) });
     return null;
   },
 });

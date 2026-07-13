@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { ttsCache } from "@/lib/tts-cache";
 import { useAction } from "convex/react";
 import { api } from "../../convex/_generated/api";
+import { createWideEvent } from "@/lib/wide-events";
 
 export interface TTSSegment {
     id: string;
@@ -275,6 +276,12 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
         setActiveSegmentId(null);
         setSequenceIndex(null);
         setSequenceTotal(null);
+        const event = createWideEvent("tts_playback")
+            .set("tts.sequence", false)
+            .set("tts.speed", playbackSpeed)
+            .set("tts.voice", voice)
+            .set("tts.character_count", text.length)
+            .startTiming("total");
 
         try {
             const base64Audio = await loadAudio(text, playbackSpeed);
@@ -295,6 +302,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             }
 
             await startSource(audioBuffer, text, playbackSpeed, thisRequestId, null);
+            event.endTiming("total").success().emit();
 
         } catch (error) {
             // Only handle error if this is still the active request
@@ -303,8 +311,9 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
                 resetPlaybackState();
                 toast.error("Failed to generate speech");
             }
+            event.endTiming("total").failure(error instanceof Error ? error : "TTS playback failed").emit();
         }
-    }, [speed, getAudioContext, loadAudio, resetPlaybackState, startSource, stopActiveSource]);
+    }, [speed, voice, getAudioContext, loadAudio, resetPlaybackState, startSource, stopActiveSource]);
 
     const playSequence = useCallback(async (segments: TTSSegment[], options?: SequenceOptions) => {
         const playableSegments = segments.filter(segment => segment.text.trim().length > 0);
@@ -333,6 +342,12 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
 
         setSequenceTotal(playableSegments.length);
         setSequenceIndex(startIndex);
+        const event = createWideEvent("tts_playback")
+            .set("tts.sequence", true)
+            .set("tts.speed", playbackSpeed)
+            .set("tts.voice", voice)
+            .set("tts.segment_count", playableSegments.length - startIndex)
+            .startTiming("total");
 
         try {
             for (let index = startIndex; index < playableSegments.length; index++) {
@@ -366,6 +381,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             if (thisRequestId === requestIdRef.current && thisSequenceId === sequenceIdRef.current) {
                 resetPlaybackState();
                 options?.onComplete?.();
+                event.endTiming("total").success().emit();
             }
         } catch (error) {
             if (thisRequestId === requestIdRef.current && thisSequenceId === sequenceIdRef.current) {
@@ -373,8 +389,9 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
                 resetPlaybackState();
                 toast.error("Failed to generate speech");
             }
+            event.endTiming("total").failure(error instanceof Error ? error : "TTS sequence failed").emit();
         }
-    }, [speed, getAudioContext, loadAudio, prefetchAudio, resetPlaybackState, startSource, stopActiveSource]);
+    }, [speed, voice, getAudioContext, loadAudio, prefetchAudio, resetPlaybackState, startSource, stopActiveSource]);
 
     const clearCache = useCallback(async () => {
         await ttsCache.clear();

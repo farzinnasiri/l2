@@ -12,6 +12,8 @@ import {
 } from "../src/lib/ai-service";
 import { Speed } from "../src/types";
 import { boundedText, requireAiAccess } from "./lib/aiAccess";
+import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
+import { withL2AiTrace } from "./lib/aiTelemetry";
 
 export const translate = action({
   args: {
@@ -19,8 +21,14 @@ export const translate = action({
     contextPhrase: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireAiAccess(ctx, "translation", 200);
-    return await translateText(boundedText(args.term, "Term", 300), args.contextPhrase?.slice(0, 1200));
+    const profile = await requireAiAccess(ctx, "translation", 200);
+    return await withL2AiTrace({
+      actorId: String(profile._id),
+      feature: "translation",
+    }, async () => await translateText(
+      boundedText(args.term, "Term", 300),
+      args.contextPhrase?.slice(0, 1200),
+    ));
   },
 });
 
@@ -30,8 +38,14 @@ export const generateMeanings = action({
     language: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireAiAccess(ctx, "meaning", 100);
-    return await generateMeaningSuggestions(boundedText(args.term, "Term", 300), boundedText(args.language, "Language", 40));
+    const profile = await requireAiAccess(ctx, "meaning", 100);
+    return await withL2AiTrace({
+      actorId: String(profile._id),
+      feature: "term_meanings",
+    }, async () => await generateMeaningSuggestions(
+      boundedText(args.term, "Term", 300),
+      boundedText(args.language, "Language", 40),
+    ));
   },
 });
 
@@ -42,12 +56,15 @@ export const getTermMeaning = action({
     language: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireAiAccess(ctx, "meaning", 100);
-    return await getContextAwareMeaning(
+    const profile = await requireAiAccess(ctx, "meaning", 100);
+    return await withL2AiTrace({
+      actorId: String(profile._id),
+      feature: "term_meaning",
+    }, async () => await getContextAwareMeaning(
       boundedText(args.term, "Term", 300),
       boundedText(args.contextSentence, "Context", 1600),
       boundedText(args.language, "Language", 40),
-    );
+    ));
   },
 });
 
@@ -57,7 +74,7 @@ export const translateChatText = action({
     language: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireAiAccess(ctx, "translation", 200);
+    const profile = await requireAiAccess(ctx, "translation", 200);
     const text = boundedText(args.text, "Text", 4000);
     const language = boundedText(args.language, "Language", 40);
     const prompt = `
@@ -67,10 +84,14 @@ Provide only the translation, nothing else.
 Text: "${text}"
 `.trim();
 
-    const result = await textOutput([{ role: "user", content: prompt }], {
+    const result = await withL2AiTrace({
+      actorId: String(profile._id),
+      feature: "chat_translation",
+    }, async () => await textOutput([{ role: "user", content: prompt }], {
+      name: "translate_chat_text",
       model: "fast",
       temperature: 0.2,
-    });
+    }));
     if (!result) throw new Error("No translation response from AI");
     return result.trim();
   },
@@ -83,9 +104,24 @@ export const transcribe = action({
     language: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireAiAccess(ctx, "transcription", 100);
-    if (args.base64Audio.length > 15_000_000) throw new Error("Audio is too large");
-    return await transcribeAudio(args.base64Audio, args.mimeType, args.language);
+    const profile = await requireAiAccess(ctx, "transcription", 100);
+    const event = createConvexWideEvent("transcription_request")
+      .setUser(String(profile._id))
+      .set("audio.mime_type", args.mimeType)
+      .set("audio.language", args.language)
+      .set("audio.encoded_bytes", args.base64Audio.length)
+      .startTiming("total");
+    try {
+      if (args.base64Audio.length > 15_000_000) throw new Error("Audio is too large");
+      const result = await transcribeAudio(args.base64Audio, args.mimeType, args.language);
+      event.endTiming("total").set("transcription.character_count", result.length).success();
+      await scheduleWideEvent(ctx, event);
+      return result;
+    } catch (error) {
+      event.endTiming("total").failure(error instanceof Error ? error : "Transcription failed");
+      await scheduleWideEvent(ctx, event);
+      throw error;
+    }
   },
 });
 

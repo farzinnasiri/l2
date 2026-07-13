@@ -11,6 +11,7 @@ import { maybeUserId, requireUserId } from "./users";
 import { FEED_CONFIG } from "../src/constants/feed";
 import { digestEligibility } from "../src/lib/digest-policy";
 import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
+import { emitSuccess } from "./lib/observability";
 
 const DIGEST_LIMITS = {
   listLimit: 100,
@@ -447,6 +448,11 @@ export const updateProgress = mutation({
         missionId: args.masteryMissionId,
         sourceId: String(item._id),
       });
+      await emitSuccess(ctx, "content_read_complete", String(userId), {
+        "content.id": String(item._id),
+        "content.origin": item.origin ?? "daily",
+        "content.progress": args.progress,
+      });
     }
     return null;
   },
@@ -476,6 +482,9 @@ export const updateTitle = mutation({
     const title = args.title.trim();
     if (!title || title.length > 160) throw new ConvexError("Title must be between 1 and 160 characters");
     await ctx.db.patch(args.id, { title });
+    await emitSuccess(ctx, "reading_title_update", String(userId), {
+      "content.id": String(args.id),
+    });
     return null;
   },
 });
@@ -488,6 +497,10 @@ export const toggleBookmark = mutation({
     if (!item || item.userId !== userId) throw new ConvexError("Content not found");
     const isBookmarked = !item.isBookmarked;
     await ctx.db.patch(args.id, { isBookmarked });
+    await emitSuccess(ctx, "reading_bookmark_change", String(userId), {
+      "content.id": String(args.id),
+      "content.bookmarked": isBookmarked,
+    });
     return isBookmarked;
   },
 });
@@ -499,6 +512,10 @@ export const softDelete = mutation({
     const item = await ctx.db.get(args.id);
     if (!item || item.userId !== userId) throw new ConvexError("Content not found");
     await ctx.db.patch(args.id, { isDeleted: true });
+    await emitSuccess(ctx, "reading_delete", String(userId), {
+      "content.id": String(args.id),
+      "content.origin": item.origin ?? "daily",
+    });
     return null;
   },
 });

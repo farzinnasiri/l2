@@ -29,7 +29,8 @@ import type { RoleplayRuntimeMessage } from "../src/lib/roleplay/roleplay-runtim
 import type { LanguageCode } from "../src/constants/languages";
 import { boundedText, requireAiAccess } from "./lib/aiAccess";
 import { calculateRoleplayReviewScore } from "../src/lib/roleplay/roleplay-domain";
-import { createWideEvent } from "../src/lib/wide-events";
+import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
+import { withL2AiTrace } from "./lib/aiTelemetry";
 
 type StoredLearningAction = {
   id: Id<"learningActions">;
@@ -199,7 +200,7 @@ export const generateScenario = action({
       outcome: boundedText(args.learningFocus.outcome, "Learning focus outcome", 600),
       strategy: args.learningFocus.strategy,
     } : undefined;
-    const event = createWideEvent("roleplay_scenario_generate")
+    const event = createConvexWideEvent("roleplay_scenario_generate")
       .setUser(String(profile._id), { proficiency: profile.proficiency })
       .set("request.language", args.language)
       .set("request.pressure", args.pressure)
@@ -222,20 +223,32 @@ export const generateScenario = action({
     if (!pending) throw new Error("Failed to create roleplay session.");
 
     try {
-      const scenario = await generateRoleplayScenario(profile as UserProfile, {
-        situation,
-        learningFocus,
-        pressure: args.pressure,
-        difficulty: args.difficulty,
-        castMode: args.castMode,
-        language: args.language,
-      });
-      const prompt = await compileRoleplaySimulationPrompt(profile as UserProfile, scenario, {
-        situation,
-        pressure: args.pressure,
-        difficulty: args.difficulty,
-        castMode: args.castMode,
-        language: args.language,
+      const { scenario, prompt } = await withL2AiTrace({
+        actorId: String(profile._id),
+        feature: "roleplay_setup",
+        sessionId: String(pending._id),
+        properties: {
+          "roleplay.pressure": args.pressure,
+          "roleplay.cast_mode": args.castMode,
+        },
+      }, async (trace) => {
+        event.set("ai.trace_id", trace.traceId);
+        const generatedScenario = await generateRoleplayScenario(profile as UserProfile, {
+          situation,
+          learningFocus,
+          pressure: args.pressure,
+          difficulty: args.difficulty,
+          castMode: args.castMode,
+          language: args.language,
+        });
+        const simulationPrompt = await compileRoleplaySimulationPrompt(profile as UserProfile, generatedScenario, {
+          situation,
+          pressure: args.pressure,
+          difficulty: args.difficulty,
+          castMode: args.castMode,
+          language: args.language,
+        });
+        return { scenario: generatedScenario, prompt: simulationPrompt };
       });
 
       const completed = await ctx.runMutation(internal.roleplay.completeScenario, {
@@ -243,14 +256,16 @@ export const generateScenario = action({
         scenario,
         prompt,
       }) as Doc<"roleplaySessions"> | null;
-      event.endTiming("total").set("roleplay.id", String(pending._id)).success().emit();
+      event.endTiming("total").set("roleplay.id", String(pending._id)).success();
+      await scheduleWideEvent(ctx, event);
       return completed;
     } catch (error) {
       await ctx.runMutation(internal.roleplay.fail, {
         id: pending._id as Id<"roleplaySessions">,
         error: error instanceof Error ? error.message : "Roleplay generation failed.",
       });
-      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error").emit();
+      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+      await scheduleWideEvent(ctx, event);
       throw error;
     }
   },
@@ -271,11 +286,25 @@ export const suggestSituation = action({
   handler: async (ctx, args): Promise<string> => {
     const profile = await requireAiAccess(ctx, "roleplay_suggestion", 60);
     const baseSituation = boundedText(args.baseSituation, "Situation", 1200);
+    const event = createConvexWideEvent("roleplay_situation_suggest")
+      .setUser(String(profile._id), { proficiency: profile.proficiency })
+      .set("suggestion.mode", args.mode)
+      .set("suggestion.has_variation", args.variation !== undefined)
+      .startTiming("total");
 
-    const domains = profile.domains?.length ? profile.domains.join(", ") : "daily life, work, food, travel";
-    const parsed = await structuredOutput(
-      situationSuggestionSchema,
-      `
+    try {
+      const domains = profile.domains?.length ? profile.domains.join(", ") : "daily life, work, food, travel";
+      const parsed = await withL2AiTrace({
+        actorId: String(profile._id),
+        feature: "roleplay_suggestion",
+        properties: {
+          "suggestion.mode": args.mode,
+        },
+      }, async (trace) => {
+        event.set("ai.trace_id", trace.traceId);
+        return await structuredOutput(
+          situationSuggestionSchema,
+          `
 Write one concrete roleplay situation for a live ${args.language} conversation.
 
 Participant interests/domains: ${domains}
@@ -289,10 +318,18 @@ Rules:
 - Do not write a title. Write one sentence, 18-35 words.
 - Avoid generic textbook situations.
 `.trim(),
-      { model: "fast", name: "roleplay_situation_suggestion" },
-    );
+          { model: "fast", name: "roleplay_situation_suggestion" },
+        );
+      });
 
-    return parsed.situation;
+      event.endTiming("total").success();
+      await scheduleWideEvent(ctx, event);
+      return parsed.situation;
+    } catch (error) {
+      event.endTiming("total").failure(error instanceof Error ? error : "Suggestion failed");
+      await scheduleWideEvent(ctx, event);
+      throw error;
+    }
   },
 });
 
@@ -320,7 +357,8 @@ export const sendRoleplayTurn = action({
     }) as Doc<"roleplaySessions"> | null;
     if (!session) throw new ConvexError("Roleplay not found");
     const scenario = requireScenario(session);
-    const event = createWideEvent("roleplay_turn_generate")
+    const event = createConvexWideEvent("roleplay_turn_generate")
+      .setUser(String(session.userId))
       .set("roleplay.id", String(args.roleplaySessionId))
       .set("turn.expected", args.expectedTurnCount)
       .set("message.length", content.length)
@@ -363,21 +401,30 @@ export const sendRoleplayTurn = action({
 
     let output;
     try {
-      output = await generateRoleplayTurn({
-        scenario,
-        simulationPrompt: simulationPromptDoc?.simulationPrompt,
-        difficulty: session.request.difficulty,
-        currentSceneIndex: session.currentSceneIndex,
-        turnCount: session.turnCount,
-        graceTurns: ROLEPLAY_GRACE_TURNS,
-        userMessage: content,
-        history: toRuntimeMessages(historyDocs),
-        responseMs: args.responseMs,
-        responseTargetMs,
+      output = await withL2AiTrace({
+        actorId: String(session.userId),
+        feature: "roleplay_turn",
+        sessionId: String(args.roleplaySessionId),
+        correlationId: args.clientTurnId,
+      }, async (trace) => {
+        event.set("ai.trace_id", trace.traceId);
+        return await generateRoleplayTurn({
+          scenario,
+          simulationPrompt: simulationPromptDoc?.simulationPrompt,
+          difficulty: session.request.difficulty,
+          currentSceneIndex: session.currentSceneIndex,
+          turnCount: session.turnCount,
+          graceTurns: ROLEPLAY_GRACE_TURNS,
+          userMessage: content,
+          history: toRuntimeMessages(historyDocs),
+          responseMs: args.responseMs,
+          responseTargetMs,
+        });
       });
       event.endTiming("ai_call");
     } catch (error) {
-      event.endTiming("ai_call").endTiming("total").failure(error instanceof Error ? error : "Unknown error").emit();
+      event.endTiming("ai_call").endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+      await scheduleWideEvent(ctx, event);
       throw error;
     }
     const nextSceneIndex = output.nextSceneIndex;
@@ -407,10 +454,12 @@ export const sendRoleplayTurn = action({
         ...(responseTiming ? { responseTiming } : {}),
         nextPaceTargetMs,
       });
-      event.endTiming("total").set("turn.completed", output.completed).success().emit();
+      event.endTiming("total").set("turn.completed", output.completed).success();
+      await scheduleWideEvent(ctx, event);
       return result;
     } catch (error) {
-      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error").emit();
+      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+      await scheduleWideEvent(ctx, event);
       throw error;
     }
   },
@@ -426,41 +475,65 @@ export const sendCoachMessage = action({
   handler: async (ctx, args): Promise<unknown> => {
     const profile = await requireAiAccess(ctx, "roleplay_coach", 150);
     const content = boundedText(args.content, "Coach message", 4000);
+    const event = createConvexWideEvent("roleplay_coach_turn")
+      .setUser(String(profile._id), { proficiency: profile.proficiency })
+      .set("roleplay.id", String(args.roleplaySessionId))
+      .set("coach.tool_type", args.toolType ?? "none")
+      .startTiming("total");
 
-    const session = await ctx.runQuery(api.roleplay.get, {
-      roleplaySessionId: args.roleplaySessionId,
-    }) as Doc<"roleplaySessions"> | null;
-    if (!session) throw new ConvexError("Roleplay not found");
-    const scenario = requireScenario(session);
-    const roleplayMessages = await ctx.runQuery(api.roleplay.listMessages, {
-      roleplaySessionId: args.roleplaySessionId,
-    }) as Doc<"roleplayMessages">[];
-    const coachMessages = await ctx.runQuery(api.roleplay.listCoachMessages, {
-      roleplaySessionId: args.roleplaySessionId,
-    }) as Doc<"roleplayCoachMessages">[];
-    const coachContent = await generateRoleplayCoachReply({
-      profile,
-      targetLanguage: session.request.language,
-      scenario,
-      roleplayHistory: toRuntimeMessages(roleplayMessages),
-      coachHistory: coachMessages.map((message) => ({
-        role: message.role,
-        content: message.content,
-      })),
-      userMessage: content,
-      toolType: args.toolType as RoleplayCoachToolType | undefined,
-      currentDraft: args.currentDraft,
-      sessionStatus: session.status,
-      review: session.review,
-    });
+    try {
+      const session = await ctx.runQuery(api.roleplay.get, {
+        roleplaySessionId: args.roleplaySessionId,
+      }) as Doc<"roleplaySessions"> | null;
+      if (!session) throw new ConvexError("Roleplay not found");
+      const scenario = requireScenario(session);
+      const roleplayMessages = await ctx.runQuery(api.roleplay.listMessages, {
+        roleplaySessionId: args.roleplaySessionId,
+      }) as Doc<"roleplayMessages">[];
+      const coachMessages = await ctx.runQuery(api.roleplay.listCoachMessages, {
+        roleplaySessionId: args.roleplaySessionId,
+      }) as Doc<"roleplayCoachMessages">[];
+      const coachContent = await withL2AiTrace({
+        actorId: String(profile._id),
+        feature: "roleplay_coach",
+        sessionId: String(args.roleplaySessionId),
+        properties: {
+          "coach.tool_type": args.toolType ?? "none",
+        },
+      }, async (trace) => {
+        event.set("ai.trace_id", trace.traceId);
+        return await generateRoleplayCoachReply({
+          profile,
+          targetLanguage: session.request.language,
+          scenario,
+          roleplayHistory: toRuntimeMessages(roleplayMessages),
+          coachHistory: coachMessages.map((message) => ({
+            role: message.role,
+            content: message.content,
+          })),
+          userMessage: content,
+          toolType: args.toolType as RoleplayCoachToolType | undefined,
+          currentDraft: args.currentDraft,
+          sessionStatus: session.status,
+          review: session.review,
+        });
+      });
 
-    return await ctx.runMutation(internal.roleplay.appendCoachTurn, {
-      id: args.roleplaySessionId,
-      userContent: content,
-      coachContent,
-      ...(args.toolType ? { toolType: args.toolType } : {}),
-      helpedBeforeTurnIndex: session.turnCount + 1,
-    });
+      const result = await ctx.runMutation(internal.roleplay.appendCoachTurn, {
+        id: args.roleplaySessionId,
+        userContent: content,
+        coachContent,
+        ...(args.toolType ? { toolType: args.toolType } : {}),
+        helpedBeforeTurnIndex: session.turnCount + 1,
+      });
+      event.endTiming("total").success();
+      await scheduleWideEvent(ctx, event);
+      return result;
+    } catch (error) {
+      event.endTiming("total").failure(error instanceof Error ? error : "Coach message failed");
+      await scheduleWideEvent(ctx, event);
+      throw error;
+    }
   },
 });
 
@@ -632,19 +705,31 @@ export const generateReview = action({
   handler: async (ctx, args): Promise<Doc<"roleplaySessions"> | null> => {
     const claim = await ctx.runMutation(internal.roleplay.beginReview, { id: args.roleplaySessionId });
     if (!claim.shouldGenerate) return claim.session;
-    const event = createWideEvent("roleplay_review_generate")
+    const event = createConvexWideEvent("roleplay_review_generate")
       .set("roleplay.id", String(args.roleplaySessionId))
       .startTiming("total");
+    if (claim.session) event.setUser(String(claim.session.userId));
     try {
-      const result = await generateReviewForSession(ctx, args);
-      event.endTiming("total").success().emit();
+      const result = claim.session
+        ? await withL2AiTrace({
+            actorId: String(claim.session.userId),
+            feature: "roleplay_review",
+            sessionId: String(args.roleplaySessionId),
+          }, async (trace) => {
+            event.set("ai.trace_id", trace.traceId);
+            return await generateReviewForSession(ctx, args);
+          })
+        : await generateReviewForSession(ctx, args);
+      event.endTiming("total").success();
+      await scheduleWideEvent(ctx, event);
       return result;
     } catch (error) {
       await ctx.runMutation(internal.roleplay.failReview, {
         id: args.roleplaySessionId,
         error: error instanceof Error ? error.message : "Review generation failed.",
       });
-      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error").emit();
+      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+      await scheduleWideEvent(ctx, event);
       throw error;
     }
   },

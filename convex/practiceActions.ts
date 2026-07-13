@@ -7,8 +7,9 @@ import { languageValidator } from "./validators";
 import { generateTasks } from "../src/lib/practice-logic";
 import { generateDistractors } from "../src/lib/ai-service";
 import type { Term } from "../src/types";
-import { createWideEvent } from "../src/lib/wide-events";
+import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
 import type { Doc } from "./_generated/dataModel";
+import { withL2AiTrace } from "./lib/aiTelemetry";
 
 const DISTRACTOR_TIMEOUT_MS = 5000;
 
@@ -43,16 +44,17 @@ export const generatePracticeTasks = action({
     termIds: v.array(v.id("terms")),
     language: languageValidator,
   },
-  handler: async (_ctx, args) => {
-    const termDocs = await _ctx.runQuery(internal.practice.getTermsForTaskGeneration, {
+  handler: async (ctx, args) => {
+    const termDocs = await ctx.runQuery(internal.practice.getTermsForTaskGeneration, {
       termIds: args.termIds,
       language: args.language,
     }) as Doc<"terms">[];
     const terms = termDocs.map(termFromDoc);
-    const wideEvent = createWideEvent("practice_session_start")
+    const wideEvent = createConvexWideEvent("practice_preparation")
       .set("practice.terms_count", terms.length)
       .set("practice.language", args.language)
       .startTiming("task_generation");
+    if (termDocs[0]) wideEvent.setUser(String(termDocs[0].userId));
 
     const level0Count = terms.filter(t => t.status === 0).length;
     const levelMidCount = terms.filter(t => t.status > 0 && t.status < 4).length;
@@ -73,7 +75,7 @@ export const generatePracticeTasks = action({
 
     wideEvent.startTiming("distractor_generation");
 
-    const result = await Promise.all(tasks.map(async (task) => {
+    const generateTaskOptions = async () => await Promise.all(tasks.map(async (task) => {
       if (task.type !== "context-inference") return task;
 
       const meaning = task.term.meanings[task.meaningIndex];
@@ -92,10 +94,22 @@ export const generatePracticeTasks = action({
       }
     }));
 
-    wideEvent
-      .endTiming("distractor_generation")
-      .success()
-      .emit();
+    const result = termDocs[0]
+      ? await withL2AiTrace({
+          actorId: String(termDocs[0].userId),
+          feature: "practice_preparation",
+          properties: {
+            "practice.language": args.language,
+            "practice.terms_count": terms.length,
+          },
+        }, async (trace) => {
+          wideEvent.set("ai.trace_id", trace.traceId);
+          return await generateTaskOptions();
+        })
+      : await generateTaskOptions();
+
+    wideEvent.endTiming("distractor_generation").success();
+    await scheduleWideEvent(ctx, wideEvent);
 
     return result;
   },

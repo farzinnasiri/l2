@@ -14,6 +14,7 @@ import { FloatingDock } from "@/components/navigation-dock";
 import { ThemeColorProvider } from "@/components/theme-color-provider";
 import { SoundEffectsProvider } from "@/components/sound-effects-provider";
 import { buildThemeColorBootstrapScript } from "@/lib/theme-color-bootstrap";
+import { PostHogObservability } from "@/components/posthog-observability";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -60,6 +61,7 @@ export default function RootLayout({
       <body className={inter.className} suppressHydrationWarning>
         <ClerkProvider>
           <ConvexClientProvider>
+            <PostHogObservability />
             <DevServiceWorkerCleanup />
             <ThemeProvider
               attribute="class"

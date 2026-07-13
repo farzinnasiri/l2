@@ -16,7 +16,6 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-context";
 import { useLanguage } from "@/components/language-context";
 import { AnimatePresence } from "framer-motion";
-import { createWideEvent } from "@/lib/wide-events";
 import { useAction, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Doc, Id } from "../../../convex/_generated/dataModel";
@@ -52,7 +51,7 @@ export function PracticeSession() {
     // Result tracking
     const [promotedIds, setPromotedIds] = useState<string[]>([]);
     const [toughIds, setToughIds] = useState<string[]>([]);
-    const [peekedTasks, setPeekedTasks] = useState<Set<string>>(new Set());
+    const [, setPeekedTasks] = useState<Set<string>>(new Set());
 
     useEffect(() => {
         if (!user || state !== 'loading') return;
@@ -214,22 +213,10 @@ export function PracticeSession() {
         if (currentIndex < tasks.length - 1) {
             setCurrentIndex(prev => prev + 1);
         } else {
-            // Log practice session complete event
-            createWideEvent('practice_session_complete')
-                .setUser(user?.uid || 'anonymous')
-                .set('practice.session_size', sessionSize)
-                .set('practice.terms_count', selectedTerms.length)
-                .set('practice.tasks_completed', tasks.length)
-                .set('practice.promoted_count', promotedIds.length)
-                .set('practice.tough_count', toughIds.length)
-                .set('practice.peek_count', peekedTasks.size)
-                .success()
-                .emit();
-
             playSound("hero.complete");
             setState('summary');
         }
-    }, [currentIndex, tasks, toughIds, promotedIds, user, practiceSessionId, recordPracticeResult, sessionSize, selectedTerms, peekedTasks, playSound]);
+    }, [currentIndex, tasks, toughIds, promotedIds, user, practiceSessionId, recordPracticeResult, playSound]);
 
     if (state === 'mode-selection') return <ModeSelectionCard onSelectMode={handleModeSelect} />;
 

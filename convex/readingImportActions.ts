@@ -7,6 +7,8 @@ import { internalAction } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { READING_IMPORT_LIMITS, READING_IMPORT_MODEL } from "../src/constants/reading-import";
 import { extractCanonicalReading } from "../src/lib/reading-import";
+import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
+import { withL2AiTrace } from "./lib/aiTelemetry";
 
 const importSourceValidator = v.union(
   v.object({ kind: v.literal("text"), text: v.string() }),
@@ -40,6 +42,11 @@ export const processImport = internalAction({
   },
   returns: v.id("digestItems"),
   handler: async (ctx, args) => {
+    const event = createConvexWideEvent("reading_import")
+      .setUser(String(args.userId))
+      .set("import.kind", args.source.kind)
+      .set("import.target_language", args.targetLanguage)
+      .startTiming("total");
     const storageIds = args.source.kind === "images"
       ? args.source.storageIds
       : args.source.kind === "pdf" ? [args.source.storageId] : [];
@@ -76,13 +83,30 @@ export const processImport = internalAction({
         };
       }
 
-      const reading = await extractCanonicalReading({ source, targetLanguage: args.targetLanguage });
-      return await ctx.runMutation(saveCanonicalReading, {
+      const reading = await withL2AiTrace({
+        actorId: String(args.userId),
+        feature: "reading_import",
+        properties: {
+          "import.kind": source.kind,
+          "import.target_language": args.targetLanguage,
+        },
+      }, async (trace) => {
+        event.set("ai.trace_id", trace.traceId);
+        return await extractCanonicalReading({ source, targetLanguage: args.targetLanguage });
+      });
+      const readingId = await ctx.runMutation(saveCanonicalReading, {
         userId: args.userId,
         kind: source.kind,
         model: READING_IMPORT_MODEL,
         ...reading,
       });
+      event.endTiming("total").set("content.id", String(readingId)).success();
+      await scheduleWideEvent(ctx, event);
+      return readingId;
+    } catch (error) {
+      event.endTiming("total").failure(error instanceof Error ? error : "Reading import failed");
+      await scheduleWideEvent(ctx, event);
+      throw error;
     } finally {
       await Promise.all(storageIds.map((storageId) => ctx.storage.delete(storageId)));
     }

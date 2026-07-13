@@ -10,10 +10,11 @@ import {
   learningTargetValidator,
 } from "./validators";
 import { boundedText, requireAiAccess } from "./lib/aiAccess";
-import { createWideEvent } from "../src/lib/wide-events";
+import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
 import { generateGuidedLearningTurn } from "../src/lib/guided-learning/runtime";
 import type { GuidedLearningRequest } from "../src/lib/guided-learning/types";
 import type { Doc, Id } from "./_generated/dataModel";
+import { withL2AiTrace } from "./lib/aiTelemetry";
 
 type GuidedLearningCompletedTurn = {
   session: Doc<"guidedLearningSessions"> | null;
@@ -40,7 +41,7 @@ export const start = action({
       difficulty: args.difficulty,
       language: boundedText(args.language, "Language", 80),
     };
-    const event = createWideEvent("guided_learning_start")
+    const event = createConvexWideEvent("guided_learning_start")
       .setUser(String(profile._id), { proficiency: profile.proficiency })
       .set("target.id", request.target.id)
       .set("target.strategy", request.target.strategy)
@@ -54,17 +55,25 @@ export const start = action({
     if (!pending) throw new Error("Could not create the learning session.");
 
     try {
-      const opening = await generateGuidedLearningTurn({
-        profile,
-        request,
-        phase: pending.phase,
-        support: pending.support,
-        challengeLevel: pending.challengeLevel,
-        turnCount: 0,
-        independentSuccesses: 0,
-        history: [],
-        userMessage: "Begin this learning session with the smallest useful diagnostic.",
-        opening: true,
+      const opening = await withL2AiTrace({
+        actorId: String(profile._id),
+        feature: "guided_learning",
+        sessionId: String(pending._id),
+        correlationId: "opening",
+      }, async (trace) => {
+        event.set("ai.trace_id", trace.traceId);
+        return await generateGuidedLearningTurn({
+          profile,
+          request,
+          phase: pending.phase,
+          support: pending.support,
+          challengeLevel: pending.challengeLevel,
+          turnCount: 0,
+          independentSuccesses: 0,
+          history: [],
+          userMessage: "Begin this learning session with the smallest useful diagnostic.",
+          opening: true,
+        });
       });
       const active = await ctx.runMutation(internal.guidedLearning.activate, {
         sessionId: pending._id,
@@ -74,14 +83,16 @@ export const start = action({
         challengeLevel: opening.challengeLevel,
         nextGoal: opening.nextGoal,
       }) as Doc<"guidedLearningSessions"> | null;
-      event.endTiming("total").set("session.id", String(pending._id)).success().emit();
+      event.endTiming("total").set("session.id", String(pending._id)).success();
+      await scheduleWideEvent(ctx, event);
       return active;
     } catch (error) {
       await ctx.runMutation(internal.guidedLearning.fail, {
         sessionId: pending._id,
         error: error instanceof Error ? error.message : "Learning session failed to start.",
       });
-      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error").emit();
+      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+      await scheduleWideEvent(ctx, event);
       throw error;
     }
   },
@@ -112,7 +123,7 @@ export const sendTurn = action({
     };
     if (runtime.session.status !== "active") throw new Error("This learning session is no longer active.");
 
-    const event = createWideEvent("guided_learning_turn")
+    const event = createConvexWideEvent("guided_learning_turn")
       .setUser(String(profile._id), { proficiency: profile.proficiency })
       .set("session.id", String(args.sessionId))
       .set("target.id", runtime.session.request.target.id)
@@ -120,16 +131,24 @@ export const sendTurn = action({
       .startTiming("total");
 
     try {
-      const turn = await generateGuidedLearningTurn({
-        profile,
-        request: runtime.session.request,
-        phase: runtime.session.phase,
-        support: runtime.session.support,
-        challengeLevel: runtime.session.challengeLevel,
-        turnCount: runtime.session.turnCount,
-        independentSuccesses: runtime.session.independentSuccesses,
-        history: runtime.messages.map((message) => ({ role: message.role, content: message.content })),
-        userMessage: content,
+      const turn = await withL2AiTrace({
+        actorId: String(profile._id),
+        feature: "guided_learning",
+        sessionId: String(args.sessionId),
+        correlationId: args.clientTurnId,
+      }, async (trace) => {
+        event.set("ai.trace_id", trace.traceId);
+        return await generateGuidedLearningTurn({
+          profile,
+          request: runtime.session.request,
+          phase: runtime.session.phase,
+          support: runtime.session.support,
+          challengeLevel: runtime.session.challengeLevel,
+          turnCount: runtime.session.turnCount,
+          independentSuccesses: runtime.session.independentSuccesses,
+          history: runtime.messages.map((message) => ({ role: message.role, content: message.content })),
+          userMessage: content,
+        });
       });
       const completed = await ctx.runMutation(internal.guidedLearning.appendTurn, {
         sessionId: args.sessionId as Id<"guidedLearningSessions">,
@@ -151,11 +170,12 @@ export const sendTurn = action({
         .endTiming("total")
         .set("evidence", turn.evidence.result)
         .set("phase", turn.phase)
-        .success()
-        .emit();
+        .success();
+      await scheduleWideEvent(ctx, event);
       return completed;
     } catch (error) {
-      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error").emit();
+      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+      await scheduleWideEvent(ctx, event);
       throw error;
     }
   },

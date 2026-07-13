@@ -11,6 +11,7 @@ import {
 } from "./validators";
 import { interestById, MAX_DIGEST_INTERESTS } from "../src/constants/interests";
 import { normalizeDigestInterestIds } from "../src/lib/digest-interests";
+import { emitSuccess } from "./lib/observability";
 
 function validatedDigestInterests(interests: string[]) {
   if (interests.some((interest) => !interestById(interest))) {
@@ -100,7 +101,7 @@ export async function getOrCreateUserId(
     return existing._id;
   }
 
-  return await ctx.db.insert("users", {
+  const userId = await ctx.db.insert("users", {
     tokenIdentifier: identity.tokenIdentifier,
     clerkUserId: identity.subject,
     email,
@@ -112,6 +113,8 @@ export async function getOrCreateUserId(
     createdAt: Date.now(),
     updatedAt: Date.now(),
   });
+  await emitSuccess(ctx, "user_created", String(userId));
+  return userId;
 }
 
 export const getCurrentProfile = query({
@@ -167,6 +170,13 @@ export const saveOnboarding = mutation({
       onboardingStatus: "completed",
       updatedAt: Date.now(),
     });
+    await emitSuccess(ctx, "onboarding_completed", String(userId), {
+      "profile.target_language": args.targetLanguage,
+      "profile.proficiency": args.proficiency,
+      "profile.persona": args.persona,
+      "profile.domain_count": args.domains.length,
+      "profile.goal_count": args.learningGoals.length,
+    });
     return await ctx.db.get(userId);
   },
 });
@@ -199,6 +209,9 @@ export const updateProfile = mutation({
       ...(args.exposureChannels !== undefined ? { exposureChannels: args.exposureChannels } : {}),
       updatedAt: Date.now(),
     });
+    await emitSuccess(ctx, "profile_updated", String(userId), {
+      "profile.changed_fields": Object.keys(args),
+    });
     return await ctx.db.get(userId);
   },
 });
@@ -214,6 +227,10 @@ export const updateDigestInterests = mutation({
       interests,
       updatedAt: Date.now(),
     });
+    await emitSuccess(ctx, "digest_interests_updated", String(userId), {
+      "digest.interest_count": interests.length,
+      "digest.interest_ids": interests,
+    });
     return interests;
   },
 });
@@ -228,6 +245,11 @@ export const markWalkthrough = mutation({
       introWalkthroughStatus: args.status,
       updatedAt: Date.now(),
     });
+    await emitSuccess(
+      ctx,
+      args.status === "completed" ? "walkthrough_completed" : "walkthrough_skipped",
+      String(userId),
+    );
     return null;
   },
 });

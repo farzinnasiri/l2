@@ -3,6 +3,7 @@ import { paginationOptsValidator } from "convex/server";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
 import { l2ExpressionValidator } from "./validators";
+import { emitSuccess } from "./lib/observability";
 
 const CHAT_LIMITS = {
   maxTurnsPerSession: 30,
@@ -129,6 +130,9 @@ export const createSession = mutation({
       updatedAt: now,
     });
     await ctx.db.patch(id, { coachSessionId });
+    await emitSuccess(ctx, "chat_session_create", String(userId), {
+      "chat.session_id": String(id),
+    });
     return await ctx.db.get(id);
   },
 });
