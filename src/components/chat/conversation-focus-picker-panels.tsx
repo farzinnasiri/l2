@@ -1,24 +1,31 @@
 "use client";
 
-import { BookOpen, Bookmark, Check, CheckCircle2, Clock3, Filter, Plus, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Bookmark, Check, CheckCircle2, Clock3, List, Plus, Search, Star, X } from "lucide-react";
 import type { Ref } from "react";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNextButton,
+  PaginationPreviousButton,
+} from "@/components/ui/pagination";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CONVERSATION_FOCUS_LIMITS } from "@/constants/conversation-focus";
+import type { PracticeMode } from "@/constants/practice-config";
+import { PRACTICE_MODE_OPTIONS } from "@/components/practice/practice-mode-options";
 import { cn } from "@/lib/utils";
 import type { ConversationFocusRequest } from "@/types/conversation-focus";
 
 export type FocusKind = "terms" | "reading";
 export type ReadingSourceFilter = "recent" | "daily" | "imports";
 export type ReadingStatusFilter = "all" | "bookmarked" | "complete";
+export type TermScope = "all" | "favorites";
+export type TermSortBy = "createdAt" | "status" | "reviewCount";
+export type TermSortDir = "asc" | "desc";
 export type TermRow = { _id: Id<"terms">; term: string; meanings: Array<{ translation: string }> };
 export type ReadingRowData = { _id: Id<"digestItems">; title: string; origin?: string; estimatedReadTime: number; readProgress: number; status: string; isBookmarked: boolean };
 
@@ -34,43 +41,101 @@ const statusFilters: Array<{ id: ReadingStatusFilter; label: string }> = [
   { id: "complete", label: "Finished" },
 ];
 
-export function TermsFocusPanel({ search, onSearchChange, suggested, terms, selected, onToggle, onAdd, addButtonRef }: {
+export function TermsFocusPanel({ search, onSearchChange, scope, onScopeChange, sortBy, onSortByChange, sortDir, onSortDirChange, terms, page, pageCount, totalTerms, onPageChange, selected, onToggle, onAutoSelect, autoSelectingMode, onAdd, addButtonRef }: {
   search: string;
   onSearchChange: (value: string) => void;
-  suggested?: TermRow[];
+  scope: TermScope;
+  onScopeChange: (value: TermScope) => void;
+  sortBy: TermSortBy;
+  onSortByChange: (value: TermSortBy) => void;
+  sortDir: TermSortDir;
+  onSortDirChange: (value: TermSortDir) => void;
   terms?: TermRow[];
+  page: number;
+  pageCount: number;
+  totalTerms?: number;
+  onPageChange: (page: number) => void;
   selected: Map<Id<"terms">, TermRow>;
   onToggle: (term: TermRow) => void;
+  onAutoSelect: (mode: PracticeMode) => void;
+  autoSelectingMode: PracticeMode | null;
   onAdd: () => void;
   addButtonRef?: Ref<HTMLButtonElement>;
 }) {
   return (
     <>
-      <div className="shrink-0 border-b px-4 py-3 sm:px-6">
-        <SearchField value={search} onChange={onSearchChange} placeholder="Search saved terms" label="Search saved terms" />
-        <div className="mt-2 flex min-h-11 items-center justify-between gap-3">
+      <div className="shrink-0 space-y-3 border-b px-4 py-3 sm:px-6">
+        <div className="flex min-h-10 items-center justify-between gap-3">
           <span className="text-xs font-medium text-muted-foreground"><strong className="text-foreground">{selected.size}</strong> of {CONVERSATION_FOCUS_LIMITS.maxTerms} selected</span>
-          <Button ref={addButtonRef} type="button" variant="ghost" className="h-11 px-2.5 text-muted-foreground" onClick={onAdd}><Plus />Add term</Button>
+          <Button ref={addButtonRef} type="button" variant="ghost" className="h-10 px-2.5 text-muted-foreground" onClick={onAdd}><Plus />Add term</Button>
         </div>
         {selected.size > 0 && <SelectedTermTray terms={Array.from(selected.values())} onRemove={onToggle} />}
+        <div>
+          <div className="mb-1.5 flex items-baseline justify-between gap-3 px-0.5">
+            <p className="text-xs font-semibold text-foreground">Choose 5 for me</p>
+            <p className="text-[11px] text-muted-foreground">Replaces your selection</p>
+          </div>
+          <div className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1" aria-label="Automatic term selection mode">
+            {PRACTICE_MODE_OPTIONS.map(({ key, label, description, icon: Icon }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => onAutoSelect(key)}
+                disabled={autoSelectingMode !== null}
+                aria-label={`${label}: ${description}`}
+                title={description}
+                className="inline-flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              >
+                <Icon className={cn("size-3.5 shrink-0", autoSelectingMode === key && "animate-pulse text-primary motion-reduce:animate-none")} />
+                <span className="truncate">{label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <SearchField value={search} onChange={onSearchChange} placeholder="Search saved terms" label="Search saved terms" />
+        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <Tabs value={scope} onValueChange={(value) => onScopeChange(value as TermScope)}>
+            <TabsList className="grid h-10 w-full grid-cols-2 rounded-lg">
+              <TabsTrigger value="all" className="gap-1.5"><List className="size-3.5" />All</TabsTrigger>
+              <TabsTrigger value="favorites" className="gap-1.5"><Star className="size-3.5" />Favorites</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <div className="grid grid-cols-[minmax(0,1fr)_2.5rem] gap-1.5 sm:flex">
+            <Select value={sortBy} onValueChange={(value) => onSortByChange(value as TermSortBy)}>
+              <SelectTrigger className="h-10 w-full bg-background sm:w-[8.5rem]"><SelectValue placeholder="Sort by" /></SelectTrigger>
+              <SelectContent className="z-[110]">
+                <SelectItem value="createdAt">Date created</SelectItem>
+                <SelectItem value="status">Level</SelectItem>
+                <SelectItem value="reviewCount">Review count</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button type="button" variant="outline" size="icon" className="size-10 shrink-0" onClick={() => onSortDirChange(sortDir === "asc" ? "desc" : "asc")} aria-label={sortDirectionLabel(sortBy, sortDir)} title={sortDirectionLabel(sortBy, sortDir)}>
+              {sortDir === "asc" ? <ArrowUp /> : <ArrowDown />}
+            </Button>
+          </div>
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5 sm:py-4">
-        {!search.trim() && (
-          <TermSection title="Suggested">
-            {suggested === undefined ? <LoadingRows /> : <TermRows terms={suggested} selected={selected} onToggle={onToggle} />}
-          </TermSection>
-        )}
-        <TermSection title={search.trim() ? "Search results" : "All saved terms"} className={cn(!search.trim() && "mt-5")}>
+        <TermSection title={search.trim() ? "Search results" : scope === "favorites" ? "Favorite terms" : "Saved terms"}>
           {terms === undefined
             ? <LoadingRows />
-            : <TermRows terms={terms} selected={selected} onToggle={onToggle} emptyLabel={search.trim() ? "No terms match your search." : "No other saved terms yet."} />}
+            : <TermRows terms={terms} selected={selected} onToggle={onToggle} emptyLabel={search.trim() ? "No terms match your search." : scope === "favorites" ? "No favorite terms yet." : "No saved terms yet."} />}
         </TermSection>
+        {totalTerms !== undefined && totalTerms > 10 && (
+          <Pagination className="mt-4">
+            <PaginationContent>
+              <PaginationItem><PaginationPreviousButton onClick={() => onPageChange(Math.max(1, page - 1))} disabled={page === 1} /></PaginationItem>
+              <span className="min-w-12 text-center text-xs font-medium text-muted-foreground">{page} / {pageCount}</span>
+              <PaginationItem><PaginationNextButton onClick={() => onPageChange(Math.min(pageCount, page + 1))} disabled={page >= pageCount} /></PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        )}
       </div>
     </>
   );
 }
 
-export function ReadingsFocusPanel({ search, onSearchChange, sourceFilter, statusFilter, onSourceFilterChange, onStatusFilterChange, readings, selectedId, onSelect, onAdd, addButtonRef }: {
+export function ReadingsFocusPanel({ search, onSearchChange, sourceFilter, statusFilter, onSourceFilterChange, onStatusFilterChange, readings, selectedId, onSelect }: {
   search: string;
   onSearchChange: (value: string) => void;
   sourceFilter: ReadingSourceFilter;
@@ -80,16 +145,13 @@ export function ReadingsFocusPanel({ search, onSearchChange, sourceFilter, statu
   readings?: ReadingRowData[];
   selectedId: Id<"digestItems"> | null;
   onSelect: (reading: ReadingRowData) => void;
-  onAdd: () => void;
-  addButtonRef?: Ref<HTMLButtonElement>;
 }) {
-  const activeStatus = statusFilters.find((item) => item.id === statusFilter);
   return (
     <>
-      <div className="shrink-0 space-y-2 border-b px-4 py-3 sm:px-6">
+      <div className="shrink-0 space-y-3 border-b px-4 py-3 sm:px-6">
         <SearchField value={search} onChange={onSearchChange} placeholder="Search readings" label="Search readings" />
-        <div className="flex items-center gap-1">
-          <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Reading source">
+        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Reading source">
             {sourceFilters.map((item) => (
               <button
                 key={item.id}
@@ -97,27 +159,18 @@ export function ReadingsFocusPanel({ search, onSearchChange, sourceFilter, statu
                 aria-pressed={sourceFilter === item.id}
                 onClick={() => onSourceFilterChange(item.id)}
                 className={cn(
-                  "h-11 shrink-0 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  sourceFilter === item.id ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  "h-9 min-w-0 rounded-md px-2 text-xs font-medium transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  sourceFilter === item.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {item.label}
+                <span className="block truncate">{item.label}</span>
               </button>
             ))}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button type="button" className={cn("inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", statusFilter !== "all" && "bg-foreground text-background")}>
-                  <Filter className="size-3.5" />{statusFilter === "all" ? "Filter" : activeStatus?.label}
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="z-[110]">
-                <DropdownMenuRadioGroup value={statusFilter} onValueChange={(value) => onStatusFilterChange(value as ReadingStatusFilter)}>
-                  {statusFilters.map((item) => <DropdownMenuRadioItem className="h-11" key={item.id} value={item.id}>{item.label}</DropdownMenuRadioItem>)}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
-          <Button ref={addButtonRef} type="button" variant="ghost" size="icon" className="size-11 shrink-0 text-muted-foreground" onClick={onAdd} aria-label="Add a reading"><Plus /></Button>
+          <Select value={statusFilter} onValueChange={(value) => onStatusFilterChange(value as ReadingStatusFilter)}>
+            <SelectTrigger className="h-11 w-full bg-background sm:h-11"><SelectValue placeholder="Any status" /></SelectTrigger>
+            <SelectContent className="z-[110]">{statusFilters.map((item) => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}</SelectContent>
+          </Select>
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5 sm:py-4">
@@ -171,7 +224,13 @@ export function ConversationFocusPickerFooter({ kind, selectedTermCount, selecte
 }
 
 function SearchField({ value, onChange, placeholder, label }: { value: string; onChange: (value: string) => void; placeholder: string; label: string }) {
-  return <div className="relative"><Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="h-11 rounded-lg border-border/80 bg-background pl-10 shadow-none" /></div>;
+  return <div className="relative"><Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="h-11 rounded-lg border-border/80 bg-background pl-10 pr-10 shadow-none" />{value && <button type="button" onClick={() => onChange("")} className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Clear ${label.toLowerCase()}`}><X className="size-4" /></button>}</div>;
+}
+
+function sortDirectionLabel(sortBy: TermSortBy, sortDir: TermSortDir) {
+  if (sortBy === "createdAt") return sortDir === "asc" ? "Oldest first" : "Newest first";
+  if (sortBy === "status") return sortDir === "asc" ? "Lowest level first" : "Highest level first";
+  return sortDir === "asc" ? "Lowest review count first" : "Highest review count first";
 }
 
 function SelectedTermTray({ terms, onRemove }: { terms: TermRow[]; onRemove: (term: TermRow) => void }) {

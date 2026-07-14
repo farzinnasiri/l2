@@ -2,43 +2,17 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Brain, Clock, Sparkles, Dices, ChevronLeft, ChevronRight } from "lucide-react";
-import { PRACTICE_MODES, PracticeMode } from "@/constants/practice-config";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { PracticeMode } from "@/constants/practice-config";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SURFACE_CARD } from "@/constants/ui";
 import { useSoundEffects } from "@/components/sound-effects-provider";
+import { PRACTICE_MODE_OPTIONS } from "@/components/practice/practice-mode-options";
 
 interface ModeSelectionCardProps {
     onSelectMode: (termCount: number, mode: PracticeMode) => void;
 }
-
-const MODES = [
-    {
-        key: PRACTICE_MODES.SMART,
-        label: "Smart",
-        icon: Brain,
-        description: "Balanced SRS algorithm optimized for retention"
-    },
-    {
-        key: PRACTICE_MODES.NEWEST,
-        label: "Newest",
-        icon: Clock,
-        description: "Focus on your most recently added terms"
-    },
-    {
-        key: PRACTICE_MODES.HARDEST,
-        label: "Hardest",
-        icon: Sparkles,
-        description: "Target the terms you struggle with most"
-    },
-    {
-        key: PRACTICE_MODES.RANDOM,
-        label: "Random",
-        icon: Dices,
-        description: "A pure shuffle for variety and surprise"
-    },
-] as const;
 
 const DURATIONS = [
     { key: "short" as const, label: "Short", termCount: 5, tasks: 10, time: "~5 min" },
@@ -52,7 +26,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
     const [duration, setDuration] = useState<Duration>("short");
     const { playSound } = useSoundEffects();
 
-    const currentMode = MODES[activeIndex];
+    const currentMode = PRACTICE_MODE_OPTIONS[activeIndex];
     const currentDuration = DURATIONS.find(d => d.key === duration)!;
 
     const goToPrev = () => {
@@ -61,7 +35,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
     };
     const goToNext = () => {
         playSound("navigation.forward");
-        setActiveIndex(prev => Math.min(MODES.length - 1, prev + 1));
+        setActiveIndex(prev => Math.min(PRACTICE_MODE_OPTIONS.length - 1, prev + 1));
     };
 
     const handleStart = () => {
@@ -143,11 +117,11 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                     {/* Right Arrow */}
                     <button
                         onClick={goToNext}
-                        disabled={activeIndex === MODES.length - 1}
+                        disabled={activeIndex === PRACTICE_MODE_OPTIONS.length - 1}
                         aria-label="Next practice mode"
                         className={cn(
                             "absolute right-2 z-10 flex size-11 items-center justify-center rounded-full border bg-background/80 text-foreground shadow-sm transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:right-4",
-                            activeIndex === MODES.length - 1
+                            activeIndex === PRACTICE_MODE_OPTIONS.length - 1
                                 ? "cursor-not-allowed opacity-30"
                                 : "opacity-80 hover:bg-muted hover:opacity-100"
                         )}
@@ -158,7 +132,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
 
                 {/* Carousel Dots */}
                 <div className="flex gap-2 mt-6">
-                    {MODES.map((mode, index) => (
+                    {PRACTICE_MODE_OPTIONS.map((mode, index) => (
                         <button
                             key={index}
                             onClick={() => {

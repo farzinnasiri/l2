@@ -2,16 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Tags } from "lucide-react";
-import { useMutation, useQuery } from "convex/react";
+import { useConvex, useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { AddTermModal } from "@/components/add-term-modal";
-import { AddReadingDialog } from "@/components/digest/add-reading-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CONVERSATION_FOCUS_LIMITS } from "@/constants/conversation-focus";
 import type { ConversationFocusPreview, ConversationFocusRequest } from "@/types/conversation-focus";
+import type { PracticeMode } from "@/constants/practice-config";
 import {
   ConversationFocusPickerFooter,
   ReadingsFocusPanel,
@@ -19,11 +19,15 @@ import {
   type FocusKind,
   type ReadingSourceFilter,
   type ReadingStatusFilter,
+  type TermScope,
+  type TermSortBy,
+  type TermSortDir,
   type TermRow,
 } from "@/components/chat/conversation-focus-picker-panels";
 
 type Language = "it" | "de" | "es";
 type DigestQueryFilter = "all" | "imports" | "bookmarked" | "archived";
+const TERMS_PER_PAGE = 10;
 
 export function ConversationFocusPicker({ open, onOpenChange, sessionId, language, currentFocus, userId, onApplied }: {
   open: boolean;
@@ -38,17 +42,22 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
   const [search, setSearch] = useState("");
   const [selectedTerms, setSelectedTerms] = useState<Map<Id<"terms">, TermRow>>(new Map());
   const [selectedReading, setSelectedReading] = useState<{ id: Id<"digestItems">; title: string } | null>(null);
+  const [termScope, setTermScope] = useState<TermScope>("all");
+  const [termSortBy, setTermSortBy] = useState<TermSortBy>("createdAt");
+  const [termSortDir, setTermSortDir] = useState<TermSortDir>("desc");
+  const [termPage, setTermPage] = useState(1);
+  const [autoSelectingMode, setAutoSelectingMode] = useState<PracticeMode | null>(null);
   const [readingSourceFilter, setReadingSourceFilter] = useState<ReadingSourceFilter>("recent");
   const [readingStatusFilter, setReadingStatusFilter] = useState<ReadingStatusFilter>("all");
   const [termModalOpen, setTermModalOpen] = useState(false);
-  const [readingModalOpen, setReadingModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pendingReplacement, setPendingReplacement] = useState<ConversationFocusRequest | null>(null);
-  const [returnFocusTo, setReturnFocusTo] = useState<FocusKind | null>(null);
+  const [returnFocusToTerm, setReturnFocusToTerm] = useState(false);
   const termAddButtonRef = useRef<HTMLButtonElement>(null);
-  const readingAddButtonRef = useRef<HTMLButtonElement>(null);
+  const autoSelectRequestRef = useRef(0);
+  const convex = useConvex();
   const setFocus = useMutation(api.chat.setConversationFocus);
-  const pickerVisible = open && !termModalOpen && !readingModalOpen;
+  const pickerVisible = open && !termModalOpen;
   const termsActive = pickerVisible && !pendingReplacement && kind === "terms";
   const readingsActive = pickerVisible && !pendingReplacement && kind === "reading";
   const digestQueryFilter: DigestQueryFilter = readingStatusFilter === "bookmarked"
@@ -56,13 +65,14 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
       : readingStatusFilter === "complete"
         ? "archived"
         : readingSourceFilter === "imports" ? "imports" : "all";
-  const suggested = useQuery(
-    api.practice.selectSessionTerms,
-    termsActive ? { language, sessionSize: 5, mode: "smart" } : "skip",
-  );
   const terms = useQuery(
     api.terms.list,
-    termsActive ? { language, sortBy: "createdAt", sortDir: "desc" } : "skip",
+    termsActive ? {
+      language,
+      favoriteOnly: termScope === "favorites",
+      sortBy: termSortBy,
+      sortDir: termSortDir,
+    } : "skip",
   );
   const readings = useQuery(
     api.digest.list,
@@ -83,17 +93,15 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
     }
   }, [currentFocus, open]);
 
-  const suggestedIds = useMemo(
-    () => new Set((suggested?.terms ?? []).map((term) => term._id)),
-    [suggested],
-  );
-  const libraryTerms = useMemo(
-    () => (terms ?? []).filter((term) => {
-      const query = search.trim().toLowerCase();
-      if (query && !term.term.toLowerCase().includes(query) && !term.meanings.some((meaning) => meaning.translation.toLowerCase().includes(query))) return false;
-      return Boolean(query) || !suggestedIds.has(term._id);
-    }),
-    [search, suggestedIds, terms],
+  const filteredTerms = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return terms;
+    return terms?.filter((term) => term.termLower.includes(query) || term.meanings.some((meaning) => meaning.translation.toLowerCase().includes(query)));
+  }, [search, terms]);
+  const termPageCount = Math.max(1, Math.ceil((filteredTerms?.length ?? 0) / TERMS_PER_PAGE));
+  const paginatedTerms = useMemo(
+    () => filteredTerms?.slice((termPage - 1) * TERMS_PER_PAGE, termPage * TERMS_PER_PAGE),
+    [filteredTerms, termPage],
   );
   const filteredReadings = useMemo(() => (readings ?? []).filter((item) => {
     if (search.trim() && !item.title.toLowerCase().includes(search.trim().toLowerCase())) return false;
@@ -110,23 +118,42 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
   }, [selectedReading, selectedReadingDoc]);
 
   useEffect(() => {
-    if (!pickerVisible || !returnFocusTo) return;
+    setTermPage(1);
+  }, [search, termScope, termSortBy, termSortDir]);
+
+  useEffect(() => {
+    if (termPage <= termPageCount) return;
+    setTermPage(termPageCount);
+  }, [termPage, termPageCount]);
+
+  useEffect(() => {
+    if (!pickerVisible || !returnFocusToTerm) return;
     const frame = window.requestAnimationFrame(() => {
-      (returnFocusTo === "terms" ? termAddButtonRef : readingAddButtonRef).current?.focus();
-      setReturnFocusTo(null);
+      termAddButtonRef.current?.focus();
+      setReturnFocusToTerm(false);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [pickerVisible, returnFocusTo]);
+  }, [pickerVisible, returnFocusToTerm]);
+
+  useEffect(() => () => {
+    autoSelectRequestRef.current += 1;
+  }, []);
 
   const resetPicker = () => {
+    autoSelectRequestRef.current += 1;
     setKind("terms");
     setSearch("");
     setSelectedTerms(new Map());
     setSelectedReading(null);
+    setTermScope("all");
+    setTermSortBy("createdAt");
+    setTermSortDir("desc");
+    setTermPage(1);
+    setAutoSelectingMode(null);
     setReadingSourceFilter("recent");
     setReadingStatusFilter("all");
     setPendingReplacement(null);
-    setReturnFocusTo(null);
+    setReturnFocusToTerm(false);
   };
   const closePicker = () => {
     onOpenChange(false);
@@ -154,6 +181,8 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
     void persistFocus(focus);
   };
   const changeKind = (next: string) => {
+    autoSelectRequestRef.current += 1;
+    setAutoSelectingMode(null);
     setKind(next as FocusKind);
     setSearch("");
     setPendingReplacement(null);
@@ -166,6 +195,32 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
       else toast.info(`Choose up to ${CONVERSATION_FOCUS_LIMITS.maxTerms} terms.`);
       return next;
     });
+  };
+  const autoSelectTerms = async (mode: PracticeMode) => {
+    const requestId = ++autoSelectRequestRef.current;
+    setAutoSelectingMode(mode);
+    try {
+      const result = await convex.query(api.practice.selectSessionTerms, {
+        language,
+        sessionSize: 5,
+        mode,
+      });
+      if (requestId !== autoSelectRequestRef.current) return;
+      if (!result.terms.length) {
+        toast.info("No eligible terms are available for that mix right now.");
+        return;
+      }
+      setSelectedTerms(new Map(result.terms.map((term) => [term._id, term])));
+      if (result.terms.length < CONVERSATION_FOCUS_LIMITS.maxTerms) {
+        toast.info(`Selected ${result.terms.length} available term${result.terms.length === 1 ? "" : "s"}.`);
+      }
+    } catch (error) {
+      if (requestId !== autoSelectRequestRef.current) return;
+      console.error("Could not choose conversation terms", error);
+      toast.error("Could not choose terms right now");
+    } finally {
+      if (requestId === autoSelectRequestRef.current) setAutoSelectingMode(null);
+    }
   };
   const selectedTermIds = Array.from(selectedTerms.keys());
   const primaryDisabled = saving || (kind === "terms" ? selectedTermIds.length === 0 : !selectedReading);
@@ -200,10 +255,21 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
               <TermsFocusPanel
                 search={search}
                 onSearchChange={setSearch}
-                suggested={suggested?.terms}
-                terms={terms === undefined ? undefined : libraryTerms}
+                scope={termScope}
+                onScopeChange={setTermScope}
+                sortBy={termSortBy}
+                onSortByChange={setTermSortBy}
+                sortDir={termSortDir}
+                onSortDirChange={setTermSortDir}
+                terms={paginatedTerms}
+                page={termPage}
+                pageCount={termPageCount}
+                totalTerms={filteredTerms?.length}
+                onPageChange={setTermPage}
                 selected={selectedTerms}
                 onToggle={toggleTerm}
+                onAutoSelect={autoSelectTerms}
+                autoSelectingMode={autoSelectingMode}
                 onAdd={() => setTermModalOpen(true)}
                 addButtonRef={termAddButtonRef}
               />
@@ -220,8 +286,6 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
                 readings={readings === undefined ? undefined : filteredReadings}
                 selectedId={selectedReading?.id ?? null}
                 onSelect={(reading) => setSelectedReading({ id: reading._id, title: reading.title })}
-                onAdd={() => setReadingModalOpen(true)}
-                addButtonRef={readingAddButtonRef}
               />
             </TabsContent></>}
 
@@ -249,7 +313,7 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
         open={termModalOpen}
         onOpenChange={(next) => {
           setTermModalOpen(next);
-          if (!next) setReturnFocusTo("terms");
+          if (!next) setReturnFocusToTerm(true);
         }}
         trigger={null}
         onTermAdded={(term) => {
@@ -257,24 +321,6 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
           setSelectedTerms((current) => current.size >= CONVERSATION_FOCUS_LIMITS.maxTerms
             ? current
             : new Map(current).set(row._id, row));
-        }}
-      />
-      <AddReadingDialog
-        open={readingModalOpen}
-        onOpenChange={(next) => {
-          setReadingModalOpen(next);
-          if (!next) setReturnFocusTo("reading");
-        }}
-        trigger={null}
-        onImported={(readingId) => {
-          const id = readingId as Id<"digestItems">;
-          setReadingModalOpen(false);
-          setKind("reading");
-          setReadingSourceFilter("imports");
-          setReadingStatusFilter("all");
-          setSearch("");
-          setSelectedReading({ id, title: "New reading" });
-          apply({ kind: "reading", source: "composer", language, readingId: id });
         }}
       />
     </>
