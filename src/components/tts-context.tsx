@@ -20,6 +20,7 @@ export interface TTSSegment {
 
 type PlayOptions = {
     speedOverride?: Speed;
+    languageOverride?: string;
 };
 
 type SequenceOptions = PlayOptions & {
@@ -284,7 +285,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             .startTiming("total");
 
         try {
-            const base64Audio = await loadAudio(text, playbackSpeed);
+            const base64Audio = await loadAudio(text, playbackSpeed, options?.languageOverride);
 
             // Check if this request is still the active one
             if (thisRequestId !== requestIdRef.current) {

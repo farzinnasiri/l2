@@ -17,6 +17,11 @@ export const COMPOSER_MIC_CLASS = cn(
   "h-10 w-10 transition-[background-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:scale-[1.03]",
 );
 
+export const COMPOSER_ATTACH_CLASS = cn(
+  ICON_BUTTON,
+  "ml-2 mb-[7px] size-10 shrink-0 rounded-full transition-transform duration-[var(--duration-press)] ease-[var(--ease-out-quint)] active:scale-[0.97]",
+);
+
 export const COMPOSER_SEND_CLASS =
   "h-12 w-12 rounded-full shadow-sm transition-[background-color,color,box-shadow,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:scale-[1.03]";
 

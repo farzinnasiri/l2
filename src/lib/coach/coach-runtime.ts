@@ -6,6 +6,7 @@ import { buildCoachPromptStack, logCoachPromptStack } from "./prompt-stack";
 import { buildGeneralChatPersonality } from "./general-chat-prompt";
 import { runGeneralChatTurn, type GeneralChatReply } from "./general-chat-runtime";
 import type { CoachQuickAction, CoachTurnContext } from "./types";
+import { buildConversationFocusPrompt } from "./conversation-focus-prompt";
 
 function historyMessages(history: ChatMessage[]) {
   return history.map((message) => ({
@@ -34,6 +35,18 @@ Restate your previous response in simpler, shorter language appropriate for the 
 Elaborate on your previous response. Clarify the idea with one useful detail or concrete example, while staying concise and appropriate for the learner's level.`,
     help_reply: `QUICK ACTION: HELP ME REPLY
 The learner's mind has gone blank. Help them form their own response to the current conversation. Offer two short, natural reply options in the target language with meaningfully different directions or tones. Add a brief English gloss only if it helps at their level.`,
+    term_nuance: `QUICK ACTION: TERM NUANCE
+Explain the selected term's most useful nuance in context, then continue the conversation naturally.`,
+    term_memory: `QUICK ACTION: MAKE THE TERM MEMORABLE
+Create one vivid, personally usable association or contrast. Do not claim it is now learned.`,
+    term_use: `QUICK ACTION: USE THE TERM
+Help the learner express one natural thought with the selected term, then invite their own version.`,
+    terms_connect: `QUICK ACTION: CONNECT TERMS
+Show a useful relationship between one or two selected terms, then invite a natural response.`,
+    terms_compare: `QUICK ACTION: COMPARE TERMS
+Briefly contrast the selected terms that are easiest to confuse or most useful together.`,
+    terms_use: `QUICK ACTION: USE SELECTED TERMS
+Start a natural exchange that creates a reason to use one or two selected terms. Do not force all of them.`,
   };
   return prompts[action];
 }
@@ -46,7 +59,9 @@ export async function generateCoachReply(context: CoachTurnContext): Promise<Gen
       flowPrompt: buildFlowPrompt(context.flow),
       extraSystemPrompts: [
         buildGeneralChatPersonality(context.profile, context.targetLanguage),
+        ...(context.conversationFocus ? [buildConversationFocusPrompt(context.conversationFocus)] : []),
         ...(context.quickAction ? [buildQuickActionPrompt(context.quickAction)] : []),
+        ...(context.openingInstruction ? [context.openingInstruction] : []),
       ],
       history: historyMessages(context.history),
       userMessage: `[${promptTimestamp(new Date())}] ${context.userMessage}`,

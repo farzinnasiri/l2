@@ -15,7 +15,8 @@ import {
     Volume2,
     VolumeX,
     Loader2,
-    ExternalLink
+    ExternalLink,
+    MessageCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ContentItem, ReadingMode, ContentParagraph, ContentSentence } from "@/types/content";
@@ -45,6 +46,7 @@ interface ContentReaderProps {
     onClose: () => void;
     onUnreadStateChange: () => Promise<void>;
     masteryMissionId?: Id<"masteryMissions">;
+    onDiscuss?: (source: "reading_header" | "reading_complete" | "reading_selection", selection?: { text: string; context: string }) => void | Promise<void>;
 }
 
 // Mode icons
@@ -70,7 +72,7 @@ function getSentenceSegmentId(paragraphIndex: number, sentenceIndex: number): st
     return sentenceSegmentId(paragraphIndex, sentenceIndex);
 }
 
-export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissionId }: ContentReaderProps) {
+export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissionId, onDiscuss }: ContentReaderProps) {
     const { user } = useAuth();
     const { stop: stopTTS, activeSegmentId } = useTTS();
     const updateReadProgress = useMutation(api.digest.updateProgress);
@@ -222,6 +224,16 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
 
     const progress = calculateProgress();
 
+    const discuss = async (source: "reading_header" | "reading_complete" | "reading_selection", selected?: { text: string; context: string }) => {
+        if (!onDiscuss) return;
+        if (user?.uid && phase === "reading") {
+            const currentProgress = calculateProgress();
+            const currentIdx = mode === "sentence" ? sentenceIndex : paragraphIndex;
+            await updateReadProgress({ id: item.id as Id<"digestItems">, progress: currentProgress, currentSentenceIndex: currentIdx, masteryMissionId });
+        }
+        await onDiscuss(source, selected);
+    };
+
     // Save progress on change
     useEffect(() => {
         if (!user?.uid) return;
@@ -364,6 +376,11 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
                         </button>
 
                         <div className="flex items-center gap-2">
+                            {onDiscuss && (
+                                <button onClick={() => void discuss("reading_header")} className={cn(ICON_BUTTON, "text-muted-foreground hover:bg-muted hover:text-foreground")} aria-label="Discuss this reading with L2">
+                                    <MessageCircle className="size-5" />
+                                </button>
+                            )}
                             {/* Bookmark */}
                             <button
                                 onClick={handleBookmark}
@@ -569,9 +586,10 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
                                     <p className="text-muted-foreground mb-6">
                                         Great job reading &quot;{item.title}&quot;
                                     </p>
-                                    <Button onClick={onClose} size="lg" className="rounded-full px-8">
-                                        Done
-                                    </Button>
+                                    <div className="flex justify-center gap-2">
+                                        {onDiscuss && <Button onClick={() => void discuss("reading_complete")} size="lg" className="rounded-full px-6"><MessageCircle className="size-4" /> Discuss with L2</Button>}
+                                        <Button onClick={onClose} variant={onDiscuss ? "outline" : "default"} size="lg" className="rounded-full px-6">Done</Button>
+                                    </div>
                                 </div>
                             </motion.div>
                         )}
@@ -587,6 +605,8 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
                         contextSentence={selection.context}
                         position={selection.position}
                         onClose={clearSelection}
+                        onAskAI={onDiscuss ? ({ text, context }) => void discuss("reading_selection", { text, context }) : undefined}
+                        showAskAI={Boolean(onDiscuss)}
                     />
                 )}
             </AnimatePresence>

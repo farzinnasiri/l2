@@ -197,6 +197,8 @@ Settings edits to onboarding-backed profile data are focused: each row-level edi
 
 General chat and the roleplay coach share the composer surface, microphone action, and send reveal from `src/components/chat/composer-parts.tsx`. Feature code owns recording and send behavior; the shared module owns only interaction styling and reveal motion. New conversational surfaces must reuse these parts before adding a local variant.
 
+General chat may add a leading `+` action for Conversation Focus. Opening it uses a bottom sheet on mobile and a centered dialog on larger screens. An active focus appears as one plain structural row above the composer, with its material, Change, and Remove actions; it is not a nested card. Keep the material visible until removed, change the placeholder to reflect it, and replace general quick actions with focus-specific actions. Pending and recoverable failed openers belong immediately above this row. Focus transitions use the standard 160–220ms control timings and must preserve keyboard focus and reduced-motion behavior.
+
 ### Cards and Containers
 
 Cards group one coherent object or task. Use the shared surface radius and moderate internal spacing. Nested cards are prohibited. When a simple divider, section, or spacing boundary communicates the relationship, do not introduce a card.

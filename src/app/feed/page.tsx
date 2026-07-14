@@ -18,6 +18,8 @@ import { APP_HEADER, PAGE_CONTAINER } from "@/constants/ui";
 import { AddReadingDialog } from "@/components/digest/add-reading-dialog";
 import { FEATURES } from "@/constants/features";
 import { Button } from "@/components/ui/button";
+import { useStartFocusedChat } from "@/hooks/use-start-focused-chat";
+import { useLanguage } from "@/components/language-context";
 
 type TabId = 'today' | 'imports' | 'archive' | 'bookmarks';
 
@@ -31,6 +33,8 @@ const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
 export default function FeedPage() {
     const { user } = useAuth();
     const { refreshUnreadCount } = useContent();
+    const { language } = useLanguage();
+    const { startFocusedChat } = useStartFocusedChat();
 
     const [activeTab, setActiveTab] = useState<TabId>('today');
     const [items, setItems] = useState<ContentItem[]>([]);
@@ -227,6 +231,18 @@ export default function FeedPage() {
                         masteryMissionId={masteryMissionId ?? undefined}
                         onClose={handleCloseReader}
                         onUnreadStateChange={refreshUnreadCount}
+                        onDiscuss={FEATURES.CONVERSATION_FOCUS_ENABLED ? async (source, selection) => {
+                            const item = selectedItem;
+                            if (!item) return;
+                            setSelectedItem(null);
+                            await startFocusedChat({
+                                kind: "reading",
+                                source,
+                                language,
+                                readingId: item.id as Id<"digestItems">,
+                                ...(selection ? { selectedText: selection.text, contextSentence: selection.context } : {}),
+                            });
+                        } : undefined}
                     />
                 )}
             </AnimatePresence>

@@ -113,6 +113,7 @@
 | :--- | :--- | :--- |
 | **Chat Surface** | The single persistent conversation interface in `/chat`. | Use for the overall product surface. Avoid calling this a mode. |
 | **Chat Thread** | One ongoing Convex `chatSessions` record with messages in `chatMessages`. Holds context until the user resets or starts another thread. | Use for a specific conversation instance. |
+| **Conversation Focus** | One bounded set of saved terms or one owned reading deliberately brought into a general Chat Thread. It changes what L2 attends to without grading, updating SRS, or forcing a lesson sequence. | It is a Prompt Overlay on general chat, not a Chat Flow or Practice Session. |
 | **Chat Flow** | A structured path the user can enter inside the chat surface, such as Tutor, Roleplay, Digest Discussion, Practice Session, Quick Scenario, Flirt, or Guided Sentence Build. | Prefer this as the main product term. |
 | **Flow Kickoff** | The action that starts a chat flow, such as tapping Smart Entry, a chip, or typing a request. | Use when describing how a flow begins. |
 | **Flow Switch** | A user-initiated change from one active chat flow to another inside the same chat surface. | Use instead of "mode switch" in product docs. |

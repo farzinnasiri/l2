@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import {
   chatRoleValidator,
   coachSessionModeValidator,
+  conversationFocusValidator,
   contentMetaValidator,
   contentOriginValidator,
   contentParagraphValidator,
@@ -241,6 +242,7 @@ export default defineSchema({
   chatSessions: defineTable({
     userId: v.id("users"),
     coachSessionId: v.optional(v.id("coachSessions")),
+    conversationFocus: v.optional(conversationFocusValidator),
     turnCount: v.number(),
     createdAt: v.number(),
     updatedAt: v.number(),

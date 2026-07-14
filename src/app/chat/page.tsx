@@ -43,6 +43,7 @@ import { chatMessageFromDoc, chatSessionFromDoc, roleplayMessageFromDoc } from "
 import { APP_HEADER, SURFACE_CARD } from "@/constants/ui";
 import {
     COMPOSER_MIC_CLASS,
+    COMPOSER_ATTACH_CLASS,
     COMPOSER_SEND_CLASS,
     COMPOSER_SURFACE_CLASS,
     ComposerSendReveal,
@@ -58,6 +59,13 @@ import type { L2Expression } from "@/types/l2-expression";
 import type { TextSelection } from "@/types/text-selection";
 import type { LearningTarget } from "@/lib/learning-targets/types";
 import { customLearningTarget } from "@/lib/learning-targets/catalog";
+import { ACTIVE_CHAT_MODE_KEY, ACTIVE_CHAT_SESSION_KEY, getStoredChatMode, setStoredChatMode } from "@/lib/chat-session-storage";
+import { FEATURES } from "@/constants/features";
+import type { ConversationFocusPreview } from "@/types/conversation-focus";
+import { ConversationFocusBar } from "@/components/chat/conversation-focus-bar";
+import { ConversationFocusPicker } from "@/components/chat/conversation-focus-picker";
+import { ContentReader } from "@/components/digest/content-reader";
+import { contentItemFromDoc } from "@/lib/convex-mappers";
 
 // =============================================================================
 // Types
@@ -102,6 +110,7 @@ const READING_QUICK_ACTIONS: Array<{ id: ReadingQuickAction; label: string }> = 
 ];
 
 type GeneralQuickAction = "simplify" | "explain_more" | "help_reply";
+type FocusQuickAction = "term_nuance" | "term_memory" | "term_use" | "terms_connect" | "terms_compare" | "terms_use" | ReadingQuickAction;
 
 const GENERAL_QUICK_ACTION_MESSAGES: Record<GeneralQuickAction, string> = {
     simplify: "Say that again in simpler language.",
@@ -115,18 +124,15 @@ const GENERAL_QUICK_ACTIONS: Array<{ id: GeneralQuickAction; label: string }> = 
     { id: "help_reply", label: "Help me reply" },
 ];
 
-const ACTIVE_CHAT_SESSION_KEY = "l2.activeChatSessionId";
-const ACTIVE_CHAT_MODE_KEY = "l2.activeChatMode";
-type ActiveChatMode = "chat" | "reading_lab" | "roleplay" | "guided_learning";
-
-function setStoredChatMode(mode: ActiveChatMode) {
-    window.localStorage.setItem(ACTIVE_CHAT_MODE_KEY, mode);
-}
-
-function getStoredChatMode(): ActiveChatMode {
-    const mode = window.localStorage.getItem(ACTIVE_CHAT_MODE_KEY);
-    return mode === "reading_lab" || mode === "roleplay" || mode === "guided_learning" ? mode : "chat";
-}
+const FOCUS_QUICK_ACTION_MESSAGES: Record<FocusQuickAction, string> = {
+    term_nuance: "Help me understand the nuance of this term.",
+    term_memory: "Help me make this term memorable.",
+    term_use: "Help me use this term naturally.",
+    terms_connect: "Show me a useful connection between these terms.",
+    terms_compare: "Help me compare these terms.",
+    terms_use: "Start a conversation where I can use these terms.",
+    ...READING_QUICK_ACTION_MESSAGES,
+};
 
 // =============================================================================
 // Component
@@ -147,12 +153,21 @@ export default function ChatPage() {
     const openMasteryMission = useMutation(api.mastery.openMission);
     const translateChatText = useAction(api.ai.translateChatText);
     const transcribeAudio = useAction(api.ai.transcribe);
+    const openFocusedConversation = useAction(api.chatActions.openFocusedConversation);
+    const removeConversationFocus = useMutation(api.chat.removeConversationFocus);
+    const setConversationFocus = useMutation(api.chat.setConversationFocus);
+    const dismissFocusedOpening = useMutation(api.chat.dismissFocusedOpening);
 
     // Session state
     const [session, setSession] = useState<ChatSession | null>(null);
     const [isLoadingSession, setIsLoadingSession] = useState(true);
     const [turnCount, setTurnCount] = useState(0);
     const [selectedSessionId, setSelectedSessionId] = useState<Id<"chatSessions"> | null>(null);
+    const [focusPickerOpen, setFocusPickerOpen] = useState(false);
+    const [focusMutationBusy, setFocusMutationBusy] = useState(false);
+    const [openedFocusReadingId, setOpenedFocusReadingId] = useState<Id<"digestItems"> | null>(null);
+    const openingRequestRef = useRef<number | null>(null);
+    const focusTriggerRef = useRef<HTMLButtonElement>(null);
 
     // Audio recording
     const {
@@ -212,6 +227,18 @@ export default function ChatPage() {
     const selectedSessionDoc = useQuery(
         api.chat.getSession,
         user && selectedSessionId ? { sessionId: selectedSessionId } : "skip",
+    );
+    const focusQuery = useQuery(
+        api.chat.getConversationFocus,
+        user && selectedSessionId ? { sessionId: selectedSessionId } : "skip",
+    );
+    const conversationFocus = (focusQuery ?? null) as ConversationFocusPreview | null;
+    const activeConversationFocus = conversationFocus?.status === "active" ? conversationFocus : null;
+    const effectiveLanguage = activeConversationFocus?.language ?? language;
+    const effectiveLangConfig = LANGUAGES[effectiveLanguage];
+    const openedFocusReadingDoc = useQuery(
+        api.digest.get,
+        openedFocusReadingId ? { id: openedFocusReadingId } : "skip",
     );
     const messageDocs = useQuery(
         api.chat.listMessages,
@@ -288,6 +315,15 @@ export default function ChatPage() {
     );
     const createSession = useMutation(api.chat.createSession);
     const startRoleplay = useMutation(api.roleplay.start);
+
+    useEffect(() => {
+        if (!selectedSessionId || !activeConversationFocus || activeConversationFocus.openingStatus !== "pending") return;
+        if (openingRequestRef.current === activeConversationFocus.attachedAt) return;
+        openingRequestRef.current = activeConversationFocus.attachedAt;
+        void openFocusedConversation({ sessionId: selectedSessionId }).catch((error) => {
+            console.error("Could not open focused conversation", error);
+        });
+    }, [activeConversationFocus, openFocusedConversation, selectedSessionId]);
 
     // ==========================================================================
     // Session Initialization
@@ -528,22 +564,22 @@ export default function ChatPage() {
     // ==========================================================================
 
     const handleSpeak = useCallback((text: string) => {
-        playTTS(text);
-    }, [playTTS]);
+        playTTS(text, { languageOverride: effectiveLangConfig.label });
+    }, [effectiveLangConfig.label, playTTS]);
 
     const handleStopSpeak = useCallback(() => {
         stopTTS();
     }, [stopTTS]);
 
     const handleTranslate = useCallback(async (text: string): Promise<string> => {
-        return await translateChatText({ text, language: langConfig.label });
-    }, [langConfig.label, translateChatText]);
+        return await translateChatText({ text, language: effectiveLangConfig.label });
+    }, [effectiveLangConfig.label, translateChatText]);
 
     // ==========================================================================
     // Send Message
     // ==========================================================================
 
-    const sendMessageText = useCallback(async (messageText: string, quickAction?: ReadingQuickAction | GeneralQuickAction) => {
+    const sendMessageText = useCallback(async (messageText: string, quickAction?: ReadingQuickAction | GeneralQuickAction | FocusQuickAction) => {
         const hasReachedLimit = turnCount >= CHAT_CONFIG.maxTurnsPerSession;
         const trimmedMessage = messageText.trim();
         if (!trimmedMessage || !user?.uid || !profile || isSending || hasReachedLimit) return;
@@ -572,7 +608,7 @@ export default function ChatPage() {
                 clientTurnId: crypto.randomUUID(),
                 expectedTurnCount: turnCount,
                 content: trimmedMessage,
-                language,
+                language: effectiveLanguage,
                 ...(quickAction ? { quickAction } : {}),
             });
             const userMessageDoc = completedTurn.userMessage;
@@ -624,7 +660,7 @@ export default function ChatPage() {
                 setIsSending(false);
             }
         }
-    }, [ensureSession, user?.uid, profile, language, isSending, turnCount, sendChatMessage, playSound]);
+    }, [ensureSession, user?.uid, profile, effectiveLanguage, isSending, turnCount, sendChatMessage, playSound]);
 
     const handleSend = useCallback(async () => {
         const messageText = input.trim();
@@ -728,6 +764,24 @@ export default function ChatPage() {
         void sendMessageText(GENERAL_QUICK_ACTION_MESSAGES[action], action);
     }, [sendMessageText]);
 
+    const handleFocusQuickAction = useCallback((action: FocusQuickAction) => {
+        void sendMessageText(FOCUS_QUICK_ACTION_MESSAGES[action], action);
+    }, [sendMessageText]);
+
+    const handleRemoveFocus = useCallback(async () => {
+        if (!selectedSessionId || focusMutationBusy) return;
+        setFocusMutationBusy(true);
+        try {
+            await removeConversationFocus({ sessionId: selectedSessionId });
+            toast.success("Conversation focus removed");
+        } catch (error) {
+            console.error("Could not remove conversation focus", error);
+            toast.error("Could not remove the focus");
+        } finally {
+            setFocusMutationBusy(false);
+        }
+    }, [focusMutationBusy, removeConversationFocus, selectedSessionId]);
+
     const handleRoleplayCoachAction = useCallback((action: RoleplayCoachQuickAction) => {
         setRoleplayActionsOpen(false);
         setPendingCoachPrompt(null);
@@ -813,7 +867,7 @@ export default function ChatPage() {
             const transcription = await transcribeAudio({
                 base64Audio,
                 mimeType,
-                language: langConfig.label,
+                language: effectiveLangConfig.label,
             });
 
             setInput(prev => {
@@ -1271,13 +1325,29 @@ export default function ChatPage() {
                             )}
 
                             {/* Empty State / Local Flow Entry */}
-                            {!isLoadingSession && messages.length === 0 && !isReadingLabSurfaceActive && !isRoleplayActive && !isGuidedLearningActive && (
+                            {!isLoadingSession && messages.length === 0 && !activeConversationFocus && !isReadingLabSurfaceActive && !isRoleplayActive && !isGuidedLearningActive && (
                                 <MessageScrollerItem>
                                     <ReadingLabEmptyEntry
                                         onStart={handleStartReadingLab}
                                         onStartRoleplay={handleStartRoleplay}
                                         onStartGuidedLearning={handleStartGuidedLearning}
                                     />
+                                </MessageScrollerItem>
+                            )}
+
+                            {!isLoadingSession && messages.length === 0 && activeConversationFocus && !isReadingLabSurfaceActive && !isRoleplayActive && !isGuidedLearningActive && (
+                                <MessageScrollerItem>
+                                    <div className="mx-auto w-full max-w-md py-10 text-center">
+                                        <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full border bg-card shadow-sm">
+                                            {activeConversationFocus.openingStatus === "pending" ? <Loader2 className="size-5 animate-spin text-primary" /> : <MessageCircle className="size-5 text-primary" />}
+                                        </div>
+                                        <h2 className="text-lg font-semibold">
+                                            {activeConversationFocus.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Explore “${activeConversationFocus.terms[0]?.term}”` : "Explore these terms with L2" : activeConversationFocus.hasPassage ? "Explore this passage with L2" : "Explore this reading with L2"}
+                                        </h2>
+                                        <p className="mt-2 text-sm text-muted-foreground">
+                                            {activeConversationFocus.openingStatus === "pending" ? "L2 is finding a useful place to begin…" : "Choose a prompt below or start in your own words."}
+                                        </p>
+                                    </div>
                                 </MessageScrollerItem>
                             )}
 
@@ -1542,7 +1612,16 @@ export default function ChatPage() {
                             onAction={handleReadingQuickAction}
                         />
                     )}
-                    {!isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !hasReachedLimit && messages.some((message) => message.role === "ai" && !message.isLoading) && (
+                    {!isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !hasReachedLimit && activeConversationFocus && (
+                        <FocusQuickActionDock
+                            focus={activeConversationFocus}
+                            open={quickActionsOpen}
+                            disabled={isSending || isProcessing || isLoadingSession || !activeConversationFocus.available}
+                            onToggle={() => setQuickActionsOpen((open) => !open)}
+                            onAction={handleFocusQuickAction}
+                        />
+                    )}
+                    {!isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !activeConversationFocus && !hasReachedLimit && messages.some((message) => message.role === "ai" && !message.isLoading) && (
                         <GeneralQuickActionDock
                             open={quickActionsOpen}
                             disabled={isSending || isProcessing || isLoadingSession}
@@ -1596,6 +1675,31 @@ export default function ChatPage() {
                             Time to land the conversation.
                         </motion.div>
                     )}
+                    {activeConversationFocus && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && (
+                        <>
+                            <ConversationFocusBar
+                                focus={activeConversationFocus}
+                                busy={focusMutationBusy}
+                                onChange={() => setFocusPickerOpen(true)}
+                                onRemove={() => void handleRemoveFocus()}
+                                onOpenReading={activeConversationFocus.kind === "reading" ? () => setOpenedFocusReadingId(activeConversationFocus.readingId) : undefined}
+                            />
+                            {!activeConversationFocus.available && (
+                                <div className="mb-2 rounded-xl border border-learning-warning/30 bg-learning-warning-soft px-3 py-2 text-sm text-learning-warning-foreground">
+                                    This material is no longer available. Remove or replace it to continue.
+                                </div>
+                            )}
+                            {activeConversationFocus.openingStatus === "failed" && messages.length === 0 && (
+                                <div className="mb-2 flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm">
+                                    <span>L2 couldn&apos;t begin this conversation.</span>
+                                    <div className="flex gap-1">
+                                        <Button size="sm" variant="ghost" onClick={() => selectedSessionId && void openFocusedConversation({ sessionId: selectedSessionId })}>Retry</Button>
+                                        <Button size="sm" variant="ghost" onClick={() => selectedSessionId && void dismissFocusedOpening({ sessionId: selectedSessionId })}>I&apos;ll start</Button>
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
                     <div className={cn(COMPOSER_SURFACE_CLASS, hasReachedLimit && "pointer-events-none opacity-50")}>
                         {isRecording && audioStream ? (
                             <div className="flex-1 px-4 h-[54px] flex items-center self-center">
@@ -1607,9 +1711,24 @@ export default function ChatPage() {
                                 />
                             </div>
                         ) : (
+                            <>
+                            {FEATURES.CONVERSATION_FOCUS_ENABLED && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && (
+                                <Button
+                                    ref={focusTriggerRef}
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className={COMPOSER_ATTACH_CLASS}
+                                    disabled={isProcessing || isSending || isLoadingSession || hasReachedLimit}
+                                    onClick={() => void ensureSession().then((active) => active && setFocusPickerOpen(true))}
+                                >
+                                    <Plus className="size-5" />
+                                    <span className="sr-only">Bring something into chat</span>
+                                </Button>
+                            )}
                             <textarea
                                 ref={textareaRef}
-                                placeholder={isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : isReadingLabSurfaceActive ? `Reply in ${langConfig.label}...` : `Type in ${langConfig.label}...`}
+                                placeholder={isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : isReadingLabSurfaceActive ? `Reply in ${langConfig.label}...` : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Type in ${effectiveLangConfig.label}...`}
                                 value={input}
                                 onChange={(e) => {
                                     setInput(e.target.value);
@@ -1623,6 +1742,7 @@ export default function ChatPage() {
                                 disabled={isProcessing || isSending || isLoadingSession}
                                 className="flex-1 bg-transparent dark:bg-transparent border-0 shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 appearance-none min-h-[54px] max-h-[200px] py-[15px] px-6 text-[16px] placeholder:text-muted-foreground/60 resize-none overflow-y-hidden w-full self-center"
                             />
+                            </>
                         )}
 
                         {/* Actions Group */}
@@ -1703,6 +1823,43 @@ export default function ChatPage() {
                 onRequestedPromptHandled={handleCoachPromptHandled}
                 onBusyChange={setRoleplaySystemWaiting}
             />
+            {session && user && (
+                <ConversationFocusPicker
+                    open={focusPickerOpen}
+                    onOpenChange={(open) => {
+                        setFocusPickerOpen(open);
+                        if (!open) window.requestAnimationFrame(() => focusTriggerRef.current?.focus());
+                    }}
+                    sessionId={session.id as Id<"chatSessions">}
+                    language={effectiveLanguage}
+                    currentFocus={conversationFocus}
+                    userId={user.uid}
+                />
+            )}
+            {openedFocusReadingDoc && (
+                <ContentReader
+                    item={contentItemFromDoc(openedFocusReadingDoc)}
+                    onClose={() => setOpenedFocusReadingId(null)}
+                    onUnreadStateChange={async () => undefined}
+                    onDiscuss={async (source, selection) => {
+                        if (source === "reading_selection" && selection && session) {
+                            await setConversationFocus({
+                                sessionId: session.id as Id<"chatSessions">,
+                                focus: {
+                                    kind: "reading",
+                                    source: "reading_selection",
+                                    language: effectiveLanguage,
+                                    readingId: openedFocusReadingDoc._id,
+                                    selectedText: selection.text,
+                                    contextSentence: selection.context,
+                                },
+                            });
+                            setInput(`Help me understand “${selection.text}” in this passage.`);
+                        }
+                        setOpenedFocusReadingId(null);
+                    }}
+                />
+            )}
         </div>
     );
 }
@@ -1712,6 +1869,7 @@ type SessionHistoryItem = {
     mode: "general" | "reading_lab" | "roleplay" | "guided_learning";
     activityAt: number;
     session: Doc<"chatSessions">;
+    conversationFocusPreview: ConversationFocusPreview | null;
     readingLabPiece: {
         _id: Id<"readingLabPieces">;
         title?: string;
@@ -2641,12 +2799,12 @@ function SessionHistoryDialog({
                                             className="group flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                         >
                                             <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-                                                {item.readingLabPiece ? <BookOpen className="size-4" /> : item.guidedLearningSession ? <BrainCircuit className="size-4" /> : <MessageCircle className="size-4" />}
+                                                {item.readingLabPiece || item.conversationFocusPreview?.kind === "reading" ? <BookOpen className="size-4" /> : item.guidedLearningSession ? <BrainCircuit className="size-4" /> : item.conversationFocusPreview?.kind === "terms" ? <Bookmark className="size-4" /> : <MessageCircle className="size-4" />}
                                             </div>
                                             <div className="min-w-0 flex-1 overflow-hidden">
                                                 <div className="flex items-center gap-2">
                                                     <span className="truncate text-sm font-semibold">
-                                                        {item.readingLabPiece ? "Reading Lab" : item.roleplaySession ? "Roleplay" : item.guidedLearningSession ? "Learn with L2" : "Chat"}
+                                                        {item.readingLabPiece ? "Reading Lab" : item.roleplaySession ? "Roleplay" : item.guidedLearningSession ? "Learn with L2" : item.conversationFocusPreview?.kind === "terms" ? "Terms with L2" : item.conversationFocusPreview?.kind === "reading" ? "Reading with L2" : "Chat"}
                                                     </span>
                                                     <span className="shrink-0 text-xs text-muted-foreground">
                                                         {formatClock(sessionHistoryTimestamp(item))}
@@ -2690,12 +2848,32 @@ function sessionHistorySubtitle(item: SessionHistoryItem) {
         return [item.roleplaySession.title, item.roleplaySession.setting].filter(Boolean).join(" · ");
     }
     if (!piece) {
+        if (item.conversationFocusPreview?.kind === "terms") {
+            const labels = item.conversationFocusPreview.labels;
+            return `${labels.slice(0, 3).join(" · ")}${labels.length > 3 ? ` +${labels.length - 3}` : ""}`;
+        }
+        if (item.conversationFocusPreview?.kind === "reading") return item.conversationFocusPreview.title;
         return `${item.session.turnCount} ${item.session.turnCount === 1 ? "turn" : "turns"}`;
     }
     const format = piece.format;
     const topic = piece.topic || piece.title;
     const minutes = piece.estimatedReadTime ? Math.max(1, Math.round(piece.estimatedReadTime / 60)) : null;
     return [format, topic, minutes ? `${minutes} min read` : null].filter(Boolean).join(" · ");
+}
+
+function FocusQuickActionDock({ focus, open, disabled, onToggle, onAction }: {
+    focus: ConversationFocusPreview;
+    open: boolean;
+    disabled: boolean;
+    onToggle: () => void;
+    onAction: (action: FocusQuickAction) => void;
+}) {
+    const actions: Array<{ id: FocusQuickAction; label: string }> = focus.kind === "reading"
+        ? READING_QUICK_ACTIONS
+        : focus.terms.length === 1
+            ? [{ id: "term_nuance", label: "Understand the nuance" }, { id: "term_memory", label: "Make it memorable" }, { id: "term_use", label: "Help me use it" }]
+            : [{ id: "terms_connect", label: "Connect these terms" }, { id: "terms_compare", label: "Compare them" }, { id: "terms_use", label: "Use them in conversation" }];
+    return <CoachActionDock open={open} disabled={disabled} actions={actions} closedIcon={Wrench} openLabel="Hide focus actions" closedLabel="Show focus actions" onToggle={onToggle} onAction={onAction} />;
 }
 
 function groupSessionHistory(items: SessionHistoryItem[]) {

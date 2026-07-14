@@ -200,6 +200,72 @@ export const practiceSessionStatusValidator = v.union(
 
 export const chatRoleValidator = v.union(v.literal("user"), v.literal("assistant"));
 
+export const conversationFocusSourceValidator = v.union(
+  v.literal("composer"),
+  v.literal("term_card"),
+  v.literal("term_detail"),
+  v.literal("reading_header"),
+  v.literal("reading_complete"),
+  v.literal("reading_selection"),
+);
+
+export const conversationFocusOpeningStatusValidator = v.union(
+  v.literal("not_requested"),
+  v.literal("pending"),
+  v.literal("complete"),
+  v.literal("failed"),
+);
+
+export const conversationFocusStatusValidator = v.union(
+  v.literal("active"),
+  v.literal("removed"),
+);
+
+export const conversationFocusRequestValidator = v.union(
+  v.object({
+    kind: v.literal("terms"),
+    source: conversationFocusSourceValidator,
+    language: languageValidator,
+    termIds: v.array(v.id("terms")),
+  }),
+  v.object({
+    kind: v.literal("reading"),
+    source: conversationFocusSourceValidator,
+    language: languageValidator,
+    readingId: v.id("digestItems"),
+    selectedText: v.optional(v.string()),
+    contextSentence: v.optional(v.string()),
+  }),
+);
+
+export const conversationFocusValidator = v.union(
+  v.object({
+    kind: v.literal("terms"),
+    status: conversationFocusStatusValidator,
+    source: conversationFocusSourceValidator,
+    language: languageValidator,
+    termIds: v.array(v.id("terms")),
+    termLabels: v.array(v.string()),
+    attachedAt: v.number(),
+    removedAt: v.optional(v.number()),
+    openingStatus: conversationFocusOpeningStatusValidator,
+  }),
+  v.object({
+    kind: v.literal("reading"),
+    status: conversationFocusStatusValidator,
+    source: conversationFocusSourceValidator,
+    language: languageValidator,
+    readingId: v.id("digestItems"),
+    title: v.string(),
+    origin: contentOriginValidator,
+    selectedText: v.optional(v.string()),
+    contextSentence: v.optional(v.string()),
+    attachedAt: v.number(),
+    removedAt: v.optional(v.number()),
+    openingStatus: conversationFocusOpeningStatusValidator,
+  }),
+);
+
 export const coachSessionModeValidator = v.union(
   v.literal("general"),
   v.literal("reading_lab"),

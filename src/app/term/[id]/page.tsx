@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Trash2, Wand2, Loader2, Star } from "lucide-react";
+import { ArrowLeft, Trash2, Wand2, Loader2, MessageCircle, Star } from "lucide-react";
 import { toast } from "sonner";
 import { LevelSlider } from "@/components/level-slider";
 import { MagicWandPicker } from "@/components/magic-wand-picker";
@@ -22,6 +22,8 @@ import { api } from "../../../../convex/_generated/api";
 import { Id } from "../../../../convex/_generated/dataModel";
 import { termFromDoc } from "@/lib/convex-mappers";
 import { useSoundEffects } from "@/components/sound-effects-provider";
+import { useStartFocusedChat } from "@/hooks/use-start-focused-chat";
+import { FEATURES } from "@/constants/features";
 
 type SrsLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -42,6 +44,7 @@ export default function TermDetail() {
     const removeTerm = useMutation(api.terms.remove);
     const generateMeanings = useAction(api.ai.generateMeanings);
     const { playSound } = useSoundEffects();
+    const { startFocusedChat, isStarting } = useStartFocusedChat();
     const [saving, setSaving] = useState(false);
 
     // Form states
@@ -144,11 +147,11 @@ export default function TermDetail() {
     };
 
     const handleSave = async () => {
-        if (!user || !id) return;
+        if (!user || !id) return false;
 
         if (meanings.length === 0) {
             toast.error("At least one meaning is required");
-            return;
+            return false;
         }
 
         setSaving(true);
@@ -163,13 +166,29 @@ export default function TermDetail() {
             });
             playSound("interaction.confirm");
             toast.success("Saved!");
+            return true;
         } catch (e) {
             console.error(e);
             playSound("notification.error");
             toast.error("Failed to save");
+            return false;
         } finally {
             setSaving(false);
         }
+    };
+
+    const isDirty = Boolean(termDoc && (
+        termText !== termDoc.term ||
+        JSON.stringify(meanings) !== JSON.stringify(termDoc.meanings) ||
+        notes !== (termDoc.notes ?? "") ||
+        parseSrsLevel(status) !== termDoc.status ||
+        favorite !== termDoc.favorite
+    ));
+
+    const handleTalkWithL2 = async () => {
+        if (!id) return;
+        if (isDirty && !(await handleSave())) return;
+        await startFocusedChat({ kind: "terms", source: "term_detail", language, termIds: [id as Id<"terms">] });
     };
 
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -198,6 +217,10 @@ export default function TermDetail() {
                     <ArrowLeft className="mr-2 h-4 w-4" /> Back
                 </Button>
                 <div className="flex gap-2">
+                    {FEATURES.CONVERSATION_FOCUS_ENABLED && <Button variant="outline" onClick={() => void handleTalkWithL2()} disabled={saving || isStarting}>
+                        {isStarting ? <Loader2 className="size-4 animate-spin" /> : <MessageCircle className="size-4" />}
+                        {isDirty ? "Save & talk with L2" : "Talk with L2"}
+                    </Button>}
                     <Button
                         variant="destructive"
                         size="icon"

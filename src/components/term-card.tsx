@@ -2,10 +2,11 @@
 
 import { Term } from "@/types";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { LevelProgressRing, levelConfig } from "@/components/level-progress-ring";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, PanInfo, useAnimation, useMotionValue, useTransform } from "framer-motion";
-import { Trash2, Star } from "lucide-react";
+import { MessageCircle, Trash2, Star } from "lucide-react";
 import { useState, useRef } from "react";
 import { TTSPlayButton } from "@/components/tts-play-button";
 import { useSoundEffects } from "@/components/sound-effects-provider";
@@ -14,9 +15,10 @@ interface TermCardProps {
     term: Term;
     onDelete?: (id: string) => void;
     onFavorite?: (id: string, favorite: boolean) => void;
+    onTalk?: (id: string) => void;
 }
 
-export function TermCard({ term, onDelete, onFavorite }: TermCardProps) {
+export function TermCard({ term, onDelete, onFavorite, onTalk }: TermCardProps) {
     const router = useRouter();
     const controls = useAnimation();
     const { playSound } = useSoundEffects();
@@ -202,7 +204,20 @@ export function TermCard({ term, onDelete, onFavorite }: TermCardProps) {
                             </div>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
-                            <div className="flex flex-col items-end leading-tight">
+                            {onTalk && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="size-9 rounded-full"
+                                    onPointerDown={(event) => event.stopPropagation()}
+                                    onClick={(event) => { event.stopPropagation(); onTalk(term.id); }}
+                                    aria-label={`Talk with L2 about ${term.term}`}
+                                >
+                                    <MessageCircle className="size-4" />
+                                </Button>
+                            )}
+                            <div className="hidden flex-col items-end leading-tight sm:flex">
                                 <span
                                     className="text-xs font-semibold"
                                     style={{ color: levelConfig[term.status]?.color || levelConfig[0].color }}

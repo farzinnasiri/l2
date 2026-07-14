@@ -32,6 +32,8 @@ import { Doc, Id } from "../../convex/_generated/dataModel";
 import { termFromDoc } from "@/lib/convex-mappers";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useStartFocusedChat } from "@/hooks/use-start-focused-chat";
+import { FEATURES } from "@/constants/features";
 
 const termListCache = new Map<string, Term[]>();
 
@@ -55,6 +57,7 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
     const updateTerm = useMutation(api.terms.update);
     const removeTerm = useMutation(api.terms.remove);
     const { playSound } = useSoundEffects();
+    const { startFocusedChat } = useStartFocusedChat();
     const queryCacheKey = useMemo(() => JSON.stringify({ language, search, sortBy, sortDir, activeTab }), [language, search, sortBy, sortDir, activeTab]);
     const cachedTerms = termListCache.get(queryCacheKey) ?? null;
     const fetchedTerms = useMemo(() => termDocs?.map((term: Doc<"terms">) => termFromDoc(term)), [termDocs]);
@@ -194,6 +197,7 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
                         showStar={activeTab === "favorites"}
                         onFavorite={handleFavorite}
                         onDelete={handleDelete}
+                        onTalk={FEATURES.CONVERSATION_FOCUS_ENABLED ? (id) => void startFocusedChat({ kind: "terms", source: "term_card", language, termIds: [id as Id<"terms">] }) : undefined}
                     />
                 )}
 
@@ -246,6 +250,7 @@ function TermListBody({
     showStar = false,
     onFavorite,
     onDelete,
+    onTalk,
 }: {
     terms: Term[];
     emptyTitle: string;
@@ -253,6 +258,7 @@ function TermListBody({
     showStar?: boolean;
     onFavorite: (id: string, favorite: boolean) => void;
     onDelete: (id: string) => void;
+    onTalk?: (id: string) => void;
 }) {
     const reduceMotion = useReducedMotion();
 
@@ -312,6 +318,7 @@ function TermListBody({
                             term={term}
                             onFavorite={onFavorite}
                             onDelete={onDelete}
+                            onTalk={onTalk}
                         />
                     </motion.div>
                 ))}

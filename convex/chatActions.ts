@@ -7,6 +7,9 @@ import { generateCoachReply } from "../src/lib/coach/coach-runtime";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
 import type { ChatMessage } from "../src/types/chat";
 import type { CoachQuickAction } from "../src/lib/coach/types";
+import type { ResolvedConversationFocus } from "../src/lib/coach/types";
+import { focusedOpeningInstruction } from "../src/lib/coach/conversation-focus-prompt";
+import { CONVERSATION_FOCUS_LIMITS } from "../src/constants/conversation-focus";
 import type { Doc, Id } from "./_generated/dataModel";
 import { boundedText, requireAiAccess } from "./lib/aiAccess";
 import { withL2AiTrace } from "./lib/aiTelemetry";
@@ -32,6 +35,12 @@ export const sendMessage = action({
       v.literal("simplify"),
       v.literal("explain_more"),
       v.literal("help_reply"),
+      v.literal("term_nuance"),
+      v.literal("term_memory"),
+      v.literal("term_use"),
+      v.literal("terms_connect"),
+      v.literal("terms_compare"),
+      v.literal("terms_use"),
     )),
   },
   handler: async (ctx, args): Promise<SendMessageResult> => {
@@ -44,6 +53,16 @@ export const sendMessage = action({
     const content = boundedText(args.content, "Message", 4000);
     const proficiency = profile.proficiency ?? 1;
     const persona = profile.persona ?? 1;
+    const resolvedFocus = await ctx.runQuery(internal.chat.resolveConversationFocus, {
+      sessionId: args.sessionId,
+    });
+    if (resolvedFocus && !resolvedFocus.available) {
+      throw new Error("The conversation focus is no longer available. Remove or replace it to continue.");
+    }
+    const conversationFocus = resolvedFocus as ResolvedConversationFocus | null;
+    const readingPromptTruncated = conversationFocus?.kind === "reading"
+      ? conversationFocus.reading.paragraphs.reduce((total, paragraph) => total + paragraph.text.length + 2, 0) > CONVERSATION_FOCUS_LIMITS.maxReadingPromptChars
+      : false;
 
     const event = createConvexWideEvent("chat_message_send")
       .setUser(String(profile._id), { proficiency, persona })
@@ -51,6 +70,12 @@ export const sendMessage = action({
       .set("chat.expected_turn", args.expectedTurnCount)
       .set("chat.quick_action", args.quickAction ?? "none")
       .set("message.length", content.length)
+      .set("focus.kind", conversationFocus?.kind ?? "none")
+      .set("focus.source", conversationFocus?.source ?? "none")
+      .set("focus.item_count", conversationFocus?.kind === "terms" ? conversationFocus.terms.length : conversationFocus ? 1 : 0)
+      .set("focus.has_passage", conversationFocus?.kind === "reading" && Boolean(conversationFocus.selectedText))
+      .set("focus.prompt_truncated", readingPromptTruncated)
+      .set("focus.turn", conversationFocus ? resolvedFocus!.focusedTurnCount + 1 : 0)
       .startTiming("total");
 
     try {
@@ -76,8 +101,13 @@ export const sendMessage = action({
         feature: readingLabPiece?.status === "ready" ? "reading_lab_chat" : "general_chat",
         sessionId: String(args.sessionId),
         correlationId: args.clientTurnId,
+        contentPolicy: conversationFocus ? "metadata_only" : "full",
         properties: {
           "chat.quick_action": args.quickAction ?? "none",
+          "focus.kind": conversationFocus?.kind ?? "none",
+          "focus.source": conversationFocus?.source ?? "none",
+          "focus.prompt_truncated": readingPromptTruncated,
+          "focus.turn": conversationFocus ? resolvedFocus!.focusedTurnCount + 1 : 0,
         },
       }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
@@ -90,6 +120,7 @@ export const sendMessage = action({
           flow: readingLabPiece?.status === "ready"
             ? { kind: "reading_lab", piece: readingLabPiece }
             : { kind: "general" },
+          conversationFocus: readingLabPiece?.status === "ready" ? undefined : conversationFocus ?? undefined,
         });
       });
       event.endTiming("ai_call").set("ai_response.length", aiResponse.content.length);
@@ -123,6 +154,76 @@ export const sendMessage = action({
       event
         .endTiming("total")
         .failure(error instanceof Error ? error : "Unknown error");
+      await scheduleWideEvent(ctx, event);
+      throw error;
+    }
+  },
+});
+
+export const openFocusedConversation = action({
+  args: { sessionId: v.id("chatSessions") },
+  handler: async (ctx, args): Promise<null> => {
+    const focusResult = await ctx.runQuery(internal.chat.resolveConversationFocus, { sessionId: args.sessionId });
+    if (!focusResult || !focusResult.available) throw new Error("The conversation focus is no longer available.");
+    if (focusResult.openingStatus === "complete" || focusResult.openingStatus === "not_requested") return null;
+    if (focusResult.hasMessages) {
+      await ctx.runMutation(internal.chat.cancelFocusedOpeningIfStarted, {
+        sessionId: args.sessionId,
+        expectedAttachedAt: focusResult.attachedAt,
+      });
+      return null;
+    }
+    const focus = focusResult as ResolvedConversationFocus & { openingStatus: "pending" | "failed" };
+    let profile: Awaited<ReturnType<typeof requireAiAccess>>;
+    try {
+      profile = await requireAiAccess(ctx, "coach_chat", 200);
+    } catch (error) {
+      await ctx.runMutation(internal.chat.setFocusedOpeningFailed, {
+        sessionId: args.sessionId,
+        expectedAttachedAt: focus.attachedAt,
+      });
+      throw error;
+    }
+    const event = createConvexWideEvent("chat_focus_opening")
+      .setUser(String(profile._id), { proficiency: profile.proficiency ?? 1, persona: profile.persona ?? 1 })
+      .set("chat.session_id", String(args.sessionId))
+      .set("focus.kind", focus.kind)
+      .set("focus.source", focus.source)
+      .set("focus.language", focus.language)
+      .set("focus.item_count", focus.kind === "terms" ? focus.terms.length : 1)
+      .set("focus.has_passage", focus.kind === "reading" && Boolean(focus.selectedText))
+      .startTiming("total");
+    try {
+      const response = await withL2AiTrace({
+        actorId: String(profile._id),
+        feature: "general_chat_focus_opening",
+        sessionId: String(args.sessionId),
+        contentPolicy: "metadata_only",
+        properties: { "focus.kind": focus.kind, "focus.source": focus.source },
+      }, async () => await generateCoachReply({
+        profile,
+        targetLanguage: focus.language,
+        userMessage: "Begin the focused conversation.",
+        history: [],
+        flow: { kind: "general" },
+        conversationFocus: focus,
+        openingInstruction: focusedOpeningInstruction(focus),
+      }));
+      await ctx.runMutation(internal.chat.appendFocusedOpening, {
+        sessionId: args.sessionId,
+        expectedAttachedAt: focus.attachedAt,
+        content: response.content,
+        expression: response.expression,
+      });
+      event.endTiming("total").success();
+      await scheduleWideEvent(ctx, event);
+      return null;
+    } catch (error) {
+      await ctx.runMutation(internal.chat.setFocusedOpeningFailed, {
+        sessionId: args.sessionId,
+        expectedAttachedAt: focus.attachedAt,
+      });
+      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
       await scheduleWideEvent(ctx, event);
       throw error;
     }

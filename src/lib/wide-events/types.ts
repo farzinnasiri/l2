@@ -43,6 +43,9 @@ export type WideEventType =
     | 'chat_session_create'
     | 'chat_message_send'
     | 'chat_quick_action'
+    | 'chat_focus_attach'
+    | 'chat_focus_remove'
+    | 'chat_focus_opening'
     // Roleplay
     | 'roleplay_scenario_generate'
     | 'roleplay_session_start'
