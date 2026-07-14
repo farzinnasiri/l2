@@ -1,6 +1,7 @@
 "use client";
 
 import { BookOpen, Bookmark, Check, CheckCircle2, Clock3, Filter, Plus, Search } from "lucide-react";
+import type { Ref } from "react";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,22 +17,24 @@ import { cn } from "@/lib/utils";
 import type { ConversationFocusRequest } from "@/types/conversation-focus";
 
 export type FocusKind = "terms" | "reading";
-export type ReadingFilter = "recent" | "daily" | "imports" | "bookmarked" | "complete";
+export type ReadingSourceFilter = "recent" | "daily" | "imports";
+export type ReadingStatusFilter = "all" | "bookmarked" | "complete";
 export type TermRow = { _id: Id<"terms">; term: string; meanings: Array<{ translation: string }> };
 export type ReadingRowData = { _id: Id<"digestItems">; title: string; origin?: string; estimatedReadTime: number; readProgress: number; status: string; isBookmarked: boolean };
 
-const sourceFilters: Array<{ id: ReadingFilter; label: string }> = [
+const sourceFilters: Array<{ id: ReadingSourceFilter; label: string }> = [
   { id: "recent", label: "Recent" },
   { id: "daily", label: "Daily Digest" },
   { id: "imports", label: "My reads" },
 ];
 
-const statusFilters: Array<{ id: ReadingFilter; label: string }> = [
+const statusFilters: Array<{ id: ReadingStatusFilter; label: string }> = [
+  { id: "all", label: "Any status" },
   { id: "bookmarked", label: "Bookmarked" },
   { id: "complete", label: "Finished" },
 ];
 
-export function TermsFocusPanel({ search, onSearchChange, suggested, terms, selected, onToggle, onAdd }: {
+export function TermsFocusPanel({ search, onSearchChange, suggested, terms, selected, onToggle, onAdd, addButtonRef }: {
   search: string;
   onSearchChange: (value: string) => void;
   suggested?: TermRow[];
@@ -39,6 +42,7 @@ export function TermsFocusPanel({ search, onSearchChange, suggested, terms, sele
   selected: Map<Id<"terms">, TermRow>;
   onToggle: (term: TermRow) => void;
   onAdd: () => void;
+  addButtonRef?: Ref<HTMLButtonElement>;
 }) {
   return (
     <>
@@ -46,7 +50,7 @@ export function TermsFocusPanel({ search, onSearchChange, suggested, terms, sele
         <SearchField value={search} onChange={onSearchChange} placeholder="Search saved terms" label="Search saved terms" />
         <div className="mt-2 flex min-h-11 items-center justify-between gap-3">
           <span className="text-xs font-medium text-muted-foreground"><strong className="text-foreground">{selected.size}</strong> of {CONVERSATION_FOCUS_LIMITS.maxTerms} selected</span>
-          <Button type="button" variant="ghost" className="h-11 px-2.5 text-muted-foreground" onClick={onAdd}><Plus />Add term</Button>
+          <Button ref={addButtonRef} type="button" variant="ghost" className="h-11 px-2.5 text-muted-foreground" onClick={onAdd}><Plus />Add term</Button>
         </div>
         {selected.size > 0 && <SelectedTermTray terms={Array.from(selected.values())} onRemove={onToggle} />}
       </div>
@@ -66,17 +70,20 @@ export function TermsFocusPanel({ search, onSearchChange, suggested, terms, sele
   );
 }
 
-export function ReadingsFocusPanel({ search, onSearchChange, filter, onFilterChange, readings, selectedId, onSelect, onAdd }: {
+export function ReadingsFocusPanel({ search, onSearchChange, sourceFilter, statusFilter, onSourceFilterChange, onStatusFilterChange, readings, selectedId, onSelect, onAdd, addButtonRef }: {
   search: string;
   onSearchChange: (value: string) => void;
-  filter: ReadingFilter;
-  onFilterChange: (filter: ReadingFilter) => void;
+  sourceFilter: ReadingSourceFilter;
+  statusFilter: ReadingStatusFilter;
+  onSourceFilterChange: (filter: ReadingSourceFilter) => void;
+  onStatusFilterChange: (filter: ReadingStatusFilter) => void;
   readings?: ReadingRowData[];
   selectedId: Id<"digestItems"> | null;
-  onSelect: (id: Id<"digestItems">) => void;
+  onSelect: (reading: ReadingRowData) => void;
   onAdd: () => void;
+  addButtonRef?: Ref<HTMLButtonElement>;
 }) {
-  const statusFilter = statusFilters.find((item) => item.id === filter);
+  const activeStatus = statusFilters.find((item) => item.id === statusFilter);
   return (
     <>
       <div className="shrink-0 space-y-2 border-b px-4 py-3 sm:px-6">
@@ -87,11 +94,11 @@ export function ReadingsFocusPanel({ search, onSearchChange, filter, onFilterCha
               <button
                 key={item.id}
                 type="button"
-                aria-pressed={filter === item.id}
-                onClick={() => onFilterChange(item.id)}
+                aria-pressed={sourceFilter === item.id}
+                onClick={() => onSourceFilterChange(item.id)}
                 className={cn(
                   "h-11 shrink-0 rounded-full px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  filter === item.id ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  sourceFilter === item.id ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 {item.label}
@@ -99,18 +106,18 @@ export function ReadingsFocusPanel({ search, onSearchChange, filter, onFilterCha
             ))}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" className={cn("inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", statusFilter && "bg-foreground text-background")}>
-                  <Filter className="size-3.5" />{statusFilter?.label ?? "Filter"}
+                <button type="button" className={cn("inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", statusFilter !== "all" && "bg-foreground text-background")}>
+                  <Filter className="size-3.5" />{statusFilter === "all" ? "Filter" : activeStatus?.label}
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="z-[110]">
-                <DropdownMenuRadioGroup value={statusFilter?.id ?? ""} onValueChange={(value) => onFilterChange(value as ReadingFilter)}>
-                  {statusFilters.map((item) => <DropdownMenuRadioItem key={item.id} value={item.id}>{item.label}</DropdownMenuRadioItem>)}
+                <DropdownMenuRadioGroup value={statusFilter} onValueChange={(value) => onStatusFilterChange(value as ReadingStatusFilter)}>
+                  {statusFilters.map((item) => <DropdownMenuRadioItem className="h-11" key={item.id} value={item.id}>{item.label}</DropdownMenuRadioItem>)}
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 text-muted-foreground" onClick={onAdd} aria-label="Add a reading"><Plus /></Button>
+          <Button ref={addButtonRef} type="button" variant="ghost" size="icon" className="size-11 shrink-0 text-muted-foreground" onClick={onAdd} aria-label="Add a reading"><Plus /></Button>
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5 sm:py-4">
@@ -140,9 +147,7 @@ export function ConversationFocusPickerFooter({ kind, selectedTermCount, selecte
   if (pendingReplacement) {
     return (
       <div className="shrink-0 border-t bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-5">
-        <p className="text-sm font-medium">Replace the current focus?</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">Your messages stay. L2 will use the new material from your next turn.</p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <Button type="button" variant="outline" className="h-11" onClick={onCancelReplacement}>Keep current</Button>
           <Button type="button" className="h-11" disabled={saving} onClick={onConfirmReplacement}>{saving ? "Replacing…" : "Replace focus"}</Button>
         </div>
@@ -191,11 +196,11 @@ function TermRows({ terms, selected, onToggle, emptyLabel = "No saved terms yet.
   })}</div>;
 }
 
-function ReadingRow({ item, selected, onSelect }: { item: ReadingRowData; selected: boolean; onSelect: (id: Id<"digestItems">) => void }) {
+function ReadingRow({ item, selected, onSelect }: { item: ReadingRowData; selected: boolean; onSelect: (reading: ReadingRowData) => void }) {
   const minutes = Math.max(1, Math.ceil(item.estimatedReadTime / 60));
   return (
     <label className={cn("flex min-h-[4.5rem] cursor-pointer items-center gap-3 rounded-lg border border-transparent px-3 py-3 transition-[background-color,border-color,transform] duration-[var(--duration-press)] hover:bg-muted/60 active:scale-[0.99]", selected && "border-primary/20 bg-primary/[0.045]")}>
-      <input type="radio" name="conversation-focus-reading" className="peer sr-only" checked={selected} onChange={() => onSelect(item._id)} />
+      <input type="radio" name="conversation-focus-reading" className="peer sr-only" checked={selected} onChange={() => onSelect(item)} />
       <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2", selected && "bg-primary/10 text-primary")}><BookOpen className="size-[1.125rem]" /></span>
       <span className="min-w-0 flex-1">
         <strong className="block truncate text-[15px] leading-tight">{item.title}</strong>

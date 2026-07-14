@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Tags } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
@@ -17,7 +17,8 @@ import {
   ReadingsFocusPanel,
   TermsFocusPanel,
   type FocusKind,
-  type ReadingFilter,
+  type ReadingSourceFilter,
+  type ReadingStatusFilter,
   type TermRow,
 } from "@/components/chat/conversation-focus-picker-panels";
 
@@ -36,21 +37,25 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
   const [kind, setKind] = useState<FocusKind>("terms");
   const [search, setSearch] = useState("");
   const [selectedTerms, setSelectedTerms] = useState<Map<Id<"terms">, TermRow>>(new Map());
-  const [selectedReadingId, setSelectedReadingId] = useState<Id<"digestItems"> | null>(null);
-  const [readingFilter, setReadingFilter] = useState<ReadingFilter>("recent");
+  const [selectedReading, setSelectedReading] = useState<{ id: Id<"digestItems">; title: string } | null>(null);
+  const [readingSourceFilter, setReadingSourceFilter] = useState<ReadingSourceFilter>("recent");
+  const [readingStatusFilter, setReadingStatusFilter] = useState<ReadingStatusFilter>("all");
   const [termModalOpen, setTermModalOpen] = useState(false);
   const [readingModalOpen, setReadingModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pendingReplacement, setPendingReplacement] = useState<ConversationFocusRequest | null>(null);
+  const [returnFocusTo, setReturnFocusTo] = useState<FocusKind | null>(null);
+  const termAddButtonRef = useRef<HTMLButtonElement>(null);
+  const readingAddButtonRef = useRef<HTMLButtonElement>(null);
   const setFocus = useMutation(api.chat.setConversationFocus);
   const pickerVisible = open && !termModalOpen && !readingModalOpen;
-  const termsActive = pickerVisible && kind === "terms";
-  const readingsActive = pickerVisible && kind === "reading";
-  const digestQueryFilter: DigestQueryFilter = readingFilter === "imports"
-    ? "imports"
-    : readingFilter === "bookmarked"
+  const termsActive = pickerVisible && !pendingReplacement && kind === "terms";
+  const readingsActive = pickerVisible && !pendingReplacement && kind === "reading";
+  const digestQueryFilter: DigestQueryFilter = readingStatusFilter === "bookmarked"
       ? "bookmarked"
-      : readingFilter === "complete" ? "archived" : "all";
+      : readingStatusFilter === "complete"
+        ? "archived"
+        : readingSourceFilter === "imports" ? "imports" : "all";
   const suggested = useQuery(
     api.practice.selectSessionTerms,
     termsActive ? { language, sessionSize: 5, mode: "smart" } : "skip",
@@ -74,7 +79,7 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
         meanings: term.translations.map((translation) => ({ translation })),
       }])));
     } else {
-      setSelectedReadingId(currentFocus.readingId);
+      setSelectedReading({ id: currentFocus.readingId, title: currentFocus.title });
     }
   }, [currentFocus, open]);
 
@@ -92,22 +97,36 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
   );
   const filteredReadings = useMemo(() => (readings ?? []).filter((item) => {
     if (search.trim() && !item.title.toLowerCase().includes(search.trim().toLowerCase())) return false;
-    if (readingFilter === "daily") return item.origin !== "imported";
+    if (readingSourceFilter === "daily") return item.origin !== "imported";
+    if (readingSourceFilter === "imports") return item.origin === "imported";
     return true;
-  }), [readingFilter, readings, search]);
-  const selectedReading = readings?.find((reading) => reading._id === selectedReadingId);
-  const selectedReadingTitle = selectedReading?.title
-    ?? (currentFocus?.status === "active" && currentFocus.kind === "reading" && currentFocus.readingId === selectedReadingId
-      ? currentFocus.title
-      : null);
+  }), [readingSourceFilter, readings, search]);
+  const selectedReadingDoc = readings?.find((reading) => reading._id === selectedReading?.id);
+  const selectedReadingTitle = selectedReading?.title ?? null;
+
+  useEffect(() => {
+    if (!selectedReadingDoc || selectedReading?.title === selectedReadingDoc.title) return;
+    setSelectedReading({ id: selectedReadingDoc._id, title: selectedReadingDoc.title });
+  }, [selectedReading, selectedReadingDoc]);
+
+  useEffect(() => {
+    if (!pickerVisible || !returnFocusTo) return;
+    const frame = window.requestAnimationFrame(() => {
+      (returnFocusTo === "terms" ? termAddButtonRef : readingAddButtonRef).current?.focus();
+      setReturnFocusTo(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pickerVisible, returnFocusTo]);
 
   const resetPicker = () => {
     setKind("terms");
     setSearch("");
     setSelectedTerms(new Map());
-    setSelectedReadingId(null);
-    setReadingFilter("recent");
+    setSelectedReading(null);
+    setReadingSourceFilter("recent");
+    setReadingStatusFilter("all");
     setPendingReplacement(null);
+    setReturnFocusTo(null);
   };
   const closePicker = () => {
     onOpenChange(false);
@@ -149,7 +168,7 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
     });
   };
   const selectedTermIds = Array.from(selectedTerms.keys());
-  const primaryDisabled = saving || (kind === "terms" ? selectedTermIds.length === 0 : !selectedReadingId);
+  const primaryDisabled = saving || (kind === "terms" ? selectedTermIds.length === 0 : !selectedReading);
 
   return (
     <>
@@ -165,12 +184,19 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
                 <DialogDescription>Choose material for this conversation.</DialogDescription>
               </DialogHeader>
               <TabsList className="mt-4 grid w-full grid-cols-2">
-                <TabsTrigger value="terms"><Tags />Saved terms</TabsTrigger>
-                <TabsTrigger value="reading"><BookOpen />Readings</TabsTrigger>
+                <TabsTrigger value="terms" disabled={Boolean(pendingReplacement)}><Tags />Saved terms</TabsTrigger>
+                <TabsTrigger value="reading" disabled={Boolean(pendingReplacement)}><BookOpen />Readings</TabsTrigger>
               </TabsList>
             </div>
 
-            <TabsContent value="terms" className="m-0 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
+            {pendingReplacement ? (
+              <div className="grid min-h-0 flex-1 place-items-center px-6 text-center" aria-live="polite">
+                <div className="max-w-sm">
+                  <p className="text-lg font-semibold">Replace the current focus?</p>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Your messages stay. L2 will use the new material from your next turn.</p>
+                </div>
+              </div>
+            ) : <><TabsContent value="terms" className="m-0 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden">
               <TermsFocusPanel
                 search={search}
                 onSearchChange={setSearch}
@@ -179,6 +205,7 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
                 selected={selectedTerms}
                 onToggle={toggleTerm}
                 onAdd={() => setTermModalOpen(true)}
+                addButtonRef={termAddButtonRef}
               />
             </TabsContent>
 
@@ -186,14 +213,17 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
               <ReadingsFocusPanel
                 search={search}
                 onSearchChange={setSearch}
-                filter={readingFilter}
-                onFilterChange={setReadingFilter}
+                sourceFilter={readingSourceFilter}
+                statusFilter={readingStatusFilter}
+                onSourceFilterChange={setReadingSourceFilter}
+                onStatusFilterChange={setReadingStatusFilter}
                 readings={readings === undefined ? undefined : filteredReadings}
-                selectedId={selectedReadingId}
-                onSelect={setSelectedReadingId}
+                selectedId={selectedReading?.id ?? null}
+                onSelect={(reading) => setSelectedReading({ id: reading._id, title: reading.title })}
                 onAdd={() => setReadingModalOpen(true)}
+                addButtonRef={readingAddButtonRef}
               />
-            </TabsContent>
+            </TabsContent></>}
 
             <ConversationFocusPickerFooter
               kind={kind}
@@ -206,7 +236,7 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
               onConfirmReplacement={() => pendingReplacement && void persistFocus(pendingReplacement)}
               onApply={() => {
                 if (kind === "terms") apply({ kind: "terms", source: "composer", language, termIds: selectedTermIds });
-                else if (selectedReadingId) apply({ kind: "reading", source: "composer", language, readingId: selectedReadingId });
+                else if (selectedReading) apply({ kind: "reading", source: "composer", language, readingId: selectedReading.id });
               }}
             />
           </Tabs>
@@ -215,8 +245,12 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
 
       <AddTermModal
         uid={userId}
+        languageOverride={language}
         open={termModalOpen}
-        onOpenChange={setTermModalOpen}
+        onOpenChange={(next) => {
+          setTermModalOpen(next);
+          if (!next) setReturnFocusTo("terms");
+        }}
         trigger={null}
         onTermAdded={(term) => {
           const row: TermRow = { _id: term.id as Id<"terms">, term: term.term, meanings: term.meanings };
@@ -227,15 +261,19 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
       />
       <AddReadingDialog
         open={readingModalOpen}
-        onOpenChange={setReadingModalOpen}
+        onOpenChange={(next) => {
+          setReadingModalOpen(next);
+          if (!next) setReturnFocusTo("reading");
+        }}
         trigger={null}
         onImported={(readingId) => {
           const id = readingId as Id<"digestItems">;
           setReadingModalOpen(false);
           setKind("reading");
-          setReadingFilter("imports");
+          setReadingSourceFilter("imports");
+          setReadingStatusFilter("all");
           setSearch("");
-          setSelectedReadingId(id);
+          setSelectedReading({ id, title: "New reading" });
           apply({ kind: "reading", source: "composer", language, readingId: id });
         }}
       />

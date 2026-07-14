@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useState } from "react";
-import { useLanguage, LANGUAGES } from "@/components/language-context";
+import { useLanguage, LANGUAGES, type LanguageCode } from "@/components/language-context";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,9 +36,10 @@ interface AddTermModalProps {
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
     trigger?: ReactNode | null;
+    languageOverride?: LanguageCode;
 }
 
-export function AddTermModal({ onTermAdded, masteryMissionId, defaultOpen = false, open: controlledOpen, onOpenChange, trigger }: AddTermModalProps) {
+export function AddTermModal({ onTermAdded, masteryMissionId, defaultOpen = false, open: controlledOpen, onOpenChange, trigger, languageOverride }: AddTermModalProps) {
     const [internalOpen, setInternalOpen] = useState(defaultOpen);
     const [loading, setLoading] = useState(false);
     const [term, setTerm] = useState("");
@@ -52,7 +53,8 @@ export function AddTermModal({ onTermAdded, masteryMissionId, defaultOpen = fals
     const [loadingSuggestions, setLoadingSuggestions] = useState(false);
     const [showPicker, setShowPicker] = useState(false);
 
-    const { language } = useLanguage();
+    const { language: globalLanguage } = useLanguage();
+    const language = languageOverride ?? globalLanguage;
     const createTerm = useMutation(api.terms.create);
     const translate = useAction(api.ai.translate);
     const generateMeanings = useAction(api.ai.generateMeanings);
