@@ -33,10 +33,11 @@ describe("conversation focus prompt", () => {
     expect(budgeted.text.length).toBeLessThanOrEqual(450);
   });
 
-  it("builds a source-specific opener instead of a generic prompt", () => {
+  it("builds a material-specific opener without interpolating untrusted material", () => {
     const focus = { kind: "terms", source: "term_card", language: "it", attachedAt: 1, missingCount: 0, available: true, terms: [term] } as unknown as ResolvedConversationFocus;
     const instruction = focusedOpeningInstruction(focus);
-    expect(instruction).toContain("andare");
+    expect(instruction).toContain("the selected term");
+    expect(instruction).not.toContain("andare");
     expect(instruction).toContain("Do not say “What do you think?”");
   });
 });

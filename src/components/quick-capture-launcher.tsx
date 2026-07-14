@@ -15,7 +15,7 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 
-export function QuickCaptureLauncher({ uid }: { uid: string }) {
+export function QuickCaptureLauncher() {
     const router = useRouter();
     const [chooserOpen, setChooserOpen] = useState(false);
     const [termOpen, setTermOpen] = useState(false);
@@ -76,7 +76,6 @@ export function QuickCaptureLauncher({ uid }: { uid: string }) {
             </Dialog>
 
             <AddTermModal
-                uid={uid}
                 open={termOpen}
                 onOpenChange={setTermOpen}
                 trigger={null}

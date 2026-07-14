@@ -13,7 +13,7 @@ import {
     MessageScrollerProvider,
     MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
-import { useLanguage, LANGUAGES } from "@/components/language-context";
+import { useLanguage, LANGUAGES, type LanguageCode } from "@/components/language-context";
 import { useAuth } from "@/components/auth-context";
 import { useOnboarding } from "@/components/onboarding-provider";
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
@@ -59,8 +59,9 @@ import type { L2Expression } from "@/types/l2-expression";
 import type { TextSelection } from "@/types/text-selection";
 import type { LearningTarget } from "@/lib/learning-targets/types";
 import { customLearningTarget } from "@/lib/learning-targets/catalog";
-import { ACTIVE_CHAT_MODE_KEY, ACTIVE_CHAT_SESSION_KEY, getStoredChatMode, setStoredChatMode } from "@/lib/chat-session-storage";
+import { clearStoredChatMode, clearStoredChatSession, getStoredChatMode, getStoredChatSession, setStoredChatMode, setStoredChatSession } from "@/lib/chat-session-storage";
 import { FEATURES } from "@/constants/features";
+import { CONVERSATION_FOCUS_LIMITS } from "@/constants/conversation-focus";
 import type { ConversationFocusPreview } from "@/types/conversation-focus";
 import { ConversationFocusBar } from "@/components/chat/conversation-focus-bar";
 import { ConversationFocusPicker } from "@/components/chat/conversation-focus-picker";
@@ -318,11 +319,18 @@ export default function ChatPage() {
 
     useEffect(() => {
         if (!selectedSessionId || !activeConversationFocus || activeConversationFocus.openingStatus !== "pending") return;
-        if (openingRequestRef.current === activeConversationFocus.attachedAt) return;
-        openingRequestRef.current = activeConversationFocus.attachedAt;
-        void openFocusedConversation({ sessionId: selectedSessionId }).catch((error) => {
-            console.error("Could not open focused conversation", error);
-        });
+        const attachedAt = activeConversationFocus.attachedAt;
+        const requestOpening = () => {
+            openingRequestRef.current = attachedAt;
+            void openFocusedConversation({ sessionId: selectedSessionId }).catch((error) => {
+                console.error("Could not open focused conversation", error);
+            });
+        };
+        if (openingRequestRef.current !== attachedAt) requestOpening();
+        const retry = window.setTimeout(() => {
+            if (openingRequestRef.current === attachedAt) requestOpening();
+        }, CONVERSATION_FOCUS_LIMITS.openingClaimLeaseMs + 1_000);
+        return () => window.clearTimeout(retry);
     }, [activeConversationFocus, openFocusedConversation, selectedSessionId]);
 
     // ==========================================================================
@@ -345,13 +353,13 @@ export default function ChatPage() {
             setMessages([]);
             setChatSettledExpression("happy");
             setTurnCount(0);
-            window.localStorage.removeItem(ACTIVE_CHAT_MODE_KEY);
+            clearStoredChatMode();
             setShouldResumeSessionArtifact(false);
             setIsLoadingSession(false);
             return;
         }
 
-        const cachedSessionId = window.localStorage.getItem(ACTIVE_CHAT_SESSION_KEY) as Id<"chatSessions"> | null;
+        const cachedSessionId = getStoredChatSession();
         if (cachedSessionId) {
             setSelectedSessionId(cachedSessionId);
         } else {
@@ -367,7 +375,7 @@ export default function ChatPage() {
         }
 
         if (!selectedSessionDoc) {
-            window.localStorage.removeItem(ACTIVE_CHAT_SESSION_KEY);
+            clearStoredChatSession();
             setSelectedSessionId(null);
             setSession(null);
             setMessages([]);
@@ -405,7 +413,7 @@ export default function ChatPage() {
         const baseSessionDoc = await createSession();
         if (!baseSessionDoc) return null;
         const nextSession = chatSessionFromDoc(baseSessionDoc);
-        window.localStorage.setItem(ACTIVE_CHAT_SESSION_KEY, nextSession.id);
+        setStoredChatSession(nextSession.id as Id<"chatSessions">);
         setSelectedSessionId(nextSession.id as Id<"chatSessions">);
         setSession(nextSession);
         setTurnCount(nextSession.turnCount);
@@ -534,7 +542,7 @@ export default function ChatPage() {
             if (!isMountedRef.current) return;
 
             syncedMessageSessionIdRef.current = null;
-            window.localStorage.setItem(ACTIVE_CHAT_SESSION_KEY, newSession.id);
+            setStoredChatSession(newSession.id as Id<"chatSessions">);
             setStoredChatMode("chat");
             setShouldResumeSessionArtifact(false);
             setSelectedSessionId(newSession.id as Id<"chatSessions">);
@@ -1063,7 +1071,7 @@ export default function ChatPage() {
         playSound("navigation.forward");
         const nextSession = chatSessionFromDoc(item.session);
         syncedMessageSessionIdRef.current = null;
-        window.localStorage.setItem(ACTIVE_CHAT_SESSION_KEY, nextSession.id);
+        setStoredChatSession(nextSession.id as Id<"chatSessions">);
         setStoredChatMode(item.readingLabPiece ? "reading_lab" : item.roleplaySession ? "roleplay" : item.guidedLearningSession ? "guided_learning" : "chat");
         setShouldResumeSessionArtifact(Boolean(item.readingLabPiece || item.roleplaySession || item.guidedLearningSession));
         setSelectedSessionId(nextSession.id as Id<"chatSessions">);
@@ -1085,7 +1093,7 @@ export default function ChatPage() {
         abortControllerRef.current?.abort();
         stopTTS();
         playSound("navigation.backward");
-        window.localStorage.removeItem(ACTIVE_CHAT_SESSION_KEY);
+        clearStoredChatSession();
         setStoredChatMode("chat");
         setShouldResumeSessionArtifact(false);
         syncedMessageSessionIdRef.current = null;
@@ -1293,6 +1301,7 @@ export default function ChatPage() {
                     <SessionHistoryDialog
                         items={sessionHistory.results}
                         status={sessionHistory.status}
+                        currentLanguage={language}
                         onLoadMore={() => sessionHistory.loadMore(12)}
                         onClose={() => setHistoryOpen(false)}
                         onOpenItem={handleOpenHistoryItem}
@@ -1833,7 +1842,6 @@ export default function ChatPage() {
                     sessionId={session.id as Id<"chatSessions">}
                     language={effectiveLanguage}
                     currentFocus={conversationFocus}
-                    userId={user.uid}
                 />
             )}
             {openedFocusReadingDoc && (
@@ -2732,12 +2740,14 @@ function ReviewActionButton({
 function SessionHistoryDialog({
     items,
     status,
+    currentLanguage,
     onLoadMore,
     onClose,
     onOpenItem,
 }: {
     items: SessionHistoryItem[];
     status: "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted";
+    currentLanguage: LanguageCode;
     onLoadMore: () => void;
     onClose: () => void;
     onOpenItem: (item: SessionHistoryItem) => void;
@@ -2811,7 +2821,7 @@ function SessionHistoryDialog({
                                                     </span>
                                                 </div>
                                                 <p className="mt-0.5 truncate text-sm leading-5 text-muted-foreground">
-                                                    {sessionHistorySubtitle(item)}
+                                                    {sessionHistorySubtitle(item, currentLanguage)}
                                                 </p>
                                             </div>
                                             <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
@@ -2839,7 +2849,7 @@ function SessionHistoryDialog({
     );
 }
 
-function sessionHistorySubtitle(item: SessionHistoryItem) {
+function sessionHistorySubtitle(item: SessionHistoryItem, currentLanguage: LanguageCode) {
     const piece = item.readingLabPiece;
     if (!piece && item.guidedLearningSession) {
         return [item.guidedLearningSession.targetLabel, item.guidedLearningSession.difficulty].filter(Boolean).join(" · ");
@@ -2849,10 +2859,15 @@ function sessionHistorySubtitle(item: SessionHistoryItem) {
     }
     if (!piece) {
         if (item.conversationFocusPreview?.kind === "terms") {
-            const labels = item.conversationFocusPreview.labels;
-            return `${labels.slice(0, 3).join(" · ")}${labels.length > 3 ? ` +${labels.length - 3}` : ""}`;
+            const focus = item.conversationFocusPreview;
+            const labels = focus.labels;
+            const terms = `${labels.slice(0, 3).join(" · ")}${labels.length > 3 ? ` +${labels.length - 3}` : ""}`;
+            return [terms, focus.language !== currentLanguage ? LANGUAGES[focus.language].label : null].filter(Boolean).join(" · ");
         }
-        if (item.conversationFocusPreview?.kind === "reading") return item.conversationFocusPreview.title;
+        if (item.conversationFocusPreview?.kind === "reading") {
+            const focus = item.conversationFocusPreview;
+            return [focus.title, focus.language !== currentLanguage ? LANGUAGES[focus.language].label : null].filter(Boolean).join(" · ");
+        }
         return `${item.session.turnCount} ${item.session.turnCount === 1 ? "turn" : "turns"}`;
     }
     const format = piece.format;

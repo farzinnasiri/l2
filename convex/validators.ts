@@ -248,6 +248,7 @@ export const conversationFocusValidator = v.union(
     termLabels: v.array(v.string()),
     attachedAt: v.number(),
     removedAt: v.optional(v.number()),
+    openingClaimedAt: v.optional(v.number()),
     openingStatus: conversationFocusOpeningStatusValidator,
   }),
   v.object({
@@ -262,6 +263,7 @@ export const conversationFocusValidator = v.union(
     contextSentence: v.optional(v.string()),
     attachedAt: v.number(),
     removedAt: v.optional(v.number()),
+    openingClaimedAt: v.optional(v.number()),
     openingStatus: conversationFocusOpeningStatusValidator,
   }),
 );

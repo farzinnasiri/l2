@@ -55,9 +55,7 @@ export type ConversationFocusPreview =
       readingId: Id<"digestItems">;
       title: string;
       origin: "daily" | "imported";
-      selectedText?: string;
       hasPassage: boolean;
       available: boolean;
       readProgress?: number;
     };
-

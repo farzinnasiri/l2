@@ -166,14 +166,12 @@ export const openFocusedConversation = action({
     const focusResult = await ctx.runQuery(internal.chat.resolveConversationFocus, { sessionId: args.sessionId });
     if (!focusResult || !focusResult.available) throw new Error("The conversation focus is no longer available.");
     if (focusResult.openingStatus === "complete" || focusResult.openingStatus === "not_requested") return null;
-    if (focusResult.hasMessages) {
-      await ctx.runMutation(internal.chat.cancelFocusedOpeningIfStarted, {
-        sessionId: args.sessionId,
-        expectedAttachedAt: focusResult.attachedAt,
-      });
-      return null;
-    }
     const focus = focusResult as ResolvedConversationFocus & { openingStatus: "pending" | "failed" };
+    const openingClaimedAt: number | null = await ctx.runMutation(internal.chat.claimFocusedOpening, {
+      sessionId: args.sessionId,
+      expectedAttachedAt: focus.attachedAt,
+    });
+    if (!openingClaimedAt) return null;
     let profile: Awaited<ReturnType<typeof requireAiAccess>>;
     try {
       profile = await requireAiAccess(ctx, "coach_chat", 200);
@@ -181,6 +179,7 @@ export const openFocusedConversation = action({
       await ctx.runMutation(internal.chat.setFocusedOpeningFailed, {
         sessionId: args.sessionId,
         expectedAttachedAt: focus.attachedAt,
+        expectedOpeningClaimedAt: openingClaimedAt,
       });
       throw error;
     }
@@ -212,6 +211,7 @@ export const openFocusedConversation = action({
       await ctx.runMutation(internal.chat.appendFocusedOpening, {
         sessionId: args.sessionId,
         expectedAttachedAt: focus.attachedAt,
+        expectedOpeningClaimedAt: openingClaimedAt,
         content: response.content,
         expression: response.expression,
       });
@@ -222,6 +222,7 @@ export const openFocusedConversation = action({
       await ctx.runMutation(internal.chat.setFocusedOpeningFailed, {
         sessionId: args.sessionId,
         expectedAttachedAt: focus.attachedAt,
+        expectedOpeningClaimedAt: openingClaimedAt,
       });
       event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
       await scheduleWideEvent(ctx, event);

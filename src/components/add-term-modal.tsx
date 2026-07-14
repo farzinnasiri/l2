@@ -29,7 +29,6 @@ function parseSrsLevel(value: string): SrsLevel {
 
 // Add props interface
 interface AddTermModalProps {
-    uid: string;
     onTermAdded?: (term: Term) => void;
     masteryMissionId?: Id<"masteryMissions">;
     defaultOpen?: boolean;

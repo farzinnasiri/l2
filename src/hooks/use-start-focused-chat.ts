@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "convex/react";
 import { toast } from "sonner";
@@ -12,9 +12,11 @@ export function useStartFocusedChat() {
   const router = useRouter();
   const createFocusedSession = useMutation(api.chat.createFocusedSession);
   const [isStarting, setIsStarting] = useState(false);
+  const inFlightRef = useRef(false);
 
   const startFocusedChat = useCallback(async (focus: ConversationFocusRequest) => {
-    if (isStarting) return;
+    if (inFlightRef.current) return false;
+    inFlightRef.current = true;
     setIsStarting(true);
     try {
       const session = await createFocusedSession({ focus });
@@ -22,13 +24,16 @@ export function useStartFocusedChat() {
       setStoredChatSession(session._id);
       setStoredChatMode("chat");
       router.push("/chat");
+      return true;
     } catch (error) {
       console.error("Could not start focused chat", error);
       toast.error("Could not start this conversation. Please try again.");
+      return false;
     } finally {
+      inFlightRef.current = false;
       setIsStarting(false);
     }
-  }, [createFocusedSession, isStarting, router]);
+  }, [createFocusedSession, router]);
 
   return { startFocusedChat, isStarting };
 }

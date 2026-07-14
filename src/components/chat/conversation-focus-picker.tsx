@@ -29,14 +29,12 @@ type Language = "it" | "de" | "es";
 type DigestQueryFilter = "all" | "imports" | "bookmarked" | "archived";
 const TERMS_PER_PAGE = 10;
 
-export function ConversationFocusPicker({ open, onOpenChange, sessionId, language, currentFocus, userId, onApplied }: {
+export function ConversationFocusPicker({ open, onOpenChange, sessionId, language, currentFocus }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sessionId: Id<"chatSessions">;
   language: Language;
   currentFocus?: ConversationFocusPreview | null;
-  userId: string;
-  onApplied?: () => void;
 }) {
   const [kind, setKind] = useState<FocusKind>("terms");
   const [search, setSearch] = useState("");
@@ -165,7 +163,6 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
       await setFocus({ sessionId, focus });
       toast.success(focus.kind === "terms" ? "Terms brought into chat" : "Reading brought into chat");
       closePicker();
-      onApplied?.();
     } catch (error) {
       console.error("Could not set conversation focus", error);
       toast.error(error instanceof Error ? error.message : "Could not bring this into chat");
@@ -308,7 +305,6 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
       </Dialog>
 
       <AddTermModal
-        uid={userId}
         languageOverride={language}
         open={termModalOpen}
         onOpenChange={(next) => {

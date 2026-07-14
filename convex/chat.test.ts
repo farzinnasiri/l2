@@ -108,6 +108,9 @@ describe("conversation focus", () => {
     const { asUser, readingId } = await fixture();
     const focused = await asUser.mutation(api.chat.createFocusedSession, { focus: { kind: "reading", source: "reading_selection", language: "it", readingId, selectedText: "parole importanti", contextSentence: "Questa frase contiene parole importanti." } });
     expect(focused?.conversationFocus?.kind).toBe("reading");
+    const preview = await asUser.query(api.chat.getConversationFocus, { sessionId: focused!._id });
+    expect(preview).toMatchObject({ kind: "reading", hasPassage: true });
+    expect(preview).not.toHaveProperty("selectedText");
     await expect(asUser.mutation(api.chat.createFocusedSession, { focus: { kind: "reading", source: "reading_selection", language: "it", readingId, selectedText: "not present", contextSentence: "not present either" } })).rejects.toThrow();
     await expect(asUser.mutation(api.chat.createFocusedSession, { focus: { kind: "reading", source: "reading_selection", language: "it", readingId, selectedText: "one two three four five six", contextSentence: "one two three four five six" } })).rejects.toThrow();
     await expect(asUser.mutation(api.chat.createFocusedSession, { focus: { kind: "reading", source: "reading_selection", language: "it", readingId, selectedText: "parole importanti" } })).rejects.toThrow();
@@ -142,6 +145,14 @@ describe("conversation focus", () => {
     expect(messages).toHaveLength(1);
     expect(messages[0].content).toBe("Proviamo questa parola.");
     expect(refreshed?.turnCount).toBe(0);
+  });
+
+  it("claims focused opener generation once", async () => {
+    const { asUser, termIds } = await fixture();
+    const session = await asUser.mutation(api.chat.createFocusedSession, { focus: { kind: "terms", source: "term_card", language: "it", termIds: [termIds[0]] } });
+    const expectedAttachedAt = session!.conversationFocus!.attachedAt;
+    expect(await asUser.mutation(internal.chat.claimFocusedOpening, { sessionId: session!._id, expectedAttachedAt })).toEqual(expect.any(Number));
+    expect(await asUser.mutation(internal.chat.claimFocusedOpening, { sessionId: session!._id, expectedAttachedAt })).toBeNull();
   });
 
   it("rejects a stale opener after focus changes", async () => {

@@ -234,14 +234,14 @@ export default function FeedPage() {
                         onDiscuss={FEATURES.CONVERSATION_FOCUS_ENABLED ? async (source, selection) => {
                             const item = selectedItem;
                             if (!item) return;
-                            setSelectedItem(null);
-                            await startFocusedChat({
+                            const started = await startFocusedChat({
                                 kind: "reading",
                                 source,
                                 language,
                                 readingId: item.id as Id<"digestItems">,
                                 ...(selection ? { selectedText: selection.text, contextSentence: selection.context } : {}),
                             });
+                            if (started) setSelectedItem(null);
                         } : undefined}
                     />
                 )}

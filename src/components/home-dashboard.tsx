@@ -490,7 +490,7 @@ export function HomeDashboard() {
                             <Dumbbell className="h-6 w-6" />
                         </Link>
                     </Button>
-                    <QuickCaptureLauncher uid={user.uid} />
+                    <QuickCaptureLauncher />
                 </div>
             </main>
         </ProtectedRoute>

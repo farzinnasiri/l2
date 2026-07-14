@@ -14,7 +14,6 @@ export type ResolvedConversationFocus =
       attachedAt: number;
       missingCount: number;
       available: boolean;
-      hasMessages?: boolean;
       focusedTurnCount?: number;
       terms: Array<Pick<Doc<"terms">, "_id" | "term" | "meanings" | "notes">>;
     }
@@ -26,7 +25,6 @@ export type ResolvedConversationFocus =
       selectedText?: string;
       contextSentence?: string;
       available: boolean;
-      hasMessages?: boolean;
       focusedTurnCount?: number;
       reading: Doc<"digestItems">;
     };

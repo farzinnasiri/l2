@@ -55,7 +55,7 @@ export default function Home() {
         </div>
 
         <div className="fixed bottom-24 right-[max(1.25rem,calc((100vw-48rem)/2-5rem))] z-40 flex flex-col items-center gap-3">
-          <AddTermModal uid={user.uid} onTermAdded={setLatestTerm} masteryMissionId={masteryMissionId ?? undefined} defaultOpen={Boolean(masteryMissionId)} />
+          <AddTermModal onTermAdded={setLatestTerm} masteryMissionId={masteryMissionId ?? undefined} defaultOpen={Boolean(masteryMissionId)} />
         </div>
 
 

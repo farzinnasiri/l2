@@ -15,6 +15,22 @@ const CHAT_LIMITS = {
 
 type ChatCtx = QueryCtx | MutationCtx;
 
+async function requireOwnedChatSession(ctx: ChatCtx, sessionId: Id<"chatSessions">) {
+  const userId = await requireUserId(ctx);
+  const session = await ctx.db.get(sessionId);
+  if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+  return { userId, session };
+}
+
+function withOpeningStatus(
+  focus: NonNullable<Doc<"chatSessions">["conversationFocus"]>,
+  openingStatus: "not_requested" | "complete" | "failed",
+) {
+  const next = { ...focus };
+  delete next.openingClaimedAt;
+  return { ...next, openingStatus };
+}
+
 function normalizeSourceText(value: string) {
   return value.trim().replace(/\s+/g, " ").normalize("NFC");
 }
@@ -137,7 +153,6 @@ async function focusPreview(ctx: ChatCtx, session: Doc<"chatSessions">) {
     readingId: focus.readingId,
     title: focus.title,
     origin: focus.origin,
-    selectedText: focus.selectedText,
     hasPassage: Boolean(focus.selectedText),
     available,
     readProgress: reading?.readProgress,
@@ -277,9 +292,7 @@ export const createFocusedSession = mutation({
 export const setConversationFocus = mutation({
   args: { sessionId: v.id("chatSessions"), focus: conversationFocusRequestValidator },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    const { userId, session } = await requireOwnedChatSession(ctx, args.sessionId);
     const focus = await validatedFocus(ctx, userId, args.focus, "not_requested");
     await ctx.db.patch(session._id, { conversationFocus: focus, updatedAt: Date.now() });
     await emitSuccess(ctx, "chat_focus_attach", String(userId), {
@@ -289,7 +302,7 @@ export const setConversationFocus = mutation({
       "focus.language": focus.language,
       "focus.item_count": focus.kind === "terms" ? focus.termIds.length : 1,
       "focus.has_passage": focus.kind === "reading" && Boolean(focus.selectedText),
-      "focus.replaced": Boolean(session.conversationFocus),
+      "focus.replaced": session.conversationFocus?.status === "active",
     });
     return await focusPreview(ctx, { ...session, conversationFocus: focus });
   },
@@ -298,9 +311,7 @@ export const setConversationFocus = mutation({
 export const removeConversationFocus = mutation({
   args: { sessionId: v.id("chatSessions") },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    const { userId, session } = await requireOwnedChatSession(ctx, args.sessionId);
     if (!session.conversationFocus) return null;
     const focus = { ...session.conversationFocus, status: "removed" as const, removedAt: Date.now() };
     await ctx.db.patch(session._id, { conversationFocus: focus, updatedAt: Date.now() });
@@ -327,24 +338,21 @@ export const getConversationFocus = query({
 export const resolveConversationFocus = internalQuery({
   args: { sessionId: v.id("chatSessions") },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    const { userId, session } = await requireOwnedChatSession(ctx, args.sessionId);
     const focus = session.conversationFocus;
     if (!focus || focus.status !== "active") return null;
     const messages = await ctx.db.query("chatMessages")
       .withIndex("by_sessionId_and_createdAt", (q) => q.eq("sessionId", args.sessionId))
       .order("desc")
       .take(CHAT_LIMITS.defaultMessageLimit);
-    const hasMessages = messages.length > 0;
     const focusedTurnCount = messages.filter((message) => message.role === "user" && message.createdAt >= focus.attachedAt).length;
     if (focus.kind === "terms") {
       const terms = (await Promise.all(focus.termIds.map((id) => ctx.db.get(id))))
         .filter((term): term is Doc<"terms"> => Boolean(term && term.userId === userId && !term.isArchived));
-      return { ...focus, terms, available: terms.length > 0, missingCount: focus.termIds.length - terms.length, hasMessages, focusedTurnCount };
+      return { ...focus, terms, available: terms.length > 0, missingCount: focus.termIds.length - terms.length, focusedTurnCount };
     }
     const reading = await ctx.db.get(focus.readingId);
-    return { ...focus, reading: reading && reading.userId === userId ? reading : null, available: Boolean(reading && reading.userId === userId), hasMessages, focusedTurnCount };
+    return { ...focus, reading: reading && reading.userId === userId ? reading : null, available: Boolean(reading && reading.userId === userId), focusedTurnCount };
   },
 });
 
@@ -352,21 +360,21 @@ export const appendFocusedOpening = internalMutation({
   args: {
     sessionId: v.id("chatSessions"),
     expectedAttachedAt: v.number(),
+    expectedOpeningClaimedAt: v.optional(v.number()),
     content: v.string(),
     expression: v.optional(l2ExpressionValidator),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    const { userId, session } = await requireOwnedChatSession(ctx, args.sessionId);
     const focus = session.conversationFocus;
     if (!focus || focus.attachedAt !== args.expectedAttachedAt) throw new ConvexError("FOCUS_CHANGED");
+    if (args.expectedOpeningClaimedAt !== undefined && focus.openingClaimedAt !== args.expectedOpeningClaimedAt) throw new ConvexError("FOCUS_CHANGED");
     const existing = await ctx.db.query("chatMessages")
       .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", args.sessionId))
       .first();
     if (focus.openingStatus === "complete") return existing;
     if (existing) {
-      await ctx.db.patch(session._id, { conversationFocus: { ...focus, openingStatus: "not_requested" } });
+      await ctx.db.patch(session._id, { conversationFocus: withOpeningStatus(focus, "not_requested") });
       return existing;
     }
     const now = Date.now();
@@ -379,50 +387,53 @@ export const appendFocusedOpening = internalMutation({
       sequence: 0,
       createdAt: now,
     });
-    await ctx.db.patch(session._id, { conversationFocus: { ...focus, openingStatus: "complete" }, updatedAt: now });
+    await ctx.db.patch(session._id, { conversationFocus: withOpeningStatus(focus, "complete"), updatedAt: now });
     if (session.coachSessionId) await ctx.db.patch(session.coachSessionId, { historyVisible: true, updatedAt: now });
     return await ctx.db.get(messageId);
   },
 });
 
 export const setFocusedOpeningFailed = internalMutation({
-  args: { sessionId: v.id("chatSessions"), expectedAttachedAt: v.number() },
+  args: { sessionId: v.id("chatSessions"), expectedAttachedAt: v.number(), expectedOpeningClaimedAt: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    const { session } = await requireOwnedChatSession(ctx, args.sessionId);
     const focus = session.conversationFocus;
     if (!focus || focus.attachedAt !== args.expectedAttachedAt || focus.openingStatus === "complete") return null;
-    await ctx.db.patch(session._id, { conversationFocus: { ...focus, openingStatus: "failed" } });
+    if (args.expectedOpeningClaimedAt !== undefined && focus.openingClaimedAt !== args.expectedOpeningClaimedAt) return null;
+    await ctx.db.patch(session._id, { conversationFocus: withOpeningStatus(focus, "failed") });
     return null;
   },
 });
 
-export const cancelFocusedOpeningIfStarted = internalMutation({
+export const claimFocusedOpening = internalMutation({
   args: { sessionId: v.id("chatSessions"), expectedAttachedAt: v.number() },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    const { session } = await requireOwnedChatSession(ctx, args.sessionId);
     const focus = session.conversationFocus;
-    if (!focus || focus.attachedAt !== args.expectedAttachedAt || focus.openingStatus === "complete") return null;
+    if (!focus || focus.attachedAt !== args.expectedAttachedAt || (focus.openingStatus !== "pending" && focus.openingStatus !== "failed")) return null;
+    if (focus.openingClaimedAt && Date.now() - focus.openingClaimedAt < CONVERSATION_FOCUS_LIMITS.openingClaimLeaseMs) return null;
     const message = await ctx.db.query("chatMessages")
       .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", args.sessionId))
       .first();
-    if (message) await ctx.db.patch(session._id, { conversationFocus: { ...focus, openingStatus: "not_requested" } });
-    return null;
+    if (message) {
+      await ctx.db.patch(session._id, { conversationFocus: withOpeningStatus(focus, "not_requested") });
+      return null;
+    }
+    const claimedAt = Date.now();
+    await ctx.db.patch(session._id, {
+      conversationFocus: { ...focus, openingStatus: "pending", openingClaimedAt: claimedAt },
+    });
+    return claimedAt;
   },
 });
 
 export const dismissFocusedOpening = mutation({
   args: { sessionId: v.id("chatSessions") },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    const { session } = await requireOwnedChatSession(ctx, args.sessionId);
     const focus = session.conversationFocus;
     if (!focus || focus.openingStatus === "complete") return null;
-    await ctx.db.patch(session._id, { conversationFocus: { ...focus, openingStatus: "not_requested" } });
+    await ctx.db.patch(session._id, { conversationFocus: withOpeningStatus(focus, "not_requested") });
     return null;
   },
 });
@@ -450,9 +461,7 @@ export const listMessages = query({
 export const getTurnByClientId = internalQuery({
   args: { sessionId: v.id("chatSessions"), clientTurnId: v.string() },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    const { session } = await requireOwnedChatSession(ctx, args.sessionId);
     const userMessage = await ctx.db
       .query("chatMessages")
       .withIndex("by_sessionId_and_clientTurnId", (q) =>
@@ -478,9 +487,7 @@ export const appendTurn = internalMutation({
     assistantExpression: v.optional(l2ExpressionValidator),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    const { userId, session } = await requireOwnedChatSession(ctx, args.sessionId);
     const existing = await ctx.db
       .query("chatMessages")
       .withIndex("by_sessionId_and_clientTurnId", (q) =>
