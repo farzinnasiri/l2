@@ -41,6 +41,8 @@ change build tooling casually.
 - Read the relevant code first. Do not rely on this file as an exhaustive map.
 - Keep changes narrow. Do not clean up adjacent code, formatting, or old comments
   unless that cleanup is needed for the task.
+- When implementation work is complete and verified, commit it to the current
+  branch without waiting for a separate request.
 - Prefer existing constants, helpers, components, and Convex functions over new
   one-off logic.
 - Let Convex derive identity from Clerk auth. Client code should not pass user
