@@ -57,28 +57,12 @@ type AudioContextWindow = Window & typeof globalThis & {
     webkitAudioContext?: typeof AudioContext;
 };
 
-function getSavedVoice(): string {
-    if (typeof window === "undefined") return DEFAULT_VOICE;
-
-    const savedVoice = localStorage.getItem("tts-voice");
-    if (!savedVoice) return DEFAULT_VOICE;
-
-    return VOICES.some(v => v.id === savedVoice) ? savedVoice : DEFAULT_VOICE;
-}
-
-function getSavedSpeed(): Speed {
-    if (typeof window === "undefined") return Speed.Normal;
-
-    const savedSpeed = localStorage.getItem("tts-speed") as Speed | null;
-    return savedSpeed && Object.values(Speed).includes(savedSpeed) ? savedSpeed : Speed.Normal;
-}
-
 export function TTSProvider({ children }: { children: React.ReactNode }) {
-    const { language } = useLanguage();
+    const { language, profile } = useLanguage();
     const pathname = usePathname();
     const generateSpeech = useAction(api.ai.generateSpeech);
-    const [voice, setVoice] = useState<string>(getSavedVoice);
-    const [speed, setSpeed] = useState<Speed>(getSavedSpeed);
+    const [voice, setVoice] = useState<string>(DEFAULT_VOICE);
+    const [speed, setSpeed] = useState<Speed>(Speed.Normal);
     const [isPlaying, setIsPlaying] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [currentText, setCurrentText] = useState<string | null>(null);
@@ -96,13 +80,14 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
     const requestIdRef = useRef<number>(0);
     const sequenceIdRef = useRef<number>(0);
 
-    // Save settings
     useEffect(() => {
-        localStorage.setItem("tts-voice", voice);
-        if (localStorage.getItem("tts-speed") !== speed) {
-            localStorage.setItem("tts-speed", speed);
-        }
-    }, [voice, speed]);
+        setVoice(profile?.voice && VOICES.some((candidate) => candidate.id === profile.voice)
+            ? profile.voice
+            : DEFAULT_VOICE);
+        setSpeed(profile?.speed && Object.values(Speed).includes(profile.speed as Speed)
+            ? profile.speed as Speed
+            : Speed.Normal);
+    }, [profile?._id, profile?.speed, profile?.voice]);
 
     // Get or create AudioContext
     const getAudioContext = useCallback(() => {

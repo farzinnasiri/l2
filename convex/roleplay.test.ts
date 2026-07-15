@@ -16,18 +16,25 @@ async function activeRoleplay() {
     const userId = await ctx.db.insert("users", {
       tokenIdentifier: identity.tokenIdentifier,
       clerkUserId: identity.subject,
-      onboardingStatus: "completed",
       createdAt: now,
       updatedAt: now,
     });
-    const chatSessionId = await ctx.db.insert("chatSessions", {
+    const learningProfileId = await ctx.db.insert("learningProfiles", {
       userId,
+      language: "it",
+      setupStatus: "completed",
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.patch(userId, { activeLearningProfileId: learningProfileId });
+    const chatSessionId = await ctx.db.insert("chatSessions", {
+      learningProfileId,
       turnCount: 0,
       createdAt: now,
       updatedAt: now,
     });
     const roleplaySessionId = await ctx.db.insert("roleplaySessions", {
-      userId,
+      learningProfileId,
       chatSessionId,
       status: "active",
       request: {

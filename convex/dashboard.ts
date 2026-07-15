@@ -1,8 +1,7 @@
 import { query } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { v } from "convex/values";
-import { languageValidator } from "./validators";
-import { maybeUserId } from "./users";
+import { requireCompletedLearningProfile } from "./learningProfiles";
 import { masteryOverview } from "./lib/mastery/overview";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -119,28 +118,27 @@ function digestPreview(item: Doc<"digestItems"> | undefined) {
 
 export const get = query({
   args: {
-    language: languageValidator,
+    learningProfileId: v.id("learningProfiles"),
     timezoneOffsetMinutes: v.number(),
     localDate: v.string(),
     timeZone: v.string(),
     now: v.number(),
   },
   handler: async (ctx, args) => {
-    const userId = await maybeUserId(ctx);
-    if (!userId) return null;
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
 
     const terms = await ctx.db
       .query("terms")
-      .withIndex("by_userId_and_language_and_createdAt", (q) =>
-        q.eq("userId", userId).eq("language", args.language),
+      .withIndex("by_learningProfileId_and_createdAt", (q) =>
+        q.eq("learningProfileId", learningProfile._id),
       )
       .order("desc")
       .take(500);
 
     const digestItems = await ctx.db
       .query("digestItems")
-      .withIndex("by_userId_and_isDeleted_and_createdAt", (q) =>
-        q.eq("userId", userId).eq("isDeleted", false),
+      .withIndex("by_learningProfileId_and_isDeleted_and_createdAt", (q) =>
+        q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false),
       )
       .order("desc")
       .take(200);
@@ -168,7 +166,7 @@ export const get = query({
 
     const mastery = await masteryOverview(ctx, {
       userId,
-      language: args.language,
+      learningProfileId: learningProfile._id,
       localDate: args.localDate,
       timeZone: args.timeZone,
       now,

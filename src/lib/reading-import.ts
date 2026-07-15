@@ -6,6 +6,7 @@ import {
 } from "@langchain/core/messages";
 import { ChatOpenRouter } from "@langchain/openrouter";
 import { z } from "zod";
+import type { LanguageCode } from "@/constants/languages";
 import { READING_IMPORT_MODEL } from "@/constants/reading-import";
 import { observeLangChainCall } from "@/lib/ai-service";
 
@@ -151,7 +152,7 @@ export function fileBlockForOpenRouter(file: { bytes: Uint8Array; mimeType: stri
 
 async function transcribeImages(
     files: Array<{ bytes: Uint8Array; mimeType: string }>,
-    targetLanguage: "it" | "de" | "es",
+    targetLanguage: LanguageCode,
 ): Promise<string> {
     const messages = [
         new SystemMessage(`
@@ -192,7 +193,7 @@ Rules:
 
 async function canonicalizeSource(input: {
     source: Exclude<ImportSource, { kind: "images" }>;
-    targetLanguage: "it" | "de" | "es";
+    targetLanguage: LanguageCode;
 }): Promise<CanonicalReading> {
     const configuredModel = input.source.kind === "pdf"
         ? model().withConfig({
@@ -259,12 +260,12 @@ Return one JSON object with exactly this shape:
 
 export async function extractCanonicalReading(input: {
     source: ImportSource;
-    targetLanguage: "it" | "de" | "es";
+    targetLanguage: LanguageCode;
 }): Promise<CanonicalReading> {
     if (input.source.kind !== "images") {
         return canonicalizeSource(input as {
             source: Exclude<ImportSource, { kind: "images" }>;
-            targetLanguage: "it" | "de" | "es";
+            targetLanguage: LanguageCode;
         });
     }
 

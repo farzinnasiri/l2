@@ -1,6 +1,6 @@
 import { AI_MODELS } from "@/constants/ai-models";
 import { textOutput } from "@/lib/ai-service";
-import type { UserProfile } from "@/types/user";
+import type { CoachProfile } from "@/lib/coach/types";
 import type { RoleplayGenerationInput } from "./roleplay-generation";
 import type { RoleplayScenario } from "@/types/roleplay";
 
@@ -82,7 +82,7 @@ function repairCharacterPrompt(prompt: string, characterName: string) {
 }
 
 export function buildRoleplayPromptCompilerInput(
-  profile: UserProfile,
+  profile: CoachProfile,
   scenario: RoleplayScenario,
   input: RoleplayGenerationInput,
 ) {
@@ -135,7 +135,7 @@ Write only the final reusable character identity prompt. 280-520 words. No markd
 }
 
 export async function compileRoleplaySimulationPrompt(
-  profile: UserProfile,
+  profile: CoachProfile,
   scenario: RoleplayScenario,
   input: RoleplayGenerationInput,
 ): Promise<CompiledRoleplayPrompt> {

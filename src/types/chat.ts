@@ -2,6 +2,8 @@
 // CHAT TYPES - Type definitions for AI chat experience
 // =============================================================================
 
+import type { Id } from "../../convex/_generated/dataModel";
+
 /**
  * A single message in a chat session
  */
@@ -18,7 +20,7 @@ export interface ChatMessage {
  */
 export interface ChatSession {
     id: string;
-    userId: string;
+    learningProfileId: Id<"learningProfiles">;
     /** Number of completed user turns in this session */
     turnCount: number;
     createdAt: Date;

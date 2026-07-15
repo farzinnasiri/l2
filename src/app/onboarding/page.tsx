@@ -17,6 +17,19 @@ import { useTheme } from "next-themes";
 import { DEFAULT_THEME_COLOR, isThemeColor, ThemeColor } from "@/constants/theme-colors";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { MAX_DIGEST_INTERESTS } from "@/constants/interests";
+import { isLanguageCode, type LanguageCode } from "@/constants/languages";
+import { useLanguage } from "@/components/language-context";
+import {
+    ADDITIONAL_LANGUAGE_FLOW,
+    PROFILE_EDIT_LABELS,
+    clearLanguageSetupReturn,
+    isProfileEditSection,
+    languageSetupReturn,
+    onboardingFlowFor,
+    rememberLanguageSetupReturn,
+    type OnboardingFlow,
+    type ProfileEditSection,
+} from "@/lib/onboarding-flow";
 
 // Sub-components will be imported here
 import { NameStep } from "@/components/onboarding/name-step";
@@ -31,36 +44,6 @@ import { LanguageLifeStep } from "@/components/onboarding/language-life-step";
 import { VoiceStep } from "@/components/onboarding/voice-step";
 import { AppearanceStep } from "@/components/onboarding/appearance-step";
 import { SummaryStep } from "@/components/onboarding/summary-step";
-
-const TOTAL_STEPS = 12;
-
-const PROFILE_EDIT_STEPS = {
-    name: 0,
-    birthYear: 1,
-    language: 2,
-    proficiency: 3,
-    domains: 4,
-    persona: 6,
-    goals: 7,
-    life: 8,
-} as const;
-
-const PROFILE_EDIT_LABELS: Record<keyof typeof PROFILE_EDIT_STEPS, string> = {
-    name: "Name",
-    birthYear: "Birth year",
-    language: "Learning language",
-    proficiency: "Proficiency",
-    domains: "Learning domains",
-    persona: "Voice persona",
-    goals: "Learning goals",
-    life: "Language life",
-};
-
-type ProfileEditSection = keyof typeof PROFILE_EDIT_STEPS;
-
-function isProfileEditSection(value: string | null): value is ProfileEditSection {
-    return value !== null && value in PROFILE_EDIT_STEPS;
-}
 
 type Proficiency = 1 | 2 | 3 | 4 | 5 | 6;
 type Persona = 1 | 2 | 3 | 4 | 5;
@@ -102,7 +85,7 @@ function profileToFormData(profile: UserProfile | null): Partial<UserProfile> {
         domains: profile.domains || [],
         interests: profile.interests || [],
         persona: profile.persona || 0,
-        learningGoals: profile.learningGoals || profile.missions || [],
+        learningGoals: profile.learningGoals || [],
         trainingRhythm: profile.trainingRhythm || "flow",
         exposureChannels: profile.exposureChannels?.length ? profile.exposureChannels : ["l2_only"],
     };
@@ -110,27 +93,39 @@ function profileToFormData(profile: UserProfile | null): Partial<UserProfile> {
 
 export default function OnboardingPage() {
     const { user } = useAuth();
-    const { profile } = useOnboarding();
+    const { profile, loading: onboardingLoading } = useOnboarding();
+    const {
+        language,
+        profile: activeLearningProfile,
+        profiles,
+        loading: languageLoading,
+        setLanguage,
+    } = useLanguage();
     const { voice, speed } = useTTS();
     const { theme = "system", setTheme } = useTheme();
     const { playSound } = useSoundEffects();
     const router = useRouter();
-    const saveOnboarding = useMutation(api.users.saveOnboarding);
     const updateProfile = useMutation(api.users.updateProfile);
+    const createLearningProfile = useMutation(api.learningProfiles.create);
+    const completeLearningProfile = useMutation(api.learningProfiles.completeSetup);
+    const updateLearningProfile = useMutation(api.learningProfiles.update);
     const saveSettings = useMutation(api.settings.save);
     const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
-    const [step, setStep] = useState(0);
+    const [stepIndex, setStepIndex] = useState(0);
     const [direction, setDirection] = useState<1 | -1>(1);
     const [formDraft, setFormDraft] = useState<Partial<UserProfile>>({});
     const [themeColor, setThemeColor] = useState<ThemeColor>(DEFAULT_THEME_COLOR);
-    const [editingSection, setEditingSection] = useState<ProfileEditSection | null>(null);
+    const [editingSection, setEditingSection] = useState<ProfileEditSection | null>();
+    const [flowOverride, setFlowOverride] = useState<OnboardingFlow | null>(null);
+    const [returnLanguage, setReturnLanguage] = useState<LanguageCode | null>(null);
     const hydratedSettings = useRef<string | null>(null);
 
     useEffect(() => {
-        const section = new URLSearchParams(window.location.search).get("edit");
-        if (!isProfileEditSection(section)) return;
-        setEditingSection(section);
-        setStep(PROFILE_EDIT_STEPS[section]);
+        const params = new URLSearchParams(window.location.search);
+        const section = params.get("edit");
+        setEditingSection(isProfileEditSection(section) ? section : null);
+        const returnTo = params.get("returnTo") ?? languageSetupReturn();
+        setReturnLanguage(returnTo && isLanguageCode(returnTo) ? returnTo : null);
     }, []);
 
     useEffect(() => {
@@ -148,26 +143,51 @@ export default function OnboardingPage() {
         ...formDraft,
     }), [profileFormData, formDraft]);
 
+    const derivedFlow = useMemo(() => {
+        if (editingSection === undefined || onboardingLoading || languageLoading) return undefined;
+        return onboardingFlowFor({
+            editingSection,
+            activeSetupStatus: activeLearningProfile?.setupStatus,
+            hasCompletedProfile: profiles.some((item) => item.setupStatus === "completed"),
+        });
+    }, [activeLearningProfile?.setupStatus, editingSection, languageLoading, onboardingLoading, profiles]);
+    const flow = flowOverride ?? derivedFlow;
+    const currentStep = flow?.steps[stepIndex];
+
+    useEffect(() => {
+        if (derivedFlow === null && flowOverride === null) router.replace("/");
+    }, [derivedFlow, flowOverride, router]);
+
     const nextStep = () => {
+        if (!flow) return;
         setDirection(1);
         playSound("navigation.forward");
-        setStep((s) => Math.min(s + 1, TOTAL_STEPS - 1));
+        setStepIndex((index) => Math.min(index + 1, flow.steps.length - 1));
     };
     const prevStep = () => {
         setDirection(-1);
         playSound("navigation.backward");
-        setStep((s) => Math.max(s - 1, 0));
+        setStepIndex((index) => Math.max(index - 1, 0));
     };
 
     const updateData = (data: Partial<UserProfile>) => {
         setFormDraft((prev) => ({ ...prev, ...data }));
     };
 
+    const cancelAdditionalLanguageSetup = async () => {
+        const completedProfile = returnLanguage
+            ? profiles.find((item) => item.language === returnLanguage && item.setupStatus === "completed")
+            : profiles.find((item) => item.setupStatus === "completed");
+        if (completedProfile) await setLanguage(completedProfile.language);
+        clearLanguageSetupReturn();
+        router.push("/");
+    };
+
     const handleComplete = async () => {
-        if (!user) return;
+        if (!user || !flow) return;
 
         try {
-            if (editingSection) {
+            if (flow.kind === "profile_edit" && editingSection) {
                 switch (editingSection) {
                     case "name":
                         await updateProfile({ displayName: formData.displayName || user.displayName || "Learner" });
@@ -176,25 +196,63 @@ export default function OnboardingPage() {
                         await updateProfile({ birthYear: formData.birthYear || 2000 });
                         break;
                     case "language": {
-                        const targetLanguage = formData.targetLanguage as "it" | "de" | "es";
-                        await updateProfile({ targetLanguage });
-                        await saveSettings({ language: targetLanguage });
-                        break;
+                        const targetLanguage = formData.targetLanguage as LanguageCode;
+                        const existing = profiles.find((item) => item.language === targetLanguage);
+                        const previousLanguage = language;
+                        rememberLanguageSetupReturn(previousLanguage);
+                        await setLanguage(targetLanguage);
+                        if (existing?.setupStatus === "completed") {
+                            clearLanguageSetupReturn();
+                            playSound("notification.success");
+                            router.push("/");
+                            return;
+                        }
+                        setFormDraft({
+                            displayName: formData.displayName,
+                            birthYear: formData.birthYear,
+                            targetLanguage,
+                            proficiency: 0,
+                            domains: [],
+                            interests: [],
+                            persona: 0,
+                            learningGoals: [],
+                            trainingRhythm: "flow",
+                            exposureChannels: ["l2_only"],
+                        });
+                        setReturnLanguage(previousLanguage);
+                        setEditingSection(null);
+                        setFlowOverride(ADDITIONAL_LANGUAGE_FLOW);
+                        setStepIndex(0);
+                        router.replace(`/onboarding?returnTo=${previousLanguage}`);
+                        return;
                     }
                     case "proficiency":
-                        await updateProfile({ proficiency: toProficiency(formData.proficiency) });
+                        await updateLearningProfile({
+                            learningProfileId: profile!.learningProfileId,
+                            proficiency: toProficiency(formData.proficiency),
+                        });
                         break;
                     case "domains":
-                        await updateProfile({ domains: formData.domains || [] });
+                        await updateLearningProfile({
+                            learningProfileId: profile!.learningProfileId,
+                            domains: formData.domains || [],
+                        });
                         break;
                     case "persona":
-                        await updateProfile({ persona: toPersona(formData.persona) });
+                        await updateLearningProfile({
+                            learningProfileId: profile!.learningProfileId,
+                            persona: toPersona(formData.persona),
+                        });
                         break;
                     case "goals":
-                        await updateProfile({ learningGoals: toLearningGoals(formData.learningGoals) });
+                        await updateLearningProfile({
+                            learningProfileId: profile!.learningProfileId,
+                            learningGoals: toLearningGoals(formData.learningGoals),
+                        });
                         break;
                     case "life":
-                        await updateProfile({
+                        await updateLearningProfile({
+                            learningProfileId: profile!.learningProfileId,
                             trainingRhythm: formData.trainingRhythm || "flow",
                             exposureChannels: formData.exposureChannels?.length ? formData.exposureChannels : ["l2_only"],
                         });
@@ -205,10 +263,20 @@ export default function OnboardingPage() {
                 return;
             }
 
-            await saveOnboarding({
-                displayName: formData.displayName || user.displayName || "Learner",
-                birthYear: formData.birthYear || 2000,
-                targetLanguage: formData.targetLanguage as "it" | "de" | "es",
+            let learningProfileId = activeLearningProfile?._id;
+            if (flow.kind === "first_language") {
+                await updateProfile({
+                    displayName: formData.displayName || user.displayName || "Learner",
+                    birthYear: formData.birthYear || 2000,
+                });
+                const targetLanguage = formData.targetLanguage as LanguageCode;
+                const selectedProfile = profiles.find((item) => item.language === targetLanguage)
+                    ?? await createLearningProfile({ language: targetLanguage });
+                learningProfileId = selectedProfile?._id;
+            }
+            if (!learningProfileId) throw new Error("No language profile to complete");
+            await completeLearningProfile({
+                learningProfileId,
                 proficiency: toProficiency(formData.proficiency),
                 domains: formData.domains || [],
                 interests: formData.interests || [],
@@ -216,14 +284,16 @@ export default function OnboardingPage() {
                 learningGoals: toLearningGoals(formData.learningGoals),
                 trainingRhythm: formData.trainingRhythm || "flow",
                 exposureChannels: formData.exposureChannels?.length ? formData.exposureChannels : ["l2_only"],
-            });
-            await saveSettings({
                 voice,
                 speed,
-                language: formData.targetLanguage as "it" | "de" | "es",
-                theme,
-                themeColor,
             });
+            if (flow.kind === "first_language") {
+                await saveSettings({
+                    theme,
+                    themeColor,
+                });
+            }
+            clearLanguageSetupReturn();
             playSound("hero.milestone");
             router.push("/");
         } catch (error) {
@@ -232,11 +302,15 @@ export default function OnboardingPage() {
         }
     };
 
-    const currentProgress = ((step + 1) / TOTAL_STEPS) * 100;
+    if (!flow || !currentStep) return null;
+
+    const currentProgress = ((stepIndex + 1) / flow.steps.length) * 100;
+    const isEditing = flow.kind === "profile_edit";
+    const isAdditionalLanguage = flow.kind === "additional_language";
 
     return (
         <div className="flex flex-col w-full pb-32">
-            {editingSection ? (
+            {isEditing && editingSection ? (
                 <div className="fixed top-0 left-0 z-50 flex w-full items-center justify-center border-b border-border/60 bg-background/80 px-16 py-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
                     <span className="text-sm font-semibold">Edit {PROFILE_EDIT_LABELS[editingSection]}</span>
                 </div>
@@ -249,7 +323,7 @@ export default function OnboardingPage() {
             <div className="flex flex-col py-12">
                 <AnimatePresence mode="wait">
                     <motion.div
-                        key={step}
+                        key={currentStep}
                         custom={direction}
                         initial={{ transform: `translateX(${direction * 24}px)`, opacity: 0 }}
                         animate={{ transform: "translateX(0px)", opacity: 1 }}
@@ -257,18 +331,18 @@ export default function OnboardingPage() {
                         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                         className="w-full"
                     >
-                        {step === 0 && <NameStep value={formData.displayName || ""} onChange={(v: string) => updateData({ displayName: v })} onNext={editingSection ? handleComplete : nextStep} />}
-                        {step === 1 && <AgeStep name={formData.displayName || ""} value={formData.birthYear || 2000} onChange={(v: number) => updateData({ birthYear: v })} onNext={nextStep} />}
-                        {step === 2 && <LanguageStep name={formData.displayName || ""} value={formData.targetLanguage || ""} onChange={(v: string) => updateData({ targetLanguage: v })} />}
-                        {step === 3 && <ProficiencyStep name={formData.displayName || ""} language={formData.targetLanguage || ""} value={formData.proficiency || 0} onChange={(v: number) => updateData({ proficiency: v })} onNext={nextStep} />}
-                        {step === 4 && <DomainStep name={formData.displayName || ""} value={formData.domains || []} onChange={(v: string[]) => updateData({ domains: v })} />}
-                        {step === 5 && <InterestStep name={formData.displayName || ""} value={formData.interests || []} onChange={(v: string[]) => updateData({ interests: v })} />}
-                        {step === 6 && <PersonaStep name={formData.displayName || ""} value={formData.persona || 0} onChange={(v: number) => updateData({ persona: v })} onNext={nextStep} />}
-                        {step === 7 && <LearningGoalStep name={formData.displayName || ""} value={formData.learningGoals || []} onChange={(v: number[]) => updateData({ learningGoals: v })} onNext={nextStep} />}
-                        {step === 8 && <LanguageLifeStep rhythm={formData.trainingRhythm || "flow"} exposure={formData.exposureChannels || ["l2_only"]} onRhythmChange={(value) => updateData({ trainingRhythm: value })} onExposureChange={(value) => updateData({ exposureChannels: value })} />}
-                        {step === 9 && <AppearanceStep theme={theme} themeColor={themeColor} onThemeChange={setTheme} onThemeColorChange={setThemeColor} />}
-                        {step === 10 && <VoiceStep />}
-                        {step === 11 && <SummaryStep data={formData} onBack={prevStep} onComplete={handleComplete} />}
+                        {currentStep === "name" && <NameStep value={formData.displayName || ""} onChange={(v: string) => updateData({ displayName: v })} onNext={isEditing ? handleComplete : nextStep} />}
+                        {currentStep === "birthYear" && <AgeStep name={formData.displayName || ""} value={formData.birthYear || 2000} onChange={(v: number) => updateData({ birthYear: v })} onNext={nextStep} />}
+                        {currentStep === "language" && <LanguageStep name={formData.displayName || ""} value={formData.targetLanguage || ""} onChange={(v: string) => updateData({ targetLanguage: v })} />}
+                        {currentStep === "proficiency" && <ProficiencyStep name={formData.displayName || ""} language={formData.targetLanguage || ""} value={formData.proficiency || 0} onChange={(v: number) => updateData({ proficiency: v })} onNext={nextStep} />}
+                        {currentStep === "domains" && <DomainStep name={formData.displayName || ""} value={formData.domains || []} onChange={(v: string[]) => updateData({ domains: v })} />}
+                        {currentStep === "interests" && <InterestStep name={formData.displayName || ""} value={formData.interests || []} onChange={(v: string[]) => updateData({ interests: v })} />}
+                        {currentStep === "persona" && <PersonaStep name={formData.displayName || ""} value={formData.persona || 0} onChange={(v: number) => updateData({ persona: v })} onNext={nextStep} />}
+                        {currentStep === "goals" && <LearningGoalStep name={formData.displayName || ""} value={formData.learningGoals || []} onChange={(v: number[]) => updateData({ learningGoals: v })} onNext={nextStep} />}
+                        {currentStep === "life" && <LanguageLifeStep rhythm={formData.trainingRhythm || "flow"} exposure={formData.exposureChannels || ["l2_only"]} onRhythmChange={(value) => updateData({ trainingRhythm: value })} onExposureChange={(value) => updateData({ exposureChannels: value })} />}
+                        {currentStep === "appearance" && <AppearanceStep theme={theme} themeColor={themeColor} onThemeChange={setTheme} onThemeColorChange={setThemeColor} />}
+                        {currentStep === "voice" && <VoiceStep />}
+                        {currentStep === "summary" && <SummaryStep data={formData} variant={isAdditionalLanguage ? "additional_language" : "first_language"} onBack={prevStep} onComplete={handleComplete} />}
                     </motion.div>
                 </AnimatePresence>
             </div>
@@ -277,7 +351,7 @@ export default function OnboardingPage() {
             <div className="fixed bottom-0 left-0 w-full p-6 sm:p-8 z-[100] flex justify-between items-end pointer-events-none">
                 {/* Back Button */}
                 <div className="pointer-events-auto">
-                    {editingSection ? (
+                    {isEditing ? (
                         <Button
                             variant="ghost"
                             size="icon"
@@ -287,7 +361,17 @@ export default function OnboardingPage() {
                         >
                             <ChevronLeft className="w-6 h-6" />
                         </Button>
-                    ) : step > 0 && step < TOTAL_STEPS - 1 && (
+                    ) : isAdditionalLanguage && stepIndex === 0 ? (
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => void cancelAdditionalLanguageSetup()}
+                            aria-label="Cancel language setup"
+                            className="rounded-full w-14 h-14 border border-border bg-background/80 backdrop-blur-xl shadow-lg text-muted-foreground hover:text-primary"
+                        >
+                            <ChevronLeft className="w-6 h-6" />
+                        </Button>
+                    ) : stepIndex > 0 && currentStep !== "summary" && (
                         <Button
                             variant="ghost"
                             size="icon"
@@ -302,7 +386,7 @@ export default function OnboardingPage() {
                 {/* Continue/Next Button */}
                 <div className="pointer-events-auto">
                     <AnimatePresence>
-                        {(editingSection || step !== TOTAL_STEPS - 1) && (
+                        {(isEditing || currentStep !== "summary") && (
                             <motion.div
                                 initial={{ scale: 0.94, opacity: 0 }}
                                 animate={{ scale: 1, opacity: 1 }}
@@ -310,44 +394,45 @@ export default function OnboardingPage() {
                                 key="continue-btn"
                             >
                                 <Button
-                                    onClick={editingSection ? handleComplete : nextStep}
+                                    onClick={isEditing ? handleComplete : nextStep}
                                     disabled={
-                                        (step === 0 && !formData.displayName) ||
-                                        (step === 1 && !formData.birthYear) ||
-                                        (step === 2 && !formData.targetLanguage) ||
-                                        (step === 3 && !formData.proficiency) ||
-                                        (step === 4 && (formData.domains?.length || 0) > 5) ||
-                                        (step === 5 && (formData.interests?.length || 0) > MAX_DIGEST_INTERESTS) ||
-                                        (step === 6 && !formData.persona) ||
-                                        (step === 7 && (formData.learningGoals?.length || 0) < 1)
+                                        (currentStep === "name" && !formData.displayName) ||
+                                        (currentStep === "birthYear" && !formData.birthYear) ||
+                                        (currentStep === "language" && !formData.targetLanguage) ||
+                                        (currentStep === "proficiency" && !formData.proficiency) ||
+                                        (currentStep === "domains" && (formData.domains?.length || 0) > 5) ||
+                                        (currentStep === "interests" && (formData.interests?.length || 0) > MAX_DIGEST_INTERESTS) ||
+                                        (currentStep === "persona" && !formData.persona) ||
+                                        (currentStep === "goals" && (formData.learningGoals?.length || 0) < 1)
                                     }
                                     size="lg"
                                     className={cn(
                                         "rounded-full h-14 px-8 text-lg font-bold shadow-xl transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)]",
                                         (
-                                            (step === 0 && formData.displayName) ||
-                                            (step === 1 && formData.birthYear) ||
-                                            (step === 2 && formData.targetLanguage) ||
-                                            (step === 3 && formData.proficiency) ||
-                                            step === 4 || // Domains optional
-                                            step === 5 || // Interests optional
-                                            (step === 6 && formData.persona) ||
-                                            (step === 7 && (formData.learningGoals?.length || 0) >= 1) ||
-                                            step === 8 ||
-                                            step === 9
+                                            (currentStep === "name" && formData.displayName) ||
+                                            (currentStep === "birthYear" && formData.birthYear) ||
+                                            (currentStep === "language" && formData.targetLanguage) ||
+                                            (currentStep === "proficiency" && formData.proficiency) ||
+                                            currentStep === "domains" ||
+                                            currentStep === "interests" ||
+                                            (currentStep === "persona" && formData.persona) ||
+                                            (currentStep === "goals" && (formData.learningGoals?.length || 0) >= 1) ||
+                                            currentStep === "life" ||
+                                            currentStep === "appearance" ||
+                                            currentStep === "voice"
                                         )
                                             ? cn(
                                                 "bg-primary text-primary-foreground shadow-primary/30 opacity-100",
-                                                !editingSection && "hover:scale-105 active:scale-95",
+                                                !isEditing && "hover:scale-105 active:scale-95",
                                             )
                                             : cn(
                                                 "bg-muted text-muted-foreground opacity-50 grayscale cursor-not-allowed",
-                                                !editingSection && "hover:scale-100",
+                                                !isEditing && "hover:scale-100",
                                             )
                                     )}
                                 >
-                                    {editingSection ? "Save changes" : "Continue"}
-                                    {editingSection ? <Save className="ml-2 w-5 h-5" /> : <ArrowRight className="ml-2 w-5 h-5" />}
+                                    {isEditing ? "Save changes" : "Continue"}
+                                    {isEditing ? <Save className="ml-2 w-5 h-5" /> : <ArrowRight className="ml-2 w-5 h-5" />}
                                 </Button>
                             </motion.div>
                         )}

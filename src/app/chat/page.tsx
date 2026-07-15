@@ -14,6 +14,7 @@ import {
     MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import { useLanguage, LANGUAGES, type LanguageCode } from "@/components/language-context";
+import { LanguageProfileSwitcher } from "@/components/language-profile-switcher";
 import { useAuth } from "@/components/auth-context";
 import { useOnboarding } from "@/components/onboarding-provider";
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
@@ -140,7 +141,7 @@ const FOCUS_QUICK_ACTION_MESSAGES: Record<FocusQuickAction, string> = {
 // =============================================================================
 
 export default function ChatPage() {
-    const { language } = useLanguage();
+    const { language, learningProfileId } = useLanguage();
     const langConfig = LANGUAGES[language];
     const { user } = useAuth();
     const { profile } = useOnboarding();
@@ -211,7 +212,35 @@ export default function ChatPage() {
     const [historyOpen, setHistoryOpen] = useState(false);
     const [shouldResumeSessionArtifact, setShouldResumeSessionArtifact] = useState(false);
     const [openedReadingPiece, setOpenedReadingPiece] = useState<Doc<"readingLabPieces"> | null>(null);
+    const sessionProfileRef = useRef<string | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+    useEffect(() => {
+        if (!learningProfileId) return;
+        const nextProfileId = String(learningProfileId);
+        if (sessionProfileRef.current && sessionProfileRef.current !== nextProfileId) {
+            clearStoredChatSession();
+            clearStoredChatMode();
+            clearStoredRoleplaySessionId();
+            setSelectedSessionId(null);
+            setSession(null);
+            setMessages([]);
+            setTurnCount(0);
+            setIsReadingLabActive(false);
+            setIsRoleplayActive(false);
+            setIsGuidedLearningActive(false);
+            setActiveRoleplaySessionId(null);
+            setActiveGuidedLearningSessionId(null);
+            setOpenedFocusReadingId(null);
+            setOpenedReadingPiece(null);
+            setMasteryMissionId(null);
+            setMasteryLaunch(null);
+            setHistoryOpen(false);
+            setShouldResumeSessionArtifact(false);
+            setIsLoadingSession(false);
+        }
+        sessionProfileRef.current = nextProfileId;
+    }, [learningProfileId]);
     const chatFaceExpression = useL2ExpressionSequence({
         target: "main-chat",
         settleExpression: chatSettledExpression,
@@ -227,11 +256,18 @@ export default function ChatPage() {
     const reviewGenerationSessionRef = useRef<string | null>(null);
     const selectedSessionDoc = useQuery(
         api.chat.getSession,
-        user && selectedSessionId ? { sessionId: selectedSessionId } : "skip",
+        user && selectedSessionId && learningProfileId
+            ? { sessionId: selectedSessionId, learningProfileId }
+            : "skip",
+    );
+    const sessionBelongsToActiveProfile = Boolean(
+        learningProfileId && session?.learningProfileId === learningProfileId,
     );
     const focusQuery = useQuery(
         api.chat.getConversationFocus,
-        user && selectedSessionId ? { sessionId: selectedSessionId } : "skip",
+        user && selectedSessionId && sessionBelongsToActiveProfile
+            ? { sessionId: selectedSessionId }
+            : "skip",
     );
     const conversationFocus = (focusQuery ?? null) as ConversationFocusPreview | null;
     const activeConversationFocus = conversationFocus?.status === "active" ? conversationFocus : null;
@@ -239,37 +275,51 @@ export default function ChatPage() {
     const effectiveLangConfig = LANGUAGES[effectiveLanguage];
     const openedFocusReadingDoc = useQuery(
         api.digest.get,
-        openedFocusReadingId ? { id: openedFocusReadingId } : "skip",
+        openedFocusReadingId && learningProfileId
+            ? { id: openedFocusReadingId, learningProfileId }
+            : "skip",
     );
     const messageDocs = useQuery(
         api.chat.listMessages,
-        session ? { sessionId: session.id as Id<"chatSessions"> } : "skip",
+        session && sessionBelongsToActiveProfile
+            ? { sessionId: session.id as Id<"chatSessions"> }
+            : "skip",
     );
     const sessionReadingPiece = useQuery(
         api.readingLab.getForSession,
-        session ? { sessionId: session.id as Id<"chatSessions"> } : "skip",
+        session && sessionBelongsToActiveProfile
+            ? { sessionId: session.id as Id<"chatSessions"> }
+            : "skip",
     );
-    const sessionRoleplay = useActiveRoleplaySession(activeRoleplaySessionId);
+    const sessionRoleplay = useActiveRoleplaySession(
+        sessionBelongsToActiveProfile ? activeRoleplaySessionId : null,
+    );
     const sessionRoleplayReview = sessionRoleplay
         ? (sessionRoleplay as { review?: RoleplayReview }).review
         : undefined;
     const roleplayMessageDocs = useQuery(
         api.roleplay.listMessages,
-        activeRoleplaySessionId ? { roleplaySessionId: activeRoleplaySessionId } : "skip",
+        activeRoleplaySessionId && sessionBelongsToActiveProfile
+            ? { roleplaySessionId: activeRoleplaySessionId }
+            : "skip",
     );
     const resumableGuidedLearningSession = useQuery(
         api.guidedLearning.getForChatSession,
-        isGuidedLearningActive && shouldResumeSessionArtifact && session
+        isGuidedLearningActive && shouldResumeSessionArtifact && session && sessionBelongsToActiveProfile
             ? { chatSessionId: session.id as Id<"chatSessions"> }
             : "skip",
     );
     const guidedLearningSession = useQuery(
         api.guidedLearning.get,
-        activeGuidedLearningSessionId ? { sessionId: activeGuidedLearningSessionId } : "skip",
+        activeGuidedLearningSessionId && sessionBelongsToActiveProfile
+            ? { sessionId: activeGuidedLearningSessionId }
+            : "skip",
     );
     const guidedLearningMessageDocs = useQuery(
         api.guidedLearning.listMessages,
-        activeGuidedLearningSessionId ? { sessionId: activeGuidedLearningSessionId } : "skip",
+        activeGuidedLearningSessionId && sessionBelongsToActiveProfile
+            ? { sessionId: activeGuidedLearningSessionId }
+            : "skip",
     );
     const guidedLearningMessages: DisplayMessage[] = [
         ...(guidedLearningMessageDocs ?? []).map((message) => ({
@@ -311,7 +361,7 @@ export default function ChatPage() {
     });
     const sessionHistory = usePaginatedQuery(
         api.chat.listSessionHistory,
-        user && historyOpen ? {} : "skip",
+        user && historyOpen && learningProfileId ? { learningProfileId } : "skip",
         { initialNumItems: 12 },
     );
     const createSession = useMutation(api.chat.createSession);
@@ -368,7 +418,10 @@ export default function ChatPage() {
     }, [user?.uid]);
 
     useEffect(() => {
-        if (!user?.uid || !selectedSessionId) return;
+        if (!user?.uid || !selectedSessionId) {
+            if (user?.uid) setIsLoadingSession(false);
+            return;
+        }
         if (selectedSessionDoc === undefined) {
             setIsLoadingSession(true);
             return;
@@ -409,8 +462,11 @@ export default function ChatPage() {
     }, [activeRoleplaySessionId, selectedSessionDoc, selectedSessionId, user?.uid]);
 
     const ensureSession = useCallback(async () => {
-        if (session) return session;
-        const baseSessionDoc = await createSession();
+        if (session && sessionBelongsToActiveProfile) return session;
+        if (!learningProfileId) return null;
+        const requestedProfileId = String(learningProfileId);
+        const baseSessionDoc = await createSession({ learningProfileId });
+        if (sessionProfileRef.current !== requestedProfileId) return null;
         if (!baseSessionDoc) return null;
         const nextSession = chatSessionFromDoc(baseSessionDoc);
         setStoredChatSession(nextSession.id as Id<"chatSessions">);
@@ -418,7 +474,7 @@ export default function ChatPage() {
         setSession(nextSession);
         setTurnCount(nextSession.turnCount);
         return nextSession;
-    }, [createSession, session]);
+    }, [createSession, learningProfileId, session, sessionBelongsToActiveProfile]);
 
     useEffect(() => {
         if (!messageDocs || !session) return;
@@ -536,7 +592,8 @@ export default function ChatPage() {
         setIsLoadingSession(true);
         try {
             playSound("interaction.tap");
-            const created = await createSession();
+            if (!learningProfileId) return;
+            const created = await createSession({ learningProfileId });
             if (!created) return;
             const newSession = chatSessionFromDoc(created);
             if (!isMountedRef.current) return;
@@ -580,8 +637,8 @@ export default function ChatPage() {
     }, [stopTTS]);
 
     const handleTranslate = useCallback(async (text: string): Promise<string> => {
-        return await translateChatText({ text, language: effectiveLangConfig.label });
-    }, [effectiveLangConfig.label, translateChatText]);
+        return await translateChatText({ text });
+    }, [translateChatText]);
 
     // ==========================================================================
     // Send Message
@@ -616,7 +673,6 @@ export default function ChatPage() {
                 clientTurnId: crypto.randomUUID(),
                 expectedTurnCount: turnCount,
                 content: trimmedMessage,
-                language: effectiveLanguage,
                 ...(quickAction ? { quickAction } : {}),
             });
             const userMessageDoc = completedTurn.userMessage;
@@ -668,7 +724,7 @@ export default function ChatPage() {
                 setIsSending(false);
             }
         }
-    }, [ensureSession, user?.uid, profile, effectiveLanguage, isSending, turnCount, sendChatMessage, playSound]);
+    }, [ensureSession, user?.uid, profile, isSending, turnCount, sendChatMessage, playSound]);
 
     const handleSend = useCallback(async () => {
         const messageText = input.trim();
@@ -875,7 +931,6 @@ export default function ChatPage() {
             const transcription = await transcribeAudio({
                 base64Audio,
                 mimeType,
-                language: effectiveLangConfig.label,
             });
 
             setInput(prev => {
@@ -1021,7 +1076,8 @@ export default function ChatPage() {
             try {
                 const activeSession = session ?? await ensureSession();
                 if (!activeSession) throw new Error("Could not open this Mission.");
-                const launch = await openMasteryMission({ missionId }) as MasteryLaunch;
+                if (!learningProfileId) throw new Error("No active learning profile");
+                const launch = await openMasteryMission({ learningProfileId, missionId }) as MasteryLaunch;
                 if (launch.kind !== "reading_lab" && launch.kind !== "roleplay") throw new Error("This Mission opens elsewhere.");
                 setMasteryMissionId(missionId);
                 setMasteryLaunch(launch);
@@ -1037,7 +1093,7 @@ export default function ChatPage() {
                 toast.error(error instanceof Error ? error.message : "Could not open this Mission.");
             }
         })();
-    }, [ensureSession, isLoadingSession, openMasteryMission, session]);
+    }, [ensureSession, isLoadingSession, learningProfileId, openMasteryMission, session]);
 
     const handleExitRoleplay = useCallback(() => {
         playSound("navigation.backward");
@@ -1135,7 +1191,6 @@ export default function ChatPage() {
                 pressure: "gentle",
                 difficulty: "simple",
                 castMode: "one",
-                language: langConfig.label,
             });
             if (!generated) throw new Error("Could not create retry roleplay.");
             const started = await startRoleplay({ roleplaySessionId: generated._id });
@@ -1158,7 +1213,7 @@ export default function ChatPage() {
                 setIsSending(false);
             }
         }
-    }, [generateRoleplayScenario, isSending, langConfig.label, session, sessionRoleplay, sessionRoleplayReview, startRoleplay]);
+    }, [generateRoleplayScenario, isSending, session, sessionRoleplay, sessionRoleplayReview, startRoleplay]);
 
     const handleLearnRoleplayWeakPoint = useCallback(() => {
         if (!sessionRoleplayReview) return;
@@ -1238,6 +1293,8 @@ export default function ChatPage() {
                         <L2Face expression={chatFaceExpression} size="guide" />
                     </div>
                 )}
+
+                <LanguageProfileSwitcher />
 
                 {/* Turn Counter */}
                 {!isLoadingSession && session && (
@@ -1365,7 +1422,6 @@ export default function ChatPage() {
                                     {session ? (
                                         <GuidedLearningFlow
                                             chatSessionId={session.id as Id<"chatSessions">}
-                                            languageLabel={langConfig.label}
                                             initialTarget={pendingGuidedLearningTarget ?? undefined}
                                             onExit={handleExitGuidedLearning}
                                             onStarted={(guidedLearningSessionId) => {
@@ -1382,7 +1438,6 @@ export default function ChatPage() {
                                     {session ? (
                                         <RoleplayFlow
                                             chatSessionId={session.id as Id<"chatSessions">}
-                                            languageLabel={langConfig.label}
                                             preset={masteryLaunch?.kind === "roleplay" ? masteryLaunch : undefined}
                                             masteryMissionId={masteryMissionId ?? undefined}
                                             initialLearningFocus={pendingRoleplayLearningFocus ?? undefined}
@@ -1821,7 +1876,6 @@ export default function ChatPage() {
             </AnimatePresence>
             <RoleplayCoachSidebar
                 roleplaySessionId={activeRoleplaySessionId}
-                languageLabel={langConfig.label}
                 currentDraft={input}
                 phase={sessionRoleplay?.status === "completed" ? "review" : "live"}
                 open={coachOpen}
@@ -1832,7 +1886,7 @@ export default function ChatPage() {
                 onRequestedPromptHandled={handleCoachPromptHandled}
                 onBusyChange={setRoleplaySystemWaiting}
             />
-            {session && user && (
+            {session && user && learningProfileId && (
                 <ConversationFocusPicker
                     open={focusPickerOpen}
                     onOpenChange={(open) => {
@@ -1840,7 +1894,7 @@ export default function ChatPage() {
                         if (!open) window.requestAnimationFrame(() => focusTriggerRef.current?.focus());
                     }}
                     sessionId={session.id as Id<"chatSessions">}
-                    language={effectiveLanguage}
+                    learningProfileId={learningProfileId}
                     currentFocus={conversationFocus}
                 />
             )}
@@ -1856,7 +1910,6 @@ export default function ChatPage() {
                                 focus: {
                                     kind: "reading",
                                     source: "reading_selection",
-                                    language: effectiveLanguage,
                                     readingId: openedFocusReadingDoc._id,
                                     selectedText: selection.text,
                                     contextSentence: selection.context,
@@ -1927,7 +1980,7 @@ function RoleplayReviewCard({
     const [paceOpen, setPaceOpen] = useState(false);
     const [savingTerm, setSavingTerm] = useState<string | null>(null);
     const [savedTermIds, setSavedTermIds] = useState<Map<string, Id<"terms">>>(new Map());
-    const { language } = useLanguage();
+    const { learningProfileId } = useLanguage();
     const { playSound } = useSoundEffects();
     const getTermMeaning = useAction(api.ai.getTermMeaning);
     const addOrAppendMeaning = useMutation(api.terms.addOrAppendMeaning);
@@ -1964,10 +2017,10 @@ function RoleplayReviewCard({
             const meaning = await getTermMeaning({
                 term: candidate.term,
                 contextSentence,
-                language: LANGUAGES[language].label,
             });
+            if (!learningProfileId) throw new Error("No active learning profile");
             const result = await addOrAppendMeaning({
-                language,
+                learningProfileId,
                 term: meaning.term,
                 meaning: {
                     translation: meaning.translation,

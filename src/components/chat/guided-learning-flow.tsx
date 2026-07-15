@@ -35,7 +35,6 @@ type WizardStage = "choose" | "review" | "starting";
 
 type GuidedLearningFlowProps = {
   chatSessionId: Id<"chatSessions">;
-  languageLabel: string;
   onExit: () => void;
   onStarted: (sessionId: Id<"guidedLearningSessions">) => void;
   initialTarget?: LearningTarget;
@@ -63,7 +62,6 @@ const categoryIcons: Record<string, LucideIcon> = {
 
 export function GuidedLearningFlow({
   chatSessionId,
-  languageLabel,
   onExit,
   onStarted,
   initialTarget,
@@ -91,7 +89,6 @@ export function GuidedLearningFlow({
         chatSessionId,
         target: resolvedTarget,
         difficulty,
-        language: languageLabel,
       }) as Doc<"guidedLearningSessions"> | null;
       if (!session) throw new Error("L2 could not start this session.");
       onStarted(session._id);

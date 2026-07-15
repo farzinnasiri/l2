@@ -1,5 +1,5 @@
 import { DOMAIN_LABELS } from "@/constants/onboarding";
-import type { UserProfile } from "@/types/user";
+import type { CoachProfile } from "@/lib/coach/types";
 import { ADJACENT_TOPICS } from "@/lib/reading-lab-topics";
 import { seededRandom, shuffleWithSeed } from "@/lib/deterministic-random";
 
@@ -137,7 +137,7 @@ function fallbackTopicForDomain(domainId: string): string {
 }
 
 function selectTopic(
-  profile: UserProfile,
+  profile: CoachProfile,
   itemIndex: number,
   seed: string,
   override?: TopicOverride | string,
@@ -172,7 +172,7 @@ function selectTopic(
 }
 
 export function selectReadingLabScenario(
-  profile: UserProfile,
+  profile: CoachProfile,
   itemIndex: number,
   topicOverride?: TopicOverride | string,
   seedSalt = "reading-lab",

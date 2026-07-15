@@ -1,14 +1,16 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
 import {
   readingLabRequestValidator,
   readingLabScenarioValidator,
   readingLabStatusValidator,
   contentParagraphValidator,
 } from "./validators";
-import { maybeUserId, requireUserId } from "./users";
+import { maybeUserId } from "./users";
 import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
 import { emitSuccess } from "./lib/observability";
+import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
 
 const READING_LAB_LIMITS = {
   listLimit: 20,
@@ -27,6 +29,13 @@ function wordStats(paragraphs: Array<{ sentences: Array<{ text: string }> }>) {
   };
 }
 
+async function requireOwnedPiece(ctx: Parameters<typeof requireOwnedLearningProfile>[0], id: Id<"readingLabPieces">) {
+  const piece = await ctx.db.get(id);
+  if (!piece) throw new ConvexError("Reading not found");
+  const { userId } = await requireOwnedLearningProfile(ctx, piece.learningProfileId);
+  return { piece, userId };
+}
+
 export const getForSession = query({
   args: {
     sessionId: v.id("chatSessions"),
@@ -35,26 +44,25 @@ export const getForSession = query({
     const userId = await maybeUserId(ctx);
     if (!userId) return null;
     const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    if (!session) throw new ConvexError("Session not found");
+    const profile = await ctx.db.get(session.learningProfileId);
+    if (!profile || profile.userId !== userId) throw new ConvexError("Session not found");
 
     return await ctx.db
       .query("readingLabPieces")
-      .withIndex("by_userId_and_sessionId_and_createdAt", (q) =>
-        q.eq("userId", userId).eq("sessionId", args.sessionId),
-      )
+      .withIndex("by_sessionId_and_createdAt", (q) => q.eq("sessionId", args.sessionId))
       .order("desc")
       .first();
   },
 });
 
 export const listRecent = query({
-  args: {},
-  handler: async (ctx) => {
-    const userId = await maybeUserId(ctx);
-    if (!userId) return [];
+  args: { learningProfileId: v.id("learningProfiles") },
+  handler: async (ctx, args) => {
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     return await ctx.db
       .query("readingLabPieces")
-      .withIndex("by_userId_and_status_and_createdAt", (q) => q.eq("userId", userId).eq("status", "ready"))
+      .withIndex("by_learningProfileId_and_status_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", "ready"))
       .order("desc")
       .take(READING_LAB_LIMITS.listLimit);
   },
@@ -66,9 +74,7 @@ export const markFailed = mutation({
     error: v.string(),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const piece = await ctx.db.get(args.id);
-    if (!piece || piece.userId !== userId) throw new ConvexError("Reading not found");
+    const { piece } = await requireOwnedPiece(ctx, args.id);
     if (piece.status === "ready" || piece.status === "failed") throw new ConvexError("Reading generation is already finished");
     await ctx.db.patch(args.id, {
       status: "failed",
@@ -86,13 +92,13 @@ export const createPending = internalMutation({
     masteryMissionId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
     const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    if (!session) throw new ConvexError("Session not found");
+    await requireOwnedLearningProfile(ctx, session.learningProfileId);
 
     const now = Date.now();
     const id = await ctx.db.insert("readingLabPieces", {
-      userId,
+      learningProfileId: session.learningProfileId,
       sessionId: args.sessionId,
       status: "queued",
       request: args.request,
@@ -103,7 +109,7 @@ export const createPending = internalMutation({
       updatedAt: now,
     });
     const coachSessionId = await ctx.db.insert("coachSessions", {
-      userId,
+      learningProfileId: session.learningProfileId,
       mode: "reading_lab",
       historyVisible: false,
       legacyChatSessionId: args.sessionId,
@@ -123,9 +129,7 @@ export const recordConsumption = mutation({
     progress: v.number(),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const piece = await ctx.db.get(args.id);
-    if (!piece || piece.userId !== userId) throw new ConvexError("Reading not found");
+    const { piece, userId } = await requireOwnedPiece(ctx, args.id);
     if (piece.status !== "ready") throw new ConvexError("Reading is not ready");
 
     const now = Date.now();
@@ -139,6 +143,7 @@ export const recordConsumption = mutation({
     if (progress >= 100 && !piece.consumedAt) {
       await completeMasteryMission(ctx, {
         userId,
+        learningProfileId: piece.learningProfileId,
         missionId: piece.masteryMissionId,
         sourceId: String(piece._id),
       });
@@ -160,9 +165,7 @@ export const updateProgress = internalMutation({
     scenario: v.optional(readingLabScenarioValidator),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const piece = await ctx.db.get(args.id);
-    if (!piece || piece.userId !== userId) throw new ConvexError("Reading not found");
+    const { piece } = await requireOwnedPiece(ctx, args.id);
     if (piece.status === "ready" || piece.status === "failed") throw new ConvexError("Reading generation is already finished");
     const patch = {
       status: args.status,
@@ -185,9 +188,7 @@ export const complete = internalMutation({
     scenario: readingLabScenarioValidator,
   },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const piece = await ctx.db.get(args.id);
-    if (!piece || piece.userId !== userId) throw new ConvexError("Reading not found");
+    const { piece } = await requireOwnedPiece(ctx, args.id);
     if (piece.status === "ready" || piece.status === "failed") throw new ConvexError("Reading generation is already finished");
 
     const stats = wordStats(args.paragraphs);
@@ -219,9 +220,7 @@ export const fail = internalMutation({
     error: v.string(),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const piece = await ctx.db.get(args.id);
-    if (!piece || piece.userId !== userId) throw new ConvexError("Reading not found");
+    const { piece } = await requireOwnedPiece(ctx, args.id);
     if (piece.status === "ready" || piece.status === "failed") return piece;
     await ctx.db.patch(args.id, {
       status: "failed",

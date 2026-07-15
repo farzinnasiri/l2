@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { languageValidator, srsLevelValidator, termMeaningValidator } from "./validators";
-import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
+import { srsLevelValidator, termMeaningValidator } from "./validators";
+import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
 import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
 import { emitSuccess } from "./lib/observability";
 
@@ -26,19 +26,18 @@ function sortTerms<T extends { createdAt: number; status: number; reviewCount: n
 
 export const list = query({
   args: {
-    language: languageValidator,
+    learningProfileId: v.id("learningProfiles"),
     search: v.optional(v.string()),
     favoriteOnly: v.optional(v.boolean()),
     sortBy: v.optional(sortFieldValidator),
     sortDir: v.optional(sortDirValidator),
   },
   handler: async (ctx, args) => {
-    const userId = await maybeUserId(ctx);
-    if (!userId) return [];
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const terms = await ctx.db
       .query("terms")
-      .withIndex("by_userId_and_language_and_createdAt", (q) =>
-        q.eq("userId", userId).eq("language", args.language),
+      .withIndex("by_learningProfileId_and_createdAt", (q) =>
+        q.eq("learningProfileId", learningProfile._id),
       )
       .order("desc")
       .take(TERMS_LIST_LIMIT);
@@ -59,19 +58,18 @@ export const list = query({
 });
 
 export const get = query({
-  args: { id: v.id("terms") },
+  args: { id: v.id("terms"), learningProfileId: v.id("learningProfiles") },
   handler: async (ctx, args) => {
-    const userId = await maybeUserId(ctx);
-    if (!userId) return null;
+    await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const term = await ctx.db.get(args.id);
-    if (!term || term.userId !== userId) return null;
+    if (!term || term.learningProfileId !== args.learningProfileId) return null;
     return term;
   },
 });
 
 export const create = mutation({
   args: {
-    language: languageValidator,
+    learningProfileId: v.id("learningProfiles"),
     term: v.string(),
     meanings: v.array(termMeaningValidator),
     notes: v.optional(v.string()),
@@ -79,14 +77,17 @@ export const create = mutation({
     masteryMissionId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args) => {
-    const userId = await getOrCreateUserId(ctx);
+    const { userId, learningProfile } = await requireCompletedLearningProfile(
+      ctx,
+      args.learningProfileId,
+    );
     const normalizedTerm = args.term.trim();
     const termLower = normalizedTerm.toLowerCase();
 
     const existing = await ctx.db
       .query("terms")
-      .withIndex("by_userId_and_language_and_termLower", (q) =>
-        q.eq("userId", userId).eq("language", args.language).eq("termLower", termLower),
+      .withIndex("by_learningProfileId_and_termLower", (q) =>
+        q.eq("learningProfileId", learningProfile._id).eq("termLower", termLower),
       )
       .first();
 
@@ -96,8 +97,8 @@ export const create = mutation({
 
     const now = Date.now();
     const id = await ctx.db.insert("terms", {
-      userId,
-      language: args.language,
+      learningProfileId: learningProfile._id,
+      language: learningProfile.language,
       term: normalizedTerm,
       termLower,
       meanings: args.meanings,
@@ -112,14 +113,18 @@ export const create = mutation({
     });
     if (args.masteryMissionId) {
       const mission = await ctx.db.get(args.masteryMissionId);
-      if (!mission || mission.userId !== userId || mission.launch.kind !== "capture") {
+      if (
+        !mission ||
+        mission.learningProfileId !== learningProfile._id ||
+        mission.launch.kind !== "capture"
+      ) {
         throw new ConvexError("Capture Mission not found");
       }
-      await completeMasteryMission(ctx, { userId, missionId: mission._id, sourceId: String(id) });
+      await completeMasteryMission(ctx, { userId, learningProfileId: learningProfile._id, missionId: mission._id, sourceId: String(id) });
     }
     await emitSuccess(ctx, "term_add", String(userId), {
       "term.id": String(id),
-      "term.language": args.language,
+      "term.language": learningProfile.language,
       "term.meaning_count": args.meanings.length,
       "term.initial_status": args.status,
       "term.from_mastery_mission": args.masteryMissionId !== undefined,
@@ -130,18 +135,21 @@ export const create = mutation({
 
 export const addOrAppendMeaning = mutation({
   args: {
-    language: languageValidator,
+    learningProfileId: v.id("learningProfiles"),
     term: v.string(),
     meaning: termMeaningValidator,
   },
   handler: async (ctx, args) => {
-    const userId = await getOrCreateUserId(ctx);
+    const { userId, learningProfile } = await requireCompletedLearningProfile(
+      ctx,
+      args.learningProfileId,
+    );
     const normalizedTerm = args.term.trim();
     const termLower = normalizedTerm.toLowerCase();
     const existing = await ctx.db
       .query("terms")
-      .withIndex("by_userId_and_language_and_termLower", (q) =>
-        q.eq("userId", userId).eq("language", args.language).eq("termLower", termLower),
+      .withIndex("by_learningProfileId_and_termLower", (q) =>
+        q.eq("learningProfileId", learningProfile._id).eq("termLower", termLower),
       )
       .first();
 
@@ -159,7 +167,7 @@ export const addOrAppendMeaning = mutation({
       }
       await emitSuccess(ctx, "term_meaning_add", String(userId), {
         "term.id": String(existing._id),
-        "term.language": args.language,
+        "term.language": learningProfile.language,
         "term.created": false,
         "term.duplicate": duplicate,
         "term.restored": restored,
@@ -169,8 +177,8 @@ export const addOrAppendMeaning = mutation({
 
     const now = Date.now();
     const id = await ctx.db.insert("terms", {
-      userId,
-      language: args.language,
+      learningProfileId: learningProfile._id,
+      language: learningProfile.language,
       term: normalizedTerm,
       termLower,
       meanings: [args.meaning],
@@ -185,7 +193,7 @@ export const addOrAppendMeaning = mutation({
     });
     await emitSuccess(ctx, "term_meaning_add", String(userId), {
       "term.id": String(id),
-      "term.language": args.language,
+      "term.language": learningProfile.language,
       "term.created": true,
       "term.duplicate": false,
       "term.restored": false,
@@ -204,11 +212,9 @@ export const update = mutation({
     favorite: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
     const term = await ctx.db.get(args.id);
-    if (!term || term.userId !== userId) {
-      throw new ConvexError("Term not found");
-    }
+    if (!term) throw new ConvexError("Term not found");
+    const { userId } = await requireOwnedLearningProfile(ctx, term.learningProfileId);
 
     const updates: Partial<{
       term: string;
@@ -247,11 +253,9 @@ export const update = mutation({
 export const remove = mutation({
   args: { id: v.id("terms") },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
     const term = await ctx.db.get(args.id);
-    if (!term || term.userId !== userId) {
-      throw new ConvexError("Term not found");
-    }
+    if (!term) throw new ConvexError("Term not found");
+    const { userId } = await requireOwnedLearningProfile(ctx, term.learningProfileId);
     await ctx.db.delete(args.id);
     await emitSuccess(ctx, "term_delete", String(userId), { "term.id": String(args.id) });
     return null;
@@ -261,38 +265,14 @@ export const remove = mutation({
 export const archive = mutation({
   args: { id: v.id("terms") },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
     const term = await ctx.db.get(args.id);
-    if (!term || term.userId !== userId) {
-      throw new ConvexError("Term not found");
-    }
+    if (!term) throw new ConvexError("Term not found");
+    const { userId } = await requireOwnedLearningProfile(ctx, term.learningProfileId);
     await ctx.db.patch(args.id, {
       isArchived: true,
       updatedAt: Date.now(),
     });
     await emitSuccess(ctx, "term_archive", String(userId), { "term.id": String(args.id) });
     return null;
-  },
-});
-
-export const recordPracticeResult = mutation({
-  args: {
-    id: v.id("terms"),
-    outcome: v.union(v.literal("promote"), v.literal("review")),
-  },
-  handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const term = await ctx.db.get(args.id);
-    if (!term || term.userId !== userId) {
-      throw new ConvexError("Term not found");
-    }
-    const nextStatus = args.outcome === "promote" ? Math.min(4, term.status + 1) : term.status;
-    await ctx.db.patch(args.id, {
-      status: nextStatus as 0 | 1 | 2 | 3 | 4,
-      reviewCount: term.reviewCount + 1,
-      lastReviewedAt: Date.now(),
-      updatedAt: Date.now(),
-    });
-    return { status: nextStatus, reviewCount: term.reviewCount + 1 };
   },
 });

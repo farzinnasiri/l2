@@ -1,14 +1,15 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
-import { contentParagraphValidator, readingImportKindValidator } from "./validators";
+import { contentParagraphValidator, languageValidator, readingImportKindValidator } from "./validators";
 
 export const profileForImport = internalQuery({
-  args: { tokenIdentifier: v.string() },
+  args: { tokenIdentifier: v.string(), learningProfileId: v.id("learningProfiles") },
   returns: v.union(
     v.null(),
     v.object({
       userId: v.id("users"),
-      targetLanguage: v.union(v.literal("it"), v.literal("de"), v.literal("es")),
+      learningProfileId: v.id("learningProfiles"),
+      targetLanguage: languageValidator,
     }),
   ),
   handler: async (ctx, args) => {
@@ -16,14 +17,17 @@ export const profileForImport = internalQuery({
       .query("users")
       .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", args.tokenIdentifier))
       .unique();
-    if (!user?.targetLanguage) return null;
-    return { userId: user._id, targetLanguage: user.targetLanguage };
+    if (!user) return null;
+    const learningProfile = await ctx.db.get(args.learningProfileId);
+    if (!learningProfile || learningProfile.userId !== user._id || learningProfile.setupStatus !== "completed") return null;
+    return { userId: user._id, learningProfileId: learningProfile._id, targetLanguage: learningProfile.language };
   },
 });
 
 export const saveCanonicalReading = internalMutation({
   args: {
     userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     kind: readingImportKindValidator,
     model: v.string(),
     title: v.string(),
@@ -37,7 +41,7 @@ export const saveCanonicalReading = internalMutation({
       0,
     );
     return await ctx.db.insert("digestItems", {
-      userId: args.userId,
+      learningProfileId: args.learningProfileId,
       title: args.title,
       topic: args.topic,
       paragraphs: args.paragraphs,

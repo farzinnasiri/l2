@@ -41,7 +41,6 @@ import {
 
 type RoleplayFlowProps = {
   chatSessionId: Id<"chatSessions">;
-  languageLabel: string;
   onExit: () => void;
   onStarted: (roleplaySessionId: Id<"roleplaySessions">) => void;
   preset?: RoleplayMissionLaunch;
@@ -475,7 +474,7 @@ function randomCastMode(): RoleplayCastMode {
   return castOptions[Math.floor(Math.random() * castOptions.length)]?.id ?? "multi";
 }
 
-export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted, preset, masteryMissionId, initialLearningFocus }: RoleplayFlowProps) {
+export function RoleplayFlow({ chatSessionId, onExit, onStarted, preset, masteryMissionId, initialLearningFocus }: RoleplayFlowProps) {
   const generateScenario = useAction(api.roleplayActions.generateScenario);
   const suggestSituation = useAction(api.roleplayActions.suggestSituation);
   const startRoleplay = useMutation(api.roleplay.start);
@@ -552,7 +551,6 @@ export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted, 
         pressure: preset?.pressure ?? selectedDifficulty.pressure,
         difficulty,
         castMode,
-        language: languageLabel,
         masteryMissionId,
       });
       if (!generated) throw new Error("Could not create roleplay.");
@@ -577,7 +575,7 @@ export function RoleplayFlow({ chatSessionId, languageLabel, onExit, onStarted, 
     setError(null);
     try {
       const suggestion = await suggestSituation({
-        language: languageLabel,
+        chatSessionId,
         mode: action,
         bucket: request.bucket,
         baseSituation: request.baseSituation,

@@ -27,7 +27,7 @@ export function buildCoachProfileBlock(profile: CoachProfile, targetLanguage: st
   const persona = getPersonaById(profile.persona ?? 1);
   const proficiency = getProficiencyById(profile.proficiency ?? 1);
   const domains = (profile.domains ?? []).map((domain) => DOMAIN_LABELS[domain]?.label ?? domain);
-  const learningGoals = (profile.learningGoals ?? profile.missions ?? []).map((goal) => LEARNING_GOAL_LABELS[goal] ?? `Goal ${goal}`);
+  const learningGoals = (profile.learningGoals ?? []).map((goal) => LEARNING_GOAL_LABELS[goal] ?? `Goal ${goal}`);
 
   return `USER PROFILE
 Name: ${profile.displayName ?? "Learner"}

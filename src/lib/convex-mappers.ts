@@ -7,7 +7,6 @@ import { RoleplayCoachDisplayMessage, RoleplayDisplayMessage } from "@/types/rol
 export function termFromDoc(doc: Doc<"terms">): Term {
     return {
         id: doc._id,
-        uid: doc.userId,
         term: doc.term,
         termLower: doc.termLower,
         meanings: doc.meanings,
@@ -24,7 +23,6 @@ export function termFromDoc(doc: Doc<"terms">): Term {
 export function contentItemFromDoc(doc: Doc<"digestItems">): ContentItem {
     return {
         id: doc._id,
-        uid: doc.userId,
         title: doc.title,
         topic: doc.topic,
         paragraphs: doc.paragraphs,
@@ -52,7 +50,7 @@ export function contentItemFromDoc(doc: Doc<"digestItems">): ContentItem {
 export function chatSessionFromDoc(doc: Doc<"chatSessions">): ChatSession {
     return {
         id: doc._id,
-        userId: doc.userId,
+        learningProfileId: doc.learningProfileId,
         turnCount: doc.turnCount,
         createdAt: new Date(doc.createdAt),
         updatedAt: new Date(doc.updatedAt),

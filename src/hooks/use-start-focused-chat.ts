@@ -7,19 +7,21 @@ import { toast } from "sonner";
 import { api } from "../../convex/_generated/api";
 import type { ConversationFocusRequest } from "@/types/conversation-focus";
 import { setStoredChatMode, setStoredChatSession } from "@/lib/chat-session-storage";
+import { useLanguage } from "@/components/language-context";
 
 export function useStartFocusedChat() {
   const router = useRouter();
   const createFocusedSession = useMutation(api.chat.createFocusedSession);
+  const { learningProfileId } = useLanguage();
   const [isStarting, setIsStarting] = useState(false);
   const inFlightRef = useRef(false);
 
   const startFocusedChat = useCallback(async (focus: ConversationFocusRequest) => {
-    if (inFlightRef.current) return false;
+    if (inFlightRef.current || !learningProfileId) return false;
     inFlightRef.current = true;
     setIsStarting(true);
     try {
-      const session = await createFocusedSession({ focus });
+      const session = await createFocusedSession({ learningProfileId, focus });
       if (!session) throw new Error("Focused chat was not created");
       setStoredChatSession(session._id);
       setStoredChatMode("chat");
@@ -33,7 +35,7 @@ export function useStartFocusedChat() {
       inFlightRef.current = false;
       setIsStarting(false);
     }
-  }, [createFocusedSession, router]);
+  }, [createFocusedSession, learningProfileId, router]);
 
   return { startFocusedChat, isStarting };
 }

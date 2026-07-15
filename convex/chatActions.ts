@@ -26,7 +26,6 @@ export const sendMessage = action({
     clientTurnId: v.string(),
     expectedTurnCount: v.number(),
     content: v.string(),
-    language: v.string(),
     quickAction: v.optional(v.union(
       v.literal("main_idea"),
       v.literal("vocabulary"),
@@ -49,7 +48,10 @@ export const sendMessage = action({
       clientTurnId: args.clientTurnId,
     });
     if (persisted?.assistantMessage) return persisted as SendMessageResult;
-    const profile = await requireAiAccess(ctx, "coach_chat", 200);
+    const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
+      sessionId: args.sessionId,
+    });
+    const profile = await requireAiAccess(ctx, "coach_chat", 200, learningProfile._id);
     const content = boundedText(args.content, "Message", 4000);
     const proficiency = profile.proficiency ?? 1;
     const persona = profile.persona ?? 1;
@@ -113,7 +115,7 @@ export const sendMessage = action({
         event.set("ai.trace_id", trace.traceId);
         return await generateCoachReply({
           profile,
-          targetLanguage: args.language,
+          targetLanguage: learningProfile.language,
           userMessage: content,
           history,
           quickAction: args.quickAction as CoachQuickAction | undefined,
@@ -174,7 +176,10 @@ export const openFocusedConversation = action({
     if (!openingClaimedAt) return null;
     let profile: Awaited<ReturnType<typeof requireAiAccess>>;
     try {
-      profile = await requireAiAccess(ctx, "coach_chat", 200);
+      const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
+        sessionId: args.sessionId,
+      });
+      profile = await requireAiAccess(ctx, "coach_chat", 200, learningProfile._id);
     } catch (error) {
       await ctx.runMutation(internal.chat.setFocusedOpeningFailed, {
         sessionId: args.sessionId,

@@ -11,7 +11,7 @@ import { useLanguage } from "@/components/language-context";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-function todayArgs(language: "it" | "de" | "es") {
+function todayArgs(learningProfileId: Id<"learningProfiles">) {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
@@ -20,14 +20,14 @@ function todayArgs(language: "it" | "de" | "es") {
     day: "2-digit",
   }).formatToParts(new Date());
   const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return { language, timeZone, localDate: `${value.year}-${value.month}-${value.day}` };
+  return { learningProfileId, timeZone, localDate: `${value.year}-${value.month}-${value.day}` };
 }
 
 export type MasteryOverview = FunctionReturnType<typeof api.mastery.getOverview>;
 
 export function MasteryMissions({ overview }: { overview: MasteryOverview }) {
-  const { language } = useLanguage();
-  const args = useMemo(() => todayArgs(language), [language]);
+  const { learningProfileId } = useLanguage();
+  const args = useMemo(() => learningProfileId ? todayArgs(learningProfileId) : null, [learningProfileId]);
   const ensureToday = useMutation(api.mastery.ensureToday);
   const swapMission = useMutation(api.mastery.swapMission);
   const addMore = useMutation(api.mastery.addMore);
@@ -36,12 +36,13 @@ export function MasteryMissions({ overview }: { overview: MasteryOverview }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (overview.plan) return;
+    if (overview.plan || !args) return;
     setError(null);
-    void ensureToday(args).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not prepare Missions."));
+    if (args) void ensureToday(args).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not prepare Missions."));
   }, [args, ensureToday, overview]);
 
   const retry = () => {
+    if (!args) return;
     setError(null);
     void ensureToday(args).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not prepare Missions."));
   };
@@ -77,7 +78,7 @@ export function MasteryMissions({ overview }: { overview: MasteryOverview }) {
                 <button
                   type="button"
                   disabled={busyId === mission.id}
-                  onClick={() => { setBusyId(mission.id); void swapMission({ missionId: mission.id as Id<"masteryMissions"> }).finally(() => setBusyId(null)); }}
+                  onClick={() => { if (!learningProfileId) return; setBusyId(mission.id); void swapMission({ learningProfileId, missionId: mission.id as Id<"masteryMissions"> }).finally(() => setBusyId(null)); }}
                   className="inline-flex min-h-11 items-center gap-1 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 ><RotateCcw className={cn("size-3.5", busyId === mission.id && "animate-spin")} /><span className="hidden sm:inline">Swap</span></button>
               )}
@@ -88,7 +89,7 @@ export function MasteryMissions({ overview }: { overview: MasteryOverview }) {
       </ul>
       <div className="mt-2 flex items-center justify-between gap-3">
         {plan.missions.length > 3 ? <button type="button" className="min-h-11 text-xs font-semibold text-muted-foreground hover:text-foreground" onClick={() => setExpanded((value) => !value)}>{expanded ? "Show less" : `Show ${plan.missions.length - 3} more`}</button> : <span />}
-        {plan.baseComplete && !plan.supplementalAdded && <Button size="sm" variant="ghost" onClick={() => void addMore({ planId: plan.id as Id<"masteryPlans"> })}>Add more</Button>}
+        {plan.baseComplete && !plan.supplementalAdded && <Button size="sm" variant="ghost" onClick={() => learningProfileId && void addMore({ learningProfileId, planId: plan.id as Id<"masteryPlans"> })}>Add more</Button>}
       </div>
     </div>
   );

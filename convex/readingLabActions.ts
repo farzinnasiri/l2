@@ -11,10 +11,10 @@ import {
 } from "./validators";
 import { generateReadingLabPiece } from "../src/lib/reading-lab-generation";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { UserProfile } from "../src/types/user";
 import { boundedText, requireAiAccess } from "./lib/aiAccess";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
 import { withL2AiTrace } from "./lib/aiTelemetry";
+import { LANGUAGES } from "../src/constants/languages";
 
 type GenerateReadingLabResult = Doc<"readingLabPieces"> | null;
 
@@ -27,22 +27,24 @@ export const generate = action({
     domainId: v.optional(v.string()),
     length: readingLabLengthValidator,
     difficulty: readingLabDifficultyValidator,
-    language: v.string(),
     masteryMissionId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args): Promise<GenerateReadingLabResult> => {
-    const profile = await requireAiAccess(ctx, "reading_generation", 30);
+    const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
+      sessionId: args.sessionId,
+    });
+    const profile = await requireAiAccess(ctx, "reading_generation", 30, learningProfile._id);
+    const language = LANGUAGES[learningProfile.language].label;
     const topic = boundedText(args.topic, "Topic", 500);
     const event = createConvexWideEvent("reading_lab_generate")
       .setUser(String(profile._id), { proficiency: profile.proficiency })
-      .set("request.language", args.language)
+      .set("request.language", language)
       .set("request.format", args.format)
       .set("request.length", args.length)
       .startTiming("total");
 
     const vocabularySeeds: string[] = await ctx.runQuery(internal.readingLabSeeds.selectSeeds, {
-      userId: profile._id,
-      language: profile.targetLanguage ?? "it",
+      learningProfileId: learningProfile._id,
       length: args.length,
       difficulty: args.difficulty,
       seed: `${args.sessionId}:${Date.now()}`,
@@ -54,7 +56,7 @@ export const generate = action({
       topicSource: args.topicSource,
       length: args.length,
       difficulty: args.difficulty,
-      language: args.language,
+      language,
       vocabularySeeds,
     };
     const requestWithDomain = args.domainId ? { ...request, domainId: args.domainId } : request;
@@ -79,7 +81,7 @@ export const generate = action({
       }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
         return await generateReadingLabPiece(
-          profile as UserProfile,
+          profile,
           requestWithDomain,
           async (status, scenario) => {
             await ctx.runMutation(internal.readingLab.updateProgress, {

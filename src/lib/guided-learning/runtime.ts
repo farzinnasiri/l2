@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { Doc } from "../../../convex/_generated/dataModel";
 import { buildStableCoachContext, logCoachPromptStack, type CoachPromptMessage } from "@/lib/coach/prompt-stack";
+import type { CoachProfile } from "@/lib/coach/types";
 import { createGuidedLearningModel } from "./model";
 import { observeLangChainCall } from "@/lib/ai-service";
 import { AI_MODELS } from "@/constants/ai-models";
@@ -35,7 +35,7 @@ export type GuidedLearningRuntimeMessage = {
 };
 
 export type GuidedLearningRuntimeContext = {
-  profile: Doc<"users">;
+  profile: CoachProfile;
   request: GuidedLearningRequest;
   phase: GuidedLearningPhase;
   support: GuidedLearningSupport;

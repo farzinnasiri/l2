@@ -46,6 +46,7 @@ import { AppearancePicker } from "@/components/appearance-picker";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { InterestPicker } from "@/components/interests/interest-picker";
 import { interestById } from "@/constants/interests";
+import { clearLanguageSetupReturn, rememberLanguageSetupReturn } from "@/lib/onboarding-flow";
 
 
 
@@ -73,7 +74,7 @@ function ProfileEditButton({ label, onClick }: { label: string; onClick: () => v
 
 export function SettingsDialog({ triggerClassName }: { triggerClassName?: string }) {
     const { theme, setTheme } = useTheme();
-    const { language, setLanguage } = useLanguage();
+    const { language, learningProfileId, profile: activeLearningProfile, profiles, setLanguage } = useLanguage();
     const { voice, setVoice, speed, setSpeed, play, clearCache, getCacheStats } = useTTS();
     const { enabled: soundEffectsEnabled, setEnabled: setSoundEffectsEnabled, playSound } = useSoundEffects();
     const { user, logout } = useAuth();
@@ -81,13 +82,31 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
     const router = useRouter();
     const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
     const saveSettings = useMutation(api.settings.save);
-    const updateDigestInterests = useMutation(api.users.updateDigestInterests);
+    const updateLearningProfile = useMutation(api.learningProfiles.update);
     const [open, setOpen] = useState(false);
     const wasOpen = useRef(false);
     const hydratedSettings = useRef<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [cacheStats, setCacheStats] = useState<{ count: number; estimatedSize: number }>({ count: 0, estimatedSize: 0 });
     const [clearingCache, setClearingCache] = useState(false);
+
+    const handleLanguageChange = async (nextLanguage: LanguageCode) => {
+        try {
+            const previousLanguage = language;
+            rememberLanguageSetupReturn(previousLanguage);
+            const nextProfile = await setLanguage(nextLanguage);
+            setOpen(false);
+            if (nextProfile?.setupStatus !== "completed") {
+                router.push(`/onboarding?returnTo=${previousLanguage}`);
+            } else {
+                clearLanguageSetupReturn();
+            }
+        } catch (error) {
+            clearLanguageSetupReturn();
+            console.error("Could not switch language profile", error);
+            toast.error("Could not switch language");
+        }
+    };
     const [editingInterests, setEditingInterests] = useState(false);
     const [interestDraft, setInterestDraft] = useState<string[]>([]);
 
@@ -95,7 +114,6 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
     const [initialTheme, setInitialTheme] = useState<string | undefined>(undefined);
     const [themeColor, setThemeColor] = useState<ThemeColor>(DEFAULT_THEME_COLOR);
     const [initialThemeColor, setInitialThemeColor] = useState<ThemeColor>(DEFAULT_THEME_COLOR);
-    const [initialLanguage, setInitialLanguage] = useState<LanguageCode>("it");
     const [initialVoice, setInitialVoice] = useState<string>(DEFAULT_VOICE);
     const [initialSpeed, setInitialSpeed] = useState<Speed>(Speed.Normal);
     const [initialSoundEffectsEnabled, setInitialSoundEffectsEnabled] = useState(true);
@@ -105,9 +123,6 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
         const settingsVersion = `${storedSettings._id}:${storedSettings.updatedAt}`;
         if (hydratedSettings.current === settingsVersion) return;
         hydratedSettings.current = settingsVersion;
-        if (storedSettings.voice) setVoice(storedSettings.voice);
-        if (storedSettings.speed) setSpeed(storedSettings.speed as Speed);
-        if (storedSettings.language) setLanguage(storedSettings.language as LanguageCode);
         if (storedSettings.theme) setTheme(storedSettings.theme);
         if (typeof storedSettings.soundEffectsEnabled === "boolean") {
             setSoundEffectsEnabled(storedSettings.soundEffectsEnabled);
@@ -116,14 +131,18 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
             ? storedSettings.themeColor
             : DEFAULT_THEME_COLOR;
         setThemeColor(storedThemeColor);
-    }, [storedSettings, setVoice, setSpeed, setLanguage, setTheme, setSoundEffectsEnabled]);
+    }, [storedSettings, setTheme, setSoundEffectsEnabled]);
+
+    useEffect(() => {
+        if (activeLearningProfile?.voice) setVoice(activeLearningProfile.voice);
+        if (activeLearningProfile?.speed) setSpeed(activeLearningProfile.speed as Speed);
+    }, [activeLearningProfile?._id, activeLearningProfile?.voice, activeLearningProfile?.speed, setVoice, setSpeed]);
 
     // Capture initial state when dialog opens
     useEffect(() => {
         if (open && !wasOpen.current) {
             setInitialTheme(theme);
             setInitialThemeColor(themeColor);
-            setInitialLanguage(language);
             setInitialVoice(voice);
             setInitialSpeed(speed);
             setInitialSoundEffectsEnabled(soundEffectsEnabled);
@@ -139,7 +158,6 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
         if (initialTheme) setTheme(initialTheme);
         setThemeColor(initialThemeColor);
         saveThemeColor(initialThemeColor);
-        setLanguage(initialLanguage);
         setVoice(initialVoice);
         setSpeed(initialSpeed);
         setSoundEffectsEnabled(initialSoundEffectsEnabled);
@@ -150,7 +168,8 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
     const handleInterestSave = async () => {
         setSaving(true);
         try {
-            await updateDigestInterests({ interests: interestDraft });
+            if (!learningProfileId) throw new Error("No active learning profile");
+            await updateLearningProfile({ learningProfileId, interests: interestDraft });
             playSound("notification.success");
             toast.success("Daily Digest interests saved");
             setEditingInterests(false);
@@ -172,21 +191,16 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
         setSaving(true);
         try {
             await saveSettings({
-                voice,
-                speed,
-                language,
                 theme,
                 themeColor,
                 soundEffectsEnabled,
             });
+            if (!learningProfileId) throw new Error("No active learning profile");
+            await updateLearningProfile({ learningProfileId, voice, speed });
             playSound("notification.success");
             toast.success("Settings saved");
             setOpen(false);
 
-            // Reload if language changed
-            if (language !== initialLanguage) {
-                window.location.reload();
-            }
         } catch (e) {
             console.error("Failed to save settings", e);
             playSound("notification.error");
@@ -363,7 +377,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                             <ProfileEditButton label="learning goals" onClick={() => openProfileEditor("goals")} />
                                         </div>
                                         <div className="flex flex-wrap gap-1.5">
-                                            {(profile.learningGoals ?? profile.missions ?? []).map(id => {
+                                            {profile.learningGoals.map(id => {
                                                 const goal = LEARNING_GOALS.find(m => m.id === id);
                                                 return goal ? (
                                                     <div key={id} className="px-2.5 py-0.5 bg-primary/10 rounded-full text-[10px] border border-primary/20 font-medium text-primary">
@@ -536,7 +550,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                         <div className="space-y-3">
                             <Label className="text-sm font-medium">Language Workspace</Label>
                             <div className="bg-secondary/20 p-4 rounded-lg">
-                                <Select value={language} onValueChange={(v) => setLanguage(v as LanguageCode)}>
+                                <Select value={language} onValueChange={(value) => void handleLanguageChange(value as LanguageCode)}>
                                     <SelectTrigger className="w-full bg-background border-none shadow-sm">
                                         <SelectValue>
                                             <span className="mr-2 text-xl">{LANGUAGES[language].flag}</span>
@@ -548,12 +562,15 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                             <SelectItem key={code} value={code} className="py-3">
                                                 <span className="mr-2 text-xl">{LANGUAGES[code].flag}</span>
                                                 {LANGUAGES[code].label}
+                                                {profiles.find((profile) => profile.language === code)?.setupStatus !== "completed" && (
+                                                    <span className="ml-2 text-xs text-muted-foreground">Set up</span>
+                                                )}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
                                 <p className="text-[10px] text-muted-foreground mt-2 px-1">
-                                    Switching languages will reload the application.
+                                    Each language has its own learning profile, history, and settings.
                                 </p>
                             </div>
                         </div>

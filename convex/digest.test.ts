@@ -22,24 +22,30 @@ function generatedInput(index: number) {
 
 async function digestFixture(unfinishedCount: number, proficiency: 1 | 2 | 3 | 4 | 5 | 6 = 6) {
   const t = convexTest(schema, modules);
-  const userId = await t.run(async (ctx) => {
+  const ids = await t.run(async (ctx) => {
     const now = Date.now();
     const id = await ctx.db.insert("users", {
       tokenIdentifier: `test|digest-${unfinishedCount}-${proficiency}`,
       clerkUserId: `digest-${unfinishedCount}-${proficiency}`,
-      targetLanguage: "it",
+      createdAt: now,
+      updatedAt: now,
+    });
+    const learningProfileId = await ctx.db.insert("learningProfiles", {
+      userId: id,
+      language: "it",
+      setupStatus: "completed",
       proficiency,
       domains: ["news_events", "tech_software"],
       interests: ["formula_one", "physics", "geopolitics"],
       persona: 2,
-      missions: [4],
-      onboardingStatus: "completed",
+      learningGoals: [4],
       createdAt: now,
       updatedAt: now,
     });
+    await ctx.db.patch(id, { activeLearningProfileId: learningProfileId });
     for (let index = 0; index < unfinishedCount; index++) {
       await ctx.db.insert("digestItems", {
-        userId: id,
+        learningProfileId,
         title: `Existing ${index}`,
         topic: `Topic ${index}`,
         paragraphs: [{
@@ -61,73 +67,73 @@ async function digestFixture(unfinishedCount: number, proficiency: 1 | 2 | 3 | 4
         createdAt: now + index,
       });
     }
-    return id;
+    return { userId: id, learningProfileId };
   });
-  return { t, userId };
+  return { t, ...ids };
 }
 
 describe("daily digest generation claims", () => {
   it("claims only the remaining backlog capacity and deduplicates the date", async () => {
-    const { t, userId } = await digestFixture(3, 6);
-    const first = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    const { t, learningProfileId } = await digestFixture(3, 6);
+    const first = await t.mutation(internal.digest.prepareGeneration, { learningProfileId, date: DATE });
     expect(first.shouldGenerate).toBe(true);
     if (first.shouldGenerate) {
       expect(first.count).toBe(2);
       expect(first.profile.interests).toEqual(["formula_one", "physics", "geopolitics"]);
     }
 
-    const second = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    const second = await t.mutation(internal.digest.prepareGeneration, { learningProfileId, date: DATE });
     expect(second).toEqual({ shouldGenerate: false, reason: "already_claimed" });
   });
 
   it("does not create a claim when the unfinished backlog is full", async () => {
-    const { t, userId } = await digestFixture(5, 3);
-    const result = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    const { t, learningProfileId } = await digestFixture(5, 3);
+    const result = await t.mutation(internal.digest.prepareGeneration, { learningProfileId, date: DATE });
     expect(result).toEqual({ shouldGenerate: false, reason: "backlog_full" });
     const logs = await t.run(async (ctx) => ctx.db.query("digestLogs").collect());
     expect(logs).toHaveLength(0);
   });
 
   it("allows a failed claim to retry up to the configured limit", async () => {
-    const { t, userId } = await digestFixture(0, 1);
-    const first = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    const { t, learningProfileId } = await digestFixture(0, 1);
+    const first = await t.mutation(internal.digest.prepareGeneration, { learningProfileId, date: DATE });
     if (!first.shouldGenerate) throw new Error("Expected generation claim");
     await t.mutation(internal.digest.failGeneration, {
-      userId,
+      learningProfileId,
       date: DATE,
       attemptCount: first.attemptCount,
       error: "temporary",
     });
-    const retry = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    const retry = await t.mutation(internal.digest.prepareGeneration, { learningProfileId, date: DATE });
     expect(retry.shouldGenerate).toBe(true);
     const logs = await t.run(async (ctx) => ctx.db.query("digestLogs").collect());
     expect(logs[0]?.attemptCount).toBe(2);
   });
 
   it("reclaims an interrupted running job after its lease expires", async () => {
-    const { t, userId } = await digestFixture(0, 3);
-    await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    const { t, learningProfileId } = await digestFixture(0, 3);
+    await t.mutation(internal.digest.prepareGeneration, { learningProfileId, date: DATE });
     await t.run(async (ctx) => {
       const log = await ctx.db.query("digestLogs").unique();
       if (log) await ctx.db.patch(log._id, { triggeredAt: 0 });
     });
-    const retry = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    const retry = await t.mutation(internal.digest.prepareGeneration, { learningProfileId, date: DATE });
     expect(retry.shouldGenerate).toBe(true);
   });
 
   it("fences a stale attempt after a lease retry", async () => {
-    const { t, userId } = await digestFixture(0, 3);
-    const first = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    const { t, learningProfileId } = await digestFixture(0, 3);
+    const first = await t.mutation(internal.digest.prepareGeneration, { learningProfileId, date: DATE });
     if (!first.shouldGenerate) throw new Error("Expected first claim");
     await t.run(async (ctx) => {
       const log = await ctx.db.query("digestLogs").unique();
       if (log) await ctx.db.patch(log._id, { triggeredAt: 0 });
     });
-    const second = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    const second = await t.mutation(internal.digest.prepareGeneration, { learningProfileId, date: DATE });
     if (!second.shouldGenerate) throw new Error("Expected retry claim");
 
     await t.mutation(internal.digest.failGeneration, {
-      userId,
+      learningProfileId,
       date: DATE,
       attemptCount: first.attemptCount,
       error: "stale failure",
@@ -138,13 +144,13 @@ describe("daily digest generation claims", () => {
   });
 
   it("rechecks backlog capacity when generated items are committed", async () => {
-    const { t, userId } = await digestFixture(3, 6);
-    const claim = await t.mutation(internal.digest.prepareGeneration, { userId, date: DATE });
+    const { t, learningProfileId } = await digestFixture(3, 6);
+    const claim = await t.mutation(internal.digest.prepareGeneration, { learningProfileId, date: DATE });
     if (!claim.shouldGenerate) throw new Error("Expected generation claim");
     await t.run(async (ctx) => {
       const now = Date.now();
       await ctx.db.insert("digestItems", {
-        userId,
+        learningProfileId,
         title: "Concurrent item",
         topic: "Concurrent topic",
         paragraphs: generatedInput(9).paragraphs,
@@ -162,7 +168,7 @@ describe("daily digest generation claims", () => {
       });
     });
     const saved = await t.mutation(internal.digest.completeGeneration, {
-      userId,
+      learningProfileId,
       date: DATE,
       attemptCount: claim.attemptCount,
       items: [generatedInput(1), generatedInput(2)],
@@ -173,14 +179,14 @@ describe("daily digest generation claims", () => {
 
 describe("reading titles", () => {
   it("lets the owner rename a reading and trims the title", async () => {
-    const { t, userId } = await digestFixture(1);
+    const { t, learningProfileId } = await digestFixture(1);
     const itemId = await t.run(async (ctx) => (await ctx.db.query("digestItems").unique())!._id);
     const asUser = t.withIdentity({ tokenIdentifier: `test|digest-1-6` });
 
     await asUser.mutation(api.digest.updateTitle, { id: itemId, title: "  My Egyptian reading  " });
 
     const item = await t.run(async (ctx) => ctx.db.get(itemId));
-    expect(item?.userId).toBe(userId);
+    expect(item?.learningProfileId).toBe(learningProfileId);
     expect(item?.title).toBe("My Egyptian reading");
   });
 });
@@ -209,11 +215,23 @@ describe("reading progress", () => {
   });
 
   it("returns the lightweight navigation status for an explicit local date", async () => {
-    const { t } = await digestFixture(1);
+    const { t, learningProfileId } = await digestFixture(1);
     const asUser = t.withIdentity({ tokenIdentifier: "test|digest-1-6" });
 
-    const status = await asUser.query(api.digest.navigationStatus, { localDate: DATE });
+    const status = await asUser.query(api.digest.navigationStatus, { learningProfileId, localDate: DATE });
 
     expect(status).toEqual({ unreadCount: 1, hasStale: true });
+  });
+
+  it("returns an empty navigation status while a language profile is being set up", async () => {
+    const { t, learningProfileId } = await digestFixture(0);
+    const asUser = t.withIdentity({ tokenIdentifier: "test|digest-0-6" });
+    await t.run(async (ctx) => {
+      await ctx.db.patch(learningProfileId, { setupStatus: "pending_setup" });
+    });
+
+    const status = await asUser.query(api.digest.navigationStatus, { learningProfileId, localDate: DATE });
+
+    expect(status).toEqual({ unreadCount: 0, hasStale: false });
   });
 });

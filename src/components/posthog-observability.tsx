@@ -18,6 +18,7 @@ export function PostHogObservability() {
     const pathname = usePathname();
     const { isLoaded, user } = useUser();
     const profile = useQuery(api.users.getCurrentProfile, user ? {} : "skip");
+    const learningProfile = useQuery(api.learningProfiles.getActive, user ? {} : "skip");
     const previousUserId = useRef<string | null | undefined>(undefined);
 
     useEffect(() => {
@@ -27,22 +28,22 @@ export function PostHogObservability() {
     }, []);
 
     useEffect(() => {
-        if (!isLoaded || !isPostHogConfigured || (user && profile === undefined)) return;
+        if (!isLoaded || !isPostHogConfigured || (user && (profile === undefined || learningProfile === undefined))) return;
 
         if (user && profile) {
             const userId = String(profile._id);
             posthog.identify(userId, {
                 "user.auth_method": "clerk",
-                "user.target_language": profile.targetLanguage,
-                "user.proficiency": profile.proficiency,
-                "user.persona": profile.persona,
+                "user.target_language": learningProfile?.language,
+                "user.proficiency": learningProfile?.proficiency,
+                "user.persona": learningProfile?.persona,
             });
             previousUserId.current = userId;
         } else if (previousUserId.current) {
             posthog.reset();
             previousUserId.current = null;
         }
-    }, [isLoaded, profile, user]);
+    }, [isLoaded, learningProfile, profile, user]);
 
     useEffect(() => {
         const captureError = (error: unknown, slug: string) => {
@@ -65,7 +66,7 @@ export function PostHogObservability() {
     }, [pathname]);
 
     useEffect(() => {
-        if (!isLoaded || (user && profile === undefined)) return;
+        if (!isLoaded || (user && (profile === undefined || learningProfile === undefined))) return;
 
         const route = routePattern(pathname);
         const event = createWideEvent("route_view")
@@ -75,16 +76,16 @@ export function PostHogObservability() {
             .set("http.route", route)
             .set("url.path", pathname);
 
-        if (profile) {
+        if (profile && learningProfile) {
             event.setUser(String(profile._id), {
-                proficiency: profile.proficiency,
-                persona: profile.persona,
-                domains: profile.domains,
-                targetLanguage: profile.targetLanguage,
+                proficiency: learningProfile.proficiency,
+                persona: learningProfile.persona,
+                domains: learningProfile.domains,
+                targetLanguage: learningProfile.language,
             }).set("user.auth_method", "clerk");
         }
         event.success().emit();
-    }, [isLoaded, pathname, profile, user]);
+    }, [isLoaded, learningProfile, pathname, profile, user]);
 
     return null;
 }

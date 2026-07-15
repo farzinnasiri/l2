@@ -56,30 +56,39 @@ export default defineSchema({
 
     displayName: v.optional(v.string()),
     birthYear: v.optional(v.number()),
-    targetLanguage: v.optional(languageValidator),
-    proficiency: v.optional(proficiencyValidator),
-    domains: v.optional(v.array(v.string())),
-    interests: v.optional(v.array(v.string())),
-    persona: v.optional(personaValidator),
-    missions: v.optional(v.array(missionValidator)),
-    learningGoals: v.optional(v.array(missionValidator)),
-    trainingRhythm: v.optional(trainingRhythmValidator),
-    exposureChannels: v.optional(v.array(exposureChannelValidator)),
     timezoneOffsetMinutes: v.optional(v.number()),
-    onboardingStatus: v.union(v.literal("completed"), v.literal("pending")),
     introWalkthroughStatus: v.optional(
       v.union(v.literal("completed"), v.literal("skipped"), v.null()),
     ),
+    activeLearningProfileId: v.optional(v.id("learningProfiles")),
 
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_tokenIdentifier", ["tokenIdentifier"])
-    .index("by_clerkUserId", ["clerkUserId"])
-    .index("by_onboardingStatus", ["onboardingStatus"]),
+    .index("by_clerkUserId", ["clerkUserId"]),
+
+  learningProfiles: defineTable({
+    userId: v.id("users"),
+    language: languageValidator,
+    setupStatus: v.union(v.literal("pending_setup"), v.literal("completed")),
+    proficiency: v.optional(proficiencyValidator),
+    domains: v.optional(v.array(v.string())),
+    interests: v.optional(v.array(v.string())),
+    persona: v.optional(personaValidator),
+    learningGoals: v.optional(v.array(missionValidator)),
+    trainingRhythm: v.optional(trainingRhythmValidator),
+    exposureChannels: v.optional(v.array(exposureChannelValidator)),
+    voice: v.optional(v.string()),
+    speed: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_userId_and_language", ["userId", "language"])
+    .index("by_userId_and_updatedAt", ["userId", "updatedAt"]),
 
   terms: defineTable({
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     language: languageValidator,
     term: v.string(),
     termLower: v.string(),
@@ -94,14 +103,14 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
-    .index("by_userId_and_language_and_createdAt", ["userId", "language", "createdAt"])
-    .index("by_userId_and_language_and_status", ["userId", "language", "status"])
-    .index("by_userId_and_language_and_reviewCount", ["userId", "language", "reviewCount"])
-    .index("by_userId_and_language_and_termLower", ["userId", "language", "termLower"])
-    .index("by_userId_and_language_and_favorite", ["userId", "language", "favorite"]),
+    .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"])
+    .index("by_learningProfileId_and_status", ["learningProfileId", "status"])
+    .index("by_learningProfileId_and_reviewCount", ["learningProfileId", "reviewCount"])
+    .index("by_learningProfileId_and_termLower", ["learningProfileId", "termLower"])
+    .index("by_learningProfileId_and_favorite", ["learningProfileId", "favorite"]),
 
   learningActions: defineTable({
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     language: languageValidator,
     canonicalIssue: v.string(),
     title: v.string(),
@@ -111,8 +120,8 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
-    .index("by_userId_and_language_and_lastSeenAt", ["userId", "language", "lastSeenAt"])
-    .index("by_userId_and_language_and_canonicalIssue", ["userId", "language", "canonicalIssue"]),
+    .index("by_learningProfileId_and_lastSeenAt", ["learningProfileId", "lastSeenAt"])
+    .index("by_learningProfileId_and_canonicalIssue", ["learningProfileId", "canonicalIssue"]),
 
   aiUsage: defineTable({
     userId: v.id("users"),
@@ -123,7 +132,7 @@ export default defineSchema({
   }).index("by_userId_and_date_and_kind", ["userId", "date", "kind"]),
 
   digestItems: defineTable({
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     title: v.string(),
     topic: v.string(),
     paragraphs: v.array(contentParagraphValidator),
@@ -146,14 +155,14 @@ export default defineSchema({
     completedAt: v.union(v.number(), v.null()),
     createdAt: v.number(),
   })
-    .index("by_userId_and_isDeleted_and_createdAt", ["userId", "isDeleted", "createdAt"])
-    .index("by_userId_and_isDeleted_and_status_and_createdAt", ["userId", "isDeleted", "status", "createdAt"])
-    .index("by_userId_and_isDeleted_and_status_and_completedAt", ["userId", "isDeleted", "status", "completedAt"])
-    .index("by_userId_and_isDeleted_and_isBookmarked_and_createdAt", ["userId", "isDeleted", "isBookmarked", "createdAt"])
-    .index("by_userId_and_generatedForDate", ["userId", "generatedForDate"]),
+    .index("by_learningProfileId_and_isDeleted_and_createdAt", ["learningProfileId", "isDeleted", "createdAt"])
+    .index("by_learningProfileId_and_isDeleted_and_status_and_createdAt", ["learningProfileId", "isDeleted", "status", "createdAt"])
+    .index("by_learningProfileId_and_isDeleted_and_status_and_completedAt", ["learningProfileId", "isDeleted", "status", "completedAt"])
+    .index("by_profile_and_isDeleted_and_isBookmarked_and_createdAt", ["learningProfileId", "isDeleted", "isBookmarked", "createdAt"])
+    .index("by_learningProfileId_and_generatedForDate", ["learningProfileId", "generatedForDate"]),
 
   digestLogs: defineTable({
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     date: v.string(),
     generatedCount: v.number(),
     triggeredAt: v.number(),
@@ -167,10 +176,10 @@ export default defineSchema({
     attemptCount: v.optional(v.number()),
     error: v.optional(v.string()),
     completedAt: v.optional(v.number()),
-  }).index("by_userId_and_date", ["userId", "date"]),
+  }).index("by_learningProfileId_and_date", ["learningProfileId", "date"]),
 
   masteryPlans: defineTable({
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     language: languageValidator,
     localDate: v.string(),
     timeZone: v.string(),
@@ -184,12 +193,12 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
-    .index("by_userId_and_language_and_localDate", ["userId", "language", "localDate"])
-    .index("by_userId_and_language_and_createdAt", ["userId", "language", "createdAt"]),
+    .index("by_learningProfileId_and_localDate", ["learningProfileId", "localDate"])
+    .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"]),
 
   masteryMissions: defineTable({
     planId: v.id("masteryPlans"),
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     language: languageValidator,
     ordinal: v.number(),
     cycle: v.union(v.literal(0), v.literal(1)),
@@ -209,10 +218,10 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_planId_and_ordinal", ["planId", "ordinal"])
-    .index("by_userId_and_language_and_status", ["userId", "language", "status"]),
+    .index("by_learningProfileId_and_status", ["learningProfileId", "status"]),
 
   practiceSessions: defineTable({
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     language: languageValidator,
     masteryMissionId: v.optional(v.id("masteryMissions")),
     mode: practiceModeValidator,
@@ -225,31 +234,28 @@ export default defineSchema({
     startedAt: v.number(),
     completedAt: v.optional(v.number()),
   })
-    .index("by_userId_and_language_and_startedAt", ["userId", "language", "startedAt"])
+    .index("by_learningProfileId_and_startedAt", ["learningProfileId", "startedAt"])
     .index("by_masteryMissionId", ["masteryMissionId"]),
 
 	settings: defineTable({
     userId: v.id("users"),
     theme: v.optional(v.string()),
     themeColor: v.optional(v.string()),
-    language: v.optional(languageValidator),
-    voice: v.optional(v.string()),
-    speed: v.optional(v.string()),
     soundEffectsEnabled: v.optional(v.boolean()),
     updatedAt: v.number(),
   }).index("by_userId", ["userId"]),
 
   chatSessions: defineTable({
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     coachSessionId: v.optional(v.id("coachSessions")),
     conversationFocus: v.optional(conversationFocusValidator),
     turnCount: v.number(),
     createdAt: v.number(),
     updatedAt: v.number(),
-  }).index("by_userId_and_updatedAt", ["userId", "updatedAt"]),
+  }).index("by_learningProfileId_and_updatedAt", ["learningProfileId", "updatedAt"]),
 
   coachSessions: defineTable({
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     mode: coachSessionModeValidator,
     historyVisible: v.boolean(),
     legacyChatSessionId: v.optional(v.id("chatSessions")),
@@ -260,7 +266,7 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
-    .index("by_userId_and_historyVisible_and_updatedAt", ["userId", "historyVisible", "updatedAt"])
+    .index("by_learningProfileId_and_historyVisible_and_updatedAt", ["learningProfileId", "historyVisible", "updatedAt"])
     .index("by_legacyChatSessionId_and_mode", ["legacyChatSessionId", "mode"])
     .index("by_readingLabSessionId", ["readingLabSessionId"])
     .index("by_roleplaySessionId", ["roleplaySessionId"])
@@ -268,7 +274,6 @@ export default defineSchema({
 
   chatMessages: defineTable({
     sessionId: v.id("chatSessions"),
-    userId: v.id("users"),
     role: chatRoleValidator,
     content: v.string(),
     expression: v.optional(l2ExpressionValidator),
@@ -281,7 +286,7 @@ export default defineSchema({
     .index("by_sessionId_and_clientTurnId", ["sessionId", "clientTurnId"]),
 
   guidedLearningSessions: defineTable({
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     chatSessionId: v.id("chatSessions"),
     coachSessionId: v.optional(v.id("coachSessions")),
     status: guidedLearningStatusValidator,
@@ -300,11 +305,10 @@ export default defineSchema({
     updatedAt: v.number(),
     completedAt: v.union(v.number(), v.null()),
   })
-    .index("by_userId_and_chatSessionId_and_createdAt", ["userId", "chatSessionId", "createdAt"])
-    .index("by_userId_and_status_and_updatedAt", ["userId", "status", "updatedAt"]),
+    .index("by_learningProfileId_and_status_and_updatedAt", ["learningProfileId", "status", "updatedAt"])
+    .index("by_chatSessionId_and_createdAt", ["chatSessionId", "createdAt"]),
 
   guidedLearningMessages: defineTable({
-    userId: v.id("users"),
     guidedLearningSessionId: v.id("guidedLearningSessions"),
     role: guidedLearningMessageRoleValidator,
     content: v.string(),
@@ -318,7 +322,7 @@ export default defineSchema({
     .index("by_guidedLearningSessionId_and_clientTurnId", ["guidedLearningSessionId", "clientTurnId"]),
 
   readingLabPieces: defineTable({
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     sessionId: v.id("chatSessions"),
     coachSessionId: v.optional(v.id("coachSessions")),
     status: readingLabStatusValidator,
@@ -340,11 +344,11 @@ export default defineSchema({
     consumedAt: v.optional(v.number()),
     masteryMissionId: v.optional(v.id("masteryMissions")),
   })
-    .index("by_userId_and_sessionId_and_createdAt", ["userId", "sessionId", "createdAt"])
-    .index("by_userId_and_status_and_createdAt", ["userId", "status", "createdAt"]),
+    .index("by_learningProfileId_and_status_and_createdAt", ["learningProfileId", "status", "createdAt"])
+    .index("by_sessionId_and_createdAt", ["sessionId", "createdAt"]),
 
   roleplaySessions: defineTable({
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     chatSessionId: v.id("chatSessions"),
     coachSessionId: v.optional(v.id("coachSessions")),
     status: roleplayStatusValidator,
@@ -364,11 +368,10 @@ export default defineSchema({
     completedAt: v.union(v.number(), v.null()),
     masteryMissionId: v.optional(v.id("masteryMissions")),
   })
-    .index("by_userId_and_chatSessionId_and_createdAt", ["userId", "chatSessionId", "createdAt"])
-    .index("by_userId_and_status_and_createdAt", ["userId", "status", "createdAt"]),
+    .index("by_learningProfileId_and_status_and_createdAt", ["learningProfileId", "status", "createdAt"])
+    .index("by_chatSessionId_and_createdAt", ["chatSessionId", "createdAt"]),
 
   roleplaySimulationPrompts: defineTable({
-    userId: v.id("users"),
     roleplaySessionId: v.id("roleplaySessions"),
     model: v.string(),
     promptCompilerInput: v.optional(v.string()),
@@ -376,12 +379,9 @@ export default defineSchema({
     simulationPrompt: v.string(),
     createdAt: v.number(),
     updatedAt: v.number(),
-  })
-    .index("by_roleplaySessionId", ["roleplaySessionId"])
-    .index("by_userId_and_createdAt", ["userId", "createdAt"]),
+  }).index("by_roleplaySessionId", ["roleplaySessionId"]),
 
   roleplayMessages: defineTable({
-    userId: v.id("users"),
     roleplaySessionId: v.id("roleplaySessions"),
     role: roleplayMessageRoleValidator,
     speakerName: v.optional(v.string()),
@@ -401,7 +401,6 @@ export default defineSchema({
     .index("by_roleplaySessionId_and_clientTurnId", ["roleplaySessionId", "clientTurnId"]),
 
   roleplayCoachMessages: defineTable({
-    userId: v.id("users"),
     roleplaySessionId: v.id("roleplaySessions"),
     role: roleplayCoachMessageRoleValidator,
     content: v.string(),

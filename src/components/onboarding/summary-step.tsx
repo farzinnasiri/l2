@@ -12,11 +12,12 @@ import { interestById } from "@/constants/interests";
 
 interface SummaryStepProps {
     data: Partial<UserProfile>;
+    variant: "first_language" | "additional_language";
     onBack: () => void;
     onComplete: () => void;
 }
 
-export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
+export function SummaryStep({ data, variant, onBack, onComplete }: SummaryStepProps) {
     const [isDomainsExpanded, setIsDomainsExpanded] = useState(false);
     const language = LANGUAGES[data.targetLanguage as keyof typeof LANGUAGES];
     const personaTitle = PERSONAS.find(p => p.id === data.persona)?.title || "The Insider";
@@ -24,14 +25,20 @@ export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
         ? `${data.interests.slice(0, 4).map((id) => interestById(id)?.emoji).filter(Boolean).join(" ")}${data.interests.length > 4 ? ` +${data.interests.length - 4}` : ""}`
         : "None";
 
-    const sections = [
-        { id: "name", label: "Name", value: data.displayName, icon: "👤" },
-        { id: "born", label: "Born", value: data.birthYear, icon: "📅" },
+    const languageSections = [
         { id: "learning", label: "Learning", value: language?.label, icon: language?.flag },
         { id: "domains", label: "Domains", value: data.domains?.length ? `${data.domains.length} topics` : "None", icon: "🌈" },
         { id: "interests", label: "Daily interests", value: interestPreview, icon: "🗞️" },
         { id: "voice", label: "Voice", value: personaTitle, icon: "🎙️" },
     ];
+    const sections = variant === "first_language"
+        ? [
+            { id: "name", label: "Name", value: data.displayName, icon: "👤" },
+            { id: "born", label: "Born", value: data.birthYear, icon: "📅" },
+            ...languageSections,
+        ]
+        : languageSections;
+    const isAdditionalLanguage = variant === "additional_language";
 
 
     return (
@@ -45,8 +52,12 @@ export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
             </motion.div>
 
             <div className="text-center space-y-2">
-                <h2 className="text-3xl font-bold">You&apos;re all set!</h2>
-                <p className="text-muted-foreground">Ready to start your journey as a {personaTitle}?</p>
+                <h2 className="text-3xl font-bold">
+                    {isAdditionalLanguage ? `${language?.label} is ready` : "You're all set!"}
+                </h2>
+                <p className="text-muted-foreground">
+                    Ready to start learning as a {personaTitle}?
+                </p>
             </div>
 
             <div className="w-full space-y-4 bg-muted/30 p-6 rounded-[2rem] border border-muted backdrop-blur-sm">
@@ -110,7 +121,7 @@ export function SummaryStep({ data, onBack, onComplete }: SummaryStepProps) {
                         size="lg"
                         className="w-full rounded-full h-14 text-xl font-black shadow-2xl shadow-primary/40 bg-primary hover:scale-[1.02] transition-transform"
                     >
-                        Start Learning
+                        {isAdditionalLanguage ? `Start learning ${language?.label ?? "this language"}` : "Start Learning"}
                     </Button>
                     <Button
                         variant="ghost"

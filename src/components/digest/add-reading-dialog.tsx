@@ -18,6 +18,7 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { READING_IMPORT_LIMITS } from "@/constants/reading-import";
 import { useSoundEffects } from "@/components/sound-effects-provider";
+import { useLanguage } from "@/components/language-context";
 
 type ImportKind = "images" | "text" | "pdf";
 
@@ -175,6 +176,7 @@ export function AddReadingDialog({
     trigger?: ReactNode | null;
 }) {
     const { getToken } = useClerkAuth();
+    const { learningProfileId } = useLanguage();
     const { playSound } = useSoundEffects();
     const galleryInput = useRef<HTMLInputElement>(null);
     const cameraInput = useRef<HTMLInputElement>(null);
@@ -224,7 +226,7 @@ export function AddReadingDialog({
     const canSubmit = kind === "text" ? text.trim().length > 0 : files.length > 0;
 
     const submit = async () => {
-        if (!canSubmit || submitting) return;
+        if (!canSubmit || submitting || !learningProfileId) return;
         if (text.length > READING_IMPORT_LIMITS.maxTextCharacters) {
             playSound("notification.warning");
             toast.error(`Text must be ${READING_IMPORT_LIMITS.maxTextCharacters.toLocaleString()} characters or fewer.`);
@@ -235,6 +237,7 @@ export function AddReadingDialog({
             const token = await getToken({ template: "convex" });
             if (!token) throw new Error("Your session expired. Sign in again and retry.");
             const body = new FormData();
+            body.set("learningProfileId", learningProfileId);
             body.set("kind", kind);
             if (kind === "text") body.set("text", text.trim());
             else files.forEach((file) => body.append("files", file));

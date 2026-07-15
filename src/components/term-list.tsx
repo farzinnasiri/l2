@@ -37,9 +37,9 @@ import { FEATURES } from "@/constants/features";
 
 const termListCache = new Map<string, Term[]>();
 
-export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null }) {
+export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
     const [activeTab, setActiveTab] = useState<"all" | "favorites">("all");
-    const { language } = useLanguage();
+    const { language, learningProfileId } = useLanguage();
     const {
         search, setSearch,
         sortBy, setSortBy,
@@ -47,18 +47,18 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
         currentPage, setCurrentPage,
     } = useFilter();
 
-    const termDocs = useQuery(api.terms.list, {
-        language,
+    const termDocs = useQuery(api.terms.list, learningProfileId ? {
+        learningProfileId,
         search,
         favoriteOnly: activeTab === "favorites",
         sortBy,
         sortDir,
-    });
+    } : "skip");
     const updateTerm = useMutation(api.terms.update);
     const removeTerm = useMutation(api.terms.remove);
     const { playSound } = useSoundEffects();
     const { startFocusedChat } = useStartFocusedChat();
-    const queryCacheKey = useMemo(() => JSON.stringify({ language, search, sortBy, sortDir, activeTab }), [language, search, sortBy, sortDir, activeTab]);
+    const queryCacheKey = useMemo(() => JSON.stringify({ learningProfileId, language, search, sortBy, sortDir, activeTab }), [learningProfileId, language, search, sortBy, sortDir, activeTab]);
     const cachedTerms = termListCache.get(queryCacheKey) ?? null;
     const fetchedTerms = useMemo(() => termDocs?.map((term: Doc<"terms">) => termFromDoc(term)), [termDocs]);
     const isLoading = termDocs === undefined && cachedTerms === null;
@@ -197,7 +197,7 @@ export function TermList({ latestTerm }: { uid: string; latestTerm?: Term | null
                         showStar={activeTab === "favorites"}
                         onFavorite={handleFavorite}
                         onDelete={handleDelete}
-                        onTalk={FEATURES.CONVERSATION_FOCUS_ENABLED ? (id) => void startFocusedChat({ kind: "terms", source: "term_card", language, termIds: [id as Id<"terms">] }) : undefined}
+                        onTalk={FEATURES.CONVERSATION_FOCUS_ENABLED ? (id) => void startFocusedChat({ kind: "terms", source: "term_card", termIds: [id as Id<"terms">] }) : undefined}
                     />
                 )}
 

@@ -18,6 +18,7 @@ type PrepareResult =
   | { shouldGenerate: false; reason: string }
   | {
       shouldGenerate: true;
+      userId: Id<"users">;
       count: number;
       date: string;
       attemptCount: number;
@@ -29,16 +30,16 @@ type PrepareResult =
       };
     };
 
-export const generateForUser = internalAction({
+export const generateForProfile = internalAction({
   args: {
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
   },
   handler: async (ctx, args): Promise<{ generated: number; reason: string }> => {
     const claim: PrepareResult = await ctx.runMutation(internal.digest.prepareGeneration, args);
     if (!claim.shouldGenerate) return { generated: 0, reason: claim.reason };
 
     const event = createConvexWideEvent("daily_digest_generation")
-      .setUser(String(args.userId), {
+      .setUser(String(claim.userId), {
         proficiency: claim.profile.proficiency,
         targetLanguage: claim.profile.targetLanguage,
       })
@@ -48,9 +49,9 @@ export const generateForUser = internalAction({
 
     try {
       const items = await withL2AiTrace({
-        actorId: String(args.userId),
+        actorId: String(claim.userId),
         feature: "daily_digest_generation",
-        sessionId: `digest:${args.userId}:${claim.date}`,
+        sessionId: `digest:${args.learningProfileId}:${claim.date}`,
         properties: {
           "digest.date": claim.date,
           "digest.requested_count": claim.count,
@@ -80,7 +81,7 @@ export const generateForUser = internalAction({
             length: digestLengthFor(generationProfile.proficiency, index),
             date: claim.date,
             recentTopics: [...claim.recentTopics, ...generatedItems.map((item) => item.topic)],
-            entropyNonce: `${args.userId}:${claim.date}:${index}:${crypto.randomUUID()}`,
+            entropyNonce: `${args.learningProfileId}:${claim.date}:${index}:${crypto.randomUUID()}`,
           })));
           generatedItems.push(...batch);
         }
@@ -89,7 +90,7 @@ export const generateForUser = internalAction({
 
       const saved: Array<{ _id: Id<"digestItems"> }> = await ctx.runMutation(
         internal.digest.completeGeneration,
-        { userId: args.userId, date: claim.date, attemptCount: claim.attemptCount, items },
+        { learningProfileId: args.learningProfileId, date: claim.date, attemptCount: claim.attemptCount, items },
       );
       event
         .endTiming("generation")
@@ -101,7 +102,7 @@ export const generateForUser = internalAction({
     } catch (error) {
       const message = error instanceof Error ? error.message : "Digest generation failed";
       await ctx.runMutation(internal.digest.failGeneration, {
-        userId: args.userId,
+        learningProfileId: args.learningProfileId,
         date: claim.date,
         attemptCount: claim.attemptCount,
         error: message,

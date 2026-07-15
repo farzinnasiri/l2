@@ -55,9 +55,7 @@ export function LanguageStep({ name, value, onChange }: LanguageStepProps) {
                                 <div>
                                     <h4 className="text-lg font-bold">{lang.label}</h4>
                                     <p className="text-sm text-muted-foreground">
-                                        {id === 'it' && 'Italiano'}
-                                        {id === 'de' && 'Deutsch'}
-                                        {id === 'es' && 'Español'}
+                                        {lang.nativeLabel}
                                     </p>
                                 </div>
                             </div>

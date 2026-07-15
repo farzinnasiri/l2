@@ -5,6 +5,7 @@ import { useAuth } from "@/components/auth-context";
 import { useConvexAuth, useConvex } from "convex/react";
 import { usePathname } from "next/navigation";
 import { api } from "../../convex/_generated/api";
+import { useLanguage } from "@/components/language-context";
 
 // =============================================================================
 // Types
@@ -34,15 +35,15 @@ function getToday(): string {
     return `${year}-${month}-${day}`;
 }
 
-function isStaleAcknowledgedToday(): boolean {
+function isStaleAcknowledgedToday(learningProfileId: string | null): boolean {
     if (typeof window === 'undefined') return false;
-    const ackDate = localStorage.getItem(STALE_ACK_KEY);
+    const ackDate = localStorage.getItem(`${STALE_ACK_KEY}:${learningProfileId ?? "none"}`);
     return ackDate === getToday();
 }
 
-function setStaleAcknowledgedToday(): void {
+function setStaleAcknowledgedToday(learningProfileId: string | null): void {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(STALE_ACK_KEY, getToday());
+    localStorage.setItem(`${STALE_ACK_KEY}:${learningProfileId ?? "none"}`, getToday());
 }
 
 // =============================================================================
@@ -55,19 +56,20 @@ interface ContentProviderProps {
 
 export function ContentProvider({ children }: ContentProviderProps) {
     const { user } = useAuth();
+    const { learningProfileId } = useLanguage();
     const { isAuthenticated, isLoading: convexAuthLoading } = useConvexAuth();
     const convex = useConvex();
     const pathname = usePathname();
-    const shouldQuery = !!user && isAuthenticated;
+    const shouldQuery = !!user && isAuthenticated && !!learningProfileId;
     const [navigationStatus, setNavigationStatus] = useState<{
         unreadCount: number;
         hasStale: boolean;
     } | null>();
     const requestId = useRef(0);
-    const inFlightRefresh = useRef<Promise<void> | null>(null);
+    const inFlightRefresh = useRef<{ key: string; request: Promise<void> } | null>(null);
 
     // State
-    const [staleAcknowledged, setStaleAcknowledged] = useState(isStaleAcknowledgedToday);
+    const [staleAcknowledged, setStaleAcknowledged] = useState(false);
 
     const refreshUnreadCount = useCallback(() => {
         if (!shouldQuery) {
@@ -76,13 +78,17 @@ export function ContentProvider({ children }: ContentProviderProps) {
             setNavigationStatus(null);
             return Promise.resolve();
         }
-        if (inFlightRefresh.current) return inFlightRefresh.current;
+        const key = String(learningProfileId);
+        if (inFlightRefresh.current?.key === key) return inFlightRefresh.current.request;
 
         const currentRequest = ++requestId.current;
-        const request = convex.query(api.digest.navigationStatus, { localDate: getToday() })
+        const request = convex.query(api.digest.navigationStatus, {
+            learningProfileId: learningProfileId!,
+            localDate: getToday(),
+        })
             .then((status) => {
                 if (currentRequest !== requestId.current) return;
-                setStaleAcknowledged(isStaleAcknowledgedToday());
+                setStaleAcknowledged(isStaleAcknowledgedToday(learningProfileId));
                 setNavigationStatus(status);
             })
             .catch((error) => {
@@ -91,11 +97,11 @@ export function ContentProvider({ children }: ContentProviderProps) {
                 setNavigationStatus(null);
             })
             .finally(() => {
-                if (inFlightRefresh.current === request) inFlightRefresh.current = null;
+                if (inFlightRefresh.current?.request === request) inFlightRefresh.current = null;
             });
-        inFlightRefresh.current = request;
+        inFlightRefresh.current = { key, request };
         return request;
-    }, [convex, shouldQuery]);
+    }, [convex, learningProfileId, shouldQuery]);
 
     useEffect(() => {
         void refreshUnreadCount();
@@ -113,9 +119,9 @@ export function ContentProvider({ children }: ContentProviderProps) {
 
     // Acknowledge stale content (dismiss prompt)
     const acknowledgeStale = useCallback(() => {
-        setStaleAcknowledgedToday();
+        setStaleAcknowledgedToday(learningProfileId);
         setStaleAcknowledged(true);
-    }, []);
+    }, [learningProfileId]);
 
     const value: ContentContextValue = {
         unreadCount,

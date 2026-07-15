@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
+import { LANGUAGES } from "@/constants/languages";
 
 interface ProficiencyStepProps {
     name: string;
@@ -13,12 +14,14 @@ interface ProficiencyStepProps {
 }
 
 
-export function ProficiencyStep({ name, value, onChange }: ProficiencyStepProps) {
+export function ProficiencyStep({ name, language, value, onChange }: ProficiencyStepProps) {
+    const languageLabel = LANGUAGES[language as keyof typeof LANGUAGES]?.label;
+
     return (
         <div className="flex flex-col items-center gap-8 w-full max-w-lg mx-auto px-4">
             <div className="text-center space-y-2">
                 <h2 className="text-3xl font-bold">
-                    What’s your current level, {name}?
+                    What’s your current {languageLabel ? `${languageLabel} ` : ""}level, {name}?
                 </h2>
                 <p className="text-muted-foreground">There’s no wrong answer.</p>
             </div>

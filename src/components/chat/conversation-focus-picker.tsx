@@ -25,15 +25,14 @@ import {
   type TermRow,
 } from "@/components/chat/conversation-focus-picker-panels";
 
-type Language = "it" | "de" | "es";
 type DigestQueryFilter = "all" | "imports" | "bookmarked" | "archived";
 const TERMS_PER_PAGE = 10;
 
-export function ConversationFocusPicker({ open, onOpenChange, sessionId, language, currentFocus }: {
+export function ConversationFocusPicker({ open, onOpenChange, sessionId, learningProfileId, currentFocus }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sessionId: Id<"chatSessions">;
-  language: Language;
+  learningProfileId: Id<"learningProfiles">;
   currentFocus?: ConversationFocusPreview | null;
 }) {
   const [kind, setKind] = useState<FocusKind>("terms");
@@ -66,7 +65,7 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
   const terms = useQuery(
     api.terms.list,
     termsActive ? {
-      language,
+      learningProfileId,
       favoriteOnly: termScope === "favorites",
       sortBy: termSortBy,
       sortDir: termSortDir,
@@ -74,7 +73,7 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
   );
   const readings = useQuery(
     api.digest.list,
-    readingsActive ? { filter: digestQueryFilter } : "skip",
+    readingsActive ? { learningProfileId, filter: digestQueryFilter } : "skip",
   );
 
   useEffect(() => {
@@ -198,7 +197,7 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
     setAutoSelectingMode(mode);
     try {
       const result = await convex.query(api.practice.selectSessionTerms, {
-        language,
+        learningProfileId,
         sessionSize: 5,
         mode,
       });
@@ -296,8 +295,8 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
               onCancelReplacement={() => setPendingReplacement(null)}
               onConfirmReplacement={() => pendingReplacement && void persistFocus(pendingReplacement)}
               onApply={() => {
-                if (kind === "terms") apply({ kind: "terms", source: "composer", language, termIds: selectedTermIds });
-                else if (selectedReading) apply({ kind: "reading", source: "composer", language, readingId: selectedReading.id });
+                if (kind === "terms") apply({ kind: "terms", source: "composer", termIds: selectedTermIds });
+                else if (selectedReading) apply({ kind: "reading", source: "composer", readingId: selectedReading.id });
               }}
             />
           </Tabs>
@@ -305,7 +304,6 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, languag
       </Dialog>
 
       <AddTermModal
-        languageOverride={language}
         open={termModalOpen}
         onOpenChange={(next) => {
           setTermModalOpen(next);

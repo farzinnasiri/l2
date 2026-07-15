@@ -10,6 +10,7 @@ const saveCanonicalReading = makeFunctionReference<
   "mutation",
   {
     userId: Id<"users">;
+    learningProfileId: Id<"learningProfiles">;
     kind: "text" | "images" | "pdf";
     model: string;
     title: string;
@@ -27,17 +28,27 @@ const saveCanonicalReading = makeFunctionReference<
 describe("reading imports", () => {
   it("persists only canonical reader content and import provenance", async () => {
     const t = convexTest(schema, modules);
-    const userId = await t.run(async (ctx) => ctx.db.insert("users", {
-      tokenIdentifier: "test|reading-import",
-      clerkUserId: "reading-import",
-      targetLanguage: "it",
-      onboardingStatus: "completed",
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    }));
+    const { userId, learningProfileId } = await t.run(async (ctx) => {
+      const now = Date.now();
+      const userId = await ctx.db.insert("users", {
+        tokenIdentifier: "test|reading-import",
+        clerkUserId: "reading-import",
+        createdAt: now,
+        updatedAt: now,
+      });
+      const learningProfileId = await ctx.db.insert("learningProfiles", {
+        userId,
+        language: "it",
+        setupStatus: "completed",
+        createdAt: now,
+        updatedAt: now,
+      });
+      return { userId, learningProfileId };
+    });
 
     const readingId = await t.mutation(saveCanonicalReading, {
       userId,
+      learningProfileId,
       kind: "images",
       model: "google/gemini-3.1-flash-lite",
       title: "Una lettura",

@@ -15,6 +15,7 @@ import { generateGuidedLearningTurn } from "../src/lib/guided-learning/runtime";
 import type { GuidedLearningRequest } from "../src/lib/guided-learning/types";
 import type { Doc, Id } from "./_generated/dataModel";
 import { withL2AiTrace } from "./lib/aiTelemetry";
+import { LANGUAGES } from "../src/constants/languages";
 
 type GuidedLearningCompletedTurn = {
   session: Doc<"guidedLearningSessions"> | null;
@@ -27,11 +28,13 @@ export const start = action({
     chatSessionId: v.id("chatSessions"),
     target: learningTargetValidator,
     difficulty: guidedLearningDifficultyValidator,
-    language: v.string(),
   },
   returns: v.union(guidedLearningSessionValidator, v.null()),
   handler: async (ctx, args): Promise<Doc<"guidedLearningSessions"> | null> => {
-    const profile = await requireAiAccess(ctx, "guided_learning", 80);
+    const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
+      sessionId: args.chatSessionId,
+    });
+    const profile = await requireAiAccess(ctx, "guided_learning", 80, learningProfile._id);
     const request: GuidedLearningRequest = {
       target: {
         ...args.target,
@@ -39,7 +42,7 @@ export const start = action({
         outcome: boundedText(args.target.outcome, "Learning outcome", 500),
       },
       difficulty: args.difficulty,
-      language: boundedText(args.language, "Language", 80),
+      language: LANGUAGES[learningProfile.language].label,
     };
     const event = createConvexWideEvent("guided_learning_start")
       .setUser(String(profile._id), { proficiency: profile.proficiency })
@@ -113,7 +116,6 @@ export const sendTurn = action({
     });
     if (persisted?.assistantMessage) return persisted;
 
-    const profile = await requireAiAccess(ctx, "guided_learning", 80);
     const content = boundedText(args.content, "Response", 4000);
     const runtime = await ctx.runQuery(internal.guidedLearning.getRuntime, {
       sessionId: args.sessionId,
@@ -121,6 +123,12 @@ export const sendTurn = action({
       session: Doc<"guidedLearningSessions">;
       messages: Doc<"guidedLearningMessages">[];
     };
+    const profile = await requireAiAccess(
+      ctx,
+      "guided_learning",
+      80,
+      runtime.session.learningProfileId,
+    );
     if (runtime.session.status !== "active") throw new Error("This learning session is no longer active.");
 
     const event = createConvexWideEvent("guided_learning_turn")

@@ -1,6 +1,5 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { languageValidator } from "./validators";
 import { getOrCreateUserId, maybeUserId } from "./users";
 import { emitSuccess } from "./lib/observability";
 
@@ -20,9 +19,6 @@ export const save = mutation({
   args: {
     theme: v.optional(v.string()),
     themeColor: v.optional(v.string()),
-    language: v.optional(languageValidator),
-    voice: v.optional(v.string()),
-    speed: v.optional(v.string()),
     soundEffectsEnabled: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {

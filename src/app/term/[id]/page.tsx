@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { TermMeaning } from "@/types";
 import { useAuth } from "@/components/auth-context";
-import { useLanguage, LANGUAGES } from "@/components/language-context";
+import { useLanguage } from "@/components/language-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,10 +36,15 @@ export default function TermDetail() {
     const { id } = useParams<{ id: string }>();
     const { user, loading: authLoading } = useAuth();
     const router = useRouter();
-    const { language } = useLanguage();
+    const { learningProfileId } = useLanguage();
     const { isAuthenticated, isLoading: convexAuthLoading } = useConvexAuth();
     const shouldQueryTerm = !!id && isAuthenticated;
-    const termDoc = useQuery(api.terms.get, shouldQueryTerm ? { id: id as Id<"terms"> } : "skip");
+    const termDoc = useQuery(
+        api.terms.get,
+        shouldQueryTerm && learningProfileId
+            ? { id: id as Id<"terms">, learningProfileId }
+            : "skip",
+    );
     const updateTerm = useMutation(api.terms.update);
     const removeTerm = useMutation(api.terms.remove);
     const generateMeanings = useAction(api.ai.generateMeanings);
@@ -100,7 +105,7 @@ export default function TermDetail() {
         setLoadingSuggestions(true);
         setShowPicker(true);
         try {
-            const result = await generateMeanings({ term: termText, language: LANGUAGES[language].label });
+            const result = await generateMeanings({ term: termText });
             setSuggestions(result);
         } catch (error) {
             console.error(error);
@@ -188,7 +193,7 @@ export default function TermDetail() {
     const handleTalkWithL2 = async () => {
         if (!id) return;
         if (isDirty && !(await handleSave())) return;
-        await startFocusedChat({ kind: "terms", source: "term_detail", language, termIds: [id as Id<"terms">] });
+        await startFocusedChat({ kind: "terms", source: "term_detail", termIds: [id as Id<"terms">] });
     };
 
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);

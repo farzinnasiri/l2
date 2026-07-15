@@ -2,7 +2,7 @@
 
 import { useAuth } from "@/components/auth-context";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TermList } from "@/components/term-list";
 import { AddTermModal } from "@/components/add-term-modal";
 import { Term } from "@/types";
@@ -11,6 +11,8 @@ import { APP_HEADER, APP_SHELL, PAGE_CONTAINER } from "@/constants/ui";
 import type { Id } from "../../convex/_generated/dataModel";
 import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
+import { LanguageProfileSwitcher } from "@/components/language-profile-switcher";
+import { useLanguage } from "@/components/language-context";
 
 export default function Home() {
   const { user, loading } = useAuth();
@@ -18,6 +20,13 @@ export default function Home() {
   const [latestTerm, setLatestTerm] = useState<Term | null>(null);
   const [masteryMissionId, setMasteryMissionId] = useState<Id<"masteryMissions"> | null>(null);
   const openMission = useMutation(api.mastery.openMission);
+  const { learningProfileId } = useLanguage();
+  const missionOpened = useRef(false);
+
+  useEffect(() => {
+    setLatestTerm(null);
+    setMasteryMissionId(null);
+  }, [learningProfileId]);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -26,13 +35,14 @@ export default function Home() {
   }, [user, loading, router]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !learningProfileId || missionOpened.current) return;
     const missionId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
     if (!missionId) return;
-    void openMission({ missionId }).then((launch) => {
+    missionOpened.current = true;
+    void openMission({ learningProfileId, missionId }).then((launch) => {
       if (launch.kind === "capture") setMasteryMissionId(missionId);
     });
-  }, [openMission, user]);
+  }, [learningProfileId, openMission, user]);
 
   if (loading || !user) {
     return <div className="flex h-screen items-center justify-center">Loading...</div>;
@@ -47,11 +57,12 @@ export default function Home() {
               <h1 className="text-2xl font-bold tracking-tight">L2</h1>
               <p className="text-xs font-medium text-muted-foreground">Phrase bank</p>
             </div>
+            <LanguageProfileSwitcher />
           </div>
         </header>
 
         <div className={`${PAGE_CONTAINER} pt-5`}>
-          <TermList uid={user.uid} latestTerm={latestTerm} />
+          <TermList latestTerm={latestTerm} />
         </div>
 
         <div className="fixed bottom-24 right-[max(1.25rem,calc((100vw-48rem)/2-5rem))] z-40 flex flex-col items-center gap-3">

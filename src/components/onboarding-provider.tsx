@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useRef } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { useAuth } from "./auth-context";
 import { UserProfile } from "@/types/user";
 import { useRouter, usePathname } from "next/navigation";
@@ -24,7 +24,8 @@ export const useOnboarding = () => useContext(OnboardingContext);
 
 export const OnboardingProvider = ({ children }: { children: React.ReactNode }) => {
     const { user, loading: authLoading } = useAuth();
-    const convexProfile = useQuery(api.users.getCurrentProfile, user ? {} : "skip");
+    const account = useQuery(api.users.getCurrentProfile, user ? {} : "skip");
+    const learningProfile = useQuery(api.learningProfiles.getActive, user ? {} : "skip");
     const ensureCurrentUser = useMutation(api.users.ensureCurrentUser);
     const ensureAttemptedFor = useRef<string | null>(null);
     const router = useRouter();
@@ -44,7 +45,7 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
             return;
         }
 
-        if (convexProfile !== undefined && ensureAttemptedFor.current !== user.uid) {
+        if (account !== undefined && ensureAttemptedFor.current !== user.uid) {
             ensureAttemptedFor.current = user.uid;
             ensureCurrentUser({
                 email: user.email || undefined,
@@ -55,10 +56,29 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
                 console.error("Failed to create Convex user profile:", error);
             });
         }
-    }, [user, authLoading, pathname, router, convexProfile, ensureCurrentUser]);
+    }, [user, authLoading, pathname, router, account, ensureCurrentUser]);
 
-    const loading = authLoading || (!!user && convexProfile === undefined);
-    const profile = (convexProfile ?? null) as UserProfile | null;
+    const loading = authLoading || (!!user && (account === undefined || learningProfile === undefined));
+    const profile: UserProfile | null = useMemo(() => account && learningProfile
+        ? {
+            learningProfileId: learningProfile._id,
+            displayName: account.displayName ?? "Learner",
+            birthYear: account.birthYear ?? 2000,
+            targetLanguage: learningProfile.language,
+            proficiency: learningProfile.proficiency ?? 0,
+            domains: learningProfile.domains ?? [],
+            interests: learningProfile.interests ?? [],
+            persona: learningProfile.persona ?? 0,
+            learningGoals: learningProfile.learningGoals ?? [],
+            trainingRhythm: learningProfile.trainingRhythm ?? "flow",
+            exposureChannels: learningProfile.exposureChannels ?? ["l2_only"],
+            timezoneOffsetMinutes: account.timezoneOffsetMinutes,
+            setupStatus: learningProfile.setupStatus,
+            introWalkthroughStatus: account.introWalkthroughStatus,
+            createdAt: learningProfile.createdAt,
+            updatedAt: learningProfile.updatedAt,
+        }
+        : null, [account, learningProfile]);
 
     useEffect(() => {
         if (loading || !user) return;
@@ -69,12 +89,12 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
             pathname.startsWith('/sign-up') ||
             pathname.startsWith('/verify-email');
 
-        if (profile?.onboardingStatus !== 'completed' && !publicRoute) {
+        if (profile?.setupStatus !== 'completed' && !publicRoute) {
             router.push('/onboarding');
         }
     }, [loading, user, profile, pathname, router]);
 
-    const isCompleted = profile?.onboardingStatus === 'completed';
+    const isCompleted = profile?.setupStatus === 'completed';
 
     return (
         <OnboardingContext.Provider value={{ profile, loading, isCompleted }}>

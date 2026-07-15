@@ -2,7 +2,7 @@ import { z } from "zod";
 import { LEARNING_GOALS, PERSONAS, PROFICIENCY_LEVELS } from "@/constants/onboarding";
 import { STORY_LENGTH_CONFIG, type StoryLength } from "@/constants/story-pipeline";
 import { getLanguagePolishInstructions } from "@/constants/story-language-instructions";
-import { LANGUAGES } from "@/constants/languages";
+import { LANGUAGES, type LanguageCode } from "@/constants/languages";
 import { webSearchTextOutput } from "@/lib/ai-service";
 import { FEED_CONFIG } from "@/constants/feed";
 import type { ResolvedDigestInterest } from "@/lib/digest-interests";
@@ -30,7 +30,7 @@ const generatedDigestSchema = z.object({
 });
 
 export type DigestGenerationProfile = {
-    targetLanguage: "it" | "de" | "es";
+    targetLanguage: LanguageCode;
     proficiency: 1 | 2 | 3 | 4 | 5 | 6;
     persona: 1 | 2 | 3 | 4 | 5;
     learningGoals: Array<1 | 2 | 3 | 4 | 5>;

@@ -20,52 +20,47 @@ function daysSince(timestamp: number | null | undefined, now: number) {
   return timestamp ? Math.max(0, Math.floor((now - timestamp) / DAY_MS)) : null;
 }
 
-function profileGoals(profile: Doc<"users">) {
-  const expanded = profile as Doc<"users"> & {
-    learningGoals?: number[];
-    trainingRhythm?: TrainingRhythm;
-    exposureChannels?: ExposureChannel[];
-  };
+function profileGoals(profile: Doc<"learningProfiles">) {
   return {
-    learningGoals: expanded.learningGoals ?? profile.missions ?? [],
-    rhythm: defaultRhythm(expanded.trainingRhythm),
-    exposureChannels: defaultExposure(expanded.exposureChannels),
+    learningGoals: profile.learningGoals ?? [],
+    rhythm: defaultRhythm(profile.trainingRhythm as TrainingRhythm | undefined),
+    exposureChannels: defaultExposure(profile.exposureChannels as ExposureChannel[] | undefined),
   };
 }
 
 export async function collectMasteryState(ctx: ReadCtx, input: {
   userId: Id<"users">;
-  language: "it" | "de" | "es";
+  learningProfileId: Id<"learningProfiles">;
   localDate: string;
   timeZone: string;
   now: number;
   evidence?: MasteryEvidenceSnapshot;
 }): Promise<MasteryState> {
   const [profile, terms, digests, readings, roleplays, sessions, actions, recentPlans] = await Promise.all([
-    ctx.db.get(input.userId),
+    ctx.db.get(input.learningProfileId),
     input.evidence?.terms ?? ctx.db.query("terms")
-      .withIndex("by_userId_and_language_and_createdAt", (q) => q.eq("userId", input.userId).eq("language", input.language))
+      .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", input.learningProfileId))
       .order("desc").take(500),
     input.evidence?.digests ?? ctx.db.query("digestItems")
-      .withIndex("by_userId_and_isDeleted_and_createdAt", (q) => q.eq("userId", input.userId).eq("isDeleted", false))
+      .withIndex("by_learningProfileId_and_isDeleted_and_createdAt", (q) => q.eq("learningProfileId", input.learningProfileId).eq("isDeleted", false))
       .order("desc").take(200),
     ctx.db.query("readingLabPieces")
-      .withIndex("by_userId_and_status_and_createdAt", (q) => q.eq("userId", input.userId).eq("status", "ready"))
+      .withIndex("by_learningProfileId_and_status_and_createdAt", (q) => q.eq("learningProfileId", input.learningProfileId).eq("status", "ready"))
       .order("desc").take(100),
     ctx.db.query("roleplaySessions")
-      .withIndex("by_userId_and_status_and_createdAt", (q) => q.eq("userId", input.userId).eq("status", "completed"))
+      .withIndex("by_learningProfileId_and_status_and_createdAt", (q) => q.eq("learningProfileId", input.learningProfileId).eq("status", "completed"))
       .order("desc").take(100),
     ctx.db.query("practiceSessions")
-      .withIndex("by_userId_and_language_and_startedAt", (q) => q.eq("userId", input.userId).eq("language", input.language))
+      .withIndex("by_learningProfileId_and_startedAt", (q) => q.eq("learningProfileId", input.learningProfileId))
       .order("desc").take(100),
     ctx.db.query("learningActions")
-      .withIndex("by_userId_and_language_and_lastSeenAt", (q) => q.eq("userId", input.userId).eq("language", input.language))
+      .withIndex("by_learningProfileId_and_lastSeenAt", (q) => q.eq("learningProfileId", input.learningProfileId))
       .order("desc").take(50),
     ctx.db.query("masteryPlans")
-      .withIndex("by_userId_and_language_and_createdAt", (q) => q.eq("userId", input.userId).eq("language", input.language))
+      .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", input.learningProfileId))
       .order("desc").take(8),
   ]);
-  if (!profile) throw new Error("User profile not found");
+  if (!profile || profile.userId !== input.userId) throw new Error("Learning profile not found");
 
   const activeTerms = terms.filter((term) => !term.isArchived);
   const activities: MasteryActivity[] = [];
@@ -125,7 +120,7 @@ export async function collectMasteryState(ctx: ReadCtx, input: {
   const profileConfig = profileGoals(profile);
   return {
     userId: String(input.userId),
-    language: input.language,
+    language: profile.language,
     localDate: input.localDate,
     timeZone: input.timeZone,
     proficiency: profile.proficiency ?? 1,
@@ -182,12 +177,13 @@ async function reconcilePlan(ctx: MutationCtx, planId: Id<"masteryPlans">, now: 
 
 export async function completeMasteryMission(ctx: MutationCtx, input: {
   userId: Id<"users">;
+  learningProfileId: Id<"learningProfiles">;
   missionId?: Id<"masteryMissions">;
   sourceId: string;
 }) {
   if (!input.missionId) return;
   const mission = await ctx.db.get(input.missionId);
-  if (!mission || mission.userId !== input.userId || mission.status === "completed" || mission.status === "replaced") return;
+  if (!mission || mission.learningProfileId !== input.learningProfileId || mission.status === "completed" || mission.status === "replaced") return;
   const now = Date.now();
   await ctx.db.patch(input.missionId, {
     status: "completed",

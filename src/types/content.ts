@@ -28,7 +28,6 @@ export interface ContentSource {
 // Main content item stored in Convex
 export interface ContentItem {
     id: string;
-    uid: string;
 
     // Content
     title: string;
@@ -77,18 +76,10 @@ export interface ContentItem {
 // For creating new content (without computed fields)
 export type ContentItemInput = Omit<
     ContentItem,
-    'id' | 'uid' | 'createdAt' | 'wordCount' | 'estimatedReadTime' |
+    'id' | 'createdAt' | 'wordCount' | 'estimatedReadTime' |
     'status' | 'readProgress' | 'currentSentenceIndex' | 'isBookmarked' |
     'isDeleted' | 'lastReadAt' | 'completedAt'
 >;
-
-// Generation log to track daily generation
-export interface ContentGenerationLog {
-    uid: string;
-    date: string; // "2025-12-31"
-    generatedCount: number;
-    triggeredAt: number;
-}
 
 // Response from OpenAI (raw, before processing)
 export interface GeneratedContentResponse {

@@ -23,10 +23,9 @@ import {
 import { structuredOutput } from "../src/lib/ai-service";
 import { buildCoachPromptStack } from "../src/lib/coach/prompt-stack";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { UserProfile } from "../src/types/user";
 import type { RoleplayScenario } from "../src/types/roleplay";
 import type { RoleplayRuntimeMessage } from "../src/lib/roleplay/roleplay-runtime";
-import type { LanguageCode } from "../src/constants/languages";
+import { LANGUAGES } from "../src/constants/languages";
 import { boundedText, requireAiAccess } from "./lib/aiAccess";
 import { calculateRoleplayReviewScore } from "../src/lib/roleplay/roleplay-domain";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
@@ -150,21 +149,6 @@ function requireScenario(session: Doc<"roleplaySessions">): RoleplayScenario {
   return session.scenario as RoleplayScenario;
 }
 
-function requireSupportedLanguage(language: string): LanguageCode {
-  switch (language.trim().toLowerCase()) {
-    case "it":
-    case "italian":
-      return "it";
-    case "de":
-    case "german":
-      return "de";
-    case "es":
-    case "spanish":
-      return "es";
-  }
-  throw new ConvexError("Unsupported roleplay language");
-}
-
 function toRuntimeMessages(messages: Doc<"roleplayMessages">[]): RoleplayRuntimeMessage[] {
   return messages.map((message) => ({
     role: message.role,
@@ -187,11 +171,14 @@ export const generateScenario = action({
     pressure: roleplayPressureValidator,
     difficulty: v.optional(roleplayDifficultyValidator),
     castMode: roleplayCastModeValidator,
-    language: v.string(),
     masteryMissionId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args): Promise<Doc<"roleplaySessions"> | null> => {
-    const profile = await requireAiAccess(ctx, "roleplay_scenario", 30);
+    const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
+      sessionId: args.chatSessionId,
+    });
+    const profile = await requireAiAccess(ctx, "roleplay_scenario", 30, learningProfile._id);
+    const language = LANGUAGES[learningProfile.language].label;
     const situation = boundedText(args.situation, "Situation", 1200);
     const learningFocus = args.learningFocus ? {
       id: boundedText(args.learningFocus.id, "Learning focus id", 120),
@@ -202,7 +189,7 @@ export const generateScenario = action({
     } : undefined;
     const event = createConvexWideEvent("roleplay_scenario_generate")
       .setUser(String(profile._id), { proficiency: profile.proficiency })
-      .set("request.language", args.language)
+      .set("request.language", language)
       .set("request.pressure", args.pressure)
       .set("request.cast_mode", args.castMode)
       .set("request.learning_focus", learningFocus?.id ?? "none")
@@ -216,7 +203,7 @@ export const generateScenario = action({
         pressure: args.pressure,
         ...(args.difficulty ? { difficulty: args.difficulty } : {}),
         castMode: args.castMode,
-        language: args.language,
+        language,
       },
       masteryMissionId: args.masteryMissionId,
     }) as Doc<"roleplaySessions"> | null;
@@ -233,20 +220,20 @@ export const generateScenario = action({
         },
       }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
-        const generatedScenario = await generateRoleplayScenario(profile as UserProfile, {
+        const generatedScenario = await generateRoleplayScenario(profile, {
           situation,
           learningFocus,
           pressure: args.pressure,
           difficulty: args.difficulty,
           castMode: args.castMode,
-          language: args.language,
+          language,
         });
-        const simulationPrompt = await compileRoleplaySimulationPrompt(profile as UserProfile, generatedScenario, {
+        const simulationPrompt = await compileRoleplaySimulationPrompt(profile, generatedScenario, {
           situation,
           pressure: args.pressure,
           difficulty: args.difficulty,
           castMode: args.castMode,
-          language: args.language,
+          language,
         });
         return { scenario: generatedScenario, prompt: simulationPrompt };
       });
@@ -273,7 +260,7 @@ export const generateScenario = action({
 
 export const suggestSituation = action({
   args: {
-    language: v.string(),
+    chatSessionId: v.id("chatSessions"),
     mode: situationSuggestionModeValidator,
     bucket: v.optional(v.string()),
     baseSituation: v.string(),
@@ -284,7 +271,11 @@ export const suggestSituation = action({
     })),
   },
   handler: async (ctx, args): Promise<string> => {
-    const profile = await requireAiAccess(ctx, "roleplay_suggestion", 60);
+    const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
+      sessionId: args.chatSessionId,
+    });
+    const profile = await requireAiAccess(ctx, "roleplay_suggestion", 60, learningProfile._id);
+    const language = LANGUAGES[learningProfile.language].label;
     const baseSituation = boundedText(args.baseSituation, "Situation", 1200);
     const event = createConvexWideEvent("roleplay_situation_suggest")
       .setUser(String(profile._id), { proficiency: profile.proficiency })
@@ -305,7 +296,7 @@ export const suggestSituation = action({
         return await structuredOutput(
           situationSuggestionSchema,
           `
-Write one concrete roleplay situation for a live ${args.language} conversation.
+Write one concrete roleplay situation for a live ${language} conversation.
 
 Participant interests/domains: ${domains}
 Target speech complexity: ${profile.proficiency ?? "unknown"}
@@ -345,7 +336,6 @@ export const sendRoleplayTurn = action({
     usedTranslation: v.optional(v.boolean()),
   },
   handler: async (ctx, args): Promise<unknown> => {
-    await requireAiAccess(ctx, "roleplay_turn", 150);
     const content = boundedText(args.content, "Reply", 2000);
     const persistedTurn = await ctx.runQuery(internal.roleplay.getTurnByClientId, {
       roleplaySessionId: args.roleplaySessionId,
@@ -356,9 +346,10 @@ export const sendRoleplayTurn = action({
       roleplaySessionId: args.roleplaySessionId,
     }) as Doc<"roleplaySessions"> | null;
     if (!session) throw new ConvexError("Roleplay not found");
+    const profile = await requireAiAccess(ctx, "roleplay_turn", 150, session.learningProfileId);
     const scenario = requireScenario(session);
     const event = createConvexWideEvent("roleplay_turn_generate")
-      .setUser(String(session.userId))
+      .setUser(String(profile._id))
       .set("roleplay.id", String(args.roleplaySessionId))
       .set("turn.expected", args.expectedTurnCount)
       .set("message.length", content.length)
@@ -402,7 +393,7 @@ export const sendRoleplayTurn = action({
     let output;
     try {
       output = await withL2AiTrace({
-        actorId: String(session.userId),
+        actorId: String(profile._id),
         feature: "roleplay_turn",
         sessionId: String(args.roleplaySessionId),
         correlationId: args.clientTurnId,
@@ -473,8 +464,12 @@ export const sendCoachMessage = action({
     currentDraft: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<unknown> => {
-    const profile = await requireAiAccess(ctx, "roleplay_coach", 150);
     const content = boundedText(args.content, "Coach message", 4000);
+    const session = await ctx.runQuery(api.roleplay.get, {
+      roleplaySessionId: args.roleplaySessionId,
+    }) as Doc<"roleplaySessions"> | null;
+    if (!session) throw new ConvexError("Roleplay not found");
+    const profile = await requireAiAccess(ctx, "roleplay_coach", 150, session.learningProfileId);
     const event = createConvexWideEvent("roleplay_coach_turn")
       .setUser(String(profile._id), { proficiency: profile.proficiency })
       .set("roleplay.id", String(args.roleplaySessionId))
@@ -482,10 +477,6 @@ export const sendCoachMessage = action({
       .startTiming("total");
 
     try {
-      const session = await ctx.runQuery(api.roleplay.get, {
-        roleplaySessionId: args.roleplaySessionId,
-      }) as Doc<"roleplaySessions"> | null;
-      if (!session) throw new ConvexError("Roleplay not found");
       const scenario = requireScenario(session);
       const roleplayMessages = await ctx.runQuery(api.roleplay.listMessages, {
         roleplaySessionId: args.roleplaySessionId,
@@ -541,14 +532,12 @@ async function generateReviewForSession(
   ctx: ActionCtx,
   args: { roleplaySessionId: Id<"roleplaySessions"> },
 ): Promise<Doc<"roleplaySessions"> | null> {
-    const profile = await requireAiAccess(ctx, "roleplay_review", 50);
-
     const session = await ctx.runQuery(api.roleplay.get, {
       roleplaySessionId: args.roleplaySessionId,
     }) as Doc<"roleplaySessions"> | null;
     if (!session) throw new ConvexError("Roleplay not found");
+    const profile = await requireAiAccess(ctx, "roleplay_review", 50, session.learningProfileId);
     const scenario = requireScenario(session);
-    const targetLanguage = requireSupportedLanguage(session.request.language);
     const roleplayMessages = await ctx.runQuery(api.roleplay.listMessages, {
       roleplaySessionId: args.roleplaySessionId,
     }) as Doc<"roleplayMessages">[];
@@ -558,7 +547,7 @@ async function generateReviewForSession(
       .map((message) => `[${message.role === "npc" ? message.speakerName : message.role}] ${message.content}`)
       .join("\n");
     const storedLearningActions = await ctx.runQuery(api.learningActions.listForReviewer, {
-      language: targetLanguage,
+      learningProfileId: session.learningProfileId,
     }) as StoredLearningAction[];
     const existingLearningActions = storedLearningActions.map((action, index) => ({
       matchKey: `existing_${index + 1}`,
@@ -684,7 +673,6 @@ Do not use mock scores. Base all scores and answers on the transcript above.
     const score = calculateRoleplayReviewScore(criteria);
     return await ctx.runMutation(internal.roleplay.finalizeReview, {
       id: args.roleplaySessionId,
-      language: targetLanguage,
       review: { ...review, criteria, score },
       proposals: generatedReview.nextActionProposals.map((proposal) => {
         const actionId = proposal.matchKey ? learningActionIds.get(proposal.matchKey) : undefined;
@@ -708,11 +696,14 @@ export const generateReview = action({
     const event = createConvexWideEvent("roleplay_review_generate")
       .set("roleplay.id", String(args.roleplaySessionId))
       .startTiming("total");
-    if (claim.session) event.setUser(String(claim.session.userId));
+    const learningProfile = claim.session
+      ? await ctx.runQuery(api.learningProfiles.get, { learningProfileId: claim.session.learningProfileId })
+      : null;
+    if (learningProfile) event.setUser(String(learningProfile.userId));
     try {
       const result = claim.session
         ? await withL2AiTrace({
-            actorId: String(claim.session.userId),
+            actorId: String(learningProfile?.userId ?? claim.session.learningProfileId),
             feature: "roleplay_review",
             sessionId: String(args.roleplaySessionId),
           }, async (trace) => {

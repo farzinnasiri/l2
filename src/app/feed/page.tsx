@@ -20,6 +20,7 @@ import { FEATURES } from "@/constants/features";
 import { Button } from "@/components/ui/button";
 import { useStartFocusedChat } from "@/hooks/use-start-focused-chat";
 import { useLanguage } from "@/components/language-context";
+import { LanguageProfileSwitcher } from "@/components/language-profile-switcher";
 
 type TabId = 'today' | 'imports' | 'archive' | 'bookmarks';
 
@@ -33,7 +34,7 @@ const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
 export default function FeedPage() {
     const { user } = useAuth();
     const { refreshUnreadCount } = useContent();
-    const { language } = useLanguage();
+    const { learningProfileId } = useLanguage();
     const { startFocusedChat } = useStartFocusedChat();
 
     const [activeTab, setActiveTab] = useState<TabId>('today');
@@ -45,13 +46,24 @@ export default function FeedPage() {
     const missionOpened = useRef(false);
     const openMission = useMutation(api.mastery.openMission);
 
+    useEffect(() => {
+        setItems([]);
+        setSelectedItem(null);
+        setMasteryMissionId(null);
+        setTargetDigestId(null);
+        setAddReadingOpen(false);
+    }, [learningProfileId]);
+
     const filter: 'all' | 'unread' | 'imports' | 'bookmarked' | 'archived' =
         activeTab === 'today' ? 'unread' :
             activeTab === 'imports' ? 'imports' :
             activeTab === 'archive' ? 'archived' :
                 activeTab === 'bookmarks' ? 'bookmarked' :
                     'all';
-    const digestDocs = useQuery(api.digest.list, user ? { filter } : "skip");
+    const digestDocs = useQuery(
+        api.digest.list,
+        user && learningProfileId ? { learningProfileId, filter } : "skip",
+    );
 
     useEffect(() => {
         if (!digestDocs) return;
@@ -74,18 +86,18 @@ export default function FeedPage() {
     }, []);
 
     useEffect(() => {
-        if (!user || missionOpened.current || typeof window === "undefined") return;
+        if (!user || !learningProfileId || missionOpened.current || typeof window === "undefined") return;
         const missionId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
         if (!missionId) return;
         missionOpened.current = true;
-        void openMission({ missionId }).then((launch) => {
+        void openMission({ learningProfileId, missionId }).then((launch) => {
             if (launch.kind !== "digest") throw new Error("This Mission does not open the Digest");
             setMasteryMissionId(missionId);
             setTargetDigestId(String(launch.digestItemId));
         }).catch((error) => {
             console.error("Could not open Digest Mission", error);
         });
-    }, [openMission, user]);
+    }, [learningProfileId, openMission, user]);
 
     // Handle item click (open reader)
     const handleItemClick = (item: ContentItem) => {
@@ -108,11 +120,14 @@ export default function FeedPage() {
                                 <h1 className="text-2xl font-bold tracking-tight">{FEED_CONFIG.featureName}</h1>
                                 <p className="text-xs font-medium text-muted-foreground">Your daily and imported readings</p>
                             </div>
+                            <div className="flex items-center gap-2">
+                            <LanguageProfileSwitcher />
                             {FEATURES.READING_IMPORT_ENABLED && (
                                 <Button size="sm" className="hidden sm:inline-flex" onClick={() => setAddReadingOpen(true)}>
                                     <Plus /> Add reading
                                 </Button>
                             )}
+                            </div>
                         </div>
 
                         {/* Tabs */}
@@ -237,7 +252,6 @@ export default function FeedPage() {
                             const started = await startFocusedChat({
                                 kind: "reading",
                                 source,
-                                language,
                                 readingId: item.id as Id<"digestItems">,
                                 ...(selection ? { selectedText: selection.text, contextSentence: selection.context } : {}),
                             });

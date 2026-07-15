@@ -2,7 +2,8 @@ import { z } from "zod";
 import { DOMAIN_LABELS, PROFICIENCY_LEVELS } from "@/constants/onboarding";
 import { selectReadingLabScenario } from "@/lib/reading-lab-director";
 import { structuredOutput } from "@/lib/ai-service";
-import type { UserProfile } from "@/types/user";
+import type { CoachProfile } from "@/lib/coach/types";
+import { isLanguageCode, LANGUAGES } from "@/constants/languages";
 
 export type ReadingLabFormat = "essay" | "article" | "dialogue" | "letter";
 export type ReadingLabLength = "short" | "medium" | "long";
@@ -166,8 +167,10 @@ function formatQualityInstruction(format: ReadingLabFormat) {
   }
 }
 
-function languageName(profile: UserProfile, input: ReadingLabGenerationInput) {
-  return input.language || profile.targetLanguage || "Italian";
+function languageName(profile: CoachProfile, input: ReadingLabGenerationInput) {
+  if (input.language) return input.language;
+  if (isLanguageCode(profile.targetLanguage)) return LANGUAGES[profile.targetLanguage].label;
+  throw new Error("Learning profile language is missing");
 }
 
 function levelName(level: number) {
@@ -246,7 +249,7 @@ function validateFinalArtifact(
 }
 
 export async function generateReadingLabPiece(
-  profile: UserProfile,
+  profile: CoachProfile,
   input: ReadingLabGenerationInput,
   onProgress?: (status: "planning" | "drafting" | "reviewing" | "structuring", scenario?: ReadingLabScenarioMeta) => Promise<void>,
 ): Promise<ReadingLabGeneratedPiece> {

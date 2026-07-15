@@ -50,7 +50,7 @@ async function planView(ctx: QueryCtx, plan: Doc<"masteryPlans"> | null) {
 
 export async function masteryOverview(ctx: QueryCtx, input: {
   userId: Id<"users">;
-  language: "it" | "de" | "es";
+  learningProfileId: Id<"learningProfiles">;
   localDate: string;
   timeZone: string;
   now?: number;
@@ -61,8 +61,8 @@ export async function masteryOverview(ctx: QueryCtx, input: {
   const [state, plan] = await Promise.all([
     collectMasteryState(ctx, { ...input, localDate, now }),
     ctx.db.query("masteryPlans")
-      .withIndex("by_userId_and_language_and_localDate", (q) =>
-        q.eq("userId", input.userId).eq("language", input.language).eq("localDate", localDate),
+      .withIndex("by_learningProfileId_and_localDate", (q) =>
+        q.eq("learningProfileId", input.learningProfileId).eq("localDate", localDate),
       )
       .unique(),
   ]);

@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useAction, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { useAuth } from "@/components/auth-context";
-import { LANGUAGES, useLanguage } from "@/components/language-context";
+import { useLanguage } from "@/components/language-context";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { cn } from "@/lib/utils";
 import type { ContextAwareMeaning } from "@/lib/ai-service";
@@ -55,7 +55,7 @@ export function TextSelectionPopover({
   showAskAI = true,
 }: TextSelectionPopoverProps) {
   const { user } = useAuth();
-  const { language } = useLanguage();
+  const { learningProfileId } = useLanguage();
   const { playSound } = useSoundEffects();
   const getTermMeaning = useAction(api.ai.getTermMeaning);
   const addOrAppendMeaning = useMutation(api.terms.addOrAppendMeaning);
@@ -84,7 +84,6 @@ export function TextSelectionPopover({
       const result = await getTermMeaning({
         term: selectedText,
         contextSentence,
-        language: LANGUAGES[language].label,
       });
       if (latestMeaningRequestRef.current !== requestKey) return;
       setMeaning(result);
@@ -97,7 +96,7 @@ export function TextSelectionPopover({
         setLoading(false);
       }
     }
-  }, [contextSentence, getTermMeaning, language, loading, meaning, selectedText, selectionKey]);
+  }, [contextSentence, getTermMeaning, loading, meaning, selectedText, selectionKey]);
 
   useEffect(() => {
     latestMeaningRequestRef.current = "";
@@ -124,12 +123,12 @@ export function TextSelectionPopover({
   };
 
   const handleSave = useCallback(async () => {
-    if (!user?.uid || !meaning) return;
+    if (!user?.uid || !meaning || !learningProfileId) return;
 
     setSaving(true);
     try {
       const result = await addOrAppendMeaning({
-        language,
+        learningProfileId,
         term: meaning.term,
         meaning: {
           translation: meaning.translation,
@@ -157,7 +156,7 @@ export function TextSelectionPopover({
     } finally {
       setSaving(false);
     }
-  }, [addOrAppendMeaning, contextSentence, language, meaning, onClose, onTermSaved, playSound, user?.uid]);
+  }, [addOrAppendMeaning, contextSentence, learningProfileId, meaning, onClose, onTermSaved, playSound, user?.uid]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

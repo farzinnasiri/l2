@@ -1,19 +1,21 @@
 import { makeFunctionReference } from "convex/server";
 import { httpAction } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
+import type { LanguageCode } from "../src/constants/languages";
 import { READING_IMPORT_LIMITS } from "../src/constants/reading-import";
 
 const profileForImport = makeFunctionReference<
   "query",
-  { tokenIdentifier: string },
-  { userId: Id<"users">; targetLanguage: "it" | "de" | "es" } | null
+  { tokenIdentifier: string; learningProfileId: Id<"learningProfiles"> },
+  { userId: Id<"users">; learningProfileId: Id<"learningProfiles">; targetLanguage: LanguageCode } | null
 >("readingImports:profileForImport");
 
 const processImport = makeFunctionReference<
   "action",
   {
     userId: Id<"users">;
-    targetLanguage: "it" | "de" | "es";
+    learningProfileId: Id<"learningProfiles">;
+    targetLanguage: LanguageCode;
     source:
       | { kind: "text"; text: string }
       | { kind: "images"; storageIds: Array<Id<"_storage">> }
@@ -53,15 +55,16 @@ export const importReading = httpAction(async (ctx, request) => {
 
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) return json({ error: "Not authenticated" }, 401);
-  const profile = await ctx.runQuery(profileForImport, {
-    tokenIdentifier: identity.tokenIdentifier,
-  });
-  if (!profile) return json({ error: "Complete onboarding before importing a reading." }, 403);
-
   const temporaryStorageIds: Array<Id<"_storage">> = [];
   let handedToProcessor = false;
   try {
     const form = await request.formData();
+    const learningProfileId = String(form.get("learningProfileId") ?? "") as Id<"learningProfiles">;
+    const profile = await ctx.runQuery(profileForImport, {
+      tokenIdentifier: identity.tokenIdentifier,
+      learningProfileId,
+    });
+    if (!profile) return json({ error: "Complete this language setup before importing a reading." }, 403);
     const kind = form.get("kind");
     let source:
       | { kind: "text"; text: string }
@@ -111,6 +114,7 @@ export const importReading = httpAction(async (ctx, request) => {
       processImport,
       {
         userId: profile.userId,
+        learningProfileId: profile.learningProfileId,
         targetLanguage: profile.targetLanguage,
         source,
       },

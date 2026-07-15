@@ -21,6 +21,7 @@ import { QuickCaptureLauncher } from "@/components/quick-capture-launcher";
 import { useAuth } from "@/components/auth-context";
 import { useLanguage } from "@/components/language-context";
 import { SettingsDialog } from "@/components/settings-dialog";
+import { LanguageProfileSwitcher } from "@/components/language-profile-switcher";
 import ProtectedRoute from "@/components/protected-route";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -88,7 +89,7 @@ function firstName(name?: string | null) {
 
 function useDashboardData(): DashboardData | undefined | null {
     const { user } = useAuth();
-    const { language } = useLanguage();
+    const { learningProfileId } = useLanguage();
     const [timeContext] = useState(() => {
         const now = new Date();
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -106,10 +107,13 @@ function useDashboardData(): DashboardData | undefined | null {
             now: Math.floor(now.getTime() / 3_600_000) * 3_600_000,
         };
     });
-    const args = useMemo(() => ({ language, ...timeContext }), [language, timeContext]);
+    const args = useMemo(
+        () => learningProfileId ? { learningProfileId, ...timeContext } : null,
+        [learningProfileId, timeContext],
+    );
     const dashboard = useQuery(
         api.dashboard.get,
-        user ? args : "skip",
+        user && args ? args : "skip",
     );
 
     if (dashboard === undefined || dashboard === null) return dashboard;
@@ -434,6 +438,7 @@ export function HomeDashboard() {
                             </p>
                         </div>
                         <div className="flex items-center gap-2">
+                            <LanguageProfileSwitcher className="size-12" />
                             <Avatar className="size-9 border border-border shadow-sm">
                                 <AvatarImage src={user.imageUrl} alt={user.displayName || user.email || "User avatar"} />
                                 <AvatarFallback className="text-xs font-semibold">

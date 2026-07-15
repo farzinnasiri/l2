@@ -419,7 +419,7 @@ const distractorSchema = z.object({
 export async function generateDistractors(
     correctTerm: string,
     contextPhrase: string,
-    language: string = "Italian"
+    language: string,
 ): Promise<string[]> {
     try {
         const result = await structuredOutput(

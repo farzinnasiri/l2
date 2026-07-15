@@ -21,6 +21,7 @@ import type * as guidedLearning from "../guidedLearning.js";
 import type * as guidedLearningActions from "../guidedLearningActions.js";
 import type * as http from "../http.js";
 import type * as learningActions from "../learningActions.js";
+import type * as learningProfiles from "../learningProfiles.js";
 import type * as lib_aiAccess from "../lib/aiAccess.js";
 import type * as lib_aiTelemetry from "../lib/aiTelemetry.js";
 import type * as lib_mastery_activity_catalog from "../lib/mastery/activity_catalog.js";
@@ -71,6 +72,7 @@ declare const fullApi: ApiFromModules<{
   guidedLearningActions: typeof guidedLearningActions;
   http: typeof http;
   learningActions: typeof learningActions;
+  learningProfiles: typeof learningProfiles;
   "lib/aiAccess": typeof lib_aiAccess;
   "lib/aiTelemetry": typeof lib_aiTelemetry;
   "lib/mastery/activity_catalog": typeof lib_mastery_activity_catalog;

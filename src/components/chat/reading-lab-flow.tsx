@@ -275,6 +275,11 @@ const coachOpeners: Record<string, string[]> = {
     "Tómate tu tiempo. Después lo comentamos.",
     "Lee con calma. Cuando termines, seguimos.",
   ],
+  French: [
+    "Prends ton temps. On en parle quand tu as fini.",
+    "Lis tranquillement. Je suis là quand tu es prêt.",
+    "Vas-y à ton rythme. Ensuite, dis-moi ce qui t'a marqué.",
+  ],
 };
 
 function coachOpener(languageLabel: string, piece?: ReadingLabPiece | null) {
@@ -513,7 +518,6 @@ export function ReadingLabFlow({
         topicSource,
         length,
         difficulty,
-        language: languageLabel,
         masteryMissionId,
       };
       const result = await generateReading(

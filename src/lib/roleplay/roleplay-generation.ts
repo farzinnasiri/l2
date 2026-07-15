@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
 import { structuredOutput } from "@/lib/ai-service";
-import type { UserProfile } from "@/types/user";
+import type { CoachProfile } from "@/lib/coach/types";
 import type { RoleplayCastMode, RoleplayDifficulty, RoleplayLearningFocus, RoleplayPressure, RoleplayScenario } from "@/types/roleplay";
+import { isLanguageCode, LANGUAGES } from "@/constants/languages";
 
 export type RoleplayGenerationInput = {
   situation: string;
@@ -67,8 +68,10 @@ export const roleplayScenarioSchema = z.object({
   }
 });
 
-function languageName(profile: UserProfile, input: RoleplayGenerationInput) {
-  return input.language || profile.targetLanguage || "Italian";
+function languageName(profile: CoachProfile, input: RoleplayGenerationInput) {
+  if (input.language) return input.language;
+  if (isLanguageCode(profile.targetLanguage)) return LANGUAGES[profile.targetLanguage].label;
+  throw new Error("Learning profile language is missing");
 }
 
 function levelName(level: number | undefined) {
@@ -98,7 +101,7 @@ function difficultyInstruction(difficulty: RoleplayDifficulty | undefined) {
 }
 
 export async function generateRoleplayScenario(
-  profile: UserProfile,
+  profile: CoachProfile,
   input: RoleplayGenerationInput,
 ): Promise<RoleplayScenario> {
   const language = languageName(profile, input);

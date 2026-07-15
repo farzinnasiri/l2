@@ -1,4 +1,6 @@
-export type StoryPromptLanguage = "it" | "de" | "es";
+import { isLanguageCode, type LanguageCode } from "@/constants/languages";
+
+export type StoryPromptLanguage = LanguageCode;
 
 const DEFAULT_POLISH_INSTRUCTIONS = `GOAL:
 - Preserve native conversational realism while adapting to learner level.
@@ -90,14 +92,32 @@ GUARDRAILS:
 - Avoid filler spam and inflated motivational tone.
 - Keep final output coherent, readable, and emotionally grounded.`;
 
+const FRENCH_POLISH_INSTRUCTIONS = `GOAL:
+- Keep French idiomatic, socially believable, and appropriate to the learner's level.
+
+PRINCIPLES:
+- Prefer natural spoken and written phrasing over literal English-shaped constructions.
+- Preserve register, politeness, discourse markers, and the rhythm of connected French.
+- Keep the scene concrete and culturally plausible without caricature.
+
+ADAPTATION:
+- Lower levels: high-frequency vocabulary, short connected clauses, clear referents, and common tense patterns.
+- Higher levels: richer linking, idiomatic phrasing, register control, and nuanced modality.
+
+GUARDRAILS:
+- Avoid textbook dialogue, filler spam, and translation-like syntax.
+- Use contractions, elision, and punctuation naturally.
+- Keep final output coherent, readable, and emotionally grounded.`;
+
 const LANGUAGE_POLISH_INSTRUCTIONS: Record<StoryPromptLanguage, string> = {
     it: ITALIAN_POLISH_INSTRUCTIONS,
     de: GERMAN_POLISH_INSTRUCTIONS,
     es: SPANISH_POLISH_INSTRUCTIONS,
+    fr: FRENCH_POLISH_INSTRUCTIONS,
 };
 
 export const getLanguagePolishInstructions = (language: string): string => {
-    if (language === "it" || language === "de" || language === "es") {
+    if (isLanguageCode(language)) {
         return LANGUAGE_POLISH_INSTRUCTIONS[language];
     }
     return DEFAULT_POLISH_INSTRUCTIONS;

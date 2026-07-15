@@ -1,4 +1,5 @@
 import type { Id } from "../../convex/_generated/dataModel";
+import type { LanguageCode } from "@/constants/languages";
 
 export type ConversationFocusSource =
   | "composer"
@@ -20,13 +21,11 @@ export type ConversationFocusRequest =
   | {
       kind: "terms";
       source: ConversationFocusSource;
-      language: "it" | "de" | "es";
       termIds: Id<"terms">[];
     }
   | {
       kind: "reading";
       source: ConversationFocusSource;
-      language: "it" | "de" | "es";
       readingId: Id<"digestItems">;
       selectedText?: string;
       contextSentence?: string;
@@ -37,7 +36,7 @@ export type ConversationFocusPreview =
       kind: "terms";
       status: ConversationFocusStatus;
       source: ConversationFocusSource;
-      language: "it" | "de" | "es";
+      language: LanguageCode;
       attachedAt: number;
       openingStatus: ConversationFocusOpeningStatus;
       terms: Array<{ id: Id<"terms">; term: string; translations: string[] }>;
@@ -49,7 +48,7 @@ export type ConversationFocusPreview =
       kind: "reading";
       status: ConversationFocusStatus;
       source: ConversationFocusSource;
-      language: "it" | "de" | "es";
+      language: LanguageCode;
       attachedAt: number;
       openingStatus: ConversationFocusOpeningStatus;
       readingId: Id<"digestItems">;

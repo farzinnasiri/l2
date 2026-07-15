@@ -3,8 +3,7 @@
 import { v } from "convex/values";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { languageValidator } from "./validators";
-import { generateTasks } from "../src/lib/practice-logic";
+import { generateTasks, type PracticeTask } from "../src/lib/practice-logic";
 import { generateDistractors } from "../src/lib/ai-service";
 import type { Term } from "../src/types";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
@@ -25,7 +24,6 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
 function termFromDoc(doc: Doc<"terms">): Term {
   return {
     id: doc._id,
-    uid: doc.userId,
     term: doc.term,
     termLower: doc.termLower,
     meanings: doc.meanings,
@@ -41,20 +39,20 @@ function termFromDoc(doc: Doc<"terms">): Term {
 
 export const generatePracticeTasks = action({
   args: {
-    termIds: v.array(v.id("terms")),
-    language: languageValidator,
+    sessionId: v.id("practiceSessions"),
   },
-  handler: async (ctx, args) => {
-    const termDocs = await ctx.runQuery(internal.practice.getTermsForTaskGeneration, {
-      termIds: args.termIds,
-      language: args.language,
-    }) as Doc<"terms">[];
+  handler: async (ctx, args): Promise<PracticeTask[]> => {
+    const preparation = await ctx.runQuery(internal.practice.getTermsForTaskGeneration, {
+      sessionId: args.sessionId,
+    }) as { userId: string; terms: Doc<"terms">[]; language: Doc<"practiceSessions">["language"] };
+    const termDocs = preparation.terms as Doc<"terms">[];
+    const language = preparation.language;
     const terms = termDocs.map(termFromDoc);
     const wideEvent = createConvexWideEvent("practice_preparation")
       .set("practice.terms_count", terms.length)
-      .set("practice.language", args.language)
+      .set("practice.language", language)
       .startTiming("task_generation");
-    if (termDocs[0]) wideEvent.setUser(String(termDocs[0].userId));
+    wideEvent.setUser(preparation.userId);
 
     const level0Count = terms.filter(t => t.status === 0).length;
     const levelMidCount = terms.filter(t => t.status > 0 && t.status < 4).length;
@@ -84,7 +82,7 @@ export const generatePracticeTasks = action({
 
       try {
         const options = await withTimeout(
-          generateDistractors(task.term.term, contextPhrase, args.language),
+          generateDistractors(task.term.term, contextPhrase, language),
           DISTRACTOR_TIMEOUT_MS,
         );
         return { ...task, options };
@@ -96,10 +94,10 @@ export const generatePracticeTasks = action({
 
     const result = termDocs[0]
       ? await withL2AiTrace({
-          actorId: String(termDocs[0].userId),
+          actorId: preparation.userId,
           feature: "practice_preparation",
           properties: {
-            "practice.language": args.language,
+            "practice.language": language,
             "practice.terms_count": terms.length,
           },
         }, async (trace) => {

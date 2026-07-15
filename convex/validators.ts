@@ -4,6 +4,7 @@ export const languageValidator = v.union(
   v.literal("it"),
   v.literal("de"),
   v.literal("es"),
+  v.literal("fr"),
 );
 
 export const srsLevelValidator = v.union(
@@ -225,13 +226,11 @@ export const conversationFocusRequestValidator = v.union(
   v.object({
     kind: v.literal("terms"),
     source: conversationFocusSourceValidator,
-    language: languageValidator,
     termIds: v.array(v.id("terms")),
   }),
   v.object({
     kind: v.literal("reading"),
     source: conversationFocusSourceValidator,
-    language: languageValidator,
     readingId: v.id("digestItems"),
     selectedText: v.optional(v.string()),
     contextSentence: v.optional(v.string()),
@@ -350,7 +349,7 @@ export const guidedLearningMessageRoleValidator = v.union(
 export const guidedLearningSessionValidator = v.object({
   _id: v.id("guidedLearningSessions"),
   _creationTime: v.number(),
-  userId: v.id("users"),
+  learningProfileId: v.id("learningProfiles"),
   chatSessionId: v.id("chatSessions"),
   coachSessionId: v.optional(v.id("coachSessions")),
   status: guidedLearningStatusValidator,
@@ -373,7 +372,6 @@ export const guidedLearningSessionValidator = v.object({
 export const guidedLearningMessageValidator = v.object({
   _id: v.id("guidedLearningMessages"),
   _creationTime: v.number(),
-  userId: v.id("users"),
   guidedLearningSessionId: v.id("guidedLearningSessions"),
   role: guidedLearningMessageRoleValidator,
   content: v.string(),

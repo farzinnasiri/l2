@@ -1,28 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { MutationCtx, QueryCtx, mutation, query } from "./_generated/server";
 import { Id } from "./_generated/dataModel";
-import {
-  languageValidator,
-  missionValidator,
-  personaValidator,
-  proficiencyValidator,
-  trainingRhythmValidator,
-  exposureChannelValidator,
-} from "./validators";
-import { interestById, MAX_DIGEST_INTERESTS } from "../src/constants/interests";
-import { normalizeDigestInterestIds } from "../src/lib/digest-interests";
 import { emitSuccess } from "./lib/observability";
-
-function validatedDigestInterests(interests: string[]) {
-  if (interests.some((interest) => !interestById(interest))) {
-    throw new ConvexError("Choose interests from the available list");
-  }
-  const normalized = normalizeDigestInterestIds(interests);
-  if (new Set(interests).size > MAX_DIGEST_INTERESTS) {
-    throw new ConvexError(`Choose up to ${MAX_DIGEST_INTERESTS} interests`);
-  }
-  return normalized;
-}
 
 async function identityUser(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
@@ -108,7 +87,6 @@ export async function getOrCreateUserId(
     imageUrl,
     displayName,
     timezoneOffsetMinutes: syncedProfile.timezoneOffsetMinutes,
-    onboardingStatus: "pending",
     introWalkthroughStatus: null,
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -145,93 +123,22 @@ export const ensureCurrentUser = mutation({
   },
 });
 
-export const saveOnboarding = mutation({
-  args: {
-    displayName: v.string(),
-    birthYear: v.number(),
-    targetLanguage: languageValidator,
-    proficiency: proficiencyValidator,
-    domains: v.array(v.string()),
-    interests: v.optional(v.array(v.string())),
-    persona: personaValidator,
-    learningGoals: v.array(missionValidator),
-    trainingRhythm: trainingRhythmValidator,
-    exposureChannels: v.array(exposureChannelValidator),
-  },
-  handler: async (ctx, args) => {
-    const userId = await getOrCreateUserId(ctx);
-    const interests = args.interests === undefined
-      ? undefined
-      : validatedDigestInterests(args.interests);
-    await ctx.db.patch("users", userId, {
-      ...args,
-      ...(interests === undefined ? {} : { interests }),
-      missions: args.learningGoals,
-      onboardingStatus: "completed",
-      updatedAt: Date.now(),
-    });
-    await emitSuccess(ctx, "onboarding_completed", String(userId), {
-      "profile.target_language": args.targetLanguage,
-      "profile.proficiency": args.proficiency,
-      "profile.persona": args.persona,
-      "profile.domain_count": args.domains.length,
-      "profile.goal_count": args.learningGoals.length,
-    });
-    return await ctx.db.get(userId);
-  },
-});
-
 export const updateProfile = mutation({
   args: {
     displayName: v.optional(v.string()),
     birthYear: v.optional(v.number()),
-    targetLanguage: v.optional(languageValidator),
-    proficiency: v.optional(proficiencyValidator),
-    domains: v.optional(v.array(v.string())),
-    persona: v.optional(personaValidator),
-    learningGoals: v.optional(v.array(missionValidator)),
-    trainingRhythm: v.optional(trainingRhythmValidator),
-    exposureChannels: v.optional(v.array(exposureChannelValidator)),
   },
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
     await ctx.db.patch("users", userId, {
       ...(args.displayName !== undefined ? { displayName: args.displayName } : {}),
       ...(args.birthYear !== undefined ? { birthYear: args.birthYear } : {}),
-      ...(args.targetLanguage !== undefined ? { targetLanguage: args.targetLanguage } : {}),
-      ...(args.proficiency !== undefined ? { proficiency: args.proficiency } : {}),
-      ...(args.domains !== undefined ? { domains: args.domains } : {}),
-      ...(args.persona !== undefined ? { persona: args.persona } : {}),
-      ...(args.learningGoals !== undefined
-        ? { learningGoals: args.learningGoals, missions: args.learningGoals }
-        : {}),
-      ...(args.trainingRhythm !== undefined ? { trainingRhythm: args.trainingRhythm } : {}),
-      ...(args.exposureChannels !== undefined ? { exposureChannels: args.exposureChannels } : {}),
       updatedAt: Date.now(),
     });
     await emitSuccess(ctx, "profile_updated", String(userId), {
       "profile.changed_fields": Object.keys(args),
     });
     return await ctx.db.get(userId);
-  },
-});
-
-export const updateDigestInterests = mutation({
-  args: {
-    interests: v.array(v.string()),
-  },
-  handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const interests = validatedDigestInterests(args.interests);
-    await ctx.db.patch("users", userId, {
-      interests,
-      updatedAt: Date.now(),
-    });
-    await emitSuccess(ctx, "digest_interests_updated", String(userId), {
-      "digest.interest_count": interests.length,
-      "digest.interest_ids": interests,
-    });
-    return interests;
   },
 });
 

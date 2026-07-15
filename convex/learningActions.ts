@@ -1,9 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, query, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import type { LanguageCode } from "../src/constants/languages";
-import { languageValidator } from "./validators";
-import { requireUserId } from "./users";
+import { requireCompletedLearningProfile } from "./learningProfiles";
 
 const proposalValidator = v.object({
   actionId: v.optional(v.id("learningActions")),
@@ -21,10 +19,12 @@ type ReviewProposal = {
 
 export async function applyReviewProposalsInMutation(
   ctx: MutationCtx,
-  args: { roleplaySessionId: Id<"roleplaySessions">; language: LanguageCode; proposals: ReviewProposal[] },
+  args: { roleplaySessionId: Id<"roleplaySessions">; proposals: ReviewProposal[] },
 ) {
   const session = await ctx.db.get(args.roleplaySessionId);
   if (!session) throw new ConvexError("Roleplay not found");
+  const learningProfile = await ctx.db.get(session.learningProfileId);
+  if (!learningProfile) throw new ConvexError("Learning profile not found");
 
   const now = Date.now();
   const seen = new Set<string>();
@@ -34,14 +34,14 @@ export async function applyReviewProposalsInMutation(
     if (seen.has(key)) continue;
     seen.add(key);
     let action = proposal.actionId ? await ctx.db.get(proposal.actionId) : null;
-    if (action && (action.userId !== session.userId || action.language !== args.language)) {
+    if (action && action.learningProfileId !== session.learningProfileId) {
       throw new ConvexError("Learning action not found");
     }
     if (!action) {
       action = await ctx.db
         .query("learningActions")
-        .withIndex("by_userId_and_language_and_canonicalIssue", (q) =>
-          q.eq("userId", session.userId).eq("language", args.language).eq("canonicalIssue", proposal.canonicalIssue),
+        .withIndex("by_learningProfileId_and_canonicalIssue", (q) =>
+          q.eq("learningProfileId", session.learningProfileId).eq("canonicalIssue", proposal.canonicalIssue),
         )
         .unique();
     }
@@ -57,8 +57,8 @@ export async function applyReviewProposalsInMutation(
       actions.push({ title: proposal.title, detail: proposal.detail, count: occurrenceCount });
     } else {
       await ctx.db.insert("learningActions", {
-        userId: session.userId,
-        language: args.language,
+        learningProfileId: session.learningProfileId,
+        language: learningProfile.language,
         canonicalIssue: proposal.canonicalIssue,
         title: proposal.title,
         detail: proposal.detail,
@@ -75,14 +75,14 @@ export async function applyReviewProposalsInMutation(
 
 export const listForReviewer = query({
   args: {
-    language: languageValidator,
+    learningProfileId: v.id("learningProfiles"),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const actions = await ctx.db
       .query("learningActions")
-      .withIndex("by_userId_and_language_and_lastSeenAt", (q) =>
-        q.eq("userId", userId).eq("language", args.language),
+      .withIndex("by_learningProfileId_and_lastSeenAt", (q) =>
+        q.eq("learningProfileId", learningProfile._id),
       )
       .order("desc")
       .take(200);
@@ -99,14 +99,14 @@ export const listForReviewer = query({
 
 export const list = query({
   args: {
-    language: languageValidator,
+    learningProfileId: v.id("learningProfiles"),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const actions = await ctx.db
       .query("learningActions")
-      .withIndex("by_userId_and_language_and_lastSeenAt", (q) =>
-        q.eq("userId", userId).eq("language", args.language),
+      .withIndex("by_learningProfileId_and_lastSeenAt", (q) =>
+        q.eq("learningProfileId", learningProfile._id),
       )
       .take(200);
 
@@ -125,7 +125,6 @@ export const list = query({
 export const applyReviewProposals = internalMutation({
   args: {
     roleplaySessionId: v.id("roleplaySessions"),
-    language: languageValidator,
     proposals: v.array(proposalValidator),
   },
   handler: async (ctx, args) => {

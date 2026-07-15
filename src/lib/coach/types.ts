@@ -3,7 +3,17 @@ import type { ChatMessage } from "@/types/chat";
 import type { ConversationFocusSource } from "@/types/conversation-focus";
 import type { LanguageCode } from "@/constants/languages";
 
-export type CoachProfile = Doc<"users">;
+export type CoachProfile = Doc<"users"> & {
+    learningProfileId: Doc<"learningProfiles">["_id"];
+    targetLanguage: Doc<"learningProfiles">["language"];
+    proficiency: NonNullable<Doc<"learningProfiles">["proficiency"]>;
+    domains: NonNullable<Doc<"learningProfiles">["domains"]>;
+    interests: NonNullable<Doc<"learningProfiles">["interests"]>;
+    persona: NonNullable<Doc<"learningProfiles">["persona"]>;
+    learningGoals: NonNullable<Doc<"learningProfiles">["learningGoals"]>;
+    trainingRhythm: NonNullable<Doc<"learningProfiles">["trainingRhythm"]>;
+    exposureChannels: NonNullable<Doc<"learningProfiles">["exposureChannels"]>;
+  };
 export type ReadingLabPiece = Doc<"readingLabPieces">;
 
 export type ResolvedConversationFocus =

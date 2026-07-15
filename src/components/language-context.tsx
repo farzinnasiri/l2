@@ -1,73 +1,53 @@
 "use client";
 
-import { createContext, useContext, useEffect, useSyncExternalStore, ReactNode } from "react";
-import { LANGUAGES, LanguageCode } from "@/constants/languages";
+import { createContext, useContext, type ReactNode } from "react";
+import { useMutation, useQuery } from "convex/react";
+import { api } from "../../convex/_generated/api";
+import type { Doc, Id } from "../../convex/_generated/dataModel";
+import { DEFAULT_LANGUAGE_CODE, LANGUAGES, type LanguageCode } from "@/constants/languages";
 import { useAuth } from "@/components/auth-context";
-import { useOnboarding } from "@/components/onboarding-provider";
 
 export { LANGUAGES };
 export type { LanguageCode };
 
 interface LanguageState {
     language: LanguageCode;
-    setLanguage: (lang: LanguageCode) => void;
+    learningProfileId: Id<"learningProfiles"> | null;
+    profile: Doc<"learningProfiles"> | null;
+    profiles: Doc<"learningProfiles">[];
+    loading: boolean;
+    setLanguage: (language: LanguageCode) => Promise<Doc<"learningProfiles"> | null>;
 }
 
 const LanguageContext = createContext<LanguageState | undefined>(undefined);
 
-const LANGUAGE_STORAGE_EVENT = "l2-language-change";
-const LANGUAGE_STORAGE_KEY = "l2-language";
-const LANGUAGE_OWNER_KEY = "l2-language-owner";
-
-function getStoredLanguage(): LanguageCode {
-    if (typeof window === "undefined") return "it";
-
-    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY) as LanguageCode;
-    return saved && LANGUAGES[saved] ? saved : "it";
-}
-
-function subscribeToLanguageChanges(callback: () => void) {
-    window.addEventListener("storage", callback);
-    window.addEventListener(LANGUAGE_STORAGE_EVENT, callback);
-
-    return () => {
-        window.removeEventListener("storage", callback);
-        window.removeEventListener(LANGUAGE_STORAGE_EVENT, callback);
-    };
-}
-
 export function LanguageProvider({ children }: { children: ReactNode }) {
     const { user } = useAuth();
-    const { profile } = useOnboarding();
-    const language = useSyncExternalStore(
-        subscribeToLanguageChanges,
-        getStoredLanguage,
-        (): LanguageCode => "it"
-    );
+    const profiles = useQuery(api.learningProfiles.list, user ? {} : "skip");
+    const activeProfile = useQuery(api.learningProfiles.getActive, user ? {} : "skip");
+    const createProfile = useMutation(api.learningProfiles.create);
+    const setActiveProfile = useMutation(api.learningProfiles.setActive);
 
-    useEffect(() => {
-        if (!user || !profile?.targetLanguage || !LANGUAGES[profile.targetLanguage as LanguageCode]) return;
-
-        const profileLanguage = profile.targetLanguage as LanguageCode;
-        const languageOwner = localStorage.getItem(LANGUAGE_OWNER_KEY);
-
-        if (languageOwner === user.uid) return;
-
-        localStorage.setItem(LANGUAGE_STORAGE_KEY, profileLanguage);
-        localStorage.setItem(LANGUAGE_OWNER_KEY, user.uid);
-        window.dispatchEvent(new Event(LANGUAGE_STORAGE_EVENT));
-    }, [user, profile?.targetLanguage]);
-
-    const setLanguage = (lang: LanguageCode) => {
-        localStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
-        if (user) {
-            localStorage.setItem(LANGUAGE_OWNER_KEY, user.uid);
+    const setLanguage = async (language: LanguageCode) => {
+        const existing = profiles?.find((profile) => profile.language === language);
+        if (existing) {
+            await setActiveProfile({ learningProfileId: existing._id });
+            return existing;
         }
-        window.dispatchEvent(new Event(LANGUAGE_STORAGE_EVENT));
+        return await createProfile({ language });
     };
 
     return (
-        <LanguageContext.Provider value={{ language, setLanguage }}>
+        <LanguageContext.Provider
+            value={{
+                language: activeProfile?.language ?? DEFAULT_LANGUAGE_CODE,
+                learningProfileId: activeProfile?._id ?? null,
+                profile: activeProfile ?? null,
+                profiles: profiles ?? [],
+                loading: !!user && (profiles === undefined || activeProfile === undefined),
+                setLanguage,
+            }}
+        >
             {children}
         </LanguageContext.Provider>
     );

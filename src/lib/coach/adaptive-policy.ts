@@ -68,7 +68,7 @@ export function buildAdaptiveCoachPolicy(profile: CoachProfile, targetLanguage: 
   const proficiency = getProficiencyById(proficiencyId);
   const persona = getPersonaById(profile.persona ?? 1);
   const domains = (profile.domains ?? []).map((domain) => DOMAIN_LABELS[domain]?.label ?? domain);
-  const learningGoalGuidance = (profile.learningGoals ?? profile.missions ?? []).map((goal) => LEARNING_GOAL_GUIDANCE[goal]).filter(Boolean);
+  const learningGoalGuidance = (profile.learningGoals ?? []).map((goal) => LEARNING_GOAL_GUIDANCE[goal]).filter(Boolean);
   const personaGuidance = PERSONA_GUIDANCE[profile.persona ?? 1] ?? PERSONA_GUIDANCE[1];
 
   return `ADAPTIVE COACHING POLICY

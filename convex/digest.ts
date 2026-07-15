@@ -7,7 +7,8 @@ import {
   contentSourceValidator,
   contentStatusValidator,
 } from "./validators";
-import { maybeUserId, requireUserId } from "./users";
+import { maybeUserId } from "./users";
+import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
 import { FEED_CONFIG } from "../src/constants/feed";
 import { digestEligibility } from "../src/lib/digest-policy";
 import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
@@ -58,20 +59,27 @@ function wordStats(paragraphs: Array<{ sentences: Array<{ text: string }> }>) {
 }
 
 type DigestCtx = QueryCtx | MutationCtx;
-type UserId = Id<"users">;
+type LearningProfileId = Id<"learningProfiles">;
 
-async function unreadItems(ctx: DigestCtx, userId: UserId) {
+async function requireOwnedContent(ctx: MutationCtx, id: Id<"digestItems">) {
+  const item = await ctx.db.get(id);
+  if (!item) throw new ConvexError("Content not found");
+  const { userId } = await requireOwnedLearningProfile(ctx, item.learningProfileId);
+  return { item, userId };
+}
+
+async function unreadItems(ctx: DigestCtx, learningProfileId: LearningProfileId) {
   const unread = await ctx.db
     .query("digestItems")
-    .withIndex("by_userId_and_isDeleted_and_status_and_createdAt", (q) =>
-      q.eq("userId", userId).eq("isDeleted", false).eq("status", "unread"),
+    .withIndex("by_learningProfileId_and_isDeleted_and_status_and_createdAt", (q) =>
+      q.eq("learningProfileId", learningProfileId).eq("isDeleted", false).eq("status", "unread"),
     )
     .order("desc")
     .take(DIGEST_LIMITS.listLimit);
   const inProgress = await ctx.db
     .query("digestItems")
-    .withIndex("by_userId_and_isDeleted_and_status_and_createdAt", (q) =>
-      q.eq("userId", userId).eq("isDeleted", false).eq("status", "in_progress"),
+    .withIndex("by_learningProfileId_and_isDeleted_and_status_and_createdAt", (q) =>
+      q.eq("learningProfileId", learningProfileId).eq("isDeleted", false).eq("status", "in_progress"),
     )
     .order("desc")
     .take(DIGEST_LIMITS.listLimit);
@@ -82,15 +90,15 @@ async function unreadItems(ctx: DigestCtx, userId: UserId) {
 
 async function currentGenerationState(
   ctx: DigestCtx,
-  userId: UserId,
+  learningProfileId: LearningProfileId,
   timezoneOffsetMinutes = 0,
 ) {
   const today = localDateString(timezoneOffsetMinutes);
-  const unread = await unreadItems(ctx, userId);
+  const unread = await unreadItems(ctx, learningProfileId);
   const hasStale = unread.some((item) => item.generatedForDate < today);
   const log = await ctx.db
     .query("digestLogs")
-    .withIndex("by_userId_and_date", (q) => q.eq("userId", userId).eq("date", today))
+    .withIndex("by_learningProfileId_and_date", (q) => q.eq("learningProfileId", learningProfileId).eq("date", today))
     .unique();
   return {
     today,
@@ -103,7 +111,7 @@ async function currentGenerationState(
 
 async function insertGeneratedItem(
   ctx: MutationCtx,
-  userId: UserId,
+  learningProfileId: LearningProfileId,
   input: {
     title: string;
     topic: string;
@@ -125,7 +133,7 @@ async function insertGeneratedItem(
 ) {
   const stats = wordStats(input.paragraphs);
   const id = await ctx.db.insert("digestItems", {
-    userId,
+    learningProfileId,
     title: input.title,
     topic: input.topic,
     hook: input.hook,
@@ -150,17 +158,16 @@ async function insertGeneratedItem(
 }
 
 export const list = query({
-  args: { filter: v.optional(filterValidator) },
+  args: { learningProfileId: v.id("learningProfiles"), filter: v.optional(filterValidator) },
   handler: async (ctx, args) => {
-    const userId = await maybeUserId(ctx);
-    if (!userId) return [];
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const filter = args.filter ?? "all";
-    if (filter === "unread") return unreadItems(ctx, userId);
+    if (filter === "unread") return unreadItems(ctx, learningProfile._id);
     if (filter === "imports") {
       const items = await ctx.db
         .query("digestItems")
-        .withIndex("by_userId_and_isDeleted_and_createdAt", (q) =>
-          q.eq("userId", userId).eq("isDeleted", false),
+        .withIndex("by_learningProfileId_and_isDeleted_and_createdAt", (q) =>
+          q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false),
         )
         .order("desc")
         .take(DIGEST_LIMITS.listLimit);
@@ -169,8 +176,8 @@ export const list = query({
     if (filter === "bookmarked") {
       return await ctx.db
         .query("digestItems")
-        .withIndex("by_userId_and_isDeleted_and_isBookmarked_and_createdAt", (q) =>
-          q.eq("userId", userId).eq("isDeleted", false).eq("isBookmarked", true),
+        .withIndex("by_profile_and_isDeleted_and_isBookmarked_and_createdAt", (q) =>
+          q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false).eq("isBookmarked", true),
         )
         .order("desc")
         .take(DIGEST_LIMITS.listLimit);
@@ -178,16 +185,16 @@ export const list = query({
     if (filter === "archived") {
       return await ctx.db
         .query("digestItems")
-        .withIndex("by_userId_and_isDeleted_and_status_and_completedAt", (q) =>
-          q.eq("userId", userId).eq("isDeleted", false).eq("status", "complete"),
+        .withIndex("by_learningProfileId_and_isDeleted_and_status_and_completedAt", (q) =>
+          q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false).eq("status", "complete"),
         )
         .order("desc")
         .take(DIGEST_LIMITS.listLimit);
     }
     return await ctx.db
       .query("digestItems")
-      .withIndex("by_userId_and_isDeleted_and_createdAt", (q) =>
-        q.eq("userId", userId).eq("isDeleted", false),
+      .withIndex("by_learningProfileId_and_isDeleted_and_createdAt", (q) =>
+        q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false),
       )
       .order("desc")
       .take(DIGEST_LIMITS.listLimit);
@@ -195,31 +202,34 @@ export const list = query({
 });
 
 export const get = query({
-  args: { id: v.id("digestItems") },
+  args: { id: v.id("digestItems"), learningProfileId: v.id("learningProfiles") },
   handler: async (ctx, args) => {
     const userId = await maybeUserId(ctx);
     if (!userId) return null;
+    const learningProfile = await ctx.db.get(args.learningProfileId);
+    if (!learningProfile || learningProfile.userId !== userId) return null;
     const item = await ctx.db.get(args.id);
-    if (!item || item.userId !== userId) return null;
+    if (!item || item.learningProfileId !== args.learningProfileId) return null;
     return item;
   },
 });
 
 export const unreadCount = query({
-  args: {},
-  handler: async (ctx) => {
-    const userId = await maybeUserId(ctx);
-    if (!userId) return 0;
-    return (await unreadItems(ctx, userId)).length;
+  args: { learningProfileId: v.id("learningProfiles") },
+  handler: async (ctx, args) => {
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    return (await unreadItems(ctx, learningProfile._id)).length;
   },
 });
 
 export const navigationStatus = query({
-  args: { localDate: v.string() },
+  args: { learningProfileId: v.id("learningProfiles"), localDate: v.string() },
   handler: async (ctx, args) => {
-    const userId = await maybeUserId(ctx);
-    if (!userId) return { unreadCount: 0, hasStale: false };
-    const unread = await unreadItems(ctx, userId);
+    const { learningProfile } = await requireOwnedLearningProfile(ctx, args.learningProfileId);
+    if (learningProfile.setupStatus !== "completed") {
+      return { unreadCount: 0, hasStale: false };
+    }
+    const unread = await unreadItems(ctx, learningProfile._id);
     return {
       unreadCount: unread.length,
       hasStale: unread.some((item) => item.generatedForDate < args.localDate),
@@ -228,20 +238,11 @@ export const navigationStatus = query({
 });
 
 export const generationStatus = query({
-  args: {},
-  handler: async (ctx) => {
-    const userId = await maybeUserId(ctx);
-    if (!userId) {
-      return {
-        shouldGenerate: false,
-        reason: "Complete onboarding first.",
-        hasStale: false,
-        unreadCount: 0,
-        generatedCount: 0,
-      };
-    }
+  args: { learningProfileId: v.id("learningProfiles") },
+  handler: async (ctx, args) => {
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const user = await ctx.db.get(userId);
-    const state = await currentGenerationState(ctx, userId, user?.timezoneOffsetMinutes);
+    const state = await currentGenerationState(ctx, learningProfile._id, user?.timezoneOffsetMinutes);
     const unreadCount = state.unread.length;
 
     if (unreadCount >= FEED_CONFIG.maxUnfinishedItems) {
@@ -253,7 +254,7 @@ export const generationStatus = query({
         generatedCount: state.generatedCount,
       };
     }
-    const dailyAllocation = FEED_CONFIG.dailyItemsByLevel[user?.proficiency ?? 3];
+    const dailyAllocation = FEED_CONFIG.dailyItemsByLevel[learningProfile.proficiency ?? 3];
     if (state.generatedCount >= dailyAllocation) {
       return {
         shouldGenerate: false,
@@ -275,17 +276,19 @@ export const generationStatus = query({
 
 export const prepareGeneration = internalMutation({
   args: {
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     date: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const user = await ctx.db.get(args.userId);
+    const learningProfile = await ctx.db.get(args.learningProfileId);
+    if (!learningProfile) return { shouldGenerate: false as const, reason: "profile_missing" };
+    const user = await ctx.db.get(learningProfile.userId);
     if (!user) return { shouldGenerate: false as const, reason: "user_missing" };
 
     const date = args.date ?? localDateString(user.timezoneOffsetMinutes);
     const existingLog = await ctx.db
       .query("digestLogs")
-      .withIndex("by_userId_and_date", (q) => q.eq("userId", args.userId).eq("date", date))
+      .withIndex("by_learningProfileId_and_date", (q) => q.eq("learningProfileId", learningProfile._id).eq("date", date))
       .unique();
     const runningClaimIsFresh = existingLog?.status === "running"
       && Date.now() - existingLog.triggeredAt < FEED_CONFIG.generationLeaseMs;
@@ -300,11 +303,11 @@ export const prepareGeneration = internalMutation({
       return { shouldGenerate: false as const, reason: "attempts_exhausted" };
     }
 
-    const unfinished = await unreadItems(ctx, args.userId);
+    const unfinished = await unreadItems(ctx, learningProfile._id);
     const eligibility = digestEligibility({
-      onboardingCompleted: user.onboardingStatus === "completed",
-      hasLearningProfile: !!user.targetLanguage && !!user.proficiency && !!user.persona,
-      proficiency: user.proficiency ?? 3,
+      onboardingCompleted: learningProfile.setupStatus === "completed",
+      hasLearningProfile: !!learningProfile.proficiency && !!learningProfile.persona,
+      proficiency: learningProfile.proficiency ?? 3,
       unfinishedCount: unfinished.length,
     });
     if (eligibility.requestedCount === 0) {
@@ -313,8 +316,8 @@ export const prepareGeneration = internalMutation({
 
     const recentItems = await ctx.db
       .query("digestItems")
-      .withIndex("by_userId_and_isDeleted_and_createdAt", (q) =>
-        q.eq("userId", args.userId).eq("isDeleted", false),
+      .withIndex("by_learningProfileId_and_isDeleted_and_createdAt", (q) =>
+        q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false),
       )
       .order("desc")
       .take(12);
@@ -329,7 +332,7 @@ export const prepareGeneration = internalMutation({
       });
     } else {
       await ctx.db.insert("digestLogs", {
-        userId: args.userId,
+        learningProfileId: learningProfile._id,
         date,
         generatedCount: 0,
         requestedCount: eligibility.requestedCount,
@@ -341,6 +344,7 @@ export const prepareGeneration = internalMutation({
 
     return {
       shouldGenerate: true as const,
+      userId: learningProfile.userId,
       date,
       attemptCount: attemptCount + 1,
       count: eligibility.requestedCount,
@@ -350,12 +354,12 @@ export const prepareGeneration = internalMutation({
         return id ? [id] : [];
       }),
       profile: {
-        targetLanguage: user.targetLanguage!,
-        proficiency: user.proficiency!,
-        domains: user.domains ?? [],
-        interests: user.interests ?? [],
-        persona: user.persona!,
-        learningGoals: user.learningGoals ?? user.missions ?? [],
+        targetLanguage: learningProfile.language,
+        proficiency: learningProfile.proficiency!,
+        domains: learningProfile.domains ?? [],
+        interests: learningProfile.interests ?? [],
+        persona: learningProfile.persona!,
+        learningGoals: learningProfile.learningGoals ?? [],
       },
     };
   },
@@ -363,7 +367,7 @@ export const prepareGeneration = internalMutation({
 
 export const completeGeneration = internalMutation({
   args: {
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     date: v.string(),
     attemptCount: v.number(),
     items: v.array(generatedContentInputValidator),
@@ -371,15 +375,17 @@ export const completeGeneration = internalMutation({
   handler: async (ctx, args) => {
     const log = await ctx.db
       .query("digestLogs")
-      .withIndex("by_userId_and_date", (q) => q.eq("userId", args.userId).eq("date", args.date))
+      .withIndex("by_learningProfileId_and_date", (q) => q.eq("learningProfileId", args.learningProfileId).eq("date", args.date))
       .unique();
     if (!log || log.status !== "running" || log.attemptCount !== args.attemptCount) return [];
-    const unfinished = await unreadItems(ctx, args.userId);
+    const unfinished = await unreadItems(ctx, args.learningProfileId);
     const availableSlots = Math.max(0, FEED_CONFIG.maxUnfinishedItems - unfinished.length);
     const count = Math.min(args.items.length, log.requestedCount ?? args.items.length, availableSlots);
     const saved = [];
+    const learningProfile = await ctx.db.get(args.learningProfileId);
+    if (!learningProfile) return [];
     for (const item of args.items.slice(0, count)) {
-      const doc = await insertGeneratedItem(ctx, args.userId, item);
+      const doc = await insertGeneratedItem(ctx, learningProfile._id, item);
       if (doc) saved.push(doc);
     }
     await ctx.db.patch(log._id, {
@@ -394,7 +400,7 @@ export const completeGeneration = internalMutation({
 
 export const failGeneration = internalMutation({
   args: {
-    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
     date: v.string(),
     attemptCount: v.number(),
     error: v.string(),
@@ -402,7 +408,7 @@ export const failGeneration = internalMutation({
   handler: async (ctx, args) => {
     const log = await ctx.db
       .query("digestLogs")
-      .withIndex("by_userId_and_date", (q) => q.eq("userId", args.userId).eq("date", args.date))
+      .withIndex("by_learningProfileId_and_date", (q) => q.eq("learningProfileId", args.learningProfileId).eq("date", args.date))
       .unique();
     if (log?.status === "running" && log.attemptCount === args.attemptCount) {
       await ctx.db.patch(log._id, {
@@ -423,9 +429,7 @@ export const updateProgress = mutation({
     masteryMissionId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const item = await ctx.db.get(args.id);
-    if (!item || item.userId !== userId) throw new ConvexError("Content not found");
+    const { item, userId } = await requireOwnedContent(ctx, args.id);
     const status = args.progress >= 100 ? "complete" : "in_progress";
     if (
       item.readProgress === args.progress
@@ -445,6 +449,7 @@ export const updateProgress = mutation({
     if (args.progress >= 100 && item.status !== "complete") {
       await completeMasteryMission(ctx, {
         userId,
+        learningProfileId: item.learningProfileId,
         missionId: args.masteryMissionId,
         sourceId: String(item._id),
       });
@@ -461,9 +466,7 @@ export const updateProgress = mutation({
 export const setStatus = mutation({
   args: { id: v.id("digestItems"), status: contentStatusValidator },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const item = await ctx.db.get(args.id);
-    if (!item || item.userId !== userId) throw new ConvexError("Content not found");
+    const { item } = await requireOwnedContent(ctx, args.id);
     await ctx.db.patch(args.id, {
       status: args.status,
       completedAt: args.status === "complete" ? Date.now() : item.completedAt,
@@ -476,9 +479,7 @@ export const updateTitle = mutation({
   args: { id: v.id("digestItems"), title: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const item = await ctx.db.get(args.id);
-    if (!item || item.userId !== userId) throw new ConvexError("Content not found");
+    const { userId } = await requireOwnedContent(ctx, args.id);
     const title = args.title.trim();
     if (!title || title.length > 160) throw new ConvexError("Title must be between 1 and 160 characters");
     await ctx.db.patch(args.id, { title });
@@ -492,9 +493,7 @@ export const updateTitle = mutation({
 export const toggleBookmark = mutation({
   args: { id: v.id("digestItems") },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const item = await ctx.db.get(args.id);
-    if (!item || item.userId !== userId) throw new ConvexError("Content not found");
+    const { item, userId } = await requireOwnedContent(ctx, args.id);
     const isBookmarked = !item.isBookmarked;
     await ctx.db.patch(args.id, { isBookmarked });
     await emitSuccess(ctx, "reading_bookmark_change", String(userId), {
@@ -508,9 +507,7 @@ export const toggleBookmark = mutation({
 export const softDelete = mutation({
   args: { id: v.id("digestItems") },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    const item = await ctx.db.get(args.id);
-    if (!item || item.userId !== userId) throw new ConvexError("Content not found");
+    const { item, userId } = await requireOwnedContent(ctx, args.id);
     await ctx.db.patch(args.id, { isDeleted: true });
     await emitSuccess(ctx, "reading_delete", String(userId), {
       "content.id": String(args.id),

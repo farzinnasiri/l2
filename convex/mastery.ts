@@ -1,8 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
-import { languageValidator } from "./validators";
-import { requireUserId } from "./users";
+import { requireCompletedLearningProfile } from "./learningProfiles";
 import { collectMasteryState } from "./lib/mastery/evidence_adapters";
 import { masteryOverview } from "./lib/mastery/overview";
 import { MASTERY_MAX_DAILY_MISSIONS, MASTERY_POLICY_VERSION } from "./lib/mastery/policy";
@@ -11,7 +10,7 @@ import { validatedLocalDate } from "./lib/mastery/time";
 import { emitSuccess } from "./lib/observability";
 
 const dateArgs = {
-  language: languageValidator,
+  learningProfileId: v.id("learningProfiles"),
   localDate: v.string(),
   timeZone: v.string(),
 };
@@ -26,7 +25,7 @@ async function insertMissions(ctx: MutationCtx, input: {
   for (const [index, mission] of input.missions.entries()) {
     await ctx.db.insert("masteryMissions", {
       planId: input.plan._id,
-      userId: input.plan.userId,
+      learningProfileId: input.plan.learningProfileId,
       language: input.plan.language,
       ordinal: input.startOrdinal + index,
       cycle: input.cycle,
@@ -47,7 +46,7 @@ async function insertMissions(ctx: MutationCtx, input: {
 export const getOverview = query({
   args: dateArgs,
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
+    const { userId } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     return await masteryOverview(ctx, { userId, ...args });
   },
 });
@@ -55,20 +54,20 @@ export const getOverview = query({
 export const ensureToday = mutation({
   args: dateArgs,
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const now = Date.now();
     const localDate = validatedLocalDate(args.localDate, args.timeZone, now);
     const existing = await ctx.db.query("masteryPlans")
-      .withIndex("by_userId_and_language_and_localDate", (q) =>
-        q.eq("userId", userId).eq("language", args.language).eq("localDate", localDate),
+      .withIndex("by_learningProfileId_and_localDate", (q) =>
+        q.eq("learningProfileId", learningProfile._id).eq("localDate", localDate),
       )
       .unique();
     if (existing) return existing._id;
     const state = await collectMasteryState(ctx, { userId, ...args, localDate, now });
     const planned = planDailyMissions(state);
     const planId = await ctx.db.insert("masteryPlans", {
-      userId,
-      language: args.language,
+      learningProfileId: learningProfile._id,
+      language: learningProfile.language,
       localDate,
       timeZone: args.timeZone,
       status: "active",
@@ -84,7 +83,7 @@ export const ensureToday = mutation({
     await insertMissions(ctx, { plan, missions: planned.missions, cycle: 0, startOrdinal: 0 });
     await emitSuccess(ctx, "mastery_plan_create", String(userId), {
       "mastery.plan_id": String(planId),
-      "mastery.language": args.language,
+      "mastery.language": learningProfile.language,
       "mastery.mission_count": planned.missions.length,
     });
     return planId;
@@ -92,11 +91,11 @@ export const ensureToday = mutation({
 });
 
 export const openMission = mutation({
-  args: { missionId: v.id("masteryMissions") },
+  args: { learningProfileId: v.id("learningProfiles"), missionId: v.id("masteryMissions") },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const mission = await ctx.db.get(args.missionId);
-    if (!mission || mission.userId !== userId) throw new ConvexError("Mission not found");
+    if (!mission || mission.learningProfileId !== learningProfile._id) throw new ConvexError("Mission not found");
     if (mission.status === "completed" || mission.status === "replaced") {
       throw new ConvexError("This Mission is no longer available");
     }
@@ -115,11 +114,11 @@ export const openMission = mutation({
 });
 
 export const swapMission = mutation({
-  args: { missionId: v.id("masteryMissions") },
+  args: { learningProfileId: v.id("learningProfiles"), missionId: v.id("masteryMissions") },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const mission = await ctx.db.get(args.missionId);
-    if (!mission || mission.userId !== userId) throw new ConvexError("Mission not found");
+    if (!mission || mission.learningProfileId !== learningProfile._id) throw new ConvexError("Mission not found");
     if (mission.status !== "pending" && mission.status !== "blocked") throw new ConvexError("Only an unstarted Mission can be swapped");
     const plan = await ctx.db.get(mission.planId);
     if (!plan) throw new ConvexError("Daily Plan not found");
@@ -129,7 +128,7 @@ export const swapMission = mutation({
       .withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id)).take(12);
     const state = await collectMasteryState(ctx, {
       userId,
-      language: plan.language,
+      learningProfileId: plan.learningProfileId,
       localDate: plan.localDate,
       timeZone: plan.timeZone,
       now: Date.now(),
@@ -155,11 +154,11 @@ export const swapMission = mutation({
 });
 
 export const addMore = mutation({
-  args: { planId: v.id("masteryPlans") },
+  args: { learningProfileId: v.id("learningProfiles"), planId: v.id("masteryPlans") },
   handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const plan = await ctx.db.get(args.planId);
-    if (!plan || plan.userId !== userId) throw new ConvexError("Daily Plan not found");
+    if (!plan || plan.learningProfileId !== learningProfile._id) throw new ConvexError("Daily Plan not found");
     if (!plan.baseCompletedAt) throw new ConvexError("Complete the base Missions first");
     if (plan.supplementalAdded) throw new ConvexError("Today's extra set is already active");
     const missions = await ctx.db.query("masteryMissions")
@@ -167,7 +166,7 @@ export const addMore = mutation({
     const live = missions.filter((mission) => mission.status !== "replaced");
     const state = await collectMasteryState(ctx, {
       userId,
-      language: plan.language,
+      learningProfileId: plan.learningProfileId,
       localDate: plan.localDate,
       timeZone: plan.timeZone,
       now: Date.now(),

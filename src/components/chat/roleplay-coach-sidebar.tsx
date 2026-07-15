@@ -24,7 +24,6 @@ import { cn } from "@/lib/utils";
 
 type RoleplayCoachSidebarProps = {
   roleplaySessionId: Id<"roleplaySessions"> | null;
-  languageLabel: string;
   currentDraft: string;
   phase?: "live" | "review";
   open: boolean;
@@ -104,7 +103,6 @@ type CoachConversationMessage = {
 
 export function RoleplayCoachSidebar({
   roleplaySessionId,
-  languageLabel,
   currentDraft,
   phase = "live",
   open,
@@ -303,7 +301,6 @@ export function RoleplayCoachSidebar({
       const transcription = await transcribeAudio({
         base64Audio,
         mimeType: audioBlob.type,
-        language: languageLabel,
       });
 
       setInput((prev) => {

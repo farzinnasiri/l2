@@ -1,10 +1,13 @@
+import type { Id } from "../../convex/_generated/dataModel";
+
 export interface UserProfile {
+    learningProfileId: Id<"learningProfiles">;
     // Identity
     displayName: string;
     birthYear: number;
 
     // Learning Settings
-    targetLanguage: string; // 'it', 'de', 'es'
+    targetLanguage: string;
     /**
      * 1: Total Stranger
      * 2: The Tourist
@@ -27,14 +30,12 @@ export interface UserProfile {
      */
     persona: number;
     learningGoals: number[]; // 1: Social, 2: Professional, 3: Explorer, 4: Intellectual, 5: Resident
-    /** Deprecated compatibility field. Use learningGoals. */
-    missions?: number[];
     trainingRhythm: 'pulse' | 'flow' | 'immersion';
     exposureChannels: Array<'l2_only' | 'media' | 'people' | 'work_study' | 'local_environment'>;
     timezoneOffsetMinutes?: number;
 
     // Meta
-    onboardingStatus: 'completed' | 'pending';
+    setupStatus: 'completed' | 'pending_setup';
     /** Tracks whether user has completed the app introduction walkthrough */
     introWalkthroughStatus?: 'completed' | 'skipped' | null;
     createdAt: number;

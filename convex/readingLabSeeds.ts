@@ -1,7 +1,6 @@
 import { v } from "convex/values";
 import { internalQuery } from "./_generated/server";
 import {
-  languageValidator,
   readingLabDifficultyValidator,
   readingLabLengthValidator,
 } from "./validators";
@@ -52,8 +51,7 @@ function pushUnique(target: ReadingSeedTerm[], seen: Set<string>, terms: Reading
 
 export const selectSeeds = internalQuery({
   args: {
-    userId: v.id("users"),
-    language: languageValidator,
+    learningProfileId: v.id("learningProfiles"),
     length: readingLabLengthValidator,
     difficulty: readingLabDifficultyValidator,
     seed: v.string(),
@@ -62,8 +60,8 @@ export const selectSeeds = internalQuery({
     const targetCount = readingSeedTargetCount(args.length, args.difficulty);
     const terms = await ctx.db
       .query("terms")
-      .withIndex("by_userId_and_language_and_createdAt", (q) =>
-        q.eq("userId", args.userId).eq("language", args.language),
+      .withIndex("by_learningProfileId_and_createdAt", (q) =>
+        q.eq("learningProfileId", args.learningProfileId),
       )
       .order("desc")
       .take(READING_SEED_POOL_LIMIT);

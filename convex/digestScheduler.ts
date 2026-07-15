@@ -10,15 +10,19 @@ export const dispatch = internalMutation({
   handler: async (ctx, args): Promise<{ scheduled: number; hasMore: boolean }> => {
     const page = await ctx.db
       .query("users")
-      .withIndex("by_onboardingStatus", (q) => q.eq("onboardingStatus", "completed"))
       .paginate({
         numItems: FEED_CONFIG.dispatchBatchSize,
         cursor: args.cursor ?? null,
-      });
+    });
+    let scheduled = 0;
     for (const user of page.page) {
-      await ctx.scheduler.runAfter(0, internal.digestActions.generateForUser, {
-        userId: user._id,
+      if (!user.activeLearningProfileId) continue;
+      const learningProfile = await ctx.db.get(user.activeLearningProfileId);
+      if (!learningProfile || learningProfile.setupStatus !== "completed") continue;
+      await ctx.scheduler.runAfter(0, internal.digestActions.generateForProfile, {
+        learningProfileId: learningProfile._id,
       });
+      scheduled += 1;
     }
 
     if (!page.isDone) {
@@ -28,7 +32,7 @@ export const dispatch = internalMutation({
     }
 
     return {
-      scheduled: page.page.length,
+      scheduled,
       hasMore: !page.isDone,
     };
   },

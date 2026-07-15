@@ -8,7 +8,6 @@ export interface TermMeaning {
 
 export interface Term {
     id: string;
-    uid: string;
     term: string;
     termLower?: string; // Lowercase version for case-insensitive duplicate detection
 
@@ -25,7 +24,7 @@ export interface Term {
 }
 
 // For adding new terms
-export type TermInput = Omit<Term, "id" | "uid" | "createdAt" | "updatedAt" | "lastReviewedAt" | "reviewCount"> & {
+export type TermInput = Omit<Term, "id" | "createdAt" | "updatedAt" | "lastReviewedAt" | "reviewCount"> & {
     notes?: string;
 };
 

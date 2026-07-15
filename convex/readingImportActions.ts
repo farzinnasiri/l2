@@ -6,6 +6,7 @@ import { v } from "convex/values";
 import { internalAction } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { READING_IMPORT_LIMITS, READING_IMPORT_MODEL } from "../src/constants/reading-import";
+import { languageValidator } from "./validators";
 import { extractCanonicalReading } from "../src/lib/reading-import";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
 import { withL2AiTrace } from "./lib/aiTelemetry";
@@ -20,6 +21,7 @@ const saveCanonicalReading = makeFunctionReference<
   "mutation",
   {
     userId: Id<"users">;
+    learningProfileId: Id<"learningProfiles">;
     kind: "text" | "images" | "pdf";
     model: string;
     title: string;
@@ -37,7 +39,8 @@ const saveCanonicalReading = makeFunctionReference<
 export const processImport = internalAction({
   args: {
     userId: v.id("users"),
-    targetLanguage: v.union(v.literal("it"), v.literal("de"), v.literal("es")),
+    learningProfileId: v.id("learningProfiles"),
+    targetLanguage: languageValidator,
     source: importSourceValidator,
   },
   returns: v.id("digestItems"),
@@ -96,6 +99,7 @@ export const processImport = internalAction({
       });
       const readingId = await ctx.runMutation(saveCanonicalReading, {
         userId: args.userId,
+        learningProfileId: args.learningProfileId,
         kind: source.kind,
         model: READING_IMPORT_MODEL,
         ...reading,

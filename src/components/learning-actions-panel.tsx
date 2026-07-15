@@ -122,8 +122,11 @@ function LearningActionRow({
 
 export function LearningActionsPanel() {
   const { user } = useAuth();
-  const { language } = useLanguage();
-  const actions = useQuery(api.learningActions.list, user ? { language } : "skip");
+  const { learningProfileId } = useLanguage();
+  const actions = useQuery(
+    api.learningActions.list,
+    user && learningProfileId ? { learningProfileId } : "skip",
+  );
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 5;

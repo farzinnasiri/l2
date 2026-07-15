@@ -28,7 +28,7 @@ type SessionState = 'mode-selection' | 'loading' | 'intro' | 'active' | 'summary
 
 export function PracticeSession() {
     const { user } = useAuth();
-    const { language } = useLanguage();
+    const { learningProfileId } = useLanguage();
     const router = useRouter();
     const startPracticeSession = useMutation(api.practice.startSession);
     const recordPracticeResult = useMutation(api.practice.recordResult);
@@ -47,6 +47,8 @@ export function PracticeSession() {
     const [sessionSelection, setSessionSelection] = useState<{ terms: Doc<"terms">[]; hasTerms: boolean } | undefined>();
     const autoStartedMode = useRef<string | null>(null);
     const preparingSelectionKey = useRef<string | null>(null);
+    const practiceProfileRef = useRef<string | null>(null);
+    const requestVersion = useRef(0);
 
     // Result tracking
     const [promotedIds, setPromotedIds] = useState<string[]>([]);
@@ -54,26 +56,52 @@ export function PracticeSession() {
     const [, setPeekedTasks] = useState<Set<string>>(new Set());
 
     useEffect(() => {
-        if (!user || state !== 'loading') return;
-        const key = `${practiceMode}:${sessionSize}:${masteryMissionId ?? "normal"}`;
+        if (!learningProfileId) return;
+        const nextProfileId = String(learningProfileId);
+        if (practiceProfileRef.current && practiceProfileRef.current !== nextProfileId) {
+            requestVersion.current += 1;
+            setState('mode-selection');
+            setSessionSize(10);
+            setPracticeMode(PRACTICE_MODES.SMART);
+            setSelectedTerms([]);
+            setTasks([]);
+            setCurrentIndex(0);
+            setPracticeSessionId(null);
+            setMasteryMissionId(null);
+            setSessionSelection(undefined);
+            setPromotedIds([]);
+            setToughIds([]);
+            setPeekedTasks(new Set());
+            preparingSelectionKey.current = null;
+        }
+        practiceProfileRef.current = nextProfileId;
+    }, [learningProfileId]);
+
+    useEffect(() => {
+        if (!user || !learningProfileId || state !== 'loading') return;
+        const profileId = String(learningProfileId);
+        const version = requestVersion.current;
+        const key = `${profileId}:${practiceMode}:${sessionSize}:${masteryMissionId ?? "normal"}`;
         if (preparingSelectionKey.current === key) return;
         preparingSelectionKey.current = key;
         setSessionSelection(undefined);
         void startPracticeSession({
-            language,
+            learningProfileId,
             sessionSize: sessionSize === 5 ? 5 : 10,
             mode: practiceMode,
             masteryMissionId: masteryMissionId ?? undefined,
         }).then((selection) => {
+            if (version !== requestVersion.current || practiceProfileRef.current !== profileId) return;
             setPracticeSessionId(selection.sessionId);
             setSessionSelection({ terms: selection.terms, hasTerms: selection.hasTerms });
         }).catch((error) => {
+            if (version !== requestVersion.current || practiceProfileRef.current !== profileId) return;
             console.error("Failed to start practice session", error);
             toast.error("Failed to start practice session");
             preparingSelectionKey.current = null;
             setState('mode-selection');
         });
-    }, [language, masteryMissionId, practiceMode, sessionSize, startPracticeSession, state, user]);
+    }, [learningProfileId, masteryMissionId, practiceMode, sessionSize, startPracticeSession, state, user]);
 
     useEffect(() => {
         if (state !== 'loading' || sessionSelection === undefined) return;
@@ -85,12 +113,15 @@ export function PracticeSession() {
         preparingSelectionKey.current = selectionKey;
 
         const prepareSession = async () => {
+            const profileId = practiceProfileRef.current;
+            const version = requestVersion.current;
             const selected = sessionSelection.terms.map(termFromDoc);
             try {
+                if (!practiceSessionId) throw new Error("Practice session was not created");
                 const tasksWithOptions = await generatePracticeTasks({
-                    termIds: sessionSelection.terms.map((term: Doc<"terms">) => term._id),
-                    language,
+                    sessionId: practiceSessionId,
                 }) as PracticeTask[];
+                if (version !== requestVersion.current || practiceProfileRef.current !== profileId) return;
                 if (tasksWithOptions.length === 0) {
                     toast.error("No practice tasks could be created from these terms");
                     setState('mode-selection');
@@ -100,6 +131,7 @@ export function PracticeSession() {
                 setTasks(tasksWithOptions);
                 setState('intro');
             } catch (error) {
+                if (version !== requestVersion.current || practiceProfileRef.current !== profileId) return;
                 console.error("Failed to prepare practice session", error);
                 toast.error("Failed to prepare practice session");
                 setState('mode-selection');
@@ -107,9 +139,10 @@ export function PracticeSession() {
         };
 
         prepareSession();
-    }, [generatePracticeTasks, language, sessionSelection, state]);
+    }, [generatePracticeTasks, practiceSessionId, sessionSelection, state]);
 
     const handleModeSelect = useCallback((termCount: number, mode: PracticeMode) => {
+        requestVersion.current += 1;
         setSessionSize(termCount);
         setPracticeMode(mode);
         setSelectedTerms([]);
@@ -125,7 +158,7 @@ export function PracticeSession() {
     }, []);
 
     useEffect(() => {
-        if (!user || state !== 'mode-selection' || typeof window === "undefined") return;
+        if (!user || !learningProfileId || state !== 'mode-selection' || typeof window === "undefined") return;
 
         const params = new URLSearchParams(window.location.search);
         const missionId = params.get("mission") as Id<"masteryMissions"> | null;
@@ -135,11 +168,14 @@ export function PracticeSession() {
 
         if (missionId && autoStartedMode.current !== missionId) {
             autoStartedMode.current = missionId;
-            void openMission({ missionId }).then((launch) => {
+            const profileId = String(learningProfileId);
+            void openMission({ learningProfileId, missionId }).then((launch) => {
+                if (practiceProfileRef.current !== profileId) return;
                 if (launch.kind !== "practice") throw new Error("This Mission does not open Practice");
                 setMasteryMissionId(missionId);
                 handleModeSelect(launch.size, launch.mode);
             }).catch((error) => {
+                if (practiceProfileRef.current !== profileId) return;
                 toast.error(error instanceof Error ? error.message : "Could not open Mission");
             });
             return;
@@ -149,7 +185,7 @@ export function PracticeSession() {
 
         autoStartedMode.current = mode;
         handleModeSelect(size === 5 ? 5 : 10, mode);
-    }, [handleModeSelect, openMission, user, state]);
+    }, [handleModeSelect, learningProfileId, openMission, user, state]);
 
     const handleStart = () => {
         playSound("navigation.forward");
@@ -157,6 +193,7 @@ export function PracticeSession() {
     };
 
     const handleRestart = () => {
+        requestVersion.current += 1;
         playSound("navigation.backward");
         setState('mode-selection');
         setCurrentIndex(0);

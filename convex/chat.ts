@@ -2,7 +2,8 @@ import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
+import { maybeUserId, requireUserId } from "./users";
+import { requireCompletedLearningProfile } from "./learningProfiles";
 import { conversationFocusRequestValidator, l2ExpressionValidator } from "./validators";
 import { emitSuccess } from "./lib/observability";
 import { CONVERSATION_FOCUS_LIMITS } from "../src/constants/conversation-focus";
@@ -18,7 +19,9 @@ type ChatCtx = QueryCtx | MutationCtx;
 async function requireOwnedChatSession(ctx: ChatCtx, sessionId: Id<"chatSessions">) {
   const userId = await requireUserId(ctx);
   const session = await ctx.db.get(sessionId);
-  if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+  if (!session) throw new ConvexError("Session not found");
+  const learningProfile = await ctx.db.get(session.learningProfileId);
+  if (!learningProfile || learningProfile.userId !== userId) throw new ConvexError("Session not found");
   return { userId, session };
 }
 
@@ -37,7 +40,7 @@ function normalizeSourceText(value: string) {
 
 async function validatedFocus(
   ctx: ChatCtx,
-  userId: Id<"users">,
+  learningProfile: Doc<"learningProfiles">,
   request: ConversationFocusRequest,
   openingStatus: "not_requested" | "pending",
 ) {
@@ -48,14 +51,14 @@ async function validatedFocus(
       throw new ConvexError("Choose between 1 and 5 unique terms");
     }
     const terms = await Promise.all(uniqueIds.map((id) => ctx.db.get(id)));
-    if (terms.some((term) => !term || term.userId !== userId || term.isArchived || term.language !== request.language)) {
+    if (terms.some((term) => !term || term.isArchived || term.learningProfileId !== learningProfile._id)) {
       throw new ConvexError("One or more terms are unavailable");
     }
     return {
       kind: "terms" as const,
       status: "active" as const,
       source: request.source,
-      language: request.language,
+      language: learningProfile.language,
       termIds: uniqueIds,
       termLabels: terms.map((term) => term!.term),
       attachedAt,
@@ -64,7 +67,7 @@ async function validatedFocus(
   }
 
   const reading = await ctx.db.get(request.readingId);
-  if (!reading || reading.userId !== userId || reading.isDeleted) {
+  if (!reading || reading.learningProfileId !== learningProfile._id || reading.isDeleted) {
     throw new ConvexError("Reading is unavailable");
   }
   const hasSelectedText = request.selectedText !== undefined;
@@ -89,7 +92,7 @@ async function validatedFocus(
     kind: "reading" as const,
     status: "active" as const,
     source: request.source,
-    language: request.language,
+    language: learningProfile.language,
     readingId: request.readingId,
     title: reading.title,
     origin: reading.origin ?? "daily" as const,
@@ -100,17 +103,17 @@ async function validatedFocus(
   };
 }
 
-async function insertGeneralSession(ctx: MutationCtx, userId: Id<"users">, conversationFocus?: Doc<"chatSessions">["conversationFocus"]) {
+async function insertGeneralSession(ctx: MutationCtx, learningProfileId: Id<"learningProfiles">, conversationFocus?: Doc<"chatSessions">["conversationFocus"]) {
   const now = Date.now();
   const id = await ctx.db.insert("chatSessions", {
-    userId,
+    learningProfileId,
     conversationFocus,
     turnCount: 0,
     createdAt: now,
     updatedAt: now,
   });
   const coachSessionId = await ctx.db.insert("coachSessions", {
-    userId,
+    learningProfileId,
     mode: "general",
     historyVisible: false,
     legacyChatSessionId: id,
@@ -127,7 +130,7 @@ async function focusPreview(ctx: ChatCtx, session: Doc<"chatSessions">) {
   if (!focus) return null;
   if (focus.kind === "terms") {
     const terms = (await Promise.all(focus.termIds.map((id) => ctx.db.get(id))))
-      .filter((term): term is Doc<"terms"> => Boolean(term && term.userId === session.userId && !term.isArchived));
+      .filter((term): term is Doc<"terms"> => Boolean(term && term.learningProfileId === session.learningProfileId && !term.isArchived));
     return {
       kind: "terms" as const,
       status: focus.status,
@@ -142,7 +145,7 @@ async function focusPreview(ctx: ChatCtx, session: Doc<"chatSessions">) {
     };
   }
   const reading = await ctx.db.get(focus.readingId);
-  const available = Boolean(reading && reading.userId === session.userId);
+  const available = Boolean(reading && reading.learningProfileId === session.learningProfileId);
   return {
     kind: "reading" as const,
     status: focus.status,
@@ -160,13 +163,12 @@ async function focusPreview(ctx: ChatCtx, session: Doc<"chatSessions">) {
 }
 
 export const getMostRecentSession = query({
-  args: {},
-  handler: async (ctx) => {
-    const userId = await maybeUserId(ctx);
-    if (!userId) return null;
+  args: { learningProfileId: v.id("learningProfiles") },
+  handler: async (ctx, args) => {
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     return await ctx.db
       .query("chatSessions")
-      .withIndex("by_userId_and_updatedAt", (q) => q.eq("userId", userId))
+      .withIndex("by_learningProfileId_and_updatedAt", (q) => q.eq("learningProfileId", learningProfile._id))
       .order("desc")
       .first();
   },
@@ -175,35 +177,31 @@ export const getMostRecentSession = query({
 export const getSession = query({
   args: {
     sessionId: v.id("chatSessions"),
+    learningProfileId: v.id("learningProfiles"),
   },
   handler: async (ctx, args) => {
     const userId = await maybeUserId(ctx);
     if (!userId) return null;
-
+    const learningProfile = await ctx.db.get(args.learningProfileId);
+    if (!learningProfile || learningProfile.userId !== userId) return null;
     const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) return null;
+    if (!session || session.learningProfileId !== args.learningProfileId) return null;
     return session;
   },
 });
 
 export const listSessionHistory = query({
   args: {
+    learningProfileId: v.id("learningProfiles"),
     paginationOpts: paginationOptsValidator,
   },
   handler: async (ctx, args) => {
-    const userId = await maybeUserId(ctx);
-    if (!userId) {
-      return {
-        page: [],
-        isDone: true,
-        continueCursor: "",
-      };
-    }
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
 
     const sessions = await ctx.db
       .query("coachSessions")
-      .withIndex("by_userId_and_historyVisible_and_updatedAt", (q) =>
-        q.eq("userId", userId).eq("historyVisible", true),
+      .withIndex("by_learningProfileId_and_historyVisible_and_updatedAt", (q) =>
+        q.eq("learningProfileId", learningProfile._id).eq("historyVisible", true),
       )
       .order("desc")
       .paginate(args.paginationOpts);
@@ -214,7 +212,7 @@ export const listSessionHistory = query({
         const legacySession = coachSession.legacyChatSessionId
           ? await ctx.db.get(coachSession.legacyChatSessionId)
           : null;
-        if (!legacySession || legacySession.userId !== userId) return null;
+        if (!legacySession || legacySession.learningProfileId !== learningProfile._id) return null;
 
         const reading = coachSession.readingLabSessionId
           ? await ctx.db.get(coachSession.readingLabSessionId)
@@ -260,10 +258,10 @@ export const listSessionHistory = query({
 });
 
 export const createSession = mutation({
-  args: {},
-  handler: async (ctx) => {
-    const userId = await getOrCreateUserId(ctx);
-    const { id } = await insertGeneralSession(ctx, userId);
+  args: { learningProfileId: v.id("learningProfiles") },
+  handler: async (ctx, args) => {
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const { id } = await insertGeneralSession(ctx, learningProfile._id);
     await emitSuccess(ctx, "chat_session_create", String(userId), {
       "chat.session_id": String(id),
     });
@@ -272,11 +270,11 @@ export const createSession = mutation({
 });
 
 export const createFocusedSession = mutation({
-  args: { focus: conversationFocusRequestValidator },
+  args: { learningProfileId: v.id("learningProfiles"), focus: conversationFocusRequestValidator },
   handler: async (ctx, args) => {
-    const userId = await getOrCreateUserId(ctx);
-    const focus = await validatedFocus(ctx, userId, args.focus, "pending");
-    const { id } = await insertGeneralSession(ctx, userId, focus);
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const focus = await validatedFocus(ctx, learningProfile, args.focus, "pending");
+    const { id } = await insertGeneralSession(ctx, learningProfile._id, focus);
     await emitSuccess(ctx, "chat_focus_attach", String(userId), {
       "chat.session_id": String(id),
       "focus.kind": focus.kind,
@@ -293,7 +291,9 @@ export const setConversationFocus = mutation({
   args: { sessionId: v.id("chatSessions"), focus: conversationFocusRequestValidator },
   handler: async (ctx, args) => {
     const { userId, session } = await requireOwnedChatSession(ctx, args.sessionId);
-    const focus = await validatedFocus(ctx, userId, args.focus, "not_requested");
+    const learningProfile = await ctx.db.get(session.learningProfileId);
+    if (!learningProfile || learningProfile.userId !== userId) throw new ConvexError("Learning profile not found");
+    const focus = await validatedFocus(ctx, learningProfile, args.focus, "not_requested");
     await ctx.db.patch(session._id, { conversationFocus: focus, updatedAt: Date.now() });
     await emitSuccess(ctx, "chat_focus_attach", String(userId), {
       "chat.session_id": String(session._id),
@@ -330,15 +330,27 @@ export const getConversationFocus = query({
     const userId = await maybeUserId(ctx);
     if (!userId) return null;
     const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) return null;
+    if (!session) return null;
+    const learningProfile = await ctx.db.get(session.learningProfileId);
+    if (!learningProfile || learningProfile.userId !== userId) return null;
     return await focusPreview(ctx, session);
+  },
+});
+
+export const getSessionLearningProfile = internalQuery({
+  args: { sessionId: v.id("chatSessions") },
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedChatSession(ctx, args.sessionId);
+    const learningProfile = await ctx.db.get(session.learningProfileId);
+    if (!learningProfile) throw new ConvexError("Learning profile not found");
+    return learningProfile;
   },
 });
 
 export const resolveConversationFocus = internalQuery({
   args: { sessionId: v.id("chatSessions") },
   handler: async (ctx, args) => {
-    const { userId, session } = await requireOwnedChatSession(ctx, args.sessionId);
+    const { session } = await requireOwnedChatSession(ctx, args.sessionId);
     const focus = session.conversationFocus;
     if (!focus || focus.status !== "active") return null;
     const messages = await ctx.db.query("chatMessages")
@@ -348,11 +360,11 @@ export const resolveConversationFocus = internalQuery({
     const focusedTurnCount = messages.filter((message) => message.role === "user" && message.createdAt >= focus.attachedAt).length;
     if (focus.kind === "terms") {
       const terms = (await Promise.all(focus.termIds.map((id) => ctx.db.get(id))))
-        .filter((term): term is Doc<"terms"> => Boolean(term && term.userId === userId && !term.isArchived));
+        .filter((term): term is Doc<"terms"> => Boolean(term && term.learningProfileId === session.learningProfileId && !term.isArchived));
       return { ...focus, terms, available: terms.length > 0, missingCount: focus.termIds.length - terms.length, focusedTurnCount };
     }
     const reading = await ctx.db.get(focus.readingId);
-    return { ...focus, reading: reading && reading.userId === userId ? reading : null, available: Boolean(reading && reading.userId === userId), focusedTurnCount };
+    return { ...focus, reading: reading && reading.learningProfileId === session.learningProfileId ? reading : null, available: Boolean(reading && reading.learningProfileId === session.learningProfileId), focusedTurnCount };
   },
 });
 
@@ -365,7 +377,7 @@ export const appendFocusedOpening = internalMutation({
     expression: v.optional(l2ExpressionValidator),
   },
   handler: async (ctx, args) => {
-    const { userId, session } = await requireOwnedChatSession(ctx, args.sessionId);
+    const { session } = await requireOwnedChatSession(ctx, args.sessionId);
     const focus = session.conversationFocus;
     if (!focus || focus.attachedAt !== args.expectedAttachedAt) throw new ConvexError("FOCUS_CHANGED");
     if (args.expectedOpeningClaimedAt !== undefined && focus.openingClaimedAt !== args.expectedOpeningClaimedAt) throw new ConvexError("FOCUS_CHANGED");
@@ -379,7 +391,6 @@ export const appendFocusedOpening = internalMutation({
     }
     const now = Date.now();
     const messageId = await ctx.db.insert("chatMessages", {
-      userId,
       sessionId: session._id,
       role: "assistant",
       content: args.content,
@@ -447,7 +458,9 @@ export const listMessages = query({
     const userId = await maybeUserId(ctx);
     if (!userId) return [];
     const session = await ctx.db.get(args.sessionId);
-    if (!session || session.userId !== userId) throw new ConvexError("Session not found");
+    if (!session) throw new ConvexError("Session not found");
+    const learningProfile = await ctx.db.get(session.learningProfileId);
+    if (!learningProfile || learningProfile.userId !== userId) throw new ConvexError("Session not found");
     const limit = Math.min(args.limit ?? CHAT_LIMITS.defaultMessageLimit, CHAT_LIMITS.defaultMessageLimit);
     const messages = await ctx.db
       .query("chatMessages")
@@ -487,7 +500,7 @@ export const appendTurn = internalMutation({
     assistantExpression: v.optional(l2ExpressionValidator),
   },
   handler: async (ctx, args) => {
-    const { userId, session } = await requireOwnedChatSession(ctx, args.sessionId);
+    const { session } = await requireOwnedChatSession(ctx, args.sessionId);
     const existing = await ctx.db
       .query("chatMessages")
       .withIndex("by_sessionId_and_clientTurnId", (q) =>
@@ -514,7 +527,6 @@ export const appendTurn = internalMutation({
       .first();
     const sequence = (latestMessage?.sequence ?? -1) + 1;
     const userMessageId = await ctx.db.insert("chatMessages", {
-      userId,
       sessionId: args.sessionId,
       role: "user",
       content: args.userContent,
@@ -523,7 +535,6 @@ export const appendTurn = internalMutation({
       createdAt: now,
     });
     const assistantMessageId = await ctx.db.insert("chatMessages", {
-      userId,
       sessionId: args.sessionId,
       role: "assistant",
       content: args.assistantContent,
