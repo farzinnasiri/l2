@@ -115,6 +115,7 @@ export function CommitmentExperience() {
   const narrationComplete = narration.activeBeat === beat.id && narration.status === "complete";
   const narrationInProgress = narration.activeBeat === beat.id
     && (narration.status === "loading" || narration.status === "playing");
+  const narrationSpeaking = narration.activeBeat === beat.id && narration.status === "playing";
 
   return (
     <main className="relative min-h-dvh overflow-x-hidden bg-background text-foreground">
@@ -233,9 +234,15 @@ export function CommitmentExperience() {
                         onChange={setSignature}
                         onSign={sign}
                         disabled={signature.trim().length < 2 || !narrationComplete}
+                        narrationSpeaking={narrationSpeaking}
                       />
                     ) : (
-                      <CommitmentBeatCopy id={beat.id} name={learnerName} />
+                      <CommitmentBeatCopy
+                        id={beat.id}
+                        name={learnerName}
+                        narrationProgress={narration.progress}
+                        narrationSpeaking={narrationSpeaking}
+                      />
                     )}
                   </div>
                 </motion.article>

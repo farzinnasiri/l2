@@ -60,10 +60,21 @@
   overflow: hidden;
   border-radius: 50%;
   background: #f9fbf6;
-  box-shadow: 0 0 0 max(1px, 0.025em) var(--face-surface);
+  box-shadow: none;
   animation: blink 5.2s ease-in-out infinite;
   transform-origin: center;
-  transition: box-shadow 650ms var(--ease-expression), transform 500ms var(--ease-expression);
+  transition: transform 500ms var(--ease-expression);
+}
+
+.eye::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--face-surface);
+  pointer-events: none;
+  transition: box-shadow 650ms var(--ease-expression);
 }
 
 .left { grid-area: left; }
@@ -71,7 +82,8 @@
 
 .lidLayer {
   position: absolute;
-  inset: 0;
+  /* Bleed beneath the clipped eye edge so a closed lid never exposes a white antialiasing halo. */
+  inset: -1px;
   transform: rotate(var(--rotation));
   transition: transform 500ms var(--ease-expression);
 }
