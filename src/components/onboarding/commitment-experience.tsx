@@ -10,12 +10,14 @@ import { useOnboarding } from "@/components/onboarding-provider";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { Button } from "@/components/ui/button";
 import { createWideEvent } from "@/lib/wide-events";
+import type { L2Expression } from "@/types/l2-expression";
 import { CommitmentBeatCopy, CommitmentSignature } from "./commitment-beat-content";
 import { COMMITMENT_BEATS } from "./commitment-content";
 import { CommitmentProgress, CommitmentSeal } from "./commitment-visuals";
 import { useCommitmentNarration } from "./use-commitment-narration";
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const OPENING_EXPRESSIONS: readonly L2Expression[] = ["neutral", "thinking", "happy", "winking"];
 
 function firstName(name?: string | null) {
   if (!name || name.includes("@")) return "there";
@@ -30,6 +32,7 @@ export function CommitmentExperience() {
   const { playSound } = useSoundEffects();
   const narration = useCommitmentNarration();
   const [started, setStarted] = useState(false);
+  const [openingExpressionIndex, setOpeningExpressionIndex] = useState(0);
   const [beatIndex, setBeatIndex] = useState(0);
   const [signature, setSignature] = useState("");
   const [sealing, setSealing] = useState(false);
@@ -49,6 +52,14 @@ export function CommitmentExperience() {
       if (navigationTimer.current !== null) window.clearTimeout(navigationTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (started || reduceMotion) return;
+    const timer = window.setInterval(() => {
+      setOpeningExpressionIndex((current) => (current + 1) % OPENING_EXPRESSIONS.length);
+    }, 2400);
+    return () => window.clearInterval(timer);
+  }, [reduceMotion, started]);
 
   const trackBeat = (index: number) => {
     createWideEvent("commitment_beat_view")
@@ -135,7 +146,7 @@ export function CommitmentExperience() {
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.5, ease: EASE_OUT }}
             >
-              <L2Face expression="neutral" size="card" />
+              <L2Face expression={OPENING_EXPRESSIONS[openingExpressionIndex]} size="card" />
             </motion.div>
             <motion.div
               initial={reduceMotion ? false : { opacity: 0, y: 14 }}
