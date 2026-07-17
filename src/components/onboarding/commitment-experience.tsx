@@ -1,12 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, AudioLines, RotateCcw } from "lucide-react";
-import { useAuth } from "@/components/auth-context";
 import { L2Face } from "@/components/l2-face/l2-face";
-import { useOnboarding } from "@/components/onboarding-provider";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { Button } from "@/components/ui/button";
 import { createWideEvent } from "@/lib/wide-events";
@@ -24,11 +21,13 @@ function firstName(name?: string | null) {
   return name.trim().split(/[\s._-]+/).filter(Boolean)[0] || "there";
 }
 
-export function CommitmentExperience() {
-  const router = useRouter();
+export function CommitmentExperience({ name, onBack, onCommit, onComplete }: {
+  name: string;
+  onBack: () => void;
+  onCommit: () => Promise<void>;
+  onComplete: () => void;
+}) {
   const reduceMotion = useReducedMotion();
-  const { user } = useAuth();
-  const { profile } = useOnboarding();
   const { playSound } = useSoundEffects();
   const narration = useCommitmentNarration();
   const [started, setStarted] = useState(false);
@@ -39,10 +38,7 @@ export function CommitmentExperience() {
   const sealingRef = useRef(false);
   const milestoneTimer = useRef<number | null>(null);
   const navigationTimer = useRef<number | null>(null);
-  const learnerName = useMemo(
-    () => firstName(profile?.displayName ?? user?.displayName),
-    [profile?.displayName, user?.displayName],
-  );
+  const learnerName = firstName(name);
   const beat = COMMITMENT_BEATS[beatIndex];
 
   useEffect(() => {
@@ -91,25 +87,31 @@ export function CommitmentExperience() {
     narration.play(COMMITMENT_BEATS[nextIndex].id);
   };
 
-  const sign = () => {
+  const sign = async () => {
     const signedName = signature.trim();
     if (signedName.length < 2 || sealingRef.current) return;
     sealingRef.current = true;
     playSound("interaction.confirm");
-    createWideEvent("commitment_signed")
-      .set("commitment.signature_length", signedName.length)
-      .set("commitment.beats_viewed", COMMITMENT_BEATS.length)
-      .success()
-      .emit();
     setSealing(true);
-    milestoneTimer.current = window.setTimeout(() => playSound("hero.milestone"), reduceMotion ? 0 : 260);
-    navigationTimer.current = window.setTimeout(() => router.push("/home"), reduceMotion ? 450 : 1750);
+    try {
+      await onCommit();
+      milestoneTimer.current = window.setTimeout(() => playSound("hero.milestone"), reduceMotion ? 0 : 260);
+      createWideEvent("commitment_signed")
+        .set("commitment.signature_length", signedName.length)
+        .set("commitment.beats_viewed", COMMITMENT_BEATS.length)
+        .success()
+        .emit();
+      navigationTimer.current = window.setTimeout(onComplete, reduceMotion ? 450 : 1750);
+    } catch {
+      sealingRef.current = false;
+      setSealing(false);
+    }
   };
 
   const leave = () => {
     playSound("navigation.backward");
     narration.stop();
-    router.push("/home");
+    onBack();
   };
 
   const narrationComplete = narration.activeBeat === beat.id && narration.status === "complete";
@@ -129,7 +131,7 @@ export function CommitmentExperience() {
             className="inline-flex items-center gap-2 rounded-md py-2 pr-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ArrowLeft className="size-4" />
-            Leave
+            Back
           </button>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             <span className="sm:hidden">Our promise</span>

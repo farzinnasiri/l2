@@ -12,6 +12,7 @@ export const ONBOARDING_STEPS = [
     "appearance",
     "voice",
     "summary",
+    "commitment",
 ] as const;
 
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
@@ -64,6 +65,7 @@ export const ADDITIONAL_LANGUAGE_FLOW: OnboardingFlow = {
         "coachHours",
         "voice",
         "summary",
+        "commitment",
     ],
 };
 

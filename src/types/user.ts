@@ -36,6 +36,7 @@ export interface UserProfile {
 
     // Meta
     setupStatus: 'completed' | 'pending_setup';
+    commitmentCompleted: boolean;
     /** Tracks whether user has completed the app introduction walkthrough */
     introWalkthroughStatus?: 'completed' | 'skipped' | null;
     createdAt: number;

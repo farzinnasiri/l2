@@ -87,6 +87,7 @@ export default defineSchema({
     userId: v.id("users"),
     language: languageValidator,
     setupStatus: v.union(v.literal("pending_setup"), v.literal("completed")),
+    commitmentCompleted: v.optional(v.boolean()),
     proficiency: v.optional(proficiencyValidator),
     domains: v.optional(v.array(v.string())),
     interests: v.optional(v.array(v.string())),

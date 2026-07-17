@@ -44,6 +44,7 @@ import { LanguageLifeStep } from "@/components/onboarding/language-life-step";
 import { VoiceStep } from "@/components/onboarding/voice-step";
 import { AppearanceStep } from "@/components/onboarding/appearance-step";
 import { SummaryStep } from "@/components/onboarding/summary-step";
+import { CommitmentExperience } from "@/components/onboarding/commitment-experience";
 import {
     coachScheduleDraftMatchesAllowance,
     defaultCoachSchedule,
@@ -231,94 +232,103 @@ export default function OnboardingPage() {
         router.push("/");
     };
 
-    const handleComplete = async () => {
-        if (!user || !flow || isSaving) return;
-
+    const saveProfileEdit = async () => {
+        if (!user || !editingSection || isSaving) return;
         setIsSaving(true);
         try {
-            if (flow.kind === "profile_edit" && editingSection) {
-                switch (editingSection) {
-                    case "name":
-                        await updateProfile({ displayName: formData.displayName || user.displayName || "Learner" });
-                        break;
-                    case "birthYear":
-                        await updateProfile({ birthYear: formData.birthYear || 2000 });
-                        break;
-                    case "language": {
-                        const targetLanguage = formData.targetLanguage as LanguageCode;
-                        const existing = profiles.find((item) => item.language === targetLanguage);
-                        const previousLanguage = language;
-                        rememberLanguageSetupReturn(previousLanguage);
-                        await setLanguage(targetLanguage);
-                        if (existing?.setupStatus === "completed") {
-                            clearLanguageSetupReturn();
-                            playSound("notification.success");
-                            router.push("/");
-                            return;
-                        }
-                        setFormDraft({
-                            displayName: formData.displayName,
-                            birthYear: formData.birthYear,
-                            targetLanguage,
-                            proficiency: 0,
-                            domains: [],
-                            interests: [],
-                            persona: 0,
-                            learningGoals: [],
-                            trainingRhythm: "flow",
-                            exposureChannels: ["l2_only"],
-                        });
-                        setReturnLanguage(previousLanguage);
-                        setEditingSection(null);
-                        setFlowOverride(ADDITIONAL_LANGUAGE_FLOW);
-                        setStepIndex(0);
-                        router.replace(`/onboarding?returnTo=${previousLanguage}`);
+            switch (editingSection) {
+                case "name":
+                    await updateProfile({ displayName: formData.displayName || user.displayName || "Learner" });
+                    break;
+                case "birthYear":
+                    await updateProfile({ birthYear: formData.birthYear || 2000 });
+                    break;
+                case "language": {
+                    const targetLanguage = formData.targetLanguage as LanguageCode;
+                    const existing = profiles.find((item) => item.language === targetLanguage);
+                    const previousLanguage = language;
+                    rememberLanguageSetupReturn(previousLanguage);
+                    await setLanguage(targetLanguage);
+                    if (existing?.setupStatus === "completed") {
+                        clearLanguageSetupReturn();
+                        playSound("notification.success");
+                        router.push("/");
                         return;
                     }
-                    case "proficiency":
-                        await updateLearningProfile({
-                            learningProfileId: profile!.learningProfileId,
-                            proficiency: toProficiency(formData.proficiency),
-                        });
-                        break;
-                    case "domains":
-                        await updateLearningProfile({
-                            learningProfileId: profile!.learningProfileId,
-                            domains: formData.domains || [],
-                        });
-                        break;
-                    case "persona":
-                        await updateLearningProfile({
-                            learningProfileId: profile!.learningProfileId,
-                            persona: toPersona(formData.persona),
-                        });
-                        break;
-                    case "goals":
-                        await updateLearningProfile({
-                            learningProfileId: profile!.learningProfileId,
-                            learningGoals: toLearningGoals(formData.learningGoals),
-                        });
-                        break;
-                    case "life":
-                        await updateLearningProfile({
-                            learningProfileId: profile!.learningProfileId,
-                            trainingRhythm: formData.trainingRhythm || "flow",
-                            exposureChannels: formData.exposureChannels?.length ? formData.exposureChannels : ["l2_only"],
-                        });
-                        break;
-                    case "coachHours":
-                        await saveCoachSchedule({
-                            learningProfileId: profile!.learningProfileId,
-                            expectedRevision: currentCoachSchedule?.schedule?.revision,
-                            draft: coachScheduleDraft,
-                        });
-                        break;
+                    setFormDraft({
+                        displayName: formData.displayName,
+                        birthYear: formData.birthYear,
+                        targetLanguage,
+                        proficiency: 0,
+                        domains: [],
+                        interests: [],
+                        persona: 0,
+                        learningGoals: [],
+                        trainingRhythm: "flow",
+                        exposureChannels: ["l2_only"],
+                    });
+                    setReturnLanguage(previousLanguage);
+                    setEditingSection(null);
+                    setFlowOverride(ADDITIONAL_LANGUAGE_FLOW);
+                    setStepIndex(0);
+                    router.replace(`/onboarding?returnTo=${previousLanguage}`);
+                    return;
                 }
-                playSound("notification.success");
-                router.push("/");
-                return;
+                case "proficiency":
+                    await updateLearningProfile({
+                        learningProfileId: profile!.learningProfileId,
+                        proficiency: toProficiency(formData.proficiency),
+                    });
+                    break;
+                case "domains":
+                    await updateLearningProfile({
+                        learningProfileId: profile!.learningProfileId,
+                        domains: formData.domains || [],
+                    });
+                    break;
+                case "persona":
+                    await updateLearningProfile({
+                        learningProfileId: profile!.learningProfileId,
+                        persona: toPersona(formData.persona),
+                    });
+                    break;
+                case "goals":
+                    await updateLearningProfile({
+                        learningProfileId: profile!.learningProfileId,
+                        learningGoals: toLearningGoals(formData.learningGoals),
+                    });
+                    break;
+                case "life":
+                    await updateLearningProfile({
+                        learningProfileId: profile!.learningProfileId,
+                        trainingRhythm: formData.trainingRhythm || "flow",
+                        exposureChannels: formData.exposureChannels?.length ? formData.exposureChannels : ["l2_only"],
+                    });
+                    break;
+                case "coachHours":
+                    await saveCoachSchedule({
+                        learningProfileId: profile!.learningProfileId,
+                        expectedRevision: currentCoachSchedule?.schedule?.revision,
+                        draft: coachScheduleDraft,
+                    });
+                    break;
             }
+            playSound("notification.success");
+            router.push("/");
+        } catch (error) {
+            console.error("Error saving profile:", error);
+            playSound("notification.error");
+        } finally {
+            setIsSaving(false);
+        }
+    };
 
+    const completeLanguageSetup = async () => {
+        if (!user || !flow || flow.kind === "profile_edit" || isSaving) {
+            throw new Error("Language setup is not ready to complete");
+        }
+        setIsSaving(true);
+        try {
             let learningProfileId = activeLearningProfile?._id;
             if (flow.kind === "first_language") {
                 await updateProfile({
@@ -331,6 +341,9 @@ export default function OnboardingPage() {
                 learningProfileId = selectedProfile?._id;
             }
             if (!learningProfileId) throw new Error("No language profile to complete");
+            if (flow.kind === "first_language") {
+                await saveSettings({ theme, themeColor });
+            }
             await completeLearningProfile({
                 learningProfileId,
                 proficiency: toProficiency(formData.proficiency),
@@ -344,18 +357,11 @@ export default function OnboardingPage() {
                 speed,
                 coachSchedule: coachScheduleDraft,
             });
-            if (flow.kind === "first_language") {
-                await saveSettings({
-                    theme,
-                    themeColor,
-                });
-            }
             clearLanguageSetupReturn();
-            playSound("hero.milestone");
-            router.push("/");
         } catch (error) {
-            console.error("Error saving profile:", error);
+            console.error("Error completing language setup:", error);
             playSound("notification.error");
+            throw error;
         } finally {
             setIsSaving(false);
         }
@@ -367,6 +373,17 @@ export default function OnboardingPage() {
     const isEditing = flow.kind === "profile_edit";
     const isAdditionalLanguage = flow.kind === "additional_language";
     const showCoachHoursDesigner = currentStep === "coachHours";
+
+    if (currentStep === "commitment") {
+        return (
+            <CommitmentExperience
+                name={formData.displayName || user?.displayName || "there"}
+                onBack={prevStep}
+                onCommit={completeLanguageSetup}
+                onComplete={() => router.push("/home")}
+            />
+        );
+    }
 
     if (showCoachHoursDesigner) {
         const allowance = currentCoachSchedule?.allowance ?? coachPolicy?.scheduleAllowance;
@@ -419,7 +436,7 @@ export default function OnboardingPage() {
                         Cancel
                     </Button>
                     <span className="text-sm font-semibold">Edit {PROFILE_EDIT_LABELS[editingSection]}</span>
-                    <Button size="sm" onClick={() => void handleComplete()} disabled={isSaving} className="ml-auto">
+                    <Button size="sm" onClick={() => void saveProfileEdit()} disabled={isSaving} className="ml-auto">
                         <Save className="size-4" />
                         {isSaving ? "Saving…" : "Save"}
                     </Button>
@@ -452,7 +469,7 @@ export default function OnboardingPage() {
                         transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                         className="w-full"
                     >
-                        {currentStep === "name" && <NameStep value={formData.displayName || ""} onChange={(v: string) => updateData({ displayName: v })} onNext={isEditing ? handleComplete : nextStep} />}
+                        {currentStep === "name" && <NameStep value={formData.displayName || ""} onChange={(v: string) => updateData({ displayName: v })} onNext={isEditing ? saveProfileEdit : nextStep} />}
                         {currentStep === "birthYear" && <AgeStep name={formData.displayName || ""} value={formData.birthYear || 2000} onChange={(v: number) => updateData({ birthYear: v })} onNext={nextStep} />}
                         {currentStep === "language" && <LanguageStep name={formData.displayName || ""} value={formData.targetLanguage || ""} onChange={(v: string) => updateData({ targetLanguage: v })} />}
                         {currentStep === "proficiency" && <ProficiencyStep name={formData.displayName || ""} language={formData.targetLanguage || ""} value={formData.proficiency || 0} onChange={(v: number) => updateData({ proficiency: v })} onNext={nextStep} />}
@@ -463,7 +480,7 @@ export default function OnboardingPage() {
                         {currentStep === "life" && <LanguageLifeStep rhythm={formData.trainingRhythm || "flow"} exposure={formData.exposureChannels || ["l2_only"]} onRhythmChange={(value) => updateData({ trainingRhythm: value })} onExposureChange={(value) => updateData({ exposureChannels: value })} />}
                         {currentStep === "appearance" && <AppearanceStep theme={theme} themeColor={themeColor} onThemeChange={setTheme} onThemeColorChange={setThemeColor} />}
                         {currentStep === "voice" && <VoiceStep />}
-                        {currentStep === "summary" && <SummaryStep data={formData} coachSchedule={coachScheduleDraft} variant={isAdditionalLanguage ? "additional_language" : "first_language"} onBack={prevStep} onComplete={handleComplete} />}
+                        {currentStep === "summary" && <SummaryStep data={formData} coachSchedule={coachScheduleDraft} variant={isAdditionalLanguage ? "additional_language" : "first_language"} onBack={prevStep} onContinue={nextStep} />}
                     </motion.div>
                 </AnimatePresence>
             </div>

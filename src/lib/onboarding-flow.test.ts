@@ -12,6 +12,7 @@ describe("onboardingFlowFor", () => {
             activeSetupStatus: "pending_setup",
             hasCompletedProfile: false,
         })).toBe(FIRST_LANGUAGE_FLOW);
+        expect(FIRST_LANGUAGE_FLOW.steps.at(-1)).toBe("commitment");
     });
 
     it("only asks language-specific questions when adding another language", () => {
@@ -32,6 +33,7 @@ describe("onboardingFlowFor", () => {
             "coachHours",
             "voice",
             "summary",
+            "commitment",
         ]);
         expect(flow?.steps).not.toContain("name");
         expect(flow?.steps).not.toContain("birthYear");

@@ -74,6 +74,7 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
             exposureChannels: learningProfile.exposureChannels ?? ["l2_only"],
             timezoneOffsetMinutes: account.timezoneOffsetMinutes,
             setupStatus: learningProfile.setupStatus,
+            commitmentCompleted: learningProfile.commitmentCompleted ?? false,
             introWalkthroughStatus: account.introWalkthroughStatus,
             createdAt: learningProfile.createdAt,
             updatedAt: learningProfile.updatedAt,
@@ -81,7 +82,6 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         : null, [account, learningProfile]);
     const publicRoute =
         pathname.startsWith('/onboarding') ||
-        pathname.startsWith('/commitment') ||
         pathname.startsWith('/login') ||
         pathname.startsWith('/sign-in') ||
         pathname.startsWith('/sign-up') ||

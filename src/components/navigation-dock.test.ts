@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { shouldShowFloatingDock } from "./navigation-visibility";
 
 describe("floating dock visibility", () => {
-  it.each(["/sign-in", "/sign-in/factor-one", "/sign-up", "/verify-email", "/login", "/onboarding", "/commitment"])(
+  it.each(["/sign-in", "/sign-in/factor-one", "/sign-up", "/verify-email", "/login", "/onboarding"])(
     "stays hidden on public route %s",
     (pathname) => {
       expect(shouldShowFloatingDock({ pathname, authLoading: false, signedIn: false })).toBe(false);

@@ -15,11 +15,11 @@ interface SummaryStepProps {
     data: Partial<UserProfile>;
     variant: "first_language" | "additional_language";
     onBack: () => void;
-    onComplete: () => void;
+    onContinue: () => void;
     coachSchedule: CoachScheduleDraft;
 }
 
-export function SummaryStep({ data, variant, onBack, onComplete, coachSchedule }: SummaryStepProps) {
+export function SummaryStep({ data, variant, onBack, onContinue, coachSchedule }: SummaryStepProps) {
     const [isDomainsExpanded, setIsDomainsExpanded] = useState(false);
     const language = LANGUAGES[data.targetLanguage as keyof typeof LANGUAGES];
     const personaTitle = PERSONAS.find(p => p.id === data.persona)?.title || "The Insider";
@@ -122,11 +122,11 @@ export function SummaryStep({ data, variant, onBack, onComplete, coachSchedule }
             <div className="fixed bottom-0 left-0 w-full p-6 sm:p-8 z-[100] flex flex-col gap-4 pointer-events-none">
                 <div className="w-full max-w-md mx-auto space-y-3 pointer-events-auto">
                     <Button
-                        onClick={onComplete}
+                        onClick={onContinue}
                         size="lg"
                         className="w-full rounded-full h-14 text-xl font-black shadow-2xl shadow-primary/40 bg-primary hover:scale-[1.02] transition-transform"
                     >
-                        {isAdditionalLanguage ? `Start learning ${language?.label ?? "this language"}` : "Start Learning"}
+                        Continue
                     </Button>
                     <Button
                         variant="ghost"

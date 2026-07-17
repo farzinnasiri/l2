@@ -118,6 +118,7 @@ export const create = mutation({
       userId,
       language: args.language,
       setupStatus: "pending_setup",
+      commitmentCompleted: false,
       createdAt: now,
       updatedAt: now,
     });
@@ -177,6 +178,7 @@ export const completeSetup = mutation({
       ...profile,
       interests: validatedInterests(interests),
       setupStatus: "completed",
+      commitmentCompleted: true,
       updatedAt: Date.now(),
     });
     await ctx.db.patch(userId, {
@@ -189,6 +191,7 @@ export const completeSetup = mutation({
       "learning_profile.id": String(learningProfile._id),
       "learning_profile.language": learningProfile.language,
       "learning_profile.proficiency": args.proficiency,
+      "commitment.completed": true,
     });
     return await ctx.db.get(learningProfile._id);
   },
