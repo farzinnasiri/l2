@@ -8,6 +8,7 @@ export const ONBOARDING_STEPS = [
     "persona",
     "goals",
     "life",
+    "coachHours",
     "appearance",
     "voice",
     "summary",
@@ -24,6 +25,7 @@ export const PROFILE_EDIT_SECTIONS = [
     "persona",
     "goals",
     "life",
+    "coachHours",
 ] as const satisfies readonly OnboardingStep[];
 
 export type ProfileEditSection = (typeof PROFILE_EDIT_SECTIONS)[number];
@@ -37,6 +39,7 @@ export const PROFILE_EDIT_LABELS: Record<ProfileEditSection, string> = {
     persona: "Voice persona",
     goals: "Learning goals",
     life: "Language life",
+    coachHours: "Coach hours",
 };
 
 export type OnboardingFlow = {
@@ -58,6 +61,7 @@ export const ADDITIONAL_LANGUAGE_FLOW: OnboardingFlow = {
         "persona",
         "goals",
         "life",
+        "coachHours",
         "voice",
         "summary",
     ],

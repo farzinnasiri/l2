@@ -14,6 +14,7 @@ async function activeRoleplay() {
   const ids = await t.run(async (ctx) => {
     const now = Date.now();
     const userId = await ctx.db.insert("users", {
+      role: "learner",
       tokenIdentifier: identity.tokenIdentifier,
       clerkUserId: identity.subject,
       createdAt: now,

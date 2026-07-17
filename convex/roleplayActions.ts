@@ -172,48 +172,71 @@ export const generateScenario = action({
     difficulty: v.optional(roleplayDifficultyValidator),
     castMode: roleplayCastModeValidator,
     masteryMissionId: v.optional(v.id("masteryMissions")),
+    clientRequestId: v.string(),
   },
   handler: async (ctx, args): Promise<Doc<"roleplaySessions"> | null> => {
     const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
       sessionId: args.chatSessionId,
     });
-    const profile = await requireAiAccess(ctx, "roleplay_scenario", 30, learningProfile._id);
+    const reservation = await ctx.runMutation(internal.coachAccess.reserve, {
+      learningProfileId: learningProfile._id,
+      capability: "roleplay_start",
+      accessKey: `roleplay-start:${args.chatSessionId}:${args.clientRequestId}`,
+    });
+    const profile = reservation.profile;
     const language = LANGUAGES[learningProfile.language].label;
-    const situation = boundedText(args.situation, "Situation", 1200);
-    const learningFocus = args.learningFocus ? {
-      id: boundedText(args.learningFocus.id, "Learning focus id", 120),
-      categoryId: boundedText(args.learningFocus.categoryId, "Learning focus category", 120),
-      label: boundedText(args.learningFocus.label, "Learning focus label", 200),
-      outcome: boundedText(args.learningFocus.outcome, "Learning focus outcome", 600),
-      strategy: args.learningFocus.strategy,
-    } : undefined;
     const event = createConvexWideEvent("roleplay_scenario_generate")
       .setUser(String(profile._id), { proficiency: profile.proficiency })
       .set("request.language", language)
       .set("request.pressure", args.pressure)
       .set("request.cast_mode", args.castMode)
-      .set("request.learning_focus", learningFocus?.id ?? "none")
+      .set("request.learning_focus", args.learningFocus?.id ?? "none")
       .startTiming("total");
-
-    const pending = await ctx.runMutation(internal.roleplay.createPending, {
-      chatSessionId: args.chatSessionId,
-      request: {
-        situation,
-        ...(learningFocus ? { learningFocus } : {}),
-        pressure: args.pressure,
-        ...(args.difficulty ? { difficulty: args.difficulty } : {}),
-        castMode: args.castMode,
-        language,
-      },
-      masteryMissionId: args.masteryMissionId,
-    }) as Doc<"roleplaySessions"> | null;
-    if (!pending) throw new Error("Failed to create roleplay session.");
-
+    let pending: Doc<"roleplaySessions"> | null = null;
     try {
+      const situation = boundedText(args.situation, "Situation", 1200);
+      const learningFocus = args.learningFocus ? {
+        id: boundedText(args.learningFocus.id, "Learning focus id", 120),
+        categoryId: boundedText(args.learningFocus.categoryId, "Learning focus category", 120),
+        label: boundedText(args.learningFocus.label, "Learning focus label", 200),
+        outcome: boundedText(args.learningFocus.outcome, "Learning focus outcome", 600),
+        strategy: args.learningFocus.strategy,
+      } : undefined;
+      const pendingResult = await ctx.runMutation(internal.roleplay.createPending, {
+        chatSessionId: args.chatSessionId,
+        clientRequestId: args.clientRequestId,
+        request: {
+          situation,
+          ...(learningFocus ? { learningFocus } : {}),
+          pressure: args.pressure,
+          ...(args.difficulty ? { difficulty: args.difficulty } : {}),
+          castMode: args.castMode,
+          language,
+        },
+        masteryMissionId: args.masteryMissionId,
+        appointmentOccurrenceId: reservation.occurrenceId,
+        accessLeaseExpiresAt: reservation.leaseExpiresAt,
+        retryIncomplete: reservation.acquired,
+      });
+      pending = pendingResult.item as Doc<"roleplaySessions"> | null;
+      if (!pending) throw new Error("Failed to create roleplay session.");
+      if (!pendingResult.created) {
+        if (
+          pending.status === "ready"
+          || pending.status === "active"
+          || pending.status === "completed"
+        ) {
+          await ctx.runMutation(internal.coachAccess.settleByAccessKey, {
+            accessKey: `roleplay-start:${args.chatSessionId}:${args.clientRequestId}`,
+          });
+        }
+        return pending;
+      }
+      const activePending = pending;
       const { scenario, prompt } = await withL2AiTrace({
         actorId: String(profile._id),
         feature: "roleplay_setup",
-        sessionId: String(pending._id),
+        sessionId: String(activePending._id),
         properties: {
           "roleplay.pressure": args.pressure,
           "roleplay.cast_mode": args.castMode,
@@ -239,19 +262,24 @@ export const generateScenario = action({
       });
 
       const completed = await ctx.runMutation(internal.roleplay.completeScenario, {
-        id: pending._id as Id<"roleplaySessions">,
+        id: activePending._id as Id<"roleplaySessions">,
         scenario,
         prompt,
+        coachAccessClaimId: reservation.claimId,
       }) as Doc<"roleplaySessions"> | null;
-      event.endTiming("total").set("roleplay.id", String(pending._id)).success();
+      event.endTiming("total").set("roleplay.id", String(activePending._id)).success();
+      await ctx.runMutation(internal.coachAccess.consume, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       return completed;
     } catch (error) {
-      await ctx.runMutation(internal.roleplay.fail, {
-        id: pending._id as Id<"roleplaySessions">,
-        error: error instanceof Error ? error.message : "Roleplay generation failed.",
-      });
+      if (pending) {
+        await ctx.runMutation(internal.roleplay.fail, {
+          id: pending._id as Id<"roleplaySessions">,
+          error: error instanceof Error ? error.message : "Roleplay generation failed.",
+        });
+      }
       event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+      await ctx.runMutation(internal.coachAccess.release, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       throw error;
     }
@@ -269,12 +297,18 @@ export const suggestSituation = action({
       socialContext: v.string(),
       friction: v.string(),
     })),
+    clientRequestId: v.string(),
   },
   handler: async (ctx, args): Promise<string> => {
     const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
       sessionId: args.chatSessionId,
     });
-    const profile = await requireAiAccess(ctx, "roleplay_suggestion", 60, learningProfile._id);
+    const reservation = await ctx.runMutation(internal.coachAccess.reserve, {
+      learningProfileId: learningProfile._id,
+      capability: "roleplay_suggestion",
+      accessKey: `roleplay-suggestion:${args.chatSessionId}:${args.clientRequestId}`,
+    });
+    const profile = reservation.profile;
     const language = LANGUAGES[learningProfile.language].label;
     const baseSituation = boundedText(args.baseSituation, "Situation", 1200);
     const event = createConvexWideEvent("roleplay_situation_suggest")
@@ -314,10 +348,12 @@ Rules:
       });
 
       event.endTiming("total").success();
+      await ctx.runMutation(internal.coachAccess.consume, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       return parsed.situation;
     } catch (error) {
       event.endTiming("total").failure(error instanceof Error ? error : "Suggestion failed");
+      await ctx.runMutation(internal.coachAccess.release, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       throw error;
     }
@@ -341,12 +377,23 @@ export const sendRoleplayTurn = action({
       roleplaySessionId: args.roleplaySessionId,
       clientTurnId: args.clientTurnId,
     });
-    if (persistedTurn) return persistedTurn;
+    if (persistedTurn) {
+      await ctx.runMutation(internal.coachAccess.settleByAccessKey, {
+        accessKey: `roleplay-turn:${args.roleplaySessionId}:${args.clientTurnId}`,
+      });
+      return persistedTurn;
+    }
     const session = await ctx.runQuery(api.roleplay.get, {
       roleplaySessionId: args.roleplaySessionId,
     }) as Doc<"roleplaySessions"> | null;
     if (!session) throw new ConvexError("Roleplay not found");
-    const profile = await requireAiAccess(ctx, "roleplay_turn", 150, session.learningProfileId);
+    const reservation = await ctx.runMutation(internal.coachAccess.reserve, {
+      learningProfileId: session.learningProfileId,
+      capability: "roleplay_turn",
+      accessKey: `roleplay-turn:${args.roleplaySessionId}:${args.clientTurnId}`,
+      coachSessionId: session.coachSessionId,
+    });
+    const profile = reservation.profile;
     const scenario = requireScenario(session);
     const event = createConvexWideEvent("roleplay_turn_generate")
       .setUser(String(profile._id))
@@ -416,6 +463,7 @@ export const sendRoleplayTurn = action({
     } catch (error) {
       event.endTiming("ai_call").endTiming("total").failure(error instanceof Error ? error : "Unknown error");
       await scheduleWideEvent(ctx, event);
+      await ctx.runMutation(internal.coachAccess.release, { claimId: reservation.claimId });
       throw error;
     }
     const nextSceneIndex = output.nextSceneIndex;
@@ -444,12 +492,15 @@ export const sendRoleplayTurn = action({
         graceTurns: ROLEPLAY_GRACE_TURNS,
         ...(responseTiming ? { responseTiming } : {}),
         nextPaceTargetMs,
+        coachAccessClaimId: reservation.claimId,
       });
       event.endTiming("total").set("turn.completed", output.completed).success();
+      await ctx.runMutation(internal.coachAccess.consume, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       return result;
     } catch (error) {
       event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+      await ctx.runMutation(internal.coachAccess.release, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       throw error;
     }
@@ -460,16 +511,28 @@ export const sendCoachMessage = action({
   args: {
     roleplaySessionId: v.id("roleplaySessions"),
     content: v.string(),
+    clientMessageId: v.string(),
     toolType: v.optional(roleplayCoachToolTypeValidator),
     currentDraft: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<unknown> => {
     const content = boundedText(args.content, "Coach message", 4000);
+    const persisted = await ctx.runQuery(internal.roleplay.getCoachTurnByClientId, { roleplaySessionId: args.roleplaySessionId, clientMessageId: args.clientMessageId });
+    if (persisted?.coachMessage) {
+      await ctx.runMutation(internal.coachAccess.settleByAccessKey, { accessKey: `roleplay-coach:${args.roleplaySessionId}:${args.clientMessageId}` });
+      return persisted;
+    }
     const session = await ctx.runQuery(api.roleplay.get, {
       roleplaySessionId: args.roleplaySessionId,
     }) as Doc<"roleplaySessions"> | null;
     if (!session) throw new ConvexError("Roleplay not found");
-    const profile = await requireAiAccess(ctx, "roleplay_coach", 150, session.learningProfileId);
+    const reservation = await ctx.runMutation(internal.coachAccess.reserve, {
+      learningProfileId: session.learningProfileId,
+      capability: "roleplay_coach_help",
+      accessKey: `roleplay-coach:${args.roleplaySessionId}:${args.clientMessageId}`,
+      coachSessionId: session.coachSessionId,
+    });
+    const profile = reservation.profile;
     const event = createConvexWideEvent("roleplay_coach_turn")
       .setUser(String(profile._id), { proficiency: profile.proficiency })
       .set("roleplay.id", String(args.roleplaySessionId))
@@ -516,12 +579,16 @@ export const sendCoachMessage = action({
         coachContent,
         ...(args.toolType ? { toolType: args.toolType } : {}),
         helpedBeforeTurnIndex: session.turnCount + 1,
+        clientMessageId: args.clientMessageId,
+        coachAccessClaimId: reservation.claimId,
       });
       event.endTiming("total").success();
+      await ctx.runMutation(internal.coachAccess.consume, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       return result;
     } catch (error) {
       event.endTiming("total").failure(error instanceof Error ? error : "Coach message failed");
+      await ctx.runMutation(internal.coachAccess.release, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       throw error;
     }

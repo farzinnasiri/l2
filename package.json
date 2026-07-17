@@ -12,7 +12,9 @@
   "dependencies": {
     "@clerk/nextjs": "^7.5.12",
     "@convex-dev/migrations": "^0.3.5",
+    "@convex-dev/resend": "^0.2.5",
     "@ducanh2912/next-pwa": "^10.2.9",
+    "@internationalized/date": "^3.12.2",
     "@langchain/core": "^1.2.1",
     "@langchain/openai": "^1.5.3",
     "@langchain/openrouter": "^0.4.5",
@@ -47,6 +49,7 @@
     "react-dom": "19.2.7",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.6.0",
+    "web-push": "^3.6.7",
     "zod": "^4.4.3",
     "zod-to-json-schema": "^3.25.2"
   },
@@ -56,6 +59,7 @@
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
+    "@types/web-push": "^3.6.4",
     "convex-test": "^0.0.54",
     "eslint": "^9.39.4",
     "eslint-config-next": "16.2.10",

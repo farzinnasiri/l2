@@ -2,6 +2,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
+import { SAFE_COACH_POLICY } from "../src/constants/coach-availability";
 
 const modules = import.meta.glob("./**/*.*s");
 
@@ -12,6 +13,7 @@ async function fixture() {
     const userId = await ctx.db.insert("users", {
       tokenIdentifier: "test|focus",
       clerkUserId: "focus",
+      role: "admin",
       createdAt: now,
       updatedAt: now,
     });
@@ -34,9 +36,45 @@ async function fixture() {
       updatedAt: now,
     });
     await ctx.db.patch(userId, { activeLearningProfileId: learningProfileId });
+    const coachPolicyDefinitionId = await ctx.db.insert("coachPolicyDefinitions", {
+      policyKey: "base",
+      version: 1,
+      status: "active",
+      settings: SAFE_COACH_POLICY,
+      activatedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.insert("coachPolicyHeads", { policyKey: "base", activeDefinitionId: coachPolicyDefinitionId, version: 1, updatedAt: now });
+    const planDefinitionId = await ctx.db.insert("accessPlanDefinitions", {
+      planKey: "base",
+      version: 1,
+      status: "active",
+      coachPolicyKey: "base",
+      activatedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.insert("accessPlanHeads", { planKey: "base", activeDefinitionId: planDefinitionId, version: 1, updatedAt: now });
+    await ctx.db.insert("userPlanAssignments", { userId, planKey: "base", source: "default", assignedAt: now, updatedAt: now });
+    await ctx.db.insert("coachEntitlements", {
+      userId,
+      planKey: "base",
+      planDefinitionId,
+      planVersion: 1,
+      policyKey: "base",
+      source: "default",
+      sourceDefinitionId: coachPolicyDefinitionId,
+      sourceVersion: 1,
+      effectivePolicy: SAFE_COACH_POLICY,
+      accessMode: "unrestricted",
+      cacheUpdatedAt: now,
+      updatedAt: now,
+    });
     const otherUserId = await ctx.db.insert("users", {
       tokenIdentifier: "test|other",
       clerkUserId: "other",
+      role: "learner",
       createdAt: now,
       updatedAt: now,
     });

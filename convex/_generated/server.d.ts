@@ -25,9 +25,15 @@ import type { DataModel } from "./dataModel.js";
  * Typesafe environment variables declared in `convex.config.ts`.
  */
 type Env = {
+  readonly BOOTSTRAP_ADMIN_EMAIL: string | undefined;
+  readonly COACH_REMINDER_FROM_EMAIL: string;
   readonly OBSERVABILITY_ENVIRONMENT: string | undefined;
   readonly POSTHOG_HOST: string | undefined;
   readonly POSTHOG_PROJECT_TOKEN: string | undefined;
+  readonly RESEND_API_KEY: string;
+  readonly WEB_PUSH_VAPID_PRIVATE_KEY: string | undefined;
+  readonly WEB_PUSH_VAPID_PUBLIC_KEY: string | undefined;
+  readonly WEB_PUSH_VAPID_SUBJECT: string | undefined;
 };
 
 /**

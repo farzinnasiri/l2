@@ -23,6 +23,8 @@ import {
   shouldCompleteGuidedLearning,
   supportForEvidence,
 } from "../src/lib/guided-learning/domain";
+import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
+import { markCoachResultPersisted } from "./lib/coachAvailability/claims";
 
 const sessionResult = v.union(guidedLearningSessionValidator, v.null());
 const messagesResult = v.array(guidedLearningMessageValidator);
@@ -82,16 +84,40 @@ export const create = internalMutation({
   args: {
     chatSessionId: v.id("chatSessions"),
     request: guidedLearningRequestValidator,
+    masteryMissionId: v.optional(v.id("masteryMissions")),
+    appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
+    accessLeaseExpiresAt: v.optional(v.number()),
+    clientRequestId: v.string(),
+    retryIncomplete: v.optional(v.boolean()),
   },
-  returns: sessionResult,
+  returns: v.object({ session: sessionResult, created: v.boolean() }),
   handler: async (ctx, args) => {
     const chatSession = await ctx.db.get(args.chatSessionId);
     if (!chatSession) throw new ConvexError("Chat session not found");
     await requireOwnedLearningProfile(ctx, chatSession.learningProfileId);
+    const existing = await ctx.db.query("guidedLearningSessions")
+      .withIndex("by_chatSessionId_and_clientRequestId", (q) => q.eq("chatSessionId", args.chatSessionId).eq("clientRequestId", args.clientRequestId))
+      .unique();
+    if (existing) {
+      if (
+        args.retryIncomplete
+        && (existing.status === "starting" || existing.status === "failed")
+      ) {
+        await ctx.db.patch(existing._id, {
+          status: "starting",
+          error: undefined,
+          updatedAt: Date.now(),
+        });
+        return { session: await ctx.db.get(existing._id), created: true };
+      }
+      return { session: existing, created: false };
+    }
     const now = Date.now();
     const sessionId = await ctx.db.insert("guidedLearningSessions", {
       learningProfileId: chatSession.learningProfileId,
       chatSessionId: args.chatSessionId,
+      clientRequestId: args.clientRequestId,
+      masteryMissionId: args.masteryMissionId,
       status: "starting",
       request: args.request,
       phase: "check",
@@ -113,12 +139,14 @@ export const create = internalMutation({
       historyVisible: false,
       legacyChatSessionId: args.chatSessionId,
       guidedLearningSessionId: sessionId,
+      appointmentOccurrenceId: args.appointmentOccurrenceId,
+      accessLeaseExpiresAt: args.accessLeaseExpiresAt,
       turnCount: 0,
       createdAt: now,
       updatedAt: now,
     });
     await ctx.db.patch(sessionId, { coachSessionId });
-    return await ctx.db.get(sessionId);
+    return { session: await ctx.db.get(sessionId), created: true };
   },
 });
 
@@ -130,6 +158,7 @@ export const activate = internalMutation({
     support: guidedLearningSupportValidator,
     challengeLevel: v.number(),
     nextGoal: v.string(),
+    coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
   },
   returns: sessionResult,
   handler: async (ctx, args) => {
@@ -156,6 +185,11 @@ export const activate = internalMutation({
       await ctx.db.patch(session.coachSessionId, { historyVisible: true, updatedAt: now });
     }
     await ctx.db.patch(session.chatSessionId, { updatedAt: now });
+    await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
+      learningProfileId: session.learningProfileId,
+      capabilities: ["guided_learning_start"],
+      accessKey: `guided:start:${session.chatSessionId}:${session.clientRequestId}`,
+    });
     return await ctx.db.get(session._id);
   },
 });
@@ -219,6 +253,7 @@ export const appendTurn = internalMutation({
     evidenceContextFamily: learningContextFamilyValidator,
     nextGoal: v.string(),
     modelCompleted: v.boolean(),
+    coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
   },
   returns: guidedLearningCompletedTurnValidator,
   handler: async (ctx, args) => {
@@ -286,6 +321,20 @@ export const appendTurn = internalMutation({
       await ctx.db.patch(session.coachSessionId, { turnCount: nextTurnCount, updatedAt: now });
     }
     await ctx.db.patch(session.chatSessionId, { updatedAt: now });
+    if (completed && session.masteryMissionId) {
+      const profile = await ctx.db.get(session.learningProfileId);
+      if (profile) await completeMasteryMission(ctx, {
+        userId: profile.userId,
+        learningProfileId: session.learningProfileId,
+        missionId: session.masteryMissionId,
+        sourceId: String(session._id),
+      });
+    }
+    await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
+      learningProfileId: session.learningProfileId,
+      capabilities: ["guided_learning_turn"],
+      accessKey: `guided:turn:${session._id}:${args.clientTurnId}`,
+    });
     return {
       session: await ctx.db.get(session._id),
       userMessage: await ctx.db.get(userMessageId),

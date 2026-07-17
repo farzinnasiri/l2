@@ -113,6 +113,10 @@ Blue is the default accent. Theme color is a pre-paint concern: a valid local pr
 - Expressive details appear at discovery, recovery, and genuine progress.
 - Every sound has a visual equivalent; every flow remains complete in silence.
 
+### Brand Mark
+
+The canonical L2 mark is the smiling green companion face at `public/brand/l2-face-smile.svg`. Product wordmarks, favicons, and install icons derive from this asset and keep its happy-expression palette intact. Email artwork uses the transparent face-only variant so it sits naturally on the message background. Dynamic companion expressions remain contextual UI; they do not redefine the static brand mark.
+
 **The Significance Rule.** Feedback intensity must match learning significance. A routine tap is nearly invisible; a saved term is affirmative; an incorrect answer is a gentle nudge; a completed session may become a short ritual.
 
 **The Frequency Rule.** Repeated controls use only press, color, and focus feedback. Overlays and view changes may animate. Hero motion and sound are reserved for completion or milestones and never block the next action.
@@ -198,6 +202,14 @@ Settings edits to onboarding-backed profile data are focused: each row-level edi
 General chat and the roleplay coach share the composer surface, microphone action, and send reveal from `src/components/chat/composer-parts.tsx`. Feature code owns recording and send behavior; the shared module owns only interaction styling and reveal motion. New conversational surfaces must reuse these parts before adding a local variant.
 
 General chat may add a leading `+` action for Conversation Focus. Opening it uses one full-screen picker on mobile and a centered dialog on larger screens. Terms and readings switch within that surface rather than adding an intermediate choice screen. The picker owns its scrolling and action footer and must sit above all fixed chat chrome. Term creation suspends the picker instead of stacking focus traps. Keep its visual treatment quiet: literal headings, one-column source lists, one clear primary action, and no decorative samples or nested promotional cards. Term browsing mirrors the library's All/Favorites, search, sort, and pagination controls; automatic five-term choices call the existing practice modes and explicitly replace the current selection. Reading filters separate source (Recent, Daily Digest, My reads) from status, and the chat picker selects existing readings rather than importing new ones. An active focus appears as one plain structural row above the composer, with its material, Change, and Remove actions; it is not a nested card. Keep the material visible until removed, change the placeholder to reflect it, and replace general quick actions with focus-specific actions. Pending and recoverable failed openers belong immediately above this row. Focus transitions use the standard 160–220ms control timings and must preserve keyboard focus and reduced-motion behavior.
+
+### Coach Availability
+
+L2 has two legible states: fully available during a scheduled coach window, and resting between appointments. Present this through the companion rather than an outage banner or quota language. While resting, L2 uses the sleepy expression and one concise first-person speech bubble that gives the next full-availability window. Starting an ordinary chat wakes the face into the existing conversation-expression system.
+
+Between appointments, the learner may use one ordinary general-chat session with the standard session turn limit. Hide new-session creation, structured-flow entry points, and Conversation Focus; do not describe the allowance as daily check-ins. Missions are grouped as Anytime and With L2; unavailable coach Missions remain visible with their opening time. Schedule editing uses a weekly day-and-time rhythm plus reversible one-day exceptions, and never implies that changing an appointment changes the recurring pattern.
+
+The compact phone-style language battery in the Home header and the full Consistency meter share one charge scale, fill percentage, and semantic color mapping. The compact indicator keeps its percentage visible rather than relying on color alone.
 
 ### Cards and Containers
 

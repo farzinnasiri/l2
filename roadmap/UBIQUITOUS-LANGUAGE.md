@@ -138,7 +138,12 @@
 | Term | Definition | Code Reference |
 | :--- | :--- | :--- |
 | **Feature Flag** | Boolean toggle controlling experimental features. | `FEATURES` in `features.ts` |
-| **Wide Event** | High-dimensional debug log capturing user flows. Dev-only. | `createWideEvent()` |
+| **Plan** | The commercial product package assigned to a User, such as Base and future paid offerings. A Plan binds to typed domain Policies; feature code does not branch on Plan names. | `accessPlanDefinitions`, `userPlanAssignments` |
+| **Role** | Authorization to administer L2. `admin` grants management permissions but does not itself unlock learner features. | `users.role` |
+| **Access Grant** | An audited, optionally expiring internal exception that unlocks a scoped capability independently of Role or Plan. | `accessGrants` |
+| **Policy** | A versioned, typed configuration for one product domain, such as Coach availability. | `coachPolicyDefinitions` |
+| **Entitlement** | The materialized effective Policy and Access Grant state used by a feature's hot enforcement path. | `coachEntitlements` |
+| **Wide Event** | High-dimensional product and operational event emitted to the configured observability sinks, including PostHog in production. | `createWideEvent()` |
 | **TTS** | Text-to-Speech. Reads content aloud using OpenAI speech voices. | `tts-context.tsx`, `tts-actions.ts` |
 | **Language Workspace** | Target-language partition for terms stored in Convex by `language`. | `LanguageContext` |
 

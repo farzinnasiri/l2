@@ -6,7 +6,6 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import {
     ArrowRight,
-    BatteryCharging,
     Brain,
     Dumbbell,
     Flame,
@@ -44,6 +43,7 @@ import { LearningActionsPanel } from "@/components/learning-actions-panel";
 import { HomeCoachPreview } from "@/components/home-coach-preview";
 import { FEATURES } from "@/constants/features";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
+import { LanguageBatteryIndicator, LanguageBatteryMeter } from "@/components/language-battery";
 
 type DashboardData = {
     battery: number;
@@ -120,34 +120,6 @@ function useDashboardData(): DashboardData | undefined | null {
     return dashboard;
 }
 
-function LanguageBattery({ value }: { value: number }) {
-    const chargeColor = value < 40
-        ? "bg-amber-500"
-        : value < 65
-            ? "bg-amber-500"
-            : value < 85
-                ? "bg-emerald-500"
-                : "bg-primary";
-
-    return (
-        <div>
-            <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                    <BatteryCharging className="size-4 text-primary" />
-                    <h2 className="text-sm font-semibold">Language battery</h2>
-                </div>
-                <span className="text-xl font-bold tabular-nums">{value}%</span>
-            </div>
-            <div className="mt-3 h-2.5 rounded-full bg-muted">
-                <div
-                    className={cn("h-full rounded-full transition-[width]", chargeColor)}
-                    style={{ width: `${value}%` }}
-                />
-            </div>
-        </div>
-    );
-}
-
 function Heatmap({ data }: { data: number[] }) {
     const colors = ["bg-muted", "bg-primary/15", "bg-primary/30", "bg-primary/55", "bg-primary"];
     const weekdays = ["M", "", "W", "", "F", "", "S"];
@@ -197,7 +169,7 @@ function ConsistencyPanel({ charge, heatmap }: { charge: number; heatmap: number
                 <h2 className="text-sm font-semibold">Consistency</h2>
             </div>
             <div className="space-y-5">
-                <LanguageBattery value={charge} />
+                <LanguageBatteryMeter value={charge} />
                 <Heatmap data={heatmap} />
             </div>
         </section>
@@ -321,7 +293,7 @@ function HeaderInbox({ data }: { data: DashboardData }) {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="relative size-12 rounded-full"
+                    className="relative size-10 rounded-full sm:size-12"
                     aria-label={data.unreadDelivered > 0 ? `Inbox, ${data.unreadDelivered} unread` : "Inbox"}
                 >
                     <Inbox className="size-5" />
@@ -408,6 +380,7 @@ export function HomeDashboard() {
     const data = useDashboardData();
     const { playSound } = useSoundEffects();
     const { profile } = useOnboarding();
+    const { learningProfileId } = useLanguage();
     const learnerName = firstName(profile?.displayName) ?? firstName(user?.displayName);
 
     if (loading || !user || data === undefined) {
@@ -430,15 +403,16 @@ export function HomeDashboard() {
             <main className="relative isolate min-h-screen overflow-hidden bg-background pb-28">
                 <HomeMarginConcepts />
                 <div className="relative z-10 mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-8">
-                    <header className="mb-6 flex items-center justify-between gap-4">
-                        <div>
-                            <h1 className="text-3xl font-bold tracking-tight">Home</h1>
-                            <p className="mt-1 text-sm text-muted-foreground">
+                    <header className="mb-6 flex items-center justify-between gap-2 sm:gap-4">
+                        <div className="min-w-0">
+                            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Home</h1>
+                            <p className="mt-1 hidden truncate text-sm text-muted-foreground sm:block">
                                 {learnerName ? `${learnerName}’s dashboard` : "Your dashboard"}
                             </p>
                         </div>
-                        <div className="flex items-center gap-2">
-                            <LanguageProfileSwitcher className="size-12" />
+                        <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
+                            <LanguageProfileSwitcher className="size-10 sm:size-12" />
+                            <LanguageBatteryIndicator value={mastery.battery} />
                             <Avatar className="size-9 border border-border shadow-sm">
                                 <AvatarImage src={user.imageUrl} alt={user.displayName || user.email || "User avatar"} />
                                 <AvatarFallback className="text-xs font-semibold">
@@ -446,12 +420,12 @@ export function HomeDashboard() {
                                 </AvatarFallback>
                             </Avatar>
                             <HeaderInbox data={data} />
-                            <SettingsDialog triggerClassName="size-12" />
+                            <SettingsDialog triggerClassName="size-10 sm:size-12" />
                         </div>
                     </header>
 
                     <div className="space-y-5">
-                        {FEATURES.COACH_FACE_ENABLED && (
+                        {FEATURES.COACH_FACE_ENABLED && learningProfileId && (
                             <HomeCoachPreview
                                 firstName={learnerName}
                                 data={data}

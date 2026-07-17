@@ -192,6 +192,8 @@ export async function completeMasteryMission(ctx: MutationCtx, input: {
     updatedAt: now,
   });
   await reconcilePlan(ctx, mission.planId, now);
+  const brief = await ctx.db.query("coachBriefs").withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", input.learningProfileId)).unique();
+  if (brief && !brief.dirty) await ctx.db.patch(brief._id, { dirty: true, updatedAt: now });
   await emitSuccess(ctx, "mastery_mission_complete", String(input.userId), {
     "mastery.mission_id": String(mission._id),
     "mastery.plan_id": String(mission.planId),

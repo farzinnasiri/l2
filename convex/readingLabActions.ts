@@ -11,7 +11,7 @@ import {
 } from "./validators";
 import { generateReadingLabPiece } from "../src/lib/reading-lab-generation";
 import type { Doc, Id } from "./_generated/dataModel";
-import { boundedText, requireAiAccess } from "./lib/aiAccess";
+import { boundedText } from "./lib/aiAccess";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
 import { withL2AiTrace } from "./lib/aiTelemetry";
 import { LANGUAGES } from "../src/constants/languages";
@@ -28,53 +28,70 @@ export const generate = action({
     length: readingLabLengthValidator,
     difficulty: readingLabDifficultyValidator,
     masteryMissionId: v.optional(v.id("masteryMissions")),
+    clientRequestId: v.string(),
   },
   handler: async (ctx, args): Promise<GenerateReadingLabResult> => {
     const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
       sessionId: args.sessionId,
     });
-    const profile = await requireAiAccess(ctx, "reading_generation", 30, learningProfile._id);
+    const reservation = await ctx.runMutation(internal.coachAccess.reserve, {
+      learningProfileId: learningProfile._id,
+      capability: "reading_lab_start",
+      accessKey: `reading-lab:${args.sessionId}:${args.clientRequestId}`,
+    });
+    const profile = reservation.profile;
     const language = LANGUAGES[learningProfile.language].label;
-    const topic = boundedText(args.topic, "Topic", 500);
     const event = createConvexWideEvent("reading_lab_generate")
       .setUser(String(profile._id), { proficiency: profile.proficiency })
       .set("request.language", language)
       .set("request.format", args.format)
       .set("request.length", args.length)
       .startTiming("total");
-
-    const vocabularySeeds: string[] = await ctx.runQuery(internal.readingLabSeeds.selectSeeds, {
-      learningProfileId: learningProfile._id,
-      length: args.length,
-      difficulty: args.difficulty,
-      seed: `${args.sessionId}:${Date.now()}`,
-    });
-
-    const request = {
-      format: args.format,
-      topic,
-      topicSource: args.topicSource,
-      length: args.length,
-      difficulty: args.difficulty,
-      language,
-      vocabularySeeds,
-    };
-    const requestWithDomain = args.domainId ? { ...request, domainId: args.domainId } : request;
-
-    const pending = await ctx.runMutation(internal.readingLab.createPending, {
-      sessionId: args.sessionId,
-      request: requestWithDomain,
-      masteryMissionId: args.masteryMissionId,
-    }) as Doc<"readingLabPieces"> | null;
-    if (!pending) throw new Error("Failed to create reading.");
-
+    let pending: Doc<"readingLabPieces"> | null = null;
     try {
+      const topic = boundedText(args.topic, "Topic", 500);
+      const vocabularySeeds: string[] = await ctx.runQuery(internal.readingLabSeeds.selectSeeds, {
+        learningProfileId: learningProfile._id,
+        length: args.length,
+        difficulty: args.difficulty,
+        seed: `${args.sessionId}:${Date.now()}`,
+      });
+      const request = {
+        format: args.format,
+        topic,
+        topicSource: args.topicSource,
+        length: args.length,
+        difficulty: args.difficulty,
+        language,
+        vocabularySeeds,
+      };
+      const requestWithDomain = args.domainId ? { ...request, domainId: args.domainId } : request;
+      const pendingResult = await ctx.runMutation(internal.readingLab.createPending, {
+        sessionId: args.sessionId,
+        request: requestWithDomain,
+        masteryMissionId: args.masteryMissionId,
+        clientRequestId: args.clientRequestId,
+        appointmentOccurrenceId: reservation.occurrenceId,
+        accessLeaseExpiresAt: reservation.leaseExpiresAt,
+        retryIncomplete: reservation.acquired,
+      });
+      pending = pendingResult.item as Doc<"readingLabPieces"> | null;
+      if (!pending) throw new Error("Failed to create reading.");
+      if (!pendingResult.created) {
+        if (pending.status === "ready") {
+          await ctx.runMutation(internal.coachAccess.settleByAccessKey, {
+            accessKey: `reading-lab:${args.sessionId}:${args.clientRequestId}`,
+          });
+        }
+        return pending;
+      }
+      const activePending = pending;
       const generated = await withL2AiTrace({
         actorId: String(profile._id),
         feature: "reading_lab_generation",
         sessionId: String(args.sessionId),
         properties: {
-          "reading.id": String(pending._id),
+          "reading.id": String(activePending._id),
           "reading.format": args.format,
           "reading.length": args.length,
         },
@@ -85,7 +102,7 @@ export const generate = action({
           requestWithDomain,
           async (status, scenario) => {
             await ctx.runMutation(internal.readingLab.updateProgress, {
-              id: pending._id as Id<"readingLabPieces">,
+              id: activePending._id as Id<"readingLabPieces">,
               status,
               scenario,
             });
@@ -94,23 +111,28 @@ export const generate = action({
       });
 
       const completed = await ctx.runMutation(internal.readingLab.complete, {
-        id: pending._id as Id<"readingLabPieces">,
+        id: activePending._id as Id<"readingLabPieces">,
         title: generated.title,
         topic: generated.topic,
         hook: generated.hook,
         paragraphs: generated.paragraphs,
         coachPrompt: generated.coachPrompt,
         scenario: generated.scenario,
+        coachAccessClaimId: reservation.claimId,
       }) as GenerateReadingLabResult;
-      event.endTiming("total").set("reading.id", String(pending._id)).success();
+      event.endTiming("total").set("reading.id", String(activePending._id)).success();
+      await ctx.runMutation(internal.coachAccess.consume, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       return completed;
     } catch (error) {
-      await ctx.runMutation(internal.readingLab.fail, {
-        id: pending._id as Id<"readingLabPieces">,
-        error: error instanceof Error ? error.message : "Reading generation failed.",
-      });
+      if (pending) {
+        await ctx.runMutation(internal.readingLab.fail, {
+          id: pending._id as Id<"readingLabPieces">,
+          error: error instanceof Error ? error.message : "Reading generation failed.",
+        });
+      }
       event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+      await ctx.runMutation(internal.coachAccess.release, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       throw error;
     }

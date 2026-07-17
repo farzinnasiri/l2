@@ -59,6 +59,7 @@ export async function generateCoachReply(context: CoachTurnContext): Promise<Gen
       flowPrompt: buildFlowPrompt(context.flow),
       extraSystemPrompts: [
         buildGeneralChatPersonality(context.profile, context.targetLanguage),
+        ...(context.coachBrief ? [context.coachBrief] : []),
         ...(context.conversationFocus ? [buildConversationFocusPrompt(context.conversationFocus)] : []),
         ...(context.quickAction ? [buildQuickActionPrompt(context.quickAction)] : []),
         ...(context.openingInstruction ? [context.openingInstruction] : []),

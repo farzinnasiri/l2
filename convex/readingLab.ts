@@ -11,6 +11,7 @@ import { maybeUserId } from "./users";
 import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
 import { emitSuccess } from "./lib/observability";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
+import { markCoachResultPersisted } from "./lib/coachAvailability/claims";
 
 const READING_LAB_LIMITS = {
   listLimit: 20,
@@ -90,16 +91,37 @@ export const createPending = internalMutation({
     sessionId: v.id("chatSessions"),
     request: readingLabRequestValidator,
     masteryMissionId: v.optional(v.id("masteryMissions")),
+    clientRequestId: v.string(),
+    appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
+    accessLeaseExpiresAt: v.optional(v.number()),
+    retryIncomplete: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new ConvexError("Session not found");
     await requireOwnedLearningProfile(ctx, session.learningProfileId);
+    const existing = await ctx.db.query("readingLabPieces")
+      .withIndex("by_sessionId_and_clientRequestId", (q) => q.eq("sessionId", args.sessionId).eq("clientRequestId", args.clientRequestId))
+      .unique();
+    if (existing) {
+      if (args.retryIncomplete && existing.status !== "ready") {
+        const now = Date.now();
+        await ctx.db.patch(existing._id, {
+          status: "queued",
+          error: undefined,
+          completedAt: null,
+          updatedAt: now,
+        });
+        return { item: await ctx.db.get(existing._id), created: true };
+      }
+      return { item: existing, created: false };
+    }
 
     const now = Date.now();
     const id = await ctx.db.insert("readingLabPieces", {
       learningProfileId: session.learningProfileId,
       sessionId: args.sessionId,
+      clientRequestId: args.clientRequestId,
       status: "queued",
       request: args.request,
       readProgress: 0,
@@ -114,12 +136,14 @@ export const createPending = internalMutation({
       historyVisible: false,
       legacyChatSessionId: args.sessionId,
       readingLabSessionId: id,
+      appointmentOccurrenceId: args.appointmentOccurrenceId,
+      accessLeaseExpiresAt: args.accessLeaseExpiresAt,
       turnCount: 0,
       createdAt: now,
       updatedAt: now,
     });
     await ctx.db.patch(id, { coachSessionId });
-    return await ctx.db.get(id);
+    return { item: await ctx.db.get(id), created: true };
   },
 });
 
@@ -186,6 +210,7 @@ export const complete = internalMutation({
     paragraphs: v.array(contentParagraphValidator),
     coachPrompt: v.string(),
     scenario: readingLabScenarioValidator,
+    coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
   },
   handler: async (ctx, args) => {
     const { piece } = await requireOwnedPiece(ctx, args.id);
@@ -210,6 +235,11 @@ export const complete = internalMutation({
       await ctx.db.patch(piece.coachSessionId, { historyVisible: true, updatedAt: now });
     }
     await ctx.db.patch(piece.sessionId, { updatedAt: now });
+    await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
+      learningProfileId: piece.learningProfileId,
+      capabilities: ["reading_lab_start"],
+      accessKey: `reading-lab:${piece.sessionId}:${piece.clientRequestId ?? ""}`,
+    });
     return await ctx.db.get(args.id);
   },
 });

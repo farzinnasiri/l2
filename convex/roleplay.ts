@@ -14,6 +14,7 @@ import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
 import { calculateRoleplayPaceTargetMs } from "../src/lib/roleplay/roleplay-pace";
 import { applyReviewProposalsInMutation } from "./learningActions";
 import { emitSuccess } from "./lib/observability";
+import { markCoachResultPersisted } from "./lib/coachAvailability/claims";
 
 const ROLEPLAY_LIMITS = {
   defaultMessageLimit: 120,
@@ -208,16 +209,38 @@ export const createPending = internalMutation({
     chatSessionId: v.id("chatSessions"),
     request: roleplayRequestValidator,
     masteryMissionId: v.optional(v.id("masteryMissions")),
+    clientRequestId: v.string(),
+    appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
+    accessLeaseExpiresAt: v.optional(v.number()),
+    retryIncomplete: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const chatSession = await ctx.db.get(args.chatSessionId);
     if (!chatSession) throw new ConvexError("Session not found");
     await requireOwnedLearningProfile(ctx, chatSession.learningProfileId);
+    const existing = await ctx.db.query("roleplaySessions")
+      .withIndex("by_chatSessionId_and_clientRequestId", (q) => q.eq("chatSessionId", args.chatSessionId).eq("clientRequestId", args.clientRequestId))
+      .unique();
+    if (existing) {
+      if (
+        args.retryIncomplete
+        && (existing.status === "draft" || existing.status === "failed")
+      ) {
+        await ctx.db.patch(existing._id, {
+          status: "draft",
+          error: undefined,
+          updatedAt: Date.now(),
+        });
+        return { item: await ctx.db.get(existing._id), created: true };
+      }
+      return { item: existing, created: false };
+    }
 
     const now = Date.now();
     const id = await ctx.db.insert("roleplaySessions", {
       learningProfileId: chatSession.learningProfileId,
       chatSessionId: args.chatSessionId,
+      clientRequestId: args.clientRequestId,
       status: "draft",
       request: args.request,
       masteryMissionId: args.masteryMissionId,
@@ -235,12 +258,14 @@ export const createPending = internalMutation({
       historyVisible: false,
       legacyChatSessionId: args.chatSessionId,
       roleplaySessionId: id,
+      appointmentOccurrenceId: args.appointmentOccurrenceId,
+      accessLeaseExpiresAt: args.accessLeaseExpiresAt,
       turnCount: 0,
       createdAt: now,
       updatedAt: now,
     });
     await ctx.db.patch(id, { coachSessionId });
-    return await ctx.db.get(id);
+    return { item: await ctx.db.get(id), created: true };
   },
 });
 
@@ -253,6 +278,7 @@ export const completeScenario = internalMutation({
       promptCompilerInput: v.string(),
       simulationPrompt: v.string(),
     }),
+    coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
   },
   handler: async (ctx, args) => {
     const { session } = await requireOwnedSession(ctx, args.id);
@@ -289,6 +315,11 @@ export const completeScenario = internalMutation({
       await ctx.db.patch(session.coachSessionId, { historyVisible: true, updatedAt: now });
     }
     await ctx.db.patch(session.chatSessionId, { updatedAt: now });
+    await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
+      learningProfileId: session.learningProfileId,
+      capabilities: ["roleplay_start"],
+      accessKey: `roleplay-start:${session.chatSessionId}:${session.clientRequestId ?? ""}`,
+    });
     return await ctx.db.get(args.id);
   },
 });
@@ -311,6 +342,7 @@ export const appendTurn = internalMutation({
     graceTurns: v.optional(v.number()),
     responseTiming: v.optional(roleplayResponseTimingValidator),
     nextPaceTargetMs: v.optional(v.number()),
+    coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
   },
   handler: async (ctx, args) => {
     const { session } = await requireOwnedSession(ctx, args.id);
@@ -328,6 +360,11 @@ export const appendTurn = internalMutation({
           q.eq("roleplaySessionId", args.id).eq("turnIndex", existing.turnIndex),
         )
         .take(5);
+      await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
+        learningProfileId: session.learningProfileId,
+        capabilities: ["roleplay_turn"],
+        accessKey: `roleplay-turn:${session._id}:${args.clientTurnId}`,
+      });
       return { session, messages };
     }
     if (session.turnCount !== args.expectedTurnCount) {
@@ -399,6 +436,11 @@ export const appendTurn = internalMutation({
     if (session.coachSessionId) {
       await ctx.db.patch(session.coachSessionId, { turnCount: nextTurn, updatedAt: now });
     }
+    await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
+      learningProfileId: session.learningProfileId,
+      capabilities: ["roleplay_turn"],
+      accessKey: `roleplay-turn:${session._id}:${args.clientTurnId}`,
+    });
 
     return {
       session: await ctx.db.get(args.id),
@@ -414,9 +456,27 @@ export const appendCoachTurn = internalMutation({
     coachContent: v.string(),
     toolType: v.optional(roleplayCoachToolTypeValidator),
     helpedBeforeTurnIndex: v.optional(v.number()),
+    clientMessageId: v.string(),
+    coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
   },
   handler: async (ctx, args) => {
     const { session } = await requireOwnedSession(ctx, args.id);
+    const existing = await ctx.db.query("roleplayCoachMessages")
+      .withIndex("by_roleplaySessionId_and_clientMessageId", (q) => q.eq("roleplaySessionId", args.id).eq("clientMessageId", args.clientMessageId))
+      .unique();
+    if (existing) {
+      const coachMessage = await ctx.db.query("roleplayCoachMessages")
+        .withIndex("by_roleplaySessionId_and_replyToClientMessageId", (q) =>
+          q.eq("roleplaySessionId", args.id).eq("replyToClientMessageId", args.clientMessageId),
+        )
+        .unique();
+      await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
+        learningProfileId: session.learningProfileId,
+        capabilities: ["roleplay_coach_help"],
+        accessKey: `roleplay-coach:${session._id}:${args.clientMessageId}`,
+      });
+      return { userMessage: existing, coachMessage };
+    }
     if (session.status !== "active" && session.status !== "completed") throw new ConvexError("Coach is unavailable for this roleplay");
     const now = Date.now();
     const userMessageId = await ctx.db.insert("roleplayCoachMessages", {
@@ -425,6 +485,7 @@ export const appendCoachTurn = internalMutation({
       content: args.userContent,
       toolType: args.toolType,
       helpedBeforeTurnIndex: args.helpedBeforeTurnIndex,
+      clientMessageId: args.clientMessageId,
       createdAt: now,
     });
     const coachMessageId = await ctx.db.insert("roleplayCoachMessages", {
@@ -433,14 +494,37 @@ export const appendCoachTurn = internalMutation({
       content: args.coachContent,
       toolType: args.toolType,
       helpedBeforeTurnIndex: args.helpedBeforeTurnIndex,
+      replyToClientMessageId: args.clientMessageId,
       createdAt: now + 1,
     });
     await ctx.db.patch(args.id, { updatedAt: now });
     if (session.coachSessionId) await ctx.db.patch(session.coachSessionId, { updatedAt: now });
+    await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
+      learningProfileId: session.learningProfileId,
+      capabilities: ["roleplay_coach_help"],
+      accessKey: `roleplay-coach:${session._id}:${args.clientMessageId}`,
+    });
     return {
       userMessage: await ctx.db.get(userMessageId),
       coachMessage: await ctx.db.get(coachMessageId),
     };
+  },
+});
+
+export const getCoachTurnByClientId = internalQuery({
+  args: { roleplaySessionId: v.id("roleplaySessions"), clientMessageId: v.string() },
+  handler: async (ctx, args) => {
+    await requireOwnedSession(ctx, args.roleplaySessionId);
+    const userMessage = await ctx.db.query("roleplayCoachMessages")
+      .withIndex("by_roleplaySessionId_and_clientMessageId", (q) => q.eq("roleplaySessionId", args.roleplaySessionId).eq("clientMessageId", args.clientMessageId))
+      .unique();
+    if (!userMessage) return null;
+    const coachMessage = await ctx.db.query("roleplayCoachMessages")
+      .withIndex("by_roleplaySessionId_and_replyToClientMessageId", (q) =>
+        q.eq("roleplaySessionId", args.roleplaySessionId).eq("replyToClientMessageId", args.clientMessageId),
+      )
+      .unique();
+    return { userMessage, coachMessage };
   },
 });
 

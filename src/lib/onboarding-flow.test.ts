@@ -29,6 +29,7 @@ describe("onboardingFlowFor", () => {
             "persona",
             "goals",
             "life",
+            "coachHours",
             "voice",
             "summary",
         ]);

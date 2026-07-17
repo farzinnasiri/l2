@@ -10,6 +10,7 @@ async function userFixture() {
   await t.run(async (ctx) => {
     const now = Date.now();
     const userId = await ctx.db.insert("users", {
+      role: "learner",
       tokenIdentifier: "test|interests",
       clerkUserId: "interests",
       createdAt: now,

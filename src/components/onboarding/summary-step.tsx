@@ -9,27 +9,32 @@ import { LANGUAGES } from "@/components/language-context";
 import { CheckCircle2, ArrowLeft, ChevronDown, ChevronUp } from "lucide-react";
 import { DOMAIN_LABELS, PERSONAS } from "@/constants/onboarding";
 import { interestById } from "@/constants/interests";
+import type { CoachScheduleDraft } from "@/types/coach-availability";
 
 interface SummaryStepProps {
     data: Partial<UserProfile>;
     variant: "first_language" | "additional_language";
     onBack: () => void;
     onComplete: () => void;
+    coachSchedule: CoachScheduleDraft;
 }
 
-export function SummaryStep({ data, variant, onBack, onComplete }: SummaryStepProps) {
+export function SummaryStep({ data, variant, onBack, onComplete, coachSchedule }: SummaryStepProps) {
     const [isDomainsExpanded, setIsDomainsExpanded] = useState(false);
     const language = LANGUAGES[data.targetLanguage as keyof typeof LANGUAGES];
     const personaTitle = PERSONAS.find(p => p.id === data.persona)?.title || "The Insider";
     const interestPreview = data.interests?.length
         ? `${data.interests.slice(0, 4).map((id) => interestById(id)?.emoji).filter(Boolean).join(" ")}${data.interests.length > 4 ? ` +${data.interests.length - 4}` : ""}`
         : "None";
+    const coachDays = new Set(coachSchedule.weeklySlots.map((slot) => slot.weekday)).size;
+    const coachTimes = coachSchedule.weeklySlots.length;
 
     const languageSections = [
         { id: "learning", label: "Learning", value: language?.label, icon: language?.flag },
         { id: "domains", label: "Domains", value: data.domains?.length ? `${data.domains.length} topics` : "None", icon: "🌈" },
         { id: "interests", label: "Daily interests", value: interestPreview, icon: "🗞️" },
         { id: "voice", label: "Voice", value: personaTitle, icon: "🎙️" },
+        { id: "coachHours", label: "Coach hours", value: `${coachDays} days · ${coachTimes} weekly ${coachTimes === 1 ? "time" : "times"}`, icon: "🕰️" },
     ];
     const sections = variant === "first_language"
         ? [

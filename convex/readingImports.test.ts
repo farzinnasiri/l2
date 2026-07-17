@@ -31,6 +31,7 @@ describe("reading imports", () => {
     const { userId, learningProfileId } = await t.run(async (ctx) => {
       const now = Date.now();
       const userId = await ctx.db.insert("users", {
+        role: "learner",
         tokenIdentifier: "test|reading-import",
         clerkUserId: "reading-import",
         createdAt: now,

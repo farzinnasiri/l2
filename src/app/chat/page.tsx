@@ -37,6 +37,7 @@ import { TextSelectionPopover } from "@/components/digest/text-selection-popover
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { useTTS } from "@/components/tts-context";
+import { useCoachAvailability } from "@/components/coach-availability-provider";
 import { useAction, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Doc, Id } from "../../../convex/_generated/dataModel";
@@ -53,7 +54,8 @@ import { cn } from "@/lib/utils";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { calculateRoleplayPaceTargetMs } from "@/lib/roleplay/roleplay-pace";
 import type { MasteryLaunch } from "@/types/mastery";
-import { L2Face } from "@/components/l2-face/l2-face";
+import { L2AvailabilityCompanion } from "@/components/l2-availability-companion";
+import { L2Mark } from "@/components/l2-mark";
 import { useL2ExpressionSequence } from "@/components/l2-face/use-l2-expression-sequence";
 import { triggerL2Expression } from "@/lib/l2-expression-events";
 import type { L2Expression } from "@/types/l2-expression";
@@ -146,6 +148,10 @@ export default function ChatPage() {
     const { user } = useAuth();
     const { profile } = useOnboarding();
     const { playSound } = useSoundEffects();
+    const { availability: coachAvailability } = useCoachAvailability();
+    const fullCoachAccess = coachAvailability === undefined
+        || coachAvailability.accessMode === "unrestricted"
+        || coachAvailability.state === "available";
     const sendChatMessage = useAction(api.chatActions.sendMessage);
     const sendRoleplayTurn = useAction(api.roleplayActions.sendRoleplayTurn);
     const sendGuidedLearningTurn = useAction(api.guidedLearningActions.sendTurn);
@@ -241,9 +247,15 @@ export default function ChatPage() {
         }
         sessionProfileRef.current = nextProfileId;
     }, [learningProfileId]);
+    const restingBetweenAppointments = !fullCoachAccess
+        && turnCount === 0
+        && messages.length === 0
+        && !isReadingLabActive
+        && !isRoleplayActive
+        && !isGuidedLearningActive;
     const chatFaceExpression = useL2ExpressionSequence({
         target: "main-chat",
-        settleExpression: chatSettledExpression,
+        settleExpression: restingBetweenAppointments ? "sleepy" : chatSettledExpression,
     });
 
     // TTS
@@ -260,6 +272,36 @@ export default function ChatPage() {
             ? { sessionId: selectedSessionId, learningProfileId }
             : "skip",
     );
+
+    useEffect(() => {
+        if (!coachAvailability || fullCoachAccess) return;
+        if (!isReadingLabActive && !isRoleplayActive && !isGuidedLearningActive) return;
+
+        abortControllerRef.current?.abort();
+        stopTTS();
+        clearStoredChatMode();
+        clearStoredChatSession();
+        clearStoredRoleplaySessionId();
+        setSelectedSessionId(null);
+        setSession(null);
+        setMessages([]);
+        setTurnCount(0);
+        setIsReadingLabActive(false);
+        setIsRoleplayActive(false);
+        setIsGuidedLearningActive(false);
+        setActiveRoleplaySessionId(null);
+        setActiveGuidedLearningSessionId(null);
+        setOpenedReadingPiece(null);
+        setShouldResumeSessionArtifact(false);
+        setIsLoadingSession(false);
+    }, [
+        coachAvailability,
+        fullCoachAccess,
+        isGuidedLearningActive,
+        isReadingLabActive,
+        isRoleplayActive,
+        stopTTS,
+    ]);
     const sessionBelongsToActiveProfile = Boolean(
         learningProfileId && session?.learningProfileId === learningProfileId,
     );
@@ -271,6 +313,13 @@ export default function ChatPage() {
     );
     const conversationFocus = (focusQuery ?? null) as ConversationFocusPreview | null;
     const activeConversationFocus = conversationFocus?.status === "active" ? conversationFocus : null;
+
+    useEffect(() => {
+        if (fullCoachAccess || !activeConversationFocus || !selectedSessionId) return;
+        void removeConversationFocus({ sessionId: selectedSessionId }).catch((error) => {
+            console.error("Could not clear Conversation Focus outside coach hours", error);
+        });
+    }, [activeConversationFocus, fullCoachAccess, removeConversationFocus, selectedSessionId]);
     const effectiveLanguage = activeConversationFocus?.language ?? language;
     const effectiveLangConfig = LANGUAGES[effectiveLanguage];
     const openedFocusReadingDoc = useQuery(
@@ -1186,6 +1235,7 @@ export default function ChatPage() {
         setIsSending(true);
         try {
             const generated = await generateRoleplayScenario({
+                clientRequestId: crypto.randomUUID(),
                 chatSessionId: session.id as Id<"chatSessions">,
                 situation: retrySituation,
                 pressure: "gentle",
@@ -1256,7 +1306,9 @@ export default function ChatPage() {
     const activeReadingPiece = openedReadingPiece ?? (shouldResumeSessionArtifact && isReadingLabActive && sessionReadingPiece?.status === "ready" ? sessionReadingPiece : null);
     const isReadingLabSurfaceActive = isReadingLabActive || Boolean(activeReadingPiece);
     const hasRoleplayTurnLimit = isRoleplayConversationActive && typeof sessionRoleplay?.maxTurns === "number";
-    const maxTurns = hasRoleplayTurnLimit ? sessionRoleplay.maxTurns : CHAT_CONFIG.maxTurnsPerSession;
+    const maxTurns = hasRoleplayTurnLimit
+        ? sessionRoleplay.maxTurns
+        : coachAvailability?.policy.maxGeneralTurnsPerSession ?? CHAT_CONFIG.maxTurnsPerSession;
     const displayedTurnCount = hasRoleplayTurnLimit ? sessionRoleplay.turnCount : turnCount;
     const showTurnCounter = !isGuidedLearningActive && (!isRoleplayActive || hasRoleplayTurnLimit);
     const hasReachedLimit = isGuidedLearningActive
@@ -1276,9 +1328,7 @@ export default function ChatPage() {
             <header className={`fixed left-0 right-0 top-0 z-[100] px-4 py-4 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] ${APP_HEADER}`}>
               <div className="relative mx-auto flex min-h-18 w-full max-w-2xl items-center gap-3">
                 <div className="relative grid size-10 shrink-0 place-items-center">
-                    <div className="flex size-10 items-center justify-center rounded-2xl border border-border/60 bg-card shadow-sm">
-                        <span className="font-serif font-black text-xl tracking-tighter text-foreground">L<span className="text-xs align-top">2</span></span>
-                    </div>
+                    <L2Mark className="size-10" priority />
                     <div className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-background bg-primary"></div>
                 </div>
                 <div className="flex flex-col flex-1">
@@ -1290,7 +1340,13 @@ export default function ChatPage() {
 
                 {!isReadingLabActive && !isRoleplayActive && !isGuidedLearningActive && (
                     <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-                        <L2Face expression={chatFaceExpression} size="guide" />
+                        <L2AvailabilityCompanion
+                            availability={coachAvailability}
+                            expression={chatFaceExpression}
+                            size="guide"
+                            placement="chat"
+                            showSpeech={restingBetweenAppointments}
+                        />
                     </div>
                 )}
 
@@ -1311,7 +1367,7 @@ export default function ChatPage() {
                                 <span className="hidden sm:inline">Roleplay</span>
                             </div>
                         )}
-                        {isGuidedLearningActive && (
+                            {isGuidedLearningActive && (
                             <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
                                 <BrainCircuit className="size-3.5" />
                                 <span className="hidden sm:inline">Learn with L2</span>
@@ -1340,7 +1396,7 @@ export default function ChatPage() {
                 </Button>
 
                 {/* New Chat Button */}
-                <Button
+                {fullCoachAccess && <Button
                     onClick={handleNewChat}
                     variant="ghost"
                     size="icon"
@@ -1349,7 +1405,7 @@ export default function ChatPage() {
                 >
                     <Plus className="h-5 w-5" />
                     <span className="sr-only">New Chat</span>
-                </Button>
+                </Button>}
               </div>
             </header>
 
@@ -1391,7 +1447,7 @@ export default function ChatPage() {
                             )}
 
                             {/* Empty State / Local Flow Entry */}
-                            {!isLoadingSession && messages.length === 0 && !activeConversationFocus && !isReadingLabSurfaceActive && !isRoleplayActive && !isGuidedLearningActive && (
+                            {!isLoadingSession && messages.length === 0 && !activeConversationFocus && !isReadingLabSurfaceActive && !isRoleplayActive && !isGuidedLearningActive && fullCoachAccess && (
                                 <MessageScrollerItem>
                                     <ReadingLabEmptyEntry
                                         onStart={handleStartReadingLab}
@@ -1423,6 +1479,7 @@ export default function ChatPage() {
                                         <GuidedLearningFlow
                                             chatSessionId={session.id as Id<"chatSessions">}
                                             initialTarget={pendingGuidedLearningTarget ?? undefined}
+                                            masteryMissionId={masteryMissionId ?? undefined}
                                             onExit={handleExitGuidedLearning}
                                             onStarted={(guidedLearningSessionId) => {
                                                 setShouldResumeSessionArtifact(true);
@@ -1776,7 +1833,7 @@ export default function ChatPage() {
                             </div>
                         ) : (
                             <>
-                            {FEATURES.CONVERSATION_FOCUS_ENABLED && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && (
+                            {FEATURES.CONVERSATION_FOCUS_ENABLED && fullCoachAccess && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && (
                                 <Button
                                     ref={focusTriggerRef}
                                     type="button"

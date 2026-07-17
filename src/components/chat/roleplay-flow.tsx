@@ -545,6 +545,7 @@ export function RoleplayFlow({ chatSessionId, onExit, onStarted, preset, mastery
     setError(null);
     try {
       const generated = await generateScenario({
+        clientRequestId: crypto.randomUUID(),
         chatSessionId,
         situation: situationForGeneration,
         learningFocus,
@@ -575,6 +576,7 @@ export function RoleplayFlow({ chatSessionId, onExit, onStarted, preset, mastery
     setError(null);
     try {
       const suggestion = await suggestSituation({
+        clientRequestId: crypto.randomUUID(),
         chatSessionId,
         mode: action,
         bucket: request.bucket,

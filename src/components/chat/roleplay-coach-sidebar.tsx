@@ -228,6 +228,7 @@ export function RoleplayCoachSidebar({
     ]);
     try {
       await sendCoachMessage({
+        clientMessageId: crypto.randomUUID(),
         roleplaySessionId,
         content,
         ...(toolType ? { toolType } : {}),

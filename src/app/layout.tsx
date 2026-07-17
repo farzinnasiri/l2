@@ -15,6 +15,7 @@ import { ThemeColorProvider } from "@/components/theme-color-provider";
 import { SoundEffectsProvider } from "@/components/sound-effects-provider";
 import { buildThemeColorBootstrapScript } from "@/lib/theme-color-bootstrap";
 import { PostHogObservability } from "@/components/posthog-observability";
+import { CoachAvailabilityProvider } from "@/components/coach-availability-provider";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -30,9 +31,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
+      { url: "/brand/l2-face-smile.svg", type: "image/svg+xml" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
+    shortcut: [{ url: "/favicon.ico", type: "image/x-icon" }],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
@@ -75,17 +78,19 @@ export default function RootLayout({
                     <WalkthroughProvider>
                       <FilterProvider>
                         <LanguageProvider>
-                          <TTSProvider>
-                            <SoundEffectsProvider>
-                              <ContentProvider>
-                                <div className="min-h-screen relative">
-                                  {children}
-                                </div>
-                                <FloatingDock />
-                                <Toaster />
-                              </ContentProvider>
-                            </SoundEffectsProvider>
-                          </TTSProvider>
+                          <CoachAvailabilityProvider>
+                            <TTSProvider>
+                              <SoundEffectsProvider>
+                                <ContentProvider>
+                                  <div className="min-h-screen relative">
+                                    {children}
+                                  </div>
+                                  <FloatingDock />
+                                  <Toaster />
+                                </ContentProvider>
+                              </SoundEffectsProvider>
+                            </TTSProvider>
+                          </CoachAvailabilityProvider>
                         </LanguageProvider>
                       </FilterProvider>
                     </WalkthroughProvider>

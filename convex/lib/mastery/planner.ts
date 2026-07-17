@@ -32,7 +32,7 @@ function score(candidate: MasteryCandidate, seed: string) {
     + tie;
 }
 
-function select(candidates: PlannedMission[], count: number, required: MasteryFamily[]) {
+function select(candidates: PlannedMission[], count: number, required: MasteryFamily[], coachMissionCount: number) {
   const selected: PlannedMission[] = [];
   const used = new Set<string>();
   const familyCount = new Map<MasteryFamily, number>();
@@ -44,6 +44,11 @@ function select(candidates: PlannedMission[], count: number, required: MasteryFa
     familyCount.set(candidate.family, (familyCount.get(candidate.family) ?? 0) + 1);
   };
 
+  const coachCandidates = candidates.filter((candidate) => candidate.availability === "coach_window").sort((a, b) => {
+    const priority = (candidate: PlannedMission) => candidate.family === "production" || candidate.family === "repair" ? 1 : 0;
+    return priority(b) - priority(a) || b.selectionScore - a.selectionScore;
+  });
+  for (const candidate of coachCandidates.slice(0, coachMissionCount)) add(candidate);
   for (const family of required) {
     if (selected.length >= count) break;
     add(candidates.find((candidate) => candidate.family === family));
@@ -58,6 +63,8 @@ function select(candidates: PlannedMission[], count: number, required: MasteryFa
 export function planDailyMissions(input: MasteryState, options?: {
   cycle?: 0 | 1;
   existingActivityIds?: string[];
+  coachWindow?: boolean;
+  coachMissionCount?: number;
 }) {
   const cycle = options?.cycle ?? 0;
   const shape = baseMissionCount({
@@ -71,11 +78,12 @@ export function planDailyMissions(input: MasteryState, options?: {
   const seed = `${input.userId}:${input.language}:${input.localDate}:${cycle}:${MASTERY_POLICY_VERSION}`;
   const candidates = buildCandidates(input, { recovery: shape.recovery })
     .filter((candidate) => !existing.has(candidate.activityId))
+    .filter((candidate) => options?.coachWindow !== false || candidate.availability === "anytime")
     .map((candidate) => ({ ...candidate, selectionScore: score(candidate, seed) }))
     .sort((a, b) => b.selectionScore - a.selectionScore);
   const required = cycle === 0 ? requiredFamilies({ rhythm: input.rhythm, recovery: shape.recovery }) : [];
   return {
-    missions: select(candidates, Math.max(0, requested), required),
+    missions: select(candidates, Math.max(0, requested), required, options?.coachWindow === false ? 0 : options?.coachMissionCount ?? 0),
     recovery: shape.recovery,
     pulseConsolidation: shape.pulseConsolidation,
   };

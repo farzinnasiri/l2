@@ -2,10 +2,11 @@
 
 import { useMemo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { L2Face } from "@/components/l2-face/l2-face";
 import { buildHomeBrief } from "@/lib/home-brief";
 import { MasteryMissions, type MasteryOverview } from "@/components/mastery-missions";
 import { useL2ExpressionSequence } from "@/components/l2-face/use-l2-expression-sequence";
+import { useCoachAvailability } from "@/components/coach-availability-provider";
+import { L2AvailabilityCompanion } from "@/components/l2-availability-companion";
 
 type BriefData = {
   battery: number;
@@ -26,15 +27,17 @@ export function HomeCoachPreview({ firstName, data, mastery }: {
   data: BriefData;
   mastery: MasteryOverview;
 }) {
+  const { availability } = useCoachAvailability();
   const brief = useMemo(() => buildHomeBrief({
     firstName,
     ...data,
     localHour: new Date().getHours(),
   }), [data, firstName]);
+  const settleExpression = availability?.state === "limited" ? "sleepy" : brief.expression;
   const expression = useL2ExpressionSequence({
     target: "home-coach",
     initialEvent: "home_arrival",
-    settleExpression: brief.expression,
+    settleExpression,
   });
   const reduceMotion = useReducedMotion();
 
@@ -43,7 +46,7 @@ export function HomeCoachPreview({ firstName, data, mastery }: {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-      className="relative overflow-hidden border-b border-border/70 px-1 pb-6 pt-2 sm:px-3 sm:pb-8"
+      className="relative border-b border-border/70 px-1 pb-6 pt-2 sm:px-3 sm:pb-8"
     >
       <div className="relative z-10 grid grid-cols-[minmax(0,1fr)_7rem] items-start gap-4 sm:grid-cols-[minmax(0,1fr)_9rem] sm:gap-8">
         <motion.div
@@ -63,9 +66,11 @@ export function HomeCoachPreview({ firstName, data, mastery }: {
           transition={{ duration: 0.32, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
           className="flex flex-col items-center pt-2"
         >
-          <L2Face
+          <L2AvailabilityCompanion
+            availability={availability}
             expression={expression}
             size="companion"
+            placement="home"
           />
         </motion.div>
       </div>
@@ -75,7 +80,7 @@ export function HomeCoachPreview({ firstName, data, mastery }: {
         transition={{ duration: 0.26, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
         className="relative z-10 mt-2 w-full"
       >
-        <MasteryMissions overview={mastery} />
+        <MasteryMissions overview={mastery} coachAvailable={availability?.state === "available" || availability?.accessMode === "unrestricted"} nextCoachAt={availability?.nextOccurrence?.startAt ?? null} />
       </motion.div>
     </motion.section>
   );

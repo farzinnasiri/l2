@@ -519,6 +519,7 @@ export function ReadingLabFlow({
         length,
         difficulty,
         masteryMissionId,
+        clientRequestId: crypto.randomUUID(),
       };
       const result = await generateReading(
         isCustomTopicSelected || !selectedTopic?.domainId

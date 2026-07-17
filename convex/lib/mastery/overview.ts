@@ -17,6 +17,7 @@ function missionHref(mission: Doc<"masteryMissions">) {
 }
 
 function missionView(mission: Doc<"masteryMissions">) {
+  const availability = mission.availability ?? (mission.launch.kind === "practice" || mission.launch.kind === "digest" || mission.launch.kind === "capture" ? "anytime" : "coach_window");
   return {
     id: mission._id,
     activityId: mission.activityId,
@@ -26,6 +27,8 @@ function missionView(mission: Doc<"masteryMissions">) {
     status: mission.status,
     cycle: mission.cycle,
     href: missionHref(mission),
+    availability,
+    launchKind: mission.launch.kind,
   };
 }
 

@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title description">
+  <title id="title">L2 smiling face</title>
+  <desc id="description">A calm green circular face with smiling white eyes.</desc>
   <rect width="512" height="512" fill="#f4f8fc"/>
-  <circle cx="256" cy="256" r="154" fill="#1682e8"/>
-  <circle cx="256" cy="256" r="128" fill="#80c58b"/>
-  <circle cx="256" cy="256" r="108" fill="#badbbf"/>
-  <ellipse cx="222" cy="252" rx="16" ry="11" fill="#f9fbf6" transform="rotate(18 222 252)"/>
-  <ellipse cx="290" cy="252" rx="16" ry="11" fill="#f9fbf6" transform="rotate(-18 290 252)"/>
+  <circle cx="256" cy="256" r="186" fill="#338a4a"/>
+  <circle cx="256" cy="256" r="168" fill="#80c58b"/>
+  <circle cx="256" cy="256" r="148" fill="#badbbf"/>
+  <path d="M191 242C194 228 204 220 218 220C232 220 241 230 243 244L243 258L191 242Z" fill="#f9fbf6"/>
+  <path d="M269 244C271 230 280 220 294 220C308 220 318 228 321 242L269 258L269 244Z" fill="#f9fbf6"/>
 </svg>

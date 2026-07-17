@@ -45,6 +45,20 @@ import {
   guidedLearningStatusValidator,
   guidedLearningSupportValidator,
   learningContextFamilyValidator,
+  accessGrantScopeValidator,
+  accessPlanStatusValidator,
+  coachAccessGrantModeValidator,
+  planAssignmentSourceValidator,
+  userRoleValidator,
+  coachAccessModeValidator,
+  coachCapabilityValidator,
+  coachExceptionStatusValidator,
+  coachOccurrenceSourceValidator,
+  coachOccurrenceStatusValidator,
+  coachPolicySettingsValidator,
+  coachRelationshipStanceValidator,
+  coachScheduleSlotValidator,
+  masteryMissionAvailabilityValidator,
 } from "./validators";
 
 export default defineSchema({
@@ -61,6 +75,7 @@ export default defineSchema({
       v.union(v.literal("completed"), v.literal("skipped"), v.null()),
     ),
     activeLearningProfileId: v.optional(v.id("learningProfiles")),
+    role: v.optional(userRoleValidator),
 
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -86,6 +101,104 @@ export default defineSchema({
   })
     .index("by_userId_and_language", ["userId", "language"])
     .index("by_userId_and_updatedAt", ["userId", "updatedAt"]),
+
+  coachPolicyDefinitions: defineTable({
+    policyKey: v.string(),
+    version: v.number(),
+    status: v.union(v.literal("draft"), v.literal("active"), v.literal("retired")),
+    settings: coachPolicySettingsValidator,
+    createdBy: v.optional(v.id("users")),
+    activatedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_policyKey_and_version", ["policyKey", "version"]),
+
+  coachPolicyHeads: defineTable({
+    policyKey: v.string(),
+    activeDefinitionId: v.id("coachPolicyDefinitions"),
+    version: v.number(),
+    updatedAt: v.number(),
+  }).index("by_policyKey", ["policyKey"]),
+
+  accessPlanDefinitions: defineTable({
+    planKey: v.string(),
+    version: v.number(),
+    status: accessPlanStatusValidator,
+    coachPolicyKey: v.string(),
+    createdBy: v.optional(v.id("users")),
+    activatedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_planKey_and_version", ["planKey", "version"]),
+
+  accessPlanHeads: defineTable({
+    planKey: v.string(),
+    activeDefinitionId: v.id("accessPlanDefinitions"),
+    version: v.number(),
+    updatedAt: v.number(),
+  }).index("by_planKey", ["planKey"]),
+
+  userPlanAssignments: defineTable({
+    userId: v.id("users"),
+    planKey: v.string(),
+    source: planAssignmentSourceValidator,
+    assignedBy: v.optional(v.id("users")),
+    assignedAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_userId", ["userId"])
+    .index("by_planKey", ["planKey"]),
+
+  accessGrants: defineTable({
+    userId: v.id("users"),
+    scope: accessGrantScopeValidator,
+    mode: coachAccessGrantModeValidator,
+    grantedBy: v.optional(v.id("users")),
+    reason: v.string(),
+    expiresAt: v.optional(v.number()),
+    revokedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_userId_and_scope", ["userId", "scope"]),
+
+  coachEntitlements: defineTable({
+    userId: v.id("users"),
+    planKey: v.optional(v.string()),
+    planDefinitionId: v.optional(v.id("accessPlanDefinitions")),
+    planVersion: v.optional(v.number()),
+    policyKey: v.string(),
+    source: v.union(v.literal("default"), v.literal("subscription"), v.literal("billing"), v.literal("manual")),
+    sourceDefinitionId: v.id("coachPolicyDefinitions"),
+    sourceVersion: v.number(),
+    effectivePolicy: coachPolicySettingsValidator,
+    accessMode: v.optional(coachAccessGrantModeValidator),
+    accessGrantExpiresAt: v.optional(v.number()),
+    allAccessMode: v.optional(coachAccessGrantModeValidator),
+    allAccessGrantExpiresAt: v.optional(v.number()),
+    cacheUpdatedAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_userId", ["userId"])
+    .index("by_planKey", ["planKey"])
+    .index("by_policyKey_and_sourceVersion", ["policyKey", "sourceVersion"]),
+
+  accessAudits: defineTable({
+    actorUserId: v.optional(v.id("users")),
+    targetUserId: v.id("users"),
+    action: v.union(
+      v.literal("bootstrap"),
+      v.literal("role_grant"),
+      v.literal("role_revoke"),
+      v.literal("plan_assign"),
+      v.literal("access_grant"),
+      v.literal("access_revoke"),
+    ),
+    scope: v.optional(accessGrantScopeValidator),
+    planKey: v.optional(v.string()),
+    expiresAt: v.optional(v.number()),
+    reason: v.string(),
+    createdAt: v.number(),
+  }).index("by_targetUserId_and_createdAt", ["targetUserId", "createdAt"]),
 
   terms: defineTable({
     learningProfileId: v.id("learningProfiles"),
@@ -130,6 +243,170 @@ export default defineSchema({
     count: v.number(),
     updatedAt: v.number(),
   }).index("by_userId_and_date_and_kind", ["userId", "date", "kind"]),
+
+  coachSchedules: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    timeZone: v.string(),
+    weeklySlots: v.array(coachScheduleSlotValidator),
+    status: v.union(v.literal("active"), v.literal("paused")),
+    policyVersion: v.number(),
+    revision: v.number(),
+    notificationsEnabled: v.boolean(),
+    reminderOffsetMinutes: v.number(),
+    recentPatternEdits: v.array(v.number()),
+    recentReschedules: v.array(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_learningProfileId", ["learningProfileId"])
+    .index("by_status_and_updatedAt", ["status", "updatedAt"]),
+
+  coachScheduleExceptions: defineTable({
+    scheduleId: v.id("coachSchedules"),
+    learningProfileId: v.id("learningProfiles"),
+    sourceLocalDate: v.string(),
+    sourceStartMinute: v.number(),
+    kind: v.union(v.literal("cancel"), v.literal("reschedule")),
+    status: coachExceptionStatusValidator,
+    targetLocalDate: v.optional(v.string()),
+    targetStartMinute: v.optional(v.number()),
+    timeZone: v.string(),
+    scheduleRevision: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    revertedAt: v.optional(v.number()),
+    supersededAt: v.optional(v.number()),
+  })
+    .index("by_scheduleId_and_sourceLocalDate_and_sourceStartMinute", ["scheduleId", "sourceLocalDate", "sourceStartMinute"])
+    .index("by_scheduleId_and_status_and_sourceLocalDate", ["scheduleId", "status", "sourceLocalDate"])
+    .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"]),
+
+  coachAppointmentOccurrences: defineTable({
+    scheduleId: v.id("coachSchedules"),
+    learningProfileId: v.id("learningProfiles"),
+    sourceLocalDate: v.string(),
+    localDate: v.string(),
+    timeZone: v.string(),
+    startAt: v.number(),
+    endAt: v.number(),
+    scheduleRevision: v.number(),
+    source: coachOccurrenceSourceValidator,
+    status: coachOccurrenceStatusValidator,
+    exceptionId: v.optional(v.id("coachScheduleExceptions")),
+    sourceStartMinute: v.number(),
+    arrivedAt: v.optional(v.number()),
+    cancelledAt: v.optional(v.number()),
+    missedAt: v.optional(v.number()),
+    freeConversationStartedAt: v.optional(v.number()),
+    freeConversationEndsAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_learningProfileId_and_startAt", ["learningProfileId", "startAt"])
+    .index("by_learningProfileId_and_status_and_startAt", ["learningProfileId", "status", "startAt"])
+    .index("by_schedule_sourceDate_sourceStart_source", ["scheduleId", "sourceLocalDate", "sourceStartMinute", "source"])
+    .index("by_scheduleId_and_source_and_status_and_sourceLocalDate", ["scheduleId", "source", "status", "sourceLocalDate"])
+    .index("by_exceptionId_and_source", ["exceptionId", "source"])
+    .index("by_status_and_startAt", ["status", "startAt"])
+    .index("by_status_and_endAt", ["status", "endAt"]),
+
+  coachUsageDays: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    localDate: v.string(),
+    timeZone: v.string(),
+    policyVersion: v.number(),
+    limitedTurnsReserved: v.number(),
+    limitedTurnsUsed: v.number(),
+    limitedSessionsUsed: v.optional(v.number()),
+    updatedAt: v.number(),
+  }).index("by_learningProfileId_and_localDate", ["learningProfileId", "localDate"]),
+
+  coachAccessClaims: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    capability: coachCapabilityValidator,
+    aiKind: v.optional(v.string()),
+    aiReservationActive: v.optional(v.boolean()),
+    accessKey: v.string(),
+    localDate: v.string(),
+    accessMode: coachAccessModeValidator,
+    occurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
+    status: v.union(
+      v.literal("reserved"),
+      v.literal("result_persisted"),
+      v.literal("consumed"),
+      v.literal("released"),
+    ),
+    resultPersistedAt: v.optional(v.number()),
+    reservationReleasedAt: v.optional(v.number()),
+    leaseExpiresAt: v.optional(v.number()),
+    generalChatSessionId: v.optional(v.id("chatSessions")),
+    expiresAt: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_accessKey", ["accessKey"])
+    .index("by_generalChatSessionId_and_localDate_and_status", ["generalChatSessionId", "localDate", "status"])
+    .index("by_status_and_expiresAt", ["status", "expiresAt"]),
+
+  coachBriefs: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    schemaVersion: v.number(),
+    computedAt: v.number(),
+    dirty: v.boolean(),
+    currentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
+    nextOccurrenceAt: v.optional(v.number()),
+    recentAppointments: v.array(v.object({
+      startAt: v.number(),
+      status: coachOccurrenceStatusValidator,
+      lateChange: v.boolean(),
+    })),
+    currentWeekAnytimeCompleted: v.number(),
+    currentWeekCoachCompleted: v.number(),
+    previousWeekAnytimeCompleted: v.number(),
+    previousWeekCoachCompleted: v.number(),
+    recentLearningActions: v.array(v.object({ title: v.string(), detail: v.string(), count: v.number() })),
+    activeDays: v.number(),
+    relationshipStance: coachRelationshipStanceValidator,
+    cueKey: v.optional(v.string()),
+    consumedCueKey: v.optional(v.string()),
+    updatedAt: v.number(),
+  }).index("by_learningProfileId", ["learningProfileId"]),
+
+  pushSubscriptions: defineTable({
+    userId: v.id("users"),
+    endpointHash: v.string(),
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    enabled: v.boolean(),
+    expirationTime: v.optional(v.number()),
+    userAgentCategory: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_userId_and_enabled", ["userId", "enabled"])
+    .index("by_endpointHash", ["endpointHash"]),
+
+  coachReminderDeliveries: defineTable({
+    occurrenceId: v.id("coachAppointmentOccurrences"),
+    subscriptionId: v.id("pushSubscriptions"),
+    offsetMinutes: v.number(),
+    status: v.union(v.literal("pending"), v.literal("delivered"), v.literal("failed")),
+    attemptCount: v.number(),
+    errorCode: v.optional(v.string()),
+    nextAttemptAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_occurrenceId_and_subscriptionId_and_offsetMinutes", ["occurrenceId", "subscriptionId", "offsetMinutes"]),
+
+  coachEmailReminderDeliveries: defineTable({
+    occurrenceId: v.id("coachAppointmentOccurrences"),
+    userId: v.id("users"),
+    offsetMinutes: v.number(),
+    recipient: v.string(),
+    resendEmailId: v.string(),
+    createdAt: v.number(),
+  }).index("by_occurrenceId_and_offsetMinutes", ["occurrenceId", "offsetMinutes"]),
 
   digestItems: defineTable({
     learningProfileId: v.id("learningProfiles"),
@@ -192,9 +469,12 @@ export default defineSchema({
     completedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
+    appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
+    scheduleRevision: v.optional(v.number()),
   })
     .index("by_learningProfileId_and_localDate", ["learningProfileId", "localDate"])
-    .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"]),
+    .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"])
+    .index("by_appointmentOccurrenceId", ["appointmentOccurrenceId"]),
 
   masteryMissions: defineTable({
     planId: v.id("masteryPlans"),
@@ -209,6 +489,7 @@ export default defineSchema({
     reasonCode: v.string(),
     status: masteryMissionStatusValidator,
     launch: masteryLaunchValidator,
+    availability: v.optional(masteryMissionAvailabilityValidator),
     selectionScore: v.number(),
     startedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),
@@ -218,7 +499,8 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_planId_and_ordinal", ["planId", "ordinal"])
-    .index("by_learningProfileId_and_status", ["learningProfileId", "status"]),
+    .index("by_learningProfileId_and_status", ["learningProfileId", "status"])
+    .index("by_learningProfileId_and_status_and_completedAt", ["learningProfileId", "status", "completedAt"]),
 
   practiceSessions: defineTable({
     learningProfileId: v.id("learningProfiles"),
@@ -247,12 +529,17 @@ export default defineSchema({
 
   chatSessions: defineTable({
     learningProfileId: v.id("learningProfiles"),
+    limitedAccessLocalDate: v.optional(v.string()),
+    limitedTurnsUsed: v.optional(v.number()),
     coachSessionId: v.optional(v.id("coachSessions")),
     conversationFocus: v.optional(conversationFocusValidator),
+    appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
     turnCount: v.number(),
     createdAt: v.number(),
     updatedAt: v.number(),
-  }).index("by_learningProfileId_and_updatedAt", ["learningProfileId", "updatedAt"]),
+  })
+    .index("by_learningProfileId_and_updatedAt", ["learningProfileId", "updatedAt"])
+    .index("by_appointmentOccurrenceId", ["appointmentOccurrenceId"]),
 
   coachSessions: defineTable({
     learningProfileId: v.id("learningProfiles"),
@@ -262,6 +549,8 @@ export default defineSchema({
     readingLabSessionId: v.optional(v.id("readingLabPieces")),
     roleplaySessionId: v.optional(v.id("roleplaySessions")),
     guidedLearningSessionId: v.optional(v.id("guidedLearningSessions")),
+    appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
+    accessLeaseExpiresAt: v.optional(v.number()),
     turnCount: v.number(),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -288,7 +577,9 @@ export default defineSchema({
   guidedLearningSessions: defineTable({
     learningProfileId: v.id("learningProfiles"),
     chatSessionId: v.id("chatSessions"),
+    clientRequestId: v.optional(v.string()),
     coachSessionId: v.optional(v.id("coachSessions")),
+    masteryMissionId: v.optional(v.id("masteryMissions")),
     status: guidedLearningStatusValidator,
     request: guidedLearningRequestValidator,
     phase: guidedLearningPhaseValidator,
@@ -306,7 +597,8 @@ export default defineSchema({
     completedAt: v.union(v.number(), v.null()),
   })
     .index("by_learningProfileId_and_status_and_updatedAt", ["learningProfileId", "status", "updatedAt"])
-    .index("by_chatSessionId_and_createdAt", ["chatSessionId", "createdAt"]),
+    .index("by_chatSessionId_and_createdAt", ["chatSessionId", "createdAt"])
+    .index("by_chatSessionId_and_clientRequestId", ["chatSessionId", "clientRequestId"]),
 
   guidedLearningMessages: defineTable({
     guidedLearningSessionId: v.id("guidedLearningSessions"),
@@ -324,6 +616,7 @@ export default defineSchema({
   readingLabPieces: defineTable({
     learningProfileId: v.id("learningProfiles"),
     sessionId: v.id("chatSessions"),
+    clientRequestId: v.optional(v.string()),
     coachSessionId: v.optional(v.id("coachSessions")),
     status: readingLabStatusValidator,
     request: readingLabRequestValidator,
@@ -345,11 +638,13 @@ export default defineSchema({
     masteryMissionId: v.optional(v.id("masteryMissions")),
   })
     .index("by_learningProfileId_and_status_and_createdAt", ["learningProfileId", "status", "createdAt"])
-    .index("by_sessionId_and_createdAt", ["sessionId", "createdAt"]),
+    .index("by_sessionId_and_createdAt", ["sessionId", "createdAt"])
+    .index("by_sessionId_and_clientRequestId", ["sessionId", "clientRequestId"]),
 
   roleplaySessions: defineTable({
     learningProfileId: v.id("learningProfiles"),
     chatSessionId: v.id("chatSessions"),
+    clientRequestId: v.optional(v.string()),
     coachSessionId: v.optional(v.id("coachSessions")),
     status: roleplayStatusValidator,
     request: roleplayRequestValidator,
@@ -369,7 +664,8 @@ export default defineSchema({
     masteryMissionId: v.optional(v.id("masteryMissions")),
   })
     .index("by_learningProfileId_and_status_and_createdAt", ["learningProfileId", "status", "createdAt"])
-    .index("by_chatSessionId_and_createdAt", ["chatSessionId", "createdAt"]),
+    .index("by_chatSessionId_and_createdAt", ["chatSessionId", "createdAt"])
+    .index("by_chatSessionId_and_clientRequestId", ["chatSessionId", "clientRequestId"]),
 
   roleplaySimulationPrompts: defineTable({
     roleplaySessionId: v.id("roleplaySessions"),
@@ -406,6 +702,11 @@ export default defineSchema({
     content: v.string(),
     toolType: v.optional(roleplayCoachToolTypeValidator),
     helpedBeforeTurnIndex: v.optional(v.number()),
+    clientMessageId: v.optional(v.string()),
+    replyToClientMessageId: v.optional(v.string()),
     createdAt: v.number(),
-  }).index("by_roleplaySessionId_and_createdAt", ["roleplaySessionId", "createdAt"]),
+  })
+    .index("by_roleplaySessionId_and_createdAt", ["roleplaySessionId", "createdAt"])
+    .index("by_roleplaySessionId_and_clientMessageId", ["roleplaySessionId", "clientMessageId"])
+    .index("by_roleplaySessionId_and_replyToClientMessageId", ["roleplaySessionId", "replyToClientMessageId"]),
 });

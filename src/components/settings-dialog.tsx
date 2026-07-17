@@ -397,6 +397,13 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                         </div>
                                         <ProfileEditButton label="language life" onClick={() => openProfileEditor("life")} />
                                     </div>
+                                    <div className="flex items-center justify-between gap-3 border-t border-muted/30 py-3">
+                                        <div>
+                                            <span className="block text-[10px] text-muted-foreground uppercase font-semibold">Coach hours</span>
+                                            <span className="text-xs text-muted-foreground">Your weekly appointment rhythm and reminders</span>
+                                        </div>
+                                        <ProfileEditButton label="coach hours" onClick={() => openProfileEditor("coachHours")} />
+                                    </div>
                                 </div>
                             </div>
                         ) : (

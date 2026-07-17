@@ -8,15 +8,24 @@
  * @module
  */
 
+import type * as accessPlans from "../accessPlans.js";
+import type * as adminAccess from "../adminAccess.js";
 import type * as ai from "../ai.js";
 import type * as aiUsage from "../aiUsage.js";
 import type * as chat from "../chat.js";
 import type * as chatActions from "../chatActions.js";
+import type * as coachAccess from "../coachAccess.js";
+import type * as coachAppointmentScheduler from "../coachAppointmentScheduler.js";
+import type * as coachAvailability from "../coachAvailability.js";
+import type * as coachBriefs from "../coachBriefs.js";
+import type * as coachPolicies from "../coachPolicies.js";
+import type * as coachReminders from "../coachReminders.js";
 import type * as crons from "../crons.js";
 import type * as dashboard from "../dashboard.js";
 import type * as digest from "../digest.js";
 import type * as digestActions from "../digestActions.js";
 import type * as digestScheduler from "../digestScheduler.js";
+import type * as emailTemplates_coachAppointmentReminder from "../emailTemplates/coachAppointmentReminder.js";
 import type * as guidedLearning from "../guidedLearning.js";
 import type * as guidedLearningActions from "../guidedLearningActions.js";
 import type * as http from "../http.js";
@@ -24,6 +33,14 @@ import type * as learningActions from "../learningActions.js";
 import type * as learningProfiles from "../learningProfiles.js";
 import type * as lib_aiAccess from "../lib/aiAccess.js";
 import type * as lib_aiTelemetry from "../lib/aiTelemetry.js";
+import type * as lib_coachAvailability_access from "../lib/coachAvailability/access.js";
+import type * as lib_coachAvailability_capabilities from "../lib/coachAvailability/capabilities.js";
+import type * as lib_coachAvailability_claims from "../lib/coachAvailability/claims.js";
+import type * as lib_coachAvailability_occurrences from "../lib/coachAvailability/occurrences.js";
+import type * as lib_coachAvailability_policy from "../lib/coachAvailability/policy.js";
+import type * as lib_coachAvailability_schedule from "../lib/coachAvailability/schedule.js";
+import type * as lib_coachAvailability_setup from "../lib/coachAvailability/setup.js";
+import type * as lib_coachAvailability_time from "../lib/coachAvailability/time.js";
 import type * as lib_mastery_activity_catalog from "../lib/mastery/activity_catalog.js";
 import type * as lib_mastery_battery from "../lib/mastery/battery.js";
 import type * as lib_mastery_evidence_adapters from "../lib/mastery/evidence_adapters.js";
@@ -39,6 +56,8 @@ import type * as migrations from "../migrations.js";
 import type * as observability from "../observability.js";
 import type * as practice from "../practice.js";
 import type * as practiceActions from "../practiceActions.js";
+import type * as pushNotifications from "../pushNotifications.js";
+import type * as pushSubscriptions from "../pushSubscriptions.js";
 import type * as readingImportActions from "../readingImportActions.js";
 import type * as readingImportHttp from "../readingImportHttp.js";
 import type * as readingImports from "../readingImports.js";
@@ -59,15 +78,24 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accessPlans: typeof accessPlans;
+  adminAccess: typeof adminAccess;
   ai: typeof ai;
   aiUsage: typeof aiUsage;
   chat: typeof chat;
   chatActions: typeof chatActions;
+  coachAccess: typeof coachAccess;
+  coachAppointmentScheduler: typeof coachAppointmentScheduler;
+  coachAvailability: typeof coachAvailability;
+  coachBriefs: typeof coachBriefs;
+  coachPolicies: typeof coachPolicies;
+  coachReminders: typeof coachReminders;
   crons: typeof crons;
   dashboard: typeof dashboard;
   digest: typeof digest;
   digestActions: typeof digestActions;
   digestScheduler: typeof digestScheduler;
+  "emailTemplates/coachAppointmentReminder": typeof emailTemplates_coachAppointmentReminder;
   guidedLearning: typeof guidedLearning;
   guidedLearningActions: typeof guidedLearningActions;
   http: typeof http;
@@ -75,6 +103,14 @@ declare const fullApi: ApiFromModules<{
   learningProfiles: typeof learningProfiles;
   "lib/aiAccess": typeof lib_aiAccess;
   "lib/aiTelemetry": typeof lib_aiTelemetry;
+  "lib/coachAvailability/access": typeof lib_coachAvailability_access;
+  "lib/coachAvailability/capabilities": typeof lib_coachAvailability_capabilities;
+  "lib/coachAvailability/claims": typeof lib_coachAvailability_claims;
+  "lib/coachAvailability/occurrences": typeof lib_coachAvailability_occurrences;
+  "lib/coachAvailability/policy": typeof lib_coachAvailability_policy;
+  "lib/coachAvailability/schedule": typeof lib_coachAvailability_schedule;
+  "lib/coachAvailability/setup": typeof lib_coachAvailability_setup;
+  "lib/coachAvailability/time": typeof lib_coachAvailability_time;
   "lib/mastery/activity_catalog": typeof lib_mastery_activity_catalog;
   "lib/mastery/battery": typeof lib_mastery_battery;
   "lib/mastery/evidence_adapters": typeof lib_mastery_evidence_adapters;
@@ -90,6 +126,8 @@ declare const fullApi: ApiFromModules<{
   observability: typeof observability;
   practice: typeof practice;
   practiceActions: typeof practiceActions;
+  pushNotifications: typeof pushNotifications;
+  pushSubscriptions: typeof pushSubscriptions;
   readingImportActions: typeof readingImportActions;
   readingImportHttp: typeof readingImportHttp;
   readingImports: typeof readingImports;
@@ -132,4 +170,5 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   migrations: import("@convex-dev/migrations/_generated/component.js").ComponentApi<"migrations">;
+  resend: import("@convex-dev/resend/_generated/component.js").ComponentApi<"resend">;
 };

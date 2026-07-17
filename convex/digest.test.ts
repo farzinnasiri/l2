@@ -25,6 +25,7 @@ async function digestFixture(unfinishedCount: number, proficiency: 1 | 2 | 3 | 4
   const ids = await t.run(async (ctx) => {
     const now = Date.now();
     const id = await ctx.db.insert("users", {
+      role: "learner",
       tokenIdentifier: `test|digest-${unfinishedCount}-${proficiency}`,
       clerkUserId: `digest-${unfinishedCount}-${proficiency}`,
       createdAt: now,

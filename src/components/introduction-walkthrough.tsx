@@ -6,6 +6,7 @@ import { motion, AnimatePresence, PanInfo } from "framer-motion";
 import { ChevronLeft, ChevronRight, X, Library, MessageCircle, BookOpen, Plus, Dumbbell, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { L2Mark } from "@/components/l2-mark";
 import { WALKTHROUGH_SLIDES } from "@/constants/walkthrough";
 
 interface IntroductionWalkthroughProps {
@@ -204,9 +205,7 @@ export function IntroductionWalkthrough({ onComplete, onSkip }: IntroductionWalk
                                         transition={{ type: "spring", stiffness: 200, damping: 15 }}
                                         className="flex justify-center"
                                     >
-                                        <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-full bg-primary/10 flex items-center justify-center">
-                                            <span className="text-6xl sm:text-7xl font-black text-primary">L2</span>
-                                        </div>
+                                        <L2Mark className="size-32 sm:size-40" />
                                     </motion.div>
 
                                     <div className="space-y-4">

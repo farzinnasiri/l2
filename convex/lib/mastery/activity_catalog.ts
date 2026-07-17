@@ -8,6 +8,7 @@ export type MasteryCandidate = {
   detail: string;
   reasonCode: string;
   launch: MasteryLaunch;
+  availability: "anytime" | "coach_window";
   need: number;
   urgency: number;
   goalFit: number;
@@ -78,6 +79,7 @@ export function buildCandidates(input: MasteryState, options: { recovery: boolea
       detail: `Start a working vocabulary for ${selectedFocus.topic}.`,
       reasonCode: "library_empty",
       launch: { kind: "capture", targetCount: 1, domainId: selectedFocus.domainId },
+      availability: "anytime",
       need: 1,
       urgency: 1,
       ...common(input, "capture_first_term", "capture"),
@@ -92,6 +94,7 @@ export function buildCandidates(input: MasteryState, options: { recovery: boolea
       detail: "Retrieve them before their memory trace cools.",
       reasonCode: "terms_due",
       launch: { kind: "practice", mode: "smart", size: practiceSize, sessionPurpose: "Recover due vocabulary" },
+      availability: "anytime",
       need: bounded(input.overdueTerms / practiceSize),
       urgency: 1,
       ...common(input, "practice_overdue", "retrieval"),
@@ -106,6 +109,7 @@ export function buildCandidates(input: MasteryState, options: { recovery: boolea
       detail: "Repair vocabulary that has resisted earlier reviews.",
       reasonCode: "hard_terms",
       launch: { kind: "practice", mode: "hardest", size: practiceSize, sessionPurpose: "Repair difficult vocabulary" },
+      availability: "anytime",
       need: bounded(input.hardTerms / practiceSize),
       urgency: 0.72,
       ...common(input, "practice_hardest", "retrieval"),
@@ -120,6 +124,7 @@ export function buildCandidates(input: MasteryState, options: { recovery: boolea
       detail: "Use recent captures while their context is still fresh.",
       reasonCode: "fresh_terms",
       launch: { kind: "practice", mode: "newest", size: practiceSize, sessionPurpose: "Stabilize recent vocabulary" },
+      availability: "anytime",
       need: bounded(input.freshTerms / practiceSize),
       urgency: 0.68,
       ...common(input, "practice_newest", "retrieval"),
@@ -135,6 +140,7 @@ export function buildCandidates(input: MasteryState, options: { recovery: boolea
       detail: "Close an open reading loop before adding more input.",
       reasonCode: "digest_waiting",
       launch: { kind: "digest", digestItemId: unread.id },
+      availability: "anytime",
       need: bounded((input.daysSinceInput ?? 4) / 4),
       urgency: 0.9,
       ...common(input, "digest_unread", "input"),
@@ -156,6 +162,7 @@ export function buildCandidates(input: MasteryState, options: { recovery: boolea
       length: readingLength,
       difficulty,
     },
+    availability: "coach_window",
     need: bounded((input.daysSinceInput ?? 5) / 5),
     urgency: input.unreadDigests.length ? 0.35 : 0.7,
     ...common(input, "reading_goal_domain", "input"),
@@ -174,6 +181,7 @@ export function buildCandidates(input: MasteryState, options: { recovery: boolea
       pressure: difficulty === "simple" ? "gentle" : difficulty === "challenge" ? "chaotic" : "realistic",
       castMode: options.recovery ? "one" : input.rhythm === "immersion" ? "moving" : "multi",
     },
+    availability: "coach_window",
     need: bounded((input.daysSinceProduction ?? 7) / 7),
     urgency: 0.7,
     ...common(input, "roleplay_goal_domain", "production"),
@@ -185,15 +193,20 @@ export function buildCandidates(input: MasteryState, options: { recovery: boolea
       activityId: "repair_recurring_issue",
       family: "repair",
       title: recurring.title,
-      detail: "Put this recurring issue under pressure in a new conversation.",
+      detail: "Work through this recurring issue with L2, then use it independently.",
       reasonCode: "recurring_issue",
       launch: {
-        kind: "roleplay",
-        situation: `Create a short realistic conversation that repeatedly requires the learner to repair this issue: ${recurring.title}. ${recurring.detail}`,
+        kind: "guided_learning",
+        target: {
+          id: `recurring:${recurring.title.toLowerCase().replaceAll(/[^a-z0-9]+/g, "_").slice(0, 60)}`,
+          categoryId: "communication",
+          label: recurring.title,
+          outcome: recurring.detail,
+          strategy: "communication",
+        },
         difficulty: "adaptive",
-        pressure: "realistic",
-        castMode: "one",
       },
+      availability: "coach_window",
       need: bounded(recurring.count / 5),
       urgency: bounded(recurring.count / 4),
       ...common(input, "repair_recurring_issue", "repair"),

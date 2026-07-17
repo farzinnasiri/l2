@@ -9,6 +9,7 @@ export type ExposureChannel =
 
 export type MasteryFamily = "retrieval" | "input" | "production" | "repair" | "capture";
 export type MasteryMissionStatus = "pending" | "in_progress" | "completed" | "replaced" | "blocked";
+export type MasteryMissionAvailability = "anytime" | "coach_window";
 
 export type PracticeMissionLaunch = {
   kind: "practice";
@@ -40,6 +41,18 @@ export type RoleplayMissionLaunch = {
   castMode: "one" | "multi" | "moving";
 };
 
+export type GuidedLearningMissionLaunch = {
+  kind: "guided_learning";
+  target: {
+    id: string;
+    categoryId: string;
+    label: string;
+    outcome: string;
+    strategy: "systems" | "communication";
+  };
+  difficulty: "simple" | "adaptive" | "challenge";
+};
+
 export type CaptureMissionLaunch = {
   kind: "capture";
   targetCount: number;
@@ -51,6 +64,7 @@ export type MasteryLaunch =
   | DigestMissionLaunch
   | ReadingMissionLaunch
   | RoleplayMissionLaunch
+  | GuidedLearningMissionLaunch
   | CaptureMissionLaunch;
 
 export type MasteryCriterion = {

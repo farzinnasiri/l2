@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useOnboarding } from "@/components/onboarding-provider";
 import { UserProfile } from "@/types/user";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ArrowRight, Save } from "lucide-react";
+import { ChevronLeft, ArrowRight, Save, X } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery } from "convex/react";
@@ -44,6 +44,13 @@ import { LanguageLifeStep } from "@/components/onboarding/language-life-step";
 import { VoiceStep } from "@/components/onboarding/voice-step";
 import { AppearanceStep } from "@/components/onboarding/appearance-step";
 import { SummaryStep } from "@/components/onboarding/summary-step";
+import {
+    coachScheduleDraftMatchesAllowance,
+    defaultCoachSchedule,
+    defaultCoachScheduleForAllowance,
+} from "@/constants/coach-availability";
+import type { CoachScheduleDraft } from "@/types/coach-availability";
+import { CoachHoursDesigner } from "@/components/coach/coach-hours-designer";
 
 type Proficiency = 1 | 2 | 3 | 4 | 5 | 6;
 type Persona = 1 | 2 | 3 | 4 | 5;
@@ -110,23 +117,43 @@ export default function OnboardingPage() {
     const completeLearningProfile = useMutation(api.learningProfiles.completeSetup);
     const updateLearningProfile = useMutation(api.learningProfiles.update);
     const saveSettings = useMutation(api.settings.save);
+    const saveCoachSchedule = useMutation(api.coachAvailability.saveRecurringSchedule);
+    const [editingSection, setEditingSection] = useState<ProfileEditSection | null>();
+    const [presentationNow] = useState(() => Date.now());
     const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
+    const currentCoachSchedule = useQuery(
+        api.coachAvailability.getSchedule,
+        editingSection === "coachHours" && activeLearningProfile?.setupStatus === "completed"
+            ? { learningProfileId: activeLearningProfile._id, presentationNow }
+            : "skip",
+    );
+    const coachPolicy = useQuery(
+        api.coachPolicies.getCurrent,
+        user && activeLearningProfile?.setupStatus !== "completed" ? {} : "skip",
+    );
     const [stepIndex, setStepIndex] = useState(0);
     const [direction, setDirection] = useState<1 | -1>(1);
     const [formDraft, setFormDraft] = useState<Partial<UserProfile>>({});
+    const [coachScheduleDraft, setCoachScheduleDraft] = useState<CoachScheduleDraft>(() => defaultCoachSchedule("flow"));
+    const hydratedCoachSchedule = useRef<string | null>(null);
     const [themeColor, setThemeColor] = useState<ThemeColor>(DEFAULT_THEME_COLOR);
-    const [editingSection, setEditingSection] = useState<ProfileEditSection | null>();
     const [flowOverride, setFlowOverride] = useState<OnboardingFlow | null>(null);
     const [returnLanguage, setReturnLanguage] = useState<LanguageCode | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
     const hydratedSettings = useRef<string | null>(null);
 
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         const section = params.get("edit");
-        setEditingSection(isProfileEditSection(section) ? section : null);
+        if (section?.match(/^coachHours[1-5]$/)) {
+            router.replace("/onboarding?edit=coachHours");
+            setEditingSection("coachHours");
+        } else {
+            setEditingSection(isProfileEditSection(section) ? section : null);
+        }
         const returnTo = params.get("returnTo") ?? languageSetupReturn();
         setReturnLanguage(returnTo && isLanguageCode(returnTo) ? returnTo : null);
-    }, []);
+    }, [router]);
 
     useEffect(() => {
         if (!storedSettings) return;
@@ -137,11 +164,32 @@ export default function OnboardingPage() {
         const savedColor = isThemeColor(storedSettings.themeColor) ? storedSettings.themeColor : DEFAULT_THEME_COLOR;
         setThemeColor(savedColor);
     }, [storedSettings, setTheme]);
+    useEffect(() => {
+        if (!currentCoachSchedule?.schedule) return;
+        const version = `${currentCoachSchedule.schedule.id}:${currentCoachSchedule.schedule.revision}`;
+        if (hydratedCoachSchedule.current === version) return;
+        hydratedCoachSchedule.current = version;
+        setCoachScheduleDraft({
+            timeZone: currentCoachSchedule.schedule.timeZone,
+            weeklySlots: currentCoachSchedule.schedule.weeklySlots,
+            notificationsEnabled: currentCoachSchedule.schedule.notificationsEnabled,
+            reminderOffsetMinutes: currentCoachSchedule.schedule.reminderOffsetMinutes,
+        });
+    }, [currentCoachSchedule]);
     const profileFormData = useMemo(() => profileToFormData(profile), [profile]);
     const formData = useMemo(() => ({
         ...profileFormData,
         ...formDraft,
     }), [profileFormData, formDraft]);
+    useEffect(() => {
+        if (currentCoachSchedule?.schedule) return;
+        if (!coachPolicy?.scheduleAllowance) return;
+        setCoachScheduleDraft(defaultCoachScheduleForAllowance(
+            formData.trainingRhythm || "flow",
+            coachPolicy.scheduleAllowance,
+            coachPolicy.effectivePolicy.notificationsEnabled,
+        ));
+    }, [coachPolicy, currentCoachSchedule?.schedule, formData.trainingRhythm]);
 
     const derivedFlow = useMemo(() => {
         if (editingSection === undefined || onboardingLoading || languageLoading) return undefined;
@@ -184,8 +232,9 @@ export default function OnboardingPage() {
     };
 
     const handleComplete = async () => {
-        if (!user || !flow) return;
+        if (!user || !flow || isSaving) return;
 
+        setIsSaving(true);
         try {
             if (flow.kind === "profile_edit" && editingSection) {
                 switch (editingSection) {
@@ -257,6 +306,13 @@ export default function OnboardingPage() {
                             exposureChannels: formData.exposureChannels?.length ? formData.exposureChannels : ["l2_only"],
                         });
                         break;
+                    case "coachHours":
+                        await saveCoachSchedule({
+                            learningProfileId: profile!.learningProfileId,
+                            expectedRevision: currentCoachSchedule?.schedule?.revision,
+                            draft: coachScheduleDraft,
+                        });
+                        break;
                 }
                 playSound("notification.success");
                 router.push("/");
@@ -286,6 +342,7 @@ export default function OnboardingPage() {
                 exposureChannels: formData.exposureChannels?.length ? formData.exposureChannels : ["l2_only"],
                 voice,
                 speed,
+                coachSchedule: coachScheduleDraft,
             });
             if (flow.kind === "first_language") {
                 await saveSettings({
@@ -299,6 +356,8 @@ export default function OnboardingPage() {
         } catch (error) {
             console.error("Error saving profile:", error);
             playSound("notification.error");
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -307,20 +366,82 @@ export default function OnboardingPage() {
     const currentProgress = ((stepIndex + 1) / flow.steps.length) * 100;
     const isEditing = flow.kind === "profile_edit";
     const isAdditionalLanguage = flow.kind === "additional_language";
+    const showCoachHoursDesigner = currentStep === "coachHours";
+
+    if (showCoachHoursDesigner) {
+        const allowance = currentCoachSchedule?.allowance ?? coachPolicy?.scheduleAllowance;
+        const editingCompletedProfile = isEditing && activeLearningProfile?.setupStatus === "completed";
+        if (!allowance || (editingCompletedProfile && currentCoachSchedule === undefined)) return null;
+        const fallbackSchedule = defaultCoachScheduleForAllowance(
+            formData.trainingRhythm || "flow",
+            allowance,
+            currentCoachSchedule?.policy.notificationsEnabled ?? coachPolicy?.effectivePolicy.notificationsEnabled ?? true,
+        );
+        const initialSchedule = currentCoachSchedule?.schedule ? {
+            timeZone: currentCoachSchedule.schedule.timeZone,
+            weeklySlots: currentCoachSchedule.schedule.weeklySlots,
+            notificationsEnabled: currentCoachSchedule.schedule.notificationsEnabled,
+            reminderOffsetMinutes: currentCoachSchedule.schedule.reminderOffsetMinutes,
+        } : coachScheduleDraftMatchesAllowance(coachScheduleDraft, allowance)
+            ? coachScheduleDraft
+            : fallbackSchedule;
+        return (
+            <CoachHoursDesigner
+                name={formData.displayName || user?.displayName || "there"}
+                allowance={allowance}
+                initialValue={initialSchedule}
+                onExit={isEditing ? () => router.back() : prevStep}
+                onSave={async (draft) => {
+                    setCoachScheduleDraft(draft);
+                    if (!isEditing) {
+                        nextStep();
+                        return;
+                    }
+                    if (!activeLearningProfile) throw new Error("No language profile to update");
+                    await saveCoachSchedule({
+                        learningProfileId: activeLearningProfile._id,
+                        expectedRevision: currentCoachSchedule?.schedule?.revision,
+                        draft,
+                    });
+                    playSound("notification.success");
+                    router.push("/");
+                }}
+            />
+        );
+    }
 
     return (
-        <div className="flex flex-col w-full pb-32">
+        <div className={cn("flex w-full flex-col", showCoachHoursDesigner ? "pb-0" : "pb-32")}>
             {isEditing && editingSection ? (
-                <div className="fixed top-0 left-0 z-50 flex w-full items-center justify-center border-b border-border/60 bg-background/80 px-16 py-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
+                !showCoachHoursDesigner && <div className="fixed left-0 top-0 z-50 grid w-full grid-cols-[1fr_auto_1fr] items-center border-b border-border/60 bg-background/90 px-3 py-2.5 backdrop-blur-md supports-[backdrop-filter]:bg-background/75 sm:px-5">
+                    <Button variant="ghost" size="sm" onClick={() => router.back()} className="w-fit text-muted-foreground">
+                        <X className="size-4" />
+                        Cancel
+                    </Button>
                     <span className="text-sm font-semibold">Edit {PROFILE_EDIT_LABELS[editingSection]}</span>
+                    <Button size="sm" onClick={() => void handleComplete()} disabled={isSaving} className="ml-auto">
+                        <Save className="size-4" />
+                        {isSaving ? "Saving…" : "Save"}
+                    </Button>
                 </div>
             ) : (
-                <div className="fixed top-0 left-0 w-full p-4 z-50 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
-                    <Progress value={currentProgress} className="h-1 bg-muted shrink-0" />
+                <div className="fixed top-0 left-0 z-50 flex w-full items-center gap-3 bg-background/80 p-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
+                    <Progress value={currentProgress} className="h-1 min-w-0 flex-1 bg-muted" />
+                    {isAdditionalLanguage && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => void cancelAdditionalLanguageSetup()}
+                            className="shrink-0 text-muted-foreground hover:text-foreground"
+                        >
+                            <X className="size-4" />
+                            Cancel setup
+                        </Button>
+                    )}
                 </div>
             )}
 
-            <div className="flex flex-col py-12">
+            <div className={cn("flex flex-col", !showCoachHoursDesigner && "py-12")}>
                 <AnimatePresence mode="wait">
                     <motion.div
                         key={currentStep}
@@ -342,36 +463,16 @@ export default function OnboardingPage() {
                         {currentStep === "life" && <LanguageLifeStep rhythm={formData.trainingRhythm || "flow"} exposure={formData.exposureChannels || ["l2_only"]} onRhythmChange={(value) => updateData({ trainingRhythm: value })} onExposureChange={(value) => updateData({ exposureChannels: value })} />}
                         {currentStep === "appearance" && <AppearanceStep theme={theme} themeColor={themeColor} onThemeChange={setTheme} onThemeColorChange={setThemeColor} />}
                         {currentStep === "voice" && <VoiceStep />}
-                        {currentStep === "summary" && <SummaryStep data={formData} variant={isAdditionalLanguage ? "additional_language" : "first_language"} onBack={prevStep} onComplete={handleComplete} />}
+                        {currentStep === "summary" && <SummaryStep data={formData} coachSchedule={coachScheduleDraft} variant={isAdditionalLanguage ? "additional_language" : "first_language"} onBack={prevStep} onComplete={handleComplete} />}
                     </motion.div>
                 </AnimatePresence>
             </div>
 
             {/* Mobile/Desktop Navigation Bar */}
-            <div className="fixed bottom-0 left-0 w-full p-6 sm:p-8 z-[100] flex justify-between items-end pointer-events-none">
+            {!isEditing && <div className="fixed bottom-0 left-0 w-full p-6 sm:p-8 z-[100] flex justify-between items-end pointer-events-none">
                 {/* Back Button */}
                 <div className="pointer-events-auto">
-                    {isEditing ? (
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => router.back()}
-                            aria-label="Cancel editing"
-                            className="rounded-full w-14 h-14 border border-border bg-background/80 backdrop-blur-xl shadow-lg text-muted-foreground hover:text-primary"
-                        >
-                            <ChevronLeft className="w-6 h-6" />
-                        </Button>
-                    ) : isAdditionalLanguage && stepIndex === 0 ? (
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => void cancelAdditionalLanguageSetup()}
-                            aria-label="Cancel language setup"
-                            className="rounded-full w-14 h-14 border border-border bg-background/80 backdrop-blur-xl shadow-lg text-muted-foreground hover:text-primary"
-                        >
-                            <ChevronLeft className="w-6 h-6" />
-                        </Button>
-                    ) : stepIndex > 0 && currentStep !== "summary" && (
+                    {stepIndex > 0 && currentStep !== "summary" && (
                         <Button
                             variant="ghost"
                             size="icon"
@@ -386,7 +487,7 @@ export default function OnboardingPage() {
                 {/* Continue/Next Button */}
                 <div className="pointer-events-auto">
                     <AnimatePresence>
-                        {(isEditing || currentStep !== "summary") && (
+                        {currentStep !== "summary" && (
                             <motion.div
                                 initial={{ scale: 0.94, opacity: 0 }}
                                 animate={{ scale: 1, opacity: 1 }}
@@ -394,7 +495,7 @@ export default function OnboardingPage() {
                                 key="continue-btn"
                             >
                                 <Button
-                                    onClick={isEditing ? handleComplete : nextStep}
+                                    onClick={nextStep}
                                     disabled={
                                         (currentStep === "name" && !formData.displayName) ||
                                         (currentStep === "birthYear" && !formData.birthYear) ||
@@ -423,22 +524,22 @@ export default function OnboardingPage() {
                                         )
                                             ? cn(
                                                 "bg-primary text-primary-foreground shadow-primary/30 opacity-100",
-                                                !isEditing && "hover:scale-105 active:scale-95",
+                                                "hover:scale-105 active:scale-95",
                                             )
                                             : cn(
                                                 "bg-muted text-muted-foreground opacity-50 grayscale cursor-not-allowed",
-                                                !isEditing && "hover:scale-100",
+                                                "hover:scale-100",
                                             )
                                     )}
                                 >
-                                    {isEditing ? "Save changes" : "Continue"}
-                                    {isEditing ? <Save className="ml-2 w-5 h-5" /> : <ArrowRight className="ml-2 w-5 h-5" />}
+                                    Continue
+                                    <ArrowRight className="ml-2 w-5 h-5" />
                                 </Button>
                             </motion.div>
                         )}
                     </AnimatePresence>
                 </div>
-            </div>
+            </div>}
         </div>
     );
 }

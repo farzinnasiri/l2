@@ -9,11 +9,13 @@ import {
   personaValidator,
   proficiencyValidator,
   trainingRhythmValidator,
+  coachScheduleDraftValidator,
 } from "./validators";
 import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
 import { interestById, MAX_DIGEST_INTERESTS } from "../src/constants/interests";
 import { normalizeDigestInterestIds } from "../src/lib/digest-interests";
 import { emitSuccess } from "./lib/observability";
+import { ensureScheduleForSetup } from "./lib/coachAvailability/setup";
 
 type ReadCtx = QueryCtx | MutationCtx;
 
@@ -162,13 +164,14 @@ export const completeSetup = mutation({
     exposureChannels: v.array(exposureChannelValidator),
     voice: v.optional(v.string()),
     speed: v.optional(v.string()),
+    coachSchedule: coachScheduleDraftValidator,
   },
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireOwnedLearningProfile(
       ctx,
       args.learningProfileId,
     );
-    const { learningProfileId: _learningProfileId, interests, ...profile } = args;
+    const { learningProfileId: _learningProfileId, interests, coachSchedule, ...profile } = args;
     void _learningProfileId;
     await ctx.db.patch(learningProfile._id, {
       ...profile,
@@ -180,6 +183,8 @@ export const completeSetup = mutation({
       activeLearningProfileId: learningProfile._id,
       updatedAt: Date.now(),
     });
+    const existingSchedule = await ctx.db.query("coachSchedules").withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfile._id)).unique();
+    if (!existingSchedule) await ensureScheduleForSetup(ctx, { learningProfileId: learningProfile._id, userId, draft: coachSchedule });
     await emitSuccess(ctx, "learning_profile_setup_completed", String(userId), {
       "learning_profile.id": String(learningProfile._id),
       "learning_profile.language": learningProfile.language,

@@ -129,6 +129,11 @@ export const masteryMissionStatusValidator = v.union(
   v.literal("blocked"),
 );
 
+export const masteryMissionAvailabilityValidator = v.union(
+  v.literal("anytime"),
+  v.literal("coach_window"),
+);
+
 export const l2ExpressionValidator = v.union(
   v.literal("neutral"),
   v.literal("happy"),
@@ -187,11 +192,177 @@ export const masteryLaunchValidator = v.union(
     castMode: v.union(v.literal("one"), v.literal("multi"), v.literal("moving")),
   }),
   v.object({
+    kind: v.literal("guided_learning"),
+    target: v.object({
+      id: v.string(),
+      categoryId: v.string(),
+      label: v.string(),
+      outcome: v.string(),
+      strategy: v.union(v.literal("systems"), v.literal("communication")),
+    }),
+    difficulty: v.union(v.literal("simple"), v.literal("adaptive"), v.literal("challenge")),
+  }),
+  v.object({
     kind: v.literal("capture"),
     targetCount: v.number(),
     domainId: v.optional(v.string()),
   }),
 );
+
+export const userRoleValidator = v.union(v.literal("learner"), v.literal("admin"));
+
+export const accessPlanStatusValidator = v.union(
+  v.literal("draft"),
+  v.literal("active"),
+  v.literal("retired"),
+);
+
+export const planAssignmentSourceValidator = v.union(
+  v.literal("default"),
+  v.literal("billing"),
+  v.literal("manual"),
+);
+
+export const accessGrantScopeValidator = v.union(v.literal("coach"), v.literal("all"));
+
+export const coachAccessGrantModeValidator = v.union(
+  v.literal("standard"),
+  v.literal("unrestricted"),
+);
+
+export const coachAvailabilityStateValidator = v.union(v.literal("limited"), v.literal("available"));
+
+export const coachAccessModeValidator = v.union(
+  v.literal("limited"),
+  v.literal("available"),
+  v.literal("unrestricted"),
+);
+
+export const coachCapabilityValidator = v.union(
+  v.literal("general_chat"),
+  v.literal("conversation_focus"),
+  v.literal("reading_lab_start"),
+  v.literal("reading_lab_discuss"),
+  v.literal("roleplay_start"),
+  v.literal("roleplay_suggestion"),
+  v.literal("roleplay_turn"),
+  v.literal("roleplay_coach_help"),
+  v.literal("guided_learning_start"),
+  v.literal("guided_learning_turn"),
+  v.literal("structured_resume"),
+  v.literal("structured_finalize"),
+);
+
+export const coachStructuredFlowValidator = v.union(
+  v.literal("reading_lab"),
+  v.literal("roleplay"),
+  v.literal("guided_learning"),
+);
+
+export const coachPolicySettingsValidator = v.object({
+  minRecurringDays: v.number(),
+  maxRecurringDays: v.number(),
+  slotMinutes: v.number(),
+  timeIncrementMinutes: v.number(),
+  maxSlotsPerDay: v.optional(v.number()),
+  allowAllDay: v.optional(v.boolean()),
+  offeredStartMinutes: v.optional(v.array(v.number())),
+  limitedGeneralTurnsPerLocalDay: v.number(),
+  limitedSessionsPerLocalDay: v.number(),
+  limitedGeneralTurnsPerSession: v.number(),
+  freeConversationMinutes: v.number(),
+  maxGeneralTurnsPerSession: v.number(),
+  structuredFlowGraceMinutes: v.number(),
+  recurringEditsPerRollingWeek: v.number(),
+  reschedulesPerRollingWeek: v.number(),
+  rescheduleHorizonDays: v.number(),
+  materializationHorizonDays: v.number(),
+  reminderOffsetsMinutes: v.array(v.number()),
+  appointmentMissionCounts: v.object({ pulse: v.number(), flow: v.number(), immersion: v.number() }),
+  enabledStructuredFlows: v.array(coachStructuredFlowValidator),
+  operationalAiLimits: v.record(v.string(), v.number()),
+  relationshipThresholds: v.object({
+    lateChangeMinutes: v.number(),
+    gentleMisses: v.number(),
+    gentleLateChanges: v.number(),
+    mismatchMisses: v.number(),
+    mismatchRecentAppointments: v.number(),
+    mismatchLateChanges: v.number(),
+    directMisses: v.number(),
+    directRecentAppointments: v.number(),
+    directLateChanges: v.number(),
+  }),
+  notificationsEnabled: v.boolean(),
+});
+
+export const coachScheduleSlotValidator = v.object({ weekday: v.number(), startMinute: v.number() });
+
+export const coachScheduleDraftValidator = v.object({
+  timeZone: v.string(),
+  weeklySlots: v.array(coachScheduleSlotValidator),
+  notificationsEnabled: v.boolean(),
+  reminderOffsetMinutes: v.number(),
+});
+
+export const coachScheduleAllowanceValidator = v.object({
+  minDays: v.number(),
+  maxDays: v.number(),
+  slotDurationMinutes: v.number(),
+  maxSlotsPerDay: v.number(),
+  allowAllDay: v.boolean(),
+  customTimeIncrementMinutes: v.number(),
+  offeredStartMinutes: v.array(v.number()),
+  reminderOffsetsMinutes: v.array(v.number()),
+});
+
+export const coachOccurrenceStatusValidator = v.union(
+  v.literal("scheduled"),
+  v.literal("attended"),
+  v.literal("missed"),
+  v.literal("cancelled"),
+  v.literal("superseded"),
+);
+
+export const coachOccurrenceSourceValidator = v.union(v.literal("recurring"), v.literal("rescheduled"));
+
+export const coachExceptionStatusValidator = v.union(
+  v.literal("active"),
+  v.literal("reverted"),
+  v.literal("superseded"),
+);
+
+export const coachRelationshipStanceValidator = v.union(
+  v.literal("steady"),
+  v.literal("gentle_check_in"),
+  v.literal("schedule_mismatch"),
+  v.literal("direct_reset"),
+);
+
+export const coachProfileValidator = v.object({
+  _id: v.id("users"),
+  _creationTime: v.number(),
+  tokenIdentifier: v.string(),
+  clerkUserId: v.string(),
+  email: v.optional(v.string()),
+  imageUrl: v.optional(v.string()),
+  displayName: v.optional(v.string()),
+  birthYear: v.optional(v.number()),
+  timezoneOffsetMinutes: v.optional(v.number()),
+  introWalkthroughStatus: v.optional(v.union(v.literal("completed"), v.literal("skipped"), v.null())),
+  activeLearningProfileId: v.optional(v.id("learningProfiles")),
+  role: v.optional(userRoleValidator),
+  createdAt: v.number(),
+  updatedAt: v.number(),
+  learningProfileId: v.id("learningProfiles"),
+  targetLanguage: languageValidator,
+  proficiency: proficiencyValidator,
+  domains: v.array(v.string()),
+  interests: v.array(v.string()),
+  persona: personaValidator,
+  learningGoals: v.array(missionValidator),
+  trainingRhythm: trainingRhythmValidator,
+  exposureChannels: v.array(exposureChannelValidator),
+});
 
 export const practiceSessionStatusValidator = v.union(
   v.literal("active"),
@@ -352,6 +523,7 @@ export const guidedLearningSessionValidator = v.object({
   learningProfileId: v.id("learningProfiles"),
   chatSessionId: v.id("chatSessions"),
   coachSessionId: v.optional(v.id("coachSessions")),
+  masteryMissionId: v.optional(v.id("masteryMissions")),
   status: guidedLearningStatusValidator,
   request: guidedLearningRequestValidator,
   phase: guidedLearningPhaseValidator,

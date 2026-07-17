@@ -25,7 +25,7 @@ function todayArgs(learningProfileId: Id<"learningProfiles">) {
 
 export type MasteryOverview = FunctionReturnType<typeof api.mastery.getOverview>;
 
-export function MasteryMissions({ overview }: { overview: MasteryOverview }) {
+export function MasteryMissions({ overview, coachAvailable = true, nextCoachAt = null }: { overview: MasteryOverview; coachAvailable?: boolean; nextCoachAt?: number | null }) {
   const { learningProfileId } = useLanguage();
   const args = useMemo(() => learningProfileId ? todayArgs(learningProfileId) : null, [learningProfileId]);
   const ensureToday = useMutation(api.mastery.ensureToday);
@@ -55,22 +55,32 @@ export function MasteryMissions({ overview }: { overview: MasteryOverview }) {
   }
 
   const plan = overview.plan;
-  const visible = expanded ? plan.missions : plan.missions.slice(0, 3);
+  const allVisible = expanded ? plan.missions : plan.missions.slice(0, 3);
+  const groups = [
+    { key: "anytime", label: "Anytime", missions: allVisible.filter((mission) => mission.availability === "anytime") },
+    { key: "coach_window", label: "With L2", missions: allVisible.filter((mission) => mission.availability === "coach_window") },
+  ].filter((group) => group.missions.length > 0);
   return (
     <div className="mt-5 min-w-0">
       <div className="mb-2 flex items-center justify-between gap-3">
         <h3 className="text-sm font-bold">Today&apos;s Missions</h3>
         <span className="text-xs font-semibold tabular-nums text-muted-foreground">{plan.completedCount} of {plan.totalCount}</span>
       </div>
+      {groups.map((group) => <div key={group.key} className="mb-3">
+        <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
+          <span>{group.label}</span>
+          {group.key === "coach_window" && !coachAvailable && <span>{nextCoachAt ? `Opens ${new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(nextCoachAt))}` : "Opens during coach hours"}</span>}
+        </div>
       <ul className="divide-y divide-border/60 border-y border-border/60">
-        {visible.map((mission) => {
+        {group.missions.map((mission) => {
           const completed = mission.status === "completed";
+          const locked = mission.availability === "coach_window" && !coachAvailable && !completed;
           return (
             <li key={mission.id} className={cn("group flex min-h-14 items-center gap-3 py-2", completed && "opacity-55")}>
               <span className={cn("grid size-7 shrink-0 place-items-center rounded-full border", completed ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground")}>
                 {completed ? <Check className="size-4" /> : mission.status === "in_progress" ? <Loader2 className="size-4" /> : <Circle className="size-3" />}
               </span>
-              <Link href={mission.href} className="min-w-0 flex-1 rounded-sm py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Link href={locked ? "#" : mission.href} aria-disabled={locked} onClick={(event) => locked && event.preventDefault()} className="min-w-0 flex-1 rounded-sm py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <span className={cn("block truncate text-sm font-semibold", completed && "line-through")}>{mission.title}</span>
                 <span className="block truncate text-xs text-muted-foreground">{mission.detail}</span>
               </Link>
@@ -82,11 +92,11 @@ export function MasteryMissions({ overview }: { overview: MasteryOverview }) {
                   className="inline-flex min-h-11 items-center gap-1 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 ><RotateCcw className={cn("size-3.5", busyId === mission.id && "animate-spin")} /><span className="hidden sm:inline">Swap</span></button>
               )}
-              <Link href={mission.href} aria-label={`Open ${mission.title}`} className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowRight className="size-4" /></Link>
+              <Link href={locked ? "#" : mission.href} aria-disabled={locked} onClick={(event) => locked && event.preventDefault()} aria-label={locked ? `${mission.title} opens during coach hours` : `Open ${mission.title}`} className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowRight className="size-4" /></Link>
             </li>
           );
         })}
-      </ul>
+      </ul></div>)}
       <div className="mt-2 flex items-center justify-between gap-3">
         {plan.missions.length > 3 ? <button type="button" className="min-h-11 text-xs font-semibold text-muted-foreground hover:text-foreground" onClick={() => setExpanded((value) => !value)}>{expanded ? "Show less" : `Show ${plan.missions.length - 3} more`}</button> : <span />}
         {plan.baseComplete && !plan.supplementalAdded && <Button size="sm" variant="ghost" onClick={() => learningProfileId && void addMore({ learningProfileId, planId: plan.id as Id<"masteryPlans"> })}>Add more</Button>}

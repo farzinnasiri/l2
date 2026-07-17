@@ -13,6 +13,7 @@ import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { LanguageProfileSwitcher } from "@/components/language-profile-switcher";
 import { useLanguage } from "@/components/language-context";
+import { L2Mark } from "@/components/l2-mark";
 
 export default function Home() {
   const { user, loading } = useAuth();
@@ -53,9 +54,12 @@ export default function Home() {
       <main className={`${APP_SHELL} pb-24`}>
         <header className={`${APP_HEADER} sticky top-0 z-40`}>
           <div className={`${PAGE_CONTAINER} flex items-center justify-between py-3`}>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight">L2</h1>
-              <p className="text-xs font-medium text-muted-foreground">Phrase bank</p>
+            <div className="flex items-center gap-3">
+              <L2Mark className="size-10" priority />
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight">L2</h1>
+                <p className="text-xs font-medium text-muted-foreground">Phrase bank</p>
+              </div>
             </div>
             <LanguageProfileSwitcher />
           </div>

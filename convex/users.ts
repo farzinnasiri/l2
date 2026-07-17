@@ -1,7 +1,9 @@
 import { ConvexError, v } from "convex/values";
-import { MutationCtx, QueryCtx, mutation, query } from "./_generated/server";
+import { env, MutationCtx, QueryCtx, mutation, query } from "./_generated/server";
 import { Id } from "./_generated/dataModel";
 import { emitSuccess } from "./lib/observability";
+import { ensureUserAccess } from "./lib/coachAvailability/policy";
+import { ensureConfiguredAdmin } from "./adminAccess";
 
 async function identityUser(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity();
@@ -66,17 +68,28 @@ export async function getOrCreateUserId(
   const email = syncedProfile.email || identity.email;
   const imageUrl = syncedProfile.imageUrl || identity.pictureUrl;
   const displayName = syncedProfile.displayName || identity.name || email || "Learner";
+  const isConfiguredAdmin = Boolean(email
+    && env.BOOTSTRAP_ADMIN_EMAIL
+    && email.toLowerCase() === env.BOOTSTRAP_ADMIN_EMAIL.toLowerCase());
 
   if (existing) {
-    const updatedIdentityFields = {
+    const identityFields = {
       clerkUserId: identity.subject,
       email,
       imageUrl,
       displayName: existing.displayName || displayName,
       timezoneOffsetMinutes: syncedProfile.timezoneOffsetMinutes ?? existing.timezoneOffsetMinutes,
-      updatedAt: Date.now(),
     };
-    await ctx.db.patch("users", existing._id, updatedIdentityFields);
+    const identityChanged = existing.clerkUserId !== identityFields.clerkUserId
+      || existing.email !== identityFields.email
+      || existing.imageUrl !== identityFields.imageUrl
+      || existing.displayName !== identityFields.displayName
+      || existing.timezoneOffsetMinutes !== identityFields.timezoneOffsetMinutes;
+    if (identityChanged) {
+      await ctx.db.patch("users", existing._id, { ...identityFields, updatedAt: Date.now() });
+    }
+    await ensureUserAccess(ctx, existing._id);
+    if (isConfiguredAdmin) await ensureConfiguredAdmin(ctx, existing._id);
     return existing._id;
   }
 
@@ -88,9 +101,12 @@ export async function getOrCreateUserId(
     displayName,
     timezoneOffsetMinutes: syncedProfile.timezoneOffsetMinutes,
     introWalkthroughStatus: null,
+    role: "learner",
     createdAt: Date.now(),
     updatedAt: Date.now(),
   });
+  await ensureUserAccess(ctx, userId);
+  if (isConfiguredAdmin) await ensureConfiguredAdmin(ctx, userId);
   await emitSuccess(ctx, "user_created", String(userId));
   return userId;
 }

@@ -79,26 +79,27 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
             updatedAt: learningProfile.updatedAt,
         }
         : null, [account, learningProfile]);
+    const publicRoute =
+        pathname.startsWith('/onboarding') ||
+        pathname.startsWith('/login') ||
+        pathname.startsWith('/sign-in') ||
+        pathname.startsWith('/sign-up') ||
+        pathname.startsWith('/verify-email');
+    const shouldRedirectToOnboarding = !loading && !!user && profile?.setupStatus !== 'completed' && !publicRoute;
 
     useEffect(() => {
         if (loading || !user) return;
-        const publicRoute =
-            pathname.startsWith('/onboarding') ||
-            pathname.startsWith('/login') ||
-            pathname.startsWith('/sign-in') ||
-            pathname.startsWith('/sign-up') ||
-            pathname.startsWith('/verify-email');
 
-        if (profile?.setupStatus !== 'completed' && !publicRoute) {
+        if (shouldRedirectToOnboarding) {
             router.push('/onboarding');
         }
-    }, [loading, user, profile, pathname, router]);
+    }, [loading, user, router, shouldRedirectToOnboarding]);
 
     const isCompleted = profile?.setupStatus === 'completed';
 
     return (
         <OnboardingContext.Provider value={{ profile, loading, isCompleted }}>
-            {children}
+            {shouldRedirectToOnboarding ? null : children}
         </OnboardingContext.Provider>
     );
 };

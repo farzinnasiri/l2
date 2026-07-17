@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireCompletedLearningProfile } from "./learningProfiles";
 import { collectMasteryState } from "./lib/mastery/evidence_adapters";
@@ -8,6 +8,9 @@ import { MASTERY_MAX_DAILY_MISSIONS, MASTERY_POLICY_VERSION } from "./lib/master
 import { planDailyMissions, type PlannedMission } from "./lib/mastery/planner";
 import { validatedLocalDate } from "./lib/mastery/time";
 import { emitSuccess } from "./lib/observability";
+import { effectiveCoachPolicy } from "./lib/coachAvailability/policy";
+import { instantForLocal, addLocalDays } from "./lib/coachAvailability/time";
+import { activeCoachOccurrence, coachOccurrenceForRange } from "./lib/coachAvailability/occurrences";
 
 const dateArgs = {
   learningProfileId: v.id("learningProfiles"),
@@ -36,6 +39,7 @@ async function insertMissions(ctx: MutationCtx, input: {
       reasonCode: mission.reasonCode,
       status: "pending",
       launch: mission.launch as Doc<"masteryMissions">["launch"],
+      availability: mission.availability,
       selectionScore: mission.selectionScore,
       createdAt: now,
       updatedAt: now,
@@ -63,8 +67,17 @@ export const ensureToday = mutation({
       )
       .unique();
     if (existing) return existing._id;
-    const state = await collectMasteryState(ctx, { userId, ...args, localDate, now });
-    const planned = planDailyMissions(state);
+    const dayStart = instantForLocal(localDate, 0, args.timeZone);
+    const dayEnd = instantForLocal(addLocalDays(localDate, 1), 0, args.timeZone);
+    const [state, policy, occurrence] = await Promise.all([
+      collectMasteryState(ctx, { userId, ...args, localDate, now }),
+      effectiveCoachPolicy(ctx, userId),
+      coachOccurrenceForRange(ctx, learningProfile._id, dayStart, dayEnd),
+    ]);
+    const planned = planDailyMissions(state, {
+      coachWindow: Boolean(occurrence),
+      coachMissionCount: occurrence ? policy.settings.appointmentMissionCounts[state.rhythm] : 0,
+    });
     const planId = await ctx.db.insert("masteryPlans", {
       learningProfileId: learningProfile._id,
       language: learningProfile.language,
@@ -77,6 +90,8 @@ export const ensureToday = mutation({
       supplementalAdded: false,
       createdAt: now,
       updatedAt: now,
+      appointmentOccurrenceId: occurrence?._id,
+      scheduleRevision: occurrence?.scheduleRevision,
     });
     const plan = await ctx.db.get(planId);
     if (!plan) throw new ConvexError("Could not create today's plan");
@@ -86,6 +101,55 @@ export const ensureToday = mutation({
       "mastery.language": learningProfile.language,
       "mastery.mission_count": planned.missions.length,
     });
+    return planId;
+  },
+});
+
+export const ensureForOccurrence = internalMutation({
+  args: { occurrenceId: v.id("coachAppointmentOccurrences") },
+  returns: v.union(v.null(), v.id("masteryPlans")),
+  handler: async (ctx, args) => {
+    const occurrence = await ctx.db.get(args.occurrenceId);
+    if (!occurrence || (occurrence.status !== "scheduled" && occurrence.status !== "attended")) return null;
+    const learningProfile = await ctx.db.get(occurrence.learningProfileId);
+    if (!learningProfile || learningProfile.setupStatus !== "completed") return null;
+    const [existing, state, policy] = await Promise.all([
+      ctx.db.query("masteryPlans").withIndex("by_learningProfileId_and_localDate", (q) => q.eq("learningProfileId", learningProfile._id).eq("localDate", occurrence.localDate)).unique(),
+      collectMasteryState(ctx, { userId: learningProfile.userId, learningProfileId: learningProfile._id, localDate: occurrence.localDate, timeZone: occurrence.timeZone, now: Date.now() }),
+      effectiveCoachPolicy(ctx, learningProfile.userId),
+    ]);
+    const planned = planDailyMissions(state, {
+      coachWindow: true,
+      coachMissionCount: policy.settings.appointmentMissionCounts[state.rhythm],
+    });
+    if (existing) {
+      const missions = await ctx.db.query("masteryMissions").withIndex("by_planId_and_ordinal", (q) => q.eq("planId", existing._id)).take(12);
+      const live = missions.filter((mission) => mission.status !== "replaced");
+      const existingIds = new Set(live.map((mission) => mission.activityId));
+      const additions = planned.missions.filter((mission) => mission.availability === "coach_window" && !existingIds.has(mission.activityId)).slice(0, MASTERY_MAX_DAILY_MISSIONS - live.length);
+      await ctx.db.patch(existing._id, { appointmentOccurrenceId: occurrence._id, scheduleRevision: occurrence.scheduleRevision, updatedAt: Date.now() });
+      const updated = await ctx.db.get(existing._id);
+      if (updated && additions.length) await insertMissions(ctx, { plan: updated, missions: additions, cycle: existing.cycle, startOrdinal: live.length });
+      return existing._id;
+    }
+    const now = Date.now();
+    const planId = await ctx.db.insert("masteryPlans", {
+      learningProfileId: learningProfile._id,
+      language: learningProfile.language,
+      localDate: occurrence.localDate,
+      timeZone: occurrence.timeZone,
+      status: "active",
+      policyVersion: MASTERY_POLICY_VERSION,
+      cycle: 0,
+      swapUsed: false,
+      supplementalAdded: false,
+      appointmentOccurrenceId: occurrence._id,
+      scheduleRevision: occurrence.scheduleRevision,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const plan = await ctx.db.get(planId);
+    if (plan) await insertMissions(ctx, { plan, missions: planned.missions, cycle: 0, startOrdinal: 0 });
     return planId;
   },
 });
@@ -100,6 +164,16 @@ export const openMission = mutation({
       throw new ConvexError("This Mission is no longer available");
     }
     if (mission.status === "blocked") throw new ConvexError("This Mission needs to be swapped");
+    const availability = mission.availability ?? (mission.launch.kind === "practice" || mission.launch.kind === "digest" || mission.launch.kind === "capture" ? "anytime" : "coach_window");
+    if (availability === "coach_window") {
+      const policy = await effectiveCoachPolicy(ctx, userId);
+      if (!policy.unrestricted) {
+        const now = Date.now();
+        if (!await activeCoachOccurrence(ctx, learningProfile._id, now)) {
+          throw new ConvexError({ code: "COACH_CAPABILITY_UNAVAILABLE" });
+        }
+      }
+    }
     if (mission.status === "pending") {
       await ctx.db.patch(args.missionId, { status: "in_progress", startedAt: Date.now(), updatedAt: Date.now() });
     }
@@ -133,9 +207,13 @@ export const swapMission = mutation({
       timeZone: plan.timeZone,
       now: Date.now(),
     });
+    const policy = await effectiveCoachPolicy(ctx, userId);
+    const hasCoachWindow = Boolean(plan.appointmentOccurrenceId) && !freeSwap;
     const candidates = planDailyMissions(state, {
       cycle: 1,
       existingActivityIds: missions.map((item) => item.activityId),
+      coachWindow: hasCoachWindow,
+      coachMissionCount: hasCoachWindow ? policy.settings.appointmentMissionCounts[state.rhythm] : 0,
     }).missions;
     const replacement = candidates.find((candidate) => candidate.family === mission.family) ?? candidates[0];
     if (!replacement) throw new ConvexError("No suitable replacement is available");
@@ -171,9 +249,13 @@ export const addMore = mutation({
       timeZone: plan.timeZone,
       now: Date.now(),
     });
+    const policy = await effectiveCoachPolicy(ctx, userId);
+    const hasCoachWindow = Boolean(plan.appointmentOccurrenceId);
     const extra = planDailyMissions(state, {
       cycle: 1,
       existingActivityIds: live.map((mission) => mission.activityId),
+      coachWindow: hasCoachWindow,
+      coachMissionCount: hasCoachWindow ? policy.settings.appointmentMissionCounts[state.rhythm] : 0,
     }).missions.slice(0, MASTERY_MAX_DAILY_MISSIONS - live.length);
     if (!extra.length) throw new ConvexError("No additional Missions are available today");
     await insertMissions(ctx, { plan, missions: extra, cycle: 1, startOrdinal: live.length });

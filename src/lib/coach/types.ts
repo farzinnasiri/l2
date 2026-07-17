@@ -70,4 +70,5 @@ export type CoachTurnContext = {
   quickAction?: CoachQuickAction;
   conversationFocus?: ResolvedConversationFocus;
   openingInstruction?: string;
+  coachBrief?: string;
 };
