@@ -364,7 +364,7 @@ function RecentlyCapturedPanel({ terms }: { terms: Doc<"terms">[] }) {
                 </div>
                 <IconTooltip label="Open term library">
                     <Button asChild variant="ghost" size="icon-sm" aria-label="Open term library">
-                        <Link href="/" onClick={() => playSound("navigation.forward")}>
+                        <Link href="/library" onClick={() => playSound("navigation.forward")}>
                             <ArrowRight className="size-4" />
                         </Link>
                     </Button>

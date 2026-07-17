@@ -16,7 +16,7 @@ describe("PWA configuration", () => {
   it("defines a stable, standalone app identity", () => {
     expect(manifest).toMatchObject({
       id: "/",
-      start_url: "/",
+      start_url: "/home",
       scope: "/",
       display: "standalone",
       name: "L2",

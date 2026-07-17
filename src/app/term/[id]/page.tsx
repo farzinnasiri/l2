@@ -71,7 +71,7 @@ export default function TermDetail() {
             router.back();
             return;
         }
-        router.push("/");
+        router.push("/library");
     };
 
     useEffect(() => {
@@ -84,7 +84,7 @@ export default function TermDetail() {
         if (termDoc === undefined) return;
         if (!termDoc) {
             toast.error("Term not found");
-            router.push("/");
+            router.push("/library");
             return;
         }
         const data = termFromDoc(termDoc);
@@ -201,7 +201,7 @@ export default function TermDetail() {
     const handleDelete = async () => {
         if (!user || !id) return;
         await removeTerm({ id: id as Id<"terms"> });
-        router.push("/");
+        router.push("/library");
         toast.success("Deleted");
     }
 

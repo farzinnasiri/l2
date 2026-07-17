@@ -11,7 +11,7 @@ function missionHref(mission: Doc<"masteryMissions">) {
     : mission.launch.kind === "digest"
       ? "/feed"
       : mission.launch.kind === "capture"
-        ? "/"
+        ? "/library"
         : "/chat";
   return `${route}?mission=${mission._id}`;
 }

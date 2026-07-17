@@ -115,7 +115,7 @@ Blue is the default accent. Theme color is a pre-paint concern: a valid local pr
 
 ### Brand Mark
 
-The canonical L2 mark is the smiling green companion face at `public/brand/l2-face-smile.svg`. Product wordmarks, favicons, and install icons derive from this asset and keep its happy-expression palette intact. Email artwork uses the transparent face-only variant so it sits naturally on the message background. Dynamic companion expressions remain contextual UI; they do not redefine the static brand mark.
+The canonical L2 mark is the smiling green companion face at `public/brand/l2-face-smile.svg`. Product wordmarks and email artwork use the transparent face-only variant so the mark sits naturally on its surrounding surface; favicons and install icons derive from the same happy-expression palette. Dynamic companion expressions remain contextual UI; they do not redefine the static brand mark.
 
 **The Significance Rule.** Feedback intensity must match learning significance. A routine tap is nearly invisible; a saved term is affirmative; an incorrect answer is a gentle nudge; a completed session may become a short ritual.
 

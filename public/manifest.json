@@ -3,7 +3,7 @@
     "short_name": "L2",
     "description": "A simple language learning app.",
     "id": "/",
-    "start_url": "/",
+    "start_url": "/home",
     "scope": "/",
     "display": "standalone",
     "orientation": "portrait-primary",

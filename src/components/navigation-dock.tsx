@@ -39,7 +39,7 @@ const NAV_ITEMS: NavItem[] = [
     },
     {
         name: "Library",
-        path: "/",
+        path: "/library",
         icon: Library,
     },
 ];

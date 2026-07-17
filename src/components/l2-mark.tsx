@@ -9,9 +9,9 @@ export function L2Mark({
   priority?: boolean;
 }) {
   return (
-    // The SVG is the canonical mark; PNG derivatives are reserved for platform surfaces.
+    // Product surfaces use the face-only mark so it inherits their background.
     <Image
-      src="/brand/l2-face-smile.svg"
+      src="/brand/l2-face-smile-transparent.svg"
       alt="L2"
       width={512}
       height={512}
