@@ -81,6 +81,7 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         : null, [account, learningProfile]);
     const publicRoute =
         pathname.startsWith('/onboarding') ||
+        pathname.startsWith('/commitment') ||
         pathname.startsWith('/login') ||
         pathname.startsWith('/sign-in') ||
         pathname.startsWith('/sign-up') ||
