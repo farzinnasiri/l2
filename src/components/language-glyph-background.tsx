@@ -84,7 +84,7 @@ function MarginColumn({ side }: { side: "left" | "right" }) {
     );
 }
 
-export function HomeMarginConcepts() {
+export function LanguageGlyphBackground() {
     return (
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
             <MarginColumn side="left" />

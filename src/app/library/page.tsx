@@ -14,6 +14,7 @@ import { api } from "../../../convex/_generated/api";
 import { LanguageProfileSwitcher } from "@/components/language-profile-switcher";
 import { useLanguage } from "@/components/language-context";
 import { L2Mark } from "@/components/l2-mark";
+import { LanguageGlyphBackground } from "@/components/language-glyph-background";
 
 export default function LibraryPage() {
   const { user, loading } = useAuth();
@@ -51,7 +52,8 @@ export default function LibraryPage() {
 
   return (
     <ProtectedRoute>
-      <main className={`${APP_SHELL} pb-24`}>
+      <main className={`${APP_SHELL} relative isolate overflow-hidden pb-24`}>
+        <LanguageGlyphBackground />
         <header className={`${APP_HEADER} sticky top-0 z-40`}>
           <div className={`${PAGE_CONTAINER} flex items-center justify-between py-3`}>
             <div className="flex items-center gap-3">
@@ -65,7 +67,7 @@ export default function LibraryPage() {
           </div>
         </header>
 
-        <div className={`${PAGE_CONTAINER} pt-5`}>
+        <div className={`${PAGE_CONTAINER} relative z-10 pt-5`}>
           <TermList latestTerm={latestTerm} />
         </div>
 

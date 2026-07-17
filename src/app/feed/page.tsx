@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { useStartFocusedChat } from "@/hooks/use-start-focused-chat";
 import { useLanguage } from "@/components/language-context";
 import { LanguageProfileSwitcher } from "@/components/language-profile-switcher";
+import { LanguageGlyphBackground } from "@/components/language-glyph-background";
 
 type TabId = 'today' | 'imports' | 'archive' | 'bookmarks';
 
@@ -111,7 +112,8 @@ export default function FeedPage() {
 
     return (
         <>
-            <div className="h-[100dvh] bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background)_34rem)] flex flex-col overflow-hidden">
+            <div className="relative isolate flex h-[100dvh] flex-col overflow-hidden bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background)_34rem)]">
+                <LanguageGlyphBackground />
                 {/* Header */}
                 <div className={`flex-none z-40 ${APP_HEADER}`}>
                     <div className={`${PAGE_CONTAINER} py-4`}>
@@ -157,7 +159,7 @@ export default function FeedPage() {
                 </div>
 
                 {/* Content */}
-                <div className="flex-1 overflow-y-auto pb-32">
+                <div className="relative z-10 flex-1 overflow-y-auto pb-32">
                     <div className={`${PAGE_CONTAINER} py-6`}>
                         {/* Loading state */}
                         {digestDocs === undefined ? (

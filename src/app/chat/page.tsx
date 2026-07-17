@@ -70,6 +70,7 @@ import { ConversationFocusBar } from "@/components/chat/conversation-focus-bar";
 import { ConversationFocusPicker } from "@/components/chat/conversation-focus-picker";
 import { ContentReader } from "@/components/digest/content-reader";
 import { contentItemFromDoc } from "@/lib/convex-mappers";
+import { LanguageGlyphBackground } from "@/components/language-glyph-background";
 
 // =============================================================================
 // Types
@@ -1323,7 +1324,8 @@ export default function ChatPage() {
         && sessionRoleplay.turnCount >= sessionRoleplay.maxTurns;
 
     return (
-        <div className="flex h-screen flex-col overflow-hidden bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background)_34rem)]">
+        <div className="relative isolate flex h-screen flex-col overflow-hidden bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background)_34rem)]">
+            <LanguageGlyphBackground />
             {/* Header */}
             <header className={`fixed left-0 right-0 top-0 z-[100] px-4 py-4 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] ${APP_HEADER}`}>
               <div className="relative mx-auto flex min-h-18 w-full max-w-2xl items-center gap-3">
@@ -1424,7 +1426,7 @@ export default function ChatPage() {
 
             {/* Chat Area */}
             <MessageScrollerProvider autoScroll defaultScrollPosition="end">
-                <MessageScroller className="flex-1 w-full h-full relative z-0">
+                <MessageScroller className="relative z-10 h-full w-full flex-1">
                     <MessageScrollerViewport
                         style={{
                             WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 120px, black calc(100% - 250px), transparent calc(100% - 140px))',
