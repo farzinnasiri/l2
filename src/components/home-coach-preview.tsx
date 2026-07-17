@@ -7,6 +7,7 @@ import { MasteryMissions, type MasteryOverview } from "@/components/mastery-miss
 import { useL2ExpressionSequence } from "@/components/l2-face/use-l2-expression-sequence";
 import { useCoachAvailability } from "@/components/coach-availability-provider";
 import { L2AvailabilityCompanion } from "@/components/l2-availability-companion";
+import { LANGUAGES, useLanguage } from "@/components/language-context";
 
 type BriefData = {
   battery: number;
@@ -28,11 +29,18 @@ export function HomeCoachPreview({ firstName, data, mastery }: {
   mastery: MasteryOverview;
 }) {
   const { availability } = useCoachAvailability();
-  const brief = useMemo(() => buildHomeBrief({
-    firstName,
-    ...data,
-    localHour: new Date().getHours(),
-  }), [data, firstName]);
+  const { language } = useLanguage();
+  const brief = useMemo(() => {
+    const now = new Date();
+    return buildHomeBrief({
+      firstName,
+      ...data,
+      languageLabel: LANGUAGES[language].label,
+      localDateKey: now.toLocaleDateString("en-CA"),
+      localDay: now.getDay(),
+      localHour: now.getHours(),
+    });
+  }, [data, firstName, language]);
   const settleExpression = availability?.state === "limited" ? "sleepy" : brief.expression;
   const expression = useL2ExpressionSequence({
     target: "home-coach",
