@@ -20,6 +20,8 @@ import type * as coachAvailability from "../coachAvailability.js";
 import type * as coachBriefs from "../coachBriefs.js";
 import type * as coachPolicies from "../coachPolicies.js";
 import type * as coachReminders from "../coachReminders.js";
+import type * as commitmentNarration from "../commitmentNarration.js";
+import type * as commitmentNarrationActions from "../commitmentNarrationActions.js";
 import type * as crons from "../crons.js";
 import type * as dashboard from "../dashboard.js";
 import type * as digest from "../digest.js";
@@ -90,6 +92,8 @@ declare const fullApi: ApiFromModules<{
   coachBriefs: typeof coachBriefs;
   coachPolicies: typeof coachPolicies;
   coachReminders: typeof coachReminders;
+  commitmentNarration: typeof commitmentNarration;
+  commitmentNarrationActions: typeof commitmentNarrationActions;
   crons: typeof crons;
   dashboard: typeof dashboard;
   digest: typeof digest;

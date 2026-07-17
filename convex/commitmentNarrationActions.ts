@@ -1,0 +1,73 @@
+"use node";
+
+import { createHash } from "node:crypto";
+import { ConvexError, v } from "convex/values";
+import { action } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { AI_MODELS } from "../src/constants/ai-models";
+import { generateSpeechFile } from "../src/lib/ai-service";
+import {
+  COMMITMENT_NARRATION,
+  COMMITMENT_NARRATION_DIRECTION,
+  COMMITMENT_NARRATION_VERSION,
+  COMMITMENT_NARRATION_VOICE,
+} from "../src/components/onboarding/commitment-narration";
+
+export const generateAll = action({
+  args: { replace: v.optional(v.boolean()) },
+  returns: v.object({ generated: v.number(), unchanged: v.number() }),
+  handler: async (ctx, args) => {
+    const state: {
+      isAdmin: boolean;
+      assets: Array<{ beatId: string; storageId: string; contentHash: string }>;
+    } = await ctx.runQuery(internal.commitmentNarration.getGenerationState, {
+      version: COMMITMENT_NARRATION_VERSION,
+    });
+    if (!state.isAdmin) throw new ConvexError("Admin access required");
+
+    const existingByBeat = new Map(state.assets.map((asset) => [asset.beatId, asset]));
+    let generated = 0;
+    let unchanged = 0;
+
+    for (const script of COMMITMENT_NARRATION) {
+      const contentHash = createHash("sha256")
+        .update(JSON.stringify({
+          text: script.text,
+          direction: COMMITMENT_NARRATION_DIRECTION,
+          voice: COMMITMENT_NARRATION_VOICE,
+          model: AI_MODELS.tts,
+          version: COMMITMENT_NARRATION_VERSION,
+        }))
+        .digest("hex");
+      const existing = existingByBeat.get(script.beatId);
+      if (!args.replace && existing?.contentHash === contentHash) {
+        unchanged += 1;
+        continue;
+      }
+
+      const bytes = await generateSpeechFile(script.text, {
+        voiceId: COMMITMENT_NARRATION_VOICE,
+        instructions: COMMITMENT_NARRATION_DIRECTION,
+        responseFormat: "mp3",
+      });
+      const audioBuffer = new ArrayBuffer(bytes.byteLength);
+      new Uint8Array(audioBuffer).set(bytes);
+      const storageId = await ctx.storage.store(new Blob([audioBuffer], { type: "audio/mpeg" }));
+      const replacedStorageId = await ctx.runMutation(
+        internal.commitmentNarration.saveGeneratedAsset,
+        {
+          beatId: script.beatId,
+          version: COMMITMENT_NARRATION_VERSION,
+          storageId,
+          contentHash,
+          voice: COMMITMENT_NARRATION_VOICE,
+          model: AI_MODELS.tts,
+        },
+      );
+      if (replacedStorageId) await ctx.storage.delete(replacedStorageId);
+      generated += 1;
+    }
+
+    return { generated, unchanged };
+  },
+});

@@ -24,7 +24,7 @@ export const COMMITMENT_BEATS: CommitmentBeat[] = [
     title: "I want to be straight with you.",
     expression: "thinking",
     aside: "Can I be honest?",
-    action: "I’m listening",
+    action: "Okay",
   },
   {
     id: "messy",
@@ -32,7 +32,7 @@ export const COMMITMENT_BEATS: CommitmentBeat[] = [
     title: "Learning a language is messy.",
     expression: "confused",
     aside: "Messy is normal.",
-    action: "Keep going",
+    action: "I understand",
   },
   {
     id: "support",
@@ -40,7 +40,7 @@ export const COMMITMENT_BEATS: CommitmentBeat[] = [
     title: "You won’t do it alone.",
     expression: "happy",
     aside: "I’ll pay attention.",
-    action: "Okay, real talk",
+    action: "Go on",
   },
   {
     id: "real-talk",
@@ -56,7 +56,7 @@ export const COMMITMENT_BEATS: CommitmentBeat[] = [
     title: "Here’s the deal.",
     expression: "winking",
     aside: "I’ll go first.",
-    action: "I can promise that",
+    action: "I promise",
   },
   {
     id: "signature",

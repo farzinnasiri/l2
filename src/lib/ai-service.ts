@@ -481,17 +481,34 @@ export const generateSpeechAudio = async (
     speed: Speed,
     voiceId: string,
 ): Promise<string> => {
+    const bytes = await generateSpeechFile(text, {
+        voiceId,
+        speed,
+        responseFormat: TTS_AUDIO_FORMAT,
+    });
+    return Buffer.from(bytes).toString("base64");
+};
+
+export const generateSpeechFile = async (
+    text: string,
+    options: {
+        voiceId: string;
+        speed?: Speed;
+        instructions?: string;
+        responseFormat: "mp3" | "pcm";
+    },
+): Promise<Uint8Array> => {
     const openai = new OpenAI({ apiKey: getOpenAIApiKey() });
-    const voice = OPENAI_TTS_VOICE_MAP[voiceId] || OPENAI_TTS_VOICE_MAP["female-1"];
+    const voice = OPENAI_TTS_VOICE_MAP[options.voiceId] || OPENAI_TTS_VOICE_MAP["female-1"];
     const response = await openai.audio.speech.create({
         model: AI_MODELS.tts,
         voice,
         input: text,
-        speed: speed === Speed.Slow ? 0.75 : speed === Speed.Fast ? 1.25 : 1,
-        response_format: TTS_AUDIO_FORMAT,
+        instructions: options.instructions,
+        speed: options.speed === Speed.Slow ? 0.75 : options.speed === Speed.Fast ? 1.25 : 1,
+        response_format: options.responseFormat,
     });
-    const buffer = Buffer.from(await response.arrayBuffer());
-    return buffer.toString("base64");
+    return new Uint8Array(await response.arrayBuffer());
 };
 
 function shuffle<T>(array: T[]): T[] {

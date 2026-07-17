@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, AudioLines, RotateCcw } from "lucide-react";
 import { useAuth } from "@/components/auth-context";
 import { L2Face } from "@/components/l2-face/l2-face";
 import { useOnboarding } from "@/components/onboarding-provider";
@@ -13,6 +13,7 @@ import { createWideEvent } from "@/lib/wide-events";
 import { CommitmentBeatCopy, CommitmentSignature } from "./commitment-beat-content";
 import { COMMITMENT_BEATS } from "./commitment-content";
 import { CommitmentProgress, CommitmentSeal } from "./commitment-visuals";
+import { useCommitmentNarration } from "./use-commitment-narration";
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
@@ -27,6 +28,7 @@ export function CommitmentExperience() {
   const { user } = useAuth();
   const { profile } = useOnboarding();
   const { playSound } = useSoundEffects();
+  const narration = useCommitmentNarration();
   const [started, setStarted] = useState(false);
   const [beatIndex, setBeatIndex] = useState(0);
   const [signature, setSignature] = useState("");
@@ -60,6 +62,7 @@ export function CommitmentExperience() {
     playSound("overlay.open");
     setStarted(true);
     trackBeat(0);
+    narration.play(COMMITMENT_BEATS[0].id);
   };
 
   const move = (direction: 1 | -1) => {
@@ -67,12 +70,14 @@ export function CommitmentExperience() {
     if (nextIndex < 0) {
       playSound("navigation.backward");
       setStarted(false);
+      narration.stop();
       return;
     }
     if (nextIndex >= COMMITMENT_BEATS.length) return;
     playSound(direction > 0 ? "navigation.forward" : "navigation.backward");
     setBeatIndex(nextIndex);
     trackBeat(nextIndex);
+    narration.play(COMMITMENT_BEATS[nextIndex].id);
   };
 
   const sign = () => {
@@ -92,8 +97,13 @@ export function CommitmentExperience() {
 
   const leave = () => {
     playSound("navigation.backward");
+    narration.stop();
     router.push("/home");
   };
+
+  const narrationComplete = narration.activeBeat === beat.id && narration.status === "complete";
+  const narrationInProgress = narration.activeBeat === beat.id
+    && (narration.status === "loading" || narration.status === "playing");
 
   return (
     <main className="relative min-h-dvh overflow-x-hidden bg-background text-foreground">
@@ -140,8 +150,13 @@ export function CommitmentExperience() {
               <p className="mx-auto mt-5 max-w-xl text-lg leading-8 text-muted-foreground sm:text-xl">
                 Not terms and conditions. Just something honest between you and me.
               </p>
-              <Button onClick={begin} size="lg" className="mt-8 h-12 rounded-full px-7 text-base font-semibold shadow-lg shadow-primary/15">
-                I’m listening
+              <Button
+                onClick={begin}
+                size="lg"
+                disabled={!narration.assetsReady}
+                className="mt-8 h-12 rounded-full px-7 text-base font-semibold shadow-lg shadow-primary/15"
+              >
+                {narration.assetsReady ? "Okay, tell me" : "Getting ready…"}
                 <ArrowRight className="size-5" />
               </Button>
             </motion.div>
@@ -166,15 +181,24 @@ export function CommitmentExperience() {
                     className="!w-[clamp(7rem,28vw,9rem)] lg:!w-[clamp(11rem,18vw,14.5rem)]"
                   />
                 </motion.div>
-                <motion.div
+                <motion.button
+                  type="button"
+                  onClick={() => narration.replay(beat.id)}
+                  disabled={narrationInProgress}
+                  aria-label={narrationInProgress ? "L2 is speaking" : "Hear this again"}
                   key={beat.aside}
                   initial={reduceMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: reduceMotion ? 0 : 0.18, duration: 0.3, ease: EASE_OUT }}
-                  className="relative max-w-48 rounded-xl border border-border/80 bg-card px-4 py-3 text-sm font-medium shadow-sm before:absolute before:-left-2 before:top-1/2 before:size-3 before:-translate-y-1/2 before:rotate-45 before:border-b before:border-l before:border-border/80 before:bg-card lg:before:-top-2 lg:before:left-1/2 lg:before:-translate-x-1/2 lg:before:translate-y-0 lg:before:border-l lg:before:border-t lg:before:border-b-0"
+                  className="relative inline-flex max-w-52 items-center gap-2 rounded-xl border border-border/80 bg-card px-4 py-3 text-left text-sm font-medium shadow-sm transition-colors hover:border-foreground/20 disabled:cursor-default disabled:hover:border-border/80 before:absolute before:-left-2 before:top-1/2 before:size-3 before:-translate-y-1/2 before:rotate-45 before:border-b before:border-l before:border-border/80 before:bg-card lg:before:-top-2 lg:before:left-1/2 lg:before:-translate-x-1/2 lg:before:translate-y-0 lg:before:border-l lg:before:border-t lg:before:border-b-0"
                 >
-                  {beat.aside}
-                </motion.div>
+                  <span>{narrationInProgress ? "I’m speaking…" : beat.aside}</span>
+                  {narrationInProgress ? (
+                    <AudioLines className="size-4 shrink-0 animate-pulse text-primary" aria-hidden="true" />
+                  ) : (
+                    <RotateCcw className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  )}
+                </motion.button>
               </aside>
 
               <AnimatePresence mode="wait">
@@ -197,7 +221,7 @@ export function CommitmentExperience() {
                         value={signature}
                         onChange={setSignature}
                         onSign={sign}
-                        disabled={signature.trim().length < 2}
+                        disabled={signature.trim().length < 2 || !narrationComplete}
                       />
                     ) : (
                       <CommitmentBeatCopy id={beat.id} name={learnerName} />
@@ -213,8 +237,13 @@ export function CommitmentExperience() {
                   <ArrowLeft className="size-4" />
                   Back
                 </Button>
-                <Button onClick={() => move(1)} size="lg" className="h-12 rounded-full px-6 text-base font-semibold shadow-lg shadow-primary/15 sm:px-8">
-                  {beat.action}
+                <Button
+                  onClick={() => move(1)}
+                  size="lg"
+                  disabled={!narrationComplete}
+                  className="h-12 rounded-full px-6 text-base font-semibold shadow-lg shadow-primary/15 sm:px-8"
+                >
+                  {narrationInProgress ? "L2 is speaking…" : beat.action}
                   <ArrowRight className="size-5" />
                 </Button>
               </div>
