@@ -1,0 +1,150 @@
+.page {
+  --landing-paper: oklch(0.985 0.011 150);
+  --landing-raised: oklch(0.996 0.006 150);
+  --landing-ink: oklch(0.19 0.018 155);
+  --landing-pencil: oklch(0.48 0.026 155);
+  --landing-line: oklch(0.89 0.025 150);
+  --landing-green: oklch(0.51 0.145 151);
+  --landing-green-dark: oklch(0.34 0.1 151);
+  --landing-green-soft: oklch(0.945 0.038 151);
+
+  min-height: 100svh;
+  overflow: clip;
+  background: var(--landing-paper);
+  color: var(--landing-ink);
+  color-scheme: light;
+}
+
+.page main:focus {
+  outline: none;
+}
+
+.skipLink {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  transform: translateY(-160%);
+  border-radius: 0.375rem;
+  background: var(--landing-ink);
+  padding: 0.7rem 1rem;
+  color: var(--landing-raised);
+  font-size: 0.875rem;
+  font-weight: 650;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.skipLink:focus {
+  transform: translateY(0);
+}
+
+.focusable:focus-visible,
+.skipLink:focus-visible {
+  outline: 3px solid color-mix(in oklch, var(--landing-green) 45%, transparent);
+  outline-offset: 3px;
+}
+
+.page :global(::selection) {
+  background: var(--landing-green-soft);
+  color: var(--landing-green-dark);
+}
+
+.container {
+  width: min(100% - 2.5rem, 72rem);
+  margin-inline: auto;
+}
+
+.heroWord {
+  color: var(--landing-green-dark);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklch, var(--landing-green) 35%, transparent);
+  text-decoration-thickness: 0.1em;
+  text-underline-offset: 0.12em;
+}
+
+.primaryAction,
+.secondaryAction {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border-radius: 0.5rem;
+  padding: 0.65rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1;
+  transition:
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.primaryAction {
+  background: var(--landing-green-dark);
+  color: var(--landing-raised);
+}
+
+.primaryAction:hover {
+  background: var(--landing-green);
+}
+
+.secondaryAction {
+  border: 1px solid var(--landing-line);
+  background: transparent;
+  color: var(--landing-ink);
+}
+
+.secondaryAction:hover {
+  border-color: color-mix(in oklch, var(--landing-green) 45%, var(--landing-line));
+  background: var(--landing-raised);
+}
+
+.primaryAction:active,
+.secondaryAction:active {
+  transform: scale(0.97);
+}
+
+.productFrame {
+  border: 1px solid var(--landing-line);
+  border-radius: 1.05rem;
+  background: var(--landing-raised);
+  box-shadow: 0 1.5rem 4rem oklch(0.24 0.04 151 / 8%);
+}
+
+.coachPanel {
+  background: var(--landing-green-soft);
+}
+
+.missionRow + .missionRow {
+  border-top: 1px solid var(--landing-line);
+}
+
+.stepLine {
+  background: var(--landing-line);
+}
+
+.stepNode {
+  border: 1px solid color-mix(in oklch, var(--landing-green) 35%, var(--landing-line));
+  background: var(--landing-paper);
+  color: var(--landing-green-dark);
+}
+
+.rhythmRule {
+  background: color-mix(in oklch, var(--landing-green) 20%, var(--landing-line));
+}
+
+@media (max-width: 639px) {
+  .container {
+    width: min(100% - 2rem, 72rem);
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primaryAction,
+  .secondaryAction,
+  .skipLink {
+    transition-duration: 0.01ms;
+  }
+}

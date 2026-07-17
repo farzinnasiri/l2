@@ -30,6 +30,7 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
     const ensureAttemptedFor = useRef<string | null>(null);
     const router = useRouter();
     const pathname = usePathname();
+    const isLandingRoute = /^\/landing[123](?:\/|$)/.test(pathname);
 
     useEffect(() => {
         if (authLoading) return;
@@ -39,7 +40,7 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         }
 
         if (FEATURES.EMAIL_VERIFICATION_REQUIRED && !user.emailVerified) {
-            if (!pathname.startsWith('/verify-email') && !pathname.startsWith('/login')) {
+            if (!pathname.startsWith('/verify-email') && !pathname.startsWith('/login') && !isLandingRoute) {
                 router.push('/verify-email');
             }
             return;
@@ -56,7 +57,7 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
                 console.error("Failed to create Convex user profile:", error);
             });
         }
-    }, [user, authLoading, pathname, router, account, ensureCurrentUser]);
+    }, [user, authLoading, pathname, router, account, ensureCurrentUser, isLandingRoute]);
 
     const loading = authLoading || (!!user && (account === undefined || learningProfile === undefined));
     const profile: UserProfile | null = useMemo(() => account && learningProfile
@@ -85,7 +86,8 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         pathname.startsWith('/login') ||
         pathname.startsWith('/sign-in') ||
         pathname.startsWith('/sign-up') ||
-        pathname.startsWith('/verify-email');
+        pathname.startsWith('/verify-email') ||
+        isLandingRoute;
     const shouldRedirectToOnboarding = !loading && !!user && profile?.setupStatus !== 'completed' && !publicRoute;
 
     useEffect(() => {

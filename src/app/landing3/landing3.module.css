@@ -1,0 +1,1062 @@
+.page {
+  --lp-paper: oklch(0.985 0.008 150);
+  --lp-raised: oklch(0.997 0.004 150);
+  --lp-ink: oklch(0.2 0.018 155);
+  --lp-pencil: oklch(0.5 0.025 155);
+  --lp-line: oklch(0.88 0.018 155);
+  --lp-green: oklch(0.48 0.13 155);
+  --lp-green-dark: oklch(0.31 0.09 155);
+  --lp-green-soft: oklch(0.94 0.04 155);
+  min-height: 100dvh;
+  overflow: hidden;
+  background: var(--lp-paper);
+  color: var(--lp-ink);
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.content:focus {
+  outline: none;
+}
+
+.skipLink {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  transform: translateY(-180%);
+  border: 1px solid var(--lp-green);
+  border-radius: 0.4rem;
+  background: var(--lp-raised);
+  padding: 0.75rem 1rem;
+  color: var(--lp-ink);
+  font-weight: 700;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.skipLink:focus {
+  transform: translateY(0);
+}
+
+.siteHeader {
+  display: flex;
+  width: min(100% - 2rem, 78rem);
+  min-height: 5.25rem;
+  margin: 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--lp-line);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  border-radius: 0.45rem;
+  color: var(--lp-ink);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+
+.brand img {
+  display: block;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.8rem, 2vw, 1.6rem);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.nav a,
+.footer a {
+  text-decoration: none;
+}
+
+.rhythmLink,
+.signIn {
+  color: var(--lp-pencil);
+  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rhythmLink:hover,
+.signIn:hover {
+  color: var(--lp-ink);
+}
+
+.navCta,
+.primaryCta {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border-radius: 0.45rem;
+  background: var(--lp-green-dark);
+  color: oklch(0.985 0.006 155);
+  font-weight: 750;
+  text-decoration: none;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.navCta {
+  padding: 0 1rem;
+}
+
+.navCta svg,
+.primaryCta svg,
+.missionLine a svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.navCta:hover,
+.primaryCta:hover {
+  background: var(--lp-green);
+}
+
+.navCta:active,
+.primaryCta:active {
+  transform: scale(0.97);
+}
+
+.brand:focus-visible,
+.nav a:focus-visible,
+.heroActions a:focus-visible,
+.missionLine a:focus-visible,
+.rhythmTopline a:focus-visible,
+.deal a:focus-visible,
+.footer a:focus-visible {
+  outline: 3px solid color-mix(in oklch, var(--lp-green) 45%, transparent);
+  outline-offset: 4px;
+}
+
+.hero {
+  display: grid;
+  width: min(100% - 2rem, 78rem);
+  min-height: min(52rem, calc(100dvh - 5.25rem));
+  margin: 0 auto;
+  grid-template-columns: minmax(0, 0.92fr) minmax(25rem, 1.08fr);
+  align-items: center;
+  gap: clamp(3rem, 7vw, 7.5rem);
+  padding: clamp(4.5rem, 9vw, 8rem) 0;
+}
+
+.heroCopy {
+  max-width: 39rem;
+}
+
+.heroKicker {
+  margin: 0 0 1.5rem;
+  color: var(--lp-green-dark);
+  font-size: 0.875rem;
+  font-weight: 750;
+}
+
+.hero h1 {
+  max-width: 12ch;
+  margin: 0;
+  font-size: clamp(3.05rem, 6.9vw, 6.6rem);
+  font-weight: 750;
+  letter-spacing: -0.068em;
+  line-height: 0.94;
+  text-wrap: balance;
+}
+
+.heroBody {
+  max-width: 39rem;
+  margin: 2rem 0 0;
+  color: var(--lp-pencil);
+  font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+  line-height: 1.6;
+}
+
+.heroActions {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  margin-top: 2.2rem;
+}
+
+.primaryCta {
+  min-height: 3.15rem;
+  padding: 0 1.25rem;
+}
+
+.textCta,
+.dealSignIn {
+  color: var(--lp-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-underline-offset: 0.28rem;
+  text-decoration-thickness: 1px;
+}
+
+.textCta:hover,
+.dealSignIn:hover {
+  text-decoration: underline;
+}
+
+.heroVisual {
+  position: relative;
+  padding: 1.75rem 0 0 1.75rem;
+}
+
+.heroVisual::before {
+  position: absolute;
+  inset: 0 auto 2rem 0;
+  width: 1px;
+  background: var(--lp-line);
+  content: "";
+}
+
+.marginNote {
+  max-width: 25rem;
+  margin: 0 0 1.25rem;
+  color: var(--lp-pencil);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.coachNote {
+  border: 1px solid var(--lp-line);
+  border-radius: 1rem;
+  background: var(--lp-raised);
+  box-shadow: 0 1.2rem 3.5rem oklch(0.25 0.03 155 / 0.08);
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.noteTopline,
+.rhythmTopline,
+.conversationBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.noteIdentity,
+.conversationTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.noteIdentity > span {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.noteIdentity strong,
+.conversationTitle {
+  font-size: 0.86rem;
+}
+
+.noteIdentity small,
+.noteStatement span,
+.focusPhrase small,
+.sourceLine small,
+.reviewRow small,
+.reviewHeading span,
+.nextAction > span:first-child {
+  color: var(--lp-pencil);
+  font-size: 0.72rem;
+  font-weight: 680;
+}
+
+.status {
+  border-radius: 999px;
+  background: var(--lp-green-soft);
+  padding: 0.35rem 0.65rem;
+  color: var(--lp-green-dark);
+  font-size: 0.7rem;
+  font-weight: 750;
+}
+
+.noteStatement {
+  margin-top: 2rem;
+}
+
+.noteStatement p {
+  max-width: 36rem;
+  margin: 0.55rem 0 0;
+  font-size: clamp(1.12rem, 2vw, 1.45rem);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.35;
+}
+
+.noteDivider {
+  height: 1px;
+  margin-top: 2rem;
+  background: var(--lp-line);
+}
+
+.focusPhrase {
+  display: grid;
+  margin-top: 1.8rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.8rem;
+  border-radius: 0.75rem;
+  background: var(--lp-green-soft);
+  padding: 1rem;
+  color: var(--lp-green-dark);
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.focusPhrase svg {
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.15rem;
+}
+
+.focusPhrase span {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.focusPhrase small {
+  color: color-mix(in oklch, var(--lp-green-dark) 70%, transparent);
+}
+
+.noteFooter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+  margin-top: 1.4rem;
+  color: var(--lp-pencil);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.sequence {
+  width: min(100% - 2rem, 78rem);
+  margin: 0 auto;
+  border-top: 1px solid var(--lp-line);
+}
+
+.chapter {
+  display: grid;
+  grid-template-columns: minmax(17rem, 0.74fr) minmax(0, 1.26fr);
+  gap: clamp(3rem, 9vw, 8.5rem);
+  padding: clamp(5.5rem, 11vw, 10rem) 0;
+  border-bottom: 1px solid var(--lp-line);
+}
+
+.chapterIntro {
+  align-self: start;
+}
+
+.chapterName {
+  margin: 0 0 2rem;
+  color: var(--lp-green-dark);
+  font-size: 0.9rem;
+  font-weight: 780;
+}
+
+.chapter h2 {
+  max-width: 13ch;
+  margin: 0;
+  font-size: clamp(2.25rem, 4.5vw, 4.6rem);
+  font-weight: 730;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.chapterBody {
+  max-width: 32rem;
+  margin: 1.7rem 0 0;
+  color: var(--lp-pencil);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.chapterEvidence {
+  align-self: center;
+}
+
+.preparation,
+.reviewSheet,
+.rhythm {
+  border-top: 1px solid var(--lp-ink);
+}
+
+.sourceLine {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1.4rem 0;
+  border-bottom: 1px solid var(--lp-line);
+}
+
+.sourceIcon {
+  display: grid;
+  width: 2.4rem;
+  height: 2.4rem;
+  place-items: center;
+  border: 1px solid var(--lp-line);
+  border-radius: 50%;
+  color: var(--lp-green-dark);
+}
+
+.sourceIcon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.sourceLine div {
+  display: grid;
+  gap: 0.32rem;
+}
+
+.sourceLine strong {
+  font-size: 1rem;
+}
+
+.sourceLine p {
+  margin: 0;
+  color: var(--lp-pencil);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.threadConnector {
+  display: none;
+}
+
+.missionLine {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 1.5rem;
+  border-radius: 0.85rem;
+  background: var(--lp-green-dark);
+  padding: 1.3rem;
+  color: oklch(0.985 0.006 155);
+}
+
+.missionLine > span {
+  color: oklch(0.88 0.04 155);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.missionLine strong {
+  max-width: 30rem;
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+
+.missionLine a {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+  color: inherit;
+  font-size: 0.8rem;
+  font-weight: 730;
+  text-underline-offset: 0.2rem;
+}
+
+.conversation {
+  overflow: hidden;
+  border: 1px solid var(--lp-line);
+  border-radius: 1rem;
+  background: var(--lp-raised);
+}
+
+.conversationBar {
+  min-height: 4rem;
+  border-bottom: 1px solid var(--lp-line);
+  padding: 0 1.1rem;
+}
+
+.conversationBar > span:last-child {
+  color: var(--lp-pencil);
+  font-size: 0.72rem;
+  font-weight: 680;
+}
+
+.focusBar {
+  display: flex;
+  gap: 0.65rem;
+  background: var(--lp-green-soft);
+  padding: 0.75rem 1.1rem;
+  color: var(--lp-green-dark);
+  font-size: 0.78rem;
+  font-weight: 680;
+}
+
+.focusBar span {
+  font-weight: 800;
+}
+
+.dialogue {
+  display: flex;
+  min-height: 23rem;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding: clamp(1.1rem, 3vw, 2rem);
+}
+
+.dialogue p {
+  width: fit-content;
+  max-width: min(84%, 27rem);
+  margin: 0;
+  border-radius: 0.9rem;
+  padding: 0.8rem 1rem;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.coachBubble {
+  border: 1px solid var(--lp-line);
+  background: var(--lp-paper);
+}
+
+.learnerBubble {
+  align-self: flex-end;
+  background: var(--lp-green-dark);
+  color: oklch(0.985 0.006 155);
+}
+
+.coachPrompt {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.8rem;
+  border-top: 1px solid var(--lp-line);
+  padding: 1rem 1.1rem;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.coachPrompt span {
+  color: var(--lp-green-dark);
+  font-weight: 800;
+}
+
+.coachPrompt p {
+  margin: 0;
+  color: var(--lp-pencil);
+}
+
+.reviewHeading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.3rem 0;
+  border-bottom: 1px solid var(--lp-line);
+}
+
+.reviewHeading strong {
+  max-width: 18rem;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+  text-align: right;
+}
+
+.reviewRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1.4rem 0;
+  border-bottom: 1px solid var(--lp-line);
+}
+
+.reviewRow svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.25rem;
+  color: var(--lp-green-dark);
+}
+
+.reviewRow div {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.reviewRow strong {
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+
+.nextAction {
+  margin-top: 1.5rem;
+  border-radius: 0.85rem;
+  background: var(--lp-green-soft);
+  padding: 1.25rem;
+}
+
+.nextAction p {
+  margin: 0.5rem 0 1rem;
+  color: var(--lp-green-dark);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.savedLabel {
+  color: var(--lp-green-dark);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.rhythmTopline {
+  min-height: 4.2rem;
+  border-bottom: 1px solid var(--lp-line);
+}
+
+.rhythmTopline > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.86rem;
+  font-weight: 750;
+}
+
+.rhythmTopline svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--lp-green-dark);
+}
+
+.rhythmTopline a {
+  color: var(--lp-green-dark);
+  font-size: 0.78rem;
+  font-weight: 750;
+  text-underline-offset: 0.2rem;
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-bottom: 1px solid var(--lp-line);
+}
+
+.week > div {
+  display: grid;
+  min-height: 9rem;
+  align-content: space-between;
+  gap: 0.5rem;
+  padding: 1rem 0.75rem;
+  border-right: 1px solid var(--lp-line);
+}
+
+.week > div:last-child {
+  border-right: 0;
+}
+
+.week span {
+  color: var(--lp-pencil);
+  font-size: 0.7rem;
+  font-weight: 680;
+}
+
+.week strong {
+  font-size: 0.84rem;
+}
+
+.week small {
+  color: var(--lp-pencil);
+  font-size: 0.65rem;
+  line-height: 1.35;
+}
+
+.coachDay {
+  background: var(--lp-green-soft);
+  color: var(--lp-green-dark);
+}
+
+.coachDay span,
+.coachDay small {
+  color: color-mix(in oklch, var(--lp-green-dark) 72%, transparent);
+}
+
+.rhythmExplanation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.3rem;
+  padding-top: 1rem;
+  color: var(--lp-pencil);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.rhythmExplanation span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.rhythmExplanation i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+
+.selfDot {
+  border: 1px solid var(--lp-pencil);
+}
+
+.coachDot {
+  background: var(--lp-green);
+}
+
+.deal {
+  padding: clamp(6rem, 12vw, 11rem) 1rem;
+}
+
+.dealInner {
+  display: grid;
+  width: min(100%, 78rem);
+  margin: 0 auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 4.5rem);
+  border-radius: 1rem;
+  background: var(--lp-green-dark);
+  padding: clamp(1.5rem, 5vw, 4.5rem);
+  color: oklch(0.985 0.006 155);
+}
+
+.dealFace {
+  display: grid;
+  width: 7.5rem;
+  height: 7.5rem;
+  place-items: center;
+  border: 1px solid oklch(0.9 0.04 155 / 0.22);
+  border-radius: 50%;
+  background: oklch(0.985 0.006 155);
+}
+
+.dealCopy > p:first-child {
+  margin: 0 0 1rem;
+  color: oklch(0.82 0.06 155);
+  font-size: 0.82rem;
+  font-weight: 740;
+}
+
+.dealCopy h2 {
+  max-width: 17ch;
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 4rem);
+  font-weight: 720;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.dealCopy > p:last-child {
+  max-width: 39rem;
+  margin: 1.35rem 0 0;
+  color: oklch(0.88 0.035 155);
+  font-size: 0.94rem;
+  line-height: 1.65;
+}
+
+.dealActions {
+  display: flex;
+  min-width: 11rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1rem;
+}
+
+.deal .primaryCta {
+  background: oklch(0.985 0.006 155);
+  color: var(--lp-green-dark);
+}
+
+.deal .primaryCta:hover {
+  background: var(--lp-green-soft);
+}
+
+.dealSignIn {
+  color: oklch(0.9 0.025 155);
+  text-align: center;
+}
+
+.footer {
+  display: grid;
+  width: min(100% - 2rem, 78rem);
+  min-height: 8rem;
+  margin: 0 auto;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 2rem;
+  border-top: 1px solid var(--lp-line);
+  color: var(--lp-pencil);
+  font-size: 0.76rem;
+}
+
+.footer p {
+  margin: 0;
+}
+
+.footer > div {
+  display: flex;
+  gap: 1.2rem;
+}
+
+.footer > div a {
+  color: var(--lp-pencil);
+  font-weight: 650;
+}
+
+.footer > div a:hover {
+  color: var(--lp-ink);
+}
+
+@media (max-width: 900px) {
+  .hero {
+    min-height: auto;
+    grid-template-columns: 1fr;
+    gap: 4rem;
+    padding: 5rem 0 6.5rem;
+  }
+
+  .hero h1 {
+    max-width: 11ch;
+  }
+
+  .heroVisual {
+    width: min(100%, 40rem);
+    margin-left: auto;
+  }
+
+  .chapter {
+    grid-template-columns: 1fr;
+    gap: 3.5rem;
+  }
+
+  .chapter h2 {
+    max-width: 15ch;
+  }
+
+  .chapterBody {
+    max-width: 38rem;
+  }
+
+  .dealInner {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .dealActions {
+    grid-column: 2;
+    width: min(100%, 20rem);
+  }
+}
+
+@media (max-width: 640px) {
+  .siteHeader {
+    min-height: 4.5rem;
+  }
+
+  .rhythmLink {
+    display: none;
+  }
+
+  .nav {
+    gap: 0.85rem;
+  }
+
+  .signIn {
+    font-size: 0.8rem;
+  }
+
+  .navCta {
+    min-height: 2.75rem;
+    padding: 0 0.78rem;
+    font-size: 0.78rem;
+  }
+
+  .navCta svg {
+    display: none;
+  }
+
+  .hero {
+    padding: 4rem 0 5.5rem;
+  }
+
+  .hero h1 {
+    max-width: 12ch;
+    font-size: clamp(2.8rem, 15vw, 4.5rem);
+  }
+
+  .heroBody {
+    margin-top: 1.5rem;
+    font-size: 1rem;
+  }
+
+  .heroActions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .primaryCta {
+    width: 100%;
+  }
+
+  .textCta {
+    width: fit-content;
+  }
+
+  .heroVisual {
+    padding-left: 0.9rem;
+  }
+
+  .coachNote {
+    padding: 1rem;
+  }
+
+  .noteStatement {
+    margin-top: 1.5rem;
+  }
+
+  .noteStatement p {
+    font-size: 1.05rem;
+  }
+
+  .noteFooter {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .sequence {
+    width: min(100% - 1.5rem, 78rem);
+  }
+
+  .chapter {
+    gap: 2.8rem;
+    padding: 5.5rem 0;
+  }
+
+  .chapterName {
+    margin-bottom: 1.4rem;
+  }
+
+  .chapter h2 {
+    font-size: clamp(2.2rem, 11vw, 3.4rem);
+  }
+
+  .chapterBody {
+    font-size: 0.94rem;
+  }
+
+  .dialogue {
+    min-height: 20rem;
+    padding: 1rem;
+  }
+
+  .dialogue p {
+    max-width: 90%;
+  }
+
+  .reviewHeading {
+    align-items: start;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .reviewHeading strong {
+    text-align: left;
+  }
+
+  .week {
+    grid-template-columns: 1fr;
+  }
+
+  .week > div {
+    min-height: auto;
+    grid-template-columns: 3rem 1fr auto;
+    align-items: center;
+    border-right: 0;
+    border-bottom: 1px solid var(--lp-line);
+  }
+
+  .week > div:last-child {
+    border-bottom: 0;
+  }
+
+  .week small {
+    text-align: right;
+  }
+
+  .deal {
+    padding: 5.5rem 0.75rem;
+  }
+
+  .dealInner {
+    grid-template-columns: 1fr;
+    padding: 1.35rem;
+  }
+
+  .dealFace {
+    width: 5.5rem;
+    height: 5.5rem;
+  }
+
+  .dealFace img {
+    width: 3.4rem;
+    height: 3.4rem;
+  }
+
+  .dealActions {
+    grid-column: auto;
+    width: 100%;
+  }
+
+  .footer {
+    min-height: auto;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    padding: 2.5rem 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::before,
+  .page *::after {
+    scroll-behavior: auto;
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+  }
+}
+
+:global(.dark) .page {
+  --lp-paper: oklch(0.16 0.014 155);
+  --lp-raised: oklch(0.2 0.018 155);
+  --lp-ink: oklch(0.94 0.012 155);
+  --lp-pencil: oklch(0.71 0.022 155);
+  --lp-line: oklch(0.94 0.015 155 / 0.13);
+  --lp-green: oklch(0.7 0.13 155);
+  --lp-green-dark: oklch(0.65 0.11 155);
+  --lp-green-soft: oklch(0.25 0.05 155);
+}
+
+:global(.dark) .navCta,
+:global(.dark) .primaryCta,
+:global(.dark) .missionLine {
+  background: oklch(0.72 0.12 155);
+  color: oklch(0.17 0.035 155);
+}
+
+:global(.dark) .learnerBubble {
+  background: oklch(0.72 0.12 155);
+  color: oklch(0.17 0.035 155);
+}
+
+:global(.dark) .dealInner {
+  background: oklch(0.22 0.055 155);
+}

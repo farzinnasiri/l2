@@ -4,6 +4,9 @@ const DOCKLESS_ROUTES = [
   "/sign-in",
   "/sign-up",
   "/verify-email",
+  "/landing1",
+  "/landing2",
+  "/landing3",
 ];
 
 export function shouldShowFloatingDock({
