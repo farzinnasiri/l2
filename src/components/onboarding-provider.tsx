@@ -30,7 +30,7 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
     const ensureAttemptedFor = useRef<string | null>(null);
     const router = useRouter();
     const pathname = usePathname();
-    const isLandingRoute = /^\/landing[123](?:\/|$)/.test(pathname);
+    const isLandingRoute = /^\/landing1(?:\/|$)/.test(pathname);
 
     useEffect(() => {
         if (authLoading) return;

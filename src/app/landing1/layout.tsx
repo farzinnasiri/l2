@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "L2 | Turn understanding into language you can use",
+  title: "L2 | A language-learning relationship",
   description:
-    "Build usable language through meaningful reading, personal memory, practice, and conversation.",
+    "L2 remembers what you read, what you tried to say, and where you got stuck, then turns it into the next useful conversation.",
 };
 
 export default function LandingOneLayout({

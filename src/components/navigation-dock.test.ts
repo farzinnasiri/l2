@@ -10,8 +10,6 @@ describe("floating dock visibility", () => {
     "/login",
     "/onboarding",
     "/landing1",
-    "/landing2",
-    "/landing3",
   ])(
     "stays hidden on public route %s",
     (pathname) => {

@@ -1,436 +1,479 @@
 "use client";
 
 import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
 import {
+  ArrowDown,
   ArrowRight,
-  BookOpen,
   Check,
-  Clock3,
-  MessageCircle,
-  Mic2,
-  Sparkles,
+  Minus,
+  Plus,
+  X,
 } from "lucide-react";
+import {
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  useTransform,
+} from "framer-motion";
+import { useState, type PointerEvent, type ReactNode } from "react";
 
-import { L2Mark } from "@/components/l2-mark";
+import { L2Face, type L2Expression } from "@/components/l2-face/l2-face";
 import styles from "./landing1.module.css";
 
-const LEARNING_STEPS = [
-  {
-    title: "Meet it",
-    text: "Read or hear language in context.",
-  },
-  {
-    title: "Notice it",
-    text: "Save the phrases worth remembering.",
-  },
-  {
-    title: "Retrieve it",
-    text: "Bring it back before it fades.",
-  },
-  {
-    title: "Use it",
-    text: "Say what you mean in a real exchange.",
-  },
-  {
-    title: "Meet it again",
-    text: "Recognize it faster the next time.",
-  },
-] as const;
+const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
-const reveal = {
-  hidden: { opacity: 0, y: 18 },
-  visible: { opacity: 1, y: 0 },
-};
+const HERO_STATES: Array<{
+  expression: L2Expression;
+  label: string;
+  mustache?: boolean;
+}> = [
+  { expression: "playful", label: "L2 looks ready to begin" },
+  { expression: "wideEyed", label: "L2 is paying close attention" },
+  { expression: "thinking", label: "L2 is thinking about what comes next" },
+  {
+    expression: "pokerFace",
+    label: "L2 puts on a very serious mustache",
+    mustache: true,
+  },
+  { expression: "winking", label: "L2 approves of your curiosity" },
+  { expression: "excited", label: "L2 is ready when you are" },
+];
+
+const PROOF_STEPS = [
+  {
+    time: "Yesterday",
+    title: "You met a phrase in something worth reading.",
+    detail: "Non so se ce la faccio in tempo.",
+    expression: "thinking" as const,
+  },
+  {
+    time: "Today",
+    title: "I bring it back when you have to reach for it.",
+    detail: "Say: I can get it done by tomorrow.",
+    expression: "wideEyed" as const,
+  },
+  {
+    time: "In conversation",
+    title: "You use it because the moment calls for it.",
+    detail: "Sì, ce la faccio entro domani.",
+    expression: "happy" as const,
+  },
+  {
+    time: "Next time",
+    title: "I remember what worked and where you hesitated.",
+    detail: "One useful retry, already waiting.",
+    expression: "winking" as const,
+  },
+];
+
+const REFUSALS = [
+  {
+    label: "No leaderboard",
+    copy: "Your language is not a race against strangers.",
+  },
+  {
+    label: "No XP economy",
+    copy: "A number going up is not the same as your voice showing up.",
+  },
+  {
+    label: "No chapter treadmill",
+    copy: "Real conversations do not unlock after Unit 37.",
+  },
+  {
+    label: "No streak hostage situation",
+    copy: "Miss a day. I will remember the work, not punish the gap.",
+  },
+  {
+    label: "No grammar museum",
+    copy: "Grammar appears when it unlocks meaning. It is not the destination.",
+  },
+];
+
+function Reveal({
+  children,
+  className,
+  delay = 0,
+}: {
+  children: ReactNode;
+  className?: string;
+  delay?: number;
+}) {
+  const reduceMotion = useReducedMotion();
+
+  return (
+    <motion.div
+      className={className}
+      initial={{ opacity: 0, y: reduceMotion ? 0 : 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.18 }}
+      transition={{
+        duration: reduceMotion ? 0 : 0.52,
+        delay: reduceMotion ? 0 : delay,
+        ease: EASE_OUT,
+      }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function Mustache() {
+  return (
+    <span className={styles.mustache} aria-hidden="true">
+      <span />
+      <span />
+    </span>
+  );
+}
+
+function HeroFace() {
+  const [stateIndex, setStateIndex] = useState(0);
+  const reduceMotion = useReducedMotion();
+  const rawX = useMotionValue(0);
+  const rawY = useMotionValue(0);
+  const x = useSpring(rawX, { stiffness: 190, damping: 22, mass: 0.55 });
+  const y = useSpring(rawY, { stiffness: 190, damping: 22, mass: 0.55 });
+  const rotateX = useTransform(y, [-0.5, 0.5], [5, -5]);
+  const rotateY = useTransform(x, [-0.5, 0.5], [-6, 6]);
+  const current = HERO_STATES[stateIndex];
+
+  function handlePointerMove(event: PointerEvent<HTMLButtonElement>) {
+    if (reduceMotion) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    rawX.set((event.clientX - bounds.left) / bounds.width - 0.5);
+    rawY.set((event.clientY - bounds.top) / bounds.height - 0.5);
+  }
+
+  function resetTilt() {
+    rawX.set(0);
+    rawY.set(0);
+  }
+
+  return (
+    <div className={styles.heroFaceShell}>
+      <span className={styles.orbitOne} aria-hidden="true" />
+      <span className={styles.orbitTwo} aria-hidden="true" />
+      <motion.button
+        type="button"
+        className={styles.faceButton}
+        onClick={() => setStateIndex((currentIndex) => (currentIndex + 1) % HERO_STATES.length)}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={resetTilt}
+        onPointerCancel={resetTilt}
+        style={reduceMotion ? undefined : { rotateX, rotateY }}
+        whileTap={reduceMotion ? undefined : { scale: 0.97 }}
+        aria-label="Change L2's expression"
+      >
+        <L2Face expression={current.expression} size="card" className={styles.heroFace} />
+        {current.mustache ? <Mustache /> : null}
+      </motion.button>
+      <p className={styles.faceHint}>
+        <span aria-hidden="true">↳</span> Tap my face. I contain multitudes.
+      </p>
+      <span className={styles.srOnly} aria-live="polite">
+        {current.label}
+      </span>
+    </div>
+  );
+}
+
+function CompactFace({
+  expression,
+  mustache = false,
+}: {
+  expression: L2Expression;
+  mustache?: boolean;
+}) {
+  return (
+    <div className={styles.compactFace}>
+      <L2Face expression={expression} size="companion" />
+      {mustache ? <Mustache /> : null}
+    </div>
+  );
+}
 
 export default function LandingOnePage() {
   const reduceMotion = useReducedMotion();
-  const viewport = { once: true, amount: 0.2 };
-  const transition = reduceMotion
-    ? { duration: 0 }
-    : { duration: 0.5, ease: [0.22, 1, 0.36, 1] as const };
 
   return (
     <div className={styles.page}>
-      <a className={`${styles.skipLink} ${styles.focusable}`} href="#main-content">
+      <a className={styles.skipLink} href="#main-content">
         Skip to main content
       </a>
 
-      <header className="relative z-20 border-b border-[color:var(--landing-line)]">
-        <nav
-          aria-label="Primary navigation"
-          className={`${styles.container} flex h-18 items-center justify-between gap-4`}
-        >
-          <Link
-            href="/landing1"
-            aria-label="L2 home"
-            className={`${styles.focusable} flex min-h-11 items-center gap-2 rounded-md pr-2 text-[15px] font-semibold tracking-[-0.02em]`}
-          >
-            <L2Mark priority className="size-8" />
-            <span>L2</span>
+      <header className={styles.header}>
+        <Link className={styles.brand} href="/landing1" aria-label="L2 landing page">
+          <L2Face expression="happy" size="dock" />
+          <span>L2</span>
+        </Link>
+        <nav className={styles.nav} aria-label="Main navigation">
+          <a href="#relationship">How I work</a>
+          <a className={styles.refusalLink} href="#refusals">What I refuse</a>
+          <Link href="/sign-in">Sign in</Link>
+          <Link className={styles.navCta} href="/sign-up">
+            Meet L2 <ArrowRight aria-hidden="true" />
           </Link>
-
-          <div className="flex items-center gap-1 sm:gap-2">
-            <a
-              href="#how-it-works"
-              className={`${styles.focusable} hidden min-h-11 items-center rounded-md px-3 text-sm font-medium text-[color:var(--landing-pencil)] hover:text-[color:var(--landing-ink)] sm:flex`}
-            >
-              How it works
-            </a>
-            <Link
-              href="/sign-in"
-              className={`${styles.focusable} flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-[color:var(--landing-pencil)] hover:text-[color:var(--landing-ink)]`}
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/sign-up"
-              className={`${styles.primaryAction} ${styles.focusable}`}
-            >
-              Start learning
-              <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.8} />
-            </Link>
-          </div>
         </nav>
       </header>
 
       <main id="main-content" tabIndex={-1}>
-        <section className="relative pb-20 pt-16 sm:pb-28 sm:pt-24 lg:pb-36 lg:pt-28">
-          <div className={`${styles.container} relative`}>
-            <motion.div
-              initial="hidden"
-              animate="visible"
-              variants={reveal}
-              transition={transition}
-              className="mx-auto max-w-4xl text-center"
-            >
-              <p className="mb-5 text-xs font-semibold uppercase tracking-[0.15em] text-[color:var(--landing-green-dark)]">
-                Language that stays with you
-              </p>
-              <h1 className="text-balance text-[clamp(2.6rem,7vw,5.75rem)] font-bold leading-[0.98] tracking-[-0.065em]">
-                Turn what you understand into language you can{" "}
-                <span className={styles.heroWord}>use.</span>
-              </h1>
-              <p className="mx-auto mt-7 max-w-2xl text-pretty text-base leading-7 text-[color:var(--landing-pencil)] sm:text-lg sm:leading-8">
-                L2 brings reading, memory, practice, and conversation into one clear
-                learning rhythm, so the words you recognize become the words you reach
-                for.
-              </p>
-              <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <Link
-                  href="/sign-up"
-                  className={`${styles.primaryAction} ${styles.focusable} w-full sm:w-auto`}
-                >
-                  Start learning
-                  <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.8} />
-                </Link>
-                <a
-                  href="#how-it-works"
-                  className={`${styles.secondaryAction} ${styles.focusable} w-full sm:w-auto`}
-                >
-                  See how it works
-                </a>
-              </div>
-            </motion.div>
-
-            <motion.div
-              initial="hidden"
-              animate="visible"
-              variants={reveal}
-              transition={{ ...transition, delay: reduceMotion ? 0 : 0.12 }}
-              className={`${styles.productFrame} mx-auto mt-14 max-w-5xl overflow-hidden sm:mt-20`}
-            >
-              <div className="flex h-11 items-center justify-between border-b border-[color:var(--landing-line)] px-4 sm:px-6">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[color:var(--landing-pencil)]">
-                  <L2Mark className="size-5" />
-                  Today
-                </div>
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[color:var(--landing-pencil)]">
-                  <span className="size-1.5 rounded-full bg-[color:var(--landing-green)]" />
-                  Coach is here
-                </div>
-              </div>
-
-              <div className="grid lg:grid-cols-[0.86fr_1.14fr]">
-                <div className={`${styles.coachPanel} flex flex-col justify-between p-5 sm:p-8 lg:min-h-[25rem]`}>
-                  <div>
-                    <div className="mb-8 flex items-center justify-between">
-                      <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[color:var(--landing-green-dark)]">
-                        Your brief
-                      </span>
-                      <span className="rounded-full border border-[color:color-mix(in_oklch,var(--landing-green)_35%,var(--landing-line))] bg-[color:var(--landing-raised)] px-2.5 py-1 text-[11px] font-medium text-[color:var(--landing-green-dark)]">
-                        10 min
-                      </span>
-                    </div>
-                    <div className="flex items-start gap-4">
-                      <L2Mark className="mt-1 size-11 sm:size-13" />
-                      <div>
-                        <p className="text-xl font-semibold leading-snug tracking-[-0.025em] sm:text-2xl">
-                          Buongiorno, Maya.
-                        </p>
-                        <p className="mt-2 max-w-sm text-sm leading-6 text-[color:var(--landing-pencil)]">
-                          Yesterday you saved a phrase from your reading. Let&apos;s bring
-                          it into today&apos;s conversation.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="mt-8 flex items-center justify-between border-t border-[color:color-mix(in_oklch,var(--landing-green)_20%,var(--landing-line))] pt-4">
-                    <span className="text-sm font-medium">Continue where you left off</span>
-                    <span className="flex size-9 items-center justify-center rounded-full bg-[color:var(--landing-green-dark)] text-[color:var(--landing-raised)]">
-                      <ArrowRight aria-hidden="true" className="size-4" />
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-5 sm:p-8">
-                  <div className="mb-5 flex items-end justify-between gap-4">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[color:var(--landing-pencil)]">
-                        Missions
-                      </p>
-                      <h2 className="mt-1 text-xl font-semibold tracking-[-0.025em]">
-                        Your next useful steps
-                      </h2>
-                    </div>
-                    <span className="hidden text-xs text-[color:var(--landing-pencil)] sm:block">
-                      Anytime
-                    </span>
-                  </div>
-
-                  <div className="border-y border-[color:var(--landing-line)]">
-                    <MissionRow
-                      icon={BookOpen}
-                      title="Read the next scene"
-                      detail="A short story picked for your level"
-                      action="6 min"
-                    />
-                    <MissionRow
-                      icon={Sparkles}
-                      title="Recall 5 phrases"
-                      detail="Ready from your personal memory"
-                      action="3 min"
-                    />
-                    <MissionRow
-                      icon={Mic2}
-                      title="Use it with L2"
-                      detail="Practice the café exchange"
-                      action="With L2"
-                    />
-                  </div>
-                  <p className="mt-5 flex items-center gap-2 text-xs leading-5 text-[color:var(--landing-pencil)]">
-                    <Check aria-hidden="true" className="size-3.5 text-[color:var(--landing-green-dark)]" />
-                    L2 remembers what you have met, saved, and practiced.
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        </section>
-
-        <section
-          id="how-it-works"
-          aria-labelledby="learning-loop-title"
-          className="border-y border-[color:var(--landing-line)] bg-[color:var(--landing-raised)] py-20 sm:py-28"
-        >
-          <div className={styles.container}>
-            <motion.div
-              initial="hidden"
-              whileInView="visible"
-              viewport={viewport}
-              variants={reveal}
-              transition={transition}
-              className="max-w-2xl"
-            >
-              <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[color:var(--landing-green-dark)]">
-                One connected practice
-              </p>
-              <h2
-                id="learning-loop-title"
-                className="mt-4 text-balance text-3xl font-bold leading-tight tracking-[-0.045em] sm:text-5xl"
-              >
-                A phrase becomes yours by coming back in different ways.
-              </h2>
-            </motion.div>
-
-            <ol className="relative mt-14 grid gap-8 sm:grid-cols-5 sm:gap-4">
-              <div
-                aria-hidden="true"
-                className={`${styles.stepLine} absolute bottom-auto left-[1.05rem] top-5 h-[calc(100%-2.5rem)] w-px sm:left-[10%] sm:right-[10%] sm:top-5 sm:h-px sm:w-auto`}
-              />
-              {LEARNING_STEPS.map((step, index) => (
-                <motion.li
-                  key={step.title}
-                  initial="hidden"
-                  whileInView="visible"
-                  viewport={viewport}
-                  variants={reveal}
-                  transition={{ ...transition, delay: reduceMotion ? 0 : index * 0.06 }}
-                  className="relative grid grid-cols-[2.15rem_1fr] gap-4 sm:block"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`${styles.stepNode} relative z-10 flex size-9 items-center justify-center rounded-full text-xs font-semibold sm:mx-auto`}
-                  >
-                    {index + 1}
-                  </span>
-                  <div className="sm:mt-5 sm:text-center">
-                    <h3 className="font-semibold tracking-[-0.015em]">{step.title}</h3>
-                    <p className="mt-1.5 text-sm leading-5 text-[color:var(--landing-pencil)]">
-                      {step.text}
-                    </p>
-                  </div>
-                </motion.li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section aria-labelledby="rhythm-title" className="py-20 sm:py-32">
-          <div className={`${styles.container} grid items-center gap-14 lg:grid-cols-[0.92fr_1.08fr] lg:gap-24`}>
-            <motion.div
-              initial="hidden"
-              whileInView="visible"
-              viewport={viewport}
-              variants={reveal}
-              transition={transition}
-            >
-              <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[color:var(--landing-green-dark)]">
-                A steady relationship
-              </p>
-              <h2
-                id="rhythm-title"
-                className="mt-4 text-balance text-4xl font-bold leading-[1.05] tracking-[-0.05em] sm:text-5xl"
-              >
-                Open L2. Know what to do next.
-              </h2>
-              <p className="mt-6 max-w-lg text-base leading-7 text-[color:var(--landing-pencil)]">
-                L2 keeps your next independent practice visible and your time with the
-                coach intentional. You return to the language, not to a pile of settings.
-              </p>
-            </motion.div>
-
-            <motion.div
-              initial="hidden"
-              whileInView="visible"
-              viewport={viewport}
-              variants={reveal}
-              transition={{ ...transition, delay: reduceMotion ? 0 : 0.08 }}
-              className="border-y border-[color:var(--landing-line)]"
-            >
-              <RhythmRow
-                icon={BookOpen}
-                eyebrow="Anytime"
-                title="Read, notice, and retrieve"
-                detail="Short missions are ready whenever you are."
-              />
-              <RhythmRow
-                icon={MessageCircle}
-                eyebrow="With L2"
-                title="Bring the language into conversation"
-                detail="Your coach connects the practice to what came before."
-              />
-              <div className="flex items-center gap-3 py-5 text-sm text-[color:var(--landing-pencil)]">
-                <Clock3 aria-hidden="true" className="size-4 text-[color:var(--landing-green-dark)]" />
-                <span>Coach time follows a rhythm you choose.</span>
-              </div>
-            </motion.div>
-          </div>
-        </section>
-
-        <section aria-labelledby="final-title" className="px-4 pb-4 sm:px-6 sm:pb-6">
-          <div className="mx-auto max-w-[88rem] bg-[color:var(--landing-green-dark)] px-5 py-20 text-center text-[color:var(--landing-raised)] sm:px-8 sm:py-28">
-            <motion.div
-              initial="hidden"
-              whileInView="visible"
-              viewport={viewport}
-              variants={reveal}
-              transition={transition}
-              className="mx-auto max-w-3xl"
-            >
-              <L2Mark className="mx-auto size-12" />
-              <h2
-                id="final-title"
-                className="mt-6 text-balance text-4xl font-bold leading-[1.04] tracking-[-0.05em] sm:text-6xl"
-              >
-                Make the language part of your life.
-              </h2>
-              <p className="mx-auto mt-5 max-w-xl text-sm leading-6 text-[color:color-mix(in_oklch,var(--landing-raised)_72%,transparent)] sm:text-base">
-                Start with what you understand. L2 will help you notice, remember, and use
-                more from there.
-              </p>
-              <Link
-                href="/sign-up"
-                className={`${styles.focusable} mt-8 inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[color:var(--landing-raised)] px-5 text-sm font-semibold text-[color:var(--landing-green-dark)] transition-transform duration-150 active:scale-[0.97]`}
-              >
-                Start learning
-                <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.8} />
+        <section className={styles.hero} aria-labelledby="hero-title">
+          <motion.div
+            className={styles.heroCopy}
+            initial={{ opacity: 0, y: reduceMotion ? 0 : 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.58, ease: EASE_OUT }}
+          >
+            <p className={styles.hello}>Hi. I&apos;m L2.</p>
+            <h1 id="hero-title">
+              Most language apps want your attention. <em>I want your commitment.</em>
+            </h1>
+            <p className={styles.heroBody}>
+              Bring me what you read, what you tried to say, and where you got stuck. I&apos;ll
+              turn it into the next useful conversation, then remember where we left off.
+            </p>
+            <div className={styles.heroActions}>
+              <Link className={styles.primaryCta} href="/sign-up">
+                Start with L2 <ArrowRight aria-hidden="true" />
               </Link>
-            </motion.div>
+              <a className={styles.textCta} href="#relationship">
+                See what I remember <ArrowDown aria-hidden="true" />
+              </a>
+            </div>
+            <p className={styles.heroAside}>
+              No leaderboard. No streak repair. No pretending that tapping is fluency.
+            </p>
+          </motion.div>
+
+          <motion.div
+            className={styles.heroStage}
+            initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{
+              duration: reduceMotion ? 0 : 0.7,
+              delay: reduceMotion ? 0 : 0.08,
+              ease: EASE_OUT,
+            }}
+          >
+            <HeroFace />
+            <div className={styles.memorySlip}>
+              <span>Where we left off</span>
+              <strong>You understood the idea.</strong>
+              <p>Tomorrow, we make it easier to say.</p>
+            </div>
+          </motion.div>
+        </section>
+
+        <section id="relationship" className={styles.relationship} aria-labelledby="relationship-title">
+          <Reveal className={styles.relationshipIntro}>
+            <CompactFace expression="thinking" />
+            <div>
+              <p className={styles.speechLabel}>Listen, here is the important part.</p>
+              <h2 id="relationship-title">
+                I won&apos;t teach you the whole language today. I&apos;ll know where to start tomorrow.
+              </h2>
+            </div>
+          </Reveal>
+
+          <div className={styles.proofIntro}>
+            <p>Don&apos;t take my face for it.</p>
+            <span>Watch one learning thread stay alive.</span>
           </div>
+
+          <ol className={styles.proofTrack}>
+            {PROOF_STEPS.map((step, index) => (
+              <motion.li
+                key={step.time}
+                initial={{ opacity: 0, x: reduceMotion ? 0 : index % 2 === 0 ? -18 : 18 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true, amount: 0.4 }}
+                transition={{
+                  duration: reduceMotion ? 0 : 0.46,
+                  delay: reduceMotion ? 0 : index * 0.05,
+                  ease: EASE_OUT,
+                }}
+              >
+                <div className={styles.proofFace} aria-hidden="true">
+                  <L2Face expression={step.expression} size="guide" />
+                </div>
+                <div className={styles.proofCopy}>
+                  <span>{step.time}</span>
+                  <h3>{step.title}</h3>
+                  <p lang={index === 0 || index === 2 ? "it" : undefined}>{step.detail}</p>
+                </div>
+                <span className={styles.proofNumber} aria-hidden="true">
+                  0{index + 1}
+                </span>
+              </motion.li>
+            ))}
+          </ol>
+
+          <Reveal className={styles.relationshipClose}>
+            <p>Continuity is not a feature tucked in a menu.</p>
+            <strong>It is the relationship.</strong>
+          </Reveal>
+        </section>
+
+        <section id="refusals" className={styles.refusals} aria-labelledby="refusals-title">
+          <div className={styles.refusalShell}>
+            <Reveal className={styles.refusalNarrator}>
+              <CompactFace expression="pokerFace" mustache />
+              <p>I put on the mustache because I have standards.</p>
+            </Reveal>
+
+            <div className={styles.refusalContent}>
+              <Reveal>
+                <p className={styles.sectionIndex}>Proudly absent</p>
+                <h2 id="refusals-title">I left out the parts that make learning look productive.</h2>
+                <p className={styles.refusalLead}>
+                  There are enough language-learning games. L2 is for people who want the
+                  language to leave the screen with them.
+                </p>
+              </Reveal>
+
+              <ul className={styles.refusalList}>
+                {REFUSALS.map((item, index) => (
+                  <motion.li
+                    key={item.label}
+                    initial={{ opacity: 0, y: reduceMotion ? 0 : 14 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.5 }}
+                    transition={{
+                      duration: reduceMotion ? 0 : 0.4,
+                      delay: reduceMotion ? 0 : index * 0.045,
+                      ease: EASE_OUT,
+                    }}
+                  >
+                    <X aria-hidden="true" />
+                    <strong>{item.label}</strong>
+                    <p>{item.copy}</p>
+                  </motion.li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.commitment} aria-labelledby="commitment-title">
+          <Reveal className={styles.commitmentHeading}>
+            <CompactFace expression="sideEye" />
+            <div>
+              <p>This is the part where I am supposed to convince everyone.</p>
+              <h2 id="commitment-title">I would rather be honest about who this is for.</h2>
+            </div>
+          </Reveal>
+
+          <div className={styles.commitmentSplit}>
+            <Reveal className={styles.notForYou}>
+              <div className={styles.commitmentTitle}>
+                <Minus aria-hidden="true" />
+                <h3>This is probably not for you if...</h3>
+              </div>
+              <ul>
+                <li>You want a game to win.</li>
+                <li>You want progress without ever trying to speak.</li>
+                <li>You want five minutes of tapping to feel like learning.</li>
+              </ul>
+            </Reveal>
+            <Reveal className={styles.forYou} delay={0.08}>
+              <div className={styles.commitmentTitle}>
+                <Check aria-hidden="true" />
+                <h3>It might be exactly for you if...</h3>
+              </div>
+              <ul>
+                <li>You care about real conversations.</li>
+                <li>You can show up imperfectly and try again.</li>
+                <li>You want yesterday&apos;s effort to improve tomorrow&apos;s practice.</li>
+              </ul>
+            </Reveal>
+          </div>
+
+          <Reveal className={styles.rhythmStatement}>
+            <p>I do not need perfect discipline.</p>
+            <strong>I need a rhythm we can keep.</strong>
+          </Reveal>
+        </section>
+
+        <section className={styles.questions} aria-labelledby="questions-title">
+          <Reveal className={styles.questionsIntro}>
+            <CompactFace expression="suspicious" />
+            <div>
+              <p>Good commitments survive good questions.</p>
+              <h2 id="questions-title">Ask before we begin.</h2>
+            </div>
+          </Reveal>
+
+          <div className={styles.questionList}>
+            <details>
+              <summary>
+                Is this just another chatbot?
+                <Plus aria-hidden="true" />
+              </summary>
+              <p>
+                No. Conversation is one part of the relationship. Reading, saved language,
+                retrieval, practice, and feedback stay connected around it.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Do I need to use L2 every day?
+                <Plus aria-hidden="true" />
+              </summary>
+              <p>
+                No. Choose a rhythm that fits your life. Miss a day and return without a guilt
+                ceremony. The useful thread will still be there.
+              </p>
+            </details>
+            <details>
+              <summary>
+                Will you correct everything I say?
+                <Plus aria-hidden="true" />
+              </summary>
+              <p>
+                No. A conversation should keep moving. L2 focuses on the correction that matters
+                now, shows why it matters, and gives you another try.
+              </p>
+            </details>
+            <details>
+              <summary>
+                What if I disappear for a week?
+                <Plus aria-hidden="true" />
+              </summary>
+              <p>
+                I will not punish the gap. We will restart from the strongest useful thread, with
+                one clear next step instead of a backlog of shame.
+              </p>
+            </details>
+          </div>
+        </section>
+
+        <section className={styles.finalCta} aria-labelledby="final-title">
+          <Reveal className={styles.finalFace}>
+            <L2Face expression="excited" autoPlay={false} size="card" />
+          </Reveal>
+          <Reveal className={styles.finalCopy} delay={0.06}>
+            <p>So, here is the deal.</p>
+            <h2 id="final-title">I&apos;ll pay attention. You keep showing up.</h2>
+            <p>
+              Not perfectly. Not competitively. Just honestly, for long enough that the language
+              starts belonging to you.
+            </p>
+            <div className={styles.finalActions}>
+              <Link className={styles.finalButton} href="/sign-up">
+                Make the commitment <ArrowRight aria-hidden="true" />
+              </Link>
+              <Link href="/sign-in">I already use L2</Link>
+            </div>
+          </Reveal>
         </section>
       </main>
 
-      <footer className={`${styles.container} flex flex-col items-center justify-between gap-3 py-8 text-xs text-[color:var(--landing-pencil)] sm:flex-row`}>
-        <span>© {new Date().getFullYear()} L2</span>
-        <span>Language for real life.</span>
+      <footer className={styles.footer}>
+        <span>L2</span>
+        <p>A language-learning relationship for adults.</p>
+        <span>Built for the long conversation.</span>
       </footer>
-    </div>
-  );
-}
-
-type Icon = typeof BookOpen;
-
-function MissionRow({
-  icon: Icon,
-  title,
-  detail,
-  action,
-}: {
-  icon: Icon;
-  title: string;
-  detail: string;
-  action: string;
-}) {
-  return (
-    <div className={`${styles.missionRow} flex items-center gap-3 py-4`}>
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[color:var(--landing-green-soft)] text-[color:var(--landing-green-dark)]">
-        <Icon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{title}</p>
-        <p className="mt-0.5 truncate text-xs text-[color:var(--landing-pencil)]">{detail}</p>
-      </div>
-      <span className="shrink-0 text-[11px] font-medium text-[color:var(--landing-pencil)]">
-        {action}
-      </span>
-    </div>
-  );
-}
-
-function RhythmRow({
-  icon: Icon,
-  eyebrow,
-  title,
-  detail,
-}: {
-  icon: Icon;
-  eyebrow: string;
-  title: string;
-  detail: string;
-}) {
-  return (
-    <div className="grid grid-cols-[2.5rem_1fr] gap-4 border-b border-[color:var(--landing-line)] py-6 sm:grid-cols-[3rem_1fr] sm:py-8">
-      <span className="flex size-10 items-center justify-center rounded-full border border-[color:var(--landing-line)] text-[color:var(--landing-green-dark)] sm:size-12">
-        <Icon aria-hidden="true" className="size-4.5" strokeWidth={1.7} />
-      </span>
-      <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.13em] text-[color:var(--landing-green-dark)]">
-          {eyebrow}
-        </p>
-        <h3 className="mt-1.5 text-lg font-semibold tracking-[-0.02em]">{title}</h3>
-        <p className="mt-1 text-sm leading-6 text-[color:var(--landing-pencil)]">{detail}</p>
-      </div>
     </div>
   );
 }
