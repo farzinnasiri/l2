@@ -201,3 +201,91 @@ export async function completeLearningActivity(ctx: MutationCtx, input: {
     "mastery.family": activity.family,
   });
 }
+
+export async function completeReadingLearningActivity(ctx: MutationCtx, input: {
+  userId: Id<"users">;
+  learningProfileId: Id<"learningProfiles">;
+  readingId: Id<"digestItems">;
+  activityId?: Id<"masteryMissions">;
+}) {
+  let activity = input.activityId ? await ctx.db.get(input.activityId) : null;
+  if (
+    activity
+    && (
+      activity.learningProfileId !== input.learningProfileId
+      || activity.launch.kind !== "digest"
+      || activity.launch.digestItemId !== input.readingId
+    )
+  ) {
+    activity = null;
+  }
+  if (!activity) {
+    const [inProgress, pending] = await Promise.all([
+      ctx.db.query("masteryMissions")
+        .withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", input.learningProfileId).eq("status", "in_progress"))
+        .take(8),
+      ctx.db.query("masteryMissions")
+        .withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", input.learningProfileId).eq("status", "pending"))
+        .take(8),
+    ]);
+    activity = [...inProgress, ...pending].find(
+      (candidate) => candidate.launch.kind === "digest" && candidate.launch.digestItemId === input.readingId,
+    ) ?? null;
+  }
+  await completeLearningActivity(ctx, {
+    userId: input.userId,
+    learningProfileId: input.learningProfileId,
+    activityId: activity?._id,
+    sourceId: String(input.readingId),
+  });
+}
+
+export async function learningActivityCompletionEvidence(
+  ctx: ReadCtx,
+  activity: Doc<"masteryMissions">,
+): Promise<string | null> {
+  if (activity.launch.kind === "digest") {
+    const reading = await ctx.db.get(activity.launch.digestItemId);
+    return reading?.learningProfileId === activity.learningProfileId && reading.status === "complete"
+      ? String(reading._id)
+      : null;
+  }
+  if (activity.launch.kind === "practice") {
+    const session = await ctx.db.query("practiceSessions")
+      .withIndex("by_masteryMissionId", (q) => q.eq("masteryMissionId", activity._id))
+      .unique();
+    return session?.status === "completed" ? String(session._id) : null;
+  }
+  if (activity.launch.kind === "reading_lab") {
+    const sessions = await ctx.db.query("readingLabPieces")
+      .withIndex("by_learningProfileId_and_status_and_createdAt", (q) => q.eq("learningProfileId", activity.learningProfileId).eq("status", "ready"))
+      .order("desc")
+      .take(20);
+    const session = sessions.find((candidate) => candidate.masteryMissionId === activity._id && candidate.consumedAt);
+    return session ? String(session._id) : null;
+  }
+  if (activity.launch.kind === "guided_learning") {
+    const sessions = await ctx.db.query("guidedLearningSessions")
+      .withIndex("by_learningProfileId_and_status_and_updatedAt", (q) => q.eq("learningProfileId", activity.learningProfileId).eq("status", "completed"))
+      .order("desc")
+      .take(20);
+    const session = sessions.find((candidate) => candidate.masteryMissionId === activity._id);
+    return session ? String(session._id) : null;
+  }
+  if (activity.launch.kind === "roleplay") {
+    const sessions = await ctx.db.query("roleplaySessions")
+      .withIndex("by_learningProfileId_and_status_and_createdAt", (q) => q.eq("learningProfileId", activity.learningProfileId).eq("status", "completed"))
+      .order("desc")
+      .take(20);
+    const session = sessions.find((candidate) => candidate.masteryMissionId === activity._id && candidate.review);
+    return session ? String(session._id) : null;
+  }
+  const terms = await ctx.db.query("terms")
+    .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", activity.learningProfileId))
+    .order("desc")
+    .take(activity.launch.targetCount);
+  const startedAt = activity.startedAt ?? activity.createdAt;
+  return terms.length >= activity.launch.targetCount && terms.every((term) => term.createdAt >= startedAt)
+    ? `capture:${terms.map((term) => term._id).join(",")}`
+    : null;
+}

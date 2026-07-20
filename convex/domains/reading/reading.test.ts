@@ -198,26 +198,74 @@ describe("reading titles", () => {
 });
 
 describe("reading progress", () => {
-  it("does not rewrite an unchanged checkpoint", async () => {
-    const { t } = await readingFixture(1);
+  it("reconciles a planned reading completed outside its activity link and does not rewrite an unchanged checkpoint", async () => {
+    const { t, learningProfileId } = await readingFixture(1);
     const itemId = await t.run(async (ctx) => (await ctx.db.query("digestItems").unique())!._id);
     const asUser = t.withIdentity({ tokenIdentifier: "test|reading-1-6" });
+    const activityId = await t.run(async (ctx) => {
+      const now = Date.now();
+      const planId = await ctx.db.insert("masteryPlans", {
+        learningProfileId,
+        language: "it",
+        localDate: DATE,
+        timeZone: "UTC",
+        status: "active",
+        policyVersion: "learning_plan_v1",
+        cycle: 0,
+        swapUsed: false,
+        supplementalAdded: false,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return await ctx.db.insert("masteryMissions", {
+        planId,
+        learningProfileId,
+        language: "it",
+        ordinal: 0,
+        cycle: 0,
+        activityId: "digest_unread",
+        family: "input",
+        title: "Read the assigned reading",
+        detail: "Finish the selected reading",
+        reasonCode: "test",
+        status: "pending",
+        launch: { kind: "digest", digestItemId: itemId },
+        availability: "anytime",
+        selectionScore: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
 
     await asUser.mutation(api.readings.updateProgress, {
       id: itemId,
-      progress: 20,
-      currentSentenceIndex: 2,
+      progress: 100,
+      currentSentenceIndex: 0,
     });
+    const automaticallyCompleted = await t.run(async (ctx) => ctx.db.get(activityId));
+    expect(automaticallyCompleted?.status).toBe("completed");
+
+    await t.run(async (ctx) => ctx.db.patch(activityId, {
+      status: "pending",
+      completedAt: undefined,
+      sourceId: undefined,
+    }));
+    await expect(asUser.mutation(api.learningPlan.checkProgress, { learningProfileId, activityId }))
+      .resolves.toBe("completed");
     await t.run(async (ctx) => ctx.db.patch(itemId, { lastReadAt: 123 }));
 
     await asUser.mutation(api.readings.updateProgress, {
       id: itemId,
-      progress: 20,
-      currentSentenceIndex: 2,
+      progress: 100,
+      currentSentenceIndex: 0,
     });
 
-    const item = await t.run(async (ctx) => ctx.db.get(itemId));
+    const { item, activity } = await t.run(async (ctx) => ({
+      item: await ctx.db.get(itemId),
+      activity: await ctx.db.get(activityId),
+    }));
     expect(item?.lastReadAt).toBe(123);
+    expect(activity?.status).toBe("completed");
   });
 
   it("returns the lightweight navigation status for an explicit local date", async () => {

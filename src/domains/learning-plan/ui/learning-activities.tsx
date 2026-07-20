@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Circle, Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { ArrowRight, Check, Circle, Loader2, RefreshCw, RotateCcw, SearchCheck } from "lucide-react";
 import { useMutation } from "convex/react";
+import { toast } from "sonner";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -30,6 +31,7 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
   const args = useMemo(() => learningProfileId ? todayArgs(learningProfileId) : null, [learningProfileId]);
   const ensureLearningPlan = useMutation(api.learningPlan.ensureToday);
   const swapLearningActivity = useMutation(api.learningPlan.swapActivity);
+  const checkProgress = useMutation(api.learningPlan.checkProgress);
   const addMore = useMutation(api.learningPlan.addMore);
   const [expanded, setExpanded] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -91,6 +93,26 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
                   onClick={() => { if (!learningProfileId) return; setBusyId(activity.id); void swapLearningActivity({ learningProfileId, activityId: activity.id as Id<"masteryMissions"> }).finally(() => setBusyId(null)); }}
                   className="inline-flex min-h-11 items-center gap-1 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 ><RotateCcw className={cn("size-3.5", busyId === activity.id && "animate-spin")} /><span className="hidden sm:inline">Swap</span></button>
+              )}
+              {!completed && (
+                <button
+                  type="button"
+                  disabled={busyId === activity.id}
+                  aria-label={`Check progress for ${activity.title}`}
+                  onClick={() => {
+                    if (!learningProfileId) return;
+                    setBusyId(activity.id);
+                    void checkProgress({ learningProfileId, activityId: activity.id as Id<"masteryMissions"> })
+                      .then((result) => {
+                        if (result === "completed") toast.success("Activity marked complete.");
+                        else if (result === "already_complete") toast.success("Activity is already complete.");
+                        else toast.info("No matching completion found yet.");
+                      })
+                      .catch((reason) => toast.error(reason instanceof Error ? reason.message : "Could not check this Activity."))
+                      .finally(() => setBusyId(null));
+                  }}
+                  className="inline-flex min-h-11 items-center gap-1 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >{busyId === activity.id ? <Loader2 className="size-3.5 animate-spin" /> : <SearchCheck className="size-3.5" />}<span className="hidden sm:inline">Check progress</span></button>
               )}
               <Link href={locked ? "#" : activity.href} aria-disabled={locked} onClick={(event) => locked && event.preventDefault()} aria-label={locked ? `${activity.title} opens during coach hours` : `Open ${activity.title}`} className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowRight className="size-4" /></Link>
             </li>

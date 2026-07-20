@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireCompletedLearningProfile } from "./learningProfiles";
-import { collectLearningPlanState } from "./domains/learning_plan/evidence";
+import { collectLearningPlanState, completeLearningActivity, learningActivityCompletionEvidence } from "./domains/learning_plan/evidence";
 import { learningPlanOverview } from "./domains/learning_plan/overview";
 import { LEARNING_PLAN_MAX_DAILY_ACTIVITIES, LEARNING_PLAN_POLICY_VERSION } from "./domains/learning_plan/policy";
 import { planDailyActivities, type PlannedActivity } from "./domains/learning_plan/planner";
@@ -211,6 +211,39 @@ export const openActivity = mutation({
       "mastery.launch_kind": activity.launch.kind,
     });
     return learningActivityLaunch(activity);
+  },
+});
+
+export const checkProgress = mutation({
+  args: { learningProfileId: v.id("learningProfiles"), activityId: v.id("masteryMissions") },
+  returns: v.union(
+    v.literal("completed"),
+    v.literal("already_complete"),
+    v.literal("not_complete"),
+  ),
+  handler: async (ctx, args) => {
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const activity = await ctx.db.get(args.activityId);
+    if (!activity || activity.learningProfileId !== learningProfile._id || activity.status === "replaced") {
+      throw new ConvexError("Activity not found");
+    }
+    if (activity.status === "completed") return "already_complete" as const;
+    const sourceId = await learningActivityCompletionEvidence(ctx, activity);
+    const result = sourceId ? "completed" as const : "not_complete" as const;
+    if (sourceId) {
+      await completeLearningActivity(ctx, {
+        userId,
+        learningProfileId: learningProfile._id,
+        activityId: activity._id,
+        sourceId,
+      });
+    }
+    await emitSuccess(ctx, "learning_activity_progress_check", String(userId), {
+      "learning_activity.id": String(activity._id),
+      "learning_activity.kind": activity.launch.kind === "digest" ? "reading" : activity.launch.kind,
+      "learning_activity.result": result,
+    });
+    return result;
   },
 });
 

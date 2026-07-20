@@ -5,6 +5,7 @@ export type WideEventType =
     // Application Lifecycle
     | 'application_load'
     | 'route_view'
+    | 'learning_activity_progress_check'
     | 'client_error'
     | 'user_created'
     | 'onboarding_completed'

@@ -10,7 +10,7 @@ import { maybeUserId } from "./users";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
 import { READING_CONFIG } from "../src/domains/reading/config";
 import { decideDailyDelivery } from "../src/domains/reading/delivery-policy";
-import { completeLearningActivity } from "./domains/learning_plan/evidence";
+import { completeReadingLearningActivity } from "./domains/learning_plan/evidence";
 import { emitSuccess } from "./platform/observability/wide_events";
 import { readingProgressChange } from "./domains/reading/progress";
 import {
@@ -321,11 +321,11 @@ export const updateProgress = mutation({
 
     await ctx.db.patch(args.id, change.patch);
     if (change.completedNow) {
-      await completeLearningActivity(ctx, {
+      await completeReadingLearningActivity(ctx, {
         userId,
         learningProfileId: item.learningProfileId,
+        readingId: item._id,
         activityId: args.learningActivityId,
-        sourceId: String(item._id),
       });
       await emitSuccess(ctx, "content_read_complete", String(userId), {
         "content.id": String(item._id),
