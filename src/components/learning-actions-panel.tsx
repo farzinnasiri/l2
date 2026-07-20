@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useQuery } from "convex/react";
 import { AlertTriangle, ArrowRight, CircleDot, Focus } from "lucide-react";
 import { api } from "../../convex/_generated/api";
-import { useAuth } from "@/components/auth-context";
-import { useLanguage } from "@/components/language-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import {
   Dialog,
   DialogContent,

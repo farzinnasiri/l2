@@ -2,6 +2,10 @@
 
 Status: accepted for the refactor on 2026-07-20.
 
+Phase 2 source-language migration is complete. Persisted compatibility names
+remain confined to the learning-profile projection and Convex public API seams
+for the Phase 9 migration decision.
+
 This ledger maps business language to source, persistence, product copy, and
 observability. Canonical terms are defined in `UBIQUITOUS_LANGUAGE.md`.
 Compatibility names are temporary unless explicitly marked as an adapter name.

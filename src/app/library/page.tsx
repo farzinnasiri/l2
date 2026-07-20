@@ -1,18 +1,18 @@
 "use client";
 
-import { useAuth } from "@/components/auth-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { TermList } from "@/components/term-list";
 import { AddTermModal } from "@/components/add-term-modal";
 import { Term } from "@/types";
-import ProtectedRoute from "@/components/protected-route";
+import ProtectedRoute from "@/domains/identity/ui/protected-route";
 import { APP_HEADER, APP_SHELL, PAGE_CONTAINER } from "@/constants/ui";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
-import { LanguageProfileSwitcher } from "@/components/language-profile-switcher";
-import { useLanguage } from "@/components/language-context";
+import { LanguageProfileSwitcher } from "@/domains/learning-profile/ui/language-profile-switcher";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { L2Mark } from "@/components/l2-mark";
 import { LanguageGlyphBackground } from "@/components/language-glyph-background";
 

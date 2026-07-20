@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { LEARNING_GOALS, PERSONAS, PROFICIENCY_LEVELS } from "@/constants/onboarding";
+import { LEARNING_GOALS, COACH_STYLES, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { STORY_LENGTH_CONFIG, type StoryLength } from "@/constants/story-pipeline";
 import { getLanguagePolishInstructions } from "@/constants/story-language-instructions";
-import { LANGUAGES, type LanguageCode } from "@/constants/languages";
+import { LANGUAGES, type LanguageCode } from "@/domains/learning-profile/languages";
 import { webSearchTextOutput } from "@/lib/ai-service";
 import { FEED_CONFIG } from "@/constants/feed";
 import type { ResolvedDigestInterest } from "@/lib/digest-interests";
@@ -84,7 +84,7 @@ export async function generateWebDigest(input: {
     const { profile, interest, allInterests, itemIndex, length, date, recentTopics, entropyNonce } = input;
     const language = LANGUAGES[profile.targetLanguage].label;
     const level = PROFICIENCY_LEVELS.find((entry) => entry.id === profile.proficiency);
-    const persona = PERSONAS.find((entry) => entry.id === profile.persona);
+    const persona = COACH_STYLES.find((entry) => entry.id === profile.persona);
     const learningGoalLabels = profile.learningGoals
         .map((id) => LEARNING_GOALS.find((goal) => goal.id === id)?.title)
         .filter(Boolean)

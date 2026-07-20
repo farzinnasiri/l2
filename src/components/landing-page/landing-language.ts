@@ -1,4 +1,4 @@
-import { isLanguageCode, type LanguageCode } from "@/constants/languages";
+import { isLanguageCode, type LanguageCode } from "@/domains/learning-profile/languages";
 import type { L2Expression } from "@/components/l2-face/l2-face";
 
 export const LANDING_LANGUAGE_STORAGE_KEY = "l2-landing-language";

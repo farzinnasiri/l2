@@ -18,7 +18,7 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { READING_IMPORT_LIMITS } from "@/constants/reading-import";
 import { useSoundEffects } from "@/components/sound-effects-provider";
-import { useLanguage } from "@/components/language-context";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
 type ImportKind = "images" | "text" | "pdf";
 

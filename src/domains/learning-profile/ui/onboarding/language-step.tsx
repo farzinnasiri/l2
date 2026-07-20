@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { LANGUAGES, LanguageCode } from "@/components/language-context";
+import { LANGUAGES, LanguageCode } from "@/domains/learning-profile/ui/language-context";
 import { cn } from "@/lib/utils";
 
 interface LanguageStepProps {

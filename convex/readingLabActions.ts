@@ -14,7 +14,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { boundedText } from "./lib/aiAccess";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
 import { withL2AiTrace } from "./lib/aiTelemetry";
-import { LANGUAGES } from "../src/constants/languages";
+import { LANGUAGES } from "../src/domains/learning-profile/languages";
 
 type GenerateReadingLabResult = Doc<"readingLabPieces"> | null;
 

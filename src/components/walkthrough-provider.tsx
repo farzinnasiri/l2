@@ -1,8 +1,8 @@
 "use client";
 
 import React, { createContext, useContext, useState } from "react";
-import { useAuth } from "./auth-context";
-import { useOnboarding } from "./onboarding-provider";
+import { useAuth } from "@/domains/identity/ui/auth-context";
+import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
 import { IntroductionWalkthrough } from "./introduction-walkthrough";
 import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
@@ -21,13 +21,13 @@ export const useWalkthrough = () => useContext(WalkthroughContext);
 
 export const WalkthroughProvider = ({ children }: { children: React.ReactNode }) => {
     const { user } = useAuth();
-    const { profile, isCompleted: onboardingCompleted } = useOnboarding();
+    const { learner, isCompleted: onboardingCompleted } = useOnboarding();
     const [dismissed, setDismissed] = useState(false);
     const markWalkthrough = useMutation(api.users.markWalkthrough);
 
-    const hasSeenWalkthrough = profile?.introWalkthroughStatus === 'completed' ||
-        profile?.introWalkthroughStatus === 'skipped';
-    const showWalkthrough = !!user && onboardingCompleted && !!profile && !hasSeenWalkthrough && !dismissed;
+    const hasSeenWalkthrough = learner?.introWalkthroughStatus === 'completed' ||
+        learner?.introWalkthroughStatus === 'skipped';
+    const showWalkthrough = !!user && onboardingCompleted && !!learner && !hasSeenWalkthrough && !dismissed;
 
     const markComplete = async (status: 'completed' | 'skipped') => {
         if (!user?.uid) return;

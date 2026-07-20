@@ -1,7 +1,7 @@
 import type { Doc } from "../../../convex/_generated/dataModel";
 import type { ChatMessage } from "@/types/chat";
 import type { ConversationFocusSource } from "@/types/conversation-focus";
-import type { LanguageCode } from "@/constants/languages";
+import type { LanguageCode } from "@/domains/learning-profile/languages";
 
 export type CoachProfile = Doc<"users"> & {
     learningProfileId: Doc<"learningProfiles">["_id"];

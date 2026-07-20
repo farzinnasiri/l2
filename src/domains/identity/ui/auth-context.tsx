@@ -3,7 +3,7 @@
 import React, { createContext, useContext } from "react";
 import { useClerk, useUser } from "@clerk/nextjs";
 
-export interface AppUser {
+export interface UserIdentity {
     uid: string;
     id: string;
     displayName: string | null;
@@ -13,7 +13,7 @@ export interface AppUser {
 }
 
 interface AuthContextType {
-    user: AppUser | null;
+    user: UserIdentity | null;
     loading: boolean;
     signInWithGoogle: () => Promise<void>;
     signUpWithEmail: (email: string, password: string, displayName: string) => Promise<void>;
@@ -41,7 +41,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const clerk = useClerk();
 
     const primaryEmail = clerkUser?.primaryEmailAddress;
-    const user: AppUser | null = clerkUser ? {
+    const user: UserIdentity | null = clerkUser ? {
         uid: clerkUser.id,
         id: clerkUser.id,
         displayName: clerkUser.fullName || clerkUser.username || primaryEmail?.emailAddress || null,

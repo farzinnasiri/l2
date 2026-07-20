@@ -23,7 +23,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Empty, EmptyDescription, EmptyHeader, EmptyIcon, EmptyTitle } from "@/components/ui/empty";
-import { useLanguage } from "@/components/language-context";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { toast } from "sonner";
 import { useFilter } from "@/components/filter-context";
 import { useMutation, useQuery } from "convex/react";

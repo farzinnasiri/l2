@@ -4,20 +4,20 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { DOMAINS } from "@/constants/onboarding";
+import { INTEREST_AREAS } from "@/domains/learning-profile/profile-options";
 import { Compass, Check, Sparkles } from "lucide-react";
 
-interface DomainStepProps {
+interface InterestAreaStepProps {
     name: string;
     value: string[];
     onChange: (value: string[]) => void;
 }
 
-export function DomainStep({ name, value, onChange }: DomainStepProps) {
+export function InterestAreaStep({ name, value, onChange }: InterestAreaStepProps) {
     const [showMore, setShowMore] = useState(false);
     const [isSurprising, setIsSurprising] = useState(false);
 
-    const toggleDomain = (id: string) => {
+    const toggleInterestArea = (id: string) => {
         if (value.includes(id)) {
             onChange(value.filter((i) => i !== id));
         } else if (value.length < 5) {
@@ -27,8 +27,8 @@ export function DomainStep({ name, value, onChange }: DomainStepProps) {
 
     const handleSurpriseMe = () => {
         setIsSurprising(true);
-        // Select 3-5 random domains from entire list
-        const shuffled = [...DOMAINS].sort(() => 0.5 - Math.random());
+        // Select 3-5 random interest areas from entire list
+        const shuffled = [...INTEREST_AREAS].sort(() => 0.5 - Math.random());
         const count = 3 + Math.floor(Math.random() * 3); // 3 to 5
         const selected = shuffled.slice(0, count).map(d => d.id);
 
@@ -38,8 +38,8 @@ export function DomainStep({ name, value, onChange }: DomainStepProps) {
         }, 300);
     };
 
-    const coreDomains = DOMAINS.filter(d => d.category === 'core');
-    const moreDomains = DOMAINS.filter(d => d.category === 'more');
+    const coreInterestAreas = INTEREST_AREAS.filter(d => d.category === 'core');
+    const moreInterestAreas = INTEREST_AREAS.filter(d => d.category === 'more');
 
     return (
         <div className="flex flex-col gap-6 w-full max-w-lg mx-auto px-4 pb-32">
@@ -68,13 +68,13 @@ export function DomainStep({ name, value, onChange }: DomainStepProps) {
                         Core
                     </h4>
                     <div className="grid gap-3">
-                        {coreDomains.map((domain) => (
-                            <DomainCard
-                                key={domain.id}
-                                domain={domain}
-                                isSelected={value.includes(domain.id)}
-                                onClick={() => toggleDomain(domain.id)}
-                                isSurprising={isSurprising && value.includes(domain.id)}
+                        {coreInterestAreas.map((interestArea) => (
+                            <InterestAreaCard
+                                key={interestArea.id}
+                                interestArea={interestArea}
+                                isSelected={value.includes(interestArea.id)}
+                                onClick={() => toggleInterestArea(interestArea.id)}
+                                isSurprising={isSurprising && value.includes(interestArea.id)}
                             />
                         ))}
                     </div>
@@ -105,13 +105,13 @@ export function DomainStep({ name, value, onChange }: DomainStepProps) {
                                 className="overflow-hidden"
                             >
                                 <div className="grid gap-3 pt-1">
-                                    {moreDomains.map((domain) => (
-                                        <DomainCard
-                                            key={domain.id}
-                                            domain={domain}
-                                            isSelected={value.includes(domain.id)}
-                                            onClick={() => toggleDomain(domain.id)}
-                                            isSurprising={isSurprising && value.includes(domain.id)}
+                                    {moreInterestAreas.map((interestArea) => (
+                                        <InterestAreaCard
+                                            key={interestArea.id}
+                                            interestArea={interestArea}
+                                            isSelected={value.includes(interestArea.id)}
+                                            onClick={() => toggleInterestArea(interestArea.id)}
+                                            isSurprising={isSurprising && value.includes(interestArea.id)}
                                         />
                                     ))}
                                 </div>
@@ -140,8 +140,8 @@ export function DomainStep({ name, value, onChange }: DomainStepProps) {
     );
 }
 
-function DomainCard({ domain, isSelected, onClick, isSurprising }: {
-    domain: typeof DOMAINS[0],
+function InterestAreaCard({ interestArea, isSelected, onClick, isSurprising }: {
+    interestArea: typeof INTEREST_AREAS[0],
     isSelected: boolean,
     onClick: () => void,
     isSurprising?: boolean
@@ -160,15 +160,15 @@ function DomainCard({ domain, isSelected, onClick, isSurprising }: {
             )}
         >
             <div className="text-3xl grayscale-[0.2] group-hover:grayscale-0 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)]">
-                {domain.icon}
+                {interestArea.icon}
             </div>
 
             <div className="flex-1 space-y-0.5">
                 <p className="font-bold text-lg leading-tight">
-                    {domain.label}
+                    {interestArea.label}
                 </p>
                 <p className="text-muted-foreground text-sm leading-tight">
-                    {domain.desc}
+                    {interestArea.desc}
                 </p>
             </div>
 

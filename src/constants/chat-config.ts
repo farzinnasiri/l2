@@ -5,7 +5,7 @@
 // Modify these values to adjust chat generation, context, and behavior.
 // NOTE: Persona and proficiency definitions are in onboarding.ts
 
-import { PERSONAS, PROFICIENCY_LEVELS } from './onboarding';
+import { COACH_STYLES, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 
 export const CHAT_CONFIG = {
     // =========================================================================
@@ -58,7 +58,7 @@ export const CHAT_CONFIG = {
 // =============================================================================
 
 export function getPersonaById(id: number) {
-    return PERSONAS.find(p => p.id === id) || PERSONAS[0];
+    return COACH_STYLES.find(p => p.id === id) || COACH_STYLES[0];
 }
 
 export function getProficiencyById(id: number) {

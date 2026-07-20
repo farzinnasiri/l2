@@ -1,5 +1,5 @@
 import type { Id } from "../../convex/_generated/dataModel";
-import type { LanguageCode } from "@/constants/languages";
+import type { LanguageCode } from "@/domains/learning-profile/languages";
 
 export type ConversationFocusSource =
   | "composer"

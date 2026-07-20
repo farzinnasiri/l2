@@ -7,7 +7,7 @@ import { MasteryMissions, type MasteryOverview } from "@/components/mastery-miss
 import { useL2ExpressionSequence } from "@/components/l2-face/use-l2-expression-sequence";
 import { useCoachAvailability } from "@/components/coach-availability-provider";
 import { L2AvailabilityCompanion } from "@/components/l2-availability-companion";
-import { LANGUAGES, useLanguage } from "@/components/language-context";
+import { LANGUAGES, useLanguage } from "@/domains/learning-profile/ui/language-context";
 
 type BriefData = {
   battery: number;

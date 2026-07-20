@@ -2,7 +2,7 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { LEARNING_GOALS } from "@/constants/onboarding";
+import { LEARNING_GOALS } from "@/domains/learning-profile/profile-options";
 
 interface LearningGoalStepProps {
     name: string;

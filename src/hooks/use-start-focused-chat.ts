@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { api } from "../../convex/_generated/api";
 import type { ConversationFocusRequest } from "@/types/conversation-focus";
 import { setStoredChatMode, setStoredChatSession } from "@/lib/chat-session-storage";
-import { useLanguage } from "@/components/language-context";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
 export function useStartFocusedChat() {
   const router = useRouter();

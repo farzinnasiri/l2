@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Speed } from "@/types";
 import { DEFAULT_VOICE, VOICES } from "@/lib/tts-config";
 import { decodeAudioData, decodeBase64ToBytes, OPENAI_AUDIO_SAMPLE_RATE } from "@/lib/audio-utils";
-import { useLanguage, LANGUAGES } from "@/components/language-context";
+import { useLanguage, LANGUAGES } from "@/domains/learning-profile/ui/language-context";
 import { toast } from "sonner";
 import { ttsCache } from "@/lib/tts-cache";
 import { useAction } from "convex/react";

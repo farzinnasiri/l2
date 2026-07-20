@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { LANGUAGES, type LanguageCode, useLanguage } from "@/components/language-context";
+import { LANGUAGES, type LanguageCode, useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { clearLanguageSetupReturn, rememberLanguageSetupReturn } from "@/lib/onboarding-flow";
+import { clearLanguageSetupReturn, rememberLanguageSetupReturn } from "@/domains/learning-profile/onboarding-flow";
 
 export function LanguageProfileSwitcher({ className }: { className?: string }) {
   const router = useRouter();

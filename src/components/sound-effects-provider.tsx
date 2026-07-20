@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { useAuth } from "@/components/auth-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
 import {
     SensoryUIProvider,
     useSensoryUI,

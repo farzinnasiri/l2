@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { DOMAIN_LABELS, PROFICIENCY_LEVELS } from "@/constants/onboarding";
+import { INTEREST_AREA_LABELS, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { selectReadingLabScenario } from "@/lib/reading-lab-director";
 import { structuredOutput } from "@/lib/ai-service";
 import type { CoachProfile } from "@/lib/coach/types";
-import { isLanguageCode, LANGUAGES } from "@/constants/languages";
+import { isLanguageCode, LANGUAGES } from "@/domains/learning-profile/languages";
 
 export type ReadingLabFormat = "essay" | "article" | "dialogue" | "letter";
 export type ReadingLabLength = "short" | "medium" | "long";
@@ -267,7 +267,7 @@ export async function generateReadingLabPiece(
     `reading-lab-${nonce}`,
   );
   const lang = languageName(profile, input);
-  const domainLabel = DOMAIN_LABELS[scenario.topicDomainId]?.label ?? scenario.topicDomainId;
+  const domainLabel = INTEREST_AREA_LABELS[scenario.topicDomainId]?.label ?? scenario.topicDomainId;
   const levelTitle = levelName(level);
   const scenarioMeta: ReadingLabScenarioMeta = {
     topic: scenario.topic,

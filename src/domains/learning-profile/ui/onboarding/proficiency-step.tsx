@@ -2,8 +2,8 @@
 
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
-import { LANGUAGES } from "@/constants/languages";
+import { PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
+import { LANGUAGES } from "@/domains/learning-profile/languages";
 
 interface ProficiencyStepProps {
     name: string;

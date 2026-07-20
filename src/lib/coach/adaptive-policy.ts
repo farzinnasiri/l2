@@ -1,6 +1,6 @@
 import { getPersonaById, getProficiencyById } from "@/constants/chat-config";
-import { LANGUAGES } from "@/constants/languages";
-import { DOMAIN_LABELS } from "@/constants/onboarding";
+import { LANGUAGES } from "@/domains/learning-profile/languages";
+import { INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
 import type { CoachProfile } from "./types";
 
 const LEARNING_GOAL_GUIDANCE: Record<number, string> = {
@@ -67,7 +67,7 @@ export function buildAdaptiveCoachPolicy(profile: CoachProfile, targetLanguage: 
   const proficiencyId = profile.proficiency ?? 1;
   const proficiency = getProficiencyById(proficiencyId);
   const persona = getPersonaById(profile.persona ?? 1);
-  const domains = (profile.domains ?? []).map((domain) => DOMAIN_LABELS[domain]?.label ?? domain);
+  const domains = (profile.domains ?? []).map((domain) => INTEREST_AREA_LABELS[domain]?.label ?? domain);
   const learningGoalGuidance = (profile.learningGoals ?? []).map((goal) => LEARNING_GOAL_GUIDANCE[goal]).filter(Boolean);
   const personaGuidance = PERSONA_GUIDANCE[profile.persona ?? 1] ?? PERSONA_GUIDANCE[1];
 

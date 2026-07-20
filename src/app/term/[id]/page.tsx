@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { TermMeaning } from "@/types";
-import { useAuth } from "@/components/auth-context";
-import { useLanguage } from "@/components/language-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

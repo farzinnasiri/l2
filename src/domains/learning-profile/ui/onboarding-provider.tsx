@@ -1,21 +1,27 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useMemo, useRef } from "react";
-import { useAuth } from "./auth-context";
-import { UserProfile } from "@/types/user";
+import { useAuth } from "@/domains/identity/ui/auth-context";
+import type { Learner, LearningProfile } from "@/domains/learning-profile/model";
+import {
+    learnerFromDoc,
+    learningProfileFromDoc,
+} from "@/domains/learning-profile/client/projections";
 import { useRouter, usePathname } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
-import { api } from "../../convex/_generated/api";
+import { api } from "../../../../convex/_generated/api";
 import { FEATURES } from "@/constants/features";
 
 interface OnboardingContextType {
-    profile: UserProfile | null;
+    learner: Learner | null;
+    learningProfile: LearningProfile | null;
     loading: boolean;
     isCompleted: boolean;
 }
 
 const OnboardingContext = createContext<OnboardingContextType>({
-    profile: null,
+    learner: null,
+    learningProfile: null,
     loading: true,
     isCompleted: false,
 });
@@ -60,27 +66,14 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
     }, [user, authLoading, pathname, router, account, ensureCurrentUser, isLandingRoute]);
 
     const loading = authLoading || (!!user && (account === undefined || learningProfile === undefined));
-    const profile: UserProfile | null = useMemo(() => account && learningProfile
-        ? {
-            learningProfileId: learningProfile._id,
-            displayName: account.displayName ?? "Learner",
-            birthYear: account.birthYear ?? 2000,
-            targetLanguage: learningProfile.language,
-            proficiency: learningProfile.proficiency ?? 0,
-            domains: learningProfile.domains ?? [],
-            interests: learningProfile.interests ?? [],
-            persona: learningProfile.persona ?? 0,
-            learningGoals: learningProfile.learningGoals ?? [],
-            trainingRhythm: learningProfile.trainingRhythm ?? "flow",
-            exposureChannels: learningProfile.exposureChannels ?? ["l2_only"],
-            timezoneOffsetMinutes: account.timezoneOffsetMinutes,
-            setupStatus: learningProfile.setupStatus,
-            commitmentCompleted: learningProfile.commitmentCompleted ?? false,
-            introWalkthroughStatus: account.introWalkthroughStatus,
-            createdAt: learningProfile.createdAt,
-            updatedAt: learningProfile.updatedAt,
-        }
-        : null, [account, learningProfile]);
+    const learner = useMemo(
+        () => account ? learnerFromDoc(account) : null,
+        [account],
+    );
+    const activeLearningProfile = useMemo(
+        () => learningProfile ? learningProfileFromDoc(learningProfile) : null,
+        [learningProfile],
+    );
     const publicRoute =
         pathname.startsWith('/onboarding') ||
         pathname.startsWith('/login') ||
@@ -88,7 +81,7 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         pathname.startsWith('/sign-up') ||
         pathname.startsWith('/verify-email') ||
         isLandingRoute;
-    const shouldRedirectToOnboarding = !loading && !!user && profile?.setupStatus !== 'completed' && !publicRoute;
+    const shouldRedirectToOnboarding = !loading && !!user && activeLearningProfile?.setupStatus !== 'completed' && !publicRoute;
 
     useEffect(() => {
         if (loading || !user) return;
@@ -98,10 +91,10 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         }
     }, [loading, user, router, shouldRedirectToOnboarding]);
 
-    const isCompleted = profile?.setupStatus === 'completed';
+    const isCompleted = activeLearningProfile?.setupStatus === 'completed';
 
     return (
-        <OnboardingContext.Provider value={{ profile, loading, isCompleted }}>
+        <OnboardingContext.Provider value={{ learner, learningProfile: activeLearningProfile, loading, isCompleted }}>
             {shouldRedirectToOnboarding ? null : children}
         </OnboardingContext.Provider>
     );

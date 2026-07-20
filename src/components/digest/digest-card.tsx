@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Bookmark, BookmarkCheck, Check, Clock, ExternalLink, Pencil, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ContentItem } from "@/types/content";
-import { useAuth } from "@/components/auth-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";

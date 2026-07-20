@@ -1,6 +1,4 @@
-import { ConvexError, v } from "convex/values";
-import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import {
   exposureChannelValidator,
@@ -11,59 +9,17 @@ import {
   trainingRhythmValidator,
   coachScheduleDraftValidator,
 } from "./validators";
-import { getOrCreateUserId, maybeUserId, requireUserId } from "./users";
-import { interestById, MAX_DIGEST_INTERESTS } from "../src/constants/interests";
-import { normalizeDigestInterestIds } from "../src/lib/digest-interests";
+import { getOrCreateUserId, maybeUserId } from "./users";
 import { emitSuccess } from "./lib/observability";
 import { ensureScheduleForSetup } from "./lib/coachAvailability/setup";
+import { validatedInterests } from "./domains/learning-profile/interests";
+import {
+  profileForLanguage,
+  requireCompletedLearningProfile,
+  requireOwnedLearningProfile,
+} from "./domains/learning-profile/ownership";
 
-type ReadCtx = QueryCtx | MutationCtx;
-
-function validatedInterests(interests: string[]) {
-  if (interests.some((interest) => !interestById(interest))) {
-    throw new ConvexError("Choose interests from the available list");
-  }
-  if (new Set(interests).size > MAX_DIGEST_INTERESTS) {
-    throw new ConvexError(`Choose up to ${MAX_DIGEST_INTERESTS} interests`);
-  }
-  return normalizeDigestInterestIds(interests);
-}
-
-export async function requireOwnedLearningProfile(
-  ctx: ReadCtx,
-  learningProfileId: Id<"learningProfiles">,
-) {
-  const userId = await requireUserId(ctx);
-  const learningProfile = await ctx.db.get(learningProfileId);
-  if (!learningProfile || learningProfile.userId !== userId) {
-    throw new ConvexError("Learning profile not found");
-  }
-  return { userId, learningProfile };
-}
-
-export async function requireCompletedLearningProfile(
-  ctx: ReadCtx,
-  learningProfileId: Id<"learningProfiles">,
-) {
-  const owned = await requireOwnedLearningProfile(ctx, learningProfileId);
-  if (owned.learningProfile.setupStatus !== "completed") {
-    throw new ConvexError("Complete this language setup first");
-  }
-  return owned;
-}
-
-export async function profileForLanguage(
-  ctx: ReadCtx,
-  userId: Id<"users">,
-  language: Doc<"learningProfiles">["language"],
-) {
-  return await ctx.db
-    .query("learningProfiles")
-    .withIndex("by_userId_and_language", (q) =>
-      q.eq("userId", userId).eq("language", language),
-    )
-    .unique();
-}
+export { requireCompletedLearningProfile, requireOwnedLearningProfile };
 
 export const list = query({
   args: {},

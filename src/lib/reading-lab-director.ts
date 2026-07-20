@@ -1,4 +1,4 @@
-import { DOMAIN_LABELS } from "@/constants/onboarding";
+import { INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
 import type { CoachProfile } from "@/lib/coach/types";
 import { ADJACENT_TOPICS } from "@/lib/reading-lab-topics";
 import { seededRandom, shuffleWithSeed } from "@/lib/deterministic-random";
@@ -133,7 +133,7 @@ function pick<T>(items: T[], seed: string, itemIndex: number): T {
 }
 
 function fallbackTopicForDomain(domainId: string): string {
-  return DOMAIN_LABELS[domainId]?.label ?? domainId.replaceAll("_", " ");
+  return INTEREST_AREA_LABELS[domainId]?.label ?? domainId.replaceAll("_", " ");
 }
 
 function selectTopic(

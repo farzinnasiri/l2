@@ -1,4 +1,4 @@
-import { isLanguageCode, type LanguageCode } from "@/constants/languages";
+import { isLanguageCode, type LanguageCode } from "@/domains/learning-profile/languages";
 
 export type StoryPromptLanguage = LanguageCode;
 

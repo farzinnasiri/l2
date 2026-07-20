@@ -46,7 +46,7 @@ import {
   L2Face,
   type L2Expression,
 } from "@/components/l2-face/l2-face";
-import { LANGUAGES, type LanguageCode } from "@/constants/languages";
+import { LANGUAGES, type LanguageCode } from "@/domains/learning-profile/languages";
 import {
   LANDING_LANGUAGE_STORAGE_KEY,
   LANDING_LANGUAGE_PROFILES,

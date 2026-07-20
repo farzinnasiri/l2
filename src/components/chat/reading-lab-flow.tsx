@@ -26,7 +26,7 @@ import {
 } from "lucide-react";
 import { Speed } from "@/types";
 import { FEATURES } from "@/constants/features";
-import { DOMAIN_LABELS, PROFICIENCY_LEVELS } from "@/constants/onboarding";
+import { INTEREST_AREA_LABELS, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
 import { TTSSegment, useTTS } from "@/components/tts-context";
 import { TextSelectionPopover } from "@/components/digest/text-selection-popover";
@@ -34,7 +34,7 @@ import { Button } from "@/components/ui/button";
 import { ADJACENT_TOPICS } from "@/lib/reading-lab-topics";
 import { cn } from "@/lib/utils";
 import { extractSelectionContext } from "@/lib/text-selection-context";
-import type { UserProfile } from "@/types/user";
+import type { LearningProfile } from "@/domains/learning-profile/model";
 import type { TextSelection } from "@/types/text-selection";
 import type { ReadingMissionLaunch } from "@/types/mastery";
 import { useAction, useMutation, useQuery } from "convex/react";
@@ -58,7 +58,7 @@ type ReaderSidebarState = "collapsed" | "open" | "expanded";
 
 type ReadingLabFlowProps = {
   sessionId: Id<"chatSessions">;
-  profile: UserProfile | null;
+  profile: LearningProfile | null;
   languageLabel: string;
   onExit: () => void;
   onAskAI?: (selection: { text: string; context: string }) => void;
@@ -142,16 +142,16 @@ function articleFor(word: string) {
   return /^[aeiou]/i.test(word) ? "An" : "A";
 }
 
-function makeTopicOptions(profile: UserProfile | null, relatedSeed: number): TopicOption[] {
-  const domains = profile?.domains?.length ? profile.domains : ["philosophy", "news_events", "work_office"];
-  const interestOptions = domains.slice(0, 4).map((domainId) => ({
+function makeTopicOptions(profile: LearningProfile | null, relatedSeed: number): TopicOption[] {
+  const interestAreas = profile?.interestAreas?.length ? profile.interestAreas : ["philosophy", "news_events", "work_office"];
+  const interestOptions = interestAreas.slice(0, 4).map((domainId) => ({
     id: `interest-${domainId}`,
-    label: DOMAIN_LABELS[domainId]?.label ?? domainId.replaceAll("_", " "),
+    label: INTEREST_AREA_LABELS[domainId]?.label ?? domainId.replaceAll("_", " "),
     source: "interest" as const,
     domainId,
   }));
 
-  const adjacentPool = domains
+  const adjacentPool = interestAreas
     .flatMap((domainId) =>
       (ADJACENT_TOPICS[domainId] ?? []).map((topic) => ({
         id: `adjacent-${domainId}-${topic}`,
@@ -333,7 +333,7 @@ export function ReadingLabFlow({
   const selectedFormat = formatOptions.find((option) => option.id === format) ?? formatOptions[0];
   const selectedLength = lengthOptions.find((option) => option.id === length) ?? lengthOptions[1];
   const selectedDifficulty = difficultyOptions.find((option) => option.id === difficulty) ?? difficultyOptions[1];
-  const proficiency = PROFICIENCY_LEVELS.find((level) => level.id === profile?.proficiency);
+  const proficiency = PROFICIENCY_LEVELS.find((level) => level.id === profile?.proficiencyLevel);
   const currentGenerationStatus = stage === "generating" ? readingPiece?.status ?? "queued" : "queued";
   const currentGenerationStep = Math.max(
     0,

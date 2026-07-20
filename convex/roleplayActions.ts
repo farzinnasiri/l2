@@ -25,7 +25,7 @@ import { buildCoachPromptStack } from "../src/lib/coach/prompt-stack";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { RoleplayScenario } from "../src/types/roleplay";
 import type { RoleplayRuntimeMessage } from "../src/lib/roleplay/roleplay-runtime";
-import { LANGUAGES } from "../src/constants/languages";
+import { LANGUAGES } from "../src/domains/learning-profile/languages";
 import { boundedText, requireAiAccess } from "./lib/aiAccess";
 import { calculateRoleplayReviewScore } from "../src/lib/roleplay/roleplay-domain";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";

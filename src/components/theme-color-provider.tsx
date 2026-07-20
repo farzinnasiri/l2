@@ -3,7 +3,7 @@
 import { ReactNode, useEffect } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
-import { useAuth } from "@/components/auth-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
 import { DEFAULT_THEME_COLOR, isThemeColor, saveThemeColor } from "@/constants/theme-colors";
 
 export function ThemeColorProvider({ children }: { children: ReactNode }) {

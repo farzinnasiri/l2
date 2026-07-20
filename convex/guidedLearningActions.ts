@@ -15,7 +15,7 @@ import { generateGuidedLearningTurn } from "../src/lib/guided-learning/runtime";
 import type { GuidedLearningRequest } from "../src/lib/guided-learning/types";
 import type { Doc, Id } from "./_generated/dataModel";
 import { withL2AiTrace } from "./lib/aiTelemetry";
-import { LANGUAGES } from "../src/constants/languages";
+import { LANGUAGES } from "../src/domains/learning-profile/languages";
 
 type GuidedLearningCompletedTurn = {
   session: Doc<"guidedLearningSessions"> | null;

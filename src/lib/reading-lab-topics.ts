@@ -6,7 +6,7 @@
 
 export const ADJACENT_TOPICS: Record<string, string[]> = {
     // =========================================================================
-    // CORE DOMAINS
+    // CORE INTEREST_AREAS
     // =========================================================================
 
     food_dining: [
@@ -118,7 +118,7 @@ export const ADJACENT_TOPICS: Record<string, string[]> = {
     ],
 
     // =========================================================================
-    // ADVANCED DOMAINS
+    // ADVANCED INTEREST_AREAS
     // =========================================================================
 
     psychology: [

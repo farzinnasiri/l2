@@ -1,8 +1,8 @@
-import { DOMAIN_LABELS } from "@/constants/onboarding";
+import { INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
 import {
     interestById,
     MAX_DIGEST_INTERESTS,
-} from "@/constants/interests";
+} from "@/domains/learning-profile/interests";
 
 export type ResolvedDigestInterest = {
     id: string;
@@ -38,7 +38,7 @@ export function resolveDigestInterests(
     const seen = new Set<string>();
     const legacy = (legacyDomainIds ?? []).flatMap((id) => {
         if (seen.has(id)) return [];
-        const domain = DOMAIN_LABELS[id];
+        const domain = INTEREST_AREA_LABELS[id];
         if (!domain) return [];
         seen.add(id);
         return [{ id, label: domain.label, emoji: domain.icon, source: "legacy_domain" as const }];

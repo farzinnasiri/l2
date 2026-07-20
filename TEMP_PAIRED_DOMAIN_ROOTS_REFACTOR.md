@@ -18,7 +18,15 @@
   coverage at the domain interface. Verification: 40 test files/162 tests,
   lint, and production build pass; authenticated Feed and reader entry rendered
   in the shared browser. Signed: Codex.
-- [ ] Phase 2 — Learner identity and learning profile.
+- [x] **Phase 2 — Learner identity and learning profile.** Completed
+  2026-07-20. Split authenticated `UserIdentity` and account-wide `Learner`
+  data from per-language `LearningProfile`; moved profile policy, constants,
+  projections, setup flow, and UI under the paired domain; isolated legacy
+  Convex fields behind projections and public API seams; and replaced the
+  profile/setup tests with six domain-interface tests. Verification: 37 test
+  files/154 tests, typecheck, lint, and production build pass; authenticated
+  interest-area profile editing rendered in the shared browser without writing
+  data. Signed: Codex.
 - [ ] Phase 3 — Vocabulary, practice, and learning plan.
 - [ ] Phase 4 — Reading.
 - [ ] Phase 5 — Coach access, schedules, and appointments.

@@ -6,7 +6,7 @@ import {
     INTEREST_CATEGORIES,
     interestById,
     MAX_DIGEST_INTERESTS,
-} from "@/constants/interests";
+} from "@/domains/learning-profile/interests";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";

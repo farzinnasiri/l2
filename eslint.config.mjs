@@ -18,8 +18,8 @@ const eslintConfig = defineConfig([
         {
           patterns: [
             {
-              regex: "^@/(?:app|components)/",
-              message: "Domain modules cannot depend on route or global component implementations.",
+              regex: "^@/app/",
+              message: "Domain modules cannot depend on route implementations.",
             },
           ],
         },

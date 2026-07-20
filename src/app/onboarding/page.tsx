@@ -2,10 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useAuth } from "@/components/auth-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useRouter } from "next/navigation";
-import { useOnboarding } from "@/components/onboarding-provider";
-import { UserProfile } from "@/types/user";
+import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
+import type {
+    Learner,
+    LearningProfile,
+    LearningProfileSetupDraft,
+} from "@/domains/learning-profile/model";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ArrowRight, Save, X } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
@@ -16,9 +20,9 @@ import { useTTS } from "@/components/tts-context";
 import { useTheme } from "next-themes";
 import { DEFAULT_THEME_COLOR, isThemeColor, ThemeColor } from "@/constants/theme-colors";
 import { useSoundEffects } from "@/components/sound-effects-provider";
-import { MAX_DIGEST_INTERESTS } from "@/constants/interests";
-import { isLanguageCode, type LanguageCode } from "@/constants/languages";
-import { useLanguage } from "@/components/language-context";
+import { MAX_DIGEST_INTERESTS } from "@/domains/learning-profile/interests";
+import { isLanguageCode, type LanguageCode } from "@/domains/learning-profile/languages";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import {
     ADDITIONAL_LANGUAGE_FLOW,
     PROFILE_EDIT_LABELS,
@@ -29,22 +33,22 @@ import {
     rememberLanguageSetupReturn,
     type OnboardingFlow,
     type ProfileEditSection,
-} from "@/lib/onboarding-flow";
+} from "@/domains/learning-profile/onboarding-flow";
 
 // Sub-components will be imported here
-import { NameStep } from "@/components/onboarding/name-step";
-import { AgeStep } from "@/components/onboarding/age-step";
-import { LanguageStep } from "@/components/onboarding/language-step";
-import { ProficiencyStep } from "@/components/onboarding/proficiency-step";
-import { DomainStep } from "@/components/onboarding/domain-step";
-import { InterestStep } from "@/components/onboarding/interest-step";
-import { PersonaStep } from "@/components/onboarding/persona-step";
-import { LearningGoalStep } from "@/components/onboarding/learning-goal-step";
-import { LanguageLifeStep } from "@/components/onboarding/language-life-step";
-import { VoiceStep } from "@/components/onboarding/voice-step";
-import { AppearanceStep } from "@/components/onboarding/appearance-step";
-import { SummaryStep } from "@/components/onboarding/summary-step";
-import { CommitmentExperience } from "@/components/onboarding/commitment-experience";
+import { NameStep } from "@/domains/learning-profile/ui/onboarding/name-step";
+import { AgeStep } from "@/domains/learning-profile/ui/onboarding/age-step";
+import { LanguageStep } from "@/domains/learning-profile/ui/onboarding/language-step";
+import { ProficiencyStep } from "@/domains/learning-profile/ui/onboarding/proficiency-step";
+import { InterestAreaStep } from "@/domains/learning-profile/ui/onboarding/interest-area-step";
+import { InterestStep } from "@/domains/learning-profile/ui/onboarding/interest-step";
+import { CoachStyleStep } from "@/domains/learning-profile/ui/onboarding/coach-style-step";
+import { LearningGoalStep } from "@/domains/learning-profile/ui/onboarding/learning-goal-step";
+import { LanguageLifeStep } from "@/domains/learning-profile/ui/onboarding/language-life-step";
+import { VoiceStep } from "@/domains/learning-profile/ui/onboarding/voice-step";
+import { AppearanceStep } from "@/domains/learning-profile/ui/onboarding/appearance-step";
+import { SummaryStep } from "@/domains/learning-profile/ui/onboarding/summary-step";
+import { CommitmentExperience } from "@/domains/learning-profile/ui/onboarding/commitment-experience";
 import {
     coachScheduleDraftMatchesAllowance,
     defaultCoachSchedule,
@@ -54,54 +58,57 @@ import type { CoachScheduleDraft } from "@/types/coach-availability";
 import { CoachHoursDesigner } from "@/components/coach/coach-hours-designer";
 
 type Proficiency = 1 | 2 | 3 | 4 | 5 | 6;
-type Persona = 1 | 2 | 3 | 4 | 5;
+type CoachStyle = 1 | 2 | 3 | 4 | 5;
 type LearningGoal = 1 | 2 | 3 | 4 | 5;
 
 function toProficiency(value: number | undefined): Proficiency {
     return value && value >= 1 && value <= 6 ? value as Proficiency : 1;
 }
 
-function toPersona(value: number | undefined): Persona {
-    return value && value >= 1 && value <= 5 ? value as Persona : 1;
+function toCoachStyle(value: number | undefined): CoachStyle {
+    return value && value >= 1 && value <= 5 ? value as CoachStyle : 1;
 }
 
 function toLearningGoals(values: number[] | undefined): LearningGoal[] {
     return (values || []).filter((value): value is LearningGoal => value >= 1 && value <= 5);
 }
 
-const DEFAULT_FORM_DATA: Partial<UserProfile> = {
+const DEFAULT_FORM_DATA: Partial<LearningProfileSetupDraft> = {
     displayName: "",
     birthYear: 2000,
-    targetLanguage: "",
-    proficiency: 0,
-    domains: [],
+    learningLanguage: "",
+    proficiencyLevel: 0,
+    interestAreas: [],
     interests: [],
-    persona: 0,
+    coachStyle: 0,
     learningGoals: [],
     trainingRhythm: "flow",
     exposureChannels: ["l2_only"],
 };
 
-function profileToFormData(profile: UserProfile | null): Partial<UserProfile> {
-    if (!profile) return DEFAULT_FORM_DATA;
+function profileToFormData(
+    learner: Learner | null,
+    learningProfile: LearningProfile | null,
+): Partial<LearningProfileSetupDraft> {
+    if (!learner && !learningProfile) return DEFAULT_FORM_DATA;
 
     return {
-        displayName: profile.displayName || "",
-        birthYear: profile.birthYear || 2000,
-        targetLanguage: profile.targetLanguage || "",
-        proficiency: profile.proficiency || 0,
-        domains: profile.domains || [],
-        interests: profile.interests || [],
-        persona: profile.persona || 0,
-        learningGoals: profile.learningGoals || [],
-        trainingRhythm: profile.trainingRhythm || "flow",
-        exposureChannels: profile.exposureChannels?.length ? profile.exposureChannels : ["l2_only"],
+        displayName: learner?.displayName || "",
+        birthYear: learner?.birthYear || 2000,
+        learningLanguage: learningProfile?.learningLanguage || "",
+        proficiencyLevel: learningProfile?.proficiencyLevel || 0,
+        interestAreas: learningProfile?.interestAreas || [],
+        interests: learningProfile?.interests || [],
+        coachStyle: learningProfile?.coachStyle || 0,
+        learningGoals: learningProfile?.learningGoals || [],
+        trainingRhythm: learningProfile?.trainingRhythm || "flow",
+        exposureChannels: learningProfile?.exposureChannels?.length ? learningProfile.exposureChannels : ["l2_only"],
     };
 }
 
 export default function OnboardingPage() {
     const { user } = useAuth();
-    const { profile, loading: onboardingLoading } = useOnboarding();
+    const { learner, learningProfile, loading: onboardingLoading } = useOnboarding();
     const {
         language,
         profile: activeLearningProfile,
@@ -134,7 +141,7 @@ export default function OnboardingPage() {
     );
     const [stepIndex, setStepIndex] = useState(0);
     const [direction, setDirection] = useState<1 | -1>(1);
-    const [formDraft, setFormDraft] = useState<Partial<UserProfile>>({});
+    const [formDraft, setFormDraft] = useState<Partial<LearningProfileSetupDraft>>({});
     const [coachScheduleDraft, setCoachScheduleDraft] = useState<CoachScheduleDraft>(() => defaultCoachSchedule("flow"));
     const hydratedCoachSchedule = useRef<string | null>(null);
     const [themeColor, setThemeColor] = useState<ThemeColor>(DEFAULT_THEME_COLOR);
@@ -177,7 +184,10 @@ export default function OnboardingPage() {
             reminderOffsetMinutes: currentCoachSchedule.schedule.reminderOffsetMinutes,
         });
     }, [currentCoachSchedule]);
-    const profileFormData = useMemo(() => profileToFormData(profile), [profile]);
+    const profileFormData = useMemo(
+        () => profileToFormData(learner, learningProfile),
+        [learner, learningProfile],
+    );
     const formData = useMemo(() => ({
         ...profileFormData,
         ...formDraft,
@@ -219,7 +229,7 @@ export default function OnboardingPage() {
         setStepIndex((index) => Math.max(index - 1, 0));
     };
 
-    const updateData = (data: Partial<UserProfile>) => {
+    const updateData = (data: Partial<LearningProfileSetupDraft>) => {
         setFormDraft((prev) => ({ ...prev, ...data }));
     };
 
@@ -244,11 +254,11 @@ export default function OnboardingPage() {
                     await updateProfile({ birthYear: formData.birthYear || 2000 });
                     break;
                 case "language": {
-                    const targetLanguage = formData.targetLanguage as LanguageCode;
-                    const existing = profiles.find((item) => item.language === targetLanguage);
+                    const learningLanguage = formData.learningLanguage as LanguageCode;
+                    const existing = profiles.find((item) => item.language === learningLanguage);
                     const previousLanguage = language;
                     rememberLanguageSetupReturn(previousLanguage);
-                    await setLanguage(targetLanguage);
+                    await setLanguage(learningLanguage);
                     if (existing?.setupStatus === "completed") {
                         clearLanguageSetupReturn();
                         playSound("notification.success");
@@ -258,11 +268,11 @@ export default function OnboardingPage() {
                     setFormDraft({
                         displayName: formData.displayName,
                         birthYear: formData.birthYear,
-                        targetLanguage,
-                        proficiency: 0,
-                        domains: [],
+                        learningLanguage,
+                        proficiencyLevel: 0,
+                        interestAreas: [],
                         interests: [],
-                        persona: 0,
+                        coachStyle: 0,
                         learningGoals: [],
                         trainingRhythm: "flow",
                         exposureChannels: ["l2_only"],
@@ -274,40 +284,40 @@ export default function OnboardingPage() {
                     router.replace(`/onboarding?returnTo=${previousLanguage}`);
                     return;
                 }
-                case "proficiency":
+                case "proficiencyLevel":
                     await updateLearningProfile({
-                        learningProfileId: profile!.learningProfileId,
-                        proficiency: toProficiency(formData.proficiency),
+                        learningProfileId: learningProfile!.learningProfileId,
+                        proficiency: toProficiency(formData.proficiencyLevel),
                     });
                     break;
-                case "domains":
+                case "interestAreas":
                     await updateLearningProfile({
-                        learningProfileId: profile!.learningProfileId,
-                        domains: formData.domains || [],
+                        learningProfileId: learningProfile!.learningProfileId,
+                        domains: formData.interestAreas || [],
                     });
                     break;
-                case "persona":
+                case "coachStyle":
                     await updateLearningProfile({
-                        learningProfileId: profile!.learningProfileId,
-                        persona: toPersona(formData.persona),
+                        learningProfileId: learningProfile!.learningProfileId,
+                        persona: toCoachStyle(formData.coachStyle),
                     });
                     break;
                 case "goals":
                     await updateLearningProfile({
-                        learningProfileId: profile!.learningProfileId,
+                        learningProfileId: learningProfile!.learningProfileId,
                         learningGoals: toLearningGoals(formData.learningGoals),
                     });
                     break;
                 case "life":
                     await updateLearningProfile({
-                        learningProfileId: profile!.learningProfileId,
+                        learningProfileId: learningProfile!.learningProfileId,
                         trainingRhythm: formData.trainingRhythm || "flow",
                         exposureChannels: formData.exposureChannels?.length ? formData.exposureChannels : ["l2_only"],
                     });
                     break;
                 case "coachHours":
                     await saveCoachSchedule({
-                        learningProfileId: profile!.learningProfileId,
+                        learningProfileId: learningProfile!.learningProfileId,
                         expectedRevision: currentCoachSchedule?.schedule?.revision,
                         draft: coachScheduleDraft,
                     });
@@ -335,9 +345,9 @@ export default function OnboardingPage() {
                     displayName: formData.displayName || user.displayName || "Learner",
                     birthYear: formData.birthYear || 2000,
                 });
-                const targetLanguage = formData.targetLanguage as LanguageCode;
-                const selectedProfile = profiles.find((item) => item.language === targetLanguage)
-                    ?? await createLearningProfile({ language: targetLanguage });
+                const learningLanguage = formData.learningLanguage as LanguageCode;
+                const selectedProfile = profiles.find((item) => item.language === learningLanguage)
+                    ?? await createLearningProfile({ language: learningLanguage });
                 learningProfileId = selectedProfile?._id;
             }
             if (!learningProfileId) throw new Error("No language profile to complete");
@@ -346,10 +356,10 @@ export default function OnboardingPage() {
             }
             await completeLearningProfile({
                 learningProfileId,
-                proficiency: toProficiency(formData.proficiency),
-                domains: formData.domains || [],
+                proficiency: toProficiency(formData.proficiencyLevel),
+                domains: formData.interestAreas || [],
                 interests: formData.interests || [],
-                persona: toPersona(formData.persona),
+                persona: toCoachStyle(formData.coachStyle),
                 learningGoals: toLearningGoals(formData.learningGoals),
                 trainingRhythm: formData.trainingRhythm || "flow",
                 exposureChannels: formData.exposureChannels?.length ? formData.exposureChannels : ["l2_only"],
@@ -471,11 +481,11 @@ export default function OnboardingPage() {
                     >
                         {currentStep === "name" && <NameStep value={formData.displayName || ""} onChange={(v: string) => updateData({ displayName: v })} onNext={isEditing ? saveProfileEdit : nextStep} />}
                         {currentStep === "birthYear" && <AgeStep name={formData.displayName || ""} value={formData.birthYear || 2000} onChange={(v: number) => updateData({ birthYear: v })} onNext={nextStep} />}
-                        {currentStep === "language" && <LanguageStep name={formData.displayName || ""} value={formData.targetLanguage || ""} onChange={(v: string) => updateData({ targetLanguage: v })} />}
-                        {currentStep === "proficiency" && <ProficiencyStep name={formData.displayName || ""} language={formData.targetLanguage || ""} value={formData.proficiency || 0} onChange={(v: number) => updateData({ proficiency: v })} onNext={nextStep} />}
-                        {currentStep === "domains" && <DomainStep name={formData.displayName || ""} value={formData.domains || []} onChange={(v: string[]) => updateData({ domains: v })} />}
+                        {currentStep === "language" && <LanguageStep name={formData.displayName || ""} value={formData.learningLanguage || ""} onChange={(v: string) => updateData({ learningLanguage: v })} />}
+                        {currentStep === "proficiencyLevel" && <ProficiencyStep name={formData.displayName || ""} language={formData.learningLanguage || ""} value={formData.proficiencyLevel || 0} onChange={(v: number) => updateData({ proficiencyLevel: v })} onNext={nextStep} />}
+                        {currentStep === "interestAreas" && <InterestAreaStep name={formData.displayName || ""} value={formData.interestAreas || []} onChange={(v: string[]) => updateData({ interestAreas: v })} />}
                         {currentStep === "interests" && <InterestStep name={formData.displayName || ""} value={formData.interests || []} onChange={(v: string[]) => updateData({ interests: v })} />}
-                        {currentStep === "persona" && <PersonaStep name={formData.displayName || ""} value={formData.persona || 0} onChange={(v: number) => updateData({ persona: v })} onNext={nextStep} />}
+                        {currentStep === "coachStyle" && <CoachStyleStep name={formData.displayName || ""} value={formData.coachStyle || 0} onChange={(v: number) => updateData({ coachStyle: v })} onNext={nextStep} />}
                         {currentStep === "goals" && <LearningGoalStep name={formData.displayName || ""} value={formData.learningGoals || []} onChange={(v: number[]) => updateData({ learningGoals: v })} onNext={nextStep} />}
                         {currentStep === "life" && <LanguageLifeStep rhythm={formData.trainingRhythm || "flow"} exposure={formData.exposureChannels || ["l2_only"]} onRhythmChange={(value) => updateData({ trainingRhythm: value })} onExposureChange={(value) => updateData({ exposureChannels: value })} />}
                         {currentStep === "appearance" && <AppearanceStep theme={theme} themeColor={themeColor} onThemeChange={setTheme} onThemeColorChange={setThemeColor} />}
@@ -516,11 +526,11 @@ export default function OnboardingPage() {
                                     disabled={
                                         (currentStep === "name" && !formData.displayName) ||
                                         (currentStep === "birthYear" && !formData.birthYear) ||
-                                        (currentStep === "language" && !formData.targetLanguage) ||
-                                        (currentStep === "proficiency" && !formData.proficiency) ||
-                                        (currentStep === "domains" && (formData.domains?.length || 0) > 5) ||
+                                        (currentStep === "language" && !formData.learningLanguage) ||
+                                        (currentStep === "proficiencyLevel" && !formData.proficiencyLevel) ||
+                                        (currentStep === "interestAreas" && (formData.interestAreas?.length || 0) > 5) ||
                                         (currentStep === "interests" && (formData.interests?.length || 0) > MAX_DIGEST_INTERESTS) ||
-                                        (currentStep === "persona" && !formData.persona) ||
+                                        (currentStep === "coachStyle" && !formData.coachStyle) ||
                                         (currentStep === "goals" && (formData.learningGoals?.length || 0) < 1)
                                     }
                                     size="lg"
@@ -529,11 +539,11 @@ export default function OnboardingPage() {
                                         (
                                             (currentStep === "name" && formData.displayName) ||
                                             (currentStep === "birthYear" && formData.birthYear) ||
-                                            (currentStep === "language" && formData.targetLanguage) ||
-                                            (currentStep === "proficiency" && formData.proficiency) ||
-                                            currentStep === "domains" ||
+                                            (currentStep === "language" && formData.learningLanguage) ||
+                                            (currentStep === "proficiencyLevel" && formData.proficiencyLevel) ||
+                                            currentStep === "interestAreas" ||
                                             currentStep === "interests" ||
-                                            (currentStep === "persona" && formData.persona) ||
+                                            (currentStep === "coachStyle" && formData.coachStyle) ||
                                             (currentStep === "goals" && (formData.learningGoals?.length || 0) >= 1) ||
                                             currentStep === "life" ||
                                             currentStep === "appearance" ||

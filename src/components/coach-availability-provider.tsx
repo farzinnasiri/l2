@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../convex/_generated/api";
-import { useLanguage } from "@/components/language-context";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
 type CoachAvailabilityView = FunctionReturnType<typeof api.coachAvailability.getStatus>;
 

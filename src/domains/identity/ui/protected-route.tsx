@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth } from "@/components/auth-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { FEATURES } from "@/constants/features";

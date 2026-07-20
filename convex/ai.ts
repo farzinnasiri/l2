@@ -14,7 +14,7 @@ import { Speed } from "../src/types";
 import { boundedText, requireAiAccess } from "./lib/aiAccess";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
 import { withL2AiTrace } from "./lib/aiTelemetry";
-import { LANGUAGES } from "../src/constants/languages";
+import { LANGUAGES } from "../src/domains/learning-profile/languages";
 
 export const translate = action({
   args: {

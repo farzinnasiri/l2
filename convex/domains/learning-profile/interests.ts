@@ -1,0 +1,16 @@
+import { ConvexError } from "convex/values";
+import {
+  interestById,
+  MAX_DIGEST_INTERESTS,
+} from "../../../src/domains/learning-profile/interests";
+import { normalizeDigestInterestIds } from "../../../src/lib/digest-interests";
+
+export function validatedInterests(interests: string[]) {
+  if (interests.some((interest) => !interestById(interest))) {
+    throw new ConvexError("Choose interests from the available list");
+  }
+  if (new Set(interests).size > MAX_DIGEST_INTERESTS) {
+    throw new ConvexError(`Choose up to ${MAX_DIGEST_INTERESTS} interests`);
+  }
+  return normalizeDigestInterestIds(interests);
+}

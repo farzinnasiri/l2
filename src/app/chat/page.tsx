@@ -13,10 +13,10 @@ import {
     MessageScrollerProvider,
     MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
-import { useLanguage, LANGUAGES, type LanguageCode } from "@/components/language-context";
-import { LanguageProfileSwitcher } from "@/components/language-profile-switcher";
-import { useAuth } from "@/components/auth-context";
-import { useOnboarding } from "@/components/onboarding-provider";
+import { useLanguage, LANGUAGES, type LanguageCode } from "@/domains/learning-profile/ui/language-context";
+import { LanguageProfileSwitcher } from "@/domains/learning-profile/ui/language-profile-switcher";
+import { useAuth } from "@/domains/identity/ui/auth-context";
+import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
 import { useRoleplayPace } from "@/hooks/use-roleplay-pace";
 import { clearStoredRoleplaySessionId, readStoredRoleplaySessionId, useActiveRoleplaySession } from "@/hooks/use-active-roleplay-session";
@@ -147,7 +147,7 @@ export default function ChatPage() {
     const { language, learningProfileId } = useLanguage();
     const langConfig = LANGUAGES[language];
     const { user } = useAuth();
-    const { profile } = useOnboarding();
+    const { learningProfile } = useOnboarding();
     const { playSound } = useSoundEffects();
     const { availability: coachAvailability } = useCoachAvailability();
     const fullCoachAccess = coachAvailability === undefined
@@ -697,7 +697,7 @@ export default function ChatPage() {
     const sendMessageText = useCallback(async (messageText: string, quickAction?: ReadingQuickAction | GeneralQuickAction | FocusQuickAction) => {
         const hasReachedLimit = turnCount >= CHAT_CONFIG.maxTurnsPerSession;
         const trimmedMessage = messageText.trim();
-        if (!trimmedMessage || !user?.uid || !profile || isSending || hasReachedLimit) return;
+        if (!trimmedMessage || !user?.uid || !learningProfile || isSending || hasReachedLimit) return;
         const activeSession = await ensureSession();
         if (!activeSession) return;
 
@@ -774,7 +774,7 @@ export default function ChatPage() {
                 setIsSending(false);
             }
         }
-    }, [ensureSession, user?.uid, profile, isSending, turnCount, sendChatMessage, playSound]);
+    }, [ensureSession, user?.uid, learningProfile, isSending, turnCount, sendChatMessage, playSound]);
 
     const handleSend = useCallback(async () => {
         const messageText = input.trim();
@@ -1515,7 +1515,7 @@ export default function ChatPage() {
                                 <MessageScrollerItem scrollAnchor>
                                     <ReadingLabFlow
                                         sessionId={session.id as Id<"chatSessions">}
-                                        profile={profile}
+                                        profile={learningProfile}
                                         languageLabel={langConfig.label}
                                         onExit={handleExitReadingLab}
                                         onAskAI={handleSelectionAskAI}

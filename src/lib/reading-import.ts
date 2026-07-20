@@ -6,7 +6,7 @@ import {
 } from "@langchain/core/messages";
 import { ChatOpenRouter } from "@langchain/openrouter";
 import { z } from "zod";
-import type { LanguageCode } from "@/constants/languages";
+import type { LanguageCode } from "@/domains/learning-profile/languages";
 import { READING_IMPORT_MODEL } from "@/constants/reading-import";
 import { observeLangChainCall } from "@/lib/ai-service";
 

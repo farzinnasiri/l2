@@ -4,10 +4,10 @@ import "./globals.css";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ConvexClientProvider } from "@/components/convex-client-provider";
 import { ThemeProvider } from "@/components/theme-provider";
-import { AuthProvider } from "@/components/auth-context";
+import { AuthProvider } from "@/domains/identity/ui/auth-context";
 import { Toaster } from "@/components/ui/sonner";
 import { FilterProvider } from "@/components/filter-context";
-import { LanguageProvider } from "@/components/language-context";
+import { LanguageProvider } from "@/domains/learning-profile/ui/language-context";
 import { TTSProvider } from "@/components/tts-context";
 import { ContentProvider } from "@/components/content-context";
 import { FloatingDock } from "@/components/navigation-dock";
@@ -52,7 +52,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-import { OnboardingProvider } from "@/components/onboarding-provider";
+import { OnboardingProvider } from "@/domains/learning-profile/ui/onboarding-provider";
 import { WalkthroughProvider } from "@/components/walkthrough-provider";
 import { DevServiceWorkerCleanup } from "@/components/dev-sw-cleanup";
 

@@ -1,11 +1,11 @@
 "use client";
 
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode } from "react";
-import { useAuth } from "@/components/auth-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useConvexAuth, useConvex } from "convex/react";
 import { usePathname } from "next/navigation";
 import { api } from "../../convex/_generated/api";
-import { useLanguage } from "@/components/language-context";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
 // =============================================================================
 // Types

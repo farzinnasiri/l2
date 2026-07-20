@@ -20,7 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
-import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
+import { PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { cn } from "@/lib/utils";
 import type { MasteryCriterion } from "@/types/mastery";
 import { useSoundEffects } from "@/components/sound-effects-provider";

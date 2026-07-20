@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { ContentItem, ReadingMode, ContentParagraph, ContentSentence } from "@/types/content";
 import { Speed } from "@/types";
 import { FEED_CONFIG } from "@/constants/feed";
-import { useAuth } from "@/components/auth-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
 import { Button } from "@/components/ui/button";
 import { TextSelectionPopover } from "@/components/digest/text-selection-popover";
 import type { TextSelection } from "@/types/text-selection";

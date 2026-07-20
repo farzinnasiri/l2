@@ -3,7 +3,7 @@ import {
   MAX_DIGEST_INTERESTS,
   INTEREST_CATEGORIES,
   interestById,
-} from "@/constants/interests";
+} from "@/domains/learning-profile/interests";
 import {
   normalizeDigestInterestIds,
   planDigestInterests,

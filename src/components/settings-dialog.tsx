@@ -14,9 +14,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, Settings, Save, Volume2, Turtle, Rabbit, Globe, Palette, LogOut, User, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useOnboarding } from "@/components/onboarding-provider";
+import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
 import { useTheme } from "next-themes";
-import { useLanguage, LANGUAGES, LanguageCode } from "@/components/language-context";
+import { useLanguage, LANGUAGES, LanguageCode } from "@/domains/learning-profile/ui/language-context";
 import {
     Select,
     SelectContent,
@@ -28,9 +28,9 @@ import { toast } from "sonner";
 import { useTTS } from "@/components/tts-context";
 import { VOICES, DEFAULT_VOICE } from "@/lib/tts-config";
 import { Speed } from "@/types";
-import { PROFICIENCY_LEVELS, PERSONAS, LEARNING_GOALS, DOMAIN_LABELS } from "@/constants/onboarding";
+import { PROFICIENCY_LEVELS, COACH_STYLES, LEARNING_GOALS, INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
 import { cn } from "@/lib/utils";
-import { useAuth } from "@/components/auth-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -44,9 +44,9 @@ import {
 } from "@/constants/theme-colors";
 import { AppearancePicker } from "@/components/appearance-picker";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
-import { InterestPicker } from "@/components/interests/interest-picker";
-import { interestById } from "@/constants/interests";
-import { clearLanguageSetupReturn, rememberLanguageSetupReturn } from "@/lib/onboarding-flow";
+import { InterestPicker } from "@/domains/learning-profile/ui/interest-picker";
+import { interestById } from "@/domains/learning-profile/interests";
+import { clearLanguageSetupReturn, rememberLanguageSetupReturn } from "@/domains/learning-profile/onboarding-flow";
 
 
 
@@ -78,7 +78,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
     const { voice, setVoice, speed, setSpeed, play, clearCache, getCacheStats } = useTTS();
     const { enabled: soundEffectsEnabled, setEnabled: setSoundEffectsEnabled, playSound } = useSoundEffects();
     const { user, logout } = useAuth();
-    const { profile } = useOnboarding();
+    const { learner, learningProfile } = useOnboarding();
     const router = useRouter();
     const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
     const saveSettings = useMutation(api.settings.save);
@@ -146,12 +146,12 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
             setInitialVoice(voice);
             setInitialSpeed(speed);
             setInitialSoundEffectsEnabled(soundEffectsEnabled);
-            setInterestDraft(profile?.interests ?? []);
+            setInterestDraft(learningProfile?.interests ?? []);
             // Load cache stats
             getCacheStats().then(setCacheStats);
         }
         wasOpen.current = open;
-    }, [open, theme, themeColor, language, voice, speed, soundEffectsEnabled, getCacheStats, profile?.interests]);
+    }, [open, theme, themeColor, language, voice, speed, soundEffectsEnabled, getCacheStats, learningProfile?.interests]);
 
     const handleCancel = () => {
         // Revert immediate changes
@@ -261,19 +261,19 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
 
                     {/* Profile Tab */}
                     <TabsContent value="profile" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 duration-150">
-                        {profile ? (
+                        {learner && learningProfile ? (
                             <div className="space-y-4 px-1">
                                 <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Your Summary</Label>
                                     <div className="flex items-center gap-3 rounded-2xl border border-muted/50 bg-secondary/20 p-3">
                                         <Avatar className="size-12 border border-border shadow-sm">
                                             <AvatarImage src={user?.imageUrl} alt={user?.displayName || user?.email || "User avatar"} />
                                             <AvatarFallback className="text-sm font-semibold">
-                                                {getInitials(user?.displayName || profile.displayName, user?.email)}
+                                                {getInitials(user?.displayName || learner.displayName, user?.email)}
                                             </AvatarFallback>
                                         </Avatar>
                                         <div className="min-w-0 flex-1">
                                             <div className="truncate text-sm font-bold tracking-tight">
-                                                {user?.displayName || profile.displayName}
+                                                {user?.displayName || learner.displayName}
                                             </div>
                                             <div className="truncate text-xs text-muted-foreground">
                                                 {user?.email || "No email available"}
@@ -284,7 +284,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
 	                                    <div className="flex justify-between items-center gap-3 py-1 border-b border-muted/30">
 	                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Name</span>
 	                                        <div className="flex items-center gap-1">
-	                                            <span className="text-sm font-bold tracking-tight">{profile.displayName}</span>
+	                                            <span className="text-sm font-bold tracking-tight">{learner.displayName}</span>
                                                 <ProfileEditButton label="name" onClick={() => openProfileEditor("name")} />
                                             </div>
 	                                    </div>
@@ -295,7 +295,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
 	                                    <div className="flex justify-between items-center gap-3 py-1 border-b border-muted/30">
 	                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Born</span>
                                         <div className="flex items-center gap-1">
-                                            <span className="text-sm font-bold tracking-tight">{profile.birthYear}</span>
+                                            <span className="text-sm font-bold tracking-tight">{learner.birthYear}</span>
                                             <ProfileEditButton label="birth year" onClick={() => openProfileEditor("birthYear")} />
                                         </div>
                                     </div>
@@ -303,8 +303,8 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                         <span className="text-[10px] text-muted-foreground uppercase font-semibold">Learning</span>
                                         <div className="flex items-center gap-1">
                                             <span className="text-sm font-bold tracking-tight flex items-center gap-2">
-                                                <span>{LANGUAGES[profile.targetLanguage as LanguageCode]?.flag}</span>
-                                                {LANGUAGES[profile.targetLanguage as LanguageCode]?.label}
+                                                <span>{LANGUAGES[learningProfile.learningLanguage as LanguageCode]?.flag}</span>
+                                                {LANGUAGES[learningProfile.learningLanguage as LanguageCode]?.label}
                                             </span>
                                             <ProfileEditButton label="learning language" onClick={() => openProfileEditor("language")} />
                                         </div>
@@ -313,20 +313,20 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                         <span className="text-[10px] text-muted-foreground uppercase font-semibold">Proficiency</span>
                                         <div className="flex items-center gap-1">
                                             <span className="text-sm font-bold tracking-tight">
-                                                {PROFICIENCY_LEVELS.find(l => l.id === profile.proficiency)?.title || "Not selected"}
+                                                {PROFICIENCY_LEVELS.find(l => l.id === learningProfile.proficiencyLevel)?.title || "Not selected"}
                                             </span>
-                                            <ProfileEditButton label="proficiency" onClick={() => openProfileEditor("proficiency")} />
+                                            <ProfileEditButton label="proficiency" onClick={() => openProfileEditor("proficiencyLevel")} />
                                         </div>
                                     </div>
                                     <div className="flex flex-col gap-2 py-1 border-b border-muted/30">
                                         <div className="flex items-center justify-between gap-3">
                                             <span className="text-[10px] text-muted-foreground uppercase font-semibold">Domains</span>
-                                            <ProfileEditButton label="domains" onClick={() => openProfileEditor("domains")} />
+                                            <ProfileEditButton label="interest areas" onClick={() => openProfileEditor("interestAreas")} />
                                         </div>
                                         <div className="flex flex-wrap gap-1.5">
-                                            {profile.domains?.map(id => (
+                                            {learningProfile.interestAreas.map(id => (
                                                 <div key={id} className="px-2.5 py-0.5 bg-background/50 rounded-full text-[10px] border border-muted/50 font-medium">
-                                                    {DOMAIN_LABELS[id]?.icon} {DOMAIN_LABELS[id]?.label}
+                                                    {INTEREST_AREA_LABELS[id]?.icon} {INTEREST_AREA_LABELS[id]?.label}
                                                 </div>
                                             ))}
                                         </div>
@@ -340,7 +340,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                                 size="sm"
                                                 className="h-7 gap-1.5 rounded-full px-2 text-[10px]"
                                                 onClick={() => {
-                                                    setInterestDraft(profile.interests ?? []);
+                                                    setInterestDraft(learningProfile.interests);
                                                     setEditingInterests(true);
                                                 }}
                                             >
@@ -349,7 +349,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                             </Button>
                                         </div>
                                         <div className="flex flex-wrap gap-1.5">
-                                            {profile.interests?.length ? profile.interests.map((id) => {
+                                            {learningProfile.interests.length ? learningProfile.interests.map((id) => {
                                                 const interest = interestById(id);
                                                 return interest ? (
                                                     <div key={id} className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-[10px] font-medium">
@@ -365,10 +365,10 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                         <span className="text-[10px] text-muted-foreground uppercase font-semibold">Voice Persona</span>
                                         <div className="flex items-center gap-1">
                                             <span className="text-sm font-bold tracking-tight flex items-center gap-2">
-                                                <span>{PERSONAS.find(p => p.id === profile.persona)?.icon}</span>
-                                                {PERSONAS.find(p => p.id === profile.persona)?.title || "Regular"}
+                                                <span>{COACH_STYLES.find(p => p.id === learningProfile.coachStyle)?.icon}</span>
+                                                {COACH_STYLES.find(p => p.id === learningProfile.coachStyle)?.title || "Regular"}
                                             </span>
-                                            <ProfileEditButton label="voice persona" onClick={() => openProfileEditor("persona")} />
+                                            <ProfileEditButton label="coach style" onClick={() => openProfileEditor("coachStyle")} />
                                         </div>
                                     </div>
                                     <div className="flex flex-col gap-2 py-1 border-b border-muted/30">
@@ -377,7 +377,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                             <ProfileEditButton label="learning goals" onClick={() => openProfileEditor("goals")} />
                                         </div>
                                         <div className="flex flex-wrap gap-1.5">
-                                            {profile.learningGoals.map(id => {
+                                            {learningProfile.learningGoals.map(id => {
                                                 const goal = LEARNING_GOALS.find(m => m.id === id);
                                                 return goal ? (
                                                     <div key={id} className="px-2.5 py-0.5 bg-primary/10 rounded-full text-[10px] border border-primary/20 font-medium text-primary">
@@ -391,8 +391,8 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                         <div>
                                             <span className="block text-[10px] text-muted-foreground uppercase font-semibold">Language life</span>
                                             <span className="text-xs text-muted-foreground">
-                                                {profile.trainingRhythm === "pulse" ? "Pulse" : profile.trainingRhythm === "immersion" ? "Immersion" : "Flow"}
-                                                {` · ${profile.exposureChannels?.length || 1} exposure ${(profile.exposureChannels?.length ?? 1) === 1 ? "source" : "sources"}`}
+                                                {learningProfile.trainingRhythm === "pulse" ? "Pulse" : learningProfile.trainingRhythm === "immersion" ? "Immersion" : "Flow"}
+                                                {` · ${learningProfile.exposureChannels.length || 1} exposure ${learningProfile.exposureChannels.length === 1 ? "source" : "sources"}`}
                                             </span>
                                         </div>
                                         <ProfileEditButton label="language life" onClick={() => openProfileEditor("life")} />

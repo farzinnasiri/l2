@@ -2,10 +2,10 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import { useMutation, useQuery } from "convex/react";
-import { api } from "../../convex/_generated/api";
-import type { Doc, Id } from "../../convex/_generated/dataModel";
-import { DEFAULT_LANGUAGE_CODE, LANGUAGES, type LanguageCode } from "@/constants/languages";
-import { useAuth } from "@/components/auth-context";
+import { api } from "../../../../convex/_generated/api";
+import type { Doc, Id } from "../../../../convex/_generated/dataModel";
+import { DEFAULT_LANGUAGE_CODE, LANGUAGES, type LanguageCode } from "@/domains/learning-profile/languages";
+import { useAuth } from "@/domains/identity/ui/auth-context";
 
 export { LANGUAGES };
 export type { LanguageCode };

@@ -1,6 +1,6 @@
 import { getPersonaById, getProficiencyById } from "@/constants/chat-config";
-import { DOMAIN_LABELS } from "@/constants/onboarding";
-import { LANGUAGES } from "@/constants/languages";
+import { INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
+import { LANGUAGES } from "@/domains/learning-profile/languages";
 import type { CoachProfile } from "./types";
 
 const LEARNING_GOAL_LABELS: Record<number, string> = {
@@ -26,7 +26,7 @@ export function buildCoachProfileBlock(profile: CoachProfile, targetLanguage: st
   const language = LANGUAGES[targetLanguage as keyof typeof LANGUAGES]?.label ?? targetLanguage;
   const persona = getPersonaById(profile.persona ?? 1);
   const proficiency = getProficiencyById(profile.proficiency ?? 1);
-  const domains = (profile.domains ?? []).map((domain) => DOMAIN_LABELS[domain]?.label ?? domain);
+  const domains = (profile.domains ?? []).map((domain) => INTEREST_AREA_LABELS[domain]?.label ?? domain);
   const learningGoals = (profile.learningGoals ?? []).map((goal) => LEARNING_GOAL_LABELS[goal] ?? `Goal ${goal}`);
 
   return `USER PROFILE

@@ -1,4 +1,4 @@
-import { LANGUAGES } from "../../src/constants/languages";
+import { LANGUAGES } from "../../src/domains/learning-profile/languages";
 
 export const COACH_APPOINTMENT_REMINDER_TEMPLATE = "coach-appointment-reminder";
 

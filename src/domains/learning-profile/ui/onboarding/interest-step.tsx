@@ -1,7 +1,7 @@
 "use client";
 
-import { InterestPicker } from "@/components/interests/interest-picker";
-import { MAX_DIGEST_INTERESTS } from "@/constants/interests";
+import { InterestPicker } from "@/domains/learning-profile/ui/interest-picker";
+import { MAX_DIGEST_INTERESTS } from "@/domains/learning-profile/interests";
 
 type InterestStepProps = {
     name: string;

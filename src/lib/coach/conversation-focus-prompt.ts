@@ -11,7 +11,7 @@ function clip(value: string | undefined, limit: number) {
 export function budgetReadingSource(
   paragraphs: string[],
   selectedContext?: string,
-  maxChars = CONVERSATION_FOCUS_LIMITS.maxReadingPromptChars,
+  maxChars: number = CONVERSATION_FOCUS_LIMITS.maxReadingPromptChars,
 ) {
   const normalized = paragraphs.map((paragraph) => paragraph.trim()).filter(Boolean);
   const full = normalized.join("\n\n");

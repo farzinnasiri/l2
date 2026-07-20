@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { PROFICIENCY_LEVELS } from "@/constants/onboarding";
+import { PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { structuredOutput } from "@/lib/ai-service";
 import type { CoachProfile } from "@/lib/coach/types";
 import type { RoleplayCastMode, RoleplayDifficulty, RoleplayLearningFocus, RoleplayPressure, RoleplayScenario } from "@/types/roleplay";
-import { isLanguageCode, LANGUAGES } from "@/constants/languages";
+import { isLanguageCode, LANGUAGES } from "@/domains/learning-profile/languages";
 
 export type RoleplayGenerationInput = {
   situation: string;

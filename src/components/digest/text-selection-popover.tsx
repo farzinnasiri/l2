@@ -7,8 +7,8 @@ import { Bookmark, Check, Loader2, MessageCircle, Search, X } from "lucide-react
 import { toast } from "sonner";
 import { useAction, useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
-import { useAuth } from "@/components/auth-context";
-import { useLanguage } from "@/components/language-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { cn } from "@/lib/utils";
 import type { ContextAwareMeaning } from "@/lib/ai-service";

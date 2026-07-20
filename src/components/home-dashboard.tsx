@@ -17,11 +17,11 @@ import {
 import { api } from "../../convex/_generated/api";
 import { Doc } from "../../convex/_generated/dataModel";
 import { QuickCaptureLauncher } from "@/components/quick-capture-launcher";
-import { useAuth } from "@/components/auth-context";
-import { useLanguage } from "@/components/language-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { SettingsDialog } from "@/components/settings-dialog";
-import { LanguageProfileSwitcher } from "@/components/language-profile-switcher";
-import ProtectedRoute from "@/components/protected-route";
+import { LanguageProfileSwitcher } from "@/domains/learning-profile/ui/language-profile-switcher";
+import ProtectedRoute from "@/domains/identity/ui/protected-route";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,7 +37,7 @@ import { termFromDoc } from "@/lib/convex-mappers";
 import { cn } from "@/lib/utils";
 import { LanguageGlyphBackground } from "@/components/language-glyph-background";
 import { useSoundEffects } from "@/components/sound-effects-provider";
-import { useOnboarding } from "@/components/onboarding-provider";
+import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
 import { LanguageLevelCard } from "@/components/language-level-card";
 import { LearningActionsPanel } from "@/components/learning-actions-panel";
 import { HomeCoachPreview } from "@/components/home-coach-preview";
@@ -379,9 +379,9 @@ export function HomeDashboard() {
     const { user, loading } = useAuth();
     const data = useDashboardData();
     const { playSound } = useSoundEffects();
-    const { profile } = useOnboarding();
+    const { learner } = useOnboarding();
     const { learningProfileId } = useLanguage();
-    const learnerName = firstName(profile?.displayName) ?? firstName(user?.displayName);
+    const learnerName = firstName(learner?.displayName) ?? firstName(user?.displayName);
 
     if (loading || !user || data === undefined) {
         return (

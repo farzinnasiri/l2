@@ -10,7 +10,7 @@ import { FEED_CONFIG } from "@/constants/feed";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { L2Face } from "@/components/l2-face/l2-face";
 import { FEATURES } from "@/constants/features";
-import { useAuth } from "@/components/auth-context";
+import { useAuth } from "@/domains/identity/ui/auth-context";
 import { shouldShowFloatingDock } from "@/components/navigation-visibility";
 
 type NavItem = {

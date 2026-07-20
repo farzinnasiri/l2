@@ -62,7 +62,7 @@ export const PROFICIENCY_LEVELS = [
     },
 ];
 
-export const PERSONAS = [
+export const COACH_STYLES = [
     {
         id: 1,
         title: "The Insider",
@@ -119,10 +119,7 @@ export const LEARNING_GOALS = [
     { id: 5, title: "The Resident", desc: "I’m moving there soon; I need to survive and thrive.", icon: "🏠" },
 ];
 
-/** @deprecated Use LEARNING_GOALS. */
-export const MISSIONS = LEARNING_GOALS;
-
-export const DOMAINS = [
+export const INTEREST_AREAS = [
     // CORE
     {
         id: "food_dining",
@@ -197,7 +194,7 @@ export const DOMAINS = [
     },
 ];
 
-export const DOMAIN_LABELS = DOMAINS.reduce((acc, domain) => {
+export const INTEREST_AREA_LABELS = INTEREST_AREAS.reduce((acc, domain) => {
     acc[domain.id] = { label: domain.label, icon: domain.icon };
     return acc;
 }, {} as Record<string, { label: string; icon: string }>);

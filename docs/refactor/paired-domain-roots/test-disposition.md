@@ -15,9 +15,9 @@ it may move mechanically. `Delete` means no replacement.
 | `convex/coachAvailability.test.ts` | Rewrite/consolidate | schedule ownership, occurrences, rescheduling | 5 |
 | `convex/coachPolicies.test.ts` | Rewrite/consolidate | active version and safe policy resolution | 5 |
 | `convex/coachReminders.test.ts` | Rewrite | idempotent delivery and retry outcome | 5 |
-| `convex/commitmentNarration.test.ts` | Delete | asset/config shape; no durable domain behavior | 2 |
+| `convex/commitmentNarration.test.ts` | Done — deleted | asset/config shape; no durable domain behavior | 2 |
 | `convex/digest.test.ts` | Rewrite | generation claim, ownership, progress/completion | 4 |
-| `convex/learningProfiles.test.ts` | Rewrite/consolidate | profile setup/commitment transition | 2 |
+| `convex/learningProfiles.test.ts` | Done — rewritten/consolidated | profile setup/commitment transition | 2 |
 | `convex/lib/coachAvailability/policy.test.ts` | Rewrite/consolidate | policy bounds through coach-access interface | 5 |
 | `convex/lib/coachAvailability/schedule.test.ts` | Rewrite/consolidate | schedule validation through coach-access interface | 5 |
 | `convex/lib/coachAvailability/time.test.ts` | Keep/move | timezone conversion correctness | 5 |
@@ -26,12 +26,12 @@ it may move mechanically. `Delete` means no replacement.
 | `convex/pushSubscriptions.test.ts` | Rewrite/consolidate | delivery retry/disable behavior | 5 |
 | `convex/readingImports.test.ts` | Rewrite | ownership and import lifecycle | 4 |
 | `convex/roleplay.test.ts` | Rewrite | owned/idempotent roleplay lifecycle | 7 |
-| `convex/users.test.ts` | Rewrite/consolidate | authenticated account/profile ownership | 2 |
+| `convex/users.test.ts` | Done — consolidated into `convex/learningProfiles.test.ts` | authenticated account/profile ownership | 2 |
 | `src/components/coach/coach-hours-designer-model.test.ts` | Rewrite smaller | durable schedule round-trip only; delete copy formatting assertions | 5 |
 | `src/components/landing-page/landing-language.test.ts` | Done — deleted | marketing configuration/copy wiring | 1 |
 | `src/components/landing-page/landing-page-scroll.test.ts` | Done — deleted | implementation threshold table | 1 |
 | `src/components/navigation-dock.test.ts` | Done — deleted | duplicated route/auth wiring list | 1 |
-| `src/components/onboarding/commitment-content.test.ts` | Delete | exact content/order/config wiring | 2 |
+| `src/components/onboarding/commitment-content.test.ts` | Done — deleted | exact content/order/config wiring | 2 |
 | `src/lib/ai-telemetry/adapters/posthog.test.ts` | Rewrite/consolidate | vendor mapping only where privacy/usage can regress | 8 |
 | `src/lib/ai-telemetry/index.test.ts` | Rewrite smaller | tracing outcome and failure isolation | 8 |
 | `src/lib/coach/availability-presentation.test.ts` | Delete | exact presentation prose | 5 |
@@ -44,7 +44,7 @@ it may move mechanically. `Delete` means no replacement.
 | `src/lib/guided-learning/runtime.test.ts` | Delete | literal prompt fragments | 7 |
 | `src/lib/home-brief.test.ts` | Delete | greeting copy and implementation stability | 8 |
 | `src/lib/l2-expression-events.test.ts` | Delete | configuration/sequence shape | 8 |
-| `src/lib/onboarding-flow.test.ts` | Rewrite smaller | setup/edit eligibility outcomes, not exact arrays | 2 |
+| `src/lib/onboarding-flow.test.ts` | Done — rewritten at `src/domains/learning-profile/onboarding-flow.test.ts` | setup/edit eligibility outcomes, not exact arrays | 2 |
 | `src/lib/pwa-config.test.ts` | Done — deleted | source substring and manifest wiring | 1 |
 | `src/lib/reading-import.test.ts` | Keep/move | loss prevention and binary request encoding | 4 |
 | `src/lib/reading-playback.test.ts` | Done — rewritten at `src/domains/reading/playback.test.ts` | target/translation ordering and visible position | 1, 4 |
@@ -60,3 +60,5 @@ Before each phase commit, update this ledger with `done` beside every processed
 row and record the new total. A test move alone does not count as a rewrite.
 
 Phase 1 total: 40 files, 162 tests.
+
+Phase 2 total: 37 files, 154 tests.
