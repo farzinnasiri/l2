@@ -1,4 +1,4 @@
-import type { CoachFlowContext } from "./types";
+import type { CoachFlowContext } from "./model-runtime";
 import type { ReadingLabSession } from "@/domains/reading/model";
 
 function readingText(session: ReadingLabSession) {

@@ -1,6 +1,6 @@
 import { AI_MODELS } from "@/constants/ai-models";
 import { textOutput } from "@/lib/ai-service";
-import type { CoachProfile } from "@/lib/coach/types";
+import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import type { RoleplayGenerationInput } from "./roleplay-generation";
 import type { RoleplayScenario } from "@/types/roleplay";
 

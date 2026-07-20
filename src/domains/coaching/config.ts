@@ -1,13 +1,13 @@
 // =============================================================================
-// CHAT CONFIGURATION - Single Source of Truth
+// COACHING CONFIGURATION - Single Source of Truth
 // =============================================================================
-// All configurable behavior for the AI chat experience lives here.
-// Modify these values to adjust chat generation, context, and behavior.
+// All configurable behavior for the general coaching conversation lives here.
+// Modify these values to adjust generation, context, and behavior.
 // NOTE: Persona and proficiency definitions are in onboarding.ts
 
 import { COACH_STYLES, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 
-export const CHAT_CONFIG = {
+export const COACHING_CONFIG = {
     // =========================================================================
     // Debug Mode
     // =========================================================================
@@ -44,13 +44,6 @@ export const CHAT_CONFIG = {
     /** Target response length for normal conversation */
     targetResponseWords: 50,
 
-    // =========================================================================
-    // Convex Table Names
-    // =========================================================================
-    collections: {
-        sessions: "chatSessions",
-        messages: "chatMessages",
-    },
 };
 
 // =============================================================================
@@ -65,4 +58,4 @@ export function getProficiencyById(id: number) {
     return PROFICIENCY_LEVELS.find(p => p.id === id) || PROFICIENCY_LEVELS[2];
 }
 
-export type ChatConfig = typeof CHAT_CONFIG;
+export type CoachingConfig = typeof COACHING_CONFIG;

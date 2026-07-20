@@ -55,6 +55,15 @@ names use snake_case because Convex module paths reject hyphens.
 
 ## Implemented checkpoints
 
+- Phase 6: `src/domains/coaching` owns the canonical coach-session model,
+  general-conversation prompts and policy, conversation focus, quick actions,
+  projections, browser storage, its focused-conversation controller, and the
+  composed coach workspace. `convex/domains/coaching` owns session ownership,
+  pairing, focus validation/resolution, turn idempotency, history, and
+  lifecycle; provider calls are behind `convex/platform/ai`. Registered
+  `coachSessions` and `coachActions` are the canonical interface. Root `chat`
+  and `chatActions`, plus `chatSessions`/`chatMessages`, remain staged adapters
+  until all specialized workflows and persisted readers migrate.
 - Phase 5: `src/domains/coach-access` owns the canonical coach-access model,
   schedule draft policy, availability presentation, reminder enrollment, and
   schedule/appointment UI. `convex/domains/coach_access` owns entitlement and

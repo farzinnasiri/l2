@@ -10,7 +10,7 @@ it may move mechanically. `Delete` means no replacement.
 | Current test | Decision | Protected invariant or reason | Phase |
 | --- | --- | --- | --- |
 | `convex/accessPlans.test.ts` | Done — rewritten at `convex/domains/coach_access/access_plans.test.ts` | plan assignment, grant resolution, authorization | 5 |
-| `convex/chat.test.ts` | Rewrite | owned turn/focus persistence and idempotency | 6 |
+| `convex/chat.test.ts` | Done — rewritten at `convex/domains/coaching/coach_sessions.test.ts` | owned lifecycle, focus, turn persistence, idempotency, completion | 6 |
 | `convex/coachAccess.test.ts` | Done — consolidated at `convex/domains/coach_access/access_claims.test.ts` | capability decisions and usage enforcement | 5 |
 | `convex/coachAvailability.test.ts` | Done — consolidated at `convex/domains/coach_access/appointments.test.ts` | schedule ownership, appointments, rescheduling | 5 |
 | `convex/coachPolicies.test.ts` | Done — deleted/consolidated into access-plan and policy tests | active version and safe policy resolution | 5 |
@@ -35,8 +35,8 @@ it may move mechanically. `Delete` means no replacement.
 | `src/lib/ai-telemetry/adapters/posthog.test.ts` | Rewrite/consolidate | vendor mapping only where privacy/usage can regress | 8 |
 | `src/lib/ai-telemetry/index.test.ts` | Rewrite smaller | tracing outcome and failure isolation | 8 |
 | `src/lib/coach/availability-presentation.test.ts` | Done — deleted | exact presentation prose | 5 |
-| `src/lib/coach/conversation-focus-prompt.test.ts` | Rewrite smaller | injection resistance and source budgeting, not prose | 6 |
-| `src/lib/coach/general-chat-prompt.test.ts` | Delete | literal prompt fragments | 6 |
+| `src/lib/coach/conversation-focus-prompt.test.ts` | Done — rewritten at `src/domains/coaching/conversation-focus.test.ts` | untrusted-material boundaries, turn bounds, source budgeting | 6 |
+| `src/lib/coach/general-chat-prompt.test.ts` | Done — deleted | literal prompt fragments | 6 |
 | `src/lib/digest-interests.test.ts` | Done — consolidated at `src/domains/reading/delivery.test.ts` | precise-interest priority and fair rotation; catalog-size assertion deleted | 4 |
 | `src/lib/digest-policy.test.ts` | Done — consolidated at `src/domains/reading/delivery.test.ts` | allocation/eligibility outcomes | 4 |
 | `src/lib/guided-learning/curriculum.test.ts` | Delete | catalog count/completeness shape | 7 |
@@ -68,3 +68,5 @@ Phase 3 total: 36 files, 147 tests.
 Phase 4 total: 35 files, 139 tests.
 
 Phase 5 total: 33 files, 128 tests.
+
+Phase 6 total: 32 files, 120 tests.

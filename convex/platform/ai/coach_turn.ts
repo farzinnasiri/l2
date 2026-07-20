@@ -1,6 +1,6 @@
 import { textOutput } from "@/lib/ai-service";
-import { buildCoachPromptStack, logCoachPromptStack, type CoachPromptMessage } from "./prompt-stack";
-import type { CoachProfile } from "./types";
+import { buildCoachPromptStack, logCoachPromptStack, type CoachPromptMessage } from "../../../src/domains/coaching/prompt-stack";
+import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
 
 export type CoachRuntimeMode = "general" | "reading_lab" | "roleplay_live" | "roleplay_review";
 

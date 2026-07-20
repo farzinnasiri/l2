@@ -159,10 +159,11 @@
   interaction, and resulting readable text. It is not a library **Reading**:
   promoting Lab output into the reading library would be an explicit operation.
   The legacy `readingLabPieces` table name remains isolated at persistence.
-- `chatSessions` and `coachSessions` overlap, and `legacyChatSessionId` confirms
-  an unfinished model transition. Establish **Coach Session** as the top-level
-  concept, then define whether general conversation needs a separate child
-  record.
+- A **Coach Session** is now the top-level identity and a **General
+  Conversation** is its general-mode child. During the staged migration, that
+  child remains persisted in `chatSessions` and linked through
+  `legacyChatSessionId`; neither storage name is domain language or a public
+  frontend identity.
 - `availability`, `appointment occurrence`, and `coach session` are sometimes
   used as if interchangeable. They are respectively a time interval, a
   scheduled event, and an interaction.

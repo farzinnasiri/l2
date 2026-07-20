@@ -32,7 +32,7 @@ import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { termFromDoc } from "@/domains/vocabulary/client/projections";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useStartFocusedChat } from "@/hooks/use-start-focused-chat";
+import { useStartFocusedConversation } from "@/domains/coaching/client/use-start-focused-conversation";
 import { FEATURES } from "@/constants/features";
 
 const termListCache = new Map<string, Term[]>();
@@ -57,7 +57,7 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
     const updateTerm = useMutation(api.terms.update);
     const removeTerm = useMutation(api.terms.remove);
     const { playSound } = useSoundEffects();
-    const { startFocusedChat } = useStartFocusedChat();
+    const { startFocusedConversation } = useStartFocusedConversation();
     const queryCacheKey = useMemo(() => JSON.stringify({ learningProfileId, language, search, sortBy, sortDir, activeTab }), [learningProfileId, language, search, sortBy, sortDir, activeTab]);
     const cachedTerms = termListCache.get(queryCacheKey) ?? null;
     const fetchedTerms = useMemo(() => termDocs?.map((term: Doc<"terms">) => termFromDoc(term)), [termDocs]);
@@ -197,7 +197,7 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
                         showStar={activeTab === "favorites"}
                         onFavorite={handleFavorite}
                         onDelete={handleDelete}
-                        onTalk={FEATURES.CONVERSATION_FOCUS_ENABLED ? (id) => void startFocusedChat({ kind: "terms", source: "term_card", termIds: [id as Id<"terms">] }) : undefined}
+                        onTalk={FEATURES.CONVERSATION_FOCUS_ENABLED ? (id) => void startFocusedConversation({ kind: "terms", source: "term_card", termIds: [id as Id<"terms">] }) : undefined}
                     />
                 )}
 

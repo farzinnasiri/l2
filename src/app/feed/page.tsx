@@ -18,7 +18,7 @@ import { APP_HEADER, PAGE_CONTAINER } from "@/constants/ui";
 import { ImportReadingDialog } from "@/domains/reading/ui/import-reading-dialog";
 import { FEATURES } from "@/constants/features";
 import { Button } from "@/components/ui/button";
-import { useStartFocusedChat } from "@/hooks/use-start-focused-chat";
+import { useStartFocusedConversation } from "@/domains/coaching/client/use-start-focused-conversation";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { LanguageProfileSwitcher } from "@/domains/learning-profile/ui/language-profile-switcher";
 import { LanguageGlyphBackground } from "@/components/language-glyph-background";
@@ -36,7 +36,7 @@ export default function FeedPage() {
     const { user } = useAuth();
     const { refreshUnreadCount } = useReadingNavigation();
     const { learningProfileId } = useLanguage();
-    const { startFocusedChat } = useStartFocusedChat();
+    const { startFocusedConversation } = useStartFocusedConversation();
 
     const [activeTab, setActiveTab] = useState<TabId>('today');
     const [readings, setReadings] = useState<Reading[]>([]);
@@ -251,7 +251,7 @@ export default function FeedPage() {
                         onDiscuss={FEATURES.CONVERSATION_FOCUS_ENABLED ? async (source, selection) => {
                             const reading = selectedReading;
                             if (!reading) return;
-                            const started = await startFocusedChat({
+                            const started = await startFocusedConversation({
                                 kind: "reading",
                                 source,
                                 readingId: reading.id as Id<"digestItems">,

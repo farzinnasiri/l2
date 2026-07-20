@@ -67,7 +67,22 @@
   production build pass; authenticated Home availability and the multi-step
   coach-schedule designer render against the matching deployment without
   browser errors. Signed: Codex.
-- [ ] Phase 6 — Coaching sessions and focused conversation.
+- [x] **Phase 6 — Coaching sessions and focused conversation.** Completed
+  2026-07-20. Established `CoachSession` as the authenticated top-level
+  interaction and `GeneralConversation` as its general-mode child; introduced
+  canonical `coachSessions`/`coachActions` interfaces for creation, resume,
+  history, focus, idempotent turns, and completion; and retained the old
+  `chatSessions`, `chatMessages`, `chat`, and `chatActions` names only as staged
+  persistence and API adapters. Conversation-focus policy, prompt construction,
+  quick actions, projections, storage, controllers, and UI now live in the
+  coaching domain, while provider invocation lives under the backend platform
+  root. The `/chat` route is a two-line composition entry. Rewrote chat coverage
+  as six coach-session lifecycle/interface tests, kept four durable structured
+  focus tests, and deleted literal general-prompt coverage. Verification:
+  development Convex sync, 32 test files/120 tests, typecheck, lint, and
+  production build pass; authenticated creation/turn persistence, quick
+  actions, history labeling, and resume work against the matching deployment
+  without browser errors. Signed: Codex.
 - [ ] Phase 7 — Guided learning and roleplay.
 - [ ] Phase 8 — Platform extraction and frontend completion.
 - [ ] Phase 9 — Language and compatibility closeout.

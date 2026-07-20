@@ -1,5 +1,5 @@
-import { getPersonaById } from "@/constants/chat-config";
-import type { CoachProfile } from "./types";
+import { getPersonaById } from "@/domains/coaching/config";
+import type { CoachProfile } from "./model-runtime";
 
 const PERSONA_NUDGES: Record<number, string> = {
   1: "Let your local fluency show through natural reactions and light cultural texture. Keep slang selective and understandable.",

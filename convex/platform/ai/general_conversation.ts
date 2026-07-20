@@ -2,7 +2,7 @@ import { ChatOpenRouter } from "@langchain/openrouter";
 import { z } from "zod";
 import { L2_EXPRESSIONS, type L2Expression } from "@/types/l2-expression";
 import { observeLangChainCall } from "@/lib/ai-service";
-import type { CoachPromptMessage } from "./prompt-stack";
+import type { CoachPromptMessage } from "../../../src/domains/coaching/prompt-stack";
 
 const generalChatReplySchema = z.object({
   message: z.string().min(1).describe("The conversational reply shown to the learner. Never include JSON or expression metadata in this text."),

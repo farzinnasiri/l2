@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp, BookOpen, Bookmark, Check, CheckCircle2, Clock3, List, Plus, Search, Star, X } from "lucide-react";
 import type { Ref } from "react";
-import type { Id } from "../../../convex/_generated/dataModel";
+import type { Id } from "../../../../convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import {
   Pagination,
@@ -14,11 +14,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CONVERSATION_FOCUS_LIMITS } from "@/constants/conversation-focus";
+import { CONVERSATION_FOCUS_LIMITS } from "@/domains/coaching/policy";
 import type { PracticeMode } from "@/constants/practice-config";
 import { PRACTICE_MODE_OPTIONS } from "@/domains/practice/ui/practice-mode-options";
 import { cn } from "@/lib/utils";
-import type { ConversationFocusRequest } from "@/types/conversation-focus";
+import type { ConversationFocusRequest } from "@/domains/coaching/model-focus";
 
 export type FocusKind = "terms" | "reading";
 export type ReadingSourceFilter = "recent" | "daily" | "imports";
@@ -211,8 +211,8 @@ export function ConversationFocusPickerFooter({ kind, selectedTermCount, selecte
     ? selectedTermCount ? `${selectedTermCount} term${selectedTermCount === 1 ? "" : "s"} selected` : "Choose up to five terms"
     : selectedReadingTitle ?? "Choose one reading";
   const actionLabel = saving
-    ? "Bringing into chat…"
-    : kind === "terms" && selectedTermCount ? `Bring ${selectedTermCount} into chat` : "Bring into chat";
+    ? "Bringing into conversation…"
+    : kind === "terms" && selectedTermCount ? `Bring ${selectedTermCount} into conversation` : "Bring into conversation";
   return (
     <div className="shrink-0 border-t bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-5">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

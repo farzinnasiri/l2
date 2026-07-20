@@ -1,8 +1,8 @@
-import { CHAT_CONFIG } from "@/constants/chat-config";
+import { COACHING_CONFIG } from "@/domains/coaching/config";
 import { BASE_COACH_SYSTEM_PROMPT } from "./base-prompt";
 import { buildAdaptiveCoachPolicy } from "./adaptive-policy";
 import { buildCoachProfileBlock } from "./profile-block";
-import type { CoachProfile } from "./types";
+import type { CoachProfile } from "./model-runtime";
 
 export type CoachPromptMessage = {
   role: "system" | "user" | "assistant";
@@ -37,7 +37,7 @@ export function buildCoachPromptStack(input: CoachPromptStackInput): CoachPrompt
 }
 
 export function logCoachPromptStack(label: string, messages: CoachPromptMessage[]) {
-  if (!CHAT_CONFIG.debugMode) return;
+  if (!COACHING_CONFIG.debugMode) return;
   const sensitive = process.env.NODE_ENV === "development" && process.env.COACH_PROMPT_DEBUG_SENSITIVE === "true";
   console.log("[coach.prompt]", {
     mode: label,

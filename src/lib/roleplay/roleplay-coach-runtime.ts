@@ -1,5 +1,5 @@
-import { runCoachTurn } from "@/lib/coach/runtime";
-import type { CoachProfile } from "@/lib/coach/types";
+import { runCoachTurn } from "../../../convex/platform/ai/coach_turn";
+import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import type { RoleplayReview, RoleplayScenario, RoleplayStatus } from "@/types/roleplay";
 import type { RoleplayRuntimeMessage } from "./roleplay-runtime";
 

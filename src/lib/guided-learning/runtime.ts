@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { buildStableCoachContext, logCoachPromptStack, type CoachPromptMessage } from "@/lib/coach/prompt-stack";
-import type { CoachProfile } from "@/lib/coach/types";
+import { buildStableCoachContext, logCoachPromptStack, type CoachPromptMessage } from "@/domains/coaching/prompt-stack";
+import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import { createGuidedLearningModel } from "./model";
 import { observeLangChainCall } from "@/lib/ai-service";
 import { AI_MODELS } from "@/constants/ai-models";

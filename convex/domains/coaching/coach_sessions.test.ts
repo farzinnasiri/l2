@@ -1,0 +1,264 @@
+import { convexTest } from "convex-test";
+import { describe, expect, it } from "vitest";
+import { api, internal } from "../../_generated/api";
+import schema from "../../schema";
+import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
+
+const modules = import.meta.glob("../../**/*.*s");
+
+async function fixture() {
+  const t = convexTest(schema, modules);
+  const ids = await t.run(async (ctx) => {
+    const now = Date.now();
+    const userId = await ctx.db.insert("users", {
+      tokenIdentifier: "test|coach-session",
+      clerkUserId: "coach-session",
+      role: "admin",
+      createdAt: now,
+      updatedAt: now,
+    });
+    const learningProfileId = await ctx.db.insert("learningProfiles", {
+      userId,
+      language: "it",
+      setupStatus: "completed",
+      proficiency: 3,
+      persona: 2,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.patch(userId, { activeLearningProfileId: learningProfileId });
+    const policyDefinitionId = await ctx.db.insert("coachPolicyDefinitions", {
+      policyKey: "base",
+      version: 1,
+      status: "active",
+      settings: SAFE_COACH_POLICY,
+      activatedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.insert("coachPolicyHeads", {
+      policyKey: "base",
+      activeDefinitionId: policyDefinitionId,
+      version: 1,
+      updatedAt: now,
+    });
+    const planDefinitionId = await ctx.db.insert("accessPlanDefinitions", {
+      planKey: "base",
+      version: 1,
+      status: "active",
+      coachPolicyKey: "base",
+      activatedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.insert("accessPlanHeads", {
+      planKey: "base",
+      activeDefinitionId: planDefinitionId,
+      version: 1,
+      updatedAt: now,
+    });
+    await ctx.db.insert("userPlanAssignments", {
+      userId,
+      planKey: "base",
+      source: "default",
+      assignedAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.insert("coachEntitlements", {
+      userId,
+      planKey: "base",
+      planDefinitionId,
+      planVersion: 1,
+      policyKey: "base",
+      source: "default",
+      sourceDefinitionId: policyDefinitionId,
+      sourceVersion: 1,
+      effectivePolicy: SAFE_COACH_POLICY,
+      accessMode: "unrestricted",
+      cacheUpdatedAt: now,
+      updatedAt: now,
+    });
+    const otherUserId = await ctx.db.insert("users", {
+      tokenIdentifier: "test|other-coach-session",
+      clerkUserId: "other-coach-session",
+      role: "learner",
+      createdAt: now,
+      updatedAt: now,
+    });
+    const otherLearningProfileId = await ctx.db.insert("learningProfiles", {
+      userId: otherUserId,
+      language: "it",
+      setupStatus: "completed",
+      createdAt: now,
+      updatedAt: now,
+    });
+    const termIds = await Promise.all([0, 1, 2].map((index) => ctx.db.insert("terms", {
+      learningProfileId,
+      language: "it",
+      term: `term-${index}`,
+      termLower: `term-${index}`,
+      meanings: [{ translation: `meaning-${index}` }],
+      favorite: false,
+      status: 0,
+      reviewCount: 0,
+      lastReviewedAt: null,
+      createdAt: now + index,
+      updatedAt: now + index,
+    })));
+    const foreignTermId = await ctx.db.insert("terms", {
+      learningProfileId: otherLearningProfileId,
+      language: "it",
+      term: "foreign",
+      termLower: "foreign",
+      meanings: [{ translation: "foreign" }],
+      favorite: false,
+      status: 0,
+      reviewCount: 0,
+      lastReviewedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const readingId = await ctx.db.insert("digestItems", {
+      learningProfileId,
+      title: "Una lettura",
+      topic: "topic",
+      paragraphs: [{
+        text: "Questa frase contiene parole importanti.",
+        translation: "",
+        sentences: [{ text: "Questa frase contiene parole importanti.", translation: "", index: 0 }],
+        index: 0,
+      }],
+      origin: "daily",
+      wordCount: 5,
+      estimatedReadTime: 60,
+      status: "unread",
+      readProgress: 0,
+      currentSentenceIndex: 0,
+      isBookmarked: false,
+      isDeleted: false,
+      generatedForDate: "2026-07-14",
+      lastReadAt: null,
+      completedAt: null,
+      createdAt: now,
+    });
+    return { learningProfileId, termIds, foreignTermId, readingId };
+  });
+  return {
+    t,
+    learner: t.withIdentity({ tokenIdentifier: "test|coach-session" }),
+    other: t.withIdentity({ tokenIdentifier: "test|other-coach-session" }),
+    ...ids,
+  };
+}
+
+describe("coach sessions", () => {
+  it("creates one top-level general session with a compatibility conversation", async () => {
+    const { learner, learningProfileId } = await fixture();
+    const session = await learner.mutation(api.coachSessions.createGeneral, { learningProfileId });
+
+    expect(session).toMatchObject({ mode: "general", status: "active", turnCount: 0 });
+    expect(session.generalConversationId).toBeTruthy();
+    const resolved = await learner.query(api.coachSessions.get, {
+      coachSessionId: session.id,
+      learningProfileId,
+    });
+    expect(resolved?.id).toBe(session.id);
+  });
+
+  it("accepts owned terms while rejecting empty, duplicate, and foreign focus", async () => {
+    const { learner, learningProfileId, termIds, foreignTermId } = await fixture();
+    const focused = await learner.mutation(api.coachSessions.createFocusedGeneral, {
+      learningProfileId,
+      focus: { kind: "terms", source: "term_card", termIds: termIds.slice(0, 2) },
+    });
+    await expect(learner.query(api.coachSessions.getConversationFocus, {
+      coachSessionId: focused.id,
+    })).resolves.toMatchObject({ kind: "terms", available: true, missingCount: 0 });
+    await expect(learner.mutation(api.coachSessions.createFocusedGeneral, {
+      learningProfileId,
+      focus: { kind: "terms", source: "composer", termIds: [] },
+    })).rejects.toThrow();
+    await expect(learner.mutation(api.coachSessions.createFocusedGeneral, {
+      learningProfileId,
+      focus: { kind: "terms", source: "composer", termIds: [termIds[0], termIds[0]] },
+    })).rejects.toThrow();
+    await expect(learner.mutation(api.coachSessions.createFocusedGeneral, {
+      learningProfileId,
+      focus: { kind: "terms", source: "composer", termIds: [foreignTermId] },
+    })).rejects.toThrow();
+  });
+
+  it("validates reading passages and reports source loss without leaking text", async () => {
+    const { t, learner, learningProfileId, readingId } = await fixture();
+    const session = await learner.mutation(api.coachSessions.createFocusedGeneral, {
+      learningProfileId,
+      focus: {
+        kind: "reading",
+        source: "reading_selection",
+        readingId,
+        selectedText: "parole importanti",
+        contextSentence: "Questa frase contiene parole importanti.",
+      },
+    });
+    const preview = await learner.query(api.coachSessions.getConversationFocus, { coachSessionId: session.id });
+    expect(preview).toMatchObject({ kind: "reading", hasPassage: true, available: true });
+    expect(preview).not.toHaveProperty("selectedText");
+    await t.run(async (ctx) => ctx.db.patch(readingId, { isDeleted: true }));
+    await expect(learner.query(api.coachSessions.getConversationFocus, {
+      coachSessionId: session.id,
+    })).resolves.toMatchObject({ available: false });
+  });
+
+  it("replaces and removes focus without changing term review state", async () => {
+    const { learner, learningProfileId, termIds, readingId } = await fixture();
+    const session = await learner.mutation(api.coachSessions.createGeneral, { learningProfileId });
+    await learner.mutation(api.coachSessions.setConversationFocus, {
+      coachSessionId: session.id,
+      focus: { kind: "terms", source: "composer", termIds: [termIds[0]] },
+    });
+    await learner.mutation(api.coachSessions.setConversationFocus, {
+      coachSessionId: session.id,
+      focus: { kind: "reading", source: "composer", readingId },
+    });
+    const removed = await learner.mutation(api.coachSessions.removeConversationFocus, { coachSessionId: session.id });
+    expect(removed?.status).toBe("removed");
+    const term = await learner.query(api.terms.get, { id: termIds[0], learningProfileId });
+    expect(term?.reviewCount).toBe(0);
+  });
+
+  it("records an idempotent coach turn and completes the top-level session", async () => {
+    const { learner, learningProfileId } = await fixture();
+    const session = await learner.mutation(api.coachSessions.createGeneral, { learningProfileId });
+    const args = {
+      coachSessionId: session.id,
+      clientTurnId: "stable-client-turn",
+      expectedTurnCount: 0,
+      learnerContent: "Ciao",
+      coachContent: "Ciao!",
+    };
+    const first = await learner.mutation(internal.coachSessions.appendTurn, args);
+    const second = await learner.mutation(internal.coachSessions.appendTurn, args);
+    const turns = await learner.query(api.coachSessions.listTurns, { coachSessionId: session.id });
+
+    expect(second.userMessage._id).toBe(first.userMessage._id);
+    expect(turns).toHaveLength(2);
+    await learner.mutation(api.coachSessions.complete, { coachSessionId: session.id });
+    await expect(learner.query(api.coachSessions.get, {
+      coachSessionId: session.id,
+      learningProfileId,
+    })).resolves.toMatchObject({ status: "completed", turnCount: 1, historyVisible: true });
+  });
+
+  it("does not expose or mutate another learner's coach session", async () => {
+    const { learner, other, learningProfileId, termIds } = await fixture();
+    const session = await learner.mutation(api.coachSessions.createGeneral, { learningProfileId });
+    await expect(other.query(api.coachSessions.get, {
+      coachSessionId: session.id,
+      learningProfileId,
+    })).resolves.toBeNull();
+    await expect(other.mutation(api.coachSessions.setConversationFocus, {
+      coachSessionId: session.id,
+      focus: { kind: "terms", source: "composer", termIds: [termIds[0]] },
+    })).rejects.toThrow("Coach session not found");
+  });
+});

@@ -1,6 +1,6 @@
 import type { Doc } from "../../../convex/_generated/dataModel";
-import type { ChatMessage } from "@/types/chat";
-import type { ConversationFocusSource } from "@/types/conversation-focus";
+import type { CoachMessage } from "@/domains/coaching/model";
+import type { ConversationFocusSource } from "@/domains/coaching/model-focus";
 import type { LanguageCode } from "@/domains/learning-profile/languages";
 import type { ReadingLabSession } from "@/domains/reading/model";
 
@@ -64,7 +64,7 @@ export type CoachTurnContext = {
   profile: CoachProfile;
   targetLanguage: string;
   userMessage: string;
-  history: ChatMessage[];
+  history: CoachMessage[];
   flow: CoachFlowContext;
   quickAction?: CoachQuickAction;
   conversationFocus?: ResolvedConversationFocus;

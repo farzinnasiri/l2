@@ -55,6 +55,15 @@ language. `coachAppointmentOccurrences`, persisted `occurrenceId` fields,
 occurrence-named indexes, coach-brief compatibility fields, and existing
 observability keys remain storage or analytics seams for Phase 9.
 
+Phase 6 source and public-interface renames are complete for general
+conversation. `CoachSession` is the top-level identity exposed to frontend
+callers; its general mode owns one `GeneralConversation`, whose existing record
+and messages remain stored in `chatSessions` and `chatMessages`. Registered
+`chat`/`chatActions` functions, `legacyChatSessionId`, old local-storage keys,
+and `chat.*` observability fields are compatibility adapters for specialized
+workflow migration and Phase 9 removal. Product copy and coaching-domain code
+use coach-session and conversation language.
+
 | Access Plan | subscription, tier | `AccessPlan` | current tables remain canonical | none | 5 |
 | Coach Entitlement | access, plan result | `CoachEntitlement` | `coachEntitlements` remains canonical | source | 5 |
 | Coach Policy | settings, access policy | `CoachPolicy` | current policy tables remain canonical | source | 5 |

@@ -13,13 +13,13 @@ import { convertBlobToBase64 } from "@/lib/audio-utils";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { roleplayCoachMessageFromDoc } from "@/lib/convex-mappers";
-import { ChatBubble } from "@/components/chat/chat-bubble";
+import { CoachMessageBubble } from "@/domains/coaching/ui/coach-message";
 import {
   COMPOSER_MIC_CLASS,
   COMPOSER_SEND_CLASS,
   COMPOSER_SURFACE_CLASS,
   ComposerSendReveal,
-} from "@/components/chat/composer-parts";
+} from "@/domains/coaching/ui/composer-parts";
 import { cn } from "@/lib/utils";
 
 type RoleplayCoachSidebarProps = {
@@ -400,7 +400,7 @@ export function RoleplayCoachSidebar({
                           {toolLabel(message.toolType)}
                         </span>
                       )}
-                      <ChatBubble
+                      <CoachMessageBubble
                         content={message.content}
                         role={isUser ? "user" : "ai"}
                         speakerLabel={isUser ? "You" : "L2"}

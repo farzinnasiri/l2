@@ -12,7 +12,7 @@ import type { ReadingSelection } from "@/domains/reading/model";
 // Types
 // =============================================================================
 
-export interface ChatBubbleProps {
+export interface CoachMessageBubbleProps {
     /** Message content */
     content: string;
     /** Message role */
@@ -123,7 +123,7 @@ function ResultPanel({ content, isLoading }: ResultPanelProps) {
 // Main Component
 // =============================================================================
 
-export function ChatBubble({
+export function CoachMessageBubble({
     content,
     role,
     timestamp,
@@ -139,7 +139,7 @@ export function ChatBubble({
     ttsSpeedControls = false,
     onTextSelection,
     className,
-}: ChatBubbleProps) {
+}: CoachMessageBubbleProps) {
     // Expansion state
     const [expandedPanel, setExpandedPanel] = useState<ExpandedPanel>(null);
     const [translationResult, setTranslationResult] = useState<string>("");

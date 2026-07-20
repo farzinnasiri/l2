@@ -22,7 +22,7 @@ import { api } from "../../../../convex/_generated/api";
 import { Id } from "../../../../convex/_generated/dataModel";
 import { termFromDoc } from "@/domains/vocabulary/client/projections";
 import { useSoundEffects } from "@/components/sound-effects-provider";
-import { useStartFocusedChat } from "@/hooks/use-start-focused-chat";
+import { useStartFocusedConversation } from "@/domains/coaching/client/use-start-focused-conversation";
 import { FEATURES } from "@/constants/features";
 
 type SrsLevel = 0 | 1 | 2 | 3 | 4;
@@ -49,7 +49,7 @@ export default function TermDetail() {
     const removeTerm = useMutation(api.terms.remove);
     const generateMeanings = useAction(api.ai.generateMeanings);
     const { playSound } = useSoundEffects();
-    const { startFocusedChat, isStarting } = useStartFocusedChat();
+    const { startFocusedConversation, isStarting } = useStartFocusedConversation();
     const [saving, setSaving] = useState(false);
 
     // Form states
@@ -193,7 +193,7 @@ export default function TermDetail() {
     const handleTalkWithL2 = async () => {
         if (!id) return;
         if (isDirty && !(await handleSave())) return;
-        await startFocusedChat({ kind: "terms", source: "term_detail", termIds: [id as Id<"terms">] });
+        await startFocusedConversation({ kind: "terms", source: "term_detail", termIds: [id as Id<"terms">] });
     };
 
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);

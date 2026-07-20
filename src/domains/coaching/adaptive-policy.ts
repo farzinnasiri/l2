@@ -1,7 +1,7 @@
-import { getPersonaById, getProficiencyById } from "@/constants/chat-config";
+import { getPersonaById, getProficiencyById } from "@/domains/coaching/config";
 import { LANGUAGES } from "@/domains/learning-profile/languages";
 import { INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
-import type { CoachProfile } from "./types";
+import type { CoachProfile } from "./model-runtime";
 
 const LEARNING_GOAL_GUIDANCE: Record<number, string> = {
   1: "The learner wants social language: comments, jokes, texts, group-chat tone, and informal reactions.",

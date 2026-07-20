@@ -3,7 +3,7 @@
 import { BookOpen, MessageCircle, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion, useReducedMotion } from "framer-motion";
-import type { ConversationFocusPreview } from "@/types/conversation-focus";
+import type { ConversationFocusPreview } from "@/domains/coaching/model-focus";
 
 export function ConversationFocusBar({ focus, onChange, onRemove, onOpenReading, busy }: {
   focus: ConversationFocusPreview;

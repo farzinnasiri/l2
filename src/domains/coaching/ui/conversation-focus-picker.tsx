@@ -4,13 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Tags } from "lucide-react";
 import { useConvex, useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
-import { api } from "../../../convex/_generated/api";
-import type { Id } from "../../../convex/_generated/dataModel";
+import { api } from "../../../../convex/_generated/api";
+import type { Id } from "../../../../convex/_generated/dataModel";
 import { AddTermModal } from "@/domains/vocabulary/ui/add-term-modal";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CONVERSATION_FOCUS_LIMITS } from "@/constants/conversation-focus";
-import type { ConversationFocusPreview, ConversationFocusRequest } from "@/types/conversation-focus";
+import { CONVERSATION_FOCUS_LIMITS } from "@/domains/coaching/policy";
+import type { ConversationFocusPreview, ConversationFocusRequest } from "@/domains/coaching/model-focus";
 import type { PracticeMode } from "@/constants/practice-config";
 import {
   ConversationFocusPickerFooter,
@@ -23,15 +23,15 @@ import {
   type TermSortBy,
   type TermSortDir,
   type TermRow,
-} from "@/components/chat/conversation-focus-picker-panels";
+} from "@/domains/coaching/ui/conversation-focus-picker-panels";
 
 type DigestQueryFilter = "all" | "imports" | "bookmarked" | "archived";
 const TERMS_PER_PAGE = 10;
 
-export function ConversationFocusPicker({ open, onOpenChange, sessionId, learningProfileId, currentFocus }: {
+export function ConversationFocusPicker({ open, onOpenChange, coachSessionId, learningProfileId, currentFocus }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  sessionId: Id<"chatSessions">;
+  coachSessionId: Id<"coachSessions">;
   learningProfileId: Id<"learningProfiles">;
   currentFocus?: ConversationFocusPreview | null;
 }) {
@@ -53,7 +53,7 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, learnin
   const termAddButtonRef = useRef<HTMLButtonElement>(null);
   const autoSelectRequestRef = useRef(0);
   const convex = useConvex();
-  const setFocus = useMutation(api.chat.setConversationFocus);
+  const setFocus = useMutation(api.coachSessions.setConversationFocus);
   const pickerVisible = open && !termModalOpen;
   const termsActive = pickerVisible && !pendingReplacement && kind === "terms";
   const readingsActive = pickerVisible && !pendingReplacement && kind === "reading";
@@ -159,12 +159,12 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, learnin
   const persistFocus = async (focus: ConversationFocusRequest) => {
     setSaving(true);
     try {
-      await setFocus({ sessionId, focus });
-      toast.success(focus.kind === "terms" ? "Terms brought into chat" : "Reading brought into chat");
+      await setFocus({ coachSessionId, focus });
+      toast.success(focus.kind === "terms" ? "Terms brought into conversation" : "Reading brought into conversation");
       closePicker();
     } catch (error) {
       console.error("Could not set conversation focus", error);
-      toast.error(error instanceof Error ? error.message : "Could not bring this into chat");
+      toast.error(error instanceof Error ? error.message : "Could not bring this into the conversation");
     } finally {
       setSaving(false);
     }
@@ -231,7 +231,7 @@ export function ConversationFocusPicker({ open, onOpenChange, sessionId, learnin
           <Tabs value={kind} onValueChange={changeKind} className="min-h-0 flex-1 gap-0">
             <div className="shrink-0 border-b px-4 pb-3 pt-4 sm:px-6 sm:pb-4 sm:pt-5">
               <DialogHeader className="gap-1 pr-12 text-left">
-                <DialogTitle className="text-xl tracking-[-0.015em]">Bring into chat</DialogTitle>
+                <DialogTitle className="text-xl tracking-[-0.015em]">Bring into conversation</DialogTitle>
                 <DialogDescription>Choose material for this conversation.</DialogDescription>
               </DialogHeader>
               <TabsList className="mt-4 grid w-full grid-cols-2">

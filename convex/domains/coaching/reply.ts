@@ -1,14 +1,14 @@
-import { CHAT_CONFIG } from "@/constants/chat-config";
-import type { ChatMessage } from "@/types/chat";
-import { buildFlowPrompt } from "./flow-prompts";
-import { runCoachTurn } from "./runtime";
-import { buildCoachPromptStack, logCoachPromptStack } from "./prompt-stack";
-import { buildGeneralChatPersonality } from "./general-chat-prompt";
-import { runGeneralChatTurn, type GeneralChatReply } from "./general-chat-runtime";
-import type { CoachQuickAction, CoachTurnContext } from "./types";
-import { buildConversationFocusPrompt } from "./conversation-focus-prompt";
+import { COACHING_CONFIG } from "../../../src/domains/coaching/config";
+import type { CoachMessage } from "../../../src/domains/coaching/model";
+import { buildFlowPrompt } from "../../../src/domains/coaching/flow-prompts";
+import { buildCoachPromptStack, logCoachPromptStack } from "../../../src/domains/coaching/prompt-stack";
+import { buildGeneralChatPersonality } from "../../../src/domains/coaching/general-conversation-prompt";
+import type { CoachQuickAction, CoachTurnContext } from "../../../src/domains/coaching/model-runtime";
+import { buildConversationFocusPrompt } from "../../../src/domains/coaching/conversation-focus";
+import { runCoachTurn } from "../../platform/ai/coach_turn";
+import { runGeneralChatTurn, type GeneralChatReply } from "../../platform/ai/general_conversation";
 
-function historyMessages(history: ChatMessage[]) {
+function historyMessages(history: CoachMessage[]) {
   return history.map((message) => ({
     role: message.role === "assistant" ? ("assistant" as const) : ("user" as const),
     content: `[${promptTimestamp(message.createdAt)}] ${message.content}`,
@@ -80,7 +80,7 @@ export async function generateCoachReply(context: CoachTurnContext): Promise<Gen
     history: historyMessages(context.history),
     userMessage: context.userMessage,
     temperature: 0.75,
-    maxTokens: CHAT_CONFIG.maxResponseTokens,
+    maxTokens: COACHING_CONFIG.maxResponseTokens,
   });
   return { content };
 }

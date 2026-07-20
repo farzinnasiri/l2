@@ -2,166 +2,33 @@ import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { maybeUserId, requireUserId } from "./users";
+import { maybeUserId } from "./users";
 import { requireCompletedLearningProfile } from "./learningProfiles";
 import { conversationFocusRequestValidator, l2ExpressionValidator } from "./validators";
 import { emitSuccess } from "./lib/observability";
-import { CONVERSATION_FOCUS_LIMITS } from "../src/constants/conversation-focus";
-import type { ConversationFocusRequest } from "../src/types/conversation-focus";
 import { requireActiveCoachWindow } from "./domains/coach_access/access";
 import { markCoachResultPersisted } from "./domains/coach_access/claims";
+import { CONVERSATION_FOCUS_LIMITS } from "../src/domains/coaching/policy";
+import {
+  conversationFocusPreview,
+  validateConversationFocus,
+  withOpeningStatus,
+} from "./domains/coaching/focus";
+import {
+  createGeneralCoachSession,
+  requireOwnedGeneralConversation,
+} from "./domains/coaching/sessions";
+import { appendCoachTurn, getCoachTurnByClientId } from "./domains/coaching/turns";
 
 const CHAT_LIMITS = {
-  maxTurnsPerSession: 30,
   defaultMessageLimit: 60,
 };
 
 type ChatCtx = QueryCtx | MutationCtx;
 
 async function requireOwnedChatSession(ctx: ChatCtx, sessionId: Id<"chatSessions">) {
-  const userId = await requireUserId(ctx);
-  const session = await ctx.db.get(sessionId);
-  if (!session) throw new ConvexError("Session not found");
-  const learningProfile = await ctx.db.get(session.learningProfileId);
-  if (!learningProfile || learningProfile.userId !== userId) throw new ConvexError("Session not found");
-  return { userId, session };
-}
-
-function withOpeningStatus(
-  focus: NonNullable<Doc<"chatSessions">["conversationFocus"]>,
-  openingStatus: "not_requested" | "complete" | "failed",
-) {
-  const next = { ...focus };
-  delete next.openingClaimedAt;
-  return { ...next, openingStatus };
-}
-
-function normalizeSourceText(value: string) {
-  return value.trim().replace(/\s+/g, " ").normalize("NFC");
-}
-
-async function validatedFocus(
-  ctx: ChatCtx,
-  learningProfile: Doc<"learningProfiles">,
-  request: ConversationFocusRequest,
-  openingStatus: "not_requested" | "pending",
-) {
-  const attachedAt = Date.now();
-  if (request.kind === "terms") {
-    const uniqueIds = [...new Set(request.termIds)];
-    if (uniqueIds.length < 1 || uniqueIds.length > CONVERSATION_FOCUS_LIMITS.maxTerms || uniqueIds.length !== request.termIds.length) {
-      throw new ConvexError("Choose between 1 and 5 unique terms");
-    }
-    const terms = await Promise.all(uniqueIds.map((id) => ctx.db.get(id)));
-    if (terms.some((term) => !term || term.isArchived || term.learningProfileId !== learningProfile._id)) {
-      throw new ConvexError("One or more terms are unavailable");
-    }
-    return {
-      kind: "terms" as const,
-      status: "active" as const,
-      source: request.source,
-      language: learningProfile.language,
-      termIds: uniqueIds,
-      termLabels: terms.map((term) => term!.term),
-      attachedAt,
-      openingStatus,
-    };
-  }
-
-  const reading = await ctx.db.get(request.readingId);
-  if (!reading || reading.learningProfileId !== learningProfile._id || reading.isDeleted) {
-    throw new ConvexError("Reading is unavailable");
-  }
-  const hasSelectedText = request.selectedText !== undefined;
-  const hasContext = request.contextSentence !== undefined;
-  if (hasSelectedText !== hasContext) throw new ConvexError("A passage requires its sentence context");
-  let selectedText: string | undefined;
-  let contextSentence: string | undefined;
-  if (hasSelectedText && hasContext) {
-    selectedText = normalizeSourceText(request.selectedText!);
-    contextSentence = normalizeSourceText(request.contextSentence!);
-    const wordCount = selectedText.split(/\s+/).filter(Boolean).length;
-    if (!selectedText || wordCount > CONVERSATION_FOCUS_LIMITS.maxSelectedPassageWords || selectedText.length > CONVERSATION_FOCUS_LIMITS.maxSelectedPassageChars) {
-      throw new ConvexError("Select up to 5 words");
-    }
-    if (!contextSentence || contextSentence.length > CONVERSATION_FOCUS_LIMITS.maxPassageContextChars || !contextSentence.includes(selectedText)) {
-      throw new ConvexError("The selected passage context is invalid");
-    }
-    const sourceText = normalizeSourceText(reading.paragraphs.map((paragraph) => paragraph.text).join(" "));
-    if (!sourceText.includes(contextSentence)) throw new ConvexError("The selected passage is not in this reading");
-  }
-  return {
-    kind: "reading" as const,
-    status: "active" as const,
-    source: request.source,
-    language: learningProfile.language,
-    readingId: request.readingId,
-    title: reading.title,
-    origin: reading.origin ?? "daily" as const,
-    selectedText,
-    contextSentence,
-    attachedAt,
-    openingStatus,
-  };
-}
-
-async function insertGeneralSession(ctx: MutationCtx, learningProfileId: Id<"learningProfiles">, conversationFocus?: Doc<"chatSessions">["conversationFocus"]) {
-  const now = Date.now();
-  const id = await ctx.db.insert("chatSessions", {
-    learningProfileId,
-    conversationFocus,
-    turnCount: 0,
-    createdAt: now,
-    updatedAt: now,
-  });
-  const coachSessionId = await ctx.db.insert("coachSessions", {
-    learningProfileId,
-    mode: "general",
-    historyVisible: false,
-    legacyChatSessionId: id,
-    turnCount: 0,
-    createdAt: now,
-    updatedAt: now,
-  });
-  await ctx.db.patch(id, { coachSessionId });
-  return { id, coachSessionId };
-}
-
-async function focusPreview(ctx: ChatCtx, session: Doc<"chatSessions">) {
-  const focus = session.conversationFocus;
-  if (!focus) return null;
-  if (focus.kind === "terms") {
-    const terms = (await Promise.all(focus.termIds.map((id) => ctx.db.get(id))))
-      .filter((term): term is Doc<"terms"> => Boolean(term && term.learningProfileId === session.learningProfileId && !term.isArchived));
-    return {
-      kind: "terms" as const,
-      status: focus.status,
-      source: focus.source,
-      language: focus.language,
-      attachedAt: focus.attachedAt,
-      openingStatus: focus.openingStatus,
-      terms: terms.map((term) => ({ id: term._id, term: term.term, translations: term.meanings.slice(0, 5).map((meaning) => meaning.translation) })),
-      labels: focus.termLabels,
-      missingCount: focus.termIds.length - terms.length,
-      available: terms.length > 0,
-    };
-  }
-  const reading = await ctx.db.get(focus.readingId);
-  const available = Boolean(reading && reading.learningProfileId === session.learningProfileId);
-  return {
-    kind: "reading" as const,
-    status: focus.status,
-    source: focus.source,
-    language: focus.language,
-    attachedAt: focus.attachedAt,
-    openingStatus: focus.openingStatus,
-    readingId: focus.readingId,
-    title: focus.title,
-    origin: focus.origin,
-    hasPassage: Boolean(focus.selectedText),
-    available,
-    readProgress: reading?.readProgress,
-  };
+  const owned = await requireOwnedGeneralConversation(ctx, sessionId);
+  return { userId: owned.userId, session: owned.generalConversation };
 }
 
 export const getMostRecentSession = query({
@@ -230,7 +97,7 @@ export const listSessionHistory = query({
           mode: coachSession.mode,
           activityAt: coachSession.updatedAt,
           session: legacySession,
-          conversationFocusPreview: await focusPreview(ctx, legacySession),
+          conversationFocusPreview: await conversationFocusPreview(ctx, legacySession),
           readingLabSession: reading ? {
             _id: reading._id,
             title: reading.title,
@@ -263,11 +130,11 @@ export const createSession = mutation({
   args: { learningProfileId: v.id("learningProfiles") },
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const { id } = await insertGeneralSession(ctx, learningProfile._id);
+    const { generalConversationId } = await createGeneralCoachSession(ctx, learningProfile._id);
     await emitSuccess(ctx, "chat_session_create", String(userId), {
-      "chat.session_id": String(id),
+      "chat.session_id": String(generalConversationId),
     });
-    return await ctx.db.get(id);
+    return await ctx.db.get(generalConversationId);
   },
 });
 
@@ -276,17 +143,17 @@ export const createFocusedSession = mutation({
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     await requireActiveCoachWindow(ctx, userId, learningProfile._id);
-    const focus = await validatedFocus(ctx, learningProfile, args.focus, "pending");
-    const { id } = await insertGeneralSession(ctx, learningProfile._id, focus);
+    const focus = await validateConversationFocus(ctx, learningProfile, args.focus, "pending");
+    const { generalConversationId } = await createGeneralCoachSession(ctx, learningProfile._id, focus);
     await emitSuccess(ctx, "chat_focus_attach", String(userId), {
-      "chat.session_id": String(id),
+      "chat.session_id": String(generalConversationId),
       "focus.kind": focus.kind,
       "focus.source": focus.source,
       "focus.language": focus.language,
       "focus.item_count": focus.kind === "terms" ? focus.termIds.length : 1,
       "focus.has_passage": focus.kind === "reading" && Boolean(focus.selectedText),
     });
-    return await ctx.db.get(id);
+    return await ctx.db.get(generalConversationId);
   },
 });
 
@@ -297,7 +164,7 @@ export const setConversationFocus = mutation({
     const learningProfile = await ctx.db.get(session.learningProfileId);
     if (!learningProfile || learningProfile.userId !== userId) throw new ConvexError("Learning profile not found");
     await requireActiveCoachWindow(ctx, userId, learningProfile._id);
-    const focus = await validatedFocus(ctx, learningProfile, args.focus, "not_requested");
+    const focus = await validateConversationFocus(ctx, learningProfile, args.focus, "not_requested");
     await ctx.db.patch(session._id, { conversationFocus: focus, updatedAt: Date.now() });
     await emitSuccess(ctx, "chat_focus_attach", String(userId), {
       "chat.session_id": String(session._id),
@@ -308,7 +175,7 @@ export const setConversationFocus = mutation({
       "focus.has_passage": focus.kind === "reading" && Boolean(focus.selectedText),
       "focus.replaced": session.conversationFocus?.status === "active",
     });
-    return await focusPreview(ctx, { ...session, conversationFocus: focus });
+    return await conversationFocusPreview(ctx, { ...session, conversationFocus: focus });
   },
 });
 
@@ -324,7 +191,7 @@ export const removeConversationFocus = mutation({
       "focus.kind": focus.kind,
       "focus.source": focus.source,
     });
-    return await focusPreview(ctx, { ...session, conversationFocus: focus });
+    return await conversationFocusPreview(ctx, { ...session, conversationFocus: focus });
   },
 });
 
@@ -337,7 +204,7 @@ export const getConversationFocus = query({
     if (!session) return null;
     const learningProfile = await ctx.db.get(session.learningProfileId);
     if (!learningProfile || learningProfile.userId !== userId) return null;
-    return await focusPreview(ctx, session);
+    return await conversationFocusPreview(ctx, session);
   },
 });
 
@@ -497,18 +364,7 @@ export const getTurnByClientId = internalQuery({
   args: { sessionId: v.id("chatSessions"), clientTurnId: v.string() },
   handler: async (ctx, args) => {
     const { session } = await requireOwnedChatSession(ctx, args.sessionId);
-    const userMessage = await ctx.db
-      .query("chatMessages")
-      .withIndex("by_sessionId_and_clientTurnId", (q) =>
-        q.eq("sessionId", args.sessionId).eq("clientTurnId", args.clientTurnId),
-      )
-      .unique();
-    if (!userMessage || userMessage.sequence === undefined) return null;
-    const assistantMessage = await ctx.db
-      .query("chatMessages")
-      .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", args.sessionId).gt("sequence", userMessage.sequence))
-      .first();
-    return { userMessage, assistantMessage, turnCount: session.turnCount };
+    return await getCoachTurnByClientId(ctx, session, args.clientTurnId);
   },
 });
 
@@ -524,70 +380,13 @@ export const appendTurn = internalMutation({
   },
   handler: async (ctx, args) => {
     const { session } = await requireOwnedChatSession(ctx, args.sessionId);
-    const existing = await ctx.db
-      .query("chatMessages")
-      .withIndex("by_sessionId_and_clientTurnId", (q) =>
-        q.eq("sessionId", args.sessionId).eq("clientTurnId", args.clientTurnId),
-      )
-      .unique();
-    if (existing) {
-      if (existing.sequence === undefined) throw new ConvexError("Stored chat turn has no sequence");
-      const assistantMessage = await ctx.db
-        .query("chatMessages")
-        .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", args.sessionId).gt("sequence", existing.sequence))
-        .first();
-      await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
-        learningProfileId: session.learningProfileId,
-        capabilities: ["general_chat", "conversation_focus", "reading_lab_discuss"],
-        accessKey: `chat:${session._id}:${args.clientTurnId}`,
-      });
-      return { userMessage: existing, assistantMessage, turnCount: session.turnCount };
-    }
-    if (session.turnCount !== args.expectedTurnCount) throw new ConvexError("CHAT_TURN_CONFLICT");
-    if (session.turnCount >= CHAT_LIMITS.maxTurnsPerSession) {
-      throw new ConvexError("Session limit reached");
-    }
-    const now = Date.now();
-    const latestMessage = await ctx.db
-      .query("chatMessages")
-      .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", args.sessionId))
-      .order("desc")
-      .first();
-    const sequence = (latestMessage?.sequence ?? -1) + 1;
-    const userMessageId = await ctx.db.insert("chatMessages", {
-      sessionId: args.sessionId,
-      role: "user",
-      content: args.userContent,
-      sequence,
+    return await appendCoachTurn(ctx, session, {
       clientTurnId: args.clientTurnId,
-      createdAt: now,
+      expectedTurnCount: args.expectedTurnCount,
+      learnerContent: args.userContent,
+      coachContent: args.assistantContent,
+      coachExpression: args.assistantExpression,
+      accessClaimId: args.coachAccessClaimId,
     });
-    const assistantMessageId = await ctx.db.insert("chatMessages", {
-      sessionId: args.sessionId,
-      role: "assistant",
-      content: args.assistantContent,
-      expression: args.assistantExpression,
-      sequence: sequence + 1,
-      createdAt: now,
-    });
-    const turnCount = session.turnCount + 1;
-    await ctx.db.patch(args.sessionId, { turnCount, updatedAt: now });
-    if (session.coachSessionId) {
-      await ctx.db.patch(session.coachSessionId, {
-        historyVisible: true,
-        turnCount,
-        updatedAt: now,
-      });
-    }
-    await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
-      learningProfileId: session.learningProfileId,
-      capabilities: ["general_chat", "conversation_focus", "reading_lab_discuss"],
-      accessKey: `chat:${session._id}:${args.clientTurnId}`,
-    });
-    return {
-      userMessage: await ctx.db.get(userMessageId),
-      assistantMessage: await ctx.db.get(assistantMessageId),
-      turnCount,
-    };
   },
 });

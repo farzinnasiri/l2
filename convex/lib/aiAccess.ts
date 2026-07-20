@@ -2,7 +2,7 @@ import { ConvexError } from "convex/values";
 import type { ActionCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { api, internal } from "../_generated/api";
-import type { CoachProfile } from "../../src/lib/coach/types";
+import type { CoachProfile } from "../../src/domains/coaching/model-runtime";
 
 export function boundedText(value: string, name: string, maxLength: number) {
   const text = value.trim();

@@ -1,0 +1,38 @@
+import type { Id } from "../../../convex/_generated/dataModel";
+import type { L2Expression } from "@/types/l2-expression";
+
+export type CoachSessionMode = "general" | "reading_lab" | "roleplay" | "guided_learning";
+export type CoachSessionStatus = "active" | "completed";
+
+export type CoachSession = {
+  id: Id<"coachSessions">;
+  learningProfileId: Id<"learningProfiles">;
+  mode: CoachSessionMode;
+  status: CoachSessionStatus;
+  historyVisible: boolean;
+  turnCount: number;
+  generalConversationId?: Id<"chatSessions">;
+  readingLabSessionId?: Id<"readingLabPieces">;
+  roleplaySessionId?: Id<"roleplaySessions">;
+  guidedLearningSessionId?: Id<"guidedLearningSessions">;
+  appointmentId?: Id<"coachAppointmentOccurrences">;
+  accessLeaseExpiresAt?: number;
+  createdAt: Date;
+  updatedAt: Date;
+  completedAt?: Date;
+};
+
+export type CoachMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: Date;
+  expression?: L2Expression;
+};
+
+export type CoachTurn = {
+  clientTurnId: string;
+  learnerMessage: CoachMessage;
+  coachMessage: CoachMessage;
+  ordinal: number;
+};

@@ -570,9 +570,11 @@ export default defineSchema({
     guidedLearningSessionId: v.optional(v.id("guidedLearningSessions")),
     appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
     accessLeaseExpiresAt: v.optional(v.number()),
+    status: v.optional(v.union(v.literal("active"), v.literal("completed"))),
     turnCount: v.number(),
     createdAt: v.number(),
     updatedAt: v.number(),
+    completedAt: v.optional(v.number()),
   })
     .index("by_learningProfileId_and_historyVisible_and_updatedAt", ["learningProfileId", "historyVisible", "updatedAt"])
     .index("by_legacyChatSessionId_and_mode", ["legacyChatSessionId", "mode"])

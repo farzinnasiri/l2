@@ -21,7 +21,7 @@ import {
   summarizeRoleplayPace,
 } from "../src/lib/roleplay/roleplay-pace";
 import { structuredOutput } from "../src/lib/ai-service";
-import { buildCoachPromptStack } from "../src/lib/coach/prompt-stack";
+import { buildCoachPromptStack } from "../src/domains/coaching/prompt-stack";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { RoleplayScenario } from "../src/types/roleplay";
 import type { RoleplayRuntimeMessage } from "../src/lib/roleplay/roleplay-runtime";
