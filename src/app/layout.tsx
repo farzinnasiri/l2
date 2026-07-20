@@ -20,6 +20,7 @@ import { CoachAvailabilityProvider } from "@/components/coach-availability-provi
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://myl2.app"),
   title: "L2 - Language Learning",
   description: "Simple language learning app",
   applicationName: "L2",

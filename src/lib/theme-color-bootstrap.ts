@@ -11,6 +11,7 @@ export function buildThemeColorBootstrapScript() {
     return `
 (() => {
   const root = document.documentElement;
+  const isPublicLanding = window.location.pathname === "/";
   let cachedColor = null;
   try {
     cachedColor = window.localStorage.getItem(${JSON.stringify(THEME_COLOR_STORAGE_KEY)});
@@ -23,7 +24,11 @@ export function buildThemeColorBootstrapScript() {
   }
 
   root.dataset.themeColor = ${JSON.stringify(DEFAULT_THEME_COLOR)};
-  root.dataset.themeColorPending = "true";
+  if (isPublicLanding) {
+    delete root.dataset.themeColorPending;
+  } else {
+    root.dataset.themeColorPending = "true";
+  }
 })();
 `;
 }

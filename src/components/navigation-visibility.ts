@@ -1,10 +1,10 @@
 const DOCKLESS_ROUTES = [
+  "/",
   "/login",
   "/onboarding",
   "/sign-in",
   "/sign-up",
   "/verify-email",
-  "/landing1",
 ];
 
 export function shouldShowFloatingDock({
@@ -17,5 +17,7 @@ export function shouldShowFloatingDock({
   signedIn: boolean;
 }) {
   if (authLoading || !signedIn) return false;
-  return !DOCKLESS_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  return !DOCKLESS_ROUTES.some((route) =>
+    route === "/" ? pathname === "/" : pathname === route || pathname.startsWith(`${route}/`),
+  );
 }

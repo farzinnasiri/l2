@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildThemeColorBootstrapScript } from "./theme-color-bootstrap";
 
-function runBootstrap(cachedColor: string | null) {
+function runBootstrap(cachedColor: string | null, pathname = "/chat") {
     const dataset: Record<string, string> = {};
     const window = {
+        location: { pathname },
         localStorage: {
             getItem: () => cachedColor,
         },
@@ -25,5 +26,9 @@ describe("theme color bootstrap", () => {
 
     it("treats an invalid cached value as unresolved", () => {
         expect(runBootstrap("purple")).toEqual({ themeColor: "blue", themeColorPending: "true" });
+    });
+
+    it("does not hide the public landing page while auth and theme state resolve", () => {
+        expect(runBootstrap(null, "/")).toEqual({ themeColor: "blue" });
     });
 });

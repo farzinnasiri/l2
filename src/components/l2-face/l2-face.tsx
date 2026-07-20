@@ -137,6 +137,13 @@ const states: Record<L2Expression, ExpressionState> = {
 };
 
 type FaceStyle = CSSProperties & Record<`--${string}`, string>;
+type BlinkPattern = "single" | "double";
+
+function randomBlinkDelay(firstBlink: boolean) {
+  const minimum = firstBlink ? 1600 : 2800;
+  const range = firstBlink ? 1700 : 3800;
+  return minimum + Math.round(Math.random() * range);
+}
 
 function expressionStyle(expression: L2Expression): FaceStyle {
   const state = states[expression];
@@ -174,6 +181,7 @@ export function L2Face({
   onExpressionChange?: (expression: L2Expression, index: number) => void;
 }) {
   const [index, setIndex] = useState(0);
+  const [blinkPattern, setBlinkPattern] = useState<BlinkPattern | null>(null);
   const expression = controlledExpression ?? L2_EXPRESSIONS[index];
 
   useEffect(() => {
@@ -189,10 +197,50 @@ export function L2Face({
     onExpressionChange?.(expression, currentIndex);
   }, [expression, onExpressionChange]);
 
+  useEffect(() => {
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let blinkTimer: number | undefined;
+    let resetTimer: number | undefined;
+    let cancelled = false;
+
+    function scheduleBlink(firstBlink = false) {
+      window.clearTimeout(blinkTimer);
+      blinkTimer = window.setTimeout(() => {
+        if (cancelled || motionPreference.matches) return;
+        const pattern: BlinkPattern = Math.random() < 0.2 ? "double" : "single";
+        setBlinkPattern(pattern);
+        resetTimer = window.setTimeout(
+          () => {
+            setBlinkPattern(null);
+            scheduleBlink();
+          },
+          pattern === "double" ? 760 : 420,
+        );
+      }, randomBlinkDelay(firstBlink));
+    }
+
+    function handleMotionPreference() {
+      window.clearTimeout(blinkTimer);
+      window.clearTimeout(resetTimer);
+      setBlinkPattern(null);
+      if (!motionPreference.matches) scheduleBlink(true);
+    }
+
+    handleMotionPreference();
+    motionPreference.addEventListener("change", handleMotionPreference);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(blinkTimer);
+      window.clearTimeout(resetTimer);
+      motionPreference.removeEventListener("change", handleMotionPreference);
+    };
+  }, []);
+
   return (
     <div
       className={cn(styles.face, styles[size], className)}
       data-expression={expression}
+      data-blink={blinkPattern ?? undefined}
       style={expressionStyle(expression)}
       role="img"
       aria-label={`L2 looks ${L2_EXPRESSION_LABELS[expression].toLowerCase()}`}

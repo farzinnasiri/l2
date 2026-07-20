@@ -3,13 +3,13 @@ import { shouldShowFloatingDock } from "./navigation-visibility";
 
 describe("floating dock visibility", () => {
   it.each([
+    "/",
     "/sign-in",
     "/sign-in/factor-one",
     "/sign-up",
     "/verify-email",
     "/login",
     "/onboarding",
-    "/landing1",
   ])(
     "stays hidden on public route %s",
     (pathname) => {

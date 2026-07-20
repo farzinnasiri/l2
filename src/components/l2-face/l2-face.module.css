@@ -53,15 +53,12 @@
 }
 
 .eye {
-  --blink-upper: 0%;
-  --blink-lower: 0%;
   position: relative;
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 50%;
   background: #f9fbf6;
   box-shadow: none;
-  animation: blink 5.2s ease-in-out infinite;
   transform-origin: center;
   transition: transform 500ms var(--ease-expression);
 }
@@ -96,8 +93,8 @@
   transition: background-color 650ms var(--ease-expression), inset 500ms var(--ease-expression);
 }
 
-.lower .lid { top: calc(100% - var(--position) - var(--blink-lower)); }
-.upper .lid { bottom: calc(100% - var(--position) - var(--blink-upper)); }
+.lower .lid { top: calc(100% - var(--position)); }
+.upper .lid { bottom: calc(100% - var(--position)); }
 
 .left .lower { --rotation: var(--left-lower-rotation); --position: var(--left-lower-position); }
 .left .upper { --rotation: var(--left-upper-rotation); --position: var(--left-upper-position); }
@@ -105,30 +102,67 @@
 .right .upper { --rotation: var(--right-upper-rotation); --position: var(--right-upper-position); }
 
 .face[data-expression="surprised"] .eye {
-  animation: blink 5.5s ease-in-out infinite, surprised 1.8s ease-in-out infinite;
+  animation: surprised 1.8s ease-in-out infinite;
 }
 .face[data-expression="sleepy"] .eye {
-  animation: blink 8s ease-in-out infinite, sleepy 3.8s ease-in-out infinite;
+  animation: sleepy 3.8s ease-in-out infinite;
 }
 .face[data-expression="thinking"] .left {
-  animation: blink 6.5s ease-in-out infinite, thinking-left 2.8s ease-in-out infinite;
+  animation: thinking-left 2.8s ease-in-out infinite;
 }
 .face[data-expression="thinking"] .right {
-  animation: blink 6.5s ease-in-out infinite, thinking-right 2.8s ease-in-out infinite;
+  animation: thinking-right 2.8s ease-in-out infinite;
 }
 .face[data-expression="excited"] .left {
-  animation: blink 3.8s ease-in-out infinite, excited-left 1.3s ease-in-out infinite;
+  animation: excited-left 1.3s ease-in-out infinite;
 }
 .face[data-expression="excited"] .right {
-  animation: blink 3.8s ease-in-out infinite, excited-right 1.3s ease-in-out infinite;
+  animation: excited-right 1.3s ease-in-out infinite;
 }
 .face[data-expression="winking"] .right { animation: none; }
 .face[data-expression="winking"] .right .upper .lid { animation: wink-upper 2.4s ease-in-out infinite; }
 .face[data-expression="winking"] .right .lower .lid { animation: wink-lower 2.4s ease-in-out infinite; }
 
-@keyframes blink {
-  0%, 90%, 100% { --blink-upper: 0%; --blink-lower: 0%; }
-  95% { --blink-upper: 50%; --blink-lower: 50%; }
+.face:not([data-expression="winking"])[data-blink="single"] .eye .upper .lid,
+.face[data-expression="winking"][data-blink="single"] .left .upper .lid {
+  animation: natural-blink-upper 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.face:not([data-expression="winking"])[data-blink="single"] .eye .lower .lid,
+.face[data-expression="winking"][data-blink="single"] .left .lower .lid {
+  animation: natural-blink-lower 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.face:not([data-expression="winking"])[data-blink="double"] .eye .upper .lid,
+.face[data-expression="winking"][data-blink="double"] .left .upper .lid {
+  animation: natural-double-blink-upper 760ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.face:not([data-expression="winking"])[data-blink="double"] .eye .lower .lid,
+.face[data-expression="winking"][data-blink="double"] .left .lower .lid {
+  animation: natural-double-blink-lower 760ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes natural-blink-upper {
+  0%, 100% { transform: translateY(0); }
+  42%, 58% { transform: translateY(54%); }
+}
+
+@keyframes natural-blink-lower {
+  0%, 100% { transform: translateY(0); }
+  42%, 58% { transform: translateY(-54%); }
+}
+
+@keyframes natural-double-blink-upper {
+  0%, 100% { transform: translateY(0); }
+  20%, 31%, 60%, 71% { transform: translateY(54%); }
+  42%, 48% { transform: translateY(0); }
+}
+
+@keyframes natural-double-blink-lower {
+  0%, 100% { transform: translateY(0); }
+  20%, 31%, 60%, 71% { transform: translateY(-54%); }
+  42%, 48% { transform: translateY(0); }
 }
 @keyframes surprised {
   0%, 100% { transform: scale(1); }
