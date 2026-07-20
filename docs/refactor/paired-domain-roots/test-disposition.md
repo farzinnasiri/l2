@@ -28,9 +28,9 @@ it may move mechanically. `Delete` means no replacement.
 | `convex/roleplay.test.ts` | Rewrite | owned/idempotent roleplay lifecycle | 7 |
 | `convex/users.test.ts` | Rewrite/consolidate | authenticated account/profile ownership | 2 |
 | `src/components/coach/coach-hours-designer-model.test.ts` | Rewrite smaller | durable schedule round-trip only; delete copy formatting assertions | 5 |
-| `src/components/landing-page/landing-language.test.ts` | Delete | marketing configuration/copy wiring | 1 |
-| `src/components/landing-page/landing-page-scroll.test.ts` | Delete | implementation threshold table | 1 |
-| `src/components/navigation-dock.test.ts` | Delete | duplicated route/auth wiring list | 1 |
+| `src/components/landing-page/landing-language.test.ts` | Done — deleted | marketing configuration/copy wiring | 1 |
+| `src/components/landing-page/landing-page-scroll.test.ts` | Done — deleted | implementation threshold table | 1 |
+| `src/components/navigation-dock.test.ts` | Done — deleted | duplicated route/auth wiring list | 1 |
 | `src/components/onboarding/commitment-content.test.ts` | Delete | exact content/order/config wiring | 2 |
 | `src/lib/ai-telemetry/adapters/posthog.test.ts` | Rewrite/consolidate | vendor mapping only where privacy/usage can regress | 8 |
 | `src/lib/ai-telemetry/index.test.ts` | Rewrite smaller | tracing outcome and failure isolation | 8 |
@@ -45,9 +45,9 @@ it may move mechanically. `Delete` means no replacement.
 | `src/lib/home-brief.test.ts` | Delete | greeting copy and implementation stability | 8 |
 | `src/lib/l2-expression-events.test.ts` | Delete | configuration/sequence shape | 8 |
 | `src/lib/onboarding-flow.test.ts` | Rewrite smaller | setup/edit eligibility outcomes, not exact arrays | 2 |
-| `src/lib/pwa-config.test.ts` | Delete | source substring and manifest wiring | 1 |
+| `src/lib/pwa-config.test.ts` | Done — deleted | source substring and manifest wiring | 1 |
 | `src/lib/reading-import.test.ts` | Keep/move | loss prevention and binary request encoding | 4 |
-| `src/lib/reading-playback.test.ts` | Rewrite smaller | target/translation ordering and visible position | 1, 4 |
+| `src/lib/reading-playback.test.ts` | Done — rewritten at `src/domains/reading/playback.test.ts` | target/translation ordering and visible position | 1, 4 |
 | `src/lib/roleplay/roleplay-domain.test.ts` | Rewrite/consolidate | lifecycle, bounds, deterministic review | 7 |
 | `src/lib/sensory-ui/config/sensory-ui.test.ts` | Delete | function identity/config wiring | 8 |
 | `src/lib/theme-color-bootstrap.test.ts` | Keep/move | pre-paint storage validation | 8 |
@@ -58,3 +58,5 @@ it may move mechanically. `Delete` means no replacement.
 
 Before each phase commit, update this ledger with `done` beside every processed
 row and record the new total. A test move alone does not count as a rewrite.
+
+Phase 1 total: 40 files, 162 tests.

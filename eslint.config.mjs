@@ -10,6 +10,38 @@ const eslintConfig = defineConfig([
       "react-hooks/set-state-in-effect": "off",
     },
   },
+  {
+    files: ["src/domains/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^@/(?:app|components)/",
+              message: "Domain modules cannot depend on route or global component implementations.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["convex/domains/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^\\.\\./(?:\\.\\./)*src/(?:app|components|hooks)/",
+              message: "Convex domains cannot depend on frontend implementations.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

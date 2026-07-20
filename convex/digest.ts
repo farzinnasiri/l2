@@ -13,6 +13,7 @@ import { FEED_CONFIG } from "../src/constants/feed";
 import { digestEligibility } from "../src/lib/digest-policy";
 import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
 import { emitSuccess } from "./lib/observability";
+import { readingProgressChange } from "./domains/reading/progress";
 
 const DIGEST_LIMITS = {
   listLimit: 100,
@@ -430,23 +431,12 @@ export const updateProgress = mutation({
   },
   handler: async (ctx, args) => {
     const { item, userId } = await requireOwnedContent(ctx, args.id);
-    const status = args.progress >= 100 ? "complete" : "in_progress";
-    if (
-      item.readProgress === args.progress
-      && item.currentSentenceIndex === args.currentSentenceIndex
-      && item.status === status
-    ) {
-      return null;
-    }
     const now = Date.now();
-    await ctx.db.patch(args.id, {
-      readProgress: args.progress,
-      currentSentenceIndex: args.currentSentenceIndex,
-      lastReadAt: now,
-      status,
-      completedAt: args.progress >= 100 ? now : item.completedAt,
-    });
-    if (args.progress >= 100 && item.status !== "complete") {
+    const change = readingProgressChange(item, args, now);
+    if (change.kind === "unchanged") return null;
+
+    await ctx.db.patch(args.id, change.patch);
+    if (change.completedNow) {
       await completeMasteryMission(ctx, {
         userId,
         learningProfileId: item.learningProfileId,

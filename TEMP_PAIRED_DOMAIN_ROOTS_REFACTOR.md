@@ -11,7 +11,13 @@
   baseline ledgers, and fixed the migration order. Baseline: 44 test files and
   186 tests pass; lint and the environment-backed production build pass.
   Signed: Codex.
-- [ ] Phase 1 — Architecture rails and one thin pilot slice.
+- [x] **Phase 1 — Architecture rails and one thin pilot slice.** Completed
+  2026-07-20. Proved the paired reading roots with browser playback modeling and
+  Convex progress transitions, added domain import rails, preserved
+  `api.digest` references, removed four low-value files, and rewrote playback
+  coverage at the domain interface. Verification: 40 test files/162 tests,
+  lint, and production build pass; authenticated Feed and reader entry rendered
+  in the shared browser. Signed: Codex.
 - [ ] Phase 2 — Learner identity and learning profile.
 - [ ] Phase 3 — Vocabulary, practice, and learning plan.
 - [ ] Phase 4 — Reading.

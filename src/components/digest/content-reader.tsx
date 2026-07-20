@@ -35,7 +35,12 @@ import { Id } from "../../../convex/_generated/dataModel";
 import { APP_HEADER, CONTROL_PILL, ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { extractSentenceSelectionContext } from "@/lib/text-selection-context";
-import { paragraphPlaybackSegments, playbackPosition, readingPlaybackSegments, sentenceSegmentId } from "@/lib/reading-playback";
+import {
+    paragraphPlaybackSegments,
+    playbackPosition,
+    sentencePlaybackSegments,
+    sentenceSegmentId,
+} from "@/domains/reading/playback";
 
 // Text selection state
 // Max words that can be selected
@@ -515,7 +520,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
                                 onToggleTranslation={() => setShowTranslation(!showTranslation)}
                                 onNext={goNextSentence}
                                 onPrev={goPrevSentence}
-                                playbackSegments={readingPlaybackSegments(item.paragraphs, showTranslation)}
+                                playbackSegments={sentencePlaybackSegments(item.paragraphs, showTranslation)}
                                 playbackStartIndex={sentenceIndex * (showTranslation ? 2 : 1)}
                                 onPlaybackComplete={handleFinish}
                             />
@@ -554,7 +559,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
                                     >
                                     {FEATURES.TTS_ENABLED && (
                                         <SequenceListeningControls
-                                            segments={readingPlaybackSegments(item.paragraphs, showTranslation)}
+            segments={sentencePlaybackSegments(item.paragraphs, showTranslation)}
                                             label="article"
                                             onComplete={handleFinish}
                                         />

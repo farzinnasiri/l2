@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { ContentParagraph } from "@/types/content";
-import { paragraphPlaybackSegments, playbackPosition, readingPlaybackSegments } from "./reading-playback";
+import type { ReadingParagraph } from "./model";
+import {
+  paragraphPlaybackSegments,
+  playbackPosition,
+  sentencePlaybackSegments,
+} from "./playback";
 
-const paragraphs: ContentParagraph[] = [
+const paragraphs: ReadingParagraph[] = [
     {
         text: "Uno. Due.",
         translation: "One. Two.",
@@ -21,8 +25,8 @@ const paragraphs: ContentParagraph[] = [
 ];
 
 describe("reading playback", () => {
-    it("alternates target and English before advancing to the next sentence", () => {
-        expect(readingPlaybackSegments(paragraphs, true)).toEqual([
+    it("keeps target and translation adjacent in both reading modes", () => {
+        expect(sentencePlaybackSegments(paragraphs, true)).toEqual([
             { id: "p-0-s-0", text: "Uno." },
             { id: "p-0-s-0-translation", text: "One.", language: "English" },
             { id: "p-0-s-1", text: "Due." },
@@ -30,9 +34,6 @@ describe("reading playback", () => {
             { id: "p-1-s-0", text: "Tre." },
             { id: "p-1-s-0-translation", text: "Three.", language: "English" },
         ]);
-    });
-
-    it("reads a whole target paragraph and its whole translation before advancing", () => {
         expect(paragraphPlaybackSegments(paragraphs, true)).toEqual([
             { id: "p-0-paragraph", text: "Uno. Due." },
             { id: "p-0-paragraph-translation", text: "One. Two.", language: "English" },
@@ -41,7 +42,7 @@ describe("reading playback", () => {
         ]);
     });
 
-    it("maps target and translation segments to the same visible reading position", () => {
+    it("maps a spoken segment back to one visible reading position", () => {
         expect(playbackPosition("p-2-s-4")).toEqual({ paragraphIndex: 2, sentenceIndex: 4 });
         expect(playbackPosition("p-2-s-4-translation")).toEqual({ paragraphIndex: 2, sentenceIndex: 4 });
         expect(playbackPosition("p-2-paragraph-translation")).toEqual({ paragraphIndex: 2, sentenceIndex: 0 });
