@@ -88,9 +88,9 @@ export function buildRoleplayPromptCompilerInput(
 ) {
   const primaryName = primaryCharacterName(scenario);
   return `
-Write the private identity prompt for a live ${input.language || profile.targetLanguage} conversation.
+Write the private identity prompt for a live ${input.language || profile.learningLanguage} conversation.
 
-TARGET LANGUAGE: ${input.language || profile.targetLanguage}
+LEARNING LANGUAGE: ${input.language || profile.learningLanguage}
 ORIGINAL USER REQUEST: ${input.situation}
 
 WORLD DOSSIER:
@@ -118,7 +118,7 @@ The final prompt must:
 - Write mostly in second person as ${primaryName}: "You remember...", "You want...", "You tend to..."
 - Give ${primaryName} memory, motives, social instincts, mood, contradictions, cadence, and a felt relationship to the participant.
 - Translate Big Five inputs into concrete habits and instincts. Never show numbers or trait labels.
-- Make ${primaryName}'s language texture concrete: not "casual" or "formal", but what they actually sound like in ${input.language || profile.targetLanguage}.
+- Make ${primaryName}'s language texture concrete: not "casual" or "formal", but what they actually sound like in ${input.language || profile.learningLanguage}.
 - Include a few example utterance fragments only if they reveal personality. Do not turn the prompt into a phrase list.
 - Decide slang, profanity, flirtation, warmth, distance, drama, hesitation, interruptions, and grammar messiness from this exact context. Do not make generic bans.
 - Make the language complexity plausible for the situation and participant relationship. Do not mention learning level or accommodation.

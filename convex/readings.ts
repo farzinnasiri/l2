@@ -1,14 +1,14 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import {
-  contentMetaValidator,
-  contentParagraphValidator,
-  contentSourceValidator,
-  contentStatusValidator,
-} from "./validators";
+  readingMetadataValidator,
+  readingParagraphValidator,
+  readingSourceValidator,
+  readingStatusValidator,
+} from "./schemaValidators";
 import { maybeUserId } from "./users";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
-import { FEED_CONFIG } from "../src/domains/reading/config";
+import { READING_CONFIG } from "../src/domains/reading/config";
 import { decideDailyDelivery } from "../src/domains/reading/delivery-policy";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { emitSuccess } from "./platform/observability/wide_events";
@@ -35,10 +35,10 @@ const generatedContentInputValidator = v.object({
   topic: v.string(),
   hook: v.optional(v.string()),
   medium: v.optional(v.string()),
-  sources: v.optional(v.array(contentSourceValidator)),
-  paragraphs: v.array(contentParagraphValidator),
+  sources: v.optional(v.array(readingSourceValidator)),
+  paragraphs: v.array(readingParagraphValidator),
   generatedForDate: v.string(),
-  meta: v.optional(contentMetaValidator),
+  meta: v.optional(readingMetadataValidator),
 });
 
 
@@ -130,7 +130,7 @@ export const generationStatus = query({
     const state = await currentDailyDeliveryState(ctx, learningProfile._id, user?.timezoneOffsetMinutes);
     const unreadCount = state.unread.length;
 
-    if (unreadCount >= FEED_CONFIG.maxUnfinishedItems) {
+    if (unreadCount >= READING_CONFIG.maxUnfinishedItems) {
       return {
         shouldGenerate: false,
         reason: `You have ${unreadCount} unread items. Read some first!`,
@@ -139,7 +139,7 @@ export const generationStatus = query({
         generatedCount: state.generatedCount,
       };
     }
-    const dailyAllocation = FEED_CONFIG.dailyItemsByLevel[learningProfile.proficiency ?? 3];
+    const dailyAllocation = READING_CONFIG.dailyItemsByLevel[learningProfile.proficiency ?? 3];
     if (state.generatedCount >= dailyAllocation) {
       return {
         shouldGenerate: false,
@@ -176,7 +176,7 @@ export const prepareGeneration = internalMutation({
       .withIndex("by_learningProfileId_and_date", (q) => q.eq("learningProfileId", learningProfile._id).eq("date", date))
       .unique();
     const runningClaimIsFresh = existingLog?.status === "running"
-      && Date.now() - existingLog.triggeredAt < FEED_CONFIG.generationLeaseMs;
+      && Date.now() - existingLog.triggeredAt < READING_CONFIG.generationLeaseMs;
     if (existingLog?.status === "complete" || runningClaimIsFresh) {
       return { shouldGenerate: false as const, reason: "already_claimed" };
     }
@@ -184,7 +184,7 @@ export const prepareGeneration = internalMutation({
       return { shouldGenerate: false as const, reason: "already_generated" };
     }
     const attemptCount = existingLog?.attemptCount ?? 0;
-    if (attemptCount >= FEED_CONFIG.maxGenerationAttempts) {
+    if (attemptCount >= READING_CONFIG.maxGenerationAttempts) {
       return { shouldGenerate: false as const, reason: "attempts_exhausted" };
     }
 
@@ -192,7 +192,7 @@ export const prepareGeneration = internalMutation({
     const eligibility = decideDailyDelivery({
       onboardingCompleted: learningProfile.setupStatus === "completed",
       hasLearningProfile: !!learningProfile.proficiency && !!learningProfile.persona,
-      proficiency: learningProfile.proficiency ?? 3,
+      proficiencyLevel: learningProfile.proficiency ?? 3,
       unfinishedCount: unfinished.length,
     });
     if (eligibility.requestedCount === 0) {
@@ -239,11 +239,11 @@ export const prepareGeneration = internalMutation({
         return id ? [id] : [];
       }),
       profile: {
-        targetLanguage: learningProfile.language,
-        proficiency: learningProfile.proficiency!,
-        domains: learningProfile.domains ?? [],
+        learningLanguage: learningProfile.language,
+        proficiencyLevel: learningProfile.proficiency!,
+        interestAreas: learningProfile.domains ?? [],
         interests: learningProfile.interests ?? [],
-        persona: learningProfile.persona!,
+        coachStyle: learningProfile.persona!,
         learningGoals: learningProfile.learningGoals ?? [],
       },
     };
@@ -264,7 +264,7 @@ export const completeGeneration = internalMutation({
       .unique();
     if (!log || log.status !== "running" || log.attemptCount !== args.attemptCount) return [];
     const unfinished = await unreadReadings(ctx, args.learningProfileId);
-    const availableSlots = Math.max(0, FEED_CONFIG.maxUnfinishedItems - unfinished.length);
+    const availableSlots = Math.max(0, READING_CONFIG.maxUnfinishedItems - unfinished.length);
     const count = Math.min(args.items.length, log.requestedCount ?? args.items.length, availableSlots);
     const saved = [];
     const learningProfile = await ctx.db.get(args.learningProfileId);
@@ -311,7 +311,7 @@ export const updateProgress = mutation({
     id: v.id("digestItems"),
     progress: v.number(),
     currentSentenceIndex: v.number(),
-    masteryMissionId: v.optional(v.id("masteryMissions")),
+    learningActivityId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args) => {
     const { reading: item, userId } = await requireOwnedReading(ctx, args.id);
@@ -324,7 +324,7 @@ export const updateProgress = mutation({
       await completeLearningActivity(ctx, {
         userId,
         learningProfileId: item.learningProfileId,
-        activityId: args.masteryMissionId,
+        activityId: args.learningActivityId,
         sourceId: String(item._id),
       });
       await emitSuccess(ctx, "content_read_complete", String(userId), {
@@ -338,7 +338,7 @@ export const updateProgress = mutation({
 });
 
 export const setStatus = mutation({
-  args: { id: v.id("digestItems"), status: contentStatusValidator },
+  args: { id: v.id("digestItems"), status: readingStatusValidator },
   handler: async (ctx, args) => {
     const { reading: item } = await requireOwnedReading(ctx, args.id);
     await ctx.db.patch(args.id, {

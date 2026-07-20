@@ -11,24 +11,24 @@ export type CoachPromptMessage = {
 
 export type CoachPromptStackInput = {
   profile: CoachProfile;
-  targetLanguage: string;
+  learningLanguage: string;
   flowPrompt: string;
   history?: CoachPromptMessage[];
   userMessage: string;
   extraSystemPrompts?: string[];
 };
 
-export function buildStableCoachContext(profile: CoachProfile, targetLanguage: string): CoachPromptMessage[] {
+export function buildStableCoachContext(profile: CoachProfile, learningLanguage: string): CoachPromptMessage[] {
   return [
     { role: "system", content: BASE_COACH_SYSTEM_PROMPT },
-    { role: "system", content: buildCoachProfileBlock(profile, targetLanguage) },
-    { role: "system", content: buildAdaptiveCoachPolicy(profile, targetLanguage) },
+    { role: "system", content: buildCoachProfileBlock(profile, learningLanguage) },
+    { role: "system", content: buildAdaptiveCoachPolicy(profile, learningLanguage) },
   ];
 }
 
 export function buildCoachPromptStack(input: CoachPromptStackInput): CoachPromptMessage[] {
   return [
-    ...buildStableCoachContext(input.profile, input.targetLanguage),
+    ...buildStableCoachContext(input.profile, input.learningLanguage),
     { role: "system", content: input.flowPrompt },
     ...(input.extraSystemPrompts ?? []).map((content) => ({ role: "system" as const, content })),
     ...(input.history ?? []),

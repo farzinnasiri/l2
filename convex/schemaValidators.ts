@@ -15,7 +15,7 @@ export const srsLevelValidator = v.union(
   v.literal(4),
 );
 
-export const proficiencyValidator = v.union(
+export const proficiencyLevelValidator = v.union(
   v.literal(1),
   v.literal(2),
   v.literal(3),
@@ -24,7 +24,7 @@ export const proficiencyValidator = v.union(
   v.literal(6),
 );
 
-export const personaValidator = v.union(
+export const coachStyleValidator = v.union(
   v.literal(1),
   v.literal(2),
   v.literal(3),
@@ -32,7 +32,7 @@ export const personaValidator = v.union(
   v.literal(5),
 );
 
-export const missionValidator = v.union(
+export const learningGoalValidator = v.union(
   v.literal(1),
   v.literal(2),
   v.literal(3),
@@ -47,26 +47,26 @@ export const termMeaningValidator = v.object({
   contextTranslation: v.optional(v.string()),
 });
 
-export const contentSentenceValidator = v.object({
+export const readingSentenceValidator = v.object({
   text: v.string(),
   translation: v.string(),
   index: v.number(),
 });
 
-export const contentParagraphValidator = v.object({
+export const readingParagraphValidator = v.object({
   text: v.string(),
   translation: v.string(),
-  sentences: v.array(contentSentenceValidator),
+  sentences: v.array(readingSentenceValidator),
   index: v.number(),
 });
 
-export const contentSourceValidator = v.object({
+export const readingSourceValidator = v.object({
   title: v.string(),
   url: v.string(),
   publisher: v.optional(v.string()),
 });
 
-export const contentMetaValidator = v.object({
+export const readingMetadataValidator = v.object({
   pipelineVersion: v.union(v.literal("story_v1"), v.literal("daily_digest_v2")),
   writerAgent: v.union(v.literal("storyteller"), v.literal("source_editor")),
   storyLength: v.union(v.literal("short"), v.literal("medium"), v.literal("long")),
@@ -82,13 +82,13 @@ export const contentMetaValidator = v.object({
   entropyNonce: v.string(),
 });
 
-export const contentStatusValidator = v.union(
+export const readingStatusValidator = v.union(
   v.literal("unread"),
   v.literal("in_progress"),
   v.literal("complete"),
 );
 
-export const contentOriginValidator = v.union(
+export const readingOriginValidator = v.union(
   v.literal("daily"),
   v.literal("imported"),
 );
@@ -113,7 +113,7 @@ export const exposureChannelValidator = v.union(
   v.literal("local_environment"),
 );
 
-export const masteryFamilyValidator = v.union(
+export const activityFamilyValidator = v.union(
   v.literal("retrieval"),
   v.literal("input"),
   v.literal("production"),
@@ -121,7 +121,7 @@ export const masteryFamilyValidator = v.union(
   v.literal("capture"),
 );
 
-export const masteryMissionStatusValidator = v.union(
+export const learningActivityStatusValidator = v.union(
   v.literal("pending"),
   v.literal("in_progress"),
   v.literal("completed"),
@@ -129,7 +129,7 @@ export const masteryMissionStatusValidator = v.union(
   v.literal("blocked"),
 );
 
-export const masteryMissionAvailabilityValidator = v.union(
+export const learningActivityAvailabilityValidator = v.union(
   v.literal("anytime"),
   v.literal("coach_window"),
 );
@@ -153,7 +153,7 @@ export const l2ExpressionValidator = v.union(
   v.literal("excited"),
 );
 
-export const masteryPlanStatusValidator = v.union(v.literal("active"), v.literal("completed"));
+export const learningPlanStatusValidator = v.union(v.literal("active"), v.literal("completed"));
 
 export const practiceModeValidator = v.union(
   v.literal("smart"),
@@ -164,7 +164,7 @@ export const practiceModeValidator = v.union(
 
 export const practiceSizeValidator = v.union(v.literal(5), v.literal(10));
 
-export const masteryLaunchValidator = v.union(
+export const learningActivityLaunchValidator = v.union(
   v.object({
     kind: v.literal("practice"),
     mode: practiceModeValidator,
@@ -239,6 +239,23 @@ export const coachAccessModeValidator = v.union(
 );
 
 export const coachCapabilityValidator = v.union(
+  v.literal("general_conversation"),
+  v.literal("conversation_focus"),
+  v.literal("reading_lab_start"),
+  v.literal("reading_lab_discuss"),
+  v.literal("roleplay_start"),
+  v.literal("roleplay_suggestion"),
+  v.literal("roleplay_turn"),
+  v.literal("roleplay_coach_help"),
+  v.literal("guided_learning_start"),
+  v.literal("guided_learning_turn"),
+  v.literal("structured_resume"),
+  v.literal("structured_finalize"),
+);
+
+// Storage adapter for claims created before General Conversation became the
+// canonical capability name. Registered interfaces use coachCapabilityValidator.
+export const storedCoachCapabilityValidator = v.union(
   v.literal("general_chat"),
   v.literal("conversation_focus"),
   v.literal("reading_lab_start"),
@@ -354,12 +371,12 @@ export const coachProfileValidator = v.object({
   createdAt: v.number(),
   updatedAt: v.number(),
   learningProfileId: v.id("learningProfiles"),
-  targetLanguage: languageValidator,
-  proficiency: proficiencyValidator,
-  domains: v.array(v.string()),
+  learningLanguage: languageValidator,
+  proficiencyLevel: proficiencyLevelValidator,
+  interestAreas: v.array(v.string()),
   interests: v.array(v.string()),
-  persona: personaValidator,
-  learningGoals: v.array(missionValidator),
+  coachStyle: coachStyleValidator,
+  learningGoals: v.array(learningGoalValidator),
   trainingRhythm: trainingRhythmValidator,
   exposureChannels: v.array(exposureChannelValidator),
 });
@@ -370,7 +387,7 @@ export const practiceSessionStatusValidator = v.union(
   v.literal("abandoned"),
 );
 
-export const chatRoleValidator = v.union(v.literal("user"), v.literal("assistant"));
+export const generalConversationRoleValidator = v.union(v.literal("user"), v.literal("assistant"));
 
 export const conversationFocusSourceValidator = v.union(
   v.literal("composer"),
@@ -428,7 +445,7 @@ export const conversationFocusValidator = v.union(
     language: languageValidator,
     readingId: v.id("digestItems"),
     title: v.string(),
-    origin: contentOriginValidator,
+    origin: readingOriginValidator,
     selectedText: v.optional(v.string()),
     contextSentence: v.optional(v.string()),
     attachedAt: v.number(),

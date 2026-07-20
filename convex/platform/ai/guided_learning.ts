@@ -118,7 +118,7 @@ Avoid a quiz conveyor belt. Several isolated prompts of the same kind can establ
 LEARNING TARGET
 Label: ${context.request.target.label}
 Observable outcome: ${context.request.target.outcome}
-Target language: ${context.request.language}
+Learning language: ${context.request.language}
 Difficulty choice: ${context.request.difficulty}
 ${difficultyPolicy(context.request.difficulty)}
 

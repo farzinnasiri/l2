@@ -2,7 +2,7 @@ import type { Id } from "../../../convex/_generated/dataModel";
 
 export type CoachAccessState = "limited" | "available";
 export type CoachAccessMode = "limited" | "available" | "unrestricted";
-export type MissionAvailability = "anytime" | "coach_window";
+export type ActivityAvailability = "anytime" | "coach_window";
 export type EntitlementAccessMode = "standard" | "unrestricted";
 export type EntitlementSource = "default" | "subscription" | "billing" | "manual";
 
@@ -19,7 +19,7 @@ export type AccessGrant = {
 };
 
 export type CoachCapability =
-  | "general_chat"
+  | "general_conversation"
   | "conversation_focus"
   | "reading_lab_start"
   | "reading_lab_discuss"

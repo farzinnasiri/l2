@@ -29,12 +29,12 @@ export const WALKTHROUGH_SLIDES: WalkthroughSlide[] = [
             },
             {
                 icon: 'MessageCircle',
-                label: 'Chat',
+                label: 'Coach',
                 description: 'Practice conversations with AI'
             },
             {
                 icon: 'BookOpen',
-                label: 'Daily Digest',
+                label: 'Daily Readings',
                 description: 'Fresh, personalized reading content'
             }
         ],
@@ -55,8 +55,8 @@ export const WALKTHROUGH_SLIDES: WalkthroughSlide[] = [
         type: 'feature-highlight'
     },
     {
-        id: 'digest',
-        title: 'Daily Digest',
+        id: 'daily-readings',
+        title: 'Daily Readings',
         description: 'Fresh content tailored to your level. Read authentic conversations, articles, and stories.',
         illustration: 'Sparkles',
         type: 'feature-highlight'

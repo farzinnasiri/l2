@@ -4,7 +4,7 @@ import { STORY_LENGTH_CONFIG, type StoryLength } from "@/domains/reading/story-p
 import { getLanguagePolishInstructions } from "@/domains/reading/story-language-instructions";
 import { LANGUAGES, type LanguageCode } from "@/domains/learning-profile/languages";
 import { webSearchTextOutput } from "@/platform/ai/service";
-import { FEED_CONFIG } from "@/domains/reading/config";
+import { READING_CONFIG } from "@/domains/reading/config";
 import type { DeliveryInterest } from "@/domains/reading/delivery-interests";
 
 const sourceSchema = z.object({
@@ -30,9 +30,9 @@ const generatedReadingSchema = z.object({
 });
 
 export type ReadingGenerationProfile = {
-    targetLanguage: LanguageCode;
-    proficiency: 1 | 2 | 3 | 4 | 5 | 6;
-    persona: 1 | 2 | 3 | 4 | 5;
+    learningLanguage: LanguageCode;
+    proficiencyLevel: 1 | 2 | 3 | 4 | 5 | 6;
+    coachStyle: 1 | 2 | 3 | 4 | 5;
     learningGoals: Array<1 | 2 | 3 | 4 | 5>;
 };
 
@@ -82,14 +82,14 @@ export async function generateDailyReading(input: {
     entropyNonce: string;
 }): Promise<GeneratedReadingInput> {
     const { profile, interest, allInterests, itemIndex, length, date, recentTopics, entropyNonce } = input;
-    const language = LANGUAGES[profile.targetLanguage].label;
-    const level = PROFICIENCY_LEVELS.find((entry) => entry.id === profile.proficiency);
-    const persona = COACH_STYLES.find((entry) => entry.id === profile.persona);
+    const language = LANGUAGES[profile.learningLanguage].label;
+    const level = PROFICIENCY_LEVELS.find((entry) => entry.id === profile.proficiencyLevel);
+    const coachStyle = COACH_STYLES.find((entry) => entry.id === profile.coachStyle);
     const learningGoalLabels = profile.learningGoals
         .map((id) => LEARNING_GOALS.find((goal) => goal.id === id)?.title)
         .filter(Boolean)
         .join(", ");
-    const desiredMedium = FEED_CONFIG.digestMediumRotation[itemIndex % FEED_CONFIG.digestMediumRotation.length];
+    const desiredMedium = READING_CONFIG.deliveryMediumRotation[itemIndex % READING_CONFIG.deliveryMediumRotation.length];
     const lengthConfig = STORY_LENGTH_CONFIG[length];
     const interestLabels = allInterests.map((item) => item.label).join(", ");
 
@@ -100,13 +100,13 @@ CURRENT DATE: ${date}
 NONCE: ${entropyNonce}
 
 LEARNER:
-- Proficiency: ${profile.proficiency}/6 (${level?.level ?? "intermediate"})
+- Proficiency: ${profile.proficiencyLevel}/6 (${level?.level ?? "intermediate"})
 - Vocabulary: ${level?.vocabulary ?? "level appropriate"}
 - Sentence guidance: ${level?.sentenceLength ?? "natural"}
 - Daily reading interests: ${interestLabels}
 - Primary interest for this piece: ${interest.label}
 - Learning goals: ${learningGoalLabels || "general fluency"}
-- Preferred voice: ${persona?.tone ?? "clear and engaging"}
+- Preferred voice: ${coachStyle?.tone ?? "clear and engaging"}
 
 ASSIGNMENT:
 1. Use web search to compare several reputable ${language}-language sources.
@@ -126,7 +126,7 @@ EDITORIAL RULES:
 - Avoid these recent topics: ${recentTopics.length ? recentTopics.join("; ") : "none"}.
 
 LANGUAGE EDITING:
-${getLanguagePolishInstructions(profile.targetLanguage)}
+${getLanguagePolishInstructions(profile.learningLanguage)}
 
 Return only JSON with this exact shape:
 {

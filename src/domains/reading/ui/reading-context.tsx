@@ -82,7 +82,7 @@ export function ReadingProvider({ children }: ReadingProviderProps) {
         if (inFlightRefresh.current?.key === key) return inFlightRefresh.current.request;
 
         const currentRequest = ++requestId.current;
-        const request = convex.query(api.digest.navigationStatus, {
+        const request = convex.query(api.readings.navigationStatus, {
             learningProfileId: learningProfileId!,
             localDate: getToday(),
         })

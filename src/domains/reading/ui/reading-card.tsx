@@ -27,9 +27,9 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange }: ReadingCa
     const [isEditingTitle, setIsEditingTitle] = React.useState(false);
     const [isSavingTitle, setIsSavingTitle] = React.useState(false);
     const [draftTitle, setDraftTitle] = React.useState(reading.title);
-    const toggleBookmark = useMutation(api.digest.toggleBookmark);
-    const softDelete = useMutation(api.digest.softDelete);
-    const updateTitle = useMutation(api.digest.updateTitle);
+    const toggleBookmark = useMutation(api.readings.toggleBookmark);
+    const softDelete = useMutation(api.readings.softDelete);
+    const updateTitle = useMutation(api.readings.updateTitle);
 
     React.useEffect(() => setDraftTitle(reading.title), [reading.title]);
     const mediumLabel = reading.medium?.startsWith("story_")

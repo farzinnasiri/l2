@@ -56,7 +56,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
         setSpeed(profile?.speed && Object.values(Speed).includes(profile.speed as Speed)
             ? profile.speed as Speed
             : Speed.Normal);
-    }, [profile?._id, profile?.speed, profile?.voice]);
+    }, [profile?.learningProfileId, profile?.speed, profile?.voice]);
 
     // Get or create AudioContext
     const getAudioContext = useCallback(() => {

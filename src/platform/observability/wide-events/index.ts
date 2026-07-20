@@ -85,7 +85,7 @@ function getConfig(): WideEventConfig {
  * @example
  * ```typescript
  * const event = createWideEvent('content_generation')
- *   .setUser(uid, { proficiency: 4, persona: 2 })
+ *   .setUser(uid, { proficiencyLevel: 4, coachStyle: 2 })
  *   .set('content.items_requested', 3)
  *   .startTiming('generation')
  *   // ... do work ...

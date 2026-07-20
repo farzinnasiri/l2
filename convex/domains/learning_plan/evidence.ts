@@ -13,7 +13,7 @@ const SRS_INTERVAL_DAYS = [0, 1, 3, 7, 30];
 
 export type ActivityEvidenceSnapshot = {
   terms: Doc<"terms">[];
-  digests: Doc<"digestItems">[];
+  deliveryReadings: Doc<"digestItems">[];
 };
 
 function daysSince(timestamp: number | null | undefined, now: number) {
@@ -36,12 +36,12 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   now: number;
   evidence?: ActivityEvidenceSnapshot;
 }): Promise<LearningPlanState> {
-  const [profile, terms, digests, readings, roleplays, sessions, actions, recentPlans] = await Promise.all([
+  const [profile, terms, deliveryReadings, readings, roleplays, sessions, actions, recentPlans] = await Promise.all([
     ctx.db.get(input.learningProfileId),
     input.evidence?.terms ?? ctx.db.query("terms")
       .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", input.learningProfileId))
       .order("desc").take(500),
-    input.evidence?.digests ?? ctx.db.query("digestItems")
+    input.evidence?.deliveryReadings ?? ctx.db.query("digestItems")
       .withIndex("by_learningProfileId_and_isDeleted_and_createdAt", (q) => q.eq("learningProfileId", input.learningProfileId).eq("isDeleted", false))
       .order("desc").take(200),
     ctx.db.query("readingLabPieces")
@@ -78,9 +78,9 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
       });
     }
   }
-  for (const digest of digests) {
-    if (digest.status === "complete" && digest.completedAt) {
-      activities.push({ date: localDateAt(digest.completedAt, input.timeZone), credits: 3 });
+  for (const reading of deliveryReadings) {
+    if (reading.status === "complete" && reading.completedAt) {
+      activities.push({ date: localDateAt(reading.completedAt, input.timeZone), credits: 3 });
     }
   }
   for (const reading of readings) {
@@ -100,7 +100,7 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   const now = input.now;
   const mostRecentInput = Math.max(
     0,
-    ...digests.filter((item) => item.status === "complete").map((item) => item.completedAt ?? 0),
+    ...deliveryReadings.filter((item) => item.status === "complete").map((item) => item.completedAt ?? 0),
     ...readings.map((item) => item.consumedAt ?? 0),
   );
   const mostRecentProduction = Math.max(0, ...roleplays.filter((item) => item.review).map((item) => item.completedAt ?? 0));
@@ -141,8 +141,8 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     }).length,
     freshTerms: activeTerms.filter((term) => now - term.createdAt <= 2 * DAY_MS).length,
     hardTerms: activeTerms.filter((term) => term.reviewCount >= 2 && term.status <= 2).length,
-    completedReadingCount: digests.filter((item) => item.status === "complete").length,
-    unreadDigests: digests.filter((item) => item.status !== "complete").map((item) => ({
+    completedReadingCount: deliveryReadings.filter((item) => item.status === "complete").length,
+    unreadReadings: deliveryReadings.filter((item) => item.status !== "complete").map((item) => ({
       id: String(item._id), title: item.title, topic: item.topic,
     })),
     consumedReadingCount: readings.filter((item) => item.consumedAt).length,

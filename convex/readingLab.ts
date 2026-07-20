@@ -4,8 +4,8 @@ import {
   readingLabRequestValidator,
   readingLabScenarioValidator,
   readingLabStatusValidator,
-  contentParagraphValidator,
-} from "./validators";
+  readingParagraphValidator,
+} from "./schemaValidators";
 import { maybeUserId } from "./users";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { emitSuccess } from "./platform/observability/wide_events";
@@ -20,21 +20,21 @@ const READING_LAB_LIMITS = {
   listLimit: 20,
 };
 
-export const getForSession = query({
+export const getForConversation = query({
   args: {
-    sessionId: v.id("chatSessions"),
+    generalConversationId: v.id("chatSessions"),
   },
   handler: async (ctx, args) => {
     const userId = await maybeUserId(ctx);
     if (!userId) return null;
-    const session = await ctx.db.get(args.sessionId);
+    const session = await ctx.db.get(args.generalConversationId);
     if (!session) throw new ConvexError("Session not found");
     const profile = await ctx.db.get(session.learningProfileId);
     if (!profile || profile.userId !== userId) throw new ConvexError("Session not found");
 
     return await ctx.db
       .query("readingLabPieces")
-      .withIndex("by_sessionId_and_createdAt", (q) => q.eq("sessionId", args.sessionId))
+      .withIndex("by_sessionId_and_createdAt", (q) => q.eq("sessionId", args.generalConversationId))
       .order("desc")
       .first();
   },
@@ -71,20 +71,20 @@ export const markFailed = mutation({
 
 export const createPending = internalMutation({
   args: {
-    sessionId: v.id("chatSessions"),
+    generalConversationId: v.id("chatSessions"),
     request: readingLabRequestValidator,
-    masteryMissionId: v.optional(v.id("masteryMissions")),
+    learningActivityId: v.optional(v.id("masteryMissions")),
     clientRequestId: v.string(),
     appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
     accessLeaseExpiresAt: v.optional(v.number()),
     retryIncomplete: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const session = await ctx.db.get(args.sessionId);
+    const session = await ctx.db.get(args.generalConversationId);
     if (!session) throw new ConvexError("Session not found");
     await requireOwnedLearningProfile(ctx, session.learningProfileId);
     const existing = await ctx.db.query("readingLabPieces")
-      .withIndex("by_sessionId_and_clientRequestId", (q) => q.eq("sessionId", args.sessionId).eq("clientRequestId", args.clientRequestId))
+      .withIndex("by_sessionId_and_clientRequestId", (q) => q.eq("sessionId", args.generalConversationId).eq("clientRequestId", args.clientRequestId))
       .unique();
     if (existing) {
       if (args.retryIncomplete && existing.status !== "ready") {
@@ -103,12 +103,12 @@ export const createPending = internalMutation({
     const now = Date.now();
     const id = await ctx.db.insert("readingLabPieces", {
       learningProfileId: session.learningProfileId,
-      sessionId: args.sessionId,
+      sessionId: args.generalConversationId,
       clientRequestId: args.clientRequestId,
       status: "queued",
       request: args.request,
       readProgress: 0,
-      masteryMissionId: args.masteryMissionId,
+      masteryMissionId: args.learningActivityId,
       completedAt: null,
       createdAt: now,
       updatedAt: now,
@@ -117,7 +117,7 @@ export const createPending = internalMutation({
       learningProfileId: session.learningProfileId,
       mode: "reading_lab",
       historyVisible: false,
-      legacyChatSessionId: args.sessionId,
+      generalConversationId: args.generalConversationId,
       readingLabSessionId: id,
       appointmentOccurrenceId: args.appointmentOccurrenceId,
       accessLeaseExpiresAt: args.accessLeaseExpiresAt,
@@ -190,7 +190,7 @@ export const complete = internalMutation({
     title: v.string(),
     topic: v.string(),
     hook: v.string(),
-    paragraphs: v.array(contentParagraphValidator),
+    paragraphs: v.array(readingParagraphValidator),
     coachPrompt: v.string(),
     scenario: readingLabScenarioValidator,
     coachAccessClaimId: v.optional(v.id("coachAccessClaims")),

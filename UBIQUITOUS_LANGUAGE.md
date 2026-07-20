@@ -139,41 +139,36 @@
 > **Domain expert:** "Yes. The roleplay produces **Activity Evidence**; the
 > **Learning Plan** owns the activity transition."
 
-## Flagged ambiguities
+## Compatibility decisions
 
-- `UserProfile` currently combines global learner data with one
-  **Learning Profile**. Replace it with explicit projections; do not keep the
-  ambiguous name.
-- `targetLanguage` and `language` refer to the same **Learning Language**. Pick
-  one code term after the persistence migration is designed.
-- `domain` currently means both an architectural ownership area and a broad
-  personalization topic. Use **Interest Area** for the product concept and
-  reserve domain for architecture discussion.
-- `interests` and current `domains` are both personalization inputs at different
-  specificity. Keep **Interest** and **Interest Area** distinct and define how
-  legacy values are migrated.
-- `persona` is a general word but currently configures L2's conversational and
-  correction behavior. Use **Coach Style** unless product discovery establishes
-  a broader meaning.
-- `mission` currently means a long-term learning goal, an item selected by the
-  mastery planner, and sometimes a UI launch. Use **Learning Goal** for learner
-  intent and **Learning Activity** for an actionable plan item.
-- `digestItems` stores both scheduled and imported readable artifacts. The
-  domain entity should be **Reading**; **Daily Delivery** describes scheduling,
-  not the entity.
+- `Learner` and `LearningProfile` projections replace the ambiguous
+  `UserProfile` type. Stored `users` and `learningProfiles` documents remain
+  separate persistence records.
+- Domain and registered interface code uses `learningLanguage`,
+  `proficiencyLevel`, `interestAreas`, and `coachStyle`. The stored learning
+  profile fields `language`, `proficiency`, `domains`, and `persona` are mapped
+  at projection and repository boundaries.
+- **Interest** and **Interest Area** remain distinct personalization inputs.
+  The word “domain” is reserved for architectural ownership outside storage
+  adapters and historical analytics keys.
+- **Learning Goal** names learner intent. **Learning Activity** names an
+  actionable plan item. Historical mastery table and analytics identifiers are
+  persistence and observability contracts only.
+- `digestItems` stores scheduled and imported **Readings**. **Daily Delivery**
+  describes scheduling, not the entity; table and analytics identifiers remain
+  adapter contracts.
 - A **Reading Lab Session** owns its request, generation lifecycle, coached
   interaction, and resulting readable text. It is not a library **Reading**:
   promoting Lab output into the reading library would be an explicit operation.
   The legacy `readingLabPieces` table name remains isolated at persistence.
-- A **Coach Session** is now the top-level identity and a **General
-  Conversation** is its general-mode child. During the staged migration, that
-  child remains persisted in `chatSessions` and linked through
-  `legacyChatSessionId`; neither storage name is domain language or a public
-  frontend identity.
+- A **Coach Session** is the top-level identity and a **General Conversation**
+  is its general-mode child. The child remains persisted in `chatSessions` and
+  linked through `generalConversationId`. `legacyChatSessionId` is retained
+  only in the schema and migration module until production completes the same
+  verified backfill already run in development.
 - `availability`, `appointment occurrence`, and `coach session` are sometimes
   used as if interchangeable. They are respectively a time interval, a
   scheduled event, and an interaction.
-- `mastery` is used for battery, plan, mission, evidence, and level progress even
-  though several of those represent short-term activity rather than mastery.
-  Keep **Level Readiness** only for advancement evidence and use the more
-  specific learning-plan terms elsewhere.
+- **Level Readiness** is reserved for advancement evidence; learning-plan code
+  uses the more specific plan, activity, evidence, and battery terms. Historical
+  `mastery_*` analytics keys remain stable in the observability adapter.

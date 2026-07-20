@@ -1,7 +1,7 @@
 "use client";
 
 import { InterestPicker } from "@/domains/learning-profile/ui/interest-picker";
-import { MAX_DIGEST_INTERESTS } from "@/domains/learning-profile/interests";
+import { MAX_READING_INTERESTS } from "@/domains/learning-profile/interests";
 
 type InterestStepProps = {
     name: string;
@@ -17,7 +17,7 @@ export function InterestStep({ name, value, onChange }: InterestStepProps) {
                     What do you want to read about, {name}?
                 </h2>
                 <p className="text-muted-foreground">
-                    Pick up to {MAX_DIGEST_INTERESTS}. L2 will use these to find your Daily Digest.
+                    Pick up to {MAX_READING_INTERESTS}. L2 will use these to find your daily readings.
                 </p>
             </div>
             <InterestPicker value={value} onChange={onChange} />

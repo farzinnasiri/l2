@@ -13,19 +13,19 @@ describe("daily reading delivery", () => {
     expect(decideDailyDelivery({
       onboardingCompleted: true,
       hasLearningProfile: true,
-      proficiency: 6,
+      proficiencyLevel: 6,
       unfinishedCount: 3,
     })).toEqual({ requestedCount: 2, reason: "ready" });
     expect(decideDailyDelivery({
       onboardingCompleted: false,
       hasLearningProfile: false,
-      proficiency: 1,
+      proficiencyLevel: 1,
       unfinishedCount: 0,
     }).reason).toBe("onboarding_incomplete");
     expect(decideDailyDelivery({
       onboardingCompleted: true,
       hasLearningProfile: true,
-      proficiency: 3,
+      proficiencyLevel: 3,
       unfinishedCount: 5,
     })).toEqual({ requestedCount: 0, reason: "backlog_full" });
   });

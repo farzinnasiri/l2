@@ -39,7 +39,7 @@ export const LEARNING_TARGET_CATEGORIES: LearningTargetCategory[] = [
     description: "Handle prices, payments, discounts, and shared costs.",
     strategy: "systems",
     targets: [
-      target("money", "systems", "prices_currency", "Prices & currency", "Understand and say prices naturally in the target language."),
+      target("money", "systems", "prices_currency", "Prices & currency", "Understand and say prices naturally in the learning language."),
       target("money", "systems", "paying_and_change", "Paying & change", "Confirm totals, payment methods, and the change you receive."),
       target("money", "systems", "discounts_tax_tips", "Discounts, tax & tips", "Work out and discuss discounts, tax, service charges, and tips."),
       target("money", "systems", "splitting_bills", "Splitting a bill", "Explain clearly how a group should divide a shared bill."),

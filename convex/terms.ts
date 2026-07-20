@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { srsLevelValidator, termMeaningValidator } from "./validators";
+import { srsLevelValidator, termMeaningValidator } from "./schemaValidators";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { sortTerms } from "./domains/vocabulary/policy";
@@ -64,7 +64,7 @@ export const create = mutation({
     meanings: v.array(termMeaningValidator),
     notes: v.optional(v.string()),
     status: srsLevelValidator,
-    masteryMissionId: v.optional(v.id("masteryMissions")),
+    learningActivityId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(
@@ -101,8 +101,8 @@ export const create = mutation({
       createdAt: now,
       updatedAt: now,
     });
-    if (args.masteryMissionId) {
-      const activity = await ctx.db.get(args.masteryMissionId);
+    if (args.learningActivityId) {
+      const activity = await ctx.db.get(args.learningActivityId);
       if (
         !activity ||
         activity.learningProfileId !== learningProfile._id ||
@@ -117,7 +117,7 @@ export const create = mutation({
       "term.language": learningProfile.language,
       "term.meaning_count": args.meanings.length,
       "term.initial_status": args.status,
-      "term.from_mastery_mission": args.masteryMissionId !== undefined,
+      "term.from_mastery_mission": args.learningActivityId !== undefined,
     });
     return await ctx.db.get(id);
   },

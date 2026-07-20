@@ -58,8 +58,8 @@ type DashboardData = {
     masteredPhrases: number;
     completedPieces: number;
     unreadDelivered: number;
-    nextDigestTitle?: string;
-    nextDigestPreview?: string;
+    nextReadingTitle?: string;
+    nextReadingPreview?: string;
     inboxItems?: Array<{
         id: Doc<"digestItems">["_id"];
         title: string;
@@ -70,7 +70,7 @@ type DashboardData = {
     learningPlan: LearningPlanOverview;
 };
 
-type LearningPlanOverview = FunctionReturnType<typeof api.mastery.getOverview>;
+type LearningPlanOverview = FunctionReturnType<typeof api.learningPlan.getOverview>;
 
 function initials(name?: string | null, email?: string | null) {
     const source = name || email || "L2";
@@ -281,8 +281,8 @@ function HeaderInbox({ data }: { data: DashboardData }) {
     const { playSound } = useSoundEffects();
     const countLabel = data.unreadDelivered > 99 ? "99+" : String(data.unreadDelivered);
     const inboxItems = data.inboxItems ?? (
-        data.unreadDelivered > 0 && data.nextDigestTitle
-            ? [{ id: "next-digest", title: data.nextDigestTitle, preview: data.nextDigestPreview ?? "" }]
+        data.unreadDelivered > 0 && data.nextReadingTitle
+            ? [{ id: "next-reading", title: data.nextReadingTitle, preview: data.nextReadingPreview ?? "" }]
             : []
     );
 

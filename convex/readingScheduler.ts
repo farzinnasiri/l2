@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { FEED_CONFIG } from "../src/domains/reading/config";
+import { READING_CONFIG } from "../src/domains/reading/config";
 
 export const dispatch = internalMutation({
   args: {
@@ -11,7 +11,7 @@ export const dispatch = internalMutation({
     const page = await ctx.db
       .query("users")
       .paginate({
-        numItems: FEED_CONFIG.dispatchBatchSize,
+        numItems: READING_CONFIG.dispatchBatchSize,
         cursor: args.cursor ?? null,
     });
     let scheduled = 0;
@@ -19,14 +19,14 @@ export const dispatch = internalMutation({
       if (!user.activeLearningProfileId) continue;
       const learningProfile = await ctx.db.get(user.activeLearningProfileId);
       if (!learningProfile || learningProfile.setupStatus !== "completed") continue;
-      await ctx.scheduler.runAfter(0, internal.digestActions.generateForProfile, {
+      await ctx.scheduler.runAfter(0, internal.readingActions.generateForProfile, {
         learningProfileId: learningProfile._id,
       });
       scheduled += 1;
     }
 
     if (!page.isDone) {
-      await ctx.scheduler.runAfter(0, internal.digestScheduler.dispatch, {
+      await ctx.scheduler.runAfter(0, internal.readingScheduler.dispatch, {
         cursor: page.continueCursor,
       });
     }

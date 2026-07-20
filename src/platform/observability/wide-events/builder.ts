@@ -61,25 +61,25 @@ export class WideEventBuilder {
     setUser(
         userId: string,
         profile?: {
-            proficiency?: number;
-            persona?: number;
-            domains?: string[];
-            targetLanguage?: string;
+            proficiencyLevel?: number;
+            coachStyle?: number;
+            interestAreas?: string[];
+            learningLanguage?: string;
         }
     ): this {
         this.event['user.id'] = userId;
         if (profile) {
-            if (profile.proficiency !== undefined) {
-                this.event['user.proficiency'] = profile.proficiency;
+            if (profile.proficiencyLevel !== undefined) {
+                this.event['user.proficiency'] = profile.proficiencyLevel;
             }
-            if (profile.persona !== undefined) {
-                this.event['user.persona'] = profile.persona;
+            if (profile.coachStyle !== undefined) {
+                this.event['user.persona'] = profile.coachStyle;
             }
-            if (profile.domains) {
-                this.event['user.domains'] = profile.domains;
+            if (profile.interestAreas) {
+                this.event['user.domains'] = profile.interestAreas;
             }
-            if (profile.targetLanguage) {
-                this.event['user.target_language'] = profile.targetLanguage;
+            if (profile.learningLanguage) {
+                this.event['user.target_language'] = profile.learningLanguage;
             }
         }
         return this;

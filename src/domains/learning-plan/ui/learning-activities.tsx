@@ -23,14 +23,14 @@ function todayArgs(learningProfileId: Id<"learningProfiles">) {
   return { learningProfileId, timeZone, localDate: `${value.year}-${value.month}-${value.day}` };
 }
 
-export type LearningPlanOverview = FunctionReturnType<typeof api.mastery.getOverview>;
+export type LearningPlanOverview = FunctionReturnType<typeof api.learningPlan.getOverview>;
 
 export function LearningActivities({ overview, coachAvailable = true, nextCoachAt = null }: { overview: LearningPlanOverview; coachAvailable?: boolean; nextCoachAt?: number | null }) {
   const { learningProfileId } = useLanguage();
   const args = useMemo(() => learningProfileId ? todayArgs(learningProfileId) : null, [learningProfileId]);
-  const ensureLearningPlan = useMutation(api.mastery.ensureToday);
-  const swapLearningActivity = useMutation(api.mastery.swapMission);
-  const addMore = useMutation(api.mastery.addMore);
+  const ensureLearningPlan = useMutation(api.learningPlan.ensureToday);
+  const swapLearningActivity = useMutation(api.learningPlan.swapActivity);
+  const addMore = useMutation(api.learningPlan.addMore);
   const [expanded, setExpanded] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +88,7 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
                 <button
                   type="button"
                   disabled={busyId === activity.id}
-                  onClick={() => { if (!learningProfileId) return; setBusyId(activity.id); void swapLearningActivity({ learningProfileId, missionId: activity.id as Id<"masteryMissions"> }).finally(() => setBusyId(null)); }}
+                  onClick={() => { if (!learningProfileId) return; setBusyId(activity.id); void swapLearningActivity({ learningProfileId, activityId: activity.id as Id<"masteryMissions"> }).finally(() => setBusyId(null)); }}
                   className="inline-flex min-h-11 items-center gap-1 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 ><RotateCcw className={cn("size-3.5", busyId === activity.id && "animate-spin")} /><span className="hidden sm:inline">Swap</span></button>
               )}

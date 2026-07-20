@@ -1,4 +1,4 @@
-import { getPersonaById, getProficiencyById } from "@/domains/coaching/config";
+import { getCoachStyleById, getProficiencyLevelById } from "@/domains/coaching/config";
 import { LANGUAGES } from "@/domains/learning-profile/languages";
 import { INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
 import type { CoachProfile } from "./model-runtime";
@@ -11,7 +11,7 @@ const LEARNING_GOAL_GUIDANCE: Record<number, string> = {
   5: "The learner wants residency language: errands, bureaucracy, neighbors, appointments, housing, and daily survival.",
 };
 
-const PERSONA_GUIDANCE: Record<number, string> = {
+const COACH_STYLE_GUIDANCE: Record<number, string> = {
   1: "Sound like a culturally fluent local friend. Use casual, alive language, but do not overload beginners with slang.",
   2: "Sound like a clear journalist. Be precise, structured, and observant without becoming stiff.",
   3: "Sound like a curious thinker. Invite reflection and better ideas, but keep explanations concrete for lower levels.",
@@ -62,14 +62,14 @@ function compactList(values: string[]) {
   return values.length ? values.join(", ") : "not specified";
 }
 
-export function buildAdaptiveCoachPolicy(profile: CoachProfile, targetLanguage: string) {
-  const language = LANGUAGES[targetLanguage as keyof typeof LANGUAGES]?.label ?? targetLanguage;
-  const proficiencyId = profile.proficiency ?? 1;
-  const proficiency = getProficiencyById(proficiencyId);
-  const persona = getPersonaById(profile.persona ?? 1);
-  const domains = (profile.domains ?? []).map((domain) => INTEREST_AREA_LABELS[domain]?.label ?? domain);
+export function buildAdaptiveCoachPolicy(profile: CoachProfile, learningLanguage: string) {
+  const language = LANGUAGES[learningLanguage as keyof typeof LANGUAGES]?.label ?? learningLanguage;
+  const proficiencyId = profile.proficiencyLevel ?? 1;
+  const proficiencyLevel = getProficiencyLevelById(proficiencyId);
+  const coachStyle = getCoachStyleById(profile.coachStyle ?? 1);
+  const interestAreas = (profile.interestAreas ?? []).map((interestArea) => INTEREST_AREA_LABELS[interestArea]?.label ?? interestArea);
   const learningGoalGuidance = (profile.learningGoals ?? []).map((goal) => LEARNING_GOAL_GUIDANCE[goal]).filter(Boolean);
-  const personaGuidance = PERSONA_GUIDANCE[profile.persona ?? 1] ?? PERSONA_GUIDANCE[1];
+  const coachStyleGuidance = COACH_STYLE_GUIDANCE[profile.coachStyle ?? 1] ?? COACH_STYLE_GUIDANCE[1];
 
   return `ADAPTIVE COACHING POLICY
 You are not a translation machine and not a generic chatbot. You are a teacher who reads the learner's level, confusion, interests, and use case from context.
@@ -79,18 +79,18 @@ Teaching judgment:
 - If the learner seems lost, shorten the reply, use more English, and make the next action smaller.
 - If the learner is doing well, move one step harder: more natural phrasing, richer vocabulary, or a sharper question.
 - Keep replies compact. Prefer one correction, one explanation, and one next move.
-- Do not force the target language when it blocks learning.
+- Do not force the learning language when it blocks learning.
 
 Current level:
-${proficiency.level}
+${proficiencyLevel.level}
 ${levelPolicy(proficiencyId, language)}
 
 Use-case guidance:
-Interests: ${compactList(domains)}
+Interest areas: ${compactList(interestAreas)}
 ${learningGoalGuidance.length ? learningGoalGuidance.map((guidance) => `- ${guidance}`).join("\n") : "- No explicit learning goal selected; keep examples broadly useful."}
 
-Coach persona:
-Base voice: ${persona.title} - ${persona.tone}
-${personaGuidance}
-Correction style: ${persona.correctionLevel}`;
+Coach style:
+Base voice: ${coachStyle.title} - ${coachStyle.tone}
+${coachStyleGuidance}
+Correction style: ${coachStyle.correctionLevel}`;
 }

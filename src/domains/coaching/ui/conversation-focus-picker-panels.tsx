@@ -31,7 +31,7 @@ export type ReadingRowData = { _id: Id<"digestItems">; title: string; origin?: s
 
 const sourceFilters: Array<{ id: ReadingSourceFilter; label: string }> = [
   { id: "recent", label: "Recent" },
-  { id: "daily", label: "Daily Digest" },
+  { id: "daily", label: "Daily reading" },
   { id: "imports", label: "My reads" },
 ];
 
@@ -264,7 +264,7 @@ function ReadingRow({ item, selected, onSelect }: { item: ReadingRowData; select
       <span className="min-w-0 flex-1">
         <strong className="block truncate text-[15px] leading-tight">{item.title}</strong>
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <span>{item.origin === "imported" ? "My read" : "Daily Digest"}</span>
+          <span>{item.origin === "imported" ? "My read" : "Daily reading"}</span>
           <span className="inline-flex items-center gap-1"><Clock3 className="size-3" />{minutes} min</span>
           {item.isBookmarked && <Bookmark className="size-3 fill-current" aria-label="Bookmarked" />}
           {item.status === "complete" ? <span className="inline-flex items-center gap-1"><CheckCircle2 className="size-3" />Finished</span> : item.readProgress > 0 ? <span>{item.readProgress}% read</span> : null}

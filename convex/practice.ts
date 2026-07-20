@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { ConvexError } from "convex/values";
 import { internalQuery, mutation, query } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
-import { practiceModeValidator, practiceSizeValidator } from "./validators";
+import { practiceModeValidator, practiceSizeValidator } from "./schemaValidators";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import {
@@ -41,7 +41,7 @@ export const startSession = mutation({
     learningProfileId: v.id("learningProfiles"),
     sessionSize: practiceSizeValidator,
     mode: practiceModeValidator,
-    masteryMissionId: v.optional(v.id("masteryMissions")),
+    learningActivityId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(
@@ -50,8 +50,8 @@ export const startSession = mutation({
     );
     let mode = args.mode;
     let sessionSize = args.sessionSize;
-    if (args.masteryMissionId) {
-      const activity = await ctx.db.get(args.masteryMissionId);
+    if (args.learningActivityId) {
+      const activity = await ctx.db.get(args.learningActivityId);
       if (!activity || activity.learningProfileId !== learningProfile._id || activity.launch.kind !== "practice") throw new ConvexError("Practice Activity not found");
       if (activity.status === "completed" || activity.status === "replaced" || activity.status === "blocked") throw new ConvexError("Practice Activity is unavailable");
       mode = activity.launch.mode;
@@ -77,7 +77,7 @@ export const startSession = mutation({
     const sessionId = await ctx.db.insert("practiceSessions", {
       learningProfileId: learningProfile._id,
       language: learningProfile.language,
-      masteryMissionId: args.masteryMissionId,
+      masteryMissionId: args.learningActivityId,
       mode,
       requestedSize: sessionSize,
       termIds: terms.map((term) => term._id),
@@ -93,7 +93,7 @@ export const startSession = mutation({
       "practice.mode": mode,
       "practice.requested_size": sessionSize,
       "practice.term_count": terms.length,
-      "practice.from_mastery_mission": args.masteryMissionId !== undefined,
+      "practice.from_mastery_mission": args.learningActivityId !== undefined,
     });
     return { sessionId, terms, hasTerms: true };
   },

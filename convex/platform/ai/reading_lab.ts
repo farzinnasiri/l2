@@ -14,7 +14,7 @@ export type ReadingLabGenerationInput = {
   format: ReadingLabFormat;
   topic: string;
   topicSource: ReadingLabTopicSource;
-  domainId?: string;
+  interestAreaId?: string;
   length: ReadingLabLength;
   difficulty: ReadingLabDifficulty;
   language: string;
@@ -23,7 +23,7 @@ export type ReadingLabGenerationInput = {
 
 export type ReadingLabScenarioMeta = {
   topic: string;
-  domainId: string;
+  interestAreaId: string;
   isExploration: boolean;
   angle: string;
   take: string;
@@ -169,7 +169,7 @@ function formatQualityInstruction(format: ReadingLabFormat) {
 
 function languageName(profile: CoachProfile, input: ReadingLabGenerationInput) {
   if (input.language) return input.language;
-  if (isLanguageCode(profile.targetLanguage)) return LANGUAGES[profile.targetLanguage].label;
+  if (isLanguageCode(profile.learningLanguage)) return LANGUAGES[profile.learningLanguage].label;
   throw new Error("Learning profile language is missing");
 }
 
@@ -254,24 +254,24 @@ export async function generateReadingLabContent(
   onProgress?: (status: "planning" | "drafting" | "reviewing" | "structuring", scenario?: ReadingLabScenarioMeta) => Promise<void>,
 ): Promise<GeneratedReadingLabContent> {
   const nonce = entropyNonce();
-  const level = targetLevel(profile.proficiency, input.difficulty);
+  const level = targetLevel(profile.proficiencyLevel, input.difficulty);
   const length = lengthTargets[input.length];
   const scenario = selectReadingLabScenario(
     profile,
     Math.floor(Math.random() * 1000),
     {
       topic: input.topic,
-      domainId: input.domainId,
+      interestAreaId: input.interestAreaId,
       isExploration: input.topicSource === "adjacent" || input.topicSource === "surprise",
     },
     `reading-lab-${nonce}`,
   );
   const lang = languageName(profile, input);
-  const domainLabel = INTEREST_AREA_LABELS[scenario.topicDomainId]?.label ?? scenario.topicDomainId;
+  const domainLabel = INTEREST_AREA_LABELS[scenario.topicInterestAreaId]?.label ?? scenario.topicInterestAreaId;
   const levelTitle = levelName(level);
   const scenarioMeta: ReadingLabScenarioMeta = {
     topic: scenario.topic,
-    domainId: scenario.topicDomainId,
+    interestAreaId: scenario.topicInterestAreaId,
     isExploration: scenario.isExploration,
     angle: scenario.angleDirective.label,
     take: scenario.take.label,
@@ -293,7 +293,7 @@ NON-DETERMINISM NONCE:
 ${nonce}
 
 REQUEST:
-- Target language: ${lang}
+- Learning language: ${lang}
 - Format: ${input.format}
 - Topic: ${input.topic}
 - Topic source: ${input.topicSource}
@@ -343,7 +343,7 @@ CONSTRAINTS:
 - Target topic: ${input.topic}
 - Target length: about ${length.words} words, ${length.paragraphs} paragraphs
 - Readability target: ${level}/6 (${levelTitle})
-- ${difficultyInstruction(input.difficulty, profile.proficiency)}
+- ${difficultyInstruction(input.difficulty, profile.proficiencyLevel)}
 - Use the plan, but do not sound formulaic.
 - If you use a saved vocabulary seed, preserve its exact target-language term.
 - Write real prose. Do not make each sentence stand alone as a teaching example.
@@ -408,7 +408,7 @@ REQUEST:
 - Topic: ${input.topic}
 - Length: about ${length.words} words
 - Readability target: ${level}/6 (${levelTitle})
-- ${difficultyInstruction(input.difficulty, profile.proficiency)}
+- ${difficultyInstruction(input.difficulty, profile.proficiencyLevel)}
 
 ${formatQualityInstruction(input.format)}
 
@@ -457,7 +457,7 @@ REQUEST:
 - Topic: ${input.topic}
 - Target length: about ${length.words} words, ${length.paragraphs} paragraphs
 - Readability target: ${level}/6 (${levelTitle})
-- ${difficultyInstruction(input.difficulty, profile.proficiency)}
+- ${difficultyInstruction(input.difficulty, profile.proficiencyLevel)}
 
 ${formatQualityInstruction(input.format)}
 

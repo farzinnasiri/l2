@@ -49,7 +49,7 @@ function heatmapLevel(score: number) {
 
 function buildActivityBuckets(
   terms: Doc<"terms">[],
-  digestItems: Doc<"digestItems">[],
+  readings: Doc<"digestItems">[],
   now: number,
   timezoneOffsetMinutes: number,
 ): ActivityBuckets {
@@ -60,7 +60,7 @@ function buildActivityBuckets(
     addActivity(scoreByDay, term.lastReviewedAt, 2, timezoneOffsetMinutes);
   }
 
-  for (const item of digestItems) {
+  for (const item of readings) {
     if (item.status === "complete") {
       addActivity(scoreByDay, item.completedAt ?? item.lastReadAt ?? item.createdAt, 3, timezoneOffsetMinutes);
     }
@@ -111,8 +111,8 @@ function languageBattery(dailyScores: number[]) {
   return Math.round(Math.min(100, activityScore + activeDaysScore + todayMomentum));
 }
 
-function digestPreview(item: Doc<"digestItems"> | undefined) {
-  if (!item) return "No unread digest yet. L2 will surface the next useful piece here.";
+function readingPreview(item: Doc<"digestItems"> | undefined) {
+  if (!item) return "No unread reading yet. L2 will surface the next useful piece here.";
   return item.hook || item.paragraphs[0]?.text || item.topic || "Continue the next unread piece from L2.";
 }
 
@@ -135,7 +135,7 @@ export const get = query({
       .order("desc")
       .take(500);
 
-    const digestItems = await ctx.db
+    const readings = await ctx.db
       .query("digestItems")
       .withIndex("by_learningProfileId_and_isDeleted_and_createdAt", (q) =>
         q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false),
@@ -144,22 +144,22 @@ export const get = query({
       .take(200);
 
     const activeTerms = terms.filter((term) => !term.isArchived);
-    const unreadItems = digestItems
+    const unreadReadings = readings
       .filter((item) => item.status !== "complete")
       .sort((a, b) => b.createdAt - a.createdAt);
-    const nextDigest = unreadItems[0] ?? digestItems[0];
-    const inboxItems = unreadItems.slice(0, 3).map((item) => ({
+    const nextReading = unreadReadings[0] ?? readings[0];
+    const inboxItems = unreadReadings.slice(0, 3).map((item) => ({
       id: item._id,
       title: item.title,
-      preview: digestPreview(item),
+      preview: readingPreview(item),
     }));
     const now = args.now;
-    const activity = buildActivityBuckets(activeTerms, digestItems, now, args.timezoneOffsetMinutes);
+    const activity = buildActivityBuckets(activeTerms, readings, now, args.timezoneOffsetMinutes);
     const todayStart = startOfLocalDay(now, args.timezoneOffsetMinutes);
     const todayActivity = {
       reviewedTerms: activeTerms.filter((term) => term.lastReviewedAt !== null && term.lastReviewedAt >= todayStart).length,
       capturedTerms: activeTerms.filter((term) => term.createdAt >= todayStart).length,
-      completedPieces: digestItems.filter((item) =>
+      completedPieces: readings.filter((item) =>
         item.status === "complete" && (item.completedAt ?? item.lastReadAt ?? item.createdAt) >= todayStart
       ).length,
     };
@@ -170,7 +170,7 @@ export const get = query({
       localDate: args.localDate,
       timeZone: args.timeZone,
       now,
-      evidence: { terms, digests: digestItems },
+      evidence: { terms, deliveryReadings: readings },
     });
 
     return {
@@ -180,11 +180,11 @@ export const get = query({
       heatmap: activity.heatmap,
       activeVocabulary: activeTerms.filter((term) => term.status >= 1 || term.reviewCount > 0).length,
       masteredPhrases: activeTerms.filter((term) => term.status >= 4).length,
-      completedPieces: digestItems.filter((item) => item.status === "complete").length,
+      completedPieces: readings.filter((item) => item.status === "complete").length,
       termCount: activeTerms.length,
-      unreadDelivered: unreadItems.length,
-      nextDigestTitle: nextDigest?.title ?? "A short reading from L2 is ready",
-      nextDigestPreview: digestPreview(nextDigest),
+      unreadDelivered: unreadReadings.length,
+      nextReadingTitle: nextReading?.title ?? "A short reading from L2 is ready",
+      nextReadingPreview: readingPreview(nextReading),
       inboxItems,
       recentTerms: terms.slice(0, 4),
       learningPlan,

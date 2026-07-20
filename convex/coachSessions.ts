@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import { conversationFocusRequestValidator, l2ExpressionValidator } from "./validators";
+import { conversationFocusRequestValidator, l2ExpressionValidator } from "./schemaValidators";
 import { maybeUserId } from "./users";
 import { requireCompletedLearningProfile } from "./learningProfiles";
 import { requireActiveCoachWindow } from "./domains/coach_access/access";
@@ -46,7 +46,7 @@ export const createGeneral = mutation({
     const coachSession = await ctx.db.get(coachSessionId);
     if (!coachSession) throw new ConvexError("Coach session was not created");
     await emitSuccess(ctx, "chat_session_create", String(userId), {
-      "chat.session_id": String(coachSession.legacyChatSessionId),
+      "chat.session_id": String(coachSession.generalConversationId),
     });
     return coachSessionView(coachSession);
   },
@@ -65,7 +65,7 @@ export const createFocusedGeneral = mutation({
     const coachSession = await ctx.db.get(coachSessionId);
     if (!coachSession) throw new ConvexError("Coach session was not created");
     await emitSuccess(ctx, "chat_focus_attach", String(userId), {
-      "chat.session_id": String(coachSession.legacyChatSessionId),
+      "chat.session_id": String(coachSession.generalConversationId),
       "focus.kind": focus.kind,
       "focus.source": focus.source,
       "focus.language": focus.language,
@@ -182,8 +182,8 @@ export const listHistory = query({
     return {
       ...sessions,
       page: await Promise.all(sessions.page.map(async (coachSession) => {
-        const generalConversation = coachSession.legacyChatSessionId
-          ? await ctx.db.get(coachSession.legacyChatSessionId)
+        const generalConversation = coachSession.generalConversationId
+          ? await ctx.db.get(coachSession.generalConversationId)
           : null;
         if (!generalConversation || generalConversation.learningProfileId !== learningProfile._id) return null;
         const [reading, roleplay, guidedLearning] = await Promise.all([

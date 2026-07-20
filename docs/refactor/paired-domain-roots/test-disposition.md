@@ -74,3 +74,7 @@ Phase 6 total: 32 files, 120 tests.
 Phase 7 total: 29 files, 110 tests.
 
 Phase 8 total: 24 files, 95 tests.
+
+Phase 9 reassessment: all 24 surviving files protect a durable domain,
+persistence, platform, or migration boundary. No additional tests were added or
+deleted. Final total: 24 files, 95 tests.

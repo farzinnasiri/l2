@@ -6,7 +6,7 @@ import {
   roleplayResponseTimingValidator,
   roleplayReviewValidator,
   roleplayScenarioValidator,
-} from "./validators";
+} from "./schemaValidators";
 import { maybeUserId } from "./users";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { calculateRoleplayPaceTargetMs } from "../src/domains/roleplay/pace";
@@ -214,7 +214,7 @@ export const createPending = internalMutation({
   args: {
     coachSessionId: v.id("coachSessions"),
     request: roleplayRequestValidator,
-    masteryMissionId: v.optional(v.id("masteryMissions")),
+    learningActivityId: v.optional(v.id("masteryMissions")),
     clientRequestId: v.string(),
     appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
     accessLeaseExpiresAt: v.optional(v.number()),
@@ -248,7 +248,7 @@ export const createPending = internalMutation({
       clientRequestId: args.clientRequestId,
       status: "draft",
       request: args.request,
-      masteryMissionId: args.masteryMissionId,
+      masteryMissionId: args.learningActivityId,
       currentSceneIndex: 0,
       turnCount: 0,
       maxTurns: 8,
@@ -261,7 +261,7 @@ export const createPending = internalMutation({
       learningProfileId: generalConversation.learningProfileId,
       mode: "roleplay",
       historyVisible: false,
-      legacyChatSessionId: generalConversation._id,
+      generalConversationId: generalConversation._id,
       roleplaySessionId: id,
       appointmentOccurrenceId: args.appointmentOccurrenceId,
       accessLeaseExpiresAt: args.accessLeaseExpiresAt,

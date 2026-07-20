@@ -8,7 +8,7 @@ import {
   coachScheduleAllowanceValidator,
   coachScheduleDraftValidator,
   coachScheduleSlotValidator,
-} from "./validators";
+} from "./schemaValidators";
 import { requireCompletedLearningProfile } from "./learningProfiles";
 import { coachScheduleAllowance, resolveCoachEntitlement } from "./domains/coach_access/policy";
 import { materializeSchedule, validateScheduleDraft } from "./domains/coach_access/schedule";
@@ -39,7 +39,7 @@ const capabilityDecisionValidator = v.object({
 });
 
 const capabilitiesValidator = v.object({
-  general_chat: capabilityDecisionValidator,
+  general_conversation: capabilityDecisionValidator,
   conversation_focus: capabilityDecisionValidator,
   reading_lab_start: capabilityDecisionValidator,
   reading_lab_discuss: capabilityDecisionValidator,
@@ -81,7 +81,7 @@ function decisions(input: {
   const unavailable = { allowed: false, code: "COACH_CAPABILITY_UNAVAILABLE", ...(availableAt ? { availableAt } : {}) };
   const allowed = { allowed: true, ...(input.active ? { appointmentId: input.active._id, leaseExpiresAt: input.active.endAt + input.policy.structuredFlowGraceMinutes * 60_000 } : {}) };
   const freeConversationOpen = !input.active?.freeConversationEndsAt || input.now < input.active.freeConversationEndsAt;
-  result.general_chat = input.unrestricted
+  result.general_conversation = input.unrestricted
     ? allowed
     : input.active
       ? freeConversationOpen ? allowed : { allowed: false, code: "COACH_FREE_CONVERSATION_ENDED", availableAt }
@@ -113,11 +113,11 @@ async function setAppointmentActivitiesBlocked(
 ) {
   const plan = await ctx.db.query("masteryPlans").withIndex("by_appointmentOccurrenceId", (q) => q.eq("appointmentOccurrenceId", appointmentId)).unique();
   if (!plan) return;
-  const missions = await ctx.db.query("masteryMissions").withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id)).take(12);
-  for (const mission of missions) {
-    const coachWindow = (mission.availability ?? (mission.launch.kind === "practice" || mission.launch.kind === "digest" || mission.launch.kind === "capture" ? "anytime" : "coach_window")) === "coach_window";
-    if (coachWindow && (blocked ? mission.status === "pending" : mission.status === "blocked")) {
-      await ctx.db.patch(mission._id, { status: blocked ? "blocked" : "pending", updatedAt: Date.now() });
+  const activities = await ctx.db.query("masteryMissions").withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id)).take(12);
+  for (const activity of activities) {
+    const coachWindow = (activity.availability ?? (activity.launch.kind === "practice" || activity.launch.kind === "digest" || activity.launch.kind === "capture" ? "anytime" : "coach_window")) === "coach_window";
+    if (coachWindow && (blocked ? activity.status === "pending" : activity.status === "blocked")) {
+      await ctx.db.patch(activity._id, { status: blocked ? "blocked" : "pending", updatedAt: Date.now() });
     }
   }
 }
@@ -353,7 +353,7 @@ export const rescheduleAppointment = mutation({
       source: "rescheduled", status: "scheduled", exceptionId, createdAt: now, updatedAt: now,
     });
     await ctx.db.patch(schedule._id, { recentReschedules: [...recent, now], updatedAt: now });
-    await ctx.scheduler.runAfter(0, internal.mastery.ensureForAppointment, { appointmentId: targetId });
+    await ctx.scheduler.runAfter(0, internal.learningPlan.ensureForAppointment, { appointmentId: targetId });
     await emitSuccess(ctx, "coach_appointment_reschedule", String(userId), {
       "coach_appointment.source_occurrence_id": String(appointment._id),
       "coach_appointment.target_occurrence_id": String(targetId),

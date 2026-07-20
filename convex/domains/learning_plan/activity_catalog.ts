@@ -55,11 +55,11 @@ function common(input: LearningPlanState, activityId: string, family: ActivityFa
 }
 
 function focus(input: LearningPlanState) {
-  const domainId = input.interestAreas[0];
+  const interestAreaId = input.interestAreas[0];
   const goal = GOAL_NAMES[input.learningGoals[0] ?? 5] ?? "daily life";
   return {
-    domainId,
-    topic: domainId ? DOMAIN_NAMES[domainId] ?? domainId.replaceAll("_", " ") : goal,
+    interestAreaId,
+    topic: interestAreaId ? DOMAIN_NAMES[interestAreaId] ?? interestAreaId.replaceAll("_", " ") : goal,
     goal,
   };
 }
@@ -78,7 +78,7 @@ export function buildCandidates(input: LearningPlanState, options: { recovery: b
       title: "Capture your first useful phrase",
       detail: `Start a working vocabulary for ${selectedFocus.topic}.`,
       reasonCode: "library_empty",
-      launch: { kind: "capture", targetCount: 1, domainId: selectedFocus.domainId },
+      launch: { kind: "capture", targetCount: 1, interestAreaId: selectedFocus.interestAreaId },
       availability: "anytime",
       need: 1,
       urgency: 1,
@@ -131,7 +131,7 @@ export function buildCandidates(input: LearningPlanState, options: { recovery: b
     });
   }
 
-  const unread = input.unreadDigests[0];
+  const unread = input.unreadReadings[0];
   if (unread) {
     candidates.push({
       activityId: "digest_unread",
@@ -139,7 +139,7 @@ export function buildCandidates(input: LearningPlanState, options: { recovery: b
       title: `Read “${unread.title}”`,
       detail: "Close an open reading loop before adding more input.",
       reasonCode: "digest_waiting",
-      launch: { kind: "digest", digestItemId: unread.id },
+      launch: { kind: "reading", readingId: unread.id },
       availability: "anytime",
       need: bounded((input.daysSinceInput ?? 4) / 4),
       urgency: 0.9,
@@ -157,14 +157,14 @@ export function buildCandidates(input: LearningPlanState, options: { recovery: b
       kind: "reading_lab",
       format: input.proficiencyLevel <= 2 ? "dialogue" : "essay",
       topic: selectedFocus.topic,
-      topicSource: selectedFocus.domainId ? "interest" : "custom",
-      domainId: selectedFocus.domainId,
+      topicSource: selectedFocus.interestAreaId ? "interest" : "custom",
+      interestAreaId: selectedFocus.interestAreaId,
       length: readingLength,
       difficulty,
     },
     availability: "coach_window",
     need: bounded((input.daysSinceInput ?? 5) / 5),
-    urgency: input.unreadDigests.length ? 0.35 : 0.7,
+    urgency: input.unreadReadings.length ? 0.35 : 0.7,
     ...common(input, "reading_goal_domain", "input"),
   });
 

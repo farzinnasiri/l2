@@ -131,8 +131,8 @@ export function CoachWorkspace() {
     const generateRoleplayReview = useAction(api.roleplayActions.generateReview);
     const generateRoleplayScenario = useAction(api.roleplayActions.generateScenario);
     const finishRoleplay = useMutation(api.roleplay.finish);
-    const openLearningActivity = useMutation(api.mastery.openMission);
-    const translateChatText = useAction(api.ai.translateChatText);
+    const openLearningActivity = useMutation(api.learningPlan.openActivity);
+    const translateCoachText = useAction(api.ai.translateCoachText);
     const transcribeAudio = useAction(api.ai.transcribe);
 
     // Session state
@@ -287,7 +287,7 @@ export function CoachWorkspace() {
     const effectiveLanguage = activeConversationFocus?.language ?? language;
     const effectiveLangConfig = LANGUAGES[effectiveLanguage];
     const openedFocusReadingDoc = useQuery(
-        api.digest.get,
+        api.readings.get,
         openedFocusReadingId && learningProfileId
             ? { id: openedFocusReadingId, learningProfileId }
             : "skip",
@@ -299,9 +299,9 @@ export function CoachWorkspace() {
             : "skip",
     );
     const sessionReadingPiece = useQuery(
-        api.readingLab.getForSession,
+        api.readingLab.getForConversation,
         session?.generalConversationId && sessionBelongsToActiveProfile
-            ? { sessionId: session.generalConversationId }
+            ? { generalConversationId: session.generalConversationId }
             : "skip",
     );
     const sessionRoleplay = useRoleplaySession(
@@ -633,8 +633,8 @@ export function CoachWorkspace() {
     }, [stopTTS]);
 
     const handleTranslate = useCallback(async (text: string): Promise<string> => {
-        return await translateChatText({ text });
-    }, [translateChatText]);
+        return await translateCoachText({ text });
+    }, [translateCoachText]);
 
     // ==========================================================================
     // Send Message
@@ -1060,7 +1060,7 @@ export function CoachWorkspace() {
 
     useEffect(() => {
         if (activityResolvedRef.current || isLoadingSession) return;
-        const activityId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
+        const activityId = new URLSearchParams(window.location.search).get("activity") as Id<"masteryMissions"> | null;
         if (!activityId) return;
         activityResolvedRef.current = true;
         void (async () => {
@@ -1068,7 +1068,7 @@ export function CoachWorkspace() {
                 const activeSession = session ?? await ensureSession();
                 if (!activeSession) throw new Error("Could not open this Activity.");
                 if (!learningProfileId) throw new Error("No active learning profile");
-                const launch = await openLearningActivity({ learningProfileId, missionId: activityId }) as LearningActivityLaunch;
+                const launch = await openLearningActivity({ learningProfileId, activityId }) as LearningActivityLaunch;
                 if (launch.kind !== "reading_lab" && launch.kind !== "roleplay") throw new Error("This Activity opens elsewhere.");
                 setLearningActivityId(activityId);
                 setLearningActivityLaunch(launch);
@@ -1468,7 +1468,7 @@ export function CoachWorkspace() {
                             {!isLoadingSession && session?.generalConversationId && isReadingLabSurfaceActive && (
                                 <MessageScrollerItem scrollAnchor>
                                     <ReadingLabSessionFlow
-                                        sessionId={session.generalConversationId}
+                                        generalConversationId={session.generalConversationId}
                                         profile={learningProfile}
                                         languageLabel={langConfig.label}
                                         onExit={handleExitReadingLab}
@@ -2874,7 +2874,7 @@ function SessionHistoryDialog({
                                             <div className="min-w-0 flex-1 overflow-hidden">
                                                 <div className="flex items-center gap-2">
                                                     <span className="truncate text-sm font-semibold">
-                                                        {item.readingLabSession ? "Reading Lab" : item.roleplaySession ? "Roleplay" : item.guidedLearningSession ? "Learn with L2" : item.conversationFocusPreview?.kind === "terms" ? "Terms with L2" : item.conversationFocusPreview?.kind === "reading" ? "Reading with L2" : "Conversation"}
+                                                        {item.readingLabSession ? "Reading Lab" : item.roleplaySession ? "Roleplay" : item.guidedLearningSession ? "Guided Learning" : item.conversationFocusPreview?.kind === "terms" ? "General Conversation · Terms" : item.conversationFocusPreview?.kind === "reading" ? "General Conversation · Reading" : "General Conversation"}
                                                     </span>
                                                     <span className="shrink-0 text-xs text-muted-foreground">
                                                         {formatClock(sessionHistoryTimestamp(item))}

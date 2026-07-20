@@ -50,7 +50,7 @@ export function buildFlowPrompt(flow: CoachFlowContext) {
     return buildReadingLabPrompt(flow.session);
   }
 
-  return `FLOW: GENERAL CHAT
+  return `FLOW: GENERAL CONVERSATION
 
 The user is in an open conversation with L2.
 Keep the exchange conversational, useful, and practice-oriented.`;

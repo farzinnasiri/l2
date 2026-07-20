@@ -3,7 +3,7 @@
 // =============================================================================
 // All configurable behavior for the general coaching conversation lives here.
 // Modify these values to adjust generation, context, and behavior.
-// NOTE: Persona and proficiency definitions are in onboarding.ts
+// Coach-style and proficiency-level definitions live with learning profiles.
 
 import { COACH_STYLES, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 
@@ -28,9 +28,9 @@ export const COACHING_CONFIG = {
     // =========================================================================
     languageRules: {
         /** If user writes in L1 (English), AI replies in L2 but may include brief L1 explanation */
-        l1InputBehavior: "reply in target language, add brief English clarification if helpful",
+        l1InputBehavior: "reply in learning language, add brief English clarification if helpful",
         /** If user writes in L2, AI replies in L2 with natural conversation */
-        l2InputBehavior: "reply naturally in target language, avoid switching to English",
+        l2InputBehavior: "reply naturally in learning language, avoid switching to English",
         /** Keep responses conversational and short */
         responseStyle: "Keep responses short and interactive, avoiding monologues. End with a question or prompt when natural.",
     },
@@ -47,14 +47,14 @@ export const COACHING_CONFIG = {
 };
 
 // =============================================================================
-// Helper Functions - Look up persona/proficiency by ID
+// Helper Functions - Look up coach style/proficiency level by ID
 // =============================================================================
 
-export function getPersonaById(id: number) {
+export function getCoachStyleById(id: number) {
     return COACH_STYLES.find(p => p.id === id) || COACH_STYLES[0];
 }
 
-export function getProficiencyById(id: number) {
+export function getProficiencyLevelById(id: number) {
     return PROFICIENCY_LEVELS.find(p => p.id === id) || PROFICIENCY_LEVELS[2];
 }
 

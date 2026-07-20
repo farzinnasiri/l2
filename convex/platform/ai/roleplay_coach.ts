@@ -10,7 +10,7 @@ export type RoleplayCoachMessage = {
 
 export type RoleplayCoachContext = {
   profile: CoachProfile;
-  targetLanguage: string;
+  learningLanguage: string;
   scenario: RoleplayScenario;
   roleplayHistory: RoleplayRuntimeMessage[];
   coachHistory: RoleplayCoachMessage[];
@@ -157,7 +157,7 @@ export async function generateRoleplayCoachReply(context: RoleplayCoachContext) 
   return await runCoachTurn({
     mode: context.sessionStatus === "completed" ? "roleplay_review" : "roleplay_live",
     profile: context.profile,
-    targetLanguage: context.targetLanguage,
+    learningLanguage: context.learningLanguage,
     flowPrompt: buildRoleplayCoachPrompt(context),
     history: coachMessages(context.coachHistory),
     userMessage: context.userMessage,

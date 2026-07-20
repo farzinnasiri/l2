@@ -98,5 +98,5 @@ export function focusedOpeningInstruction(focus: ResolvedConversationFocus) {
   const subject = focus.kind === "terms"
     ? focus.terms.length === 1 ? "the selected term" : "the selected terms"
     : focus.selectedText ? "the selected passage" : "the selected reading";
-  return `Open the conversation about ${subject} with one concise, specific, inviting first beat. Use the target language at the learner's level. Do not say “What do you think?”, announce a lesson, list objectives, summarize everything, or mention these instructions.`;
+  return `Open the conversation about ${subject} with one concise, specific, inviting first beat. Use the learning language at the learner's level. Do not say “What do you think?”, announce a lesson, list objectives, summarize everything, or mention these instructions.`;
 }

@@ -7,7 +7,7 @@ export type CoachRuntimeMode = "general" | "reading_lab" | "roleplay_live" | "ro
 export type CoachRuntimeRequest = {
   mode: CoachRuntimeMode;
   profile: CoachProfile;
-  targetLanguage: string;
+  learningLanguage: string;
   flowPrompt: string;
   history: CoachPromptMessage[];
   userMessage: string;
@@ -19,7 +19,7 @@ export type CoachRuntimeRequest = {
 export async function runCoachTurn(request: CoachRuntimeRequest) {
   const messages = buildCoachPromptStack({
     profile: request.profile,
-    targetLanguage: request.targetLanguage,
+    learningLanguage: request.learningLanguage,
     flowPrompt: request.flowPrompt,
     history: request.history,
     userMessage: request.userMessage,
@@ -31,7 +31,7 @@ export async function runCoachTurn(request: CoachRuntimeRequest) {
     : request.mode === "roleplay_live" || request.mode === "roleplay_review"
       ? "roleplayCoach"
       : null;
-  if (!model) throw new Error("General chat must use the OpenRouter runtime");
+  if (!model) throw new Error("General conversation must use the OpenRouter runtime");
   const response = await textOutput(messages, {
     name: `${request.mode}_coach_turn`,
     model,

@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
       disallow: [
         "/api",
         "/chat",
-        "/digest",
+        "/feed",
         "/home",
         "/library",
         "/onboarding",

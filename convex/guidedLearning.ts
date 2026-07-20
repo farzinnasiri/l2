@@ -10,7 +10,7 @@ import {
   guidedLearningSessionValidator,
   guidedLearningSupportValidator,
   learningContextFamilyValidator,
-} from "./validators";
+} from "./schemaValidators";
 import {
   GUIDED_LEARNING_HARD_TURN_LIMIT,
   GUIDED_LEARNING_SOFT_TURN_TARGET,
@@ -39,24 +39,6 @@ export const get = query({
     if (!session) return null;
     const profile = await ctx.db.get(session.learningProfileId);
     return profile?.userId === userId ? session : null;
-  },
-});
-
-export const getForChatSession = query({
-  args: { chatSessionId: v.id("chatSessions") },
-  returns: sessionResult,
-  handler: async (ctx, args) => {
-    const userId = await maybeUserId(ctx);
-    if (!userId) return null;
-    const chatSession = await ctx.db.get(args.chatSessionId);
-    if (!chatSession) return null;
-    const profile = await ctx.db.get(chatSession.learningProfileId);
-    if (!profile || profile.userId !== userId) return null;
-    return await ctx.db
-      .query("guidedLearningSessions")
-      .withIndex("by_chatSessionId_and_createdAt", (q) => q.eq("chatSessionId", args.chatSessionId))
-      .order("desc")
-      .first();
   },
 });
 
@@ -94,7 +76,7 @@ export const create = internalMutation({
   args: {
     coachSessionId: v.id("coachSessions"),
     request: guidedLearningRequestValidator,
-    masteryMissionId: v.optional(v.id("masteryMissions")),
+    learningActivityId: v.optional(v.id("masteryMissions")),
     appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
     accessLeaseExpiresAt: v.optional(v.number()),
     clientRequestId: v.string(),
@@ -126,7 +108,7 @@ export const create = internalMutation({
       learningProfileId: generalConversation.learningProfileId,
       chatSessionId: generalConversation._id,
       clientRequestId: args.clientRequestId,
-      masteryMissionId: args.masteryMissionId,
+      masteryMissionId: args.learningActivityId,
       status: "starting",
       request: args.request,
       phase: "check",
@@ -146,7 +128,7 @@ export const create = internalMutation({
       learningProfileId: generalConversation.learningProfileId,
       mode: "guided_learning",
       historyVisible: false,
-      legacyChatSessionId: generalConversation._id,
+      generalConversationId: generalConversation._id,
       guidedLearningSessionId: sessionId,
       appointmentOccurrenceId: args.appointmentOccurrenceId,
       accessLeaseExpiresAt: args.accessLeaseExpiresAt,

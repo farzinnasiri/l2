@@ -67,44 +67,45 @@ export const sendTurn = action({
       });
       return persisted as CoachTurnResult;
     }
-    const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
-      sessionId: generalConversationId,
+    const learningProfile = await ctx.runQuery(internal.generalConversations.getLearningProfile, {
+      generalConversationId,
     });
     const content = boundedText(args.content, "Message", 4000);
-    const resolvedFocus = await ctx.runQuery(internal.chat.resolveConversationFocus, {
-      sessionId: generalConversationId,
+    const resolvedFocus = await ctx.runQuery(internal.generalConversations.resolveConversationFocus, {
+      generalConversationId,
     });
     if (resolvedFocus && !resolvedFocus.available) {
       throw new Error("The conversation focus is no longer available. Remove or replace it to continue.");
     }
     const conversationFocus = resolvedFocus as ResolvedConversationFocus | null;
-    const readingLabSession = await ctx.runQuery(api.readingLab.getForSession, {
-      sessionId: generalConversationId,
+    const readingLabSession = await ctx.runQuery(api.readingLab.getForConversation, {
+      generalConversationId,
     }) as Doc<"readingLabPieces"> | null;
     const capability = readingLabSession?.status === "ready"
       ? "reading_lab_discuss" as const
       : conversationFocus
         ? "conversation_focus" as const
-        : "general_chat" as const;
-    const coachBrief = capability === "general_chat"
+        : "general_conversation" as const;
+    const coachBrief = capability === "general_conversation"
       ? await ctx.runMutation(internal.coachBriefs.getFresh, { learningProfileId: learningProfile._id })
       : null;
+    const recentLearningFocuses = coachBrief?.recentLearningActions ?? [];
     const reservation = await ctx.runMutation(internal.coachAccess.reserve, {
       learningProfileId: learningProfile._id,
       capability,
       accessKey: `chat:${generalConversationId}:${args.clientTurnId}`,
       coachSessionId: readingLabSession?.coachSessionId,
-      generalChatSessionId: capability === "general_chat" ? generalConversationId : undefined,
+      generalConversationId: capability === "general_conversation" ? generalConversationId : undefined,
     });
     const profile = reservation.profile;
-    const proficiency = profile.proficiency ?? 1;
-    const persona = profile.persona ?? 1;
+    const proficiencyLevel = profile.proficiencyLevel ?? 1;
+    const coachStyle = profile.coachStyle ?? 1;
     const readingPromptTruncated = conversationFocus?.kind === "reading"
       ? conversationFocus.reading.paragraphs.reduce((total, paragraph) => total + paragraph.text.length + 2, 0) > CONVERSATION_FOCUS_LIMITS.maxReadingPromptChars
       : false;
 
     const event = createConvexWideEvent("chat_message_send")
-      .setUser(String(profile._id), { proficiency, persona })
+      .setUser(String(profile._id), { proficiencyLevel, coachStyle })
       .set("chat.session_id", String(generalConversationId))
       .set("chat.expected_turn", args.expectedTurnCount)
       .set("chat.quick_action", args.quickAction ?? "none")
@@ -118,8 +119,8 @@ export const sendTurn = action({
       .startTiming("total");
 
     try {
-      const historyDocs = await ctx.runQuery(api.chat.listMessages, {
-        sessionId: generalConversationId,
+      const historyDocs = await ctx.runQuery(internal.generalConversations.listMessages, {
+        generalConversationId,
       }) as Doc<"chatMessages">[];
 
       const history: CoachMessage[] = historyDocs
@@ -150,7 +151,7 @@ export const sendTurn = action({
         event.set("ai.trace_id", trace.traceId);
         return await generateCoachReply({
           profile,
-          targetLanguage: learningProfile.language,
+          learningLanguage: learningProfile.language,
           userMessage: content,
           history,
           quickAction: args.quickAction as CoachQuickAction | undefined,
@@ -162,7 +163,7 @@ export const sendTurn = action({
             "COACH CONTINUITY BRIEF (system-derived; never claim facts beyond it):",
             `Appointment pattern: ${coachBrief.recentAppointments.map((item) => item.status).join(", ") || "no recent appointments"}.`,
             `Practice progress: ${coachBrief.currentWeekAnytimeCompleted} anytime and ${coachBrief.currentWeekCoachCompleted} coach-window activities completed recently.`,
-            `Current learning actions: ${coachBrief.recentLearningActions.map((item) => `${item.title} (${item.count})`).join("; ") || "none"}.`,
+            `Current learning focuses: ${recentLearningFocuses.map((item) => `${item.title} (${item.count})`).join("; ") || "none"}.`,
             coachBrief.cueKey && coachBrief.cueKey !== coachBrief.consumedCueKey
               ? `Relationship cue: ${coachBrief.relationshipStance}. Acknowledge the pattern once with curiosity and care. Do not guilt, punish, moralize, or fabricate disappointment.`
               : "Do not raise attendance proactively on this turn.",
@@ -222,19 +223,19 @@ export const openFocusedGeneral = action({
     const generalConversationId = await ctx.runQuery(internal.coachSessions.getGeneralConversationId, {
       coachSessionId: args.coachSessionId,
     });
-    const focusResult = await ctx.runQuery(internal.chat.resolveConversationFocus, { sessionId: generalConversationId });
+    const focusResult = await ctx.runQuery(internal.generalConversations.resolveConversationFocus, { generalConversationId });
     if (!focusResult || !focusResult.available) throw new Error("The conversation focus is no longer available.");
     if (focusResult.openingStatus === "complete" || focusResult.openingStatus === "not_requested") return null;
     const focus = focusResult as ResolvedConversationFocus & { openingStatus: "pending" | "failed" };
-    const openingClaimedAt: number | null = await ctx.runMutation(internal.chat.claimFocusedOpening, {
-      sessionId: generalConversationId,
+    const openingClaimedAt: number | null = await ctx.runMutation(internal.generalConversations.claimFocusedOpening, {
+      generalConversationId,
       expectedAttachedAt: focus.attachedAt,
     });
     if (!openingClaimedAt) return null;
     let reservation: CoachReservation;
     try {
-      const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
-        sessionId: generalConversationId,
+      const learningProfile = await ctx.runQuery(internal.generalConversations.getLearningProfile, {
+        generalConversationId,
       });
       reservation = await ctx.runMutation(internal.coachAccess.reserve, {
         learningProfileId: learningProfile._id,
@@ -242,8 +243,8 @@ export const openFocusedGeneral = action({
         accessKey: `focus:${generalConversationId}:${focus.attachedAt}`,
       });
     } catch (error) {
-      await ctx.runMutation(internal.chat.setFocusedOpeningFailed, {
-        sessionId: generalConversationId,
+      await ctx.runMutation(internal.generalConversations.setFocusedOpeningFailed, {
+        generalConversationId,
         expectedAttachedAt: focus.attachedAt,
         expectedOpeningClaimedAt: openingClaimedAt,
       });
@@ -251,7 +252,7 @@ export const openFocusedGeneral = action({
     }
     const profile = reservation.profile;
     const event = createConvexWideEvent("chat_focus_opening")
-      .setUser(String(profile._id), { proficiency: profile.proficiency ?? 1, persona: profile.persona ?? 1 })
+      .setUser(String(profile._id), { proficiencyLevel: profile.proficiencyLevel ?? 1, coachStyle: profile.coachStyle ?? 1 })
       .set("chat.session_id", String(generalConversationId))
       .set("focus.kind", focus.kind)
       .set("focus.source", focus.source)
@@ -268,15 +269,15 @@ export const openFocusedGeneral = action({
         properties: { "focus.kind": focus.kind, "focus.source": focus.source },
       }, async () => await generateCoachReply({
         profile,
-        targetLanguage: focus.language,
+        learningLanguage: focus.language,
         userMessage: "Begin the focused conversation.",
         history: [],
         flow: { kind: "general" },
         conversationFocus: focus,
         openingInstruction: focusedOpeningInstruction(focus),
       }));
-      await ctx.runMutation(internal.chat.appendFocusedOpening, {
-        sessionId: generalConversationId,
+      await ctx.runMutation(internal.generalConversations.appendFocusedOpening, {
+        generalConversationId,
         expectedAttachedAt: focus.attachedAt,
         expectedOpeningClaimedAt: openingClaimedAt,
         content: response.content,
@@ -289,8 +290,8 @@ export const openFocusedGeneral = action({
       return null;
     } catch (error) {
       await ctx.runMutation(internal.coachAccess.release, { claimId: reservation.claimId });
-      await ctx.runMutation(internal.chat.setFocusedOpeningFailed, {
-        sessionId: generalConversationId,
+      await ctx.runMutation(internal.generalConversations.setFocusedOpeningFailed, {
+        generalConversationId,
         expectedAttachedAt: focus.attachedAt,
         expectedOpeningClaimedAt: openingClaimedAt,
       });

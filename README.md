@@ -8,7 +8,7 @@ It is built with Next.js, Convex, Clerk, Tailwind, and OpenAI.
 ## What It Does
 
 - Save terms with meanings, context phrases, notes, favorites, and SRS status.
-- Read personalized daily digest items with sentence/paragraph/article modes.
+- Read personalized daily readings with sentence/paragraph/article modes.
 - Practice terms through Convex-backed sessions and cooldown rules.
 - Chat with an AI tutor using persisted conversation history.
 - Use speech features for transcription and text-to-speech playback.

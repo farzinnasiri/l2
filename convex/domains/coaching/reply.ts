@@ -2,11 +2,11 @@ import { COACHING_CONFIG } from "../../../src/domains/coaching/config";
 import type { CoachMessage } from "../../../src/domains/coaching/model";
 import { buildFlowPrompt } from "../../../src/domains/coaching/flow-prompts";
 import { buildCoachPromptStack, logCoachPromptStack } from "../../../src/domains/coaching/prompt-stack";
-import { buildGeneralChatPersonality } from "../../../src/domains/coaching/general-conversation-prompt";
+import { buildGeneralConversationPersonality } from "../../../src/domains/coaching/general-conversation-prompt";
 import type { CoachQuickAction, CoachTurnContext } from "../../../src/domains/coaching/model-runtime";
 import { buildConversationFocusPrompt } from "../../../src/domains/coaching/conversation-focus";
 import { runCoachTurn } from "../../platform/ai/coach_turn";
-import { runGeneralChatTurn, type GeneralChatReply } from "../../platform/ai/general_conversation";
+import { runGeneralConversationTurn, type GeneralConversationReply } from "../../platform/ai/general_conversation";
 
 function historyMessages(history: CoachMessage[]) {
   return history.map((message) => ({
@@ -22,7 +22,7 @@ export function promptTimestamp(date: Date) {
 function buildQuickActionPrompt(action: CoachQuickAction) {
   const prompts: Record<CoachQuickAction, string> = {
     main_idea: `QUICK ACTION: MAIN IDEA
-The user asked for help with the main idea. Do not simply summarize and stop. Help them notice the central claim, then ask for a short response in the target language.`,
+The user asked for help with the main idea. Do not simply summarize and stop. Help them notice the central claim, then ask for a short response in the learning language.`,
     vocabulary: `QUICK ACTION: VOCABULARY
 The user asked for useful vocabulary. Pick a small number of high-value words or phrases from the reading, explain them in context, and ask the user to reuse one.`,
     grammar: `QUICK ACTION: GRAMMAR
@@ -34,7 +34,7 @@ Restate your previous response in simpler, shorter language appropriate for the 
     explain_more: `QUICK ACTION: EXPLAIN MORE
 Elaborate on your previous response. Clarify the idea with one useful detail or concrete example, while staying concise and appropriate for the learner's level.`,
     help_reply: `QUICK ACTION: HELP ME REPLY
-The learner's mind has gone blank. Help them form their own response to the current conversation. Offer two short, natural reply options in the target language with meaningfully different directions or tones. Add a brief English gloss only if it helps at their level.`,
+The learner's mind has gone blank. Help them form their own response to the current conversation. Offer two short, natural reply options in the learning language with meaningfully different directions or tones. Add a brief English gloss only if it helps at their level.`,
     term_nuance: `QUICK ACTION: TERM NUANCE
 Explain the selected term's most useful nuance in context, then continue the conversation naturally.`,
     term_memory: `QUICK ACTION: MAKE THE TERM MEMORABLE
@@ -51,14 +51,14 @@ Start a natural exchange that creates a reason to use one or two selected terms.
   return prompts[action];
 }
 
-export async function generateCoachReply(context: CoachTurnContext): Promise<GeneralChatReply> {
+export async function generateCoachReply(context: CoachTurnContext): Promise<GeneralConversationReply> {
   if (context.flow.kind === "general") {
     const messages = buildCoachPromptStack({
       profile: context.profile,
-      targetLanguage: context.targetLanguage,
+      learningLanguage: context.learningLanguage,
       flowPrompt: buildFlowPrompt(context.flow),
       extraSystemPrompts: [
-        buildGeneralChatPersonality(context.profile, context.targetLanguage),
+        buildGeneralConversationPersonality(context.profile, context.learningLanguage),
         ...(context.coachBrief ? [context.coachBrief] : []),
         ...(context.conversationFocus ? [buildConversationFocusPrompt(context.conversationFocus)] : []),
         ...(context.quickAction ? [buildQuickActionPrompt(context.quickAction)] : []),
@@ -68,13 +68,13 @@ export async function generateCoachReply(context: CoachTurnContext): Promise<Gen
       userMessage: `[${promptTimestamp(new Date())}] ${context.userMessage}`,
     });
     logCoachPromptStack("general", messages);
-    return await runGeneralChatTurn(messages);
+    return await runGeneralConversationTurn(messages);
   }
 
   const content = await runCoachTurn({
     mode: context.flow.kind === "reading_lab" ? "reading_lab" : "general",
     profile: context.profile,
-    targetLanguage: context.targetLanguage,
+    learningLanguage: context.learningLanguage,
     flowPrompt: buildFlowPrompt(context.flow),
     extraSystemPrompts: context.quickAction ? [buildQuickActionPrompt(context.quickAction)] : undefined,
     history: historyMessages(context.history),

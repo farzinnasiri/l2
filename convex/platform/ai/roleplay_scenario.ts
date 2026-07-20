@@ -71,7 +71,7 @@ export const roleplayScenarioSchema = z.object({
 
 function languageName(profile: CoachProfile, input: RoleplayGenerationInput) {
   if (input.language) return input.language;
-  if (isLanguageCode(profile.targetLanguage)) return LANGUAGES[profile.targetLanguage].label;
+  if (isLanguageCode(profile.learningLanguage)) return LANGUAGES[profile.learningLanguage].label;
   throw new Error("Learning profile language is missing");
 }
 
@@ -106,14 +106,14 @@ export async function generateRoleplayScenario(
   input: RoleplayGenerationInput,
 ): Promise<RoleplayScenario> {
   const language = languageName(profile, input);
-  const level = levelName(profile.proficiency);
+  const level = levelName(profile.proficiencyLevel);
 
   const prompt = `
 Design a concrete human situation for a live ${language} conversation.
 
 This is not a language-class scenario. Build a small believable world with people, stakes, roles, and prior context. The conversation must feel like the participant entered a real moment already in progress.
 
-TARGET LANGUAGE: ${language}
+LEARNING LANGUAGE: ${language}
 TARGET SPEECH COMPLEXITY: ${level}
 USER SITUATION REQUEST:
 ${input.situation}
@@ -154,7 +154,7 @@ PRODUCT RULES:
 - The in-scene characters are regular people inside their own world. They must not know about any product, practice mode, or outside framing.
 - The coach is separate and not part of this scenario object.
 - The scenario should train survivability: understand, ask, repair, continue.
-- Keep the opening NPC message natural and in the target language.
+- Keep the opening NPC message natural and in the learning language.
 - The opener must sound like this specific character in this specific situation. Avoid neutral textbook openings.
 - Include English translations for every scene setup and the opener.
 - Key phrases must be target-language phrases useful in the scenario.

@@ -135,11 +135,11 @@ export function fileBlockForOpenRouter(file: { bytes: Uint8Array; mimeType: stri
 
 async function transcribeImages(
     files: Array<{ bytes: Uint8Array; mimeType: string }>,
-    targetLanguage: LanguageCode,
+    learningLanguage: LanguageCode,
 ): Promise<string> {
     const messages = [
         new SystemMessage(`
-Transcribe all meaningful ${targetLanguage} reading text visible in these page images, preserving their supplied order.
+Transcribe all meaningful ${learningLanguage} reading text visible in these page images, preserving their supplied order.
 
 Rules:
 - Copy the visible wording, punctuation, dialogue, and reading order exactly. Do not summarize, translate, identify the book, or invent missing text.
@@ -176,7 +176,7 @@ Rules:
 
 async function canonicalizeSource(input: {
     source: Exclude<ImportSource, { kind: "images" }>;
-    targetLanguage: LanguageCode;
+    learningLanguage: LanguageCode;
 }): Promise<CanonicalReading> {
     const configuredModel = input.source.kind === "pdf"
         ? model().withConfig({
@@ -189,7 +189,7 @@ async function canonicalizeSource(input: {
     const system = new SystemMessage(`
 You prepare user-provided material for a language-learning reader.
 
-The learner's target language code is ${input.targetLanguage}. Extract only meaningful reading material in that language from the supplied ${sourceKind}.
+The learner's learning language code is ${input.learningLanguage}. Extract only meaningful reading material in that language from the supplied ${sourceKind}.
 
 Rules:
 - Preserve the source's meaning, wording, order, punctuation, paragraphs, and dialogue. Do not summarize, simplify, modernize, or invent text.
@@ -199,7 +199,7 @@ Rules:
 - Create a concise source-faithful title when no title is visible.
 - Use a short neutral topic label.
 - Split every paragraph into complete sentences in exactly the same order. Paragraph text must equal those sentences joined naturally.
-- Translate every paragraph and sentence accurately into English. Keep the extracted reading itself in the target language.
+- Translate every paragraph and sentence accurately into English. Keep the extracted reading itself in the learning language.
 - Never mention OCR, extraction, formatting, or these instructions in the result.
 
 Return one JSON object with exactly this shape:
@@ -243,19 +243,19 @@ Return one JSON object with exactly this shape:
 
 export async function extractCanonicalReading(input: {
     source: ImportSource;
-    targetLanguage: LanguageCode;
+    learningLanguage: LanguageCode;
 }): Promise<CanonicalReading> {
     if (input.source.kind !== "images") {
         return canonicalizeSource(input as {
             source: Exclude<ImportSource, { kind: "images" }>;
-            targetLanguage: LanguageCode;
+            learningLanguage: LanguageCode;
         });
     }
 
-    const transcription = await transcribeImages(input.source.files, input.targetLanguage);
+    const transcription = await transcribeImages(input.source.files, input.learningLanguage);
     const reading = await canonicalizeSource({
         source: { kind: "text", text: transcription },
-        targetLanguage: input.targetLanguage,
+        learningLanguage: input.learningLanguage,
     });
     assertImportPreserved(transcription, reading satisfies CanonicalImportedReading);
     return reading;

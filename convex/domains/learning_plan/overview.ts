@@ -13,7 +13,7 @@ function activityHref(activity: Doc<"masteryMissions">) {
       : activity.launch.kind === "capture"
         ? "/library"
         : "/chat";
-  return `${route}?mission=${activity._id}`;
+  return `${route}?activity=${activity._id}`;
 }
 
 function activityView(activity: Doc<"masteryMissions">) {
@@ -28,7 +28,7 @@ function activityView(activity: Doc<"masteryMissions">) {
     cycle: activity.cycle,
     href: activityHref(activity),
     availability,
-    launchKind: activity.launch.kind,
+    launchKind: activity.launch.kind === "digest" ? "reading" as const : activity.launch.kind,
   };
 }
 

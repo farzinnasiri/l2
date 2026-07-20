@@ -7,6 +7,10 @@ import type { CoachCapability } from "../../../src/domains/coach-access/model";
 
 type Claim = Doc<"coachAccessClaims">;
 
+function canonicalCapability(capability: Claim["capability"]): CoachCapability {
+  return capability === "general_chat" ? "general_conversation" : capability;
+}
+
 async function restoreAiCharge(ctx: MutationCtx, claim: Claim, now: number) {
   if (!claim.aiKind || claim.aiReservationActive !== false) return;
   const profile = await ctx.db.get(claim.learningProfileId);
@@ -137,7 +141,7 @@ export async function consumeCoachAccessClaim(
   now = Date.now(),
 ) {
   if (claim.status === "consumed") return;
-  const definition = coachCapabilityDefinition(claim.capability);
+  const definition = coachCapabilityDefinition(canonicalCapability(claim.capability));
   if (claim.status === "released") {
     throw new ConvexError("Coach access claim was released");
   }
@@ -238,7 +242,7 @@ export async function markCoachResultPersisted(
   if (
     !claim
     || claim.learningProfileId !== expected.learningProfileId
-    || !expected.capabilities.includes(claim.capability)
+    || !expected.capabilities.includes(canonicalCapability(claim.capability))
     || claim.accessKey !== expected.accessKey
   ) {
     throw new ConvexError("Coach access claim does not match this result");

@@ -41,7 +41,7 @@ export const maintainSchedule = internalMutation({
         .gte("startAt", now)
         .lte("startAt", now + 26 * 60 * 60_000));
     for await (const appointment of upcoming) {
-      await ctx.scheduler.runAfter(0, internal.mastery.ensureForAppointment, { appointmentId: appointment._id });
+      await ctx.scheduler.runAfter(0, internal.learningPlan.ensureForAppointment, { appointmentId: appointment._id });
     }
     return result;
   },
@@ -59,10 +59,10 @@ export const reconcileMisses = internalMutation({
       await ctx.db.patch(appointment._id, { status: "missed", missedAt: now, updatedAt: now });
       const plan = await ctx.db.query("masteryPlans").withIndex("by_appointmentOccurrenceId", (q) => q.eq("appointmentOccurrenceId", appointment._id)).unique();
       if (!plan) continue;
-      const missions = await ctx.db.query("masteryMissions").withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id)).take(12);
-      for (const mission of missions) {
-        if ((mission.availability ?? (mission.launch.kind === "practice" || mission.launch.kind === "digest" || mission.launch.kind === "capture" ? "anytime" : "coach_window")) === "coach_window" && mission.status === "pending") {
-          await ctx.db.patch(mission._id, { status: "blocked", updatedAt: now });
+      const activities = await ctx.db.query("masteryMissions").withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id)).take(12);
+      for (const activity of activities) {
+        if ((activity.availability ?? (activity.launch.kind === "practice" || activity.launch.kind === "digest" || activity.launch.kind === "capture" ? "anytime" : "coach_window")) === "coach_window" && activity.status === "pending") {
+          await ctx.db.patch(activity._id, { status: "blocked", updatedAt: now });
         }
       }
       const brief = await ctx.db.query("coachBriefs").withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", appointment.learningProfileId)).unique();

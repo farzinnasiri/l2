@@ -44,7 +44,7 @@ export const generateMeanings = action({
       feature: "term_meanings",
     }, async () => await generateMeaningSuggestions(
       boundedText(args.term, "Term", 300),
-      LANGUAGES[profile.targetLanguage].label,
+      LANGUAGES[profile.learningLanguage].label,
     ));
   },
 });
@@ -62,19 +62,19 @@ export const getTermMeaning = action({
     }, async () => await getContextAwareMeaning(
       boundedText(args.term, "Term", 300),
       boundedText(args.contextSentence, "Context", 1600),
-      LANGUAGES[profile.targetLanguage].label,
+      LANGUAGES[profile.learningLanguage].label,
     ));
   },
 });
 
-export const translateChatText = action({
+export const translateCoachText = action({
   args: {
     text: v.string(),
   },
   handler: async (ctx, args) => {
     const profile = await requireAiAccess(ctx, "translation", 200);
     const text = boundedText(args.text, "Text", 4000);
-    const language = LANGUAGES[profile.targetLanguage].label;
+    const language = LANGUAGES[profile.learningLanguage].label;
     const prompt = `
 Translate the following ${language} text into English.
 Provide only the translation, nothing else.
@@ -105,7 +105,7 @@ export const transcribe = action({
     const event = createConvexWideEvent("transcription_request")
       .setUser(String(profile._id))
       .set("audio.mime_type", args.mimeType)
-      .set("audio.language", LANGUAGES[profile.targetLanguage].label)
+      .set("audio.language", LANGUAGES[profile.learningLanguage].label)
       .set("audio.encoded_bytes", args.base64Audio.length)
       .startTiming("total");
     try {
@@ -113,7 +113,7 @@ export const transcribe = action({
       const result = await transcribeAudio(
         args.base64Audio,
         args.mimeType,
-        LANGUAGES[profile.targetLanguage].label,
+        LANGUAGES[profile.learningLanguage].label,
       );
       event.endTiming("total").set("transcription.character_count", result.length).success();
       await scheduleWideEvent(ctx, event);

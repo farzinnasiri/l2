@@ -25,7 +25,7 @@ import {
   type TermRow,
 } from "@/domains/coaching/ui/conversation-focus-picker-panels";
 
-type DigestQueryFilter = "all" | "imports" | "bookmarked" | "archived";
+type ReadingQueryFilter = "all" | "imports" | "bookmarked" | "archived";
 const TERMS_PER_PAGE = 10;
 
 export function ConversationFocusPicker({ open, onOpenChange, coachSessionId, learningProfileId, currentFocus }: {
@@ -57,7 +57,7 @@ export function ConversationFocusPicker({ open, onOpenChange, coachSessionId, le
   const pickerVisible = open && !termModalOpen;
   const termsActive = pickerVisible && !pendingReplacement && kind === "terms";
   const readingsActive = pickerVisible && !pendingReplacement && kind === "reading";
-  const digestQueryFilter: DigestQueryFilter = readingStatusFilter === "bookmarked"
+  const readingQueryFilter: ReadingQueryFilter = readingStatusFilter === "bookmarked"
       ? "bookmarked"
       : readingStatusFilter === "complete"
         ? "archived"
@@ -72,8 +72,8 @@ export function ConversationFocusPicker({ open, onOpenChange, coachSessionId, le
     } : "skip",
   );
   const readings = useQuery(
-    api.digest.list,
-    readingsActive ? { learningProfileId, filter: digestQueryFilter } : "skip",
+    api.readings.list,
+    readingsActive ? { learningProfileId, filter: readingQueryFilter } : "skip",
   );
 
   useEffect(() => {

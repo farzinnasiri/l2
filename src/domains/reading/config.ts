@@ -1,7 +1,7 @@
 // =============================================================================
-// FEED CONFIGURATION - Single Source of Truth
+// READING CONFIGURATION - Single Source of Truth
 // =============================================================================
-// All configurable behavior for the Daily Digest feature lives here.
+// All configurable behavior for readings and daily delivery lives here.
 // Modify these values to adjust content generation, UI, and business logic.
 
 export type ComplexityConfig = {
@@ -20,7 +20,7 @@ export type LengthTierConfig = {
     maxParagraphs: number;
 };
 
-export const FEED_CONFIG = {
+export const READING_CONFIG = {
     // =========================================================================
     // Feature Identity
     // =========================================================================
@@ -51,7 +51,7 @@ export const FEED_CONFIG = {
     } as Record<number, number>,
 
     /** Length variety for each daily batch. */
-    digestLengthMixByLevel: {
+    deliveryLengthMixByLevel: {
         1: ["short", "short"],
         2: ["short", "short"],
         3: ["short", "medium", "medium"],
@@ -61,7 +61,7 @@ export const FEED_CONFIG = {
     } as Record<number, Array<"short" | "medium" | "long">>,
 
     /** Source formats rotate across each user's daily allocation. */
-    digestMediumRotation: ["news", "blog", "guide", "culture"] as const,
+    deliveryMediumRotation: ["news", "blog", "guide", "culture"] as const,
 
     /** Hard ceiling for unfinished items carried across days. */
     maxUnfinishedItems: 5,
@@ -117,10 +117,10 @@ export const FEED_CONFIG = {
     } as Record<number, LengthTierId[]>,
 
     /**
-     * Persona writing styles for AI content generation.
-     * Key = persona ID (1-5), Value = style description
+     * Coach-style writing guidance for AI content generation.
+     * Key = coach style ID (1-5), Value = style description
      */
-    personaStyles: {
+    coachStyles: {
         1: "casual and street-smart, using real slang, contractions, and raw language",
         2: "journalistic and objective, with sophisticated vocabulary and structured sentences",
         3: "philosophical and contemplative, with thought-provoking and evocative language",
@@ -158,10 +158,10 @@ export const FEED_CONFIG = {
     // Convex Table Names
     // =========================================================================
     collections: {
-        digest: "digestItems",
+        readings: "digestItems",
         generationLog: "digestLogs",
     },
 } as const;
 
 // Type export for external use
-export type FeedConfig = typeof FEED_CONFIG;
+export type ReadingConfig = typeof READING_CONFIG;

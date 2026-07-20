@@ -35,12 +35,12 @@ async function account(role: "learner" | "admin" = "learner") {
 }
 
 describe("coach access enforcement", () => {
-  it("allows one standard 30-turn general chat session outside appointments", async () => {
+  it("allows one standard 30-turn general conversation outside appointments", async () => {
     const { t, learningProfileId, firstSessionId, secondSessionId } = await account();
     for (let index = 0; index < 30; index += 1) {
-      const reservation = await t.mutation(internal.coachAccess.reserve, { learningProfileId, capability: "general_chat", accessKey: `chat:${firstSessionId}:first:${index}`, generalChatSessionId: firstSessionId });
-      await t.mutation(internal.chat.appendTurn, {
-        sessionId: firstSessionId,
+      const reservation = await t.mutation(internal.coachAccess.reserve, { learningProfileId, capability: "general_conversation", accessKey: `chat:${firstSessionId}:first:${index}`, generalConversationId: firstSessionId });
+      await t.mutation(internal.generalConversations.appendTurn, {
+        generalConversationId: firstSessionId,
         clientTurnId: `first:${index}`,
         expectedTurnCount: index,
         userContent: `User ${index}`,
@@ -49,8 +49,8 @@ describe("coach access enforcement", () => {
       });
       await t.mutation(internal.coachAccess.consume, { claimId: reservation.claimId });
     }
-    await expect(t.mutation(internal.coachAccess.reserve, { learningProfileId, capability: "general_chat", accessKey: "first:blocked", generalChatSessionId: firstSessionId })).rejects.toThrow("COACH_SESSION_BUDGET_EXHAUSTED");
-    await expect(t.mutation(internal.coachAccess.reserve, { learningProfileId, capability: "general_chat", accessKey: "second:blocked", generalChatSessionId: secondSessionId })).rejects.toThrow("COACH_DAILY_SESSION_BUDGET_EXHAUSTED");
+    await expect(t.mutation(internal.coachAccess.reserve, { learningProfileId, capability: "general_conversation", accessKey: "first:blocked", generalConversationId: firstSessionId })).rejects.toThrow("COACH_SESSION_BUDGET_EXHAUSTED");
+    await expect(t.mutation(internal.coachAccess.reserve, { learningProfileId, capability: "general_conversation", accessKey: "second:blocked", generalConversationId: secondSessionId })).rejects.toThrow("COACH_DAILY_SESSION_BUDGET_EXHAUSTED");
   });
 
   it("blocks structured starts while away but lets an admin test all capabilities", async () => {
@@ -68,9 +68,9 @@ describe("coach access enforcement", () => {
     const { t, learningProfileId, firstSessionId } = await account();
     const reservation = await t.mutation(internal.coachAccess.reserve, {
       learningProfileId,
-      capability: "general_chat",
+      capability: "general_conversation",
       accessKey: "chat:recovered-turn",
-      generalChatSessionId: firstSessionId,
+      generalConversationId: firstSessionId,
     });
 
     await t.mutation(internal.coachAccess.release, { claimId: reservation.claimId });
@@ -103,9 +103,9 @@ describe("coach access enforcement", () => {
     const learner = await account();
     const durable = await learner.t.mutation(internal.coachAccess.reserve, {
       learningProfileId: learner.learningProfileId,
-      capability: "general_chat",
+      capability: "general_conversation",
       accessKey: "chat:durable-not-persisted",
-      generalChatSessionId: learner.firstSessionId,
+      generalConversationId: learner.firstSessionId,
     });
     await expect(learner.t.mutation(internal.coachAccess.consume, {
       claimId: durable.claimId,
@@ -142,9 +142,9 @@ describe("coach access enforcement", () => {
     const { t, learningProfileId, firstSessionId } = await account();
     const args = {
       learningProfileId,
-      capability: "general_chat" as const,
+      capability: "general_conversation" as const,
       accessKey: "chat:one-key",
-      generalChatSessionId: firstSessionId,
+      generalConversationId: firstSessionId,
     };
     const [first, second] = await Promise.all([
       t.mutation(internal.coachAccess.reserve, args),
@@ -160,9 +160,9 @@ describe("coach access enforcement", () => {
     const { t, learningProfileId, firstSessionId } = await account();
     const reserve = (accessKey: string) => t.mutation(internal.coachAccess.reserve, {
       learningProfileId,
-      capability: "general_chat",
+      capability: "general_conversation",
       accessKey,
-      generalChatSessionId: firstSessionId,
+      generalConversationId: firstSessionId,
     });
     const [first, second] = await Promise.all([
       reserve("chat:concurrent-one"),
@@ -195,14 +195,14 @@ describe("coach access enforcement", () => {
     const { t, learningProfileId, firstSessionId } = await account();
     const reservation = await t.mutation(internal.coachAccess.reserve, {
       learningProfileId,
-      capability: "general_chat",
+      capability: "general_conversation",
       accessKey: `chat:${firstSessionId}:persisted-before-settlement`,
-      generalChatSessionId: firstSessionId,
+      generalConversationId: firstSessionId,
     });
 
     await t.mutation(internal.coachAccess.release, { claimId: reservation.claimId });
-    await t.mutation(internal.chat.appendTurn, {
-      sessionId: firstSessionId,
+    await t.mutation(internal.generalConversations.appendTurn, {
+      generalConversationId: firstSessionId,
       clientTurnId: "persisted-before-settlement",
       expectedTurnCount: 0,
       userContent: "Ciao",
@@ -236,9 +236,9 @@ describe("coach access enforcement", () => {
     const { t, learningProfileId, firstSessionId } = await account();
     const reservation = await t.mutation(internal.coachAccess.reserve, {
       learningProfileId,
-      capability: "general_chat",
+      capability: "general_conversation",
       accessKey: "chat:abandoned",
-      generalChatSessionId: firstSessionId,
+      generalConversationId: firstSessionId,
     });
     await t.run(async (ctx) => {
       await ctx.db.patch(reservation.claimId, { expiresAt: Date.now() - 1 });
@@ -266,9 +266,9 @@ describe("coach access enforcement", () => {
     const { t, learningProfileId, firstSessionId } = await account();
     const reservation = await t.mutation(internal.coachAccess.reserve, {
       learningProfileId,
-      capability: "general_chat",
+      capability: "general_conversation",
       accessKey: `chat:${firstSessionId}:late-result`,
-      generalChatSessionId: firstSessionId,
+      generalConversationId: firstSessionId,
     });
     await t.mutation(internal.coachAccess.release, { claimId: reservation.claimId });
     await t.run(async (ctx) => {
@@ -277,8 +277,8 @@ describe("coach access enforcement", () => {
         limitedTurnsUsed: 2,
       });
     });
-    await t.mutation(internal.chat.appendTurn, {
-      sessionId: firstSessionId,
+    await t.mutation(internal.generalConversations.appendTurn, {
+      generalConversationId: firstSessionId,
       clientTurnId: "late-result",
       expectedTurnCount: 0,
       userContent: "Late",
@@ -309,9 +309,9 @@ describe("coach access enforcement", () => {
     const { t, learningProfileId, firstSessionId } = await account();
     const reservation = await t.mutation(internal.coachAccess.reserve, {
       learningProfileId,
-      capability: "general_chat",
+      capability: "general_conversation",
       accessKey: "chat:wrong-profile",
-      generalChatSessionId: firstSessionId,
+      generalConversationId: firstSessionId,
     });
     const otherSessionId = await t.run(async (ctx) => {
       const user = await ctx.db.query("users").unique();
@@ -333,8 +333,8 @@ describe("coach access enforcement", () => {
       });
     });
 
-    await expect(t.mutation(internal.chat.appendTurn, {
-      sessionId: otherSessionId,
+    await expect(t.mutation(internal.generalConversations.appendTurn, {
+      generalConversationId: otherSessionId,
       clientTurnId: "wrong-profile",
       expectedTurnCount: 0,
       userContent: "Bonjour",
@@ -358,8 +358,8 @@ describe("coach access enforcement", () => {
       accessKey: `roleplay-start:${firstSessionId}:wrong-capability`,
     });
 
-    await expect(t.mutation(internal.chat.appendTurn, {
-      sessionId: firstSessionId,
+    await expect(t.mutation(internal.generalConversations.appendTurn, {
+      generalConversationId: firstSessionId,
       clientTurnId: "wrong-capability",
       expectedTurnCount: 0,
       userContent: "Ciao",

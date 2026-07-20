@@ -55,7 +55,7 @@ export function LanguageProfileSwitcher({ className }: { className?: string }) {
         <DropdownMenuLabel>Learning profiles</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {(Object.keys(LANGUAGES) as LanguageCode[]).map((code) => {
-          const profile = profiles.find((item) => item.language === code);
+          const profile = profiles.find((item) => item.learningLanguage === code);
           return (
             <DropdownMenuItem key={code} onSelect={() => void selectLanguage(code)}>
               <span className="text-base" aria-hidden>{LANGUAGES[code].flag}</span>

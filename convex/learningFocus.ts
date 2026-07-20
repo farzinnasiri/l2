@@ -8,7 +8,7 @@ import {
 } from "./domains/learning_plan/learning_focus";
 
 const proposalValidator = v.object({
-  actionId: v.optional(v.id("learningActions")),
+  learningFocusId: v.optional(v.id("learningActions")),
   canonicalIssue: v.string(),
   title: v.string(),
   detail: v.string(),
@@ -38,10 +38,7 @@ export const applyReviewProposals = internalMutation({
   handler: async (ctx, args) => {
     return await applyLearningFocusProposals(ctx, {
       roleplaySessionId: args.roleplaySessionId,
-      proposals: args.proposals.map(({ actionId, ...proposal }) => ({
-        ...proposal,
-        learningFocusId: actionId,
-      })),
+      proposals: args.proposals,
     });
   },
 });

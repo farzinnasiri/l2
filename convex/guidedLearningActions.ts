@@ -8,7 +8,7 @@ import {
   guidedLearningCompletedTurnValidator,
   guidedLearningSessionValidator,
   learningTargetValidator,
-} from "./validators";
+} from "./schemaValidators";
 import { boundedText } from "./platform/ai/access";
 import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
 import { generateGuidedLearningTurn } from "./platform/ai/guided_learning";
@@ -28,7 +28,7 @@ export const start = action({
     coachSessionId: v.id("coachSessions"),
     target: learningTargetValidator,
     difficulty: guidedLearningDifficultyValidator,
-    masteryMissionId: v.optional(v.id("masteryMissions")),
+    learningActivityId: v.optional(v.id("masteryMissions")),
     clientRequestId: v.string(),
   },
   returns: v.union(guidedLearningSessionValidator, v.null()),
@@ -37,8 +37,8 @@ export const start = action({
       coachSessionId: args.coachSessionId,
     });
     const generalConversationId = launchContext.generalConversationId;
-    const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
-      sessionId: generalConversationId,
+    const learningProfile = await ctx.runQuery(internal.generalConversations.getLearningProfile, {
+      generalConversationId,
     });
     const reservation = await ctx.runMutation(internal.coachAccess.reserve, {
       learningProfileId: learningProfile._id,
@@ -47,7 +47,7 @@ export const start = action({
     });
     const profile = reservation.profile;
     const event = createConvexWideEvent("guided_learning_start")
-      .setUser(String(profile._id), { proficiency: profile.proficiency })
+      .setUser(String(profile._id), { proficiencyLevel: profile.proficiencyLevel })
       .set("target.id", args.target.id)
       .set("target.strategy", args.target.strategy)
       .set("difficulty", args.difficulty)
@@ -67,7 +67,7 @@ export const start = action({
         coachSessionId: args.coachSessionId,
         clientRequestId: args.clientRequestId,
         request,
-        masteryMissionId: args.masteryMissionId,
+        learningActivityId: args.learningActivityId,
         appointmentOccurrenceId: reservation.appointmentId,
         accessLeaseExpiresAt: reservation.leaseExpiresAt,
         retryIncomplete: reservation.acquired,
@@ -166,7 +166,7 @@ export const sendTurn = action({
     const profile = reservation.profile;
 
     const event = createConvexWideEvent("guided_learning_turn")
-      .setUser(String(profile._id), { proficiency: profile.proficiency })
+      .setUser(String(profile._id), { proficiencyLevel: profile.proficiencyLevel })
       .set("session.id", String(args.sessionId))
       .set("target.id", runtime.session.request.target.id)
       .set("turn.expected", args.expectedTurnCount)

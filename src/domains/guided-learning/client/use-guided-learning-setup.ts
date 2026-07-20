@@ -49,7 +49,7 @@ export function useGuidedLearningSetup({
         coachSessionId,
         target: resolvedTarget,
         difficulty,
-        masteryMissionId: learningActivityId,
+        learningActivityId: learningActivityId,
         clientRequestId: crypto.randomUUID(),
       }) as Doc<"guidedLearningSessions"> | null;
       if (!session?.coachSessionId) throw new Error("L2 could not establish the coach session.");

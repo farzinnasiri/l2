@@ -8,20 +8,20 @@ L2 is a Next.js App Router language-learning app backed by Convex and Clerk.
 The main product surfaces are:
 
 - term library and SRS review
-- daily digest reading
+- daily reading delivery
 - practice sessions
-- AI chat
+- AI coaching sessions
 - onboarding, settings, TTS, and transcription
 
-Use the existing module boundaries before inventing new ones:
+Use the paired-domain architecture before inventing new boundaries:
 
-- `src/app/` - App Router routes and pages
-- `src/components/` - UI and feature components
+- `src/app/` - thin App Router composition entrypoints
+- `src/domains/` - frontend domain model, application logic, and domain UI
+- `convex/domains/` - backend domain policy, persistence, and orchestration
 - `src/components/ui/` - shadcn/Radix primitives
-- `src/lib/` - client/server domain logic and service wrappers
-- `src/constants/` - config, feature flags, prompt constants, labels
-- `src/types/` - shared app types
-- `convex/` - schema, queries, mutations, auth-backed persistence
+- `src/platform/`, `convex/platform/` - technical adapters
+- `src/shell/` - authenticated provider and navigation composition
+- `convex/` - registered interfaces and framework composition roots
 
 ## Commands
 
@@ -41,8 +41,8 @@ change build tooling casually.
 - Read the relevant code first. Do not rely on this file as an exhaustive map.
 - Keep changes narrow. Do not clean up adjacent code, formatting, or old comments
   unless that cleanup is needed for the task.
-- When implementation work is complete and verified, commit it to the current
-  branch without waiting for a separate request.
+- Never create a Git commit unless the user explicitly asks for a commit in the
+  current conversation. Leave completed changes uncommitted by default.
 - Prefer existing constants, helpers, components, and Convex functions over new
   one-off logic.
 - Let Convex derive identity from Clerk auth. Client code should not pass user
@@ -60,23 +60,28 @@ change build tooling casually.
 ## Source-of-Truth Boundaries
 
 - Convex schema and indexes: `convex/schema.ts`
-- Convex validators: `convex/validators.ts`
+- Convex stored-data validators: `convex/schemaValidators.ts`
 - Backend work with secrets or external APIs belongs in Convex actions, not
   Next Server Actions.
-- User/profile state: `convex/users.ts`, `src/types/user.ts`
+- Learner identity and learning profiles: `convex/users.ts`,
+  `convex/learningProfiles.ts`, `src/domains/identity/`, and
+  `src/domains/learning-profile/`
 - Terms and SRS writes: `convex/terms.ts`
 - Practice term selection/cooldowns: `convex/practice.ts`
-- Digest listing, persistence, and generation limits: `convex/digest.ts`
-- Digest delivery and persistence: `convex/digest.ts`
-- Reading Lab generation pipeline: `src/lib/reading-lab-generation.ts`,
-  `src/lib/reading-lab-director.ts`, `convex/readingLab.ts`,
+- Reading delivery and persistence: `convex/readings.ts`,
+  `convex/readingActions.ts`, and `src/domains/reading/`
+- Reading Lab: `src/domains/reading/lab/`, `convex/readingLab.ts`, and
   `convex/readingLabActions.ts`
-- Chat turn persistence: use `convex/chat.ts` turn APIs rather than manually
-  pairing low-level message writes with separate counters.
-- TTS playback/cache: `src/components/tts-context.ts`, `src/lib/tts-cache.ts`
-- AI, TTS, transcription, chat, digest generation, and practice task generation:
-  Convex actions in `convex/`
-- AI model names: `src/constants/ai-models.ts`
+- Coach turns: use `convex/coachSessions.ts` and `convex/coachActions.ts`.
+- TTS playback/cache: `src/platform/audio/`
+- Provider AI work: `convex/platform/ai/`; model names:
+  `src/platform/ai/models.ts`
+
+Read `UBIQUITOUS_LANGUAGE.md` before naming business concepts. Public APIs,
+domain types, URL parameters, and product copy use its canonical terms. Older
+Convex table/field names and analytics keys may survive only inside explicit
+persistence or observability adapters; see
+`docs/architecture/paired-domain-roots.md`.
 
 ## UI Expectations
 

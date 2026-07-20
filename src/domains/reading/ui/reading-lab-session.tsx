@@ -51,13 +51,13 @@ type TopicOption = {
   id: string;
   label: string;
   source: "interest" | "adjacent";
-  domainId: string;
+  interestAreaId: string;
 };
 
 type ReaderSidebarState = "collapsed" | "open" | "expanded";
 
 type ReadingLabSessionFlowProps = {
-  sessionId: Id<"chatSessions">;
+  generalConversationId: Id<"chatSessions">;
   profile: LearningProfile | null;
   languageLabel: string;
   onExit: () => void;
@@ -142,20 +142,20 @@ function articleFor(word: string) {
 
 function makeTopicOptions(profile: LearningProfile | null, relatedSeed: number): TopicOption[] {
   const interestAreas = profile?.interestAreas?.length ? profile.interestAreas : ["philosophy", "news_events", "work_office"];
-  const interestOptions = interestAreas.slice(0, 4).map((domainId) => ({
-    id: `interest-${domainId}`,
-    label: INTEREST_AREA_LABELS[domainId]?.label ?? domainId.replaceAll("_", " "),
+  const interestOptions = interestAreas.slice(0, 4).map((interestAreaId) => ({
+    id: `interest-${interestAreaId}`,
+    label: INTEREST_AREA_LABELS[interestAreaId]?.label ?? interestAreaId.replaceAll("_", " "),
     source: "interest" as const,
-    domainId,
+    interestAreaId,
   }));
 
   const adjacentPool = interestAreas
-    .flatMap((domainId) =>
-      (ADJACENT_TOPICS[domainId] ?? []).map((topic) => ({
-        id: `adjacent-${domainId}-${topic}`,
+    .flatMap((interestAreaId) =>
+      (ADJACENT_TOPICS[interestAreaId] ?? []).map((topic) => ({
+        id: `adjacent-${interestAreaId}-${topic}`,
         label: topic,
         source: "adjacent" as const,
-        domainId,
+        interestAreaId,
       })),
     );
   const adjacentOptions = seededShuffle(adjacentPool, relatedSeed).slice(0, 6);
@@ -292,7 +292,7 @@ function coachOpener(languageLabel: string, session?: ReadingLabSession | null) 
 }
 
 export function ReadingLabSessionFlow({
-  sessionId,
+  generalConversationId,
   profile,
   languageLabel,
   onExit,
@@ -320,7 +320,7 @@ export function ReadingLabSessionFlow({
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const readerContentRef = useRef<HTMLDivElement>(null);
   const consumptionRecordedRef = useRef(false);
-  const generatedSession = useQuery(api.readingLab.getForSession, generationStartedAt ? { sessionId } : "skip");
+  const generatedSession = useQuery(api.readingLab.getForConversation, generationStartedAt ? { generalConversationId } : "skip");
   const readingLabSession = completedSession ?? generatedSession ?? initialSession;
 
   const selectedTopic = topicOptions.find((topic) => topic.id === topicId) ?? topicOptions[0];
@@ -383,7 +383,7 @@ export function ReadingLabSessionFlow({
     setGenerationError(null);
     setSelection(null);
     setReaderSidebarState(initialSession ? "collapsed" : "open");
-  }, [initialSession, sessionId]);
+  }, [initialSession, generalConversationId]);
 
   useEffect(() => {
     setPortalContainer(document.body);
@@ -510,19 +510,19 @@ export function ReadingLabSessionFlow({
 
     try {
       const generationInput = {
-        sessionId,
+        generalConversationId,
         format,
         topic: selectedTopicLabel,
         topicSource,
         length,
         difficulty,
-        masteryMissionId: learningActivityId,
+        learningActivityId: learningActivityId,
         clientRequestId: crypto.randomUUID(),
       };
       const result = await generateReading(
-        isCustomTopicSelected || !selectedTopic?.domainId
+        isCustomTopicSelected || !selectedTopic?.interestAreaId
           ? generationInput
-          : { ...generationInput, domainId: selectedTopic.domainId },
+          : { ...generationInput, interestAreaId: selectedTopic.interestAreaId },
       );
       if (result?.status === "ready") {
         setCompletedPiece(result);

@@ -1,4 +1,4 @@
-export const MAX_DIGEST_INTERESTS = 15;
+export const MAX_READING_INTERESTS = 15;
 
 export type InterestItem = {
     id: string;

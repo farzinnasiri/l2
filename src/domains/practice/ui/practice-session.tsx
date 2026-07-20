@@ -32,7 +32,7 @@ export function PracticeSession() {
     const router = useRouter();
     const startPracticeSession = useMutation(api.practice.startSession);
     const recordPracticeResult = useMutation(api.practice.recordResult);
-    const openLearningActivity = useMutation(api.mastery.openMission);
+    const openLearningActivity = useMutation(api.learningPlan.openActivity);
     const generatePracticeTasks = useAction(api.practiceActions.generatePracticeTasks);
     const { playSound } = useSoundEffects();
 
@@ -89,7 +89,7 @@ export function PracticeSession() {
             learningProfileId,
             sessionSize: sessionSize === 5 ? 5 : 10,
             mode: practiceMode,
-            masteryMissionId: learningActivityId ?? undefined,
+            learningActivityId: learningActivityId ?? undefined,
         }).then((selection) => {
             if (version !== requestVersion.current || practiceProfileRef.current !== profileId) return;
             setPracticeSessionId(selection.sessionId);
@@ -161,7 +161,7 @@ export function PracticeSession() {
         if (!user || !learningProfileId || state !== 'mode-selection' || typeof window === "undefined") return;
 
         const params = new URLSearchParams(window.location.search);
-        const activityId = params.get("mission") as Id<"masteryMissions"> | null;
+        const activityId = params.get("activity") as Id<"masteryMissions"> | null;
         const mode = params.get("mode") as PracticeMode | null;
         const size = Number(params.get("size"));
         const validModes = Object.values(PRACTICE_MODES);
@@ -169,7 +169,7 @@ export function PracticeSession() {
         if (activityId && autoStartedMode.current !== activityId) {
             autoStartedMode.current = activityId;
             const profileId = String(learningProfileId);
-            void openLearningActivity({ learningProfileId, missionId: activityId }).then((launch) => {
+            void openLearningActivity({ learningProfileId, activityId }).then((launch) => {
                 if (practiceProfileRef.current !== profileId) return;
                 if (launch.kind !== "practice") throw new Error("This Activity does not open Practice");
                 setLearningActivityId(activityId);

@@ -5,7 +5,7 @@ import { seededRandom, shuffleWithSeed } from "@/domains/reading/lab/random";
 
 type TopicOverride = {
   topic: string;
-  domainId?: string;
+  interestAreaId?: string;
   isExploration?: boolean;
 };
 
@@ -21,7 +21,7 @@ type DescribedDirective = {
 
 export type ReadingLabScenario = {
   topic: string;
-  topicDomainId: string;
+  topicInterestAreaId: string;
   isExploration: boolean;
   angleDirective: Directive;
   take: DescribedDirective;
@@ -45,7 +45,7 @@ const ANGLES: Directive[] = [
   },
   {
     label: "cultural lens",
-    instruction: "Use a culturally plausible lens from the target language rather than a generic international summary.",
+    instruction: "Use a culturally plausible lens from the learning language rather than a generic international summary.",
   },
   {
     label: "small scene, larger idea",
@@ -132,8 +132,8 @@ function pick<T>(items: T[], seed: string, itemIndex: number): T {
   return shuffleWithSeed(items, seed)[itemIndex % items.length];
 }
 
-function fallbackTopicForDomain(domainId: string): string {
-  return INTEREST_AREA_LABELS[domainId]?.label ?? domainId.replaceAll("_", " ");
+function fallbackTopicForInterestArea(interestAreaId: string): string {
+  return INTEREST_AREA_LABELS[interestAreaId]?.label ?? interestAreaId.replaceAll("_", " ");
 }
 
 function selectTopic(
@@ -141,32 +141,32 @@ function selectTopic(
   itemIndex: number,
   seed: string,
   override?: TopicOverride | string,
-): Pick<ReadingLabScenario, "topic" | "topicDomainId" | "isExploration"> {
+): Pick<ReadingLabScenario, "topic" | "topicInterestAreaId" | "isExploration"> {
   if (override) {
     const normalized = typeof override === "string" ? { topic: override } : override;
     return {
       topic: normalized.topic,
-      topicDomainId: normalized.domainId || "custom",
+      topicInterestAreaId: normalized.interestAreaId || "custom",
       isExploration: normalized.isExploration ?? false,
     };
   }
 
-  const domains = profile.domains?.length ? profile.domains : ["general"];
-  const domainId = pick(domains, `${seed}-domain`, itemIndex);
-  const adjacentTopics = ADJACENT_TOPICS[domainId] ?? [];
+  const interestAreas = profile.interestAreas?.length ? profile.interestAreas : ["general"];
+  const interestAreaId = pick(interestAreas, `${seed}-interest-area`, itemIndex);
+  const adjacentTopics = ADJACENT_TOPICS[interestAreaId] ?? [];
   const shouldExplore = adjacentTopics.length > 0 && seededRandom(`${seed}-explore-${itemIndex}`) < 0.25;
 
   if (shouldExplore) {
     return {
-      topic: pick(adjacentTopics, `${seed}-adjacent-${domainId}`, itemIndex),
-      topicDomainId: domainId,
+      topic: pick(adjacentTopics, `${seed}-adjacent-${interestAreaId}`, itemIndex),
+      topicInterestAreaId: interestAreaId,
       isExploration: true,
     };
   }
 
   return {
-    topic: fallbackTopicForDomain(domainId),
-    topicDomainId: domainId,
+    topic: fallbackTopicForInterestArea(interestAreaId),
+    topicInterestAreaId: interestAreaId,
     isExploration: false,
   };
 }
@@ -177,7 +177,7 @@ export function selectReadingLabScenario(
   topicOverride?: TopicOverride | string,
   seedSalt = "reading-lab",
 ): ReadingLabScenario {
-  const seed = `${seedSalt}-${profile.persona}-${profile.proficiency}`;
+  const seed = `${seedSalt}-${profile.coachStyle}-${profile.proficiencyLevel}`;
   const topic = selectTopic(profile, itemIndex, seed, topicOverride);
 
   return {

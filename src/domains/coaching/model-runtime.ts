@@ -6,11 +6,11 @@ import type { ReadingLabSession } from "@/domains/reading/model";
 
 export type CoachProfile = Doc<"users"> & {
     learningProfileId: Doc<"learningProfiles">["_id"];
-    targetLanguage: Doc<"learningProfiles">["language"];
-    proficiency: NonNullable<Doc<"learningProfiles">["proficiency"]>;
-    domains: NonNullable<Doc<"learningProfiles">["domains"]>;
+    learningLanguage: Doc<"learningProfiles">["language"];
+    proficiencyLevel: NonNullable<Doc<"learningProfiles">["proficiency"]>;
+    interestAreas: NonNullable<Doc<"learningProfiles">["domains"]>;
     interests: NonNullable<Doc<"learningProfiles">["interests"]>;
-    persona: NonNullable<Doc<"learningProfiles">["persona"]>;
+    coachStyle: NonNullable<Doc<"learningProfiles">["persona"]>;
     learningGoals: NonNullable<Doc<"learningProfiles">["learningGoals"]>;
     trainingRhythm: NonNullable<Doc<"learningProfiles">["trainingRhythm"]>;
     exposureChannels: NonNullable<Doc<"learningProfiles">["exposureChannels"]>;
@@ -62,7 +62,7 @@ export type CoachQuickAction =
 
 export type CoachTurnContext = {
   profile: CoachProfile;
-  targetLanguage: string;
+  learningLanguage: string;
   userMessage: string;
   history: CoachMessage[];
   flow: CoachFlowContext;

@@ -122,7 +122,7 @@ export function useRoleplaySetup({
         pressure: preset?.pressure ?? selectedDifficulty.pressure,
         difficulty,
         castMode,
-        masteryMissionId: learningActivityId,
+        learningActivityId: learningActivityId,
       });
       if (!generated?.coachSessionId) throw new Error("Could not establish the coach session.");
       const started = await startRoleplay({ roleplaySessionId: generated._id });

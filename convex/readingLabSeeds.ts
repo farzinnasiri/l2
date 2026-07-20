@@ -3,7 +3,7 @@ import { internalQuery } from "./_generated/server";
 import {
   readingLabDifficultyValidator,
   readingLabLengthValidator,
-} from "./validators";
+} from "./schemaValidators";
 import { stableScore } from "../src/domains/reading/lab/random";
 
 const READING_SEED_POOL_LIMIT = 200;

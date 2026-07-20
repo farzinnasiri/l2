@@ -14,7 +14,7 @@ export const backfillUserCoachAccess = migrations.define({
   },
 });
 
-export const backfillMissionAvailability = migrations.define({
+export const backfillActivityAvailability = migrations.define({
   table: "masteryMissions",
   migrateOne: (_ctx, mission) => {
     if (mission.availability !== undefined) return;
@@ -23,5 +23,21 @@ export const backfillMissionAvailability = migrations.define({
         ? "anytime" as const
         : "coach_window" as const,
     };
+  },
+});
+
+export const backfillCoachSessionGeneralConversation = migrations.define({
+  table: "coachSessions",
+  migrateOne: (_ctx, coachSession) => {
+    if (coachSession.generalConversationId !== undefined || coachSession.legacyChatSessionId === undefined) return;
+    return { generalConversationId: coachSession.legacyChatSessionId };
+  },
+});
+
+export const removeLegacyCoachSessionConversationField = migrations.define({
+  table: "coachSessions",
+  migrateOne: (_ctx, coachSession) => {
+    if (coachSession.legacyChatSessionId === undefined) return;
+    return { legacyChatSessionId: undefined };
   },
 });

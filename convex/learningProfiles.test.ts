@@ -23,37 +23,37 @@ function asLearner(tokenIdentifier = "test|learning-profile") {
 async function completedProfile() {
   const fixture = asLearner();
   const created = await fixture.asUser.mutation(api.learningProfiles.create, {
-    language: "it",
+    learningLanguage: "it",
   });
   await fixture.asUser.mutation(api.learningProfiles.completeSetup, {
-    learningProfileId: created!._id,
-    proficiency: 5,
-    domains: ["news_events", "science"],
+    learningProfileId: created!.learningProfileId,
+    proficiencyLevel: 5,
+    interestAreas: ["news_events", "science"],
     interests: [],
-    persona: 2,
+    coachStyle: 2,
     learningGoals: [4],
     trainingRhythm: "flow",
     exposureChannels: ["l2_only"],
     coachSchedule: defaultCoachSchedule("flow", false),
   });
-  return { ...fixture, learningProfileId: created!._id };
+  return { ...fixture, learningProfileId: created!.learningProfileId };
 }
 
 describe("learning profile", () => {
   it("moves a new language profile through its setup lifecycle", async () => {
     const { asUser } = asLearner("test|setup");
-    const created = await asUser.mutation(api.learningProfiles.create, { language: "it" });
+    const created = await asUser.mutation(api.learningProfiles.create, { learningLanguage: "it" });
     expect(created).toMatchObject({
       setupStatus: "pending_setup",
       commitmentCompleted: false,
     });
 
     await asUser.mutation(api.learningProfiles.completeSetup, {
-      learningProfileId: created!._id,
-      proficiency: 2,
-      domains: [],
+      learningProfileId: created!.learningProfileId,
+      proficiencyLevel: 2,
+      interestAreas: [],
       interests: [],
-      persona: 1,
+      coachStyle: 1,
       learningGoals: [1],
       trainingRhythm: "flow",
       exposureChannels: ["l2_only"],
@@ -61,7 +61,7 @@ describe("learning profile", () => {
     });
 
     await expect(asUser.query(api.learningProfiles.get, {
-      learningProfileId: created!._id,
+      learningProfileId: created!.learningProfileId,
     })).resolves.toMatchObject({
       setupStatus: "completed",
       commitmentCompleted: true,
@@ -84,7 +84,7 @@ describe("learning profile", () => {
     expect(learner).toMatchObject({ displayName: "Farzin" });
     expect(learner).not.toHaveProperty("domains");
     expect(profile).toMatchObject({
-      domains: ["news_events", "science"],
+      interestAreas: ["news_events", "science"],
       interests: ["formula_one", "physics"],
     });
   });

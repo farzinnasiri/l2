@@ -1,7 +1,7 @@
 import { INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
 import {
     interestById,
-    MAX_DIGEST_INTERESTS,
+    MAX_READING_INTERESTS,
 } from "@/domains/learning-profile/interests";
 
 export type DeliveryInterest = {
@@ -19,7 +19,7 @@ export function normalizeDeliveryInterestIds(ids: readonly string[] | undefined)
         if (seen.has(id) || !interestById(id)) continue;
         seen.add(id);
         normalized.push(id);
-        if (normalized.length === MAX_DIGEST_INTERESTS) break;
+        if (normalized.length === MAX_READING_INTERESTS) break;
     }
 
     return normalized;

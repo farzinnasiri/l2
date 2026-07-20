@@ -5,7 +5,7 @@ import { Check, Search, X } from "lucide-react";
 import {
     INTEREST_CATEGORIES,
     interestById,
-    MAX_DIGEST_INTERESTS,
+    MAX_READING_INTERESTS,
 } from "@/domains/learning-profile/interests";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ export function InterestPicker({ value, onChange, compact = false, className }: 
     const [categoryId, setCategoryId] = useState<string>(INTEREST_CATEGORIES[0].id);
     const [query, setQuery] = useState("");
     const normalizedQuery = query.trim().toLocaleLowerCase();
-    const atLimit = value.length >= MAX_DIGEST_INTERESTS;
+    const atLimit = value.length >= MAX_READING_INTERESTS;
 
     const visibleItems = useMemo(() => {
         if (normalizedQuery) {
@@ -51,7 +51,7 @@ export function InterestPicker({ value, onChange, compact = false, className }: 
                     "shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums",
                     atLimit ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground",
                 )}>
-                    {value.length}/{MAX_DIGEST_INTERESTS}
+                    {value.length}/{MAX_READING_INTERESTS}
                 </span>
             </div>
 

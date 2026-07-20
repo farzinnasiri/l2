@@ -10,8 +10,8 @@ export type PracticeActivityLaunch = {
 };
 
 export type DailyDeliveryActivityLaunch = {
-  kind: "digest";
-  digestItemId: string;
+  kind: "reading";
+  readingId: string;
 };
 
 export type ReadingActivityLaunch = {
@@ -19,7 +19,7 @@ export type ReadingActivityLaunch = {
   format: "essay" | "article" | "dialogue" | "letter";
   topic: string;
   topicSource: "interest" | "adjacent" | "custom" | "surprise";
-  domainId?: string;
+  interestAreaId?: string;
   length: "short" | "medium" | "long";
   difficulty: "simple" | "adaptive" | "challenge";
 };
@@ -47,7 +47,7 @@ export type GuidedLearningActivityLaunch = {
 export type CaptureActivityLaunch = {
   kind: "capture";
   targetCount: number;
-  domainId?: string;
+  interestAreaId?: string;
 };
 
 export type LearningActivityLaunch =

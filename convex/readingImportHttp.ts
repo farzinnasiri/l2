@@ -7,7 +7,7 @@ import { READING_IMPORT_LIMITS } from "../src/domains/reading/import-config";
 const profileForImport = makeFunctionReference<
   "query",
   { tokenIdentifier: string; learningProfileId: Id<"learningProfiles"> },
-  { userId: Id<"users">; learningProfileId: Id<"learningProfiles">; targetLanguage: LanguageCode } | null
+  { userId: Id<"users">; learningProfileId: Id<"learningProfiles">; learningLanguage: LanguageCode } | null
 >("readingImports:profileForImport");
 
 const processImport = makeFunctionReference<
@@ -15,7 +15,7 @@ const processImport = makeFunctionReference<
   {
     userId: Id<"users">;
     learningProfileId: Id<"learningProfiles">;
-    targetLanguage: LanguageCode;
+    learningLanguage: LanguageCode;
     source:
       | { kind: "text"; text: string }
       | { kind: "images"; storageIds: Array<Id<"_storage">> }
@@ -115,7 +115,7 @@ export const importReading = httpAction(async (ctx, request) => {
       {
         userId: profile.userId,
         learningProfileId: profile.learningProfileId,
-        targetLanguage: profile.targetLanguage,
+        learningLanguage: profile.learningLanguage,
         source,
       },
     );

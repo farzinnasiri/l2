@@ -136,7 +136,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
     useEffect(() => {
         if (activeLearningProfile?.voice) setVoice(activeLearningProfile.voice);
         if (activeLearningProfile?.speed) setSpeed(activeLearningProfile.speed as Speed);
-    }, [activeLearningProfile?._id, activeLearningProfile?.voice, activeLearningProfile?.speed, setVoice, setSpeed]);
+    }, [activeLearningProfile?.learningProfileId, activeLearningProfile?.voice, activeLearningProfile?.speed, setVoice, setSpeed]);
 
     // Capture initial state when dialog opens
     useEffect(() => {
@@ -171,10 +171,10 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
             if (!learningProfileId) throw new Error("No active learning profile");
             await updateLearningProfile({ learningProfileId, interests: interestDraft });
             playSound("notification.success");
-            toast.success("Daily Digest interests saved");
+            toast.success("Reading interests saved");
             setEditingInterests(false);
         } catch (error) {
-            console.error("Failed to save Daily Digest interests", error);
+            console.error("Failed to save reading interests", error);
             playSound("notification.error");
             toast.error("Failed to save interests");
         } finally {
@@ -228,13 +228,13 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
             </DialogTrigger>
             <DialogContent className="flex h-[min(680px,calc(100dvh-2rem))] max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>{editingInterests ? "Daily Digest interests" : "Settings"}</DialogTitle>
+                    <DialogTitle>{editingInterests ? "Reading interests" : "Settings"}</DialogTitle>
                 </DialogHeader>
 
                 {editingInterests ? (
                     <div className="min-h-0 flex-1 overflow-y-auto py-2 pr-1">
                         <p className="mb-5 text-sm text-muted-foreground">
-                            New choices shape future Daily Digests. Existing readings stay unchanged.
+                            New choices shape future daily readings. Existing readings stay unchanged.
                         </p>
                         <InterestPicker value={interestDraft} onChange={setInterestDraft} compact />
                     </div>
@@ -333,7 +333,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                     </div>
                                     <div className="flex flex-col gap-2 py-1 border-b border-muted/30">
                                         <div className="flex items-center justify-between gap-3">
-                                            <span className="text-[10px] text-muted-foreground uppercase font-semibold">Daily Digest interests</span>
+                                            <span className="text-[10px] text-muted-foreground uppercase font-semibold">Reading interests</span>
                                             <Button
                                                 type="button"
                                                 variant="ghost"
@@ -357,7 +357,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                                     </div>
                                                 ) : null;
                                             }) : (
-                                                <span className="text-xs text-muted-foreground">Using your broad domains until you choose specific interests.</span>
+                                                <span className="text-xs text-muted-foreground">Using your interest areas until you choose specific interests.</span>
                                             )}
                                         </div>
                                     </div>
@@ -569,7 +569,7 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                             <SelectItem key={code} value={code} className="py-3">
                                                 <span className="mr-2 text-xl">{LANGUAGES[code].flag}</span>
                                                 {LANGUAGES[code].label}
-                                                {profiles.find((profile) => profile.language === code)?.setupStatus !== "completed" && (
+                                                {profiles.find((profile) => profile.learningLanguage === code)?.setupStatus !== "completed" && (
                                                     <span className="ml-2 text-xs text-muted-foreground">Set up</span>
                                                 )}
                                             </SelectItem>

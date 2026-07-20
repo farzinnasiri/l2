@@ -11,6 +11,7 @@ import { emitSuccess } from "./platform/observability/wide_events";
 import { resolveCoachEntitlement } from "./domains/coach_access/policy";
 import { instantForLocal, addLocalDays } from "./domains/coach_access/time";
 import { activeCoachAppointment, coachAppointmentForRange } from "./domains/coach_access/appointments";
+import type { LearningActivityLaunch } from "../src/domains/learning-plan/model";
 
 const dateArgs = {
   learningProfileId: v.id("learningProfiles"),
@@ -38,13 +39,39 @@ async function insertActivities(ctx: MutationCtx, input: {
       detail: activity.detail,
       reasonCode: activity.reasonCode,
       status: "pending",
-      launch: activity.launch as Doc<"masteryMissions">["launch"],
+      launch: storedActivityLaunch(activity.launch),
       availability: activity.availability,
       selectionScore: activity.selectionScore,
       createdAt: now,
       updatedAt: now,
     });
   }
+}
+
+function storedActivityLaunch(launch: LearningActivityLaunch): Doc<"masteryMissions">["launch"] {
+  if (launch.kind === "reading") {
+    return { kind: "digest", digestItemId: launch.readingId as Doc<"digestItems">["_id"] };
+  }
+  if (launch.kind === "reading_lab") {
+    const { interestAreaId, ...rest } = launch;
+    return { ...rest, domainId: interestAreaId };
+  }
+  if (launch.kind === "capture") {
+    const { interestAreaId, ...rest } = launch;
+    return { ...rest, domainId: interestAreaId };
+  }
+  return launch;
+}
+
+function learningActivityLaunch(activity: Doc<"masteryMissions">) {
+  if (activity.launch.kind === "digest") {
+    return { kind: "reading" as const, readingId: activity.launch.digestItemId };
+  }
+  if (activity.launch.kind === "reading_lab" || activity.launch.kind === "capture") {
+    const { domainId, ...rest } = activity.launch;
+    return { ...rest, interestAreaId: domainId };
+  }
+  return activity.launch;
 }
 
 export const getOverview = query({
@@ -154,11 +181,11 @@ export const ensureForAppointment = internalMutation({
   },
 });
 
-export const openMission = mutation({
-  args: { learningProfileId: v.id("learningProfiles"), missionId: v.id("masteryMissions") },
+export const openActivity = mutation({
+  args: { learningProfileId: v.id("learningProfiles"), activityId: v.id("masteryMissions") },
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const activity = await ctx.db.get(args.missionId);
+    const activity = await ctx.db.get(args.activityId);
     if (!activity || activity.learningProfileId !== learningProfile._id) throw new ConvexError("Activity not found");
     if (activity.status === "completed" || activity.status === "replaced") {
       throw new ConvexError("This Activity is no longer available");
@@ -175,7 +202,7 @@ export const openMission = mutation({
       }
     }
     if (activity.status === "pending") {
-      await ctx.db.patch(args.missionId, { status: "in_progress", startedAt: Date.now(), updatedAt: Date.now() });
+      await ctx.db.patch(args.activityId, { status: "in_progress", startedAt: Date.now(), updatedAt: Date.now() });
     }
     await emitSuccess(ctx, "mastery_mission_open", String(userId), {
       "mastery.mission_id": String(activity._id),
@@ -183,15 +210,15 @@ export const openMission = mutation({
       "mastery.family": activity.family,
       "mastery.launch_kind": activity.launch.kind,
     });
-    return activity.launch;
+    return learningActivityLaunch(activity);
   },
 });
 
-export const swapMission = mutation({
-  args: { learningProfileId: v.id("learningProfiles"), missionId: v.id("masteryMissions") },
+export const swapActivity = mutation({
+  args: { learningProfileId: v.id("learningProfiles"), activityId: v.id("masteryMissions") },
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const activity = await ctx.db.get(args.missionId);
+    const activity = await ctx.db.get(args.activityId);
     if (!activity || activity.learningProfileId !== learningProfile._id) throw new ConvexError("Activity not found");
     if (activity.status !== "pending" && activity.status !== "blocked") throw new ConvexError("Only an unstarted Activity can be swapped");
     const plan = await ctx.db.get(activity.planId);

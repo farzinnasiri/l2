@@ -53,11 +53,11 @@ export const STORY_PIPELINE_CONFIG = {
 } as const;
 
 export const pickStoryLength = (
-    proficiency: number,
+    proficiencyLevel: number,
     itemIndex: number,
     seed: string
 ): StoryLength => {
-    const mix = STORY_PIPELINE_CONFIG.lengthMixByLevel[proficiency] || STORY_PIPELINE_CONFIG.lengthMixByLevel[3];
+    const mix = STORY_PIPELINE_CONFIG.lengthMixByLevel[proficiencyLevel] || STORY_PIPELINE_CONFIG.lengthMixByLevel[3];
     const shuffled = shuffleWithSeed(mix, seed);
     return shuffled[itemIndex % shuffled.length];
 };

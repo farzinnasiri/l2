@@ -21,7 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { Reading, ReadingMode, ReadingParagraph, ReadingSentence as ReadingSentenceModel } from "@/domains/reading/model";
 import { Speed } from "@/platform/audio/model";
-import { FEED_CONFIG } from "@/domains/reading/config";
+import { READING_CONFIG } from "@/domains/reading/config";
 import { Button } from "@/components/ui/button";
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
 import { TTSSegment, useTTS } from "@/platform/audio/tts-context";
@@ -161,7 +161,7 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
 
                     {/* Mode selector */}
                     <div className={`${CONTROL_PILL} mx-auto mt-6 flex w-fit gap-1`}>
-                        {FEED_CONFIG.readingModes.map((m) => {
+                        {READING_CONFIG.readingModes.map((m) => {
                             const Icon = MODE_ICONS[m];
                             const isActive = mode === m;
 

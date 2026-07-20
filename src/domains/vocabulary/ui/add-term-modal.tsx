@@ -126,7 +126,7 @@ export function AddTermModal({ onTermAdded, learningActivityId, defaultOpen = fa
                 meanings: finalMeanings,
                 notes,
                 status: parseSrsLevel(status),
-                masteryMissionId: learningActivityId,
+                learningActivityId: learningActivityId,
             });
             if (!saved) {
                 throw new Error("Term was not saved");

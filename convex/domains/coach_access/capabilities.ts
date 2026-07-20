@@ -15,7 +15,7 @@ type CapabilityDefinition = {
 };
 
 export const COACH_CAPABILITIES = {
-  general_chat: {
+  general_conversation: {
     resultPersistence: "required",
     ai: { kind: "coach_chat", fallbackDailyLimit: 200 },
   },

@@ -30,6 +30,8 @@ export interface LearningProfile {
   exposureChannels: ExposureChannel[];
   setupStatus: LearningProfileSetupStatus;
   commitmentCompleted: boolean;
+  voice?: string;
+  speed?: string;
   createdAt: number;
   updatedAt: number;
 }

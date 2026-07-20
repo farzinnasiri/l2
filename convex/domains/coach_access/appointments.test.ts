@@ -303,13 +303,13 @@ describe("coach schedule persistence", () => {
       });
     });
 
-    await expect(t.mutation(api.mastery.openMission, { learningProfileId, missionId }))
+    await expect(t.mutation(api.learningPlan.openActivity, { learningProfileId, activityId: missionId }))
       .rejects.toThrow("COACH_CAPABILITY_UNAVAILABLE");
     await t.run(async (ctx) => {
       const entitlement = await ctx.db.query("coachEntitlements").withIndex("by_userId", (q) => q.eq("userId", userId)).unique();
       if (entitlement) await ctx.db.patch(entitlement._id, { accessMode: "unrestricted" });
     });
-    await expect(t.mutation(api.mastery.openMission, { learningProfileId, missionId }))
+    await expect(t.mutation(api.learningPlan.openActivity, { learningProfileId, activityId: missionId }))
       .resolves.toMatchObject({ kind: "roleplay" });
   });
 });

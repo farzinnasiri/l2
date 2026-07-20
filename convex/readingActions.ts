@@ -25,7 +25,7 @@ type PrepareResult =
       recentTopics: string[];
       recentInterestIds: string[];
       profile: ReadingGenerationProfile & {
-        domains: string[];
+        interestAreas: string[];
         interests: string[];
       };
     };
@@ -35,13 +35,13 @@ export const generateForProfile = internalAction({
     learningProfileId: v.id("learningProfiles"),
   },
   handler: async (ctx, args): Promise<{ generated: number; reason: string }> => {
-    const claim: PrepareResult = await ctx.runMutation(internal.digest.prepareGeneration, args);
+    const claim: PrepareResult = await ctx.runMutation(internal.readings.prepareGeneration, args);
     if (!claim.shouldGenerate) return { generated: 0, reason: claim.reason };
 
     const event = createConvexWideEvent("daily_digest_generation")
       .setUser(String(claim.userId), {
-        proficiency: claim.profile.proficiency,
-        targetLanguage: claim.profile.targetLanguage,
+        proficiencyLevel: claim.profile.proficiencyLevel,
+        learningLanguage: claim.profile.learningLanguage,
       })
       .set("digest.date", claim.date)
       .set("digest.requested_count", claim.count)
@@ -59,15 +59,15 @@ export const generateForProfile = internalAction({
       }, async (trace): Promise<GeneratedReadingInput[]> => {
         event.set("ai.trace_id", trace.traceId);
         const generatedItems: GeneratedReadingInput[] = [];
-        const { domains, interests, ...generationProfile } = claim.profile;
+        const { interestAreas, interests, ...generationProfile } = claim.profile;
         const interestPlan = planDeliveryInterests({
           interestIds: interests,
-          legacyDomainIds: domains,
+          legacyDomainIds: interestAreas,
           date: claim.date,
           count: claim.count,
           recentInterestIds: claim.recentInterestIds,
         });
-        const allInterests = resolveDeliveryInterests(interests, domains);
+        const allInterests = resolveDeliveryInterests(interests, interestAreas);
         for (let start = 0; start < claim.count; start += 2) {
           const indexes = Array.from(
             { length: Math.min(2, claim.count - start) },
@@ -78,7 +78,7 @@ export const generateForProfile = internalAction({
             interest: interestPlan[index],
             allInterests,
             itemIndex: index,
-            length: dailyReadingLength(generationProfile.proficiency, index),
+            length: dailyReadingLength(generationProfile.proficiencyLevel, index),
             date: claim.date,
             recentTopics: [...claim.recentTopics, ...generatedItems.map((item) => item.topic)],
             entropyNonce: `${args.learningProfileId}:${claim.date}:${index}:${crypto.randomUUID()}`,
@@ -89,7 +89,7 @@ export const generateForProfile = internalAction({
       });
 
       const saved: Array<{ _id: Id<"digestItems"> }> = await ctx.runMutation(
-        internal.digest.completeGeneration,
+        internal.readings.completeGeneration,
         { learningProfileId: args.learningProfileId, date: claim.date, attemptCount: claim.attemptCount, items },
       );
       event
@@ -100,8 +100,8 @@ export const generateForProfile = internalAction({
       await scheduleWideEvent(ctx, event);
       return { generated: saved.length, reason: "complete" };
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Digest generation failed";
-      await ctx.runMutation(internal.digest.failGeneration, {
+      const message = error instanceof Error ? error.message : "Daily reading generation failed";
+      await ctx.runMutation(internal.readings.failGeneration, {
         learningProfileId: args.learningProfileId,
         date: claim.date,
         attemptCount: claim.attemptCount,

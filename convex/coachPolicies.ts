@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { coachPolicySettingsValidator, coachScheduleAllowanceValidator } from "./validators";
+import { coachPolicySettingsValidator, coachScheduleAllowanceValidator } from "./schemaValidators";
 import {
   activePolicy,
   cachePolicyForEntitlement,

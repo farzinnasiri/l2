@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { ActionCtx } from "../../_generated/server";
 import type { Id } from "../../_generated/dataModel";
-import { api, internal } from "../../_generated/api";
+import { internal } from "../../_generated/api";
 import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
 
 export function boundedText(value: string, name: string, maxLength: number) {
@@ -19,9 +19,7 @@ export async function requireAiAccess(
 ): Promise<CoachProfile> {
   const [account, learningProfile] = await Promise.all([
     ctx.runQuery(internal.accessPlans.getCurrentAccount, {}),
-    learningProfileId
-      ? ctx.runQuery(api.learningProfiles.get, { learningProfileId })
-      : ctx.runQuery(api.learningProfiles.getActive, {}),
+    ctx.runQuery(internal.learningProfiles.getStored, { learningProfileId }),
   ]);
   if (!account || !learningProfile || learningProfile.setupStatus !== "completed") {
     throw new ConvexError("Complete this language setup first.");
@@ -35,11 +33,11 @@ export async function requireAiAccess(
   return {
     ...account,
     learningProfileId: learningProfile._id,
-    targetLanguage: learningProfile.language,
-    proficiency: learningProfile.proficiency ?? 1,
-    domains: learningProfile.domains ?? [],
+    learningLanguage: learningProfile.language,
+    proficiencyLevel: learningProfile.proficiency ?? 1,
+    interestAreas: learningProfile.domains ?? [],
     interests: learningProfile.interests ?? [],
-    persona: learningProfile.persona ?? 1,
+    coachStyle: learningProfile.persona ?? 1,
     learningGoals: learningProfile.learningGoals ?? [],
     trainingRhythm: learningProfile.trainingRhythm ?? "flow",
     exposureChannels: learningProfile.exposureChannels ?? ["l2_only"],

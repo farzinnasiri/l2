@@ -5,7 +5,7 @@ import {
   coachAccessModeValidator,
   coachCapabilityValidator,
   coachProfileValidator,
-} from "./validators";
+} from "./schemaValidators";
 import { resolveCoachEntitlement } from "./domains/coach_access/policy";
 import { localDateAt } from "./domains/coach_access/time";
 import { internal } from "./_generated/api";
@@ -16,6 +16,7 @@ import {
 import { coachCapabilityDefinition } from "./domains/coach_access/capabilities";
 import { activeCoachAppointment } from "./domains/coach_access/appointments";
 import { emitSuccess } from "./platform/observability/wide_events";
+import type { CoachCapability } from "../src/domains/coach-access/model";
 
 const reservationValidator = v.object({
   claimId: v.id("coachAccessClaims"),
@@ -46,15 +47,19 @@ function coachProfile(user: Doc<"users">, profile: Doc<"learningProfiles">) {
   return {
     ...user,
     learningProfileId: profile._id,
-    targetLanguage: profile.language,
-    proficiency: profile.proficiency ?? 1,
-    domains: profile.domains ?? [],
+    learningLanguage: profile.language,
+    proficiencyLevel: profile.proficiency ?? 1,
+    interestAreas: profile.domains ?? [],
     interests: profile.interests ?? [],
-    persona: profile.persona ?? 1,
+    coachStyle: profile.persona ?? 1,
     learningGoals: profile.learningGoals ?? [],
     trainingRhythm: profile.trainingRhythm ?? "flow",
     exposureChannels: profile.exposureChannels ?? ["l2_only"],
   };
+}
+
+function storedCapability(capability: CoachCapability): Doc<"coachAccessClaims">["capability"] {
+  return capability === "general_conversation" ? "general_chat" : capability;
 }
 
 export const reserve = internalMutation({
@@ -63,7 +68,7 @@ export const reserve = internalMutation({
     capability: coachCapabilityValidator,
     accessKey: v.string(),
     coachSessionId: v.optional(v.id("coachSessions")),
-    generalChatSessionId: v.optional(v.id("chatSessions")),
+    generalConversationId: v.optional(v.id("chatSessions")),
   },
   returns: reservationValidator,
   handler: async (ctx, args) => {
@@ -101,7 +106,7 @@ export const reserve = internalMutation({
     if (!unrestricted) {
       const flow = capability.structuredFlow;
       if (flow && !entitlement.settings.enabledStructuredFlows.includes(flow)) throw accessError("COACH_CAPABILITY_UNAVAILABLE");
-      if (args.capability === "general_chat") {
+      if (args.capability === "general_conversation") {
         if (appointment?.freeConversationEndsAt && now >= appointment.freeConversationEndsAt) throw accessError("COACH_FREE_CONVERSATION_ENDED");
       } else if (args.coachSessionId) {
         const session = await ctx.db.get(args.coachSessionId);
@@ -115,11 +120,11 @@ export const reserve = internalMutation({
 
     let usage = await ctx.db.query("coachUsageDays")
       .withIndex("by_learningProfileId_and_localDate", (q) => q.eq("learningProfileId", learningProfile._id).eq("localDate", localDate)).unique();
-    if (!unrestricted && args.capability === "general_chat" && !appointment) {
-      const generalSession = args.generalChatSessionId ? await ctx.db.get(args.generalChatSessionId) : null;
-      if (!generalSession || generalSession.learningProfileId !== learningProfile._id) throw new ConvexError("Chat session not found");
-      const startsSession = generalSession.limitedAccessLocalDate !== localDate;
-      const sessionTurnsUsed = startsSession ? 0 : (generalSession.limitedTurnsUsed ?? 0);
+    if (!unrestricted && args.capability === "general_conversation" && !appointment) {
+      const generalConversation = args.generalConversationId ? await ctx.db.get(args.generalConversationId) : null;
+      if (!generalConversation || generalConversation.learningProfileId !== learningProfile._id) throw new ConvexError("General conversation not found");
+      const startsSession = generalConversation.limitedAccessLocalDate !== localDate;
+      const sessionTurnsUsed = startsSession ? 0 : (generalConversation.limitedTurnsUsed ?? 0);
       if (sessionTurnsUsed >= entitlement.settings.limitedGeneralTurnsPerSession) throw accessError("COACH_SESSION_BUDGET_EXHAUSTED");
       if (startsSession && (usage?.limitedSessionsUsed ?? 0) >= entitlement.settings.limitedSessionsPerLocalDay) {
         throw accessError("COACH_DAILY_SESSION_BUDGET_EXHAUSTED");
@@ -147,10 +152,10 @@ export const reserve = internalMutation({
         usage = (await ctx.db.get(usageId))!;
       }
       if (startsSession) {
-        await ctx.db.patch(generalSession._id, { limitedAccessLocalDate: localDate, limitedTurnsUsed: 0, updatedAt: now });
+        await ctx.db.patch(generalConversation._id, { limitedAccessLocalDate: localDate, limitedTurnsUsed: 0, updatedAt: now });
         await emitSuccess(ctx, "coach_limited_chat_start", String(user._id), {
           "coach_chat.learning_profile_id": String(learningProfile._id),
-          "coach_chat.session_id": String(generalSession._id),
+          "coach_chat.session_id": String(generalConversation._id),
           "coach_chat.daily_sessions_used": usage?.limitedSessionsUsed ?? 0,
         });
       }
@@ -186,7 +191,7 @@ export const reserve = internalMutation({
     if (appointment) leaseExpiresAt ??= appointment.endAt + entitlement.settings.structuredFlowGraceMinutes * 60_000;
     const claim = {
       learningProfileId: learningProfile._id,
-      capability: args.capability,
+      capability: storedCapability(args.capability),
       aiKind: capability.ai?.kind,
       aiReservationActive: capability.ai ? true : undefined,
       accessKey: args.accessKey,
@@ -196,7 +201,7 @@ export const reserve = internalMutation({
       status: "reserved" as const,
       reservationReleasedAt: undefined,
       leaseExpiresAt,
-      generalChatSessionId: args.generalChatSessionId,
+      generalChatSessionId: args.generalConversationId,
       expiresAt: now + 10 * 60_000,
       createdAt: now,
       updatedAt: now,

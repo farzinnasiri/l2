@@ -21,7 +21,7 @@ export default function LibraryPage() {
   const router = useRouter();
   const [latestTerm, setLatestTerm] = useState<Term | null>(null);
   const [learningActivityId, setLearningActivityId] = useState<Id<"masteryMissions"> | null>(null);
-  const openLearningActivity = useMutation(api.mastery.openMission);
+  const openLearningActivity = useMutation(api.learningPlan.openActivity);
   const { learningProfileId } = useLanguage();
   const activityOpened = useRef(false);
 
@@ -38,10 +38,10 @@ export default function LibraryPage() {
 
   useEffect(() => {
     if (!user || !learningProfileId || activityOpened.current) return;
-    const activityId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
+    const activityId = new URLSearchParams(window.location.search).get("activity") as Id<"masteryMissions"> | null;
     if (!activityId) return;
     activityOpened.current = true;
-    void openLearningActivity({ learningProfileId, missionId: activityId }).then((launch) => {
+    void openLearningActivity({ learningProfileId, activityId }).then((launch) => {
       if (launch.kind === "capture") setLearningActivityId(activityId);
     });
   }, [learningProfileId, openLearningActivity, user]);

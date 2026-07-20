@@ -8,8 +8,8 @@ import {
   readingLabFormatValidator,
   readingLabLengthValidator,
   readingLabTopicSourceValidator,
-} from "./validators";
-import { generateReadingLabContent } from "./platform/ai/reading_lab";
+} from "./schemaValidators";
+import { generateReadingLabContent, type ReadingLabScenarioMeta } from "./platform/ai/reading_lab";
 import type { Doc, Id } from "./_generated/dataModel";
 import { boundedText } from "./platform/ai/access";
 import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
@@ -18,31 +18,37 @@ import { LANGUAGES } from "../src/domains/learning-profile/languages";
 
 type GenerateReadingLabResult = Doc<"readingLabPieces"> | null;
 
+function storedScenario(scenario: ReadingLabScenarioMeta | undefined) {
+  if (!scenario) return undefined;
+  const { interestAreaId, ...rest } = scenario;
+  return { ...rest, domainId: interestAreaId };
+}
+
 export const generate = action({
   args: {
-    sessionId: v.id("chatSessions"),
+    generalConversationId: v.id("chatSessions"),
     format: readingLabFormatValidator,
     topic: v.string(),
     topicSource: readingLabTopicSourceValidator,
-    domainId: v.optional(v.string()),
+    interestAreaId: v.optional(v.string()),
     length: readingLabLengthValidator,
     difficulty: readingLabDifficultyValidator,
-    masteryMissionId: v.optional(v.id("masteryMissions")),
+    learningActivityId: v.optional(v.id("masteryMissions")),
     clientRequestId: v.string(),
   },
   handler: async (ctx, args): Promise<GenerateReadingLabResult> => {
-    const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
-      sessionId: args.sessionId,
+    const learningProfile = await ctx.runQuery(internal.generalConversations.getLearningProfile, {
+      generalConversationId: args.generalConversationId,
     });
     const reservation = await ctx.runMutation(internal.coachAccess.reserve, {
       learningProfileId: learningProfile._id,
       capability: "reading_lab_start",
-      accessKey: `reading-lab:${args.sessionId}:${args.clientRequestId}`,
+      accessKey: `reading-lab:${args.generalConversationId}:${args.clientRequestId}`,
     });
     const profile = reservation.profile;
     const language = LANGUAGES[learningProfile.language].label;
     const event = createConvexWideEvent("reading_lab_generate")
-      .setUser(String(profile._id), { proficiency: profile.proficiency })
+      .setUser(String(profile._id), { proficiencyLevel: profile.proficiencyLevel })
       .set("request.language", language)
       .set("request.format", args.format)
       .set("request.length", args.length)
@@ -54,7 +60,7 @@ export const generate = action({
         learningProfileId: learningProfile._id,
         length: args.length,
         difficulty: args.difficulty,
-        seed: `${args.sessionId}:${Date.now()}`,
+        seed: `${args.generalConversationId}:${Date.now()}`,
       });
       const request = {
         format: args.format,
@@ -65,11 +71,12 @@ export const generate = action({
         language,
         vocabularySeeds,
       };
-      const requestWithDomain = args.domainId ? { ...request, domainId: args.domainId } : request;
+      const requestWithInterestArea = args.interestAreaId ? { ...request, interestAreaId: args.interestAreaId } : request;
+      const storedRequest = args.interestAreaId ? { ...request, domainId: args.interestAreaId } : request;
       const pendingResult = await ctx.runMutation(internal.readingLab.createPending, {
-        sessionId: args.sessionId,
-        request: requestWithDomain,
-        masteryMissionId: args.masteryMissionId,
+        generalConversationId: args.generalConversationId,
+        request: storedRequest,
+        learningActivityId: args.learningActivityId,
         clientRequestId: args.clientRequestId,
         appointmentOccurrenceId: reservation.appointmentId,
         accessLeaseExpiresAt: reservation.leaseExpiresAt,
@@ -80,7 +87,7 @@ export const generate = action({
       if (!pendingResult.created) {
         if (pendingSession.status === "ready") {
           await ctx.runMutation(internal.coachAccess.settleByAccessKey, {
-            accessKey: `reading-lab:${args.sessionId}:${args.clientRequestId}`,
+            accessKey: `reading-lab:${args.generalConversationId}:${args.clientRequestId}`,
           });
         }
         return pendingSession;
@@ -89,7 +96,7 @@ export const generate = action({
       const generated = await withL2AiTrace({
         actorId: String(profile._id),
         feature: "reading_lab_generation",
-        sessionId: String(args.sessionId),
+        sessionId: String(args.generalConversationId),
         properties: {
           "reading.id": String(activeSession._id),
           "reading.format": args.format,
@@ -99,12 +106,12 @@ export const generate = action({
         event.set("ai.trace_id", trace.traceId);
         return await generateReadingLabContent(
           profile,
-          requestWithDomain,
+          requestWithInterestArea,
           async (status, scenario) => {
             await ctx.runMutation(internal.readingLab.updateProgress, {
               id: activeSession._id as Id<"readingLabPieces">,
               status,
-              scenario,
+              scenario: storedScenario(scenario),
             });
           },
         );
@@ -117,7 +124,7 @@ export const generate = action({
         hook: generated.hook,
         paragraphs: generated.paragraphs,
         coachPrompt: generated.coachPrompt,
-        scenario: generated.scenario,
+        scenario: storedScenario(generated.scenario)!,
         coachAccessClaimId: reservation.claimId,
       }) as GenerateReadingLabResult;
       event.endTiming("total").set("reading.id", String(activeSession._id)).success();

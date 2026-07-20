@@ -37,7 +37,7 @@ export interface CoachMessageBubbleProps {
     speakerLabel?: string;
     /** Whether speaking is currently active for this message */
     isSpeaking?: boolean;
-    /** Uses the shared Digest-style playback speed selector */
+    /** Uses the shared reading playback speed selector. */
     ttsSpeedControls?: boolean;
     /** Called when text inside this bubble is selected */
     onTextSelection?: (selection: ReadingSelection) => void;

@@ -8,7 +8,7 @@ import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useTTS } from "@/platform/audio/tts-context";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { createWideEvent } from "@/platform/observability/wide-events";
-import { FEED_CONFIG } from "@/domains/reading/config";
+import { READING_CONFIG } from "@/domains/reading/config";
 import type { Reading, ReadingMode, ReadingSelection } from "../model";
 import { extractSentenceSelectionContext } from "../selection";
 import { playbackPosition } from "../playback";
@@ -35,15 +35,15 @@ export function useReaderSession({
 }: ReaderSessionInput) {
   const { user } = useAuth();
   const { stop: stopTTS, activeSegmentId } = useTTS();
-  const updateReadProgress = useMutation(api.digest.updateProgress);
-  const toggleBookmark = useMutation(api.digest.toggleBookmark);
+  const updateReadProgress = useMutation(api.readings.updateProgress);
+  const toggleBookmark = useMutation(api.readings.toggleBookmark);
   const { playSound } = useSoundEffects();
   const lastPersistedCheckpoint = useRef<string | null>(null);
   const completionStarted = useRef(false);
   const contentRef = useRef<HTMLDivElement>(null);
 
   const [phase, setPhase] = useState<ReadingPhase>("start");
-  const [mode, setMode] = useState<ReadingMode>(FEED_CONFIG.defaultReadingMode);
+  const [mode, setMode] = useState<ReadingMode>(READING_CONFIG.defaultReadingMode);
   const [showTranslation, setShowTranslation] = useState(false);
   const [sentenceIndex, setSentenceIndex] = useState(0);
   const [paragraphIndex, setParagraphIndex] = useState(0);
@@ -130,7 +130,7 @@ export function useReaderSession({
       id: reading.id as Id<"digestItems">,
       progress: nextProgress,
       currentSentenceIndex: currentIndex,
-      masteryMissionId: learningActivityId,
+      learningActivityId: learningActivityId,
     });
   }, [learningActivityId, reading.id, updateReadProgress]);
 

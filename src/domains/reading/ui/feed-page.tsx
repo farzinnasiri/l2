@@ -9,7 +9,7 @@ import { useReadingNavigation } from "@/domains/reading/ui/reading-context";
 import { ReadingCard } from "@/domains/reading/ui/reading-card";
 import { ReadingReader } from "@/domains/reading/ui/reader";
 import type { Reading } from "@/domains/reading/model";
-import { FEED_CONFIG } from "@/domains/reading/config";
+import { READING_CONFIG } from "@/domains/reading/config";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -45,7 +45,7 @@ export default function FeedPage() {
     const [targetReadingId, setTargetReadingId] = useState<string | null>(null);
     const [addReadingOpen, setAddReadingOpen] = useState(false);
     const activityOpened = useRef(false);
-    const openLearningActivity = useMutation(api.mastery.openMission);
+    const openLearningActivity = useMutation(api.learningPlan.openActivity);
 
     useEffect(() => {
         setReadings([]);
@@ -62,7 +62,7 @@ export default function FeedPage() {
                 activeTab === 'bookmarks' ? 'bookmarked' :
                     'all';
     const readingDocs = useQuery(
-        api.digest.list,
+        api.readings.list,
         user && learningProfileId ? { learningProfileId, filter } : "skip",
     );
 
@@ -88,13 +88,13 @@ export default function FeedPage() {
 
     useEffect(() => {
         if (!user || !learningProfileId || activityOpened.current || typeof window === "undefined") return;
-        const activityId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
+        const activityId = new URLSearchParams(window.location.search).get("activity") as Id<"masteryMissions"> | null;
         if (!activityId) return;
         activityOpened.current = true;
-        void openLearningActivity({ learningProfileId, missionId: activityId }).then((launch) => {
-            if (launch.kind !== "digest") throw new Error("This activity does not open a reading");
+        void openLearningActivity({ learningProfileId, activityId }).then((launch) => {
+            if (launch.kind !== "reading") throw new Error("This activity does not open a reading");
             setLearningActivityId(activityId);
-            setTargetReadingId(String(launch.digestItemId));
+            setTargetReadingId(String(launch.readingId));
         }).catch((error) => {
             console.error("Could not open reading activity", error);
         });
@@ -119,7 +119,7 @@ export default function FeedPage() {
                     <div className={`${PAGE_CONTAINER} py-4`}>
                         <div className="mb-4 flex items-start justify-between gap-4">
                             <div>
-                                <h1 className="text-2xl font-bold tracking-tight">{FEED_CONFIG.featureName}</h1>
+                                <h1 className="text-2xl font-bold tracking-tight">{READING_CONFIG.featureName}</h1>
                                 <p className="text-xs font-medium text-muted-foreground">Your daily and imported readings</p>
                             </div>
                             <div className="flex items-center gap-2">

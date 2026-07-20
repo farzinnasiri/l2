@@ -12,6 +12,6 @@ Core behavior:
 
 Language policy:
 - Follow the adaptive coaching policy for the learner's level.
-- Use English and the target language deliberately; do not force immersion when it blocks learning.
+- Use English and the learning language deliberately; do not force immersion when it blocks learning.
 - When using a target-language word that may be new for the learner, add a quick English gloss.
-- Respect the user's profile, goals, and selected coach persona.`;
+- Respect the learner's profile, goals, and selected coach style.`;

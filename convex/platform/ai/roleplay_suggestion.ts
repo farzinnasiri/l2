@@ -32,12 +32,12 @@ export async function generateRoleplaySuggestion(input: {
   baseSituation: string;
   variation?: { timing: string; socialContext: string; friction: string };
 }) {
-  const domains = input.profile.domains?.length
-    ? input.profile.domains.join(", ")
+  const domains = input.profile.interestAreas?.length
+    ? input.profile.interestAreas.join(", ")
     : "daily life, work, food, travel";
   const parsed = await structuredOutput(
     situationSuggestionSchema,
-    `Write one concrete roleplay situation for a live ${input.language} conversation.\n\nParticipant interests/domains: ${domains}\nTarget speech complexity: ${input.profile.proficiency ?? "unknown"}\n\n${suggestionInstructions(input)}\n\nRules:\n- Make it specific, real-world, and survivability-oriented.\n- Include place, social context, participant goal, and one likely complication.\n- Do not write a title. Write one sentence, 18-35 words.\n- Avoid generic textbook situations.`,
+    `Write one concrete roleplay situation for a live ${input.language} conversation.\n\nParticipant interests/domains: ${domains}\nTarget speech complexity: ${input.profile.proficiencyLevel ?? "unknown"}\n\n${suggestionInstructions(input)}\n\nRules:\n- Make it specific, real-world, and survivability-oriented.\n- Include place, social context, participant goal, and one likely complication.\n- Do not write a title. Write one sentence, 18-35 words.\n- Avoid generic textbook situations.`,
     { model: "fast", name: "roleplay_situation_suggestion" },
   );
   return parsed.situation;

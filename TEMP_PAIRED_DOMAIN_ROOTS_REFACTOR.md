@@ -119,7 +119,24 @@
   and production build pass; authenticated home/settings, profile editing,
   reading list/reader, term library, and practice screens render and interact
   through the new paths without browser errors. Signed: Codex.
-- [ ] Phase 9 — Language and compatibility closeout.
+- [x] **Phase 9 — Language and compatibility closeout.** Completed 2026-07-20.
+  Replaced old registered Convex modules, arguments, domain types, URL
+  parameters, capability responses, and product labels with the accepted
+  ubiquitous language. Removed deprecated public chat, digest, mastery, and
+  learning-action interfaces plus obsolete browser-storage readers. Historical
+  table identifiers, claim fields/discriminators, and analytics keys now exist
+  only inside documented persistence or observability adapters. Backfilled all
+  45 development `coachSessions` with `generalConversationId`, removed their
+  legacy values and old index, and retained the optional legacy schema field
+  and migrations solely for the same production widen/migrate/narrow rollout.
+  Added the durable paired-root architecture note and reassessed the final 24
+  test files/95 tests without adding coverage. Verification: development
+  Convex sync, typecheck, all tests, zero-warning lint, and production build
+  pass; authenticated Home, profile settings, Read/reader, Practice, Library,
+  Coach history, and General Conversation resume render and interact against
+  the matching deployment without page errors. This signed temporary plan is
+  retained pending the explicit closeout approval required below. Signed:
+  Codex.
 
 ## Outcome
 
@@ -690,6 +707,11 @@ Work:
 **Checkpoint 9:** old vocabulary and compatibility paths are gone, documentation
 matches code, and the application is operating solely on the paired-domain-root
 architecture.
+
+Completed 2026-07-20. Domain, registered-interface, URL, and product vocabulary
+is canonical. The only historical names left are the persistence and analytics
+contracts listed in `docs/architecture/paired-domain-roots.md`, plus the
+production-only migration seam described there. Safe to stop. Signed: Codex.
 
 ## Verification at every checkpoint
 

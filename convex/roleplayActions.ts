@@ -9,7 +9,7 @@ import {
   roleplayDifficultyValidator,
   roleplayCastModeValidator,
   roleplayPressureValidator,
-} from "./validators";
+} from "./schemaValidators";
 import { generateRoleplayScenario } from "./platform/ai/roleplay_scenario";
 import { compileRoleplaySimulationPrompt } from "./platform/ai/roleplay_prompt";
 import { generateRoleplayTurn } from "./platform/ai/roleplay_turn";
@@ -31,7 +31,7 @@ import { calculateRoleplayReviewScore } from "../src/domains/roleplay/policy";
 import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
 import { withL2AiTrace } from "./platform/observability/ai_telemetry";
 
-type StoredLearningAction = {
+type StoredLearningFocus = {
   id: Id<"learningActions">;
   canonicalIssue: string;
   title: string;
@@ -86,7 +86,7 @@ export const generateScenario = action({
     pressure: roleplayPressureValidator,
     difficulty: v.optional(roleplayDifficultyValidator),
     castMode: roleplayCastModeValidator,
-    masteryMissionId: v.optional(v.id("masteryMissions")),
+    learningActivityId: v.optional(v.id("masteryMissions")),
     clientRequestId: v.string(),
   },
   handler: async (ctx, args): Promise<Doc<"roleplaySessions"> | null> => {
@@ -94,8 +94,8 @@ export const generateScenario = action({
       coachSessionId: args.coachSessionId,
     });
     const generalConversationId = launchContext.generalConversationId;
-    const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
-      sessionId: generalConversationId,
+    const learningProfile = await ctx.runQuery(internal.generalConversations.getLearningProfile, {
+      generalConversationId,
     });
     const reservation = await ctx.runMutation(internal.coachAccess.reserve, {
       learningProfileId: learningProfile._id,
@@ -105,7 +105,7 @@ export const generateScenario = action({
     const profile = reservation.profile;
     const language = LANGUAGES[learningProfile.language].label;
     const event = createConvexWideEvent("roleplay_scenario_generate")
-      .setUser(String(profile._id), { proficiency: profile.proficiency })
+      .setUser(String(profile._id), { proficiencyLevel: profile.proficiencyLevel })
       .set("request.language", language)
       .set("request.pressure", args.pressure)
       .set("request.cast_mode", args.castMode)
@@ -132,7 +132,7 @@ export const generateScenario = action({
           castMode: args.castMode,
           language,
         },
-        masteryMissionId: args.masteryMissionId,
+        learningActivityId: args.learningActivityId,
         appointmentOccurrenceId: reservation.appointmentId,
         accessLeaseExpiresAt: reservation.leaseExpiresAt,
         retryIncomplete: reservation.acquired,
@@ -223,8 +223,8 @@ export const suggestSituation = action({
       coachSessionId: args.coachSessionId,
     });
     const generalConversationId = launchContext.generalConversationId;
-    const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
-      sessionId: generalConversationId,
+    const learningProfile = await ctx.runQuery(internal.generalConversations.getLearningProfile, {
+      generalConversationId,
     });
     const reservation = await ctx.runMutation(internal.coachAccess.reserve, {
       learningProfileId: learningProfile._id,
@@ -235,7 +235,7 @@ export const suggestSituation = action({
     const language = LANGUAGES[learningProfile.language].label;
     const baseSituation = boundedText(args.baseSituation, "Situation", 1200);
     const event = createConvexWideEvent("roleplay_situation_suggest")
-      .setUser(String(profile._id), { proficiency: profile.proficiency })
+      .setUser(String(profile._id), { proficiencyLevel: profile.proficiencyLevel })
       .set("suggestion.mode", args.mode)
       .set("suggestion.has_variation", args.variation !== undefined)
       .startTiming("total");
@@ -446,7 +446,7 @@ export const sendCoachMessage = action({
     });
     const profile = reservation.profile;
     const event = createConvexWideEvent("roleplay_coach_turn")
-      .setUser(String(profile._id), { proficiency: profile.proficiency })
+      .setUser(String(profile._id), { proficiencyLevel: profile.proficiencyLevel })
       .set("roleplay.id", String(args.roleplaySessionId))
       .set("coach.tool_type", args.toolType ?? "none")
       .startTiming("total");
@@ -470,7 +470,7 @@ export const sendCoachMessage = action({
         event.set("ai.trace_id", trace.traceId);
         return await generateRoleplayCoachReply({
           profile,
-          targetLanguage: session.request.language,
+          learningLanguage: session.request.language,
           scenario,
           roleplayHistory: toRuntimeMessages(roleplayMessages),
           coachHistory: coachMessages.map((message) => ({
@@ -525,24 +525,24 @@ async function generateReviewForSession(
     const transcript = roleplayMessages
       .map((message) => `[${message.role === "npc" ? message.speakerName : message.role}] ${message.content}`)
       .join("\n");
-    const storedLearningActions = await ctx.runQuery(api.learningActions.listForReviewer, {
+    const storedLearningFocuses = await ctx.runQuery(api.learningFocus.listForReviewer, {
       learningProfileId: session.learningProfileId,
-    }) as StoredLearningAction[];
-    const existingLearningActions = storedLearningActions.map((action, index) => ({
+    }) as StoredLearningFocus[];
+    const existingLearningFocuses = storedLearningFocuses.map((action, index) => ({
       matchKey: `existing_${index + 1}`,
       canonicalIssue: action.canonicalIssue,
       title: action.title,
       detail: action.detail,
       count: action.count,
     }));
-    const learningActionIds = new Map(existingLearningActions.map((action, index) => [
+    const learningFocusIds = new Map(existingLearningFocuses.map((action, index) => [
       action.matchKey,
-      storedLearningActions[index].id,
+      storedLearningFocuses[index].id,
     ]));
-    const targetLanguageName = session.request.language;
+    const learningLanguageName = session.request.language;
     const l2PromptFoundation = promptStackText(buildCoachPromptStack({
       profile,
-      targetLanguage: session.request.language,
+      learningLanguage: session.request.language,
       flowPrompt: `
 FLOW: ROLEPLAY REVIEWER
 
@@ -551,7 +551,7 @@ You are L2 reviewing a completed roleplay. Use the same base identity, profile a
 Review stance:
 - Be honest, specific, and not humiliating.
 - Evaluate evidence from the completed roleplay transcript, not from hopes or generic level assumptions.
-- Write learner-facing review text in ${targetLanguageName}, with English translations included in the structured fields where requested.
+- Write learner-facing review text in ${learningLanguageName}, with English translations included in the structured fields where requested.
 - Keep the review useful for a retry: one clear diagnosis, one clear next move.
 `.trim(),
       userMessage: "Review the completed roleplay transcript using the required schema.",
@@ -559,12 +559,12 @@ Review stance:
 
     const generatedReview = await generateRoleplayReview({
       promptFoundation: l2PromptFoundation,
-      targetLanguageName,
+      learningLanguageName,
       scenario,
       ...(session.request.learningFocus ? { learningTarget: session.request.learningFocus } : {}),
       pace: pace ?? null,
       transcript,
-      existingLearningActions,
+      existingLearningFocuses,
     });
 
     const review = {
@@ -591,9 +591,9 @@ Review stance:
       id: args.roleplaySessionId,
       review: { ...review, criteria, score },
       proposals: generatedReview.nextActionProposals.map((proposal) => {
-        const actionId = proposal.matchKey ? learningActionIds.get(proposal.matchKey) : undefined;
+        const learningFocusId = proposal.matchKey ? learningFocusIds.get(proposal.matchKey) : undefined;
         return {
-          ...(actionId ? { actionId } : {}),
+          ...(learningFocusId ? { learningFocusId } : {}),
           canonicalIssue: proposal.canonicalIssue,
           title: proposal.title,
           detail: proposal.detail ?? "",
@@ -613,7 +613,7 @@ export const generateReview = action({
       .set("roleplay.id", String(args.roleplaySessionId))
       .startTiming("total");
     const learningProfile = claim.session
-      ? await ctx.runQuery(api.learningProfiles.get, { learningProfileId: claim.session.learningProfileId })
+      ? await ctx.runQuery(internal.learningProfiles.getStored, { learningProfileId: claim.session.learningProfileId })
       : null;
     if (learningProfile) event.setUser(String(learningProfile.userId));
     try {

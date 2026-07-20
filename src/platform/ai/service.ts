@@ -472,7 +472,7 @@ export const transcribeAudio = async (
         file,
         model: AI_MODELS.transcription,
         language: language.length === 2 ? language : undefined,
-        prompt: `Transcribe raw speech for a language learner. Target language: ${language}. Preserve fillers, hesitations, and stutters. Do not translate.`,
+        prompt: `Transcribe raw speech for a language learner. Learning language: ${language}. Preserve fillers, hesitations, and stutters. Do not translate.`,
     });
     return response.text.trim();
 };

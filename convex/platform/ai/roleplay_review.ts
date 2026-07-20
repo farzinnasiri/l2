@@ -43,7 +43,7 @@ const reviewSchema = z.object({
   nextActionProposals: z.array(reviewNextActionProposalSchema).min(1).max(2),
 });
 
-export type ExistingRoleplayLearningAction = {
+export type ExistingRoleplayLearningFocus = {
   matchKey: string;
   canonicalIssue: string;
   title: string;
@@ -53,16 +53,16 @@ export type ExistingRoleplayLearningAction = {
 
 type GenerateRoleplayReviewInput = {
   promptFoundation: string;
-  targetLanguageName: string;
+  learningLanguageName: string;
   scenario: RoleplayScenario;
   learningTarget?: LearningTarget;
   pace: RoleplayReviewPace | null;
   transcript: string;
-  existingLearningActions: ExistingRoleplayLearningAction[];
+  existingLearningFocuses: ExistingRoleplayLearningFocus[];
 };
 
 export async function generateRoleplayReview(input: GenerateRoleplayReviewInput) {
-  const { targetLanguageName } = input;
+  const { learningLanguageName } = input;
   return await structuredOutput(
     reviewSchema,
     `
@@ -88,8 +88,8 @@ ${input.pace
 Transcript:
 ${input.transcript}
 
-Existing learning actions for ${targetLanguageName}:
-${JSON.stringify(input.existingLearningActions)}
+Existing learning focuses for ${learningLanguageName}:
+${JSON.stringify(input.existingLearningFocuses)}
 
 Score the learner on exactly these three criteria from 0 to 10 and return exactly these criterion ids/labels:
 1. id "comprehension", label "Did you follow what they said?": understood the character, situation, options, implications, and task constraints.
@@ -101,9 +101,9 @@ Set score to the rounded average of the three criteria scores. Do not inflate it
 Use conversation pace only as supporting evidence for the response criterion. A fast but useless answer is not successful, and an accurate answer should not collapse solely because it needed time. Do not penalize model latency. Treat assisted turns as evidence of current support needs, not as failure.
 
 For each criterion:
-- rationale must be in ${targetLanguageName}.
+- rationale must be in ${learningLanguageName}.
 - rationaleTranslation must be the English translation/explanation of that same rationale.
-- If the criterion score is below 7, rationale must explain the problem more concretely and include 1-2 better ${targetLanguageName} alternatives the learner could have said.
+- If the criterion score is below 7, rationale must explain the problem more concretely and include 1-2 better ${learningLanguageName} alternatives the learner could have said.
 - For expression especially, include natural replacement phrases when the score is below 8.
 
 Also include:
@@ -116,12 +116,12 @@ Also include:
 - What is one short retry drill?
 - 2-5 termCandidates worth saving. Prefer useful target-language phrases from the character/NPC lines; include learner-produced or corrected learner phrases only when they are genuinely high value. Each candidate must include a short English meaning for display and, when possible, the source sentence as contextPhrase. Do not provide grammatical analysis or a context translation.
 - 1-2 distinct nextActionProposals. These are durable practice/memory items, not praise. Write both the title and detail in English. Include target-language words or phrases only where an example or correction makes the action actionable, for example: "Use accents in common questions and replies" / "Write C'è and Sì consistently before focusing on speed."
-  - If an existing learning action covers the same underlying issue, return its exact matchKey and canonicalIssue. You may refine title or detail only when new evidence makes the wording more precise.
+  - If an existing learning focus covers the same underlying issue, return its exact matchKey and canonicalIssue. You may refine title or detail only when new evidence makes the wording more precise.
   - If no existing action covers the issue, return matchKey as null and a stable lowercase kebab-case canonicalIssue.
   - Never invent a matchKey. Do not propose the same action twice. Do not return a count; the backend owns counts.
 
 Be honest, specific, and not humiliating.
-Write criterion rationales in ${targetLanguageName}. English belongs in rationaleTranslation.
+Write criterion rationales in ${learningLanguageName}. English belongs in rationaleTranslation.
 Keep every field short:
 - summary: 1 sentence
 - each criterion rationale: 1-3 compact sentences, with examples when the score is weak

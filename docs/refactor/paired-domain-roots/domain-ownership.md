@@ -51,12 +51,18 @@ names use snake_case because Convex module paths reject hyphens.
 | `src/domains/reading/lab/random.ts` | Reading-owned deterministic selection utility |
 | Global mapper modules | Deleted; projections live in owning domain client adapters |
 | `convex/schema.ts`, `convex/migrations.ts` | Remain framework roots; import domain validators/migrations where supported |
-| `convex/validators.ts` | Temporary compatibility export; empty by domain and delete in Phase 8/9 |
+| `convex/schemaValidators.ts` | Stored-data schema registry; never expose its adapter vocabulary as a domain API |
 | `convex/http.ts`, `convex/crons.ts`, `convex/convex.config.ts`, `convex/auth.config.ts` | Remain framework composition roots |
 | `convex/_generated/**` | Generated; never hand-edit |
 
 ## Implemented checkpoints
 
+- Phase 9: canonical public modules are `learningPlan`, `learningFocus`,
+  `readings`, `readingActions`, `readingScheduler`, `coachSessions`, and
+  `coachActions`; the old `mastery`, `learningActions`, `digest*`, `chat`, and
+  `chatActions` registered interfaces are gone. Public learning-profile and
+  learning-activity interfaces now project canonical language. Stable physical
+  table and analytics identifiers are confined to documented adapters.
 - Phase 8: technical dependencies are explicit under `src/platform` and
   `convex/platform`, while authenticated provider and navigation composition
   lives in `src/shell`. Home, settings, onboarding, reading/feed, term-library,

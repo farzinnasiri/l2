@@ -34,9 +34,9 @@ export function PostHogObservability() {
             const userId = String(profile._id);
             posthog.identify(userId, {
                 "user.auth_method": "clerk",
-                "user.target_language": learningProfile?.language,
-                "user.proficiency": learningProfile?.proficiency,
-                "user.persona": learningProfile?.persona,
+                "user.target_language": learningProfile?.learningLanguage,
+                "user.proficiency": learningProfile?.proficiencyLevel,
+                "user.persona": learningProfile?.coachStyle,
             });
             previousUserId.current = userId;
         } else if (previousUserId.current) {
@@ -78,10 +78,10 @@ export function PostHogObservability() {
 
         if (profile && learningProfile) {
             event.setUser(String(profile._id), {
-                proficiency: learningProfile.proficiency,
-                persona: learningProfile.persona,
-                domains: learningProfile.domains,
-                targetLanguage: learningProfile.language,
+                proficiencyLevel: learningProfile.proficiencyLevel,
+                coachStyle: learningProfile.coachStyle,
+                interestAreas: learningProfile.interestAreas,
+                learningLanguage: learningProfile.learningLanguage,
             }).set("user.auth_method", "clerk");
         }
         event.success().emit();

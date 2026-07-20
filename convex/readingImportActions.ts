@@ -6,7 +6,7 @@ import { v } from "convex/values";
 import { internalAction } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { READING_IMPORT_LIMITS, READING_IMPORT_MODEL } from "../src/domains/reading/import-config";
-import { languageValidator } from "./validators";
+import { languageValidator } from "./schemaValidators";
 import { extractCanonicalReading } from "./platform/ai/reading_import";
 import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
 import { withL2AiTrace } from "./platform/observability/ai_telemetry";
@@ -40,7 +40,7 @@ export const processImport = internalAction({
   args: {
     userId: v.id("users"),
     learningProfileId: v.id("learningProfiles"),
-    targetLanguage: languageValidator,
+    learningLanguage: languageValidator,
     source: importSourceValidator,
   },
   returns: v.id("digestItems"),
@@ -48,7 +48,7 @@ export const processImport = internalAction({
     const event = createConvexWideEvent("reading_import")
       .setUser(String(args.userId))
       .set("import.kind", args.source.kind)
-      .set("import.target_language", args.targetLanguage)
+      .set("import.target_language", args.learningLanguage)
       .startTiming("total");
     const storageIds = args.source.kind === "images"
       ? args.source.storageIds
@@ -91,11 +91,11 @@ export const processImport = internalAction({
         feature: "reading_import",
         properties: {
           "import.kind": source.kind,
-          "import.target_language": args.targetLanguage,
+          "import.target_language": args.learningLanguage,
         },
       }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
-        return await extractCanonicalReading({ source, targetLanguage: args.targetLanguage });
+        return await extractCanonicalReading({ source, learningLanguage: args.learningLanguage });
       });
       const readingId = await ctx.runMutation(saveCanonicalReading, {
         userId: args.userId,

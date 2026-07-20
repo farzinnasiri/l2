@@ -3,10 +3,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import type { Learner, LearningProfile } from "@/domains/learning-profile/model";
-import {
-    learnerFromDoc,
-    learningProfileFromDoc,
-} from "@/domains/learning-profile/client/projections";
+import { learnerFromDoc } from "@/domains/learning-profile/client/projections";
 import { useRouter, usePathname } from "next/navigation";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
@@ -70,10 +67,7 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         () => account ? learnerFromDoc(account) : null,
         [account],
     );
-    const activeLearningProfile = useMemo(
-        () => learningProfile ? learningProfileFromDoc(learningProfile) : null,
-        [learningProfile],
-    );
+    const activeLearningProfile = learningProfile ?? null;
     const publicRoute =
         pathname.startsWith('/onboarding') ||
         pathname.startsWith('/login') ||

@@ -3,9 +3,9 @@ import type { L2Expression } from "@/platform/sensory/model";
 export type L2ExpressionEvent =
   | "home_arrival"
   | "chat_response"
-  | "mission_started"
-  | "mission_completed"
-  | "mission_blocked";
+  | "activity_started"
+  | "activity_completed"
+  | "activity_blocked";
 
 export type L2ExpressionStep = {
   expression: L2Expression;
@@ -28,16 +28,16 @@ export const L2_EXPRESSION_SEQUENCES: Record<L2ExpressionEvent, readonly L2Expre
   chat_response: [
     { expression: "wideEyed", holdMs: 320 },
   ],
-  mission_started: [
+  activity_started: [
     { expression: "wideEyed", holdMs: 550 },
     { expression: "thinking", holdMs: 900 },
   ],
-  mission_completed: [
+  activity_completed: [
     { expression: "surprised", holdMs: 450 },
     { expression: "excited", holdMs: 1_300 },
     { expression: "happy", holdMs: 0 },
   ],
-  mission_blocked: [
+  activity_blocked: [
     { expression: "confused", holdMs: 750 },
     { expression: "thinking", holdMs: 0 },
   ],

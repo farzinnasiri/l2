@@ -40,7 +40,7 @@ export async function appendCoachTurn(
   if (existing) {
     await markCoachResultPersisted(ctx, input.accessClaimId, {
       learningProfileId: generalConversation.learningProfileId,
-      capabilities: ["general_chat", "conversation_focus", "reading_lab_discuss"],
+      capabilities: ["general_conversation", "conversation_focus", "reading_lab_discuss"],
       accessKey: `chat:${generalConversation._id}:${input.clientTurnId}`,
     });
     return existing;
@@ -82,7 +82,7 @@ export async function appendCoachTurn(
   }
   await markCoachResultPersisted(ctx, input.accessClaimId, {
     learningProfileId: generalConversation.learningProfileId,
-    capabilities: ["general_chat", "conversation_focus", "reading_lab_discuss"],
+    capabilities: ["general_conversation", "conversation_focus", "reading_lab_discuss"],
     accessKey: `chat:${generalConversation._id}:${input.clientTurnId}`,
   });
   return {

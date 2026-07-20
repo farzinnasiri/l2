@@ -107,7 +107,7 @@ async function activeRoleplay() {
       learningProfileId,
       mode: "roleplay",
       historyVisible: true,
-      legacyChatSessionId: generalConversationId,
+      generalConversationId: generalConversationId,
       roleplaySessionId,
       status: "active",
       turnCount: 0,

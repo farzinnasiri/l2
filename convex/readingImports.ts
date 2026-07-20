@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
-import { contentParagraphValidator, languageValidator, readingImportKindValidator } from "./validators";
+import { readingParagraphValidator, languageValidator, readingImportKindValidator } from "./schemaValidators";
 import { insertImportedReading } from "./domains/reading/repository";
 
 export const profileForImport = internalQuery({
@@ -10,7 +10,7 @@ export const profileForImport = internalQuery({
     v.object({
       userId: v.id("users"),
       learningProfileId: v.id("learningProfiles"),
-      targetLanguage: languageValidator,
+      learningLanguage: languageValidator,
     }),
   ),
   handler: async (ctx, args) => {
@@ -21,7 +21,7 @@ export const profileForImport = internalQuery({
     if (!user) return null;
     const learningProfile = await ctx.db.get(args.learningProfileId);
     if (!learningProfile || learningProfile.userId !== user._id || learningProfile.setupStatus !== "completed") return null;
-    return { userId: user._id, learningProfileId: learningProfile._id, targetLanguage: learningProfile.language };
+    return { userId: user._id, learningProfileId: learningProfile._id, learningLanguage: learningProfile.language };
   },
 });
 
@@ -33,7 +33,7 @@ export const saveCanonicalReading = internalMutation({
     model: v.string(),
     title: v.string(),
     topic: v.string(),
-    paragraphs: v.array(contentParagraphValidator),
+    paragraphs: v.array(readingParagraphValidator),
   },
   returns: v.id("digestItems"),
   handler: async (ctx, args) => {

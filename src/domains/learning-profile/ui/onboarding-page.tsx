@@ -20,7 +20,7 @@ import { useTTS } from "@/platform/audio/tts-context";
 import { useTheme } from "next-themes";
 import { DEFAULT_THEME_COLOR, isThemeColor, ThemeColor } from "@/platform/browser/theme-colors";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
-import { MAX_DIGEST_INTERESTS } from "@/domains/learning-profile/interests";
+import { MAX_READING_INTERESTS } from "@/domains/learning-profile/interests";
 import { isLanguageCode, type LanguageCode } from "@/domains/learning-profile/languages";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import {
@@ -132,7 +132,7 @@ export default function OnboardingPage() {
     const currentCoachSchedule = useQuery(
         api.coachAvailability.getSchedule,
         editingSection === "coachHours" && activeLearningProfile?.setupStatus === "completed"
-            ? { learningProfileId: activeLearningProfile._id, presentationNow }
+            ? { learningProfileId: activeLearningProfile.learningProfileId, presentationNow }
             : "skip",
     );
     const coachPolicy = useQuery(
@@ -235,9 +235,9 @@ export default function OnboardingPage() {
 
     const cancelAdditionalLanguageSetup = async () => {
         const completedProfile = returnLanguage
-            ? profiles.find((item) => item.language === returnLanguage && item.setupStatus === "completed")
+            ? profiles.find((item) => item.learningLanguage === returnLanguage && item.setupStatus === "completed")
             : profiles.find((item) => item.setupStatus === "completed");
-        if (completedProfile) await setLanguage(completedProfile.language);
+        if (completedProfile) await setLanguage(completedProfile.learningLanguage as LanguageCode);
         clearLanguageSetupReturn();
         router.push("/");
     };
@@ -255,7 +255,7 @@ export default function OnboardingPage() {
                     break;
                 case "language": {
                     const learningLanguage = formData.learningLanguage as LanguageCode;
-                    const existing = profiles.find((item) => item.language === learningLanguage);
+                    const existing = profiles.find((item) => item.learningLanguage === learningLanguage);
                     const previousLanguage = language;
                     rememberLanguageSetupReturn(previousLanguage);
                     await setLanguage(learningLanguage);
@@ -287,19 +287,19 @@ export default function OnboardingPage() {
                 case "proficiencyLevel":
                     await updateLearningProfile({
                         learningProfileId: learningProfile!.learningProfileId,
-                        proficiency: toProficiency(formData.proficiencyLevel),
+                        proficiencyLevel: toProficiency(formData.proficiencyLevel),
                     });
                     break;
                 case "interestAreas":
                     await updateLearningProfile({
                         learningProfileId: learningProfile!.learningProfileId,
-                        domains: formData.interestAreas || [],
+                        interestAreas: formData.interestAreas || [],
                     });
                     break;
                 case "coachStyle":
                     await updateLearningProfile({
                         learningProfileId: learningProfile!.learningProfileId,
-                        persona: toCoachStyle(formData.coachStyle),
+                        coachStyle: toCoachStyle(formData.coachStyle),
                     });
                     break;
                 case "goals":
@@ -339,16 +339,16 @@ export default function OnboardingPage() {
         }
         setIsSaving(true);
         try {
-            let learningProfileId = activeLearningProfile?._id;
+            let learningProfileId = activeLearningProfile?.learningProfileId;
             if (flow.kind === "first_language") {
                 await updateProfile({
                     displayName: formData.displayName || user.displayName || "Learner",
                     birthYear: formData.birthYear || 2000,
                 });
                 const learningLanguage = formData.learningLanguage as LanguageCode;
-                const selectedProfile = profiles.find((item) => item.language === learningLanguage)
-                    ?? await createLearningProfile({ language: learningLanguage });
-                learningProfileId = selectedProfile?._id;
+                const selectedProfile = profiles.find((item) => item.learningLanguage === learningLanguage)
+                    ?? await createLearningProfile({ learningLanguage });
+                learningProfileId = selectedProfile?.learningProfileId;
             }
             if (!learningProfileId) throw new Error("No language profile to complete");
             if (flow.kind === "first_language") {
@@ -356,10 +356,10 @@ export default function OnboardingPage() {
             }
             await completeLearningProfile({
                 learningProfileId,
-                proficiency: toProficiency(formData.proficiencyLevel),
-                domains: formData.interestAreas || [],
+                proficiencyLevel: toProficiency(formData.proficiencyLevel),
+                interestAreas: formData.interestAreas || [],
                 interests: formData.interests || [],
-                persona: toCoachStyle(formData.coachStyle),
+                coachStyle: toCoachStyle(formData.coachStyle),
                 learningGoals: toLearningGoals(formData.learningGoals),
                 trainingRhythm: formData.trainingRhythm || "flow",
                 exposureChannels: formData.exposureChannels?.length ? formData.exposureChannels : ["l2_only"],
@@ -426,7 +426,7 @@ export default function OnboardingPage() {
                     }
                     if (!activeLearningProfile) throw new Error("No language profile to update");
                     await saveCoachSchedule({
-                        learningProfileId: activeLearningProfile._id,
+                        learningProfileId: activeLearningProfile.learningProfileId,
                         expectedRevision: currentCoachSchedule?.schedule?.revision,
                         draft,
                     });
@@ -529,7 +529,7 @@ export default function OnboardingPage() {
                                         (currentStep === "language" && !formData.learningLanguage) ||
                                         (currentStep === "proficiencyLevel" && !formData.proficiencyLevel) ||
                                         (currentStep === "interestAreas" && (formData.interestAreas?.length || 0) > 5) ||
-                                        (currentStep === "interests" && (formData.interests?.length || 0) > MAX_DIGEST_INTERESTS) ||
+                                        (currentStep === "interests" && (formData.interests?.length || 0) > MAX_READING_INTERESTS) ||
                                         (currentStep === "coachStyle" && !formData.coachStyle) ||
                                         (currentStep === "goals" && (formData.learningGoals?.length || 0) < 1)
                                     }

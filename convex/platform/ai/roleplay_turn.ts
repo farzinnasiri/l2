@@ -145,7 +145,7 @@ ${activeScene.successCriteria.map((criterion) => `- ${criterion}`).join("\n")}
 
 MECHANICS:
 - The character prompt above is the authority for behavior, register, cadence, and texture.
-- NPC message content must be in the target language unless a tiny clarification in another language is realistically necessary.
+- NPC message content must be in the learning language unless a tiny clarification in another language is realistically necessary.
 - Include an English translation for every NPC message and scene event.
 - Target turns: ${context.scenario.maxTurns}. Grace turns: ${context.graceTurns}. Hard cap: ${hardCap}. Current completed participant turns before this one: ${context.turnCount}.
 - ${isLandingPhase ? "The conversation is now in its landing phase. Do not abruptly stop; make the in-scene character naturally close, confirm, say goodbye, or resolve the situation." : "Do not rush the ending before the objective is naturally satisfied."}

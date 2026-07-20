@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 import { Home, Library, MessageCircle, BookOpen, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useReadingNavigation } from "@/domains/reading/ui/reading-context";
-import { FEED_CONFIG } from "@/domains/reading/config";
+import { READING_CONFIG } from "@/domains/reading/config";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import { FEATURES } from "@/constants/features";
@@ -27,13 +27,13 @@ const NAV_ITEMS: NavItem[] = [
         icon: Home,
     },
     {
-        name: "Chat",
+        name: "Coach",
         path: "/chat",
         icon: MessageCircle,
     },
     {
-        name: FEED_CONFIG.featureName,
-        path: FEED_CONFIG.featureRoute,
+        name: READING_CONFIG.featureName,
+        path: READING_CONFIG.featureRoute,
         icon: BookOpen,
         hasBadge: true,
     },
@@ -49,9 +49,9 @@ function UnreadBadge({ count, hasStale }: { count: number; hasStale: boolean }) 
 
     let badgeClass = "bg-notification text-notification-foreground";
     if (hasStale) {
-        if (count > FEED_CONFIG.badgeThresholds.warning) {
+        if (count > READING_CONFIG.badgeThresholds.warning) {
             badgeClass = "bg-destructive text-white";
-        } else if (count > FEED_CONFIG.badgeThresholds.normal) {
+        } else if (count > READING_CONFIG.badgeThresholds.normal) {
             badgeClass = "bg-amber-500 text-white";
         }
     }
@@ -150,7 +150,7 @@ export function FloatingDock() {
                                     />
                                 )
                             ) : null}
-                            {/* Badge for Digest */}
+                            {/* Badge for unread readings. */}
                             {item.hasBadge && (
                                 <UnreadBadge count={unreadCount} hasStale={hasStale} />
                             )}

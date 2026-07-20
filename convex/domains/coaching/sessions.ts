@@ -30,8 +30,8 @@ export async function requireOwnedCoachSession(
   if (!learningProfile || learningProfile.userId !== userId) {
     throw new ConvexError("Coach session not found");
   }
-  const generalConversation = coachSession.legacyChatSessionId
-    ? await ctx.db.get(coachSession.legacyChatSessionId)
+  const generalConversation = coachSession.generalConversationId
+    ? await ctx.db.get(coachSession.generalConversationId)
     : null;
   if (coachSession.mode === "general" && (!generalConversation || generalConversation.learningProfileId !== learningProfile._id)) {
     throw new ConvexError("General conversation not found");
@@ -56,7 +56,7 @@ export async function createGeneralCoachSession(
     learningProfileId,
     mode: "general",
     historyVisible: false,
-    legacyChatSessionId: generalConversationId,
+    generalConversationId: generalConversationId,
     status: "active",
     turnCount: 0,
     createdAt: now,
@@ -74,7 +74,7 @@ export function coachSessionView(coachSession: Doc<"coachSessions">) {
     status: coachSession.status ?? "active" as const,
     historyVisible: coachSession.historyVisible,
     turnCount: coachSession.turnCount,
-    generalConversationId: coachSession.legacyChatSessionId,
+    generalConversationId: coachSession.generalConversationId,
     readingLabSessionId: coachSession.readingLabSessionId,
     roleplaySessionId: coachSession.roleplaySessionId,
     guidedLearningSessionId: coachSession.guidedLearningSessionId,
@@ -94,8 +94,8 @@ export async function coachSessionForGeneralConversation(
   if (!generalConversation) return null;
   if (generalConversation.coachSessionId) return await ctx.db.get(generalConversation.coachSessionId);
   return await ctx.db.query("coachSessions")
-    .withIndex("by_legacyChatSessionId_and_mode", (q) => q
-      .eq("legacyChatSessionId", generalConversationId)
+    .withIndex("by_generalConversationId_and_mode", (q) => q
+      .eq("generalConversationId", generalConversationId)
       .eq("mode", "general"))
     .unique();
 }
