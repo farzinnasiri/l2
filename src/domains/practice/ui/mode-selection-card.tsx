@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SURFACE_CARD } from "@/constants/ui";
 import { useSoundEffects } from "@/components/sound-effects-provider";
-import { PRACTICE_MODE_OPTIONS } from "@/components/practice/practice-mode-options";
+import { PRACTICE_MODE_OPTIONS } from "@/domains/practice/ui/practice-mode-options";
 
 interface ModeSelectionCardProps {
     onSelectMode: (termCount: number, mode: PracticeMode) => void;

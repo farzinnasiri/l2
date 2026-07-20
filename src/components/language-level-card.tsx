@@ -22,13 +22,13 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { cn } from "@/lib/utils";
-import type { MasteryCriterion } from "@/types/mastery";
+import type { LevelReadinessCriterion } from "@/domains/learning-plan/model";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 
-type MasteryLevel = {
+type LevelReadiness = {
   currentLevel: number;
   nextLevel: number;
-  criteria: MasteryCriterion[];
+  criteria: LevelReadinessCriterion[];
   readiness: number;
   isMaxLevel: boolean;
   assessmentReady: boolean;
@@ -70,19 +70,19 @@ const levelIcons: Record<number, LucideIcon> = {
   6: Diamond,
 };
 
-function buildModel(level: MasteryLevel) {
+function buildModel(level: LevelReadiness) {
   const currentId = level.currentLevel;
   const isMaxLevel = level.isMaxLevel;
   const nextId = level.nextLevel;
   const current = levelMeta(currentId);
   const next = levelMeta(nextId);
-  const icons: Record<MasteryCriterion["id"], LucideIcon> = { active: Dumbbell, mastered: CheckCircle2, reading: BookOpenCheck, rhythm: Gauge };
+  const icons: Record<LevelReadinessCriterion["id"], LucideIcon> = { active: Dumbbell, mastered: CheckCircle2, reading: BookOpenCheck, rhythm: Gauge };
   const criteria: Criterion[] = level.criteria.map((criterion) => ({ ...criterion, icon: icons[criterion.id] }));
 
   return { currentId, current, next, criteria, readiness: level.readiness, ready: level.assessmentReady, isMaxLevel };
 }
 
-export function LanguageLevelCard({ level }: { level: MasteryLevel }) {
+export function LanguageLevelCard({ level }: { level: LevelReadiness }) {
   const { playSound } = useSoundEffects();
   const model = buildModel(level);
   const [expanded, setExpanded] = useState(false);

@@ -29,14 +29,14 @@ export function LearningGoalStep({ name, value, onChange }: LearningGoalStepProp
             </div>
 
             <div className="flex flex-col gap-4 w-full">
-                {LEARNING_GOALS.map((mission) => {
-                    const isSelected = value.includes(mission.id);
+                {LEARNING_GOALS.map((learningGoal) => {
+                    const isSelected = value.includes(learningGoal.id);
                     return (
                         <motion.button
-                            key={mission.id}
+                            key={learningGoal.id}
                             whileHover={{ x: 10 }}
                             whileTap={{ scale: 0.98 }}
-                            onClick={() => toggleLearningGoal(mission.id)}
+                            onClick={() => toggleLearningGoal(learningGoal.id)}
                             className={cn(
                                 "relative w-full rounded-3xl text-left transition-colors duration-[var(--duration-ui)] group bg-card border-2",
                                 isSelected ? "border-transparent" : "border-muted"
@@ -52,11 +52,11 @@ export function LearningGoalStep({ name, value, onChange }: LearningGoalStepProp
                             {/* Content Layer */}
                             <div className="relative z-10 flex items-center gap-6 p-6 w-full">
                                 <div className="w-14 h-14 rounded-2xl bg-muted flex items-center justify-center text-3xl shrink-0 group-hover:bg-primary/10 transition-colors">
-                                    {mission.icon}
+                                    {learningGoal.icon}
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                    <h4 className="font-bold text-xl">{mission.title}</h4>
-                                    <p className="text-muted-foreground leading-snug">{mission.desc}</p>
+                                    <h4 className="font-bold text-xl">{learningGoal.title}</h4>
+                                    <p className="text-muted-foreground leading-snug">{learningGoal.desc}</p>
                                 </div>
 
                                 {/* Stable Selection Indicator Container */}

@@ -2,7 +2,7 @@ import { query } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { requireCompletedLearningProfile } from "./learningProfiles";
-import { masteryOverview } from "./lib/mastery/overview";
+import { learningPlanOverview } from "./domains/learning_plan/overview";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HEATMAP_WEEKS = 16;
@@ -164,7 +164,7 @@ export const get = query({
       ).length,
     };
 
-    const mastery = await masteryOverview(ctx, {
+    const learningPlan = await learningPlanOverview(ctx, {
       userId,
       learningProfileId: learningProfile._id,
       localDate: args.localDate,
@@ -187,7 +187,7 @@ export const get = query({
       nextDigestPreview: digestPreview(nextDigest),
       inboxItems,
       recentTerms: terms.slice(0, 4),
-      mastery,
+      learningPlan,
     };
   },
 });

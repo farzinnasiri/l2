@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { RoleplayCastMode, RoleplayDifficulty, RoleplayLearningFocus, RoleplayPressure } from "@/types/roleplay";
-import type { RoleplayMissionLaunch } from "@/types/mastery";
+import type { RoleplayActivityLaunch } from "@/domains/learning-plan/model";
 import { customLearningTarget, DEFAULT_LEARNING_TARGET, LEARNING_TARGET_CATEGORIES } from "@/lib/learning-targets/catalog";
 import type { LearningTarget } from "@/lib/learning-targets/types";
 import {
@@ -43,8 +43,8 @@ type RoleplayFlowProps = {
   chatSessionId: Id<"chatSessions">;
   onExit: () => void;
   onStarted: (roleplaySessionId: Id<"roleplaySessions">) => void;
-  preset?: RoleplayMissionLaunch;
-  masteryMissionId?: Id<"masteryMissions">;
+  preset?: RoleplayActivityLaunch;
+  learningActivityId?: Id<"masteryMissions">;
   initialLearningFocus?: LearningTarget;
 };
 
@@ -474,7 +474,7 @@ function randomCastMode(): RoleplayCastMode {
   return castOptions[Math.floor(Math.random() * castOptions.length)]?.id ?? "multi";
 }
 
-export function RoleplayFlow({ chatSessionId, onExit, onStarted, preset, masteryMissionId, initialLearningFocus }: RoleplayFlowProps) {
+export function RoleplayFlow({ chatSessionId, onExit, onStarted, preset, learningActivityId, initialLearningFocus }: RoleplayFlowProps) {
   const generateScenario = useAction(api.roleplayActions.generateScenario);
   const suggestSituation = useAction(api.roleplayActions.suggestSituation);
   const startRoleplay = useMutation(api.roleplay.start);
@@ -552,7 +552,7 @@ export function RoleplayFlow({ chatSessionId, onExit, onStarted, preset, mastery
         pressure: preset?.pressure ?? selectedDifficulty.pressure,
         difficulty,
         castMode,
-        masteryMissionId,
+        masteryMissionId: learningActivityId,
       });
       if (!generated) throw new Error("Could not create roleplay.");
       const started = await startRoleplay({ roleplaySessionId: generated._id });

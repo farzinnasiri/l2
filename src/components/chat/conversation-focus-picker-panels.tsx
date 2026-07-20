@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CONVERSATION_FOCUS_LIMITS } from "@/constants/conversation-focus";
 import type { PracticeMode } from "@/constants/practice-config";
-import { PRACTICE_MODE_OPTIONS } from "@/components/practice/practice-mode-options";
+import { PRACTICE_MODE_OPTIONS } from "@/domains/practice/ui/practice-mode-options";
 import { cn } from "@/lib/utils";
 import type { ConversationFocusRequest } from "@/types/conversation-focus";
 

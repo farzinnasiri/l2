@@ -2,7 +2,8 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { srsLevelValidator, termMeaningValidator } from "./validators";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
-import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
+import { completeLearningActivity } from "./domains/learning_plan/evidence";
+import { sortTerms } from "./domains/vocabulary/policy";
 import { emitSuccess } from "./lib/observability";
 
 const sortFieldValidator = v.union(
@@ -12,17 +13,6 @@ const sortFieldValidator = v.union(
 );
 const sortDirValidator = v.union(v.literal("asc"), v.literal("desc"));
 const TERMS_LIST_LIMIT = 200;
-
-function sortTerms<T extends { createdAt: number; status: number; reviewCount: number }>(
-  terms: T[],
-  sortBy: "createdAt" | "status" | "reviewCount",
-  sortDir: "asc" | "desc",
-) {
-  return [...terms].sort((a, b) => {
-    const diff = a[sortBy] - b[sortBy];
-    return sortDir === "asc" ? diff : -diff;
-  });
-}
 
 export const list = query({
   args: {
@@ -112,15 +102,15 @@ export const create = mutation({
       updatedAt: now,
     });
     if (args.masteryMissionId) {
-      const mission = await ctx.db.get(args.masteryMissionId);
+      const activity = await ctx.db.get(args.masteryMissionId);
       if (
-        !mission ||
-        mission.learningProfileId !== learningProfile._id ||
-        mission.launch.kind !== "capture"
+        !activity ||
+        activity.learningProfileId !== learningProfile._id ||
+        activity.launch.kind !== "capture"
       ) {
-        throw new ConvexError("Capture Mission not found");
+        throw new ConvexError("Capture Activity not found");
       }
-      await completeMasteryMission(ctx, { userId, learningProfileId: learningProfile._id, missionId: mission._id, sourceId: String(id) });
+      await completeLearningActivity(ctx, { userId, learningProfileId: learningProfile._id, activityId: activity._id, sourceId: String(id) });
     }
     await emitSuccess(ctx, "term_add", String(userId), {
       "term.id": String(id),

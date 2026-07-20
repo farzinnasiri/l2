@@ -1,6 +1,6 @@
 "use client";
 
-import type { Term } from "@/types";
+import type { Term } from "@/domains/vocabulary/model";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";

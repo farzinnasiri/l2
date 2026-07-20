@@ -27,7 +27,18 @@
   files/154 tests, typecheck, lint, and production build pass; authenticated
   interest-area profile editing rendered in the shared browser without writing
   data. Signed: Codex.
-- [ ] Phase 3 — Vocabulary, practice, and learning plan.
+- [x] **Phase 3 — Vocabulary, practice, and learning plan.** Completed
+  2026-07-20. Established paired vocabulary, practice, and learning-plan roots;
+  made `Term`, `Meaning`, `ReviewOutcome`, `LearningPlan`, `LearningActivity`,
+  `LanguageBattery`, and `LevelReadiness` canonical; resolved recurring
+  `learningActions` as `LearningFocus`; preserved legacy Convex tables, public
+  `api.mastery` references, query parameters, and observability names as
+  compatibility seams; and consolidated battery/planner coverage into five
+  learning-plan interface tests. Convex backend module paths use underscores
+  because the platform rejects hyphens. Verification: development Convex sync,
+  36 test files/147 tests, typecheck, lint, and production build pass;
+  authenticated Home learning plan, phrase bank, and Practice selection render
+  in the shared browser. Signed: Codex.
 - [ ] Phase 4 — Reading.
 - [ ] Phase 5 — Coach access, schedules, and appointments.
 - [ ] Phase 6 — Coaching sessions and focused conversation.

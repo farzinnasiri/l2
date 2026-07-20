@@ -2,6 +2,15 @@ import type { Id } from "../../../convex/_generated/dataModel";
 
 export type LearningProfileSetupStatus = "completed" | "pending_setup";
 
+export type TrainingRhythm = "pulse" | "flow" | "immersion";
+
+export type ExposureChannel =
+  | "l2_only"
+  | "media"
+  | "people"
+  | "work_study"
+  | "local_environment";
+
 export interface Learner {
   displayName: string;
   birthYear: number;
@@ -17,10 +26,8 @@ export interface LearningProfile {
   interests: string[];
   coachStyle: number;
   learningGoals: number[];
-  trainingRhythm: "pulse" | "flow" | "immersion";
-  exposureChannels: Array<
-    "l2_only" | "media" | "people" | "work_study" | "local_environment"
-  >;
+  trainingRhythm: TrainingRhythm;
+  exposureChannels: ExposureChannel[];
   setupStatus: LearningProfileSetupStatus;
   commitmentCompleted: boolean;
   createdAt: number;

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, Plus, Type } from "lucide-react";
-import { AddTermModal } from "@/components/add-term-modal";
+import { AddTermModal } from "@/domains/vocabulary/ui/add-term-modal";
 import { AddReadingDialog } from "@/components/digest/add-reading-dialog";
 import { Button } from "@/components/ui/button";
 import {

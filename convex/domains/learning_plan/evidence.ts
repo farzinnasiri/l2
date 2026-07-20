@@ -1,17 +1,17 @@
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import type { ExposureChannel, TrainingRhythm } from "../../../src/types/mastery";
-import { calculateBattery, type MasteryActivity } from "./battery";
+import type { ExposureChannel, TrainingRhythm } from "../../../src/domains/learning-profile/model";
+import { calculateLanguageBattery, type ActivityCredit } from "./battery";
 import { defaultExposure, defaultRhythm } from "./policy";
-import type { MasteryState } from "./state";
+import type { LearningPlanState } from "./state";
 import { localDateAt, recentLocalDates } from "./time";
-import { emitSuccess } from "../observability";
+import { emitSuccess } from "../../lib/observability";
 
 type ReadCtx = QueryCtx | MutationCtx;
 const DAY_MS = 86_400_000;
 const SRS_INTERVAL_DAYS = [0, 1, 3, 7, 30];
 
-export type MasteryEvidenceSnapshot = {
+export type ActivityEvidenceSnapshot = {
   terms: Doc<"terms">[];
   digests: Doc<"digestItems">[];
 };
@@ -23,19 +23,19 @@ function daysSince(timestamp: number | null | undefined, now: number) {
 function profileGoals(profile: Doc<"learningProfiles">) {
   return {
     learningGoals: profile.learningGoals ?? [],
-    rhythm: defaultRhythm(profile.trainingRhythm as TrainingRhythm | undefined),
+    trainingRhythm: defaultRhythm(profile.trainingRhythm as TrainingRhythm | undefined),
     exposureChannels: defaultExposure(profile.exposureChannels as ExposureChannel[] | undefined),
   };
 }
 
-export async function collectMasteryState(ctx: ReadCtx, input: {
+export async function collectLearningPlanState(ctx: ReadCtx, input: {
   userId: Id<"users">;
   learningProfileId: Id<"learningProfiles">;
   localDate: string;
   timeZone: string;
   now: number;
-  evidence?: MasteryEvidenceSnapshot;
-}): Promise<MasteryState> {
+  evidence?: ActivityEvidenceSnapshot;
+}): Promise<LearningPlanState> {
   const [profile, terms, digests, readings, roleplays, sessions, actions, recentPlans] = await Promise.all([
     ctx.db.get(input.learningProfileId),
     input.evidence?.terms ?? ctx.db.query("terms")
@@ -63,7 +63,7 @@ export async function collectMasteryState(ctx: ReadCtx, input: {
   if (!profile || profile.userId !== input.userId) throw new Error("Learning profile not found");
 
   const activeTerms = terms.filter((term) => !term.isArchived);
-  const activities: MasteryActivity[] = [];
+  const activities: ActivityCredit[] = [];
   for (const term of activeTerms) {
     activities.push({ date: localDateAt(term.createdAt, input.timeZone), credits: 1 });
     if (term.lastReviewedAt && !term.lastPracticeSessionId) {
@@ -96,7 +96,7 @@ export async function collectMasteryState(ctx: ReadCtx, input: {
   }
 
   const dates = recentLocalDates(input.now, input.timeZone, 112);
-  const battery = calculateBattery(activities, dates);
+  const languageBattery = calculateLanguageBattery(activities, dates);
   const now = input.now;
   const mostRecentInput = Math.max(
     0,
@@ -108,40 +108,40 @@ export async function collectMasteryState(ctx: ReadCtx, input: {
   let previousDeepPulseCompleted = false;
   const recentActivityIds: string[] = [];
   for (const plan of recentPlans) {
-    const missions = await ctx.db.query("masteryMissions")
+    const activities = await ctx.db.query("masteryMissions")
       .withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id))
       .take(8);
-    recentActivityIds.push(...missions.filter((mission) => mission.status === "completed").map((mission) => mission.activityId));
+    recentActivityIds.push(...activities.filter((activity) => activity.status === "completed").map((activity) => activity.activityId));
     if (plan._id === recentPlan?._id && plan.baseCompletedAt && now - plan.baseCompletedAt <= 2 * DAY_MS) {
-      previousDeepPulseCompleted = missions.filter((mission) => mission.cycle === 0 && mission.status === "completed").length >= 4;
+      previousDeepPulseCompleted = activities.filter((activity) => activity.cycle === 0 && activity.status === "completed").length >= 4;
     }
   }
 
   const profileConfig = profileGoals(profile);
   return {
     userId: String(input.userId),
-    language: profile.language,
+    learningLanguage: profile.language,
     localDate: input.localDate,
     timeZone: input.timeZone,
-    proficiency: profile.proficiency ?? 1,
+    proficiencyLevel: profile.proficiency ?? 1,
     learningGoals: profileConfig.learningGoals,
-    domains: profile.domains ?? [],
-    rhythm: profileConfig.rhythm,
+    interestAreas: profile.domains ?? [],
+    trainingRhythm: profileConfig.trainingRhythm,
     exposureChannels: profileConfig.exposureChannels,
-    battery: battery.battery,
-    heatmap: battery.heatmap,
-    daysSinceActivity: battery.daysSinceActivity,
-    activeDaysLast14: battery.activeDays,
-    termCount: activeTerms.length,
-    activeVocabulary: activeTerms.filter((term) => term.status >= 1 || term.reviewCount > 0).length,
-    masteredPhrases: activeTerms.filter((term) => term.status >= 4).length,
+    languageBattery: languageBattery.languageBattery,
+    heatmap: languageBattery.heatmap,
+    daysSinceActivity: languageBattery.daysSinceActivity,
+    activeDaysLast14: languageBattery.activeDays,
+    totalTermCount: activeTerms.length,
+    activeTermCount: activeTerms.filter((term) => term.status >= 1 || term.reviewCount > 0).length,
+    masteredTermCount: activeTerms.filter((term) => term.status >= 4).length,
     overdueTerms: activeTerms.filter((term) => {
       if (!term.lastReviewedAt) return true;
       return now - term.lastReviewedAt >= (SRS_INTERVAL_DAYS[term.status] ?? 0) * DAY_MS;
     }).length,
     freshTerms: activeTerms.filter((term) => now - term.createdAt <= 2 * DAY_MS).length,
     hardTerms: activeTerms.filter((term) => term.reviewCount >= 2 && term.status <= 2).length,
-    completedPieces: digests.filter((item) => item.status === "complete").length,
+    completedReadingCount: digests.filter((item) => item.status === "complete").length,
     unreadDigests: digests.filter((item) => item.status !== "complete").map((item) => ({
       id: String(item._id), title: item.title, topic: item.topic,
     })),
@@ -149,7 +149,7 @@ export async function collectMasteryState(ctx: ReadCtx, input: {
     reviewedRoleplayCount: roleplays.filter((item) => item.review).length,
     daysSinceInput: daysSince(mostRecentInput, now),
     daysSinceProduction: daysSince(mostRecentProduction, now),
-    recurringActions: actions.map((action) => ({
+    learningFocuses: actions.map((action) => ({
       id: String(action._id), title: action.title, detail: action.detail, count: action.occurrenceCount,
     })),
     recentActivityIds,
@@ -160,13 +160,13 @@ export async function collectMasteryState(ctx: ReadCtx, input: {
 async function reconcilePlan(ctx: MutationCtx, planId: Id<"masteryPlans">, now: number) {
   const plan = await ctx.db.get(planId);
   if (!plan) return;
-  const missions = await ctx.db.query("masteryMissions")
+  const activities = await ctx.db.query("masteryMissions")
     .withIndex("by_planId_and_ordinal", (q) => q.eq("planId", planId))
     .take(8);
-  const liveBase = missions.filter((mission) => mission.cycle === 0 && mission.status !== "replaced");
-  const baseComplete = liveBase.length > 0 && liveBase.every((mission) => mission.status === "completed");
-  const liveAll = missions.filter((mission) => mission.status !== "replaced");
-  const allComplete = liveAll.length > 0 && liveAll.every((mission) => mission.status === "completed");
+  const liveBase = activities.filter((activity) => activity.cycle === 0 && activity.status !== "replaced");
+  const baseComplete = liveBase.length > 0 && liveBase.every((activity) => activity.status === "completed");
+  const liveAll = activities.filter((activity) => activity.status !== "replaced");
+  const allComplete = liveAll.length > 0 && liveAll.every((activity) => activity.status === "completed");
   await ctx.db.patch(planId, {
     status: allComplete ? "completed" : "active",
     baseCompletedAt: baseComplete ? plan.baseCompletedAt ?? now : plan.baseCompletedAt,
@@ -175,29 +175,29 @@ async function reconcilePlan(ctx: MutationCtx, planId: Id<"masteryPlans">, now: 
   });
 }
 
-export async function completeMasteryMission(ctx: MutationCtx, input: {
+export async function completeLearningActivity(ctx: MutationCtx, input: {
   userId: Id<"users">;
   learningProfileId: Id<"learningProfiles">;
-  missionId?: Id<"masteryMissions">;
+  activityId?: Id<"masteryMissions">;
   sourceId: string;
 }) {
-  if (!input.missionId) return;
-  const mission = await ctx.db.get(input.missionId);
-  if (!mission || mission.learningProfileId !== input.learningProfileId || mission.status === "completed" || mission.status === "replaced") return;
+  if (!input.activityId) return;
+  const activity = await ctx.db.get(input.activityId);
+  if (!activity || activity.learningProfileId !== input.learningProfileId || activity.status === "completed" || activity.status === "replaced") return;
   const now = Date.now();
-  await ctx.db.patch(input.missionId, {
+  await ctx.db.patch(input.activityId, {
     status: "completed",
     sourceId: input.sourceId,
     completedAt: now,
     updatedAt: now,
   });
-  await reconcilePlan(ctx, mission.planId, now);
+  await reconcilePlan(ctx, activity.planId, now);
   const brief = await ctx.db.query("coachBriefs").withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", input.learningProfileId)).unique();
   if (brief && !brief.dirty) await ctx.db.patch(brief._id, { dirty: true, updatedAt: now });
   await emitSuccess(ctx, "mastery_mission_complete", String(input.userId), {
-    "mastery.mission_id": String(mission._id),
-    "mastery.plan_id": String(mission.planId),
-    "mastery.activity_id": mission.activityId,
-    "mastery.family": mission.family,
+    "mastery.mission_id": String(activity._id),
+    "mastery.plan_id": String(activity.planId),
+    "mastery.activity_id": activity.activityId,
+    "mastery.family": activity.family,
   });
 }

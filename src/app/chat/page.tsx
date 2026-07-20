@@ -53,7 +53,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { calculateRoleplayPaceTargetMs } from "@/lib/roleplay/roleplay-pace";
-import type { MasteryLaunch } from "@/types/mastery";
+import type { LearningActivityLaunch } from "@/domains/learning-plan/model";
 import { L2AvailabilityCompanion } from "@/components/l2-availability-companion";
 import { L2Mark } from "@/components/l2-mark";
 import { useL2ExpressionSequence } from "@/components/l2-face/use-l2-expression-sequence";
@@ -159,7 +159,7 @@ export default function ChatPage() {
     const generateRoleplayReview = useAction(api.roleplayActions.generateReview);
     const generateRoleplayScenario = useAction(api.roleplayActions.generateScenario);
     const finishRoleplay = useMutation(api.roleplay.finish);
-    const openMasteryMission = useMutation(api.mastery.openMission);
+    const openLearningActivity = useMutation(api.mastery.openMission);
     const translateChatText = useAction(api.ai.translateChatText);
     const transcribeAudio = useAction(api.ai.transcribe);
     const openFocusedConversation = useAction(api.chatActions.openFocusedConversation);
@@ -201,9 +201,9 @@ export default function ChatPage() {
     const [isReadingLabActive, setIsReadingLabActive] = useState(false);
     const [isRoleplayActive, setIsRoleplayActive] = useState(false);
     const [isGuidedLearningActive, setIsGuidedLearningActive] = useState(false);
-    const [masteryMissionId, setMasteryMissionId] = useState<Id<"masteryMissions"> | null>(null);
-    const [masteryLaunch, setMasteryLaunch] = useState<MasteryLaunch | null>(null);
-    const missionResolvedRef = useRef(false);
+    const [learningActivityId, setLearningActivityId] = useState<Id<"masteryMissions"> | null>(null);
+    const [learningActivityLaunch, setLearningActivityLaunch] = useState<LearningActivityLaunch | null>(null);
+    const activityResolvedRef = useRef(false);
     const [isFinishingRoleplay, setIsFinishingRoleplay] = useState(false);
     const [activeRoleplaySessionId, setActiveRoleplaySessionId] = useState<Id<"roleplaySessions"> | null>(null);
     const [pendingRoleplayLearningFocus, setPendingRoleplayLearningFocus] = useState<LearningTarget | null>(null);
@@ -240,8 +240,8 @@ export default function ChatPage() {
             setActiveGuidedLearningSessionId(null);
             setOpenedFocusReadingId(null);
             setOpenedReadingPiece(null);
-            setMasteryMissionId(null);
-            setMasteryLaunch(null);
+            setLearningActivityId(null);
+            setLearningActivityLaunch(null);
             setHistoryOpen(false);
             setShouldResumeSessionArtifact(false);
             setIsLoadingSession(false);
@@ -1118,19 +1118,19 @@ export default function ChatPage() {
     }, [playSound, stopTTS]);
 
     useEffect(() => {
-        if (missionResolvedRef.current || isLoadingSession) return;
-        const missionId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
-        if (!missionId) return;
-        missionResolvedRef.current = true;
+        if (activityResolvedRef.current || isLoadingSession) return;
+        const activityId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
+        if (!activityId) return;
+        activityResolvedRef.current = true;
         void (async () => {
             try {
                 const activeSession = session ?? await ensureSession();
-                if (!activeSession) throw new Error("Could not open this Mission.");
+                if (!activeSession) throw new Error("Could not open this Activity.");
                 if (!learningProfileId) throw new Error("No active learning profile");
-                const launch = await openMasteryMission({ learningProfileId, missionId }) as MasteryLaunch;
-                if (launch.kind !== "reading_lab" && launch.kind !== "roleplay") throw new Error("This Mission opens elsewhere.");
-                setMasteryMissionId(missionId);
-                setMasteryLaunch(launch);
+                const launch = await openLearningActivity({ learningProfileId, missionId: activityId }) as LearningActivityLaunch;
+                if (launch.kind !== "reading_lab" && launch.kind !== "roleplay") throw new Error("This Activity opens elsewhere.");
+                setLearningActivityId(activityId);
+                setLearningActivityLaunch(launch);
                 setShouldResumeSessionArtifact(false);
                 setOpenedReadingPiece(null);
                 setActiveRoleplaySessionId(null);
@@ -1140,10 +1140,10 @@ export default function ChatPage() {
                 setIsGuidedLearningActive(false);
                 setStoredChatMode(launch.kind);
             } catch (error) {
-                toast.error(error instanceof Error ? error.message : "Could not open this Mission.");
+                toast.error(error instanceof Error ? error.message : "Could not open this Activity.");
             }
         })();
-    }, [ensureSession, isLoadingSession, learningProfileId, openMasteryMission, session]);
+    }, [ensureSession, isLoadingSession, learningProfileId, openLearningActivity, session]);
 
     const handleExitRoleplay = useCallback(() => {
         playSound("navigation.backward");
@@ -1481,7 +1481,7 @@ export default function ChatPage() {
                                         <GuidedLearningFlow
                                             chatSessionId={session.id as Id<"chatSessions">}
                                             initialTarget={pendingGuidedLearningTarget ?? undefined}
-                                            masteryMissionId={masteryMissionId ?? undefined}
+                                            learningActivityId={learningActivityId ?? undefined}
                                             onExit={handleExitGuidedLearning}
                                             onStarted={(guidedLearningSessionId) => {
                                                 setShouldResumeSessionArtifact(true);
@@ -1497,8 +1497,8 @@ export default function ChatPage() {
                                     {session ? (
                                         <RoleplayFlow
                                             chatSessionId={session.id as Id<"chatSessions">}
-                                            preset={masteryLaunch?.kind === "roleplay" ? masteryLaunch : undefined}
-                                            masteryMissionId={masteryMissionId ?? undefined}
+                                            preset={learningActivityLaunch?.kind === "roleplay" ? learningActivityLaunch : undefined}
+                                            learningActivityId={learningActivityId ?? undefined}
                                             initialLearningFocus={pendingRoleplayLearningFocus ?? undefined}
                                             onExit={handleExitRoleplay}
                                             onStarted={(roleplaySessionId) => {
@@ -1520,8 +1520,8 @@ export default function ChatPage() {
                                         onExit={handleExitReadingLab}
                                         onAskAI={handleSelectionAskAI}
                                         initialPiece={activeReadingPiece}
-                                        preset={masteryLaunch?.kind === "reading_lab" ? masteryLaunch : undefined}
-                                        masteryMissionId={masteryMissionId ?? undefined}
+                                        preset={learningActivityLaunch?.kind === "reading_lab" ? learningActivityLaunch : undefined}
+                                        learningActivityId={learningActivityId ?? undefined}
                                     />
                                 </MessageScrollerItem>
                             )}

@@ -1,29 +1,20 @@
-export type TrainingRhythm = "pulse" | "flow" | "immersion";
+export type ActivityFamily = "retrieval" | "input" | "production" | "repair" | "capture";
+export type LearningActivityStatus = "pending" | "in_progress" | "completed" | "replaced" | "blocked";
+export type LearningActivityAvailability = "anytime" | "coach_window";
 
-export type ExposureChannel =
-  | "l2_only"
-  | "media"
-  | "people"
-  | "work_study"
-  | "local_environment";
-
-export type MasteryFamily = "retrieval" | "input" | "production" | "repair" | "capture";
-export type MasteryMissionStatus = "pending" | "in_progress" | "completed" | "replaced" | "blocked";
-export type MasteryMissionAvailability = "anytime" | "coach_window";
-
-export type PracticeMissionLaunch = {
+export type PracticeActivityLaunch = {
   kind: "practice";
   mode: "smart" | "newest" | "hardest" | "random";
   size: 5 | 10;
   sessionPurpose: string;
 };
 
-export type DigestMissionLaunch = {
+export type DailyDeliveryActivityLaunch = {
   kind: "digest";
   digestItemId: string;
 };
 
-export type ReadingMissionLaunch = {
+export type ReadingActivityLaunch = {
   kind: "reading_lab";
   format: "essay" | "article" | "dialogue" | "letter";
   topic: string;
@@ -33,7 +24,7 @@ export type ReadingMissionLaunch = {
   difficulty: "simple" | "adaptive" | "challenge";
 };
 
-export type RoleplayMissionLaunch = {
+export type RoleplayActivityLaunch = {
   kind: "roleplay";
   situation: string;
   difficulty: "simple" | "adaptive" | "challenge";
@@ -41,7 +32,7 @@ export type RoleplayMissionLaunch = {
   castMode: "one" | "multi" | "moving";
 };
 
-export type GuidedLearningMissionLaunch = {
+export type GuidedLearningActivityLaunch = {
   kind: "guided_learning";
   target: {
     id: string;
@@ -53,21 +44,21 @@ export type GuidedLearningMissionLaunch = {
   difficulty: "simple" | "adaptive" | "challenge";
 };
 
-export type CaptureMissionLaunch = {
+export type CaptureActivityLaunch = {
   kind: "capture";
   targetCount: number;
   domainId?: string;
 };
 
-export type MasteryLaunch =
-  | PracticeMissionLaunch
-  | DigestMissionLaunch
-  | ReadingMissionLaunch
-  | RoleplayMissionLaunch
-  | GuidedLearningMissionLaunch
-  | CaptureMissionLaunch;
+export type LearningActivityLaunch =
+  | PracticeActivityLaunch
+  | DailyDeliveryActivityLaunch
+  | ReadingActivityLaunch
+  | RoleplayActivityLaunch
+  | GuidedLearningActivityLaunch
+  | CaptureActivityLaunch;
 
-export type MasteryCriterion = {
+export type LevelReadinessCriterion = {
   id: "active" | "mastered" | "reading" | "rhythm";
   label: string;
   current: number;

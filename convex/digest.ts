@@ -11,7 +11,7 @@ import { maybeUserId } from "./users";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
 import { FEED_CONFIG } from "../src/constants/feed";
 import { digestEligibility } from "../src/lib/digest-policy";
-import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
+import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { emitSuccess } from "./lib/observability";
 import { readingProgressChange } from "./domains/reading/progress";
 
@@ -437,10 +437,10 @@ export const updateProgress = mutation({
 
     await ctx.db.patch(args.id, change.patch);
     if (change.completedNow) {
-      await completeMasteryMission(ctx, {
+      await completeLearningActivity(ctx, {
         userId,
         learningProfileId: item.learningProfileId,
-        missionId: args.masteryMissionId,
+        activityId: args.masteryMissionId,
         sourceId: String(item._id),
       });
       await emitSuccess(ctx, "content_read_complete", String(userId), {

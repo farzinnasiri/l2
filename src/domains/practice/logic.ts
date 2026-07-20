@@ -1,4 +1,4 @@
-import type { Term } from "@/types";
+import type { Term } from "@/domains/vocabulary/model";
 
 export type TaskType = 'context-inference' | 'sentence-scramble';
 

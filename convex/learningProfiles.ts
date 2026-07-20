@@ -12,12 +12,12 @@ import {
 import { getOrCreateUserId, maybeUserId } from "./users";
 import { emitSuccess } from "./lib/observability";
 import { ensureScheduleForSetup } from "./lib/coachAvailability/setup";
-import { validatedInterests } from "./domains/learning-profile/interests";
+import { validatedInterests } from "./domains/learning_profile/interests";
 import {
   profileForLanguage,
   requireCompletedLearningProfile,
   requireOwnedLearningProfile,
-} from "./domains/learning-profile/ownership";
+} from "./domains/learning_profile/ownership";
 
 export { requireCompletedLearningProfile, requireOwnedLearningProfile };
 

@@ -6,6 +6,9 @@ The mappings below are exhaustive by path family. A file matching more than one
 row belongs to the most specific row. Route entrypoints stay in `src/app` but
 their business logic moves to the listed domain.
 
+Frontend domain directories use kebab-case. Convex domain directories and file
+names use snake_case because Convex module paths reject hyphens.
+
 ## Paired business domains
 
 | Target domain | Current frontend/shared sources | Current Convex sources |

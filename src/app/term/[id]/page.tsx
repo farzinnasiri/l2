@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { TermMeaning } from "@/types";
+import type { Meaning } from "@/domains/vocabulary/model";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import { DeleteAlertDialog } from "@/components/delete-alert-dialog";
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { Id } from "../../../../convex/_generated/dataModel";
-import { termFromDoc } from "@/lib/convex-mappers";
+import { termFromDoc } from "@/domains/vocabulary/client/projections";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { useStartFocusedChat } from "@/hooks/use-start-focused-chat";
 import { FEATURES } from "@/constants/features";
@@ -54,7 +54,7 @@ export default function TermDetail() {
 
     // Form states
     const [termText, setTermText] = useState("");
-    const [meanings, setMeanings] = useState<TermMeaning[]>([]);
+    const [meanings, setMeanings] = useState<Meaning[]>([]);
     const [notes, setNotes] = useState("");
     const [status, setStatus] = useState("0");
     const [reviewCount, setReviewCount] = useState(0);
@@ -117,7 +117,7 @@ export default function TermDetail() {
     };
 
     const handleApplySuggestions = () => {
-        const newMeanings: TermMeaning[] = selectedSuggestions.map(s => ({
+        const newMeanings: Meaning[] = selectedSuggestions.map(s => ({
             translation: s.translation,
             grammaticalContext: s.grammaticalContext,
             contextPhrase: s.contextPhrase,

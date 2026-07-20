@@ -6,7 +6,7 @@ import { useConvex, useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { AddTermModal } from "@/components/add-term-modal";
+import { AddTermModal } from "@/domains/vocabulary/ui/add-term-modal";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CONVERSATION_FOCUS_LIMITS } from "@/constants/conversation-focus";

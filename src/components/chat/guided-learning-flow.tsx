@@ -38,7 +38,7 @@ type GuidedLearningFlowProps = {
   onExit: () => void;
   onStarted: (sessionId: Id<"guidedLearningSessions">) => void;
   initialTarget?: LearningTarget;
-  masteryMissionId?: Id<"masteryMissions">;
+  learningActivityId?: Id<"masteryMissions">;
 };
 
 const difficultyOptions: Array<{
@@ -66,7 +66,7 @@ export function GuidedLearningFlow({
   onExit,
   onStarted,
   initialTarget,
-  masteryMissionId,
+  learningActivityId,
 }: GuidedLearningFlowProps) {
   const startSession = useAction(api.guidedLearningActions.start);
   const [stage, setStage] = useState<WizardStage>(initialTarget ? "review" : "choose");
@@ -91,7 +91,7 @@ export function GuidedLearningFlow({
         chatSessionId,
         target: resolvedTarget,
         difficulty,
-        masteryMissionId,
+        masteryMissionId: learningActivityId,
         clientRequestId: crypto.randomUUID(),
       }) as Doc<"guidedLearningSessions"> | null;
       if (!session) throw new Error("L2 could not start this session.");

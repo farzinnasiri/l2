@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Term } from "@/types";
+import type { Term } from "@/domains/vocabulary/model";
 import { TermCard } from "./term-card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -27,9 +27,9 @@ import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { toast } from "sonner";
 import { useFilter } from "@/components/filter-context";
 import { useMutation, useQuery } from "convex/react";
-import { api } from "../../convex/_generated/api";
-import { Doc, Id } from "../../convex/_generated/dataModel";
-import { termFromDoc } from "@/lib/convex-mappers";
+import { api } from "../../../../convex/_generated/api";
+import { Doc, Id } from "../../../../convex/_generated/dataModel";
+import { termFromDoc } from "@/domains/vocabulary/client/projections";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useStartFocusedChat } from "@/hooks/use-start-focused-chat";

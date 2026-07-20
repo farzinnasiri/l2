@@ -1,6 +1,6 @@
 "use client";
 
-import type { Term } from "@/types";
+import type { Term } from "@/domains/vocabulary/model";
 import { motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

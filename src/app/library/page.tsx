@@ -3,9 +3,9 @@
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { TermList } from "@/components/term-list";
-import { AddTermModal } from "@/components/add-term-modal";
-import { Term } from "@/types";
+import { TermList } from "@/domains/vocabulary/ui/term-list";
+import { AddTermModal } from "@/domains/vocabulary/ui/add-term-modal";
+import type { Term } from "@/domains/vocabulary/model";
 import ProtectedRoute from "@/domains/identity/ui/protected-route";
 import { APP_HEADER, APP_SHELL, PAGE_CONTAINER } from "@/constants/ui";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -20,14 +20,14 @@ export default function LibraryPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [latestTerm, setLatestTerm] = useState<Term | null>(null);
-  const [masteryMissionId, setMasteryMissionId] = useState<Id<"masteryMissions"> | null>(null);
-  const openMission = useMutation(api.mastery.openMission);
+  const [learningActivityId, setLearningActivityId] = useState<Id<"masteryMissions"> | null>(null);
+  const openLearningActivity = useMutation(api.mastery.openMission);
   const { learningProfileId } = useLanguage();
-  const missionOpened = useRef(false);
+  const activityOpened = useRef(false);
 
   useEffect(() => {
     setLatestTerm(null);
-    setMasteryMissionId(null);
+    setLearningActivityId(null);
   }, [learningProfileId]);
 
   useEffect(() => {
@@ -37,14 +37,14 @@ export default function LibraryPage() {
   }, [user, loading, router]);
 
   useEffect(() => {
-    if (!user || !learningProfileId || missionOpened.current) return;
-    const missionId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
-    if (!missionId) return;
-    missionOpened.current = true;
-    void openMission({ learningProfileId, missionId }).then((launch) => {
-      if (launch.kind === "capture") setMasteryMissionId(missionId);
+    if (!user || !learningProfileId || activityOpened.current) return;
+    const activityId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
+    if (!activityId) return;
+    activityOpened.current = true;
+    void openLearningActivity({ learningProfileId, missionId: activityId }).then((launch) => {
+      if (launch.kind === "capture") setLearningActivityId(activityId);
     });
-  }, [learningProfileId, openMission, user]);
+  }, [learningProfileId, openLearningActivity, user]);
 
   if (loading || !user) {
     return <div className="flex h-screen items-center justify-center">Loading...</div>;
@@ -72,7 +72,7 @@ export default function LibraryPage() {
         </div>
 
         <div className="fixed bottom-24 right-[max(1.25rem,calc((100vw-48rem)/2-5rem))] z-40 flex flex-col items-center gap-3">
-          <AddTermModal onTermAdded={setLatestTerm} masteryMissionId={masteryMissionId ?? undefined} defaultOpen={Boolean(masteryMissionId)} />
+          <AddTermModal onTermAdded={setLatestTerm} learningActivityId={learningActivityId ?? undefined} defaultOpen={Boolean(learningActivityId)} />
         </div>
       </main>
     </ProtectedRoute>

@@ -1,0 +1,92 @@
+import type { Doc, Id } from "../../_generated/dataModel";
+import type { QueryCtx } from "../../_generated/server";
+import { collectLearningPlanState, type ActivityEvidenceSnapshot } from "./evidence";
+import { calculateLevelReadiness } from "./level_readiness";
+import { LEARNING_PLAN_MAX_DAILY_ACTIVITIES } from "./policy";
+import { validatedLocalDate } from "./time";
+
+function activityHref(activity: Doc<"masteryMissions">) {
+  const route = activity.launch.kind === "practice"
+    ? "/practice"
+    : activity.launch.kind === "digest"
+      ? "/feed"
+      : activity.launch.kind === "capture"
+        ? "/library"
+        : "/chat";
+  return `${route}?mission=${activity._id}`;
+}
+
+function activityView(activity: Doc<"masteryMissions">) {
+  const availability = activity.availability ?? (activity.launch.kind === "practice" || activity.launch.kind === "digest" || activity.launch.kind === "capture" ? "anytime" : "coach_window");
+  return {
+    id: activity._id,
+    activityId: activity.activityId,
+    family: activity.family,
+    title: activity.title,
+    detail: activity.detail,
+    status: activity.status,
+    cycle: activity.cycle,
+    href: activityHref(activity),
+    availability,
+    launchKind: activity.launch.kind,
+  };
+}
+
+async function learningPlanView(ctx: QueryCtx, plan: Doc<"masteryPlans"> | null) {
+  if (!plan) return null;
+  const activities = await ctx.db.query("masteryMissions")
+    .withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id))
+    .take(LEARNING_PLAN_MAX_DAILY_ACTIVITIES + 4);
+  const visible = activities.filter((activity) => activity.status !== "replaced");
+  const base = visible.filter((activity) => activity.cycle === 0);
+  return {
+    id: plan._id,
+    status: plan.status,
+    swapUsed: plan.swapUsed,
+    supplementalAdded: plan.supplementalAdded,
+    baseComplete: base.length > 0 && base.every((activity) => activity.status === "completed"),
+    completedCount: visible.filter((activity) => activity.status === "completed").length,
+    totalCount: visible.length,
+    activities: visible.map(activityView),
+  };
+}
+
+export async function learningPlanOverview(ctx: QueryCtx, input: {
+  userId: Id<"users">;
+  learningProfileId: Id<"learningProfiles">;
+  localDate: string;
+  timeZone: string;
+  now?: number;
+  evidence?: ActivityEvidenceSnapshot;
+}) {
+  const now = input.now ?? Date.now();
+  const localDate = validatedLocalDate(input.localDate, input.timeZone, now);
+  const [state, plan] = await Promise.all([
+    collectLearningPlanState(ctx, { ...input, localDate, now }),
+    ctx.db.query("masteryPlans")
+      .withIndex("by_learningProfileId_and_localDate", (q) =>
+        q.eq("learningProfileId", input.learningProfileId).eq("localDate", localDate),
+      )
+      .unique(),
+  ]);
+  return {
+    localDate,
+    languageBattery: state.languageBattery,
+    heatmap: state.heatmap,
+    daysSinceActivity: state.daysSinceActivity,
+    stats: {
+      totalTermCount: state.totalTermCount,
+      activeTermCount: state.activeTermCount,
+      masteredTermCount: state.masteredTermCount,
+      completedReadingCount: state.completedReadingCount,
+    },
+    level: calculateLevelReadiness({
+      proficiencyLevel: state.proficiencyLevel,
+      activeTermCount: state.activeTermCount,
+      masteredTermCount: state.masteredTermCount,
+      completedReadingCount: state.completedReadingCount,
+      activeDaysLast14: state.activeDaysLast14,
+    }),
+    plan: await learningPlanView(ctx, plan),
+  };
+}

@@ -1,32 +1,32 @@
-import type { ExposureChannel, TrainingRhythm } from "../../../src/types/mastery";
+import type { ExposureChannel, TrainingRhythm } from "../../../src/domains/learning-profile/model";
 
-export type MasteryState = {
+export type LearningPlanState = {
   userId: string;
-  language: string;
+  learningLanguage: string;
   localDate: string;
   timeZone: string;
-  proficiency: number;
+  proficiencyLevel: number;
   learningGoals: number[];
-  domains: string[];
-  rhythm: TrainingRhythm;
+  interestAreas: string[];
+  trainingRhythm: TrainingRhythm;
   exposureChannels: ExposureChannel[];
-  battery: number;
+  languageBattery: number;
   heatmap: number[];
   daysSinceActivity: number | null;
   activeDaysLast14: number;
-  termCount: number;
-  activeVocabulary: number;
-  masteredPhrases: number;
+  totalTermCount: number;
+  activeTermCount: number;
+  masteredTermCount: number;
   overdueTerms: number;
   freshTerms: number;
   hardTerms: number;
-  completedPieces: number;
+  completedReadingCount: number;
   unreadDigests: Array<{ id: string; title: string; topic: string }>;
   consumedReadingCount: number;
   reviewedRoleplayCount: number;
   daysSinceInput: number | null;
   daysSinceProduction: number | null;
-  recurringActions: Array<{ id: string; title: string; detail: string; count: number }>;
+  learningFocuses: Array<{ id: string; title: string; detail: string; count: number }>;
   recentActivityIds: string[];
   previousDeepPulseCompleted: boolean;
 };

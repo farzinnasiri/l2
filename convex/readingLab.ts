@@ -8,7 +8,7 @@ import {
   contentParagraphValidator,
 } from "./validators";
 import { maybeUserId } from "./users";
-import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
+import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { emitSuccess } from "./lib/observability";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
 import { markCoachResultPersisted } from "./lib/coachAvailability/claims";
@@ -165,10 +165,10 @@ export const recordConsumption = mutation({
       updatedAt: now,
     });
     if (progress >= 100 && !piece.consumedAt) {
-      await completeMasteryMission(ctx, {
+      await completeLearningActivity(ctx, {
         userId,
         learningProfileId: piece.learningProfileId,
-        missionId: piece.masteryMissionId,
+        activityId: piece.masteryMissionId,
         sourceId: String(piece._id),
       });
       await emitSuccess(ctx, "reading_lab_consume", String(userId), {

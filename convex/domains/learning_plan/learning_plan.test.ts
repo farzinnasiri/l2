@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import { calculateLanguageBattery } from "./battery";
+import { planDailyActivities } from "./planner";
+import type { LearningPlanState } from "./state";
+
+const dates = Array.from(
+  { length: 112 },
+  (_, index) => `day-${String(index).padStart(3, "0")}`,
+);
+
+function learningPlanState(
+  overrides: Partial<LearningPlanState> = {},
+): LearningPlanState {
+  return {
+    userId: "user-1",
+    learningLanguage: "it",
+    localDate: "2026-07-11",
+    timeZone: "Europe/Rome",
+    proficiencyLevel: 2,
+    learningGoals: [2],
+    interestAreas: ["work_office"],
+    trainingRhythm: "flow",
+    exposureChannels: ["l2_only"],
+    languageBattery: 65,
+    heatmap: [],
+    daysSinceActivity: 1,
+    activeDaysLast14: 5,
+    totalTermCount: 20,
+    activeTermCount: 12,
+    masteredTermCount: 4,
+    overdueTerms: 8,
+    freshTerms: 6,
+    hardTerms: 4,
+    completedReadingCount: 2,
+    unreadDigests: [{ id: "digest-1", title: "At the office", topic: "work" }],
+    consumedReadingCount: 1,
+    reviewedRoleplayCount: 1,
+    daysSinceInput: 2,
+    daysSinceProduction: 4,
+    learningFocuses: [],
+    recentActivityIds: [],
+    previousDeepPulseCompleted: false,
+    ...overrides,
+  };
+}
+
+describe("learning plan", () => {
+  it("projects bounded evidence into the recent battery and full heatmap", () => {
+    const result = calculateLanguageBattery([
+      { date: dates[0], credits: 8 },
+      { date: dates[111], credits: 5 },
+      { date: dates[111], credits: 5 },
+    ], dates);
+
+    expect(result.dailyCredits.at(-1)).toBe(8);
+    expect(result.heatmap).toHaveLength(112);
+    expect(result.heatmap[0]).toBe(4);
+    expect(result.languageBattery).toBeGreaterThan(0);
+  });
+
+  it("weights recent evidence more than equally sized old evidence", () => {
+    const recent = calculateLanguageBattery([{ date: dates[111], credits: 3 }], dates);
+    const old = calculateLanguageBattery([{ date: dates[98], credits: 3 }], dates);
+    expect(recent.languageBattery).toBeGreaterThan(old.languageBattery);
+  });
+
+  it("is deterministic and covers retrieval, input, and production", () => {
+    const first = planDailyActivities(learningPlanState());
+    const second = planDailyActivities(learningPlanState());
+    expect(first).toEqual(second);
+    expect(new Set(first.activities.map((activity) => activity.family))).toEqual(
+      new Set(["retrieval", "input", "production"]),
+    );
+  });
+
+  it("uses a small recovery plan and prescribes capture for an empty library", () => {
+    const result = planDailyActivities(learningPlanState({
+      daysSinceActivity: null,
+      totalTermCount: 0,
+      overdueTerms: 0,
+      hardTerms: 0,
+      freshTerms: 0,
+    }));
+    expect(result.recovery).toBe(true);
+    expect(result.activities).toHaveLength(2);
+    expect(result.activities.some((activity) => activity.activityId === "capture_first_term")).toBe(true);
+  });
+
+  it("does not repeat existing activities or exceed the daily limit", () => {
+    const existing = [
+      "practice_overdue",
+      "digest_unread",
+      "roleplay_goal_domain",
+      "practice_hardest",
+      "reading_goal_domain",
+      "practice_newest",
+    ];
+    const extra = planDailyActivities(learningPlanState({
+      learningFocuses: [{ id: "focus-1", title: "Repair agreement", detail: "Agreement", count: 3 }],
+    }), { cycle: 1, existingActivityIds: existing }).activities;
+
+    expect(existing.length + extra.length).toBeLessThanOrEqual(8);
+    expect(extra.every((activity) => !existing.includes(activity.activityId))).toBe(true);
+  });
+});

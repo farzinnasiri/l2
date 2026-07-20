@@ -36,7 +36,7 @@ import { cn } from "@/lib/utils";
 import { extractSelectionContext } from "@/lib/text-selection-context";
 import type { LearningProfile } from "@/domains/learning-profile/model";
 import type { TextSelection } from "@/types/text-selection";
-import type { ReadingMissionLaunch } from "@/types/mastery";
+import type { ReadingActivityLaunch } from "@/domains/learning-plan/model";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
@@ -63,8 +63,8 @@ type ReadingLabFlowProps = {
   onExit: () => void;
   onAskAI?: (selection: { text: string; context: string }) => void;
   initialPiece?: ReadingLabPiece | null;
-  preset?: ReadingMissionLaunch;
-  masteryMissionId?: Id<"masteryMissions">;
+  preset?: ReadingActivityLaunch;
+  learningActivityId?: Id<"masteryMissions">;
 };
 
 export type ReadingQuickAction = "main_idea" | "vocabulary" | "grammar" | "discuss";
@@ -301,7 +301,7 @@ export function ReadingLabFlow({
   onAskAI,
   initialPiece = null,
   preset,
-  masteryMissionId,
+  learningActivityId,
 }: ReadingLabFlowProps) {
   const generateReading = useAction(api.readingLabActions.generate);
   const recordConsumption = useMutation(api.readingLab.recordConsumption);
@@ -518,7 +518,7 @@ export function ReadingLabFlow({
         topicSource,
         length,
         difficulty,
-        masteryMissionId,
+        masteryMissionId: learningActivityId,
         clientRequestId: crypto.randomUUID(),
       };
       const result = await generateReading(

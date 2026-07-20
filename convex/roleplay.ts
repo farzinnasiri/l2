@@ -10,9 +10,9 @@ import {
 } from "./validators";
 import { maybeUserId } from "./users";
 import { requireOwnedLearningProfile } from "./learningProfiles";
-import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
+import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { calculateRoleplayPaceTargetMs } from "../src/lib/roleplay/roleplay-pace";
-import { applyReviewProposalsInMutation } from "./learningActions";
+import { applyLearningFocusProposals } from "./domains/learning_plan/learning_focus";
 import { emitSuccess } from "./lib/observability";
 import { markCoachResultPersisted } from "./lib/coachAvailability/claims";
 
@@ -564,9 +564,12 @@ export const finalizeReview = internalMutation({
     const { session, userId } = await requireOwnedSession(ctx, args.id);
     if (session.status !== "completed") throw new ConvexError("Roleplay is not completed");
     if (session.review) return session;
-    const nextActions = await applyReviewProposalsInMutation(ctx, {
+    const nextActions = await applyLearningFocusProposals(ctx, {
       roleplaySessionId: args.id,
-      proposals: args.proposals,
+      proposals: args.proposals.map(({ actionId, ...proposal }) => ({
+        ...proposal,
+        learningFocusId: actionId,
+      })),
     });
     const review = { ...args.review, nextActions };
     const now = Date.now();
@@ -578,10 +581,10 @@ export const finalizeReview = internalMutation({
       updatedAt: now,
     });
     if (session.coachSessionId) await ctx.db.patch(session.coachSessionId, { updatedAt: now });
-    await completeMasteryMission(ctx, {
+    await completeLearningActivity(ctx, {
       userId,
       learningProfileId: session.learningProfileId,
-      missionId: session.masteryMissionId,
+      activityId: session.masteryMissionId,
       sourceId: String(session._id),
     });
     return await ctx.db.get(args.id);

@@ -2,7 +2,7 @@
 
 import { Check, CircleDot, Radio, Waves } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { ExposureChannel, TrainingRhythm } from "@/types/mastery";
+import type { ExposureChannel, TrainingRhythm } from "@/domains/learning-profile/model";
 
 const RHYTHMS: Array<{ id: TrainingRhythm; title: string; detail: string; icon: typeof Waves }> = [
   { id: "pulse", title: "Pulse", detail: "Deep training days with lighter consolidation between.", icon: Waves },
@@ -43,7 +43,7 @@ export function LanguageLifeStep({
     <div className="mx-auto flex w-full max-w-lg flex-col gap-8 px-4 pb-32">
       <div className="space-y-2 text-center">
         <h2 className="text-3xl font-bold">How does language fit your life?</h2>
-        <p className="text-muted-foreground">L2 will shape Missions around your rhythm and the exposure you already get.</p>
+        <p className="text-muted-foreground">L2 will shape Activities around your rhythm and the exposure you already get.</p>
       </div>
 
       <div>

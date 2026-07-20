@@ -50,7 +50,7 @@ interface ContentReaderProps {
     item: ContentItem;
     onClose: () => void;
     onUnreadStateChange: () => Promise<void>;
-    masteryMissionId?: Id<"masteryMissions">;
+    learningActivityId?: Id<"masteryMissions">;
     onDiscuss?: (source: "reading_header" | "reading_complete" | "reading_selection", selection?: { text: string; context: string }) => void | Promise<void>;
 }
 
@@ -77,7 +77,7 @@ function getSentenceSegmentId(paragraphIndex: number, sentenceIndex: number): st
     return sentenceSegmentId(paragraphIndex, sentenceIndex);
 }
 
-export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissionId, onDiscuss }: ContentReaderProps) {
+export function ContentReader({ item, onClose, onUnreadStateChange, learningActivityId, onDiscuss }: ContentReaderProps) {
     const { user } = useAuth();
     const { stop: stopTTS, activeSegmentId } = useTTS();
     const updateReadProgress = useMutation(api.digest.updateProgress);
@@ -234,7 +234,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
         if (user?.uid && phase === "reading") {
             const currentProgress = calculateProgress();
             const currentIdx = mode === "sentence" ? sentenceIndex : paragraphIndex;
-            await updateReadProgress({ id: item.id as Id<"digestItems">, progress: currentProgress, currentSentenceIndex: currentIdx, masteryMissionId });
+            await updateReadProgress({ id: item.id as Id<"digestItems">, progress: currentProgress, currentSentenceIndex: currentIdx, masteryMissionId: learningActivityId });
         }
         await onDiscuss(source, selected);
     };
@@ -255,7 +255,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
                 id: item.id as Id<"digestItems">,
                 progress: currentProgress,
                 currentSentenceIndex: currentIdx,
-                masteryMissionId,
+                masteryMissionId: learningActivityId,
             }).catch((error) => {
                 if (lastPersistedCheckpoint.current === checkpoint) {
                     lastPersistedCheckpoint.current = null;
@@ -266,7 +266,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
 
         const debounce = setTimeout(saveProgress, 500);
         return () => clearTimeout(debounce);
-    }, [calculateProgress, sentenceIndex, paragraphIndex, phase, mode, user?.uid, item.id, masteryMissionId, updateReadProgress]);
+    }, [calculateProgress, sentenceIndex, paragraphIndex, phase, mode, user?.uid, item.id, learningActivityId, updateReadProgress]);
 
     // Handle bookmark
     const handleBookmark = async () => {
@@ -307,7 +307,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, masteryMissi
                     id: item.id as Id<"digestItems">,
                     progress: 100,
                     currentSentenceIndex: 0,
-                    masteryMissionId,
+                    masteryMissionId: learningActivityId,
                 });
                 await onUnreadStateChange();
             } catch (error) {

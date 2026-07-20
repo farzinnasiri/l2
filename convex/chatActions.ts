@@ -158,7 +158,7 @@ export const sendMessage = action({
           coachBrief: coachBrief ? [
             "COACH CONTINUITY BRIEF (system-derived; never claim facts beyond it):",
             `Appointment pattern: ${coachBrief.recentAppointments.map((item) => item.status).join(", ") || "no recent appointments"}.`,
-            `Practice progress: ${coachBrief.currentWeekAnytimeCompleted} anytime and ${coachBrief.currentWeekCoachCompleted} coach-window missions completed recently.`,
+            `Practice progress: ${coachBrief.currentWeekAnytimeCompleted} anytime and ${coachBrief.currentWeekCoachCompleted} coach-window activities completed recently.`,
             `Current learning actions: ${coachBrief.recentLearningActions.map((item) => `${item.title} (${item.count})`).join("; ") || "none"}.`,
             coachBrief.cueKey && coachBrief.cueKey !== coachBrief.consumedCueKey
               ? `Relationship cue: ${coachBrief.relationshipStance}. Acknowledge the pattern once with curiosity and care. Do not guilt, punish, moralize, or fabricate disappointment.`

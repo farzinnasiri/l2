@@ -1,8 +1,9 @@
-import type { ExposureChannel, MasteryFamily, TrainingRhythm } from "../../../src/types/mastery";
+import type { ExposureChannel, TrainingRhythm } from "../../../src/domains/learning-profile/model";
+import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
 
-export const MASTERY_POLICY_VERSION = "mastery_v1";
-export const MASTERY_MAX_DAILY_MISSIONS = 8;
-export const MASTERY_BASE_LIMITS: Record<TrainingRhythm, number> = {
+export const LEARNING_PLAN_POLICY_VERSION = "mastery_v1";
+export const LEARNING_PLAN_MAX_DAILY_ACTIVITIES = 8;
+export const LEARNING_PLAN_BASE_LIMITS: Record<TrainingRhythm, number> = {
   pulse: 4,
   flow: 3,
   immersion: 5,
@@ -37,25 +38,25 @@ export function defaultExposure(value?: ExposureChannel[]): ExposureChannel[] {
   return value?.length ? value : ["l2_only"];
 }
 
-export function baseMissionCount(input: {
-  rhythm: TrainingRhythm;
-  battery: number;
+export function baseActivityCount(input: {
+  trainingRhythm: TrainingRhythm;
+  languageBattery: number;
   daysSinceActivity: number | null;
   previousDeepPulseCompleted: boolean;
 }) {
-  const recovery = input.battery < RECOVERY_BATTERY_THRESHOLD
+  const recovery = input.languageBattery < RECOVERY_BATTERY_THRESHOLD
     || input.daysSinceActivity === null
     || input.daysSinceActivity >= RECOVERY_INACTIVE_DAYS;
   if (recovery) return { count: 2, recovery: true, pulseConsolidation: false };
-  if (input.rhythm === "pulse" && input.previousDeepPulseCompleted) {
+  if (input.trainingRhythm === "pulse" && input.previousDeepPulseCompleted) {
     return { count: 2, recovery: false, pulseConsolidation: true };
   }
-  return { count: MASTERY_BASE_LIMITS[input.rhythm], recovery: false, pulseConsolidation: false };
+  return { count: LEARNING_PLAN_BASE_LIMITS[input.trainingRhythm], recovery: false, pulseConsolidation: false };
 }
 
-export function requiredFamilies(input: { rhythm: TrainingRhythm; recovery: boolean }): MasteryFamily[] {
+export function requiredFamilies(input: { trainingRhythm: TrainingRhythm; recovery: boolean }): ActivityFamily[] {
   if (input.recovery) return ["retrieval", "input"];
-  if (input.rhythm === "pulse" || input.rhythm === "immersion" || input.rhythm === "flow") {
+  if (input.trainingRhythm === "pulse" || input.trainingRhythm === "immersion" || input.trainingRhythm === "flow") {
     return ["retrieval", "input", "production"];
   }
   return ["retrieval", "input"];

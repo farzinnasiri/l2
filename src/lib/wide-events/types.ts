@@ -78,7 +78,7 @@ export type WideEventType =
     // Guided Learning
     | 'guided_learning_start'
     | 'guided_learning_turn'
-    // Mastery
+    // Learning plan compatibility events
     | 'mastery_plan_create'
     | 'mastery_mission_open'
     | 'mastery_mission_complete'

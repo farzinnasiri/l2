@@ -2,7 +2,8 @@ import { ChatOpenAI, tools } from "@langchain/openai";
 import OpenAI, { toFile } from "openai";
 import { z } from "zod";
 import { AI_MODELS, OPENAI_TTS_VOICE_MAP } from "@/constants/ai-models";
-import { Speed, TermMeaning } from "@/types";
+import { Speed } from "@/types";
+import type { Meaning } from "@/domains/vocabulary/model";
 import { createWideEvent } from "@/lib/wide-events";
 import { observeGeneration, type AiUsage } from "@/lib/ai-telemetry";
 import { TTS_AUDIO_FORMAT } from "@/lib/audio-utils";
@@ -442,7 +443,7 @@ The distractors must be real ${language} words, grammatically plausible, clearly
     }
 }
 
-export async function generateContextIfNeeded(term: string, language: string): Promise<TermMeaning> {
+export async function generateContextIfNeeded(term: string, language: string): Promise<Meaning> {
     return await structuredOutput(
         z.object({
             grammaticalContext: z.string(),

@@ -1,13 +1,13 @@
-import type { MasteryFamily, MasteryLaunch } from "../../../src/types/mastery";
-import type { MasteryState } from "./state";
+import type { ActivityFamily, LearningActivityLaunch } from "../../../src/domains/learning-plan/model";
+import type { LearningPlanState } from "./state";
 
-export type MasteryCandidate = {
+export type ActivityCandidate = {
   activityId: string;
-  family: MasteryFamily;
+  family: ActivityFamily;
   title: string;
   detail: string;
   reasonCode: string;
-  launch: MasteryLaunch;
+  launch: LearningActivityLaunch;
   availability: "anytime" | "coach_window";
   need: number;
   urgency: number;
@@ -42,20 +42,20 @@ function bounded(value: number) {
   return Math.max(0, Math.min(1, value));
 }
 
-function common(input: MasteryState, activityId: string, family: MasteryFamily) {
+function common(input: LearningPlanState, activityId: string, family: ActivityFamily) {
   const repeated = input.recentActivityIds.includes(activityId);
   const externalSupply = family === "input" && input.exposureChannels.includes("media")
     || family === "production" && input.exposureChannels.includes("people");
   return {
     goalFit: input.learningGoals.length > 0 ? 1 : 0.45,
-    levelFit: input.proficiency <= 2 ? 0.9 : 0.75,
+    levelFit: input.proficiencyLevel <= 2 ? 0.9 : 0.75,
     variety: repeated ? 0 : 1,
     continuity: externalSupply ? 0.45 : 1,
   };
 }
 
-function focus(input: MasteryState) {
-  const domainId = input.domains[0];
+function focus(input: LearningPlanState) {
+  const domainId = input.interestAreas[0];
   const goal = GOAL_NAMES[input.learningGoals[0] ?? 5] ?? "daily life";
   return {
     domainId,
@@ -64,14 +64,14 @@ function focus(input: MasteryState) {
   };
 }
 
-export function buildCandidates(input: MasteryState, options: { recovery: boolean }): MasteryCandidate[] {
-  const candidates: MasteryCandidate[] = [];
+export function buildCandidates(input: LearningPlanState, options: { recovery: boolean }): ActivityCandidate[] {
+  const candidates: ActivityCandidate[] = [];
   const selectedFocus = focus(input);
-  const practiceSize = input.rhythm === "immersion" && !options.recovery ? 10 : 5;
-  const readingLength = options.recovery ? "short" : input.rhythm === "immersion" ? "long" : "medium";
-  const difficulty = options.recovery ? "simple" : input.battery >= 70 ? "challenge" : "adaptive";
+  const practiceSize = input.trainingRhythm === "immersion" && !options.recovery ? 10 : 5;
+  const readingLength = options.recovery ? "short" : input.trainingRhythm === "immersion" ? "long" : "medium";
+  const difficulty = options.recovery ? "simple" : input.languageBattery >= 70 ? "challenge" : "adaptive";
 
-  if (input.termCount === 0) {
+  if (input.totalTermCount === 0) {
     candidates.push({
       activityId: "capture_first_term",
       family: "capture",
@@ -86,7 +86,7 @@ export function buildCandidates(input: MasteryState, options: { recovery: boolea
     });
   }
 
-  if (input.termCount > 0 && input.overdueTerms > 0) {
+  if (input.totalTermCount > 0 && input.overdueTerms > 0) {
     candidates.push({
       activityId: "practice_overdue",
       family: "retrieval",
@@ -155,7 +155,7 @@ export function buildCandidates(input: MasteryState, options: { recovery: boolea
     reasonCode: "input_range",
     launch: {
       kind: "reading_lab",
-      format: input.proficiency <= 2 ? "dialogue" : "essay",
+      format: input.proficiencyLevel <= 2 ? "dialogue" : "essay",
       topic: selectedFocus.topic,
       topicSource: selectedFocus.domainId ? "interest" : "custom",
       domainId: selectedFocus.domainId,
@@ -172,14 +172,14 @@ export function buildCandidates(input: MasteryState, options: { recovery: boolea
     activityId: "roleplay_goal_domain",
     family: "production",
     title: `Handle a ${selectedFocus.goal} conversation`,
-    detail: `Practice producing language in ${selectedFocus.topic}.`,
+      detail: `Practice producing language in ${selectedFocus.topic}.`,
     reasonCode: "production_gap",
     launch: {
       kind: "roleplay",
       situation: `A realistic ${selectedFocus.goal} situation involving ${selectedFocus.topic}. The learner must reach a clear practical outcome.`,
       difficulty,
       pressure: difficulty === "simple" ? "gentle" : difficulty === "challenge" ? "chaotic" : "realistic",
-      castMode: options.recovery ? "one" : input.rhythm === "immersion" ? "moving" : "multi",
+      castMode: options.recovery ? "one" : input.trainingRhythm === "immersion" ? "moving" : "multi",
     },
     availability: "coach_window",
     need: bounded((input.daysSinceProduction ?? 7) / 7),
@@ -187,7 +187,7 @@ export function buildCandidates(input: MasteryState, options: { recovery: boolea
     ...common(input, "roleplay_goal_domain", "production"),
   });
 
-  const recurring = input.recurringActions.find((action) => action.count >= 2);
+  const recurring = input.learningFocuses.find((action) => action.count >= 2);
   if (recurring) {
     candidates.push({
       activityId: "repair_recurring_issue",

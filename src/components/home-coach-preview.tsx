@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { buildHomeBrief } from "@/lib/home-brief";
-import { MasteryMissions, type MasteryOverview } from "@/components/mastery-missions";
+import { LearningActivities, type LearningPlanOverview } from "@/domains/learning-plan/ui/learning-activities";
 import { useL2ExpressionSequence } from "@/components/l2-face/use-l2-expression-sequence";
 import { useCoachAvailability } from "@/components/coach-availability-provider";
 import { L2AvailabilityCompanion } from "@/components/l2-availability-companion";
@@ -23,10 +23,10 @@ type BriefData = {
   unreadDelivered: number;
 };
 
-export function HomeCoachPreview({ firstName, data, mastery }: {
+export function HomeCoachPreview({ firstName, data, learningPlan }: {
   firstName: string | null;
   data: BriefData;
-  mastery: MasteryOverview;
+  learningPlan: LearningPlanOverview;
 }) {
   const { availability } = useCoachAvailability();
   const { language } = useLanguage();
@@ -88,7 +88,7 @@ export function HomeCoachPreview({ firstName, data, mastery }: {
         transition={{ duration: 0.26, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
         className="relative z-10 mt-2 w-full"
       >
-        <MasteryMissions overview={mastery} coachAvailable={availability?.state === "available" || availability?.accessMode === "unrestricted"} nextCoachAt={availability?.nextOccurrence?.startAt ?? null} />
+        <LearningActivities overview={learningPlan} coachAvailable={availability?.state === "available" || availability?.accessMode === "unrestricted"} nextCoachAt={availability?.nextOccurrence?.startAt ?? null} />
       </motion.div>
     </motion.section>
   );

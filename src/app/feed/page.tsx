@@ -41,16 +41,16 @@ export default function FeedPage() {
     const [activeTab, setActiveTab] = useState<TabId>('today');
     const [items, setItems] = useState<ContentItem[]>([]);
     const [selectedItem, setSelectedItem] = useState<ContentItem | null>(null);
-    const [masteryMissionId, setMasteryMissionId] = useState<Id<"masteryMissions"> | null>(null);
+    const [learningActivityId, setLearningActivityId] = useState<Id<"masteryMissions"> | null>(null);
     const [targetDigestId, setTargetDigestId] = useState<string | null>(null);
     const [addReadingOpen, setAddReadingOpen] = useState(false);
-    const missionOpened = useRef(false);
-    const openMission = useMutation(api.mastery.openMission);
+    const activityOpened = useRef(false);
+    const openLearningActivity = useMutation(api.mastery.openMission);
 
     useEffect(() => {
         setItems([]);
         setSelectedItem(null);
-        setMasteryMissionId(null);
+        setLearningActivityId(null);
         setTargetDigestId(null);
         setAddReadingOpen(false);
     }, [learningProfileId]);
@@ -87,18 +87,18 @@ export default function FeedPage() {
     }, []);
 
     useEffect(() => {
-        if (!user || !learningProfileId || missionOpened.current || typeof window === "undefined") return;
-        const missionId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
-        if (!missionId) return;
-        missionOpened.current = true;
-        void openMission({ learningProfileId, missionId }).then((launch) => {
-            if (launch.kind !== "digest") throw new Error("This Mission does not open the Digest");
-            setMasteryMissionId(missionId);
+        if (!user || !learningProfileId || activityOpened.current || typeof window === "undefined") return;
+        const activityId = new URLSearchParams(window.location.search).get("mission") as Id<"masteryMissions"> | null;
+        if (!activityId) return;
+        activityOpened.current = true;
+        void openLearningActivity({ learningProfileId, missionId: activityId }).then((launch) => {
+            if (launch.kind !== "digest") throw new Error("This Activity does not open the Digest");
+            setLearningActivityId(activityId);
             setTargetDigestId(String(launch.digestItemId));
         }).catch((error) => {
-            console.error("Could not open Digest Mission", error);
+            console.error("Could not open Digest Activity", error);
         });
-    }, [learningProfileId, openMission, user]);
+    }, [learningProfileId, openLearningActivity, user]);
 
     // Handle item click (open reader)
     const handleItemClick = (item: ContentItem) => {
@@ -245,7 +245,7 @@ export default function FeedPage() {
                 {selectedItem && (
                     <ContentReader
                         item={selectedItem}
-                        masteryMissionId={masteryMissionId ?? undefined}
+                        learningActivityId={learningActivityId ?? undefined}
                         onClose={handleCloseReader}
                         onUnreadStateChange={refreshUnreadCount}
                         onDiscuss={FEATURES.CONVERSATION_FOCUS_ENABLED ? async (source, selection) => {

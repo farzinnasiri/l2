@@ -1,24 +1,7 @@
 import { Doc } from "../../convex/_generated/dataModel";
-import { Term } from "@/types";
 import { ContentItem } from "@/types/content";
 import { ChatMessage, ChatSession } from "@/types/chat";
 import { RoleplayCoachDisplayMessage, RoleplayDisplayMessage } from "@/types/roleplay";
-
-export function termFromDoc(doc: Doc<"terms">): Term {
-    return {
-        id: doc._id,
-        term: doc.term,
-        termLower: doc.termLower,
-        meanings: doc.meanings,
-        notes: doc.notes,
-        favorite: doc.favorite,
-        status: doc.status,
-        reviewCount: doc.reviewCount,
-        lastReviewedAt: doc.lastReviewedAt,
-        createdAt: doc.createdAt,
-        updatedAt: doc.updatedAt,
-    };
-}
 
 export function contentItemFromDoc(doc: Doc<"digestItems">): ContentItem {
     return {

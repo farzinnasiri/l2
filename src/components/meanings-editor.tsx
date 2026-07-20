@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { TermMeaning } from "@/types";
+import type { Meaning } from "@/domains/vocabulary/model";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,15 +10,15 @@ import { cn } from "@/lib/utils";
 import { TTSPlayButton } from "@/components/tts-play-button";
 
 interface MeaningsEditorProps {
-    meanings: TermMeaning[];
-    onChange: (meanings: TermMeaning[]) => void;
+    meanings: Meaning[];
+    onChange: (meanings: Meaning[]) => void;
     compact?: boolean;
 }
 
 export function MeaningsEditor({ meanings, onChange, compact = false }: MeaningsEditorProps) {
     const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
     const [isAdding, setIsAdding] = useState(false);
-    const [newMeaning, setNewMeaning] = useState<TermMeaning>({
+    const [newMeaning, setNewMeaning] = useState<Meaning>({
         translation: "",
         grammaticalContext: "",
         contextPhrase: "",
@@ -41,7 +41,7 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
         setIsAdding(false);
     };
 
-    const handleUpdate = (index: number, updated: TermMeaning) => {
+    const handleUpdate = (index: number, updated: Meaning) => {
         const newMeanings = [...meanings];
         newMeanings[index] = updated;
         onChange(newMeanings);

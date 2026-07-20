@@ -21,8 +21,8 @@ it may move mechanically. `Delete` means no replacement.
 | `convex/lib/coachAvailability/policy.test.ts` | Rewrite/consolidate | policy bounds through coach-access interface | 5 |
 | `convex/lib/coachAvailability/schedule.test.ts` | Rewrite/consolidate | schedule validation through coach-access interface | 5 |
 | `convex/lib/coachAvailability/time.test.ts` | Keep/move | timezone conversion correctness | 5 |
-| `convex/lib/mastery/battery.test.ts` | Rewrite | language battery from activity evidence | 3 |
-| `convex/lib/mastery/planner.test.ts` | Rewrite | deterministic learning-plan selection outcomes | 3 |
+| `convex/lib/mastery/battery.test.ts` | Done — rewritten/consolidated at `convex/domains/learning_plan/learning_plan.test.ts` | language battery from activity evidence | 3 |
+| `convex/lib/mastery/planner.test.ts` | Done — rewritten/consolidated at `convex/domains/learning_plan/learning_plan.test.ts` | deterministic learning-plan selection outcomes | 3 |
 | `convex/pushSubscriptions.test.ts` | Rewrite/consolidate | delivery retry/disable behavior | 5 |
 | `convex/readingImports.test.ts` | Rewrite | ownership and import lifecycle | 4 |
 | `convex/roleplay.test.ts` | Rewrite | owned/idempotent roleplay lifecycle | 7 |
@@ -62,3 +62,5 @@ row and record the new total. A test move alone does not count as a rewrite.
 Phase 1 total: 40 files, 162 tests.
 
 Phase 2 total: 37 files, 154 tests.
+
+Phase 3 total: 36 files, 147 tests.

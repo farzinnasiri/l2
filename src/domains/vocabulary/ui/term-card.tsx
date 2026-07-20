@@ -1,6 +1,6 @@
 "use client";
 
-import { Term } from "@/types";
+import type { Term } from "@/domains/vocabulary/model";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LevelProgressRing, levelConfig } from "@/components/level-progress-ring";

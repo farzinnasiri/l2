@@ -1,6 +1,6 @@
 "use client";
 
-import type { Term } from "@/types";
+import type { Term } from "@/domains/vocabulary/model";
 import { motion } from "framer-motion";
 
 interface IntroCardProps {

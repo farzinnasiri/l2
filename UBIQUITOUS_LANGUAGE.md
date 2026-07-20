@@ -36,6 +36,7 @@
 | --- | --- | --- |
 | **Learning Plan** | The dated set of learning activities selected for one learning profile. | Mastery plan, daily plan, curriculum |
 | **Learning Activity** | One actionable item in a learning plan. | Mastery mission, mission, learning action |
+| **Learning Focus** | A recurring language issue identified from evidence and worth revisiting in later activities. | Learning action, recurring action, issue |
 | **Activity Family** | The learning capability an activity develops, such as retrieval or production. | Mastery family, category, mode |
 | **Activity Evidence** | A durable outcome showing that a learning activity was attempted or completed. | Mastery evidence, progress event, result |
 | **Language Battery** | The product's short-term readiness indicator derived from recent learning activity. | Mastery battery, energy, score |
@@ -96,6 +97,8 @@
 - A **Learning Plan** contains one or more **Learning Activities**; an activity
   may be completed by a practice, reading, capture, guided-learning, or roleplay
   outcome.
+- A **Learning Focus** belongs to one **Learning Profile** and may influence
+  later learning-activity selection; it is not itself an activity or evidence.
 - A **Coach Session** has exactly one mode: **General Conversation**, **Reading
   Lab Session**, **Guided Learning Session**, or **Roleplay Session**.
 - A **Conversation Focus** belongs to a **General Conversation** and refers to
@@ -147,8 +150,6 @@
 - `mission` currently means a long-term learning goal, an item selected by the
   mastery planner, and sometimes a UI launch. Use **Learning Goal** for learner
   intent and **Learning Activity** for an actionable plan item.
-- `learningActions` appears to store recurring issues to work on, not actions
-  already taken. Rename the concept after confirming its product meaning.
 - `digestItems` stores both scheduled and imported readable artifacts. The
   domain entity should be **Reading**; **Daily Delivery** describes scheduling,
   not the entity.

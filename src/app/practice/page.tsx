@@ -1,6 +1,6 @@
 "use client";
 
-import { PracticeSession } from "@/components/practice/practice-session";
+import { PracticeSession } from "@/domains/practice/ui/practice-session";
 import { APP_SHELL } from "@/constants/ui";
 
 export default function PracticePage() {

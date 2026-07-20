@@ -4,23 +4,13 @@ import { internalQuery, mutation, query } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { practiceModeValidator, practiceSizeValidator } from "./validators";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
-import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
+import { completeLearningActivity } from "./domains/learning_plan/evidence";
+import {
+  PRACTICE_SELECTION_LIMITS,
+  selectPracticeTerms,
+} from "./domains/practice/selection";
+import { nextSrsLevel } from "./domains/vocabulary/policy";
 import { emitSuccess } from "./lib/observability";
-
-const PRACTICE_LIMITS = {
-  candidateTerms: 200,
-  cooldownHours: 12,
-  freshWindowHours: 48,
-  srsIntervalsDays: [0, 1, 3, 7, 30],
-  poolWeights: {
-    overdue: 0.4,
-    freshAdds: 0.2,
-    bridge: 0.2,
-    staleNew: 0.1,
-  },
-} as const;
-
-type PracticeMode = "smart" | "newest" | "hardest" | "random";
 type TermDoc = Doc<"terms">;
 
 export const selectSessionTerms = query({
@@ -37,10 +27,10 @@ export const selectSessionTerms = query({
         q.eq("learningProfileId", learningProfile._id),
       )
       .order("desc")
-      .take(PRACTICE_LIMITS.candidateTerms);
+      .take(PRACTICE_SELECTION_LIMITS.candidateTerms);
 
     return {
-      terms: selectTerms(candidates.filter((term) => !term.isArchived), args.sessionSize, args.mode, Date.now()),
+      terms: selectPracticeTerms(candidates.filter((term) => !term.isArchived), args.sessionSize, args.mode, Date.now()),
       hasTerms: candidates.some((term) => !term.isArchived),
     };
   },
@@ -61,19 +51,19 @@ export const startSession = mutation({
     let mode = args.mode;
     let sessionSize = args.sessionSize;
     if (args.masteryMissionId) {
-      const mission = await ctx.db.get(args.masteryMissionId);
-      if (!mission || mission.learningProfileId !== learningProfile._id || mission.launch.kind !== "practice") throw new ConvexError("Practice Mission not found");
-      if (mission.status === "completed" || mission.status === "replaced" || mission.status === "blocked") throw new ConvexError("Practice Mission is unavailable");
-      mode = mission.launch.mode;
-      sessionSize = mission.launch.size;
-      if (mission.status === "pending") {
-        await ctx.db.patch(mission._id, { status: "in_progress", startedAt: Date.now(), updatedAt: Date.now() });
+      const activity = await ctx.db.get(args.masteryMissionId);
+      if (!activity || activity.learningProfileId !== learningProfile._id || activity.launch.kind !== "practice") throw new ConvexError("Practice Activity not found");
+      if (activity.status === "completed" || activity.status === "replaced" || activity.status === "blocked") throw new ConvexError("Practice Activity is unavailable");
+      mode = activity.launch.mode;
+      sessionSize = activity.launch.size;
+      if (activity.status === "pending") {
+        await ctx.db.patch(activity._id, { status: "in_progress", startedAt: Date.now(), updatedAt: Date.now() });
       }
     }
     const candidates = await ctx.db.query("terms")
       .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id))
-      .order("desc").take(PRACTICE_LIMITS.candidateTerms);
-    const terms = selectTerms(candidates.filter((term) => !term.isArchived), sessionSize, mode, Date.now());
+      .order("desc").take(PRACTICE_SELECTION_LIMITS.candidateTerms);
+    const terms = selectPracticeTerms(candidates.filter((term) => !term.isArchived), sessionSize, mode, Date.now());
     if (!terms.length) {
       const hasTerms = candidates.some((term) => !term.isArchived);
       await emitSuccess(ctx, "practice_session_unavailable", String(userId), {
@@ -123,9 +113,9 @@ export const recordResult = mutation({
     if (!term || term.learningProfileId !== session.learningProfileId || !session.termIds.includes(args.termId)) throw new ConvexError("Practice term not found");
     if (session.completedTermIds.includes(args.termId)) return null;
     const now = Date.now();
-    const nextStatus = args.outcome === "promote" ? Math.min(4, term.status + 1) : term.status;
+    const nextStatus = nextSrsLevel(term.status, args.outcome);
     await ctx.db.patch(term._id, {
-      status: nextStatus as 0 | 1 | 2 | 3 | 4,
+      status: nextStatus,
       reviewCount: term.reviewCount + 1,
       lastReviewedAt: now,
       lastPracticeSessionId: session._id,
@@ -143,7 +133,7 @@ export const recordResult = mutation({
       completedAt: completed ? now : undefined,
     });
     if (completed) {
-      await completeMasteryMission(ctx, { userId, learningProfileId: session.learningProfileId, missionId: session.masteryMissionId, sourceId: String(session._id) });
+      await completeLearningActivity(ctx, { userId, learningProfileId: session.learningProfileId, activityId: session.masteryMissionId, sourceId: String(session._id) });
       await emitSuccess(ctx, "practice_session_complete", String(userId), {
         "practice.session_id": String(session._id),
         "practice.language": session.language,
@@ -177,124 +167,3 @@ export const getTermsForTaskGeneration = internalQuery({
     };
   },
 });
-
-function selectTerms(
-  allTerms: TermDoc[],
-  sessionSize: 5 | 10,
-  mode: PracticeMode,
-  now: number,
-): TermDoc[] {
-  const eligible = allTerms.filter((term) => isOutsideCooldown(term, now));
-
-  switch (mode) {
-    case "newest":
-      return eligible.slice(0, sessionSize);
-    case "hardest":
-      return selectHardestTerms(eligible, sessionSize);
-    case "random":
-      return shuffle(eligible).slice(0, sessionSize);
-    case "smart":
-      return selectSmartTerms(eligible, sessionSize, now);
-  }
-}
-
-function isOutsideCooldown(term: TermDoc, now: number): boolean {
-  if (term.lastReviewedAt === null) return true;
-
-  const hoursSinceReview = (now - term.lastReviewedAt) / (1000 * 60 * 60);
-  return hoursSinceReview >= PRACTICE_LIMITS.cooldownHours;
-}
-
-function isFreshlyAdded(term: TermDoc, now: number): boolean {
-  const hoursSinceCreation = (now - term.createdAt) / (1000 * 60 * 60);
-  return hoursSinceCreation <= PRACTICE_LIMITS.freshWindowHours;
-}
-
-function isOverdue(term: TermDoc, now: number): boolean {
-  if (term.lastReviewedAt === null) return true;
-
-  const daysSinceReview = (now - term.lastReviewedAt) / (1000 * 60 * 60 * 24);
-  const interval = PRACTICE_LIMITS.srsIntervalsDays[term.status] ?? 0;
-  return daysSinceReview >= interval;
-}
-
-function selectHardestTerms(eligible: TermDoc[], sessionSize: number): TermDoc[] {
-  return [...eligible]
-    .sort((a, b) => b.reviewCount / (b.status + 1) - a.reviewCount / (a.status + 1))
-    .slice(0, sessionSize);
-}
-
-function selectSmartTerms(
-  eligible: TermDoc[],
-  sessionSize: number,
-  now: number,
-): TermDoc[] {
-  const overdue = eligible.filter((term) => term.status > 0 && isOverdue(term, now));
-  const freshAdds = eligible.filter((term) => term.status === 0 && isFreshlyAdded(term, now));
-  const staleNew = eligible.filter((term) => term.status === 0 && !isFreshlyAdded(term, now));
-
-  const selectedOverdue = shuffle(overdue).slice(
-    0,
-    Math.floor(sessionSize * PRACTICE_LIMITS.poolWeights.overdue),
-  );
-  const selectedFreshAdds = shuffle(freshAdds).slice(
-    0,
-    Math.floor(sessionSize * PRACTICE_LIMITS.poolWeights.freshAdds),
-  );
-  const selectedStaleNew = shuffle(staleNew).slice(
-    0,
-    Math.floor(sessionSize * PRACTICE_LIMITS.poolWeights.staleNew),
-  );
-
-  const selectedIds = new Set(
-    [...selectedOverdue, ...selectedFreshAdds, ...selectedStaleNew].map((term) => term._id),
-  );
-  const bridgeCandidates = selectBridgeCandidates(
-    [...selectedOverdue, ...selectedFreshAdds, ...selectedStaleNew],
-    eligible.filter((term) => !selectedIds.has(term._id)),
-  );
-  const selectedBridge = shuffle(bridgeCandidates).slice(
-    0,
-    Math.floor(sessionSize * PRACTICE_LIMITS.poolWeights.bridge),
-  );
-
-  let selection = [
-    ...selectedOverdue,
-    ...selectedFreshAdds,
-    ...selectedBridge,
-    ...selectedStaleNew,
-  ];
-
-  if (selection.length < sessionSize) {
-    const alreadySelected = new Set(selection.map((term) => term._id));
-    const backfill = shuffle(eligible.filter((term) => !alreadySelected.has(term._id))).slice(
-      0,
-      sessionSize - selection.length,
-    );
-    selection = [...selection, ...backfill];
-  }
-
-  return shuffle(selection).slice(0, sessionSize);
-}
-
-function selectBridgeCandidates(selected: TermDoc[], candidates: TermDoc[]): TermDoc[] {
-  const candidateById = new Map<TermDoc["_id"], TermDoc>();
-
-  for (const selectedTerm of selected) {
-    for (const meaning of selectedTerm.meanings) {
-      const context = meaning.contextPhrase?.toLowerCase() ?? "";
-
-      for (const candidate of candidates) {
-        if (context.includes(candidate.termLower)) {
-          candidateById.set(candidate._id, candidate);
-        }
-      }
-    }
-  }
-
-  return [...candidateById.values()];
-}
-
-function shuffle<T>(array: T[]): T[] {
-  return [...array].sort(() => Math.random() - 0.5);
-}

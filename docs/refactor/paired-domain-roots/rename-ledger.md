@@ -6,6 +6,10 @@ Phase 2 source-language migration is complete. Persisted compatibility names
 remain confined to the learning-profile projection and Convex public API seams
 for the Phase 9 migration decision.
 
+Phase 3 source-language migration is complete. Legacy `masteryPlans`,
+`masteryMissions`, `learningActions`, `api.mastery`, query parameters, and
+`mastery_*` observations remain explicit compatibility seams for Phase 9.
+
 This ledger maps business language to source, persistence, product copy, and
 observability. Canonical terms are defined in `UBIQUITOUS_LANGUAGE.md`.
 Compatibility names are temporary unless explicitly marked as an adapter name.
@@ -27,6 +31,7 @@ Compatibility names are temporary unless explicitly marked as an adapter name.
 | Review Outcome | SRS result, rating | `ReviewOutcome` | existing term status fields remain until vocabulary policy owns them | source | 3 |
 | Learning Plan | mastery plan, daily plan | `LearningPlan` | `masteryPlans` remains behind adapter until migration decision | source/persisted/observed | 3, 9 |
 | Learning Activity | mastery mission, mission | `LearningActivity` | `masteryMissions` and `mastery_*` events need compatibility mapping | source/persisted/observed | 3, 9 |
+| Learning Focus | learning action, recurring action, issue | `LearningFocus` | persisted `learningActions` and public `api.learningActions` remain compatibility seams | source/persisted/public | 3, 9 |
 | Activity Family | mastery family | `ActivityFamily` | stored literal values remain | source | 3 |
 | Activity Evidence | mastery evidence, result | `ActivityEvidence` | event compatibility maintained | source/observed | 3, 9 |
 | Language Battery | mastery battery, charge | `LanguageBattery` | analytics property mapping retained | source/product | 3 |
@@ -56,11 +61,12 @@ Compatibility names are temporary unless explicitly marked as an adapter name.
 | Roleplay Scenario | situation, prompt | `RoleplayScenario` | stored scenario remains canonical | source | 7 |
 | Roleplay Review | score, feedback | `RoleplayReview` | current fields remain canonical | source | 7 |
 
-## Unresolved concept
+## Resolved concept
 
-`learningActions` stores recurring issues the learner should work on. Phase 3
-must inspect all producers and consumers and choose a precise term before moving
-it. No rename is authorized until that behavior is confirmed.
+`learningActions` stores recurring issues inferred from roleplay review and
+used to choose future repair activities. The canonical concept is **Learning
+Focus**. The persisted table and public Convex reference remain compatibility
+names until Phase 9; domain code and product copy use the canonical term.
 
 ## Compatibility rule
 

@@ -12,12 +12,12 @@ import { toast } from "sonner";
 import { LevelSlider } from "@/components/level-slider";
 import { MagicWandPicker } from "@/components/magic-wand-picker";
 import { MeaningsEditor } from "@/components/meanings-editor";
-import { Term, TermMeaning } from "@/types";
+import type { Meaning, Term } from "@/domains/vocabulary/model";
 import type { MeaningSuggestion } from "@/lib/ai-service";
-import type { Id } from "../../convex/_generated/dataModel";
+import type { Id } from "../../../../convex/_generated/dataModel";
 import { useAction, useMutation } from "convex/react";
-import { api } from "../../convex/_generated/api";
-import { termFromDoc } from "@/lib/convex-mappers";
+import { api } from "../../../../convex/_generated/api";
+import { termFromDoc } from "@/domains/vocabulary/client/projections";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 
 type SrsLevel = 0 | 1 | 2 | 3 | 4;
@@ -30,14 +30,14 @@ function parseSrsLevel(value: string): SrsLevel {
 // Add props interface
 interface AddTermModalProps {
     onTermAdded?: (term: Term) => void;
-    masteryMissionId?: Id<"masteryMissions">;
+    learningActivityId?: Id<"masteryMissions">;
     defaultOpen?: boolean;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
     trigger?: ReactNode | null;
 }
 
-export function AddTermModal({ onTermAdded, masteryMissionId, defaultOpen = false, open: controlledOpen, onOpenChange, trigger }: AddTermModalProps) {
+export function AddTermModal({ onTermAdded, learningActivityId, defaultOpen = false, open: controlledOpen, onOpenChange, trigger }: AddTermModalProps) {
     const [internalOpen, setInternalOpen] = useState(defaultOpen);
     const [loading, setLoading] = useState(false);
     const [term, setTerm] = useState("");
@@ -47,7 +47,7 @@ export function AddTermModal({ onTermAdded, masteryMissionId, defaultOpen = fals
     // Magic wand states
     const [suggestions, setSuggestions] = useState<MeaningSuggestion[]>([]);
     const [selectedSuggestions, setSelectedSuggestions] = useState<MeaningSuggestion[]>([]);
-    const [meanings, setMeanings] = useState<TermMeaning[]>([]);
+    const [meanings, setMeanings] = useState<Meaning[]>([]);
     const [loadingSuggestions, setLoadingSuggestions] = useState(false);
     const [showPicker, setShowPicker] = useState(false);
 
@@ -88,8 +88,8 @@ export function AddTermModal({ onTermAdded, masteryMissionId, defaultOpen = fals
     };
 
     const handleApplySuggestions = () => {
-        // Convert selected suggestions to TermMeaning format
-        const newMeanings: TermMeaning[] = selectedSuggestions.map(s => ({
+        // Convert selected suggestions to Meaning format
+        const newMeanings: Meaning[] = selectedSuggestions.map(s => ({
             translation: s.translation,
             grammaticalContext: s.grammaticalContext,
             contextPhrase: s.contextPhrase,
@@ -126,7 +126,7 @@ export function AddTermModal({ onTermAdded, masteryMissionId, defaultOpen = fals
                 meanings: finalMeanings,
                 notes,
                 status: parseSrsLevel(status),
-                masteryMissionId,
+                masteryMissionId: learningActivityId,
             });
             if (!saved) {
                 throw new Error("Term was not saved");

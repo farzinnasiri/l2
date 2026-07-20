@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { Term } from "@/types";
-import { PracticeTask } from "@/lib/practice-logic";
+import type { Term } from "@/domains/vocabulary/model";
+import { PracticeTask } from "@/domains/practice/logic";
 import { PRACTICE_MODES, PracticeMode } from "@/constants/practice-config";
 import { ModeSelectionCard } from "./mode-selection-card";
 import { IntroCard } from "./intro-card";
@@ -17,11 +17,11 @@ import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { AnimatePresence } from "framer-motion";
 import { useAction, useMutation } from "convex/react";
-import { api } from "../../../convex/_generated/api";
-import { Doc, Id } from "../../../convex/_generated/dataModel";
+import { api } from "../../../../convex/_generated/api";
+import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
-import { termFromDoc } from "@/lib/convex-mappers";
+import { termFromDoc } from "@/domains/vocabulary/client/projections";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 
 type SessionState = 'mode-selection' | 'loading' | 'intro' | 'active' | 'summary';
@@ -32,7 +32,7 @@ export function PracticeSession() {
     const router = useRouter();
     const startPracticeSession = useMutation(api.practice.startSession);
     const recordPracticeResult = useMutation(api.practice.recordResult);
-    const openMission = useMutation(api.mastery.openMission);
+    const openLearningActivity = useMutation(api.mastery.openMission);
     const generatePracticeTasks = useAction(api.practiceActions.generatePracticeTasks);
     const { playSound } = useSoundEffects();
 
@@ -43,7 +43,7 @@ export function PracticeSession() {
     const [tasks, setTasks] = useState<PracticeTask[]>([]);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [practiceSessionId, setPracticeSessionId] = useState<Id<"practiceSessions"> | null>(null);
-    const [masteryMissionId, setMasteryMissionId] = useState<Id<"masteryMissions"> | null>(null);
+    const [learningActivityId, setLearningActivityId] = useState<Id<"masteryMissions"> | null>(null);
     const [sessionSelection, setSessionSelection] = useState<{ terms: Doc<"terms">[]; hasTerms: boolean } | undefined>();
     const autoStartedMode = useRef<string | null>(null);
     const preparingSelectionKey = useRef<string | null>(null);
@@ -67,7 +67,7 @@ export function PracticeSession() {
             setTasks([]);
             setCurrentIndex(0);
             setPracticeSessionId(null);
-            setMasteryMissionId(null);
+            setLearningActivityId(null);
             setSessionSelection(undefined);
             setPromotedIds([]);
             setToughIds([]);
@@ -81,7 +81,7 @@ export function PracticeSession() {
         if (!user || !learningProfileId || state !== 'loading') return;
         const profileId = String(learningProfileId);
         const version = requestVersion.current;
-        const key = `${profileId}:${practiceMode}:${sessionSize}:${masteryMissionId ?? "normal"}`;
+        const key = `${profileId}:${practiceMode}:${sessionSize}:${learningActivityId ?? "normal"}`;
         if (preparingSelectionKey.current === key) return;
         preparingSelectionKey.current = key;
         setSessionSelection(undefined);
@@ -89,7 +89,7 @@ export function PracticeSession() {
             learningProfileId,
             sessionSize: sessionSize === 5 ? 5 : 10,
             mode: practiceMode,
-            masteryMissionId: masteryMissionId ?? undefined,
+            masteryMissionId: learningActivityId ?? undefined,
         }).then((selection) => {
             if (version !== requestVersion.current || practiceProfileRef.current !== profileId) return;
             setPracticeSessionId(selection.sessionId);
@@ -101,7 +101,7 @@ export function PracticeSession() {
             preparingSelectionKey.current = null;
             setState('mode-selection');
         });
-    }, [learningProfileId, masteryMissionId, practiceMode, sessionSize, startPracticeSession, state, user]);
+    }, [learningProfileId, learningActivityId, practiceMode, sessionSize, startPracticeSession, state, user]);
 
     useEffect(() => {
         if (state !== 'loading' || sessionSelection === undefined) return;
@@ -161,22 +161,22 @@ export function PracticeSession() {
         if (!user || !learningProfileId || state !== 'mode-selection' || typeof window === "undefined") return;
 
         const params = new URLSearchParams(window.location.search);
-        const missionId = params.get("mission") as Id<"masteryMissions"> | null;
+        const activityId = params.get("mission") as Id<"masteryMissions"> | null;
         const mode = params.get("mode") as PracticeMode | null;
         const size = Number(params.get("size"));
         const validModes = Object.values(PRACTICE_MODES);
 
-        if (missionId && autoStartedMode.current !== missionId) {
-            autoStartedMode.current = missionId;
+        if (activityId && autoStartedMode.current !== activityId) {
+            autoStartedMode.current = activityId;
             const profileId = String(learningProfileId);
-            void openMission({ learningProfileId, missionId }).then((launch) => {
+            void openLearningActivity({ learningProfileId, missionId: activityId }).then((launch) => {
                 if (practiceProfileRef.current !== profileId) return;
-                if (launch.kind !== "practice") throw new Error("This Mission does not open Practice");
-                setMasteryMissionId(missionId);
+                if (launch.kind !== "practice") throw new Error("This Activity does not open Practice");
+                setLearningActivityId(activityId);
                 handleModeSelect(launch.size, launch.mode);
             }).catch((error) => {
                 if (practiceProfileRef.current !== profileId) return;
-                toast.error(error instanceof Error ? error.message : "Could not open Mission");
+                toast.error(error instanceof Error ? error.message : "Could not open Activity");
             });
             return;
         }
@@ -185,7 +185,7 @@ export function PracticeSession() {
 
         autoStartedMode.current = mode;
         handleModeSelect(size === 5 ? 5 : 10, mode);
-    }, [handleModeSelect, learningProfileId, openMission, user, state]);
+    }, [handleModeSelect, learningProfileId, openLearningActivity, user, state]);
 
     const handleStart = () => {
         playSound("navigation.forward");
@@ -203,7 +203,7 @@ export function PracticeSession() {
         preparingSelectionKey.current = null;
         setSessionSelection(undefined);
         setPracticeSessionId(null);
-        setMasteryMissionId(null);
+        setLearningActivityId(null);
         setPracticeMode(PRACTICE_MODES.SMART);
     };
 

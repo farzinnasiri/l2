@@ -33,13 +33,13 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { termFromDoc } from "@/lib/convex-mappers";
+import { termFromDoc } from "@/domains/vocabulary/client/projections";
 import { cn } from "@/lib/utils";
 import { LanguageGlyphBackground } from "@/components/language-glyph-background";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
 import { LanguageLevelCard } from "@/components/language-level-card";
-import { LearningActionsPanel } from "@/components/learning-actions-panel";
+import { LearningFocusPanel } from "@/domains/learning-plan/ui/learning-focus-panel";
 import { HomeCoachPreview } from "@/components/home-coach-preview";
 import { FEATURES } from "@/constants/features";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
@@ -67,10 +67,10 @@ type DashboardData = {
     }>;
     recentTerms: Doc<"terms">[];
     heatmap: number[];
-    mastery: MasteryOverview;
+    learningPlan: LearningPlanOverview;
 };
 
-type MasteryOverview = FunctionReturnType<typeof api.mastery.getOverview>;
+type LearningPlanOverview = FunctionReturnType<typeof api.mastery.getOverview>;
 
 function initials(name?: string | null, email?: string | null) {
     const source = name || email || "L2";
@@ -396,7 +396,7 @@ export function HomeDashboard() {
     }
 
     if (data === null) return null;
-    const mastery = data.mastery;
+    const learningPlan = data.learningPlan;
 
     return (
         <ProtectedRoute>
@@ -412,7 +412,7 @@ export function HomeDashboard() {
                         </div>
                         <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
                             <LanguageProfileSwitcher className="size-10 sm:size-12" />
-                            <LanguageBatteryIndicator value={mastery.battery} />
+                            <LanguageBatteryIndicator value={learningPlan.languageBattery} />
                             <Avatar className="size-9 border border-border shadow-sm">
                                 <AvatarImage src={user.imageUrl} alt={user.displayName || user.email || "User avatar"} />
                                 <AvatarFallback className="text-xs font-semibold">
@@ -429,11 +429,11 @@ export function HomeDashboard() {
                             <HomeCoachPreview
                                 firstName={learnerName}
                                 data={data}
-                                mastery={mastery}
+                                learningPlan={learningPlan}
                             />
                         )}
 
-                        <LanguageLevelCard level={mastery.level} />
+                        <LanguageLevelCard level={learningPlan.level} />
 
                         <div id="learning-options" className="grid scroll-mt-6 gap-5 lg:grid-cols-2">
                             <section className="rounded-2xl border border-primary/20 bg-primary-surface p-4 shadow-sm sm:p-5">
@@ -454,10 +454,10 @@ export function HomeDashboard() {
                                 </div>
                             </section>
 
-                            <LearningActionsPanel />
+                            <LearningFocusPanel />
                         </div>
 
-                        <ConsistencyPanel charge={mastery.battery} heatmap={mastery.heatmap} />
+                        <ConsistencyPanel charge={learningPlan.languageBattery} heatmap={learningPlan.heatmap} />
 
                         <RecentlyCapturedPanel terms={data.recentTerms} />
                     </div>

@@ -1,4 +1,4 @@
-export type MasteryActivity = {
+export type ActivityCredit = {
   date: string;
   credits: number;
 };
@@ -11,7 +11,7 @@ function heatmapLevel(score: number) {
   return 4;
 }
 
-export function calculateBattery(activities: MasteryActivity[], dates: string[]) {
+export function calculateLanguageBattery(activities: ActivityCredit[], dates: string[]) {
   const creditsByDate = new Map<string, number>();
   for (const activity of activities) {
     creditsByDate.set(activity.date, Math.min(8, (creditsByDate.get(activity.date) ?? 0) + activity.credits));
@@ -24,7 +24,7 @@ export function calculateBattery(activities: MasteryActivity[], dates: string[])
   }, 0);
   const activeDays = dailyCredits.filter((score) => score > 0).length;
   const todayScore = dailyCredits[dailyCredits.length - 1] ?? 0;
-  const battery = Math.round(Math.min(100,
+  const languageBattery = Math.round(Math.min(100,
     Math.min(1, weightedActivity / 28) * 55
       + Math.min(1, activeDays / 10) * 30
       + Math.min(1, todayScore / 3) * 15,
@@ -37,7 +37,7 @@ export function calculateBattery(activities: MasteryActivity[], dates: string[])
     }
   }
   return {
-    battery,
+    languageBattery,
     dailyCredits,
     heatmap: allDailyCredits.map(heatmapLevel),
     activeDays,

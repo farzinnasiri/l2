@@ -1,5 +1,5 @@
 import type { CoachPolicySettings, CoachScheduleAllowance, CoachScheduleDraft, CoachScheduleSlot } from "@/types/coach-availability";
-import type { TrainingRhythm } from "@/types/mastery";
+import type { TrainingRhythm } from "@/domains/learning-profile/model";
 
 export const COACH_POLICY_KEY = "base";
 export const COACH_POLICY_VERSION = 3;

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "convex/react";
 import { AlertTriangle, ArrowRight, CircleDot, Focus } from "lucide-react";
-import { api } from "../../convex/_generated/api";
+import { api } from "../../../../convex/_generated/api";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import {
@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-type LearningAction = {
+type LearningFocus = {
   id: string;
   title: string;
   detail: string;
@@ -36,7 +36,7 @@ type LearningAction = {
   lastSeenAt: number;
 };
 
-function actionTone(count: number) {
+function focusTone(count: number) {
   if (count >= 4) {
     return {
       label: "Needs attention",
@@ -72,30 +72,30 @@ function relativeLastSeen(timestamp: number) {
   return `seen ${days}d ago`;
 }
 
-function LearningActionRow({
-  action,
+function LearningFocusRow({
+  learningFocus,
   onSelect,
   expanded = false,
 }: {
-  action: LearningAction;
+  learningFocus: LearningFocus;
   onSelect?: () => void;
   expanded?: boolean;
 }) {
-  const tone = actionTone(action.count);
+  const tone = focusTone(learningFocus.count);
   const Icon = tone.icon;
 
   const content = (
     <>
       <span className={cn("absolute bottom-3 left-0 top-3 w-0.5", tone.rail)} />
-      <span className={cn("mt-0.5 min-w-8 font-mono text-sm font-bold", tone.count)}>{action.count}x</span>
+      <span className={cn("mt-0.5 min-w-8 font-mono text-sm font-bold", tone.count)}>{learningFocus.count}x</span>
       <span className="min-w-0">
-        <span className="block text-sm font-semibold leading-5 text-foreground">{action.title}</span>
+        <span className="block text-sm font-semibold leading-5 text-foreground">{learningFocus.title}</span>
         {expanded ? (
           <>
-            <span className="mt-2 block text-sm leading-5 text-muted-foreground">{action.detail}</span>
+            <span className="mt-2 block text-sm leading-5 text-muted-foreground">{learningFocus.detail}</span>
             <span className="mt-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
               <Icon className={cn("size-3.5", tone.count)} />
-              {tone.label} · {relativeLastSeen(action.lastSeenAt)}
+              {tone.label} · {relativeLastSeen(learningFocus.lastSeenAt)}
             </span>
           </>
         ) : null}
@@ -120,32 +120,32 @@ function LearningActionRow({
   );
 }
 
-export function LearningActionsPanel() {
+export function LearningFocusPanel() {
   const { user } = useAuth();
   const { learningProfileId } = useLanguage();
-  const actions = useQuery(
+  const learningFocuses = useQuery(
     api.learningActions.list,
     user && learningProfileId ? { learningProfileId } : "skip",
   );
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 5;
-  const totalPages = Math.max(1, Math.ceil((actions?.length ?? 0) / pageSize));
+  const totalPages = Math.max(1, Math.ceil((learningFocuses?.length ?? 0) / pageSize));
   const currentPage = Math.min(page, totalPages);
-  const paginatedActions = actions?.slice((currentPage - 1) * pageSize, currentPage * pageSize) ?? [];
+  const paginatedFocuses = learningFocuses?.slice((currentPage - 1) * pageSize, currentPage * pageSize) ?? [];
 
-  const openAction = (actionId: string) => {
-    const index = actions?.findIndex((action) => action.id === actionId) ?? 0;
+  const openFocus = (learningFocusId: string) => {
+    const index = learningFocuses?.findIndex((learningFocus) => learningFocus.id === learningFocusId) ?? 0;
     setPage(Math.floor(Math.max(index, 0) / pageSize) + 1);
     setOpen(true);
   };
 
-  const visibleActions = actions?.slice(0, 3) ?? [];
+  const visibleFocuses = learningFocuses?.slice(0, 3) ?? [];
 
   return (
     <section className="rounded-2xl border border-border/60 bg-transparent p-4 sm:p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">Learning actions</h2>
+        <h2 className="text-sm font-semibold">Learning focus</h2>
         <button
           type="button"
           onClick={() => {
@@ -153,18 +153,18 @@ export function LearningActionsPanel() {
             setOpen(true);
           }}
           className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-          aria-label="Open learning actions"
+          aria-label="Open learning focus"
         >
           <ArrowRight className="size-4" />
         </button>
       </div>
 
-      {actions === undefined ? (
+      {learningFocuses === undefined ? (
         <div className="space-y-3">
           <div className="h-12 animate-pulse rounded-lg bg-muted/60" />
           <div className="h-12 animate-pulse rounded-lg bg-muted/40" />
         </div>
-      ) : actions.length === 0 ? (
+      ) : learningFocuses.length === 0 ? (
         <div className="flex min-h-44 flex-col justify-end">
           <p className="text-sm font-medium text-foreground">Nothing recurring yet.</p>
           <p className="mt-1 max-w-[24rem] text-sm leading-5 text-muted-foreground">
@@ -173,11 +173,11 @@ export function LearningActionsPanel() {
         </div>
       ) : (
         <div className="divide-y divide-border/55 border-y border-border/55">
-          {visibleActions.map((action) => (
-            <LearningActionRow
-              key={action.id}
-              action={action}
-              onSelect={() => openAction(action.id)}
+          {visibleFocuses.map((learningFocus) => (
+            <LearningFocusRow
+              key={learningFocus.id}
+              learningFocus={learningFocus}
+              onSelect={() => openFocus(learningFocus.id)}
             />
           ))}
         </div>
@@ -189,7 +189,7 @@ export function LearningActionsPanel() {
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <DialogTitle className="w-fit cursor-help text-xl tracking-tight">Learning actions</DialogTitle>
+                  <DialogTitle className="w-fit cursor-help text-xl tracking-tight">Learning focus</DialogTitle>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" align="start" sideOffset={8}>
                   Recurring patterns, ordered by how often they have shown up.
@@ -201,10 +201,10 @@ export function LearningActionsPanel() {
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 divide-y divide-border/55 overflow-y-auto overscroll-contain">
-            {paginatedActions.map((action) => (
-              <LearningActionRow
-                key={action.id}
-                action={action}
+            {paginatedFocuses.map((learningFocus) => (
+              <LearningFocusRow
+                key={learningFocus.id}
+                learningFocus={learningFocus}
                 expanded
               />
             ))}

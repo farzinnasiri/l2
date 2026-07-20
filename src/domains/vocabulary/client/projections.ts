@@ -1,0 +1,18 @@
+import type { Doc } from "../../../../convex/_generated/dataModel";
+import type { Term } from "@/domains/vocabulary/model";
+
+export function termFromDoc(doc: Doc<"terms">): Term {
+  return {
+    id: doc._id,
+    term: doc.term,
+    termLower: doc.termLower,
+    meanings: doc.meanings,
+    notes: doc.notes,
+    favorite: doc.favorite,
+    status: doc.status,
+    reviewCount: doc.reviewCount,
+    lastReviewedAt: doc.lastReviewedAt,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+}

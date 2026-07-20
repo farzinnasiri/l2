@@ -1,15 +1,15 @@
-import type { MasteryFamily } from "../../../src/types/mastery";
-import { buildCandidates, type MasteryCandidate } from "./activity_catalog";
+import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
+import { buildCandidates, type ActivityCandidate } from "./activity_catalog";
 import {
-  MASTERY_MAX_DAILY_MISSIONS,
-  MASTERY_POLICY_VERSION,
+  LEARNING_PLAN_MAX_DAILY_ACTIVITIES,
+  LEARNING_PLAN_POLICY_VERSION,
   SCORE_WEIGHTS,
-  baseMissionCount,
+  baseActivityCount,
   requiredFamilies,
 } from "./policy";
-import type { MasteryState } from "./state";
+import type { LearningPlanState } from "./state";
 
-export type PlannedMission = MasteryCandidate & { selectionScore: number };
+export type PlannedActivity = ActivityCandidate & { selectionScore: number };
 
 function hash(value: string) {
   let result = 2166136261;
@@ -20,7 +20,7 @@ function hash(value: string) {
   return result >>> 0;
 }
 
-function score(candidate: MasteryCandidate, seed: string) {
+function score(candidate: ActivityCandidate, seed: string) {
   const tie = (hash(`${seed}:${candidate.activityId}`) % 1000) / 1_000_000;
   return candidate.need * SCORE_WEIGHTS.need
     + candidate.urgency * SCORE_WEIGHTS.urgency
@@ -32,11 +32,11 @@ function score(candidate: MasteryCandidate, seed: string) {
     + tie;
 }
 
-function select(candidates: PlannedMission[], count: number, required: MasteryFamily[], coachMissionCount: number) {
-  const selected: PlannedMission[] = [];
+function select(candidates: PlannedActivity[], count: number, required: ActivityFamily[], coachActivityCount: number) {
+  const selected: PlannedActivity[] = [];
   const used = new Set<string>();
-  const familyCount = new Map<MasteryFamily, number>();
-  const add = (candidate?: PlannedMission) => {
+  const familyCount = new Map<ActivityFamily, number>();
+  const add = (candidate?: PlannedActivity) => {
     if (!candidate || used.has(candidate.activityId)) return;
     if ((familyCount.get(candidate.family) ?? 0) >= 2) return;
     selected.push(candidate);
@@ -45,10 +45,10 @@ function select(candidates: PlannedMission[], count: number, required: MasteryFa
   };
 
   const coachCandidates = candidates.filter((candidate) => candidate.availability === "coach_window").sort((a, b) => {
-    const priority = (candidate: PlannedMission) => candidate.family === "production" || candidate.family === "repair" ? 1 : 0;
+    const priority = (candidate: PlannedActivity) => candidate.family === "production" || candidate.family === "repair" ? 1 : 0;
     return priority(b) - priority(a) || b.selectionScore - a.selectionScore;
   });
-  for (const candidate of coachCandidates.slice(0, coachMissionCount)) add(candidate);
+  for (const candidate of coachCandidates.slice(0, coachActivityCount)) add(candidate);
   for (const family of required) {
     if (selected.length >= count) break;
     add(candidates.find((candidate) => candidate.family === family));
@@ -60,37 +60,37 @@ function select(candidates: PlannedMission[], count: number, required: MasteryFa
   return selected;
 }
 
-export function planDailyMissions(input: MasteryState, options?: {
+export function planDailyActivities(input: LearningPlanState, options?: {
   cycle?: 0 | 1;
   existingActivityIds?: string[];
   coachWindow?: boolean;
-  coachMissionCount?: number;
+  coachActivityCount?: number;
 }) {
   const cycle = options?.cycle ?? 0;
-  const shape = baseMissionCount({
-    rhythm: input.rhythm,
-    battery: input.battery,
+  const shape = baseActivityCount({
+    trainingRhythm: input.trainingRhythm,
+    languageBattery: input.languageBattery,
     daysSinceActivity: input.daysSinceActivity,
     previousDeepPulseCompleted: input.previousDeepPulseCompleted,
   });
-  const requested = cycle === 0 ? shape.count : Math.min(3, MASTERY_MAX_DAILY_MISSIONS - (options?.existingActivityIds?.length ?? 0));
+  const requested = cycle === 0 ? shape.count : Math.min(3, LEARNING_PLAN_MAX_DAILY_ACTIVITIES - (options?.existingActivityIds?.length ?? 0));
   const existing = new Set(options?.existingActivityIds ?? []);
-  const seed = `${input.userId}:${input.language}:${input.localDate}:${cycle}:${MASTERY_POLICY_VERSION}`;
+  const seed = `${input.userId}:${input.learningLanguage}:${input.localDate}:${cycle}:${LEARNING_PLAN_POLICY_VERSION}`;
   const candidates = buildCandidates(input, { recovery: shape.recovery })
     .filter((candidate) => !existing.has(candidate.activityId))
     .filter((candidate) => options?.coachWindow !== false || candidate.availability === "anytime")
     .map((candidate) => ({ ...candidate, selectionScore: score(candidate, seed) }))
     .sort((a, b) => b.selectionScore - a.selectionScore);
-  const required = cycle === 0 ? requiredFamilies({ rhythm: input.rhythm, recovery: shape.recovery }) : [];
+  const required = cycle === 0 ? requiredFamilies({ trainingRhythm: input.trainingRhythm, recovery: shape.recovery }) : [];
   return {
-    missions: select(candidates, Math.max(0, requested), required, options?.coachWindow === false ? 0 : options?.coachMissionCount ?? 0),
+    activities: select(candidates, Math.max(0, requested), required, options?.coachWindow === false ? 0 : options?.coachActivityCount ?? 0),
     recovery: shape.recovery,
     pulseConsolidation: shape.pulseConsolidation,
   };
 }
 
-export function replacementMission(input: MasteryState, current: PlannedMission, existingActivityIds: string[]) {
-  const candidates = planDailyMissions(input, { cycle: 1, existingActivityIds }).missions;
+export function replacementActivity(input: LearningPlanState, current: PlannedActivity, existingActivityIds: string[]) {
+  const candidates = planDailyActivities(input, { cycle: 1, existingActivityIds }).activities;
   return candidates.find((candidate) => candidate.family === current.family)
     ?? candidates.find((candidate) => candidate.family !== current.family)
     ?? null;

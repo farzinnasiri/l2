@@ -23,7 +23,7 @@ import {
   shouldCompleteGuidedLearning,
   supportForEvidence,
 } from "../src/lib/guided-learning/domain";
-import { completeMasteryMission } from "./lib/mastery/evidence_adapters";
+import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { markCoachResultPersisted } from "./lib/coachAvailability/claims";
 
 const sessionResult = v.union(guidedLearningSessionValidator, v.null());
@@ -323,10 +323,10 @@ export const appendTurn = internalMutation({
     await ctx.db.patch(session.chatSessionId, { updatedAt: now });
     if (completed && session.masteryMissionId) {
       const profile = await ctx.db.get(session.learningProfileId);
-      if (profile) await completeMasteryMission(ctx, {
+      if (profile) await completeLearningActivity(ctx, {
         userId: profile.userId,
         learningProfileId: session.learningProfileId,
-        missionId: session.masteryMissionId,
+        activityId: session.masteryMissionId,
         sourceId: String(session._id),
       });
     }
