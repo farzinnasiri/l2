@@ -1,7 +1,7 @@
 import { INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import { ADJACENT_TOPICS } from "@/domains/reading/lab/topics";
-import { seededRandom, shuffleWithSeed } from "@/lib/deterministic-random";
+import { seededRandom, shuffleWithSeed } from "@/domains/reading/lab/random";
 
 type TopicOverride = {
   topic: string;

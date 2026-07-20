@@ -10,7 +10,7 @@ import {
 import {
   BASE_ACCESS_PLAN_KEY,
   BASE_ACCESS_PLAN_VERSION,
-} from "../../../src/constants/access-plans";
+} from "../../../src/domains/coach-access/config";
 import type {
   CoachEntitlement,
   CoachPolicySettings,

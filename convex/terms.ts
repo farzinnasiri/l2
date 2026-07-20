@@ -4,7 +4,7 @@ import { srsLevelValidator, termMeaningValidator } from "./validators";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { sortTerms } from "./domains/vocabulary/policy";
-import { emitSuccess } from "./lib/observability";
+import { emitSuccess } from "./platform/observability/wide_events";
 
 const sortFieldValidator = v.union(
   v.literal("createdAt"),

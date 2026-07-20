@@ -9,12 +9,12 @@ import {
   guidedLearningSessionValidator,
   learningTargetValidator,
 } from "./validators";
-import { boundedText } from "./lib/aiAccess";
-import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
+import { boundedText } from "./platform/ai/access";
+import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
 import { generateGuidedLearningTurn } from "./platform/ai/guided_learning";
 import type { GuidedLearningRequest } from "../src/domains/guided-learning/model";
 import type { Doc, Id } from "./_generated/dataModel";
-import { withL2AiTrace } from "./lib/aiTelemetry";
+import { withL2AiTrace } from "./platform/observability/ai_telemetry";
 import { LANGUAGES } from "../src/domains/learning-profile/languages";
 
 type GuidedLearningCompletedTurn = {

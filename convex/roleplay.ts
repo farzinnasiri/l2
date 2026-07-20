@@ -11,7 +11,7 @@ import { maybeUserId } from "./users";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { calculateRoleplayPaceTargetMs } from "../src/domains/roleplay/pace";
 import { applyLearningFocusProposals } from "./domains/learning_plan/learning_focus";
-import { emitSuccess } from "./lib/observability";
+import { emitSuccess } from "./platform/observability/wide_events";
 import { markCoachResultPersisted } from "./domains/coach_access/claims";
 import { requireOwnedRoleplaySession } from "./domains/roleplay/sessions";
 import { requireOwnedCoachSession } from "./domains/coaching/sessions";

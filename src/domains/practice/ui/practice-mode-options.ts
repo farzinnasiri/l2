@@ -1,5 +1,5 @@
 import { Brain, Clock, Dices, Sparkles } from "lucide-react";
-import { PRACTICE_MODES } from "@/constants/practice-config";
+import { PRACTICE_MODES } from "@/domains/practice/config";
 
 export const PRACTICE_MODE_OPTIONS = [
   {

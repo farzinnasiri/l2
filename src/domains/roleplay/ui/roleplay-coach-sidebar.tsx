@@ -7,9 +7,9 @@ import { ArrowUp, CheckCheck, CircleHelp, Compass, Loader2, Mic, PanelRightClose
 import { useAction } from "convex/react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { LiveWaveform } from "@/components/LiveWaveform";
-import { useAudioRecorder } from "@/hooks/useAudioRecorder";
-import { convertBlobToBase64 } from "@/lib/audio-utils";
+import { LiveWaveform } from "@/platform/audio/live-waveform";
+import { useAudioRecorder } from "@/platform/audio/use-audio-recorder";
+import { convertBlobToBase64 } from "@/platform/audio/encoding";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import {

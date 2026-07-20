@@ -8,10 +8,10 @@ import {
 } from "./validators";
 import { maybeUserId } from "./users";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
-import { FEED_CONFIG } from "../src/constants/feed";
+import { FEED_CONFIG } from "../src/domains/reading/config";
 import { decideDailyDelivery } from "../src/domains/reading/delivery-policy";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
-import { emitSuccess } from "./lib/observability";
+import { emitSuccess } from "./platform/observability/wide_events";
 import { readingProgressChange } from "./domains/reading/progress";
 import {
   currentDailyDeliveryState,

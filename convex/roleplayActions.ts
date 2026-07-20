@@ -26,10 +26,10 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { RoleplayScenario } from "../src/domains/roleplay/model";
 import type { RoleplayRuntimeMessage } from "./platform/ai/roleplay_turn";
 import { LANGUAGES } from "../src/domains/learning-profile/languages";
-import { boundedText, requireAiAccess } from "./lib/aiAccess";
+import { boundedText, requireAiAccess } from "./platform/ai/access";
 import { calculateRoleplayReviewScore } from "../src/domains/roleplay/policy";
-import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
-import { withL2AiTrace } from "./lib/aiTelemetry";
+import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
+import { withL2AiTrace } from "./platform/observability/ai_telemetry";
 
 type StoredLearningAction = {
   id: Id<"learningActions">;

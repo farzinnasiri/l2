@@ -21,6 +21,46 @@ const eslintConfig = defineConfig([
               regex: "^@/app/",
               message: "Domain modules cannot depend on route implementations.",
             },
+            {
+              regex: "^@/shell/",
+              message: "Domain modules consume platform interfaces, not application-shell composition.",
+            },
+            {
+              regex: "^@/components/(?!ui/|l2-mark$|language-glyph-background$)",
+              message: "Business UI belongs in its owning domain; only shared visual primitives remain global.",
+            },
+            {
+              regex: "^@/(?:hooks|types)/",
+              message: "Generic layer buckets are not valid domain dependencies.",
+            },
+            {
+              regex: "^@/lib/(?!utils$)",
+              message: "Move business or platform logic out of the generic lib bucket.",
+            },
+            {
+              regex: "^@/constants/(?!features$|ui$)",
+              message: "Business configuration belongs to its owning domain.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["src/platform/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^@/(?:app|shell)/",
+              message: "Platform modules cannot depend on route or application-shell composition.",
+            },
+            {
+              regex: "^@/components/(?!ui/)",
+              message: "Platform modules may use shared visual primitives, not feature components.",
+            },
           ],
         },
       ],

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { L2Expression } from "@/components/l2-face/l2-face";
+import type { L2Expression } from "@/platform/sensory/l2-face/l2-face";
 
 function commitmentReaction(days: number): L2Expression {
   if (days >= 7) return "surprised";

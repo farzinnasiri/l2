@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { structuredOutput } from "@/lib/ai-service";
+import { structuredOutput } from "@/platform/ai/service";
 import type { RoleplayDifficulty, RoleplayScenario } from "@/domains/roleplay/model";
 
 export type RoleplayRuntimeMessage = {

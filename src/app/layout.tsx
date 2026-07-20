@@ -2,19 +2,19 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { ClerkProvider } from "@clerk/nextjs";
-import { ConvexClientProvider } from "@/components/convex-client-provider";
-import { ThemeProvider } from "@/components/theme-provider";
+import { ConvexClientProvider } from "@/platform/convex/client-provider";
+import { ThemeProvider } from "@/platform/browser/theme-provider";
 import { AuthProvider } from "@/domains/identity/ui/auth-context";
 import { Toaster } from "@/components/ui/sonner";
-import { FilterProvider } from "@/components/filter-context";
+import { FilterProvider } from "@/domains/vocabulary/client/filter-context";
 import { LanguageProvider } from "@/domains/learning-profile/ui/language-context";
-import { TTSProvider } from "@/components/tts-context";
+import { TTSProvider } from "@/shell/tts-provider";
 import { ReadingProvider } from "@/domains/reading/ui/reading-context";
-import { FloatingDock } from "@/components/navigation-dock";
-import { ThemeColorProvider } from "@/components/theme-color-provider";
-import { SoundEffectsProvider } from "@/components/sound-effects-provider";
-import { buildThemeColorBootstrapScript } from "@/lib/theme-color-bootstrap";
-import { PostHogObservability } from "@/components/posthog-observability";
+import { FloatingDock } from "@/shell/navigation-dock";
+import { ThemeColorProvider } from "@/shell/theme-color-provider";
+import { SoundEffectsProvider } from "@/shell/sound-effects-provider";
+import { buildThemeColorBootstrapScript } from "@/platform/browser/theme-color-bootstrap";
+import { PostHogObservability } from "@/platform/observability/posthog-observability";
 import { CoachAccessProvider } from "@/domains/coach-access/ui/coach-access-provider";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -53,8 +53,8 @@ export const viewport: Viewport = {
 };
 
 import { OnboardingProvider } from "@/domains/learning-profile/ui/onboarding-provider";
-import { WalkthroughProvider } from "@/components/walkthrough-provider";
-import { DevServiceWorkerCleanup } from "@/components/dev-sw-cleanup";
+import { WalkthroughProvider } from "@/domains/learning-profile/ui/walkthrough-provider";
+import { DevServiceWorkerCleanup } from "@/platform/browser/dev-service-worker-cleanup";
 
 const themeColorScript = buildThemeColorBootstrapScript();
 

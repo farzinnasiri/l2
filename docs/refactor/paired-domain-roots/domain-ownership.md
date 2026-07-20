@@ -26,14 +26,15 @@ names use snake_case because Convex module paths reject hyphens.
 
 ## Platform ownership
 
-| Target platform | Current sources |
+| Target platform | Owned sources |
 | --- | --- |
-| `src/platform/ai` and `convex/platform/ai` | `src/lib/ai-service`, `src/constants/ai-models`, backend action adapters that call AI providers |
-| `src/platform/observability` and `convex/platform/observability` | `ai-telemetry/**`, `wide-events/**`, `posthog`, `posthog-observability`, `instrumentation-client`, `convex/observability.ts`, `convex/lib/aiTelemetry.ts`, `convex/lib/observability.ts` |
-| `src/platform/audio` | `LiveWaveform`, `useAudioRecorder`, `audio-utils`, `tts-*`, `tts-context`, `tts-play-button` |
-| `src/platform/sensory` | `sound-effects-provider`, `sensory-ui/**`, L2 expression event plumbing and face sequencing when not domain-owned |
-| `src/platform/browser` | PWA config, proxy-visible manifest rule, service-worker cleanup, theme bootstrap/storage, client provider |
-| `convex/platform/notifications` | push delivery implementation and email/push vendor adapters after coach-access policy is extracted |
+| `src/platform/ai` and `convex/platform/ai` | model configuration, provider clients, structured/text generation adapters, and AI access boundary |
+| `src/platform/observability` and `convex/platform/observability` | AI telemetry, wide events, privacy filtering, PostHog adapters, and scheduled backend delivery |
+| `src/platform/audio` | recording, waveform, encoding, TTS cache/config/context, and playback controls |
+| `src/platform/sensory` | semantic sound engine, sound-effects interface, L2 expression model/events, and face rendering |
+| `src/platform/browser` | service-worker cleanup, theme bootstrap/storage, and appearance controls |
+| `src/platform/convex` | browser Convex client setup |
+| `convex/platform/notifications` | web-push and Resend delivery adapters plus appointment email rendering |
 
 ## Route-local and shared UI ownership
 
@@ -41,13 +42,14 @@ names use snake_case because Convex module paths reject hyphens.
 | --- | --- |
 | `src/app/**/page.tsx`, layouts, metadata | Remain route entrypoints; move business state and workflow to domains |
 | `src/components/ui/**` | Remain domain-neutral visual primitives |
+| `src/shell/**` | Compose authenticated platform providers and cross-domain navigation; domains never import it |
 | `src/components/landing-page/**`, root landing route, robots, sitemap | Remain route-local marketing; excluded from business-domain moves |
 | `src/app/globals.css`, durable theme components, `src/constants/ui.ts` | Remain shared presentation until a durable design-system module earns a move |
 | `src/lib/utils.ts` | Remain a small domain-neutral utility |
 | `src/constants/features.ts` | Remain the cross-cutting experimental-feature registry |
-| `src/constants/languages.ts` | Move to learning-profile public model; platform adapters may consume it |
-| `src/lib/deterministic-random.ts` | Move to the first owning domain; duplicate only if algorithms have different domain meaning |
-| `src/lib/convex-mappers.ts` | Delete by moving each mapper to its owning domain client adapter |
+| `src/domains/learning-profile/languages.ts` | Canonical learning-language catalog and validation |
+| `src/domains/reading/lab/random.ts` | Reading-owned deterministic selection utility |
+| Global mapper modules | Deleted; projections live in owning domain client adapters |
 | `convex/schema.ts`, `convex/migrations.ts` | Remain framework roots; import domain validators/migrations where supported |
 | `convex/validators.ts` | Temporary compatibility export; empty by domain and delete in Phase 8/9 |
 | `convex/http.ts`, `convex/crons.ts`, `convex/convex.config.ts`, `convex/auth.config.ts` | Remain framework composition roots |
@@ -55,6 +57,13 @@ names use snake_case because Convex module paths reject hyphens.
 
 ## Implemented checkpoints
 
+- Phase 8: technical dependencies are explicit under `src/platform` and
+  `convex/platform`, while authenticated provider and navigation composition
+  lives in `src/shell`. Home, settings, onboarding, reading/feed, term-library,
+  term-detail, and practice/game screens are domain-owned and routes only
+  compose them. Generic business layer buckets have been emptied, and ESLint
+  prevents domains/platform modules from importing route, shell, or obsolete
+  generic-layer implementations.
 - Phase 7: `src/domains/guided-learning` owns learning targets, curriculum,
   evidence/support/completion policy, setup control, projections, and guided
   UI. `src/domains/roleplay` owns request/scenario/review models, lifecycle and

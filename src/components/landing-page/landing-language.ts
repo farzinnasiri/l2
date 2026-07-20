@@ -1,5 +1,5 @@
 import { isLanguageCode, type LanguageCode } from "@/domains/learning-profile/languages";
-import type { L2Expression } from "@/components/l2-face/l2-face";
+import type { L2Expression } from "@/platform/sensory/l2-face/l2-face";
 
 export const LANDING_LANGUAGE_STORAGE_KEY = "l2-landing-language";
 export const LANDING_LANGUAGE_TTL_MS = 1000 * 60 * 60 * 24 * 30;

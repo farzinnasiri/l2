@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { env, internalAction } from "./_generated/server";
-import { safeWideEventProperties } from "../src/lib/wide-events/privacy";
+import { safeWideEventProperties } from "../src/platform/observability/wide-events/privacy";
 
 const wideEventValue = v.union(
   v.string(),

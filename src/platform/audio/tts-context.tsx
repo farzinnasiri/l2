@@ -1,0 +1,51 @@
+"use client";
+
+import { createContext, useContext } from "react";
+import type { Speed } from "@/platform/audio/model";
+
+export interface TTSSegment {
+  id: string;
+  text: string;
+  language?: string;
+}
+
+export type TTSPlayOptions = {
+  speedOverride?: Speed;
+  languageOverride?: string;
+};
+
+export type TTSSequenceOptions = TTSPlayOptions & {
+  startIndex?: number;
+  onComplete?: () => void;
+};
+
+export type TTSControls = {
+  voice: string;
+  speed: Speed;
+  setVoice: (voice: string) => void;
+  setSpeed: (speed: Speed) => void;
+  play: (text: string, options?: TTSPlayOptions) => Promise<void>;
+  playSequence: (segments: TTSSegment[], options?: TTSSequenceOptions) => Promise<void>;
+  stop: () => void;
+  clearCache: () => Promise<void>;
+  getCacheStats: () => Promise<{ count: number; estimatedSize: number }>;
+  isPlaying: boolean;
+  isLoading: boolean;
+  currentText: string | null;
+  currentSpeed: Speed | null;
+  activeSegmentId: string | null;
+  sequenceIndex: number | null;
+  sequenceTotal: number | null;
+};
+
+const TTSContext = createContext<TTSControls | undefined>(undefined);
+
+export function TTSContextProvider({ children, value }: { children: React.ReactNode; value: TTSControls }) {
+  return <TTSContext.Provider value={value}>{children}</TTSContext.Provider>;
+}
+
+export function useTTS() {
+  const context = useContext(TTSContext);
+  if (!context) throw new Error("useTTS must be used within a TTSProvider");
+  return context;
+}

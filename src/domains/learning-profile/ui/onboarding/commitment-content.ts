@@ -1,4 +1,4 @@
-import type { L2Expression } from "@/types/l2-expression";
+import type { L2Expression } from "@/platform/sensory/model";
 
 export type CommitmentBeatId =
   | "honesty"

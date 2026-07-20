@@ -8,7 +8,7 @@ import {
 } from "./validators";
 import { maybeUserId } from "./users";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
-import { emitSuccess } from "./lib/observability";
+import { emitSuccess } from "./platform/observability/wide_events";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
 import { markCoachResultPersisted } from "./domains/coach_access/claims";
 import {

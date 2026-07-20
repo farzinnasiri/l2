@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { FEED_CONFIG } from "../src/constants/feed";
+import { FEED_CONFIG } from "../src/domains/reading/config";
 
 export const dispatch = internalMutation({
   args: {

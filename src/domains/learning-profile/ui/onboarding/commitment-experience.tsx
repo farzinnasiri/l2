@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, AudioLines, RotateCcw } from "lucide-react";
-import { L2Face } from "@/components/l2-face/l2-face";
-import { useSoundEffects } from "@/components/sound-effects-provider";
+import { L2Face } from "@/platform/sensory/l2-face/l2-face";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { Button } from "@/components/ui/button";
-import { createWideEvent } from "@/lib/wide-events";
-import type { L2Expression } from "@/types/l2-expression";
+import { createWideEvent } from "@/platform/observability/wide-events";
+import type { L2Expression } from "@/platform/sensory/model";
 import { CommitmentBeatCopy, CommitmentSignature } from "./commitment-beat-content";
 import { COMMITMENT_BEATS } from "./commitment-content";
 import { CommitmentProgress, CommitmentSeal } from "./commitment-visuals";

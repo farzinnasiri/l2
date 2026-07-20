@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import type { Term } from "@/domains/vocabulary/model";
 import { PracticeTask } from "@/domains/practice/logic";
-import { PRACTICE_MODES, PracticeMode } from "@/constants/practice-config";
+import { PRACTICE_MODES, PracticeMode } from "@/domains/practice/config";
 import { ModeSelectionCard } from "./mode-selection-card";
 import { IntroCard } from "./intro-card";
 import { ContextInferenceTask } from "./context-inference-task";
@@ -22,7 +22,7 @@ import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { termFromDoc } from "@/domains/vocabulary/client/projections";
-import { useSoundEffects } from "@/components/sound-effects-provider";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
 
 type SessionState = 'mode-selection' | 'loading' | 'intro' | 'active' | 'summary';
 

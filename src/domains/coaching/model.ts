@@ -1,5 +1,5 @@
 import type { Id } from "../../../convex/_generated/dataModel";
-import type { L2Expression } from "@/types/l2-expression";
+import type { L2Expression } from "@/platform/sensory/model";
 
 export type CoachSessionMode = "general" | "reading_lab" | "roleplay" | "guided_learning";
 export type CoachSessionStatus = "active" | "completed";

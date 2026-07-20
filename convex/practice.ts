@@ -10,7 +10,7 @@ import {
   selectPracticeTerms,
 } from "./domains/practice/selection";
 import { nextSrsLevel } from "./domains/vocabulary/policy";
-import { emitSuccess } from "./lib/observability";
+import { emitSuccess } from "./platform/observability/wide_events";
 type TermDoc = Doc<"terms">;
 
 export const selectSessionTerms = query({

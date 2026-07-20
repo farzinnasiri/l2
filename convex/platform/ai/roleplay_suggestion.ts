@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { structuredOutput } from "../../../src/lib/ai-service";
+import { structuredOutput } from "../../../src/platform/ai/service";
 import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
 
 const situationSuggestionSchema = z.object({ situation: z.string() });

@@ -5,7 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { maybeUserId } from "./users";
 import { requireCompletedLearningProfile } from "./learningProfiles";
 import { conversationFocusRequestValidator, l2ExpressionValidator } from "./validators";
-import { emitSuccess } from "./lib/observability";
+import { emitSuccess } from "./platform/observability/wide_events";
 import { requireActiveCoachWindow } from "./domains/coach_access/access";
 import { markCoachResultPersisted } from "./domains/coach_access/claims";
 import { CONVERSATION_FOCUS_LIMITS } from "../src/domains/coaching/policy";

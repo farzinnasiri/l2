@@ -16,8 +16,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-import { READING_IMPORT_LIMITS } from "@/constants/reading-import";
-import { useSoundEffects } from "@/components/sound-effects-provider";
+import { READING_IMPORT_LIMITS } from "@/domains/reading/import-config";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
 type ImportKind = "images" | "text" | "pdf";

@@ -1,7 +1,7 @@
 import { ChatOpenRouter } from "@langchain/openrouter";
 import { z } from "zod";
-import { L2_EXPRESSIONS, type L2Expression } from "@/types/l2-expression";
-import { observeLangChainCall } from "@/lib/ai-service";
+import { L2_EXPRESSIONS, type L2Expression } from "@/platform/sensory/model";
+import { observeLangChainCall } from "@/platform/ai/service";
 import type { CoachPromptMessage } from "../../../src/domains/coaching/prompt-stack";
 
 const generalChatReplySchema = z.object({

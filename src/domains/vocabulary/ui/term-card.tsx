@@ -3,13 +3,13 @@
 import type { Term } from "@/domains/vocabulary/model";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { LevelProgressRing, levelConfig } from "@/components/level-progress-ring";
+import { LevelProgressRing, levelConfig } from "@/domains/vocabulary/ui/level-progress-ring";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, PanInfo, useAnimation, useMotionValue, useTransform } from "framer-motion";
 import { MessageCircle, Trash2, Star } from "lucide-react";
 import { useState, useRef } from "react";
-import { TTSPlayButton } from "@/components/tts-play-button";
-import { useSoundEffects } from "@/components/sound-effects-provider";
+import { TTSPlayButton } from "@/platform/audio/tts-play-button";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
 
 interface TermCardProps {
     term: Term;

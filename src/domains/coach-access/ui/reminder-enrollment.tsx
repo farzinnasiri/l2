@@ -5,7 +5,7 @@ import { useMutation } from "convex/react";
 import { BellRing, Check, TriangleAlert } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import { Button } from "@/components/ui/button";
-import { createWideEvent } from "@/lib/wide-events";
+import { createWideEvent } from "@/platform/observability/wide-events";
 
 function applicationServerKey(value: string) {
   const padding = "=".repeat((4 - value.length % 4) % 4);

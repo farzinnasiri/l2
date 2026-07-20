@@ -7,7 +7,7 @@ import { learningPlanOverview } from "./domains/learning_plan/overview";
 import { LEARNING_PLAN_MAX_DAILY_ACTIVITIES, LEARNING_PLAN_POLICY_VERSION } from "./domains/learning_plan/policy";
 import { planDailyActivities, type PlannedActivity } from "./domains/learning_plan/planner";
 import { validatedLocalDate } from "./domains/learning_plan/time";
-import { emitSuccess } from "./lib/observability";
+import { emitSuccess } from "./platform/observability/wide_events";
 import { resolveCoachEntitlement } from "./domains/coach_access/policy";
 import { instantForLocal, addLocalDays } from "./domains/coach_access/time";
 import { activeCoachAppointment, coachAppointmentForRange } from "./domains/coach_access/appointments";

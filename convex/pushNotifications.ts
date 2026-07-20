@@ -1,58 +1,21 @@
 "use node";
 
 import { v } from "convex/values";
-import webpush from "web-push";
-import { env, internalAction } from "./_generated/server";
+import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
-
-type PushTarget = {
-  endpoint: string;
-  p256dh: string;
-  auth: string;
-};
-
-function configureWebPush() {
-  const publicKey = env.WEB_PUSH_VAPID_PUBLIC_KEY;
-  const privateKey = env.WEB_PUSH_VAPID_PRIVATE_KEY;
-  const subject = env.WEB_PUSH_VAPID_SUBJECT;
-  if (!publicKey || !privateKey || !subject) return false;
-  webpush.setVapidDetails(subject, publicKey, privateKey);
-  return true;
-}
-
-function notificationPayload(offsetMinutes: number) {
-  return JSON.stringify({
-    title: offsetMinutes === 0 ? "L2 is available now" : "Your L2 appointment starts soon",
-    body: offsetMinutes === 0 ? "Your full coach window is open." : `Your full coach window opens in ${offsetMinutes} minutes.`,
-    url: "/",
-  });
-}
-
-async function sendNotification(target: PushTarget, offsetMinutes: number) {
-  await webpush.sendNotification(
-    { endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } },
-    notificationPayload(offsetMinutes),
-  );
-}
-
-function pushFailure(error: unknown) {
-  const statusCode = typeof error === "object" && error && "statusCode" in error
-    ? Number(error.statusCode)
-    : undefined;
-  return {
-    errorCode: statusCode ? String(statusCode) : "push_failed",
-    expired: statusCode === 404 || statusCode === 410,
-    retryable: statusCode === undefined || statusCode === 408 || statusCode === 425 || statusCode === 429 || statusCode >= 500,
-  };
-}
+import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
+import {
+  classifyPushFailure,
+  pushDeliveryAvailable,
+  sendCoachAppointmentPush,
+} from "./platform/notifications/push";
 
 export const dispatchDue = internalAction({
   args: { cursor: v.optional(v.string()), presentationNow: v.optional(v.number()) },
   returns: v.number(),
   handler: async (ctx, args) => {
-    if (!configureWebPush()) return 0;
+    if (!pushDeliveryAvailable()) return 0;
     const presentationNow = args.presentationNow ?? Date.now();
     const due = await ctx.runQuery(internal.coachReminders.due, { cursor: args.cursor, presentationNow });
     const subscriptionsByUser = new Map<string, Doc<"pushSubscriptions">[]>();
@@ -68,7 +31,7 @@ export const dispatchDue = internalAction({
         const deliveryId = await ctx.runMutation(internal.pushSubscriptions.claimDelivery, { appointmentId: item.appointmentId, subscriptionId: subscription._id, offsetMinutes: item.offsetMinutes });
         if (!deliveryId) continue;
         try {
-          await sendNotification(subscription, item.offsetMinutes);
+          await sendCoachAppointmentPush(subscription, item.offsetMinutes);
           await ctx.runMutation(internal.pushSubscriptions.finishDelivery, { id: deliveryId, delivered: true });
           await scheduleWideEvent(ctx, createConvexWideEvent("coach_reminder_push_delivery")
             .setUser(String(item.userId))
@@ -78,7 +41,7 @@ export const dispatchDue = internalAction({
             .success());
           sent += 1;
         } catch (error) {
-          const failure = pushFailure(error);
+          const failure = classifyPushFailure(error);
           await ctx.runMutation(internal.pushSubscriptions.finishDelivery, {
             id: deliveryId,
             delivered: false,
@@ -105,11 +68,11 @@ export const retryDelivery = internalAction({
   args: { deliveryId: v.id("coachReminderDeliveries") },
   returns: v.null(),
   handler: async (ctx, args) => {
-    if (!configureWebPush()) return null;
+    if (!pushDeliveryAvailable()) return null;
     const retry = await ctx.runMutation(internal.pushSubscriptions.claimRetry, args);
     if (!retry) return null;
     try {
-      await sendNotification(retry, retry.offsetMinutes);
+      await sendCoachAppointmentPush(retry, retry.offsetMinutes);
       await ctx.runMutation(internal.pushSubscriptions.finishDelivery, {
         id: retry.deliveryId,
         delivered: true,
@@ -121,7 +84,7 @@ export const retryDelivery = internalAction({
         .set("coach_reminder.retry", true)
         .success());
     } catch (error) {
-      const failure = pushFailure(error);
+      const failure = classifyPushFailure(error);
       await ctx.runMutation(internal.pushSubscriptions.finishDelivery, {
         id: retry.deliveryId,
         delivered: false,

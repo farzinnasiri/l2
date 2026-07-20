@@ -20,11 +20,11 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Reading, ReadingMode, ReadingParagraph, ReadingSentence as ReadingSentenceModel } from "@/domains/reading/model";
-import { Speed } from "@/types";
-import { FEED_CONFIG } from "@/constants/feed";
+import { Speed } from "@/platform/audio/model";
+import { FEED_CONFIG } from "@/domains/reading/config";
 import { Button } from "@/components/ui/button";
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
-import { TTSSegment, useTTS } from "@/components/tts-context";
+import { TTSSegment, useTTS } from "@/platform/audio/tts-context";
 import { FEATURES } from "@/constants/features";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { APP_HEADER, CONTROL_PILL, ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";

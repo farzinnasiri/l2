@@ -5,8 +5,8 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { useOptionalSensoryUI } from "@/lib/sensory-ui/config/provider"
-import type { SoundRole } from "@/lib/sensory-ui/config/sound-roles"
+import { useOptionalSensoryUI } from "@/platform/sensory/sensory-ui/config/provider"
+import type { SoundRole } from "@/platform/sensory/sensory-ui/config/sound-roles"
 
 function Dialog({
   sound = "overlay.open",

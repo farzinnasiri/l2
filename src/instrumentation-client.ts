@@ -1,4 +1,4 @@
-import { initializePostHog } from "@/lib/posthog";
+import { initializePostHog } from "@/platform/observability/posthog";
 
 try {
     initializePostHog();

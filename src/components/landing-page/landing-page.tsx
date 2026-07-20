@@ -1,7 +1,7 @@
 import { ArrowRight, Plus } from "lucide-react";
 import Link from "next/link";
 
-import { L2Face } from "@/components/l2-face/l2-face";
+import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import {
   DetoxPipeline,
   EmotionalMontage,

@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Eye, LayoutGrid } from "lucide-react";
-import { useSoundEffects } from "@/components/sound-effects-provider";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
 
 interface ContextInferenceTaskProps {
     term: Term;

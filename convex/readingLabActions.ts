@@ -11,9 +11,9 @@ import {
 } from "./validators";
 import { generateReadingLabContent } from "./platform/ai/reading_lab";
 import type { Doc, Id } from "./_generated/dataModel";
-import { boundedText } from "./lib/aiAccess";
-import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
-import { withL2AiTrace } from "./lib/aiTelemetry";
+import { boundedText } from "./platform/ai/access";
+import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
+import { withL2AiTrace } from "./platform/observability/ai_telemetry";
 import { LANGUAGES } from "../src/domains/learning-profile/languages";
 
 type GenerateReadingLabResult = Doc<"readingLabPieces"> | null;

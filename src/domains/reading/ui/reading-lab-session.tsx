@@ -24,11 +24,11 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { Speed } from "@/types";
+import { Speed } from "@/platform/audio/model";
 import { FEATURES } from "@/constants/features";
 import { INTEREST_AREA_LABELS, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
-import { TTSSegment, useTTS } from "@/components/tts-context";
+import { TTSSegment, useTTS } from "@/platform/audio/tts-context";
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
 import { Button } from "@/components/ui/button";
 import { ADJACENT_TOPICS } from "@/domains/reading/lab/topics";

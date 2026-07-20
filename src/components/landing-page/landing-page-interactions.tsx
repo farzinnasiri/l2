@@ -45,7 +45,7 @@ import {
   L2_EXPRESSION_LABELS,
   L2Face,
   type L2Expression,
-} from "@/components/l2-face/l2-face";
+} from "@/platform/sensory/l2-face/l2-face";
 import { LANGUAGES, type LanguageCode } from "@/domains/learning-profile/languages";
 import {
   LANDING_LANGUAGE_STORAGE_KEY,

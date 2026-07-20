@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { L2Face } from "@/components/l2-face/l2-face";
+import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import { cn } from "@/lib/utils";
 import { coachAvailabilitySpeech } from "@/domains/coach-access/availability-presentation";
 import type { CoachAccessView } from "@/domains/coach-access/model";
-import type { L2Expression } from "@/types/l2-expression";
+import type { L2Expression } from "@/platform/sensory/model";
 import styles from "./availability-companion.module.css";
 
 export function CoachAvailabilityCompanion({

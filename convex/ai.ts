@@ -9,11 +9,11 @@ import {
   translateText,
   transcribeAudio,
   generateSpeechAudio,
-} from "../src/lib/ai-service";
-import { Speed } from "../src/types";
-import { boundedText, requireAiAccess } from "./lib/aiAccess";
-import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
-import { withL2AiTrace } from "./lib/aiTelemetry";
+} from "../src/platform/ai/service";
+import { Speed } from "../src/platform/audio/model";
+import { boundedText, requireAiAccess } from "./platform/ai/access";
+import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
+import { withL2AiTrace } from "./platform/observability/ai_telemetry";
 import { LANGUAGES } from "../src/domains/learning-profile/languages";
 
 export const translate = action({

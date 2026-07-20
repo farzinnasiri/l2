@@ -9,9 +9,9 @@ import { useAction, useMutation } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
-import { useSoundEffects } from "@/components/sound-effects-provider";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { cn } from "@/lib/utils";
-import type { ContextAwareMeaning } from "@/lib/ai-service";
+import type { ContextAwareMeaning } from "@/platform/ai/service";
 
 interface ReadingSelectionPopoverProps {
   selectedText: string;

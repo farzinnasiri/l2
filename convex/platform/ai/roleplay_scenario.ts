@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
-import { structuredOutput } from "@/lib/ai-service";
+import { structuredOutput } from "@/platform/ai/service";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import type { RoleplayCastMode, RoleplayDifficulty, RoleplayPressure, RoleplayScenario } from "@/domains/roleplay/model";
 import type { LearningTarget } from "@/domains/guided-learning/learning-target";

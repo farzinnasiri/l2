@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CONVERSATION_FOCUS_LIMITS } from "@/domains/coaching/policy";
 import type { ConversationFocusPreview, ConversationFocusRequest } from "@/domains/coaching/model-focus";
-import type { PracticeMode } from "@/constants/practice-config";
+import type { PracticeMode } from "@/domains/practice/config";
 import {
   ConversationFocusPickerFooter,
   ReadingsFocusPanel,

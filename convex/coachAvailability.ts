@@ -16,7 +16,7 @@ import { ensureScheduleForSetup } from "./domains/coach_access/setup";
 import { addLocalDays, instantForLocal, localDateAt, nextLocalMidnight } from "./domains/coach_access/time";
 import type { CoachCapability, CoachPolicySettings } from "../src/domains/coach-access/model";
 import { internal } from "./_generated/api";
-import { emitSuccess } from "./lib/observability";
+import { emitSuccess } from "./platform/observability/wide_events";
 import { activeCoachAppointment, nextAvailabilityWindow } from "./domains/coach_access/appointments";
 
 const coachAppointmentValidator = v.object({

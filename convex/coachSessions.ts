@@ -17,7 +17,7 @@ import {
   requireOwnedGeneralConversation,
   requireOwnedCoachSession,
 } from "./domains/coaching/sessions";
-import { emitSuccess } from "./lib/observability";
+import { emitSuccess } from "./platform/observability/wide_events";
 import { appendCoachTurn, getCoachTurnByClientId } from "./domains/coaching/turns";
 
 const DEFAULT_TURN_MESSAGE_LIMIT = 60;

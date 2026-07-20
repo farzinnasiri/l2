@@ -5,7 +5,7 @@ import { calculateLanguageBattery, type ActivityCredit } from "./battery";
 import { defaultExposure, defaultRhythm } from "./policy";
 import type { LearningPlanState } from "./state";
 import { localDateAt, recentLocalDates } from "./time";
-import { emitSuccess } from "../../lib/observability";
+import { emitSuccess } from "../../platform/observability/wide_events";
 
 type ReadCtx = QueryCtx | MutationCtx;
 const DAY_MS = 86_400_000;

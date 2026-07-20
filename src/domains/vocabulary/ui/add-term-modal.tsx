@@ -9,16 +9,16 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Loader2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
-import { LevelSlider } from "@/components/level-slider";
-import { MagicWandPicker } from "@/components/magic-wand-picker";
-import { MeaningsEditor } from "@/components/meanings-editor";
+import { LevelSlider } from "@/domains/vocabulary/ui/level-slider";
+import { MagicWandPicker } from "@/domains/vocabulary/ui/magic-wand-picker";
+import { MeaningsEditor } from "@/domains/vocabulary/ui/meanings-editor";
 import type { Meaning, Term } from "@/domains/vocabulary/model";
-import type { MeaningSuggestion } from "@/lib/ai-service";
+import type { MeaningSuggestion } from "@/platform/ai/service";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { useAction, useMutation } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { termFromDoc } from "@/domains/vocabulary/client/projections";
-import { useSoundEffects } from "@/components/sound-effects-provider";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
 
 type SrsLevel = 0 | 1 | 2 | 3 | 4;
 

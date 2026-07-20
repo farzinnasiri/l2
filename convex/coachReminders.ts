@@ -1,12 +1,11 @@
-import { Resend } from "@convex-dev/resend";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
-import { env, internalAction, internalMutation, internalQuery } from "./_generated/server";
+import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { COACH_POLICY_HARD_LIMITS } from "../src/domains/coach-access/policy";
-import { coachAppointmentReminderEmail } from "./emailTemplates/coachAppointmentReminder";
 import { resolveCoachEntitlement } from "./domains/coach_access/policy";
-import { emitSuccess } from "./lib/observability";
+import { emitSuccess } from "./platform/observability/wide_events";
+import { sendCoachAppointmentEmail } from "./platform/notifications/email";
 
 const REMINDER_WINDOW_MS = 5 * 60_000;
 const ONE_WEEK_MS = 7 * 24 * 60 * 60_000;
@@ -30,11 +29,6 @@ type ReminderPage = {
   isDone: boolean;
   continueCursor: string;
 };
-
-const resend = new Resend(components.resend, {
-  apiKey: env.RESEND_API_KEY,
-  testMode: false,
-});
 
 export const due = internalQuery({
   args: { cursor: v.optional(v.string()), presentationNow: v.number() },
@@ -102,20 +96,15 @@ export const enqueueEmail = internalMutation({
         .eq("offsetMinutes", offsetMinutes))
       .unique();
     if (existing) return existing.resendEmailId;
-    const email = coachAppointmentReminderEmail({
+    const emailId = await sendCoachAppointmentEmail(ctx, {
+      appointmentId: appointment._id,
+      recipient: user.email,
       displayName: user.displayName,
       language: profile.language,
       startAt: appointment.startAt,
       timeZone: appointment.timeZone,
       offsetMinutes,
       durationMinutes: entitlement.settings.slotMinutes,
-    });
-    const emailId = await resend.sendEmail(ctx, {
-      from: env.COACH_REMINDER_FROM_EMAIL,
-      to: user.email,
-      subject: email.subject,
-      template: email.template,
-      headers: [{ name: "X-Entity-Ref-ID", value: String(appointment._id) }],
     });
     await ctx.db.insert("coachEmailReminderDeliveries", {
       occurrenceId: appointment._id,

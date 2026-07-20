@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { LEARNING_GOALS, COACH_STYLES, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
-import { STORY_LENGTH_CONFIG, type StoryLength } from "@/constants/story-pipeline";
-import { getLanguagePolishInstructions } from "@/constants/story-language-instructions";
+import { STORY_LENGTH_CONFIG, type StoryLength } from "@/domains/reading/story-pipeline";
+import { getLanguagePolishInstructions } from "@/domains/reading/story-language-instructions";
 import { LANGUAGES, type LanguageCode } from "@/domains/learning-profile/languages";
-import { webSearchTextOutput } from "@/lib/ai-service";
-import { FEED_CONFIG } from "@/constants/feed";
+import { webSearchTextOutput } from "@/platform/ai/service";
+import { FEED_CONFIG } from "@/domains/reading/config";
 import type { DeliveryInterest } from "@/domains/reading/delivery-interests";
 
 const sourceSchema = z.object({

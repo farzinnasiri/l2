@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Volume2, VolumeX, Languages, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { extractSelectionContext } from "@/domains/reading/selection";
-import { TTSPlayButton } from "@/components/tts-play-button";
+import { TTSPlayButton } from "@/platform/audio/tts-play-button";
 import type { ReadingSelection } from "@/domains/reading/model";
 
 // =============================================================================

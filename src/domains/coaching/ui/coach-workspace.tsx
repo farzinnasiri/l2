@@ -17,11 +17,11 @@ import { useLanguage, LANGUAGES, type LanguageCode } from "@/domains/learning-pr
 import { LanguageProfileSwitcher } from "@/domains/learning-profile/ui/language-profile-switcher";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
-import { useAudioRecorder } from "@/hooks/useAudioRecorder";
+import { useAudioRecorder } from "@/platform/audio/use-audio-recorder";
 import { useRoleplayPace } from "@/domains/roleplay/client/use-roleplay-pace";
 import { useRoleplaySession } from "@/domains/roleplay/client/use-roleplay-session";
-import { LiveWaveform } from "@/components/LiveWaveform";
-import { convertBlobToBase64 } from "@/lib/audio-utils";
+import { LiveWaveform } from "@/platform/audio/live-waveform";
+import { convertBlobToBase64 } from "@/platform/audio/encoding";
 import type { CoachMessage, CoachSession } from "@/domains/coaching/model";
 import type { RoleplayReview, RoleplayReviewTermCandidate } from "@/domains/roleplay/model";
 import { COACHING_CONFIG } from "@/domains/coaching/config";
@@ -36,7 +36,7 @@ import { ROLEPLAY_COACH_ACTIONS, ROLEPLAY_DRAFT_ACTION, RoleplayCoachSidebar, ty
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-import { useTTS } from "@/components/tts-context";
+import { useTTS } from "@/platform/audio/tts-context";
 import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider";
 import { useAction, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
@@ -52,14 +52,14 @@ import {
     ComposerSendReveal,
 } from "@/domains/coaching/ui/composer-parts";
 import { cn } from "@/lib/utils";
-import { useSoundEffects } from "@/components/sound-effects-provider";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { calculateRoleplayPaceTargetMs } from "@/domains/roleplay/pace";
 import type { LearningActivityLaunch } from "@/domains/learning-plan/model";
 import { CoachAvailabilityCompanion } from "@/domains/coach-access/ui/availability-companion";
 import { L2Mark } from "@/components/l2-mark";
-import { useL2ExpressionSequence } from "@/components/l2-face/use-l2-expression-sequence";
-import { triggerL2Expression } from "@/lib/l2-expression-events";
-import type { L2Expression } from "@/types/l2-expression";
+import { useL2ExpressionSequence } from "@/platform/sensory/l2-face/use-l2-expression-sequence";
+import { triggerL2Expression } from "@/platform/sensory/expression-events";
+import type { L2Expression } from "@/platform/sensory/model";
 import type { ReadingSelection } from "@/domains/reading/model";
 import type { LearningTarget } from "@/domains/guided-learning/learning-target";
 import { customLearningTarget } from "@/domains/guided-learning/learning-target-catalog";

@@ -3,11 +3,11 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { PracticeMode } from "@/constants/practice-config";
+import { PracticeMode } from "@/domains/practice/config";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SURFACE_CARD } from "@/constants/ui";
-import { useSoundEffects } from "@/components/sound-effects-provider";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { PRACTICE_MODE_OPTIONS } from "@/domains/practice/ui/practice-mode-options";
 
 interface ModeSelectionCardProps {

@@ -15,7 +15,7 @@ import {
 } from "./domains/coach_access/claims";
 import { coachCapabilityDefinition } from "./domains/coach_access/capabilities";
 import { activeCoachAppointment } from "./domains/coach_access/appointments";
-import { emitSuccess } from "./lib/observability";
+import { emitSuccess } from "./platform/observability/wide_events";
 
 const reservationValidator = v.object({
   claimId: v.id("coachAccessClaims"),

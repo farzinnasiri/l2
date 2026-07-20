@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useSoundEffects } from "@/components/sound-effects-provider";
-import { createWideEvent } from "@/lib/wide-events";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
+import { createWideEvent } from "@/platform/observability/wide-events";
 import type { CoachScheduleDraft } from "@/domains/coach-access/model";
 import { CoachScheduleShell } from "./coach-schedule-shell";
 import { CommitmentStep, ReviewStep, TimeMatrixStep } from "./coach-schedule-steps";

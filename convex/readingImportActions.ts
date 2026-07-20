@@ -5,11 +5,11 @@ import { makeFunctionReference } from "convex/server";
 import { v } from "convex/values";
 import { internalAction } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { READING_IMPORT_LIMITS, READING_IMPORT_MODEL } from "../src/constants/reading-import";
+import { READING_IMPORT_LIMITS, READING_IMPORT_MODEL } from "../src/domains/reading/import-config";
 import { languageValidator } from "./validators";
 import { extractCanonicalReading } from "./platform/ai/reading_import";
-import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
-import { withL2AiTrace } from "./lib/aiTelemetry";
+import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
+import { withL2AiTrace } from "./platform/observability/ai_telemetry";
 
 const importSourceValidator = v.union(
   v.object({ kind: v.literal("text"), text: v.string() }),

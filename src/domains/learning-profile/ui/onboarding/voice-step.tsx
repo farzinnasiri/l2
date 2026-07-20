@@ -1,10 +1,10 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { useTTS } from "@/components/tts-context";
+import { useTTS } from "@/platform/audio/tts-context";
 import { cn } from "@/lib/utils";
-import { DEFAULT_VOICE, VOICES } from "@/lib/tts-config";
-import { Speed } from "@/types";
+import { DEFAULT_VOICE, VOICES } from "@/platform/audio/tts-config";
+import { Speed } from "@/platform/audio/model";
 import { Rabbit, Turtle, Volume2 } from "lucide-react";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 

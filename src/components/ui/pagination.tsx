@@ -7,8 +7,8 @@ import {
 
 import { cn } from "@/lib/utils"
 import { buttonVariants, type Button } from "@/components/ui/button"
-import { useOptionalSensoryUI } from "@/lib/sensory-ui/config/provider"
-import type { SoundRole } from "@/lib/sensory-ui/config/sound-roles"
+import { useOptionalSensoryUI } from "@/platform/sensory/sensory-ui/config/provider"
+import type { SoundRole } from "@/platform/sensory/sensory-ui/config/sound-roles"
 
 function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
   return (

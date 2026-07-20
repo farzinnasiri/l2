@@ -4,15 +4,15 @@ import { v } from "convex/values";
 import { action } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import { generateCoachReply } from "./domains/coaching/reply";
-import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
+import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
 import type { CoachMessage } from "../src/domains/coaching/model";
 import type { CoachQuickAction } from "../src/domains/coaching/model-runtime";
 import type { ResolvedConversationFocus } from "../src/domains/coaching/model-runtime";
 import { focusedOpeningInstruction } from "../src/domains/coaching/conversation-focus";
 import { CONVERSATION_FOCUS_LIMITS } from "../src/domains/coaching/policy";
 import type { Doc, Id } from "./_generated/dataModel";
-import { boundedText } from "./lib/aiAccess";
-import { withL2AiTrace } from "./lib/aiTelemetry";
+import { boundedText } from "./platform/ai/access";
+import { withL2AiTrace } from "./platform/observability/ai_telemetry";
 import type { CoachProfile } from "../src/domains/coaching/model-runtime";
 
 type CoachReservation = {

@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { env, MutationCtx, QueryCtx, mutation, query } from "./_generated/server";
 import { Id } from "./_generated/dataModel";
-import { emitSuccess } from "./lib/observability";
+import { emitSuccess } from "./platform/observability/wide_events";
 import { ensureCoachEntitlement } from "./domains/coach_access/policy";
 import { ensureConfiguredAdmin } from "./adminAccess";
 

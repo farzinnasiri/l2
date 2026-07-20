@@ -10,9 +10,9 @@ import {
   type GeneratedReadingInput,
 } from "./platform/ai/reading_generation";
 import { dailyReadingLength } from "../src/domains/reading/delivery-policy";
-import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
+import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
 import { planDeliveryInterests, resolveDeliveryInterests } from "../src/domains/reading/delivery-interests";
-import { withL2AiTrace } from "./lib/aiTelemetry";
+import { withL2AiTrace } from "./platform/observability/ai_telemetry";
 
 type PrepareResult =
   | { shouldGenerate: false; reason: string }

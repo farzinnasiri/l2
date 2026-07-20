@@ -1,7 +1,7 @@
 "use client";
 
-import { AppearancePicker } from "@/components/appearance-picker";
-import { ThemeColor } from "@/constants/theme-colors";
+import { AppearancePicker } from "@/platform/browser/appearance-picker";
+import { ThemeColor } from "@/platform/browser/theme-colors";
 
 interface AppearanceStepProps {
     theme: string | undefined;

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
-import { L2Face } from "@/components/l2-face/l2-face";
+import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import { cn } from "@/lib/utils";
 import { COMMITMENT_BEATS } from "./commitment-content";
 

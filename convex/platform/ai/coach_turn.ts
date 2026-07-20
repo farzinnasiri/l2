@@ -1,4 +1,4 @@
-import { textOutput } from "@/lib/ai-service";
+import { textOutput } from "@/platform/ai/service";
 import { buildCoachPromptStack, logCoachPromptStack, type CoachPromptMessage } from "../../../src/domains/coaching/prompt-stack";
 import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
 

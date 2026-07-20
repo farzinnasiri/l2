@@ -7,8 +7,8 @@ import {
 import { ChatOpenRouter } from "@langchain/openrouter";
 import { z } from "zod";
 import type { LanguageCode } from "@/domains/learning-profile/languages";
-import { READING_IMPORT_MODEL } from "@/constants/reading-import";
-import { observeLangChainCall } from "@/lib/ai-service";
+import { READING_IMPORT_MODEL } from "@/domains/reading/import-config";
+import { observeLangChainCall } from "@/platform/ai/service";
 import {
     assertImportPreserved,
     type CanonicalImportedReading,

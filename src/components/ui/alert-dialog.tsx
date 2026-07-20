@@ -5,8 +5,8 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
-import { useOptionalSensoryUI } from "@/lib/sensory-ui/config/provider"
-import type { SoundRole } from "@/lib/sensory-ui/config/sound-roles"
+import { useOptionalSensoryUI } from "@/platform/sensory/sensory-ui/config/provider"
+import type { SoundRole } from "@/platform/sensory/sensory-ui/config/sound-roles"
 
 function AlertDialog({
   sound = "overlay.open",

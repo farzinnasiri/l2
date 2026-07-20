@@ -4,11 +4,11 @@ import { v } from "convex/values";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { generateTasks, type PracticeTask } from "../src/domains/practice/logic";
-import { generateDistractors } from "../src/lib/ai-service";
+import { generateDistractors } from "../src/platform/ai/service";
 import type { Term } from "../src/domains/vocabulary/model";
-import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
+import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
 import type { Doc } from "./_generated/dataModel";
-import { withL2AiTrace } from "./lib/aiTelemetry";
+import { withL2AiTrace } from "./platform/observability/ai_telemetry";
 
 const DISTRACTOR_TIMEOUT_MS = 5000;
 

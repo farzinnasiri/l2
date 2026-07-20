@@ -100,7 +100,25 @@
   the test profile's closed coach availability window correctly prevented
   interactive specialized resume, while ownership/resume paths passed at the
   domain interface. Signed: Codex.
-- [ ] Phase 8 — Platform extraction and frontend completion.
+- [x] **Phase 8 — Platform extraction and frontend completion.** Completed
+  2026-07-20. Extracted AI/model configuration, telemetry and wide events,
+  audio/TTS/cache/recording, browser theme/bootstrap, sensory feedback, Convex
+  client setup, and notification vendors into explicit platform roots. Kept
+  authenticated provider composition and navigation in `src/shell`, with
+  domain UI consuming narrow platform contexts. Moved home, settings,
+  onboarding, reading/feed, term-library/detail, and practice/game surfaces to
+  their owning domains; their App Router pages are now composition entrypoints.
+  The generic `src/types`, `src/hooks`, and `convex/lib` buckets are empty;
+  `src/lib` contains only the domain-neutral `cn` utility, and root constants
+  contain only shared feature and presentation configuration. Added import
+  restrictions that prevent domains/platform code from drifting back into
+  generic layers or route/shell implementations. Deleted copy/configuration
+  tests and consolidated observability coverage around redaction, correlation,
+  failure isolation, flushing, and vendor-boundary delivery. Verification:
+  development Convex sync, 24 test files/95 tests, typecheck, zero-warning lint,
+  and production build pass; authenticated home/settings, profile editing,
+  reading list/reader, term library, and practice screens render and interact
+  through the new paths without browser errors. Signed: Codex.
 - [ ] Phase 9 — Language and compatibility closeout.
 
 ## Outcome

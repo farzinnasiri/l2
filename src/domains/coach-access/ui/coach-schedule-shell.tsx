@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { L2Face, type L2Expression } from "@/components/l2-face/l2-face";
+import { L2Face, type L2Expression } from "@/platform/sensory/l2-face/l2-face";
 import { Button } from "@/components/ui/button";
 import type { CoachSchedulePresentation } from "../schedule-draft";
 import styles from "./coach-schedule-designer.module.css";

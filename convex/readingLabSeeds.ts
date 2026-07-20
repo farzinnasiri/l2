@@ -4,7 +4,7 @@ import {
   readingLabDifficultyValidator,
   readingLabLengthValidator,
 } from "./validators";
-import { stableScore } from "../src/lib/deterministic-random";
+import { stableScore } from "../src/domains/reading/lab/random";
 
 const READING_SEED_POOL_LIMIT = 200;
 

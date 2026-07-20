@@ -4,8 +4,8 @@ import { createHash } from "node:crypto";
 import { ConvexError, v } from "convex/values";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { AI_MODELS } from "../src/constants/ai-models";
-import { generateSpeechFile } from "../src/lib/ai-service";
+import { AI_MODELS } from "../src/platform/ai/models";
+import { generateSpeechFile } from "../src/platform/ai/service";
 import {
   COMMITMENT_NARRATION,
   COMMITMENT_NARRATION_DIRECTION,

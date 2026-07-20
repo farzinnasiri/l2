@@ -12,7 +12,7 @@ import { Id } from "../../../../convex/_generated/dataModel";
 import { ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { useSoundEffects } from "@/components/sound-effects-provider";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
 
 interface ReadingCardProps {
     reading: Reading;

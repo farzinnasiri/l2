@@ -1,5 +1,5 @@
-import { FEED_CONFIG } from "@/constants/feed";
-import type { StoryLength } from "@/constants/story-pipeline";
+import { FEED_CONFIG } from "@/domains/reading/config";
+import type { StoryLength } from "@/domains/reading/story-pipeline";
 import type { DailyDeliveryDecision } from "./model";
 
 export function dailyReadingAllocation(proficiency: number): number {
