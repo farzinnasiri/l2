@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import type React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
     ArrowLeft,
@@ -19,35 +19,24 @@ import {
     MessageCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ContentItem, ReadingMode, ContentParagraph, ContentSentence } from "@/types/content";
+import type { Reading, ReadingMode, ReadingParagraph, ReadingSentence as ReadingSentenceModel } from "@/domains/reading/model";
 import { Speed } from "@/types";
 import { FEED_CONFIG } from "@/constants/feed";
-import { useAuth } from "@/domains/identity/ui/auth-context";
 import { Button } from "@/components/ui/button";
-import { TextSelectionPopover } from "@/components/digest/text-selection-popover";
-import type { TextSelection } from "@/types/text-selection";
-import { createWideEvent } from "@/lib/wide-events";
+import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
 import { TTSSegment, useTTS } from "@/components/tts-context";
 import { FEATURES } from "@/constants/features";
-import { useMutation } from "convex/react";
-import { api } from "../../../convex/_generated/api";
-import { Id } from "../../../convex/_generated/dataModel";
+import type { Id } from "../../../../convex/_generated/dataModel";
 import { APP_HEADER, CONTROL_PILL, ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
-import { useSoundEffects } from "@/components/sound-effects-provider";
-import { extractSentenceSelectionContext } from "@/lib/text-selection-context";
 import {
     paragraphPlaybackSegments,
-    playbackPosition,
     sentencePlaybackSegments,
     sentenceSegmentId,
 } from "@/domains/reading/playback";
+import { useReaderSession } from "./use-reader-session";
 
-// Text selection state
-// Max words that can be selected
-const MAX_SELECTION_WORDS = 5;
-
-interface ContentReaderProps {
-    item: ContentItem;
+interface ReadingReaderProps {
+    reading: Reading;
     onClose: () => void;
     onUnreadStateChange: () => Promise<void>;
     learningActivityId?: Id<"masteryMissions">;
@@ -77,287 +66,38 @@ function getSentenceSegmentId(paragraphIndex: number, sentenceIndex: number): st
     return sentenceSegmentId(paragraphIndex, sentenceIndex);
 }
 
-export function ContentReader({ item, onClose, onUnreadStateChange, learningActivityId, onDiscuss }: ContentReaderProps) {
-    const { user } = useAuth();
-    const { stop: stopTTS, activeSegmentId } = useTTS();
-    const updateReadProgress = useMutation(api.digest.updateProgress);
-    const toggleBookmark = useMutation(api.digest.toggleBookmark);
-    const { playSound } = useSoundEffects();
-    const lastPersistedCheckpoint = useRef<string | null>(null);
-    const completionStarted = useRef(false);
-
-    // Stop TTS when component unmounts (user navigates away)
-    useEffect(() => {
-        return () => {
-            stopTTS();
-        };
-    }, [stopTTS]);
-
-    // Reading phase: start -> reading -> end
-    type ReadingPhase = 'start' | 'reading' | 'end';
-    const [phase, setPhase] = useState<ReadingPhase>('start');
-
-    // State
-    const [mode, setMode] = useState<ReadingMode>(FEED_CONFIG.defaultReadingMode);
-    const [showTranslation, setShowTranslation] = useState(false);
-    const [sentenceIndex, setSentenceIndex] = useState(0);
-    const [paragraphIndex, setParagraphIndex] = useState(0);
-
-    // Text selection state for term lookup
-    const [selection, setSelection] = useState<TextSelection | null>(null);
-    const contentRef = useRef<HTMLDivElement>(null);
-
-    const clearSelection = useCallback(() => {
-        setSelection(null);
-        // Also clear browser selection
-        window.getSelection()?.removeAllRanges();
-    }, []);
-
-    // Document-level selection listener for mobile compatibility
-    useEffect(() => {
-        let timeoutId: NodeJS.Timeout;
-
-        const handleSelectionChange = () => {
-            // Debounce to wait for selection to complete
-            clearTimeout(timeoutId);
-            timeoutId = setTimeout(() => {
-                const sel = window.getSelection();
-                if (!sel || sel.isCollapsed) return;
-
-                const text = sel.toString().trim();
-                if (!text) return;
-
-                // Check if selection is within our content
-                if (!contentRef.current) return;
-                const range = sel.getRangeAt(0);
-                if (!contentRef.current.contains(range.commonAncestorContainer)) return;
-
-                // Check word count (max 5 words)
-                const wordCount = text.split(/\s+/).filter(w => w.length > 0).length;
-                if (wordCount > MAX_SELECTION_WORDS) return;
-
-                // Extract smart context (sentence containing the selection)
-                let contextElement = range.commonAncestorContainer as HTMLElement;
-                while (contextElement && contextElement.tagName !== 'P') {
-                    contextElement = contextElement.parentElement as HTMLElement;
-                }
-                const fullText = contextElement?.textContent || text;
-
-                // Find position of selected text in the full content
-                const selectionStart = fullText.indexOf(text);
-                if (selectionStart === -1) {
-                    // Fallback to just the selected text if not found
-                    setSelection({
-                        text,
-                        context: text,
-                        position: {
-                            x: range.getBoundingClientRect().left + range.getBoundingClientRect().width / 2,
-                            y: range.getBoundingClientRect().top
-                        }
-                    });
-                    return;
-                }
-
-                // Extract the sentence containing the selection
-                const context = extractSentenceSelectionContext(fullText, selectionStart, text.length);
-
-                // Get selection position
-                const rect = range.getBoundingClientRect();
-
-                setSelection({
-                    text,
-                    context,
-                    position: {
-                        x: rect.left + rect.width / 2,
-                        y: rect.top
-                    }
-                });
-
-                // Don't clear selection here - let popover close handle it
-                // This allows mobile users to adjust selection with handles
-            }, 400); // Wait 400ms for selection to stabilize (better for multi-word)
-        };
-
-        document.addEventListener('selectionchange', handleSelectionChange);
-        return () => {
-            document.removeEventListener('selectionchange', handleSelectionChange);
-            clearTimeout(timeoutId);
-        };
-    }, []);
-
-    // Flatten sentences for sentence mode navigation
-    const allSentences = useMemo(() => item.paragraphs.flatMap((paragraph, paragraphIndex) =>
-        paragraph.sentences.map((sentence) => ({ sentence, paragraphIndex }))), [item.paragraphs]);
-
-    const totalSentences = allSentences.length;
-    const totalParagraphs = item.paragraphs.length;
-
-    useEffect(() => {
-        if (phase !== "reading" || !activeSegmentId) return;
-        const position = playbackPosition(activeSegmentId);
-        if (!position) return;
-        if (mode === "sentence") {
-            const nextIndex = allSentences.findIndex(({ paragraphIndex: candidateParagraph, sentence }) =>
-                candidateParagraph === position.paragraphIndex && sentence.index === position.sentenceIndex);
-            if (nextIndex >= 0) setSentenceIndex(nextIndex);
-        } else if (mode === "paragraph") {
-            setParagraphIndex(position.paragraphIndex);
-        }
-    }, [activeSegmentId, allSentences, mode, phase]);
-
-    // Calculate progress based on mode
-    // Progress = 0% at start, increases as you complete items
-    // On item 1 of 10 = 0%, on item 2 = 10%, ..., completed = 100%
-    const calculateProgress = useCallback((): number => {
-        if (phase === 'start') return 0;
-        if (phase === 'end') return 100;
-
-        switch (mode) {
-            case 'sentence':
-                // sentenceIndex 0 = 0%, sentenceIndex 1 = 10% (for 10 sentences)
-                return Math.round((sentenceIndex / totalSentences) * 100);
-            case 'paragraph':
-                // paragraphIndex 0 = 0%, paragraphIndex 1 = 50% (for 2 paragraphs)
-                return Math.round((paragraphIndex / totalParagraphs) * 100);
-            case 'article':
-                // Article has no incremental progress, stays at 0 until finished
-                return 0;
-            default:
-                return 0;
-        }
-    }, [mode, paragraphIndex, phase, sentenceIndex, totalParagraphs, totalSentences]);
-
-    const progress = calculateProgress();
-
-    const discuss = async (source: "reading_header" | "reading_complete" | "reading_selection", selected?: { text: string; context: string }) => {
-        if (!onDiscuss) return;
-        if (user?.uid && phase === "reading") {
-            const currentProgress = calculateProgress();
-            const currentIdx = mode === "sentence" ? sentenceIndex : paragraphIndex;
-            await updateReadProgress({ id: item.id as Id<"digestItems">, progress: currentProgress, currentSentenceIndex: currentIdx, masteryMissionId: learningActivityId });
-        }
-        await onDiscuss(source, selected);
-    };
-
-    // Save progress on change
-    useEffect(() => {
-        if (!user?.uid) return;
-        if (phase !== 'reading') return;
-
-        const currentProgress = calculateProgress();
-        const currentIdx = mode === 'sentence' ? sentenceIndex : paragraphIndex;
-        const checkpoint = `${item.id}:${currentProgress}:${currentIdx}`;
-        if (lastPersistedCheckpoint.current === checkpoint) return;
-
-        const saveProgress = () => {
-            lastPersistedCheckpoint.current = checkpoint;
-            void updateReadProgress({
-                id: item.id as Id<"digestItems">,
-                progress: currentProgress,
-                currentSentenceIndex: currentIdx,
-                masteryMissionId: learningActivityId,
-            }).catch((error) => {
-                if (lastPersistedCheckpoint.current === checkpoint) {
-                    lastPersistedCheckpoint.current = null;
-                }
-                console.error("Could not save reading progress", error);
-            });
-        };
-
-        const debounce = setTimeout(saveProgress, 500);
-        return () => clearTimeout(debounce);
-    }, [calculateProgress, sentenceIndex, paragraphIndex, phase, mode, user?.uid, item.id, learningActivityId, updateReadProgress]);
-
-    // Handle bookmark
-    const handleBookmark = async () => {
-        if (!user?.uid) return;
-        await toggleBookmark({ id: item.id as Id<"digestItems"> });
-        playSound(item.isBookmarked ? "interaction.toggle" : "interaction.confirm");
-    };
-
-    // Start reading
-    const handleStart = () => {
-        playSound("navigation.forward");
-        // Log content read start event
-        createWideEvent('content_read_start')
-            .set('content.id', item.id)
-            .set('content.medium', item.medium || 'unknown')
-            .set('content.word_count', item.wordCount)
-            .set('content.sentences_count', totalSentences)
-            .set('content.paragraphs_count', totalParagraphs)
-            .set('reading.mode', mode)
-            .set('reading.estimated_time_seconds', item.estimatedReadTime)
-            .success()
-            .emit();
-
-        setPhase('reading');
-    };
-
-    // Mark as completed
-    const handleFinish = async () => {
-        if (completionStarted.current) return;
-        completionStarted.current = true;
-        playSound("hero.complete");
-        setPhase('end');
-        if (user?.uid) {
-            const checkpoint = `${item.id}:100:0`;
-            lastPersistedCheckpoint.current = checkpoint;
-            try {
-                await updateReadProgress({
-                    id: item.id as Id<"digestItems">,
-                    progress: 100,
-                    currentSentenceIndex: 0,
-                    masteryMissionId: learningActivityId,
-                });
-                await onUnreadStateChange();
-            } catch (error) {
-                completionStarted.current = false;
-                if (lastPersistedCheckpoint.current === checkpoint) {
-                    lastPersistedCheckpoint.current = null;
-                }
-                console.error("Could not complete reading", error);
-            }
-        }
-    };
-
-    // Navigation for sentence mode
-    const goNextSentence = () => {
-        if (sentenceIndex < totalSentences - 1) {
-            setSentenceIndex(sentenceIndex + 1);
-        } else {
-            // At last sentence, go to end
-            handleFinish();
-        }
-    };
-
-    const goPrevSentence = () => {
-        if (sentenceIndex > 0) {
-            setSentenceIndex(sentenceIndex - 1);
-        }
-    };
-
-    // Navigation for paragraph mode
-    const goNextParagraph = () => {
-        if (paragraphIndex < totalParagraphs - 1) {
-            setParagraphIndex(paragraphIndex + 1);
-        } else {
-            // At last paragraph, go to end
-            handleFinish();
-        }
-    };
-
-    const goPrevParagraph = () => {
-        if (paragraphIndex > 0) {
-            setParagraphIndex(paragraphIndex - 1);
-        }
-    };
-
-    // Current content based on mode
-    const getCurrentSentence = () => allSentences[sentenceIndex];
-    const getCurrentParagraph = () => item.paragraphs[paragraphIndex];
-
-    // Format read time
-    const readTimeMinutes = Math.max(1, Math.ceil(item.estimatedReadTime / 60));
+export function ReadingReader({ reading, onClose, onUnreadStateChange, learningActivityId, onDiscuss }: ReadingReaderProps) {
+    const {
+        clearSelection,
+        contentRef,
+        discuss,
+        getCurrentParagraph,
+        getCurrentSentence,
+        goNextParagraph,
+        goNextSentence,
+        goPrevParagraph,
+        goPrevSentence,
+        handleBookmark,
+        handleFinish,
+        handleStart,
+        mode,
+        paragraphIndex,
+        phase,
+        progress,
+        readTimeMinutes,
+        selection,
+        sentenceIndex,
+        setMode,
+        setShowTranslation,
+        showTranslation,
+        totalParagraphs,
+        totalSentences,
+    } = useReaderSession({
+        reading: reading,
+        learningActivityId,
+        onUnreadStateChange,
+        onDiscuss,
+    });
 
     return (
         <motion.div
@@ -376,7 +116,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, learningActi
                         >
                             <ArrowLeft className="w-5 h-5" />
                             <span className="text-sm font-medium truncate max-w-[200px]">
-                                {item.title}
+                                {reading.title}
                             </span>
                         </button>
 
@@ -391,12 +131,12 @@ export function ContentReader({ item, onClose, onUnreadStateChange, learningActi
                                 onClick={handleBookmark}
                                 className={cn(
                                     ICON_BUTTON,
-                                    item.isBookmarked
+                                    reading.isBookmarked
                                         ? "text-amber-500 bg-amber-500/10"
                                         : "text-muted-foreground hover:text-foreground hover:bg-muted"
                                 )}
                             >
-                                {item.isBookmarked ? (
+                                {reading.isBookmarked ? (
                                     <BookmarkCheck className="w-5 h-5" />
                                 ) : (
                                     <Bookmark className="w-5 h-5" />
@@ -462,11 +202,11 @@ export function ContentReader({ item, onClose, onUnreadStateChange, learningActi
                                 className="flex flex-col items-center justify-center min-h-[50vh] text-center"
                             >
                                 <div className={cn(SURFACE_CARD, "w-full max-w-md p-8")}>
-                                    <h2 className="text-2xl font-bold mb-2">{item.title}</h2>
+                                    <h2 className="text-2xl font-bold mb-2">{reading.title}</h2>
                                     {/* Hook - English primer */}
-                                    {item.hook && (
+                                    {reading.hook && (
                                         <p className="text-sm text-muted-foreground/90 mb-3">
-                                            💡 {item.hook}
+                                            💡 {reading.hook}
                                         </p>
                                     )}
                                     <div className="flex items-center justify-center gap-4 text-sm text-muted-foreground mb-6">
@@ -478,13 +218,13 @@ export function ContentReader({ item, onClose, onUnreadStateChange, learningActi
                                                     'Full article'}
                                         </span>
                                     </div>
-                                    {item.sources && item.sources.length > 0 && (
+                                    {reading.sources && reading.sources.length > 0 && (
                                         <div className="mb-6 rounded-xl border bg-secondary/20 p-3 text-left">
                                             <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                                 Sources
                                             </div>
                                             <div className="space-y-2">
-                                                {item.sources.map((source) => (
+                                                {reading.sources.map((source) => (
                                                     <a
                                                         key={source.url}
                                                         href={source.url}
@@ -520,7 +260,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, learningActi
                                 onToggleTranslation={() => setShowTranslation(!showTranslation)}
                                 onNext={goNextSentence}
                                 onPrev={goPrevSentence}
-                                playbackSegments={sentencePlaybackSegments(item.paragraphs, showTranslation)}
+                                playbackSegments={sentencePlaybackSegments(reading.paragraphs, showTranslation)}
                                 playbackStartIndex={sentenceIndex * (showTranslation ? 2 : 1)}
                                 onPlaybackComplete={handleFinish}
                             />
@@ -537,7 +277,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, learningActi
                                 onToggleTranslation={() => setShowTranslation(!showTranslation)}
                                 onNext={goNextParagraph}
                                 onPrev={goPrevParagraph}
-                                playbackSegments={paragraphPlaybackSegments(item.paragraphs, showTranslation)}
+                                playbackSegments={paragraphPlaybackSegments(reading.paragraphs, showTranslation)}
                                 playbackStartIndex={paragraphIndex * (showTranslation ? 2 : 1)}
                                 onPlaybackComplete={handleFinish}
                             />
@@ -547,7 +287,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, learningActi
                         {phase === 'reading' && mode === 'article' && (
                             <div key="article" className="relative">
                                 <ArticleView
-                                    paragraphs={item.paragraphs}
+                                    paragraphs={reading.paragraphs}
                                     showTranslation={showTranslation}
                                 />
 
@@ -559,7 +299,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, learningActi
                                     >
                                     {FEATURES.TTS_ENABLED && (
                                         <SequenceListeningControls
-            segments={sentencePlaybackSegments(item.paragraphs, showTranslation)}
+            segments={sentencePlaybackSegments(reading.paragraphs, showTranslation)}
                                             label="article"
                                             onComplete={handleFinish}
                                         />
@@ -589,7 +329,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, learningActi
                                     <div className="mb-4 text-5xl">✓</div>
                                     <h2 className="text-2xl font-bold mb-2">Completed!</h2>
                                     <p className="text-muted-foreground mb-6">
-                                        Great job reading &quot;{item.title}&quot;
+                                        Great job reading &quot;{reading.title}&quot;
                                     </p>
                                     <div className="flex justify-center gap-2">
                                         {onDiscuss && <Button onClick={() => void discuss("reading_complete")} size="lg" className="rounded-full px-6"><MessageCircle className="size-4" /> Discuss with L2</Button>}
@@ -605,7 +345,7 @@ export function ContentReader({ item, onClose, onUnreadStateChange, learningActi
             {/* Text Selection Popover */}
             <AnimatePresence>
                 {selection && (
-                    <TextSelectionPopover
+                    <ReadingSelectionPopover
                         selectedText={selection.text}
                         contextSentence={selection.context}
                         position={selection.position}
@@ -781,7 +521,7 @@ function ReadingSentence({ text, isActive }: { text: string; isActive: boolean }
 // =============================================================================
 
 interface SentenceViewProps {
-    current: { sentence: ContentSentence; paragraphIndex: number };
+    current: { sentence: ReadingSentenceModel; paragraphIndex: number };
     index: number;
     total: number;
     showTranslation: boolean;
@@ -882,7 +622,7 @@ function SentenceView({
 // =============================================================================
 
 interface ParagraphViewProps {
-    current: ContentParagraph;
+    current: ReadingParagraph;
     index: number;
     total: number;
     showTranslation: boolean;
@@ -992,7 +732,7 @@ function ParagraphView({
 // =============================================================================
 
 interface ArticleViewProps {
-    paragraphs: ContentParagraph[];
+    paragraphs: ReadingParagraph[];
     showTranslation: boolean;
 }
 

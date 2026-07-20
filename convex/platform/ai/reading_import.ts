@@ -9,6 +9,10 @@ import { z } from "zod";
 import type { LanguageCode } from "@/domains/learning-profile/languages";
 import { READING_IMPORT_MODEL } from "@/constants/reading-import";
 import { observeLangChainCall } from "@/lib/ai-service";
+import {
+    assertImportPreserved,
+    type CanonicalImportedReading,
+} from "@/domains/reading/import-policy";
 
 const sentenceSchema = z.object({
     text: z.string().trim().min(1),
@@ -82,27 +86,6 @@ function textContent(content: unknown): string {
                 ? String(part.text)
                 : "")
         .join("");
-}
-
-function wordCount(text: string): number {
-    return text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)?.length ?? 0;
-}
-
-export function preservedWordRatio(sourceText: string, reading: CanonicalReading): number {
-    const sourceWords = wordCount(sourceText);
-    if (sourceWords === 0) return 1;
-    const readingWords = reading.paragraphs.reduce(
-        (total, paragraph) => total + wordCount(paragraph.text),
-        0,
-    );
-    return readingWords / sourceWords;
-}
-
-export function assertContentPreserved(sourceText: string, reading: CanonicalReading): void {
-    const ratio = preservedWordRatio(sourceText, reading);
-    if (ratio < 0.75) {
-        throw new Error(`Reading preparation discarded too much source text (${Math.round(ratio * 100)}% preserved).`);
-    }
 }
 
 function normalizedReading(reading: ExtractedReading): CanonicalReading {
@@ -274,6 +257,6 @@ export async function extractCanonicalReading(input: {
         source: { kind: "text", text: transcription },
         targetLanguage: input.targetLanguage,
     });
-    assertContentPreserved(transcription, reading);
+    assertImportPreserved(transcription, reading satisfies CanonicalImportedReading);
     return reading;
 }

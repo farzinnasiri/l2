@@ -1,10 +1,10 @@
 import { convexTest } from "convex-test";
 import { makeFunctionReference } from "convex/server";
 import { describe, expect, it } from "vitest";
-import schema from "./schema";
-import type { Id } from "./_generated/dataModel";
+import schema from "../../schema";
+import type { Id } from "../../_generated/dataModel";
 
-const modules = import.meta.glob("./**/*.*s");
+const modules = import.meta.glob("../../**/*.*s");
 
 const saveCanonicalReading = makeFunctionReference<
   "mutation",

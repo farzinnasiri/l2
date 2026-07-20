@@ -4,14 +4,14 @@ import React, { createContext, useContext, useState, useCallback, useEffect, use
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useConvexAuth, useConvex } from "convex/react";
 import { usePathname } from "next/navigation";
-import { api } from "../../convex/_generated/api";
+import { api } from "../../../../convex/_generated/api";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
 // =============================================================================
 // Types
 // =============================================================================
 
-interface ContentContextValue {
+interface ReadingNavigationContextValue {
     unreadCount: number;
     hasStale: boolean;
     isLoading: boolean;
@@ -19,7 +19,7 @@ interface ContentContextValue {
     acknowledgeStale: () => void;
 }
 
-const ContentContext = createContext<ContentContextValue | undefined>(undefined);
+const ReadingNavigationContext = createContext<ReadingNavigationContextValue | undefined>(undefined);
 
 // =============================================================================
 // Helpers
@@ -50,11 +50,11 @@ function setStaleAcknowledgedToday(learningProfileId: string | null): void {
 // Provider
 // =============================================================================
 
-interface ContentProviderProps {
+interface ReadingProviderProps {
     children: ReactNode;
 }
 
-export function ContentProvider({ children }: ContentProviderProps) {
+export function ReadingProvider({ children }: ReadingProviderProps) {
     const { user } = useAuth();
     const { learningProfileId } = useLanguage();
     const { isAuthenticated, isLoading: convexAuthLoading } = useConvexAuth();
@@ -123,7 +123,7 @@ export function ContentProvider({ children }: ContentProviderProps) {
         setStaleAcknowledged(true);
     }, [learningProfileId]);
 
-    const value: ContentContextValue = {
+    const value: ReadingNavigationContextValue = {
         unreadCount,
         hasStale,
         isLoading,
@@ -132,9 +132,9 @@ export function ContentProvider({ children }: ContentProviderProps) {
     };
 
     return (
-        <ContentContext.Provider value={value}>
+        <ReadingNavigationContext.Provider value={value}>
             {children}
-        </ContentContext.Provider>
+        </ReadingNavigationContext.Provider>
     );
 }
 
@@ -142,10 +142,10 @@ export function ContentProvider({ children }: ContentProviderProps) {
 // Hook
 // =============================================================================
 
-export function useContent() {
-    const context = useContext(ContentContext);
+export function useReadingNavigation() {
+    const context = useContext(ReadingNavigationContext);
     if (!context) {
-        throw new Error("useContent must be used within a ContentProvider");
+        throw new Error("useReadingNavigation must be used within a ReadingProvider");
     }
     return context;
 }

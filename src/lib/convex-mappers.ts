@@ -1,34 +1,6 @@
 import { Doc } from "../../convex/_generated/dataModel";
-import { ContentItem } from "@/types/content";
 import { ChatMessage, ChatSession } from "@/types/chat";
 import { RoleplayCoachDisplayMessage, RoleplayDisplayMessage } from "@/types/roleplay";
-
-export function contentItemFromDoc(doc: Doc<"digestItems">): ContentItem {
-    return {
-        id: doc._id,
-        title: doc.title,
-        topic: doc.topic,
-        paragraphs: doc.paragraphs,
-        origin: doc.origin,
-        importKind: doc.importKind,
-        importModel: doc.importModel,
-        hook: doc.hook,
-        medium: doc.medium,
-        sources: doc.sources,
-        meta: doc.meta,
-        wordCount: doc.wordCount,
-        estimatedReadTime: doc.estimatedReadTime,
-        status: doc.status,
-        readProgress: doc.readProgress,
-        currentSentenceIndex: doc.currentSentenceIndex,
-        isBookmarked: doc.isBookmarked,
-        isDeleted: doc.isDeleted,
-        generatedForDate: doc.generatedForDate,
-        lastReadAt: doc.lastReadAt,
-        completedAt: doc.completedAt,
-        createdAt: doc.createdAt,
-    };
-}
 
 export function chatSessionFromDoc(doc: Doc<"chatSessions">): ChatSession {
     return {

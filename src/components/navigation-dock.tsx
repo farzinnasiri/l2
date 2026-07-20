@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Home, Library, MessageCircle, BookOpen, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useContent } from "@/components/content-context";
+import { useReadingNavigation } from "@/domains/reading/ui/reading-context";
 import { FEED_CONFIG } from "@/constants/feed";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { L2Face } from "@/components/l2-face/l2-face";
@@ -88,7 +88,7 @@ export function FloatingDock() {
     let unreadCount = 0;
     let hasStale = false;
     try {
-        const content = useContent();
+        const content = useReadingNavigation();
         unreadCount = content.unreadCount;
         hasStale = content.hasStale;
     } catch {

@@ -1,7 +1,8 @@
-import type { CoachFlowContext, ReadingLabPiece } from "./types";
+import type { CoachFlowContext } from "./types";
+import type { ReadingLabSession } from "@/domains/reading/model";
 
-function readingText(piece: ReadingLabPiece) {
-  return (piece.paragraphs ?? [])
+function readingText(session: ReadingLabSession) {
+  return (session.paragraphs ?? [])
     .map((paragraph) => {
       const source = paragraph.sentences.map((sentence) => sentence.text).join(" ");
       const translations = paragraph.sentences
@@ -15,9 +16,9 @@ ${translations}`;
     .join("\n\n");
 }
 
-function buildReadingLabPrompt(piece: ReadingLabPiece) {
-  const request = piece.request;
-  const scenario = piece.scenario;
+function buildReadingLabPrompt(session: ReadingLabSession) {
+  const request = session.request;
+  const scenario = session.scenario;
 
   return `FLOW: READING LAB
 
@@ -31,8 +32,8 @@ Rules:
 - Keep the answer short. The reading itself is already on screen.
 
 Reading metadata:
-Title: ${piece.title ?? "Untitled reading"}
-Topic: ${piece.topic ?? request.topic}
+Title: ${session.title ?? "Untitled reading"}
+Topic: ${session.topic ?? request.topic}
 Format: ${request.format}
 Length: ${request.length}
 Difficulty: ${request.difficulty}
@@ -41,12 +42,12 @@ Angle: ${scenario?.angle ?? "not specified"}
 Tone: ${scenario?.tone ?? "not specified"}
 
 Reading:
-${readingText(piece)}`;
+${readingText(session)}`;
 }
 
 export function buildFlowPrompt(flow: CoachFlowContext) {
   if (flow.kind === "reading_lab") {
-    return buildReadingLabPrompt(flow.piece);
+    return buildReadingLabPrompt(flow.session);
   }
 
   return `FLOW: GENERAL CHAT

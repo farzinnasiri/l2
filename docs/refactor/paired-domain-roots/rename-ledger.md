@@ -42,6 +42,11 @@ Compatibility names are temporary unless explicitly marked as an adapter name.
 | Reading Lab Session | Reading Lab piece, lab artifact | `ReadingLabSession` | `readingLabPieces` remains until coach-session model settles | source/public/persisted | 4, 6, 9 |
 | Reading Progress | content status, read progress | `ReadingProgress` | current fields remain | source | 4 |
 | Reading Selection | text selection, focus text | `ReadingSelection` | no durable storage rename required | source | 4 |
+
+Phase 4 source renames are complete. `ContentItem`, digest-item, and Reading Lab
+piece aliases were removed from domain code. `digestItems`, `digestLogs`,
+`readingLabPieces`, `api.digest`, and existing digest observability keys remain
+explicit compatibility seams for Phase 9 rather than a second domain model.
 | Access Plan | subscription, tier | `AccessPlan` | current tables remain canonical | none | 5 |
 | Coach Entitlement | access, plan result | `CoachEntitlement` | `coachEntitlements` remains canonical | source | 5 |
 | Coach Policy | settings, access policy | `CoachPolicy` | current policy tables remain canonical | source | 5 |

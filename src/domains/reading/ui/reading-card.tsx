@@ -4,53 +4,53 @@ import React from "react";
 import { motion } from "framer-motion";
 import { Bookmark, BookmarkCheck, Check, Clock, ExternalLink, Pencil, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ContentItem } from "@/types/content";
+import type { Reading } from "@/domains/reading/model";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useMutation } from "convex/react";
-import { api } from "../../../convex/_generated/api";
-import { Id } from "../../../convex/_generated/dataModel";
+import { api } from "../../../../convex/_generated/api";
+import { Id } from "../../../../convex/_generated/dataModel";
 import { ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 
-interface DigestCardProps {
-    item: ContentItem;
+interface ReadingCardProps {
+    reading: Reading;
     onClick: () => void;
     onUnreadStateChange: () => Promise<void>;
 }
 
-export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardProps) {
+export function ReadingCard({ reading, onClick, onUnreadStateChange }: ReadingCardProps) {
     const { playSound } = useSoundEffects();
     const { user } = useAuth();
     const [isDeleting, setIsDeleting] = React.useState(false);
     const [isEditingTitle, setIsEditingTitle] = React.useState(false);
     const [isSavingTitle, setIsSavingTitle] = React.useState(false);
-    const [draftTitle, setDraftTitle] = React.useState(item.title);
+    const [draftTitle, setDraftTitle] = React.useState(reading.title);
     const toggleBookmark = useMutation(api.digest.toggleBookmark);
     const softDelete = useMutation(api.digest.softDelete);
     const updateTitle = useMutation(api.digest.updateTitle);
 
-    React.useEffect(() => setDraftTitle(item.title), [item.title]);
-    const mediumLabel = item.medium?.startsWith("story_")
-        ? `story ${item.medium.replace("story_", "")}`
-        : item.origin === "imported"
-            ? item.importKind === "images" ? "photos" : item.importKind ?? "imported"
-        : item.medium?.replace(/_/g, " ");
+    React.useEffect(() => setDraftTitle(reading.title), [reading.title]);
+    const mediumLabel = reading.medium?.startsWith("story_")
+        ? `story ${reading.medium.replace("story_", "")}`
+        : reading.origin === "imported"
+            ? reading.importKind === "images" ? "photos" : reading.importKind ?? "imported"
+        : reading.medium?.replace(/_/g, " ");
 
     // Format read time
-    const readTimeMinutes = Math.max(1, Math.ceil(item.estimatedReadTime / 60));
+    const readTimeMinutes = Math.max(1, Math.ceil(reading.estimatedReadTime / 60));
 
     // Determine status styling
-    const isNew = item.status === 'unread' && item.readProgress === 0;
-    const isInProgress = item.status === 'in_progress' || (item.status === 'unread' && item.readProgress > 0);
-    const isComplete = item.status === 'complete';
+    const isNew = reading.status === 'unread' && reading.readProgress === 0;
+    const isInProgress = reading.status === 'in_progress' || (reading.status === 'unread' && reading.readProgress > 0);
+    const isComplete = reading.status === 'complete';
 
     const handleBookmark = async (e: React.MouseEvent) => {
         e.stopPropagation();
         if (!user?.uid) return;
 
-        await toggleBookmark({ id: item.id as Id<"digestItems"> });
+        await toggleBookmark({ id: reading.id as Id<"digestItems"> });
         playSound("interaction.toggle");
     };
 
@@ -59,7 +59,7 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
         if (!user?.uid) return;
 
         setIsDeleting(true);
-        await softDelete({ id: item.id as Id<"digestItems"> });
+        await softDelete({ id: reading.id as Id<"digestItems"> });
         await onUnreadStateChange();
         playSound("notification.success");
     };
@@ -75,20 +75,20 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
 
     const cancelTitleEdit = (e?: React.SyntheticEvent) => {
         e?.stopPropagation();
-        setDraftTitle(item.title);
+        setDraftTitle(reading.title);
         setIsEditingTitle(false);
     };
 
     const saveTitle = async (e?: React.SyntheticEvent) => {
         e?.stopPropagation();
         const title = draftTitle.trim();
-        if (!title || title === item.title || isSavingTitle) {
-            if (title === item.title) setIsEditingTitle(false);
+        if (!title || title === reading.title || isSavingTitle) {
+            if (title === reading.title) setIsEditingTitle(false);
             return;
         }
         setIsSavingTitle(true);
         try {
-            await updateTitle({ id: item.id as Id<"digestItems">, title });
+            await updateTitle({ id: reading.id as Id<"digestItems">, title });
             setIsEditingTitle(false);
             playSound("interaction.confirm");
         } catch {
@@ -114,7 +114,7 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
             onKeyDown={handleOpenKeyDown}
             role="button"
             tabIndex={0}
-            aria-label={`Open ${item.title}`}
+            aria-label={`Open ${reading.title}`}
             className={cn(
                 SURFACE_CARD,
                 "relative cursor-pointer p-4 transition-all hover:border-border hover:bg-card/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
@@ -147,7 +147,7 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
                         </div>
                     ) : (
                         <div className="flex min-w-0 items-center gap-1.5">
-                            <h3 className="truncate text-lg font-semibold">{item.title}</h3>
+                            <h3 className="truncate text-lg font-semibold">{reading.title}</h3>
                             <button
                                 type="button"
                                 className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -155,21 +155,21 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
                                     event.stopPropagation();
                                     setIsEditingTitle(true);
                                 }}
-                                aria-label={`Rename ${item.title}`}
+                                aria-label={`Rename ${reading.title}`}
                             >
                                 <Pencil className="size-3.5" />
                             </button>
                         </div>
                     )}
                     {/* Hook - English primer explaining the social move */}
-                    {item.hook && (
+                    {reading.hook && (
                         <p className="text-sm text-muted-foreground/80 mt-1 line-clamp-2">
-                            💡 {item.hook}
+                            💡 {reading.hook}
                         </p>
                     )}
                     <div className="flex items-center flex-wrap gap-x-2 gap-y-1.5 text-sm text-muted-foreground mt-1.5">
                         {/* Medium badge */}
-                        {item.medium && (
+                        {reading.medium && (
                             <>
                                 <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-muted text-muted-foreground uppercase tracking-tight whitespace-nowrap">
                                     {mediumLabel}
@@ -181,12 +181,12 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
                             <Clock className="w-3.5 h-3.5" />
                             <span>{readTimeMinutes} min</span>
                         </span>
-                        {item.sources && item.sources.length > 0 && (
+                        {reading.sources && reading.sources.length > 0 && (
                             <>
                                 <span className="text-muted-foreground/50">•</span>
                                 <span className="flex items-center gap-1.5 whitespace-nowrap">
                                     <ExternalLink className="h-3.5 w-3.5" />
-                                    <span>{item.sources[0].publisher || "source"}</span>
+                                    <span>{reading.sources[0].publisher || "source"}</span>
                                 </span>
                             </>
                         )}
@@ -196,15 +196,15 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
                 {/* Bookmark button */}
                 <button
                     onClick={handleBookmark}
-                    aria-label={item.isBookmarked ? `Remove ${item.title} from bookmarks` : `Bookmark ${item.title}`}
+                    aria-label={reading.isBookmarked ? `Remove ${reading.title} from bookmarks` : `Bookmark ${reading.title}`}
                     className={cn(
                         ICON_BUTTON,
-                        item.isBookmarked
+                        reading.isBookmarked
                             ? "text-amber-500 bg-amber-500/10"
                             : "text-muted-foreground hover:text-foreground hover:bg-muted"
                     )}
                 >
-                    {item.isBookmarked ? (
+                    {reading.isBookmarked ? (
                         <BookmarkCheck className="w-5 h-5" />
                     ) : (
                         <Bookmark className="w-5 h-5" />
@@ -220,7 +220,7 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
                         isComplete ? "bg-green-500" : "bg-primary"
                     )}
                     initial={{ width: 0 }}
-                    animate={{ width: `${item.readProgress}%` }}
+                    animate={{ width: `${reading.readProgress}%` }}
                     transition={{ duration: 0.3 }}
                 />
             </div>
@@ -235,7 +235,7 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
                     )}
                     {isInProgress && (
                         <span className="text-xs text-muted-foreground">
-                            {item.readProgress}% complete
+                            {reading.readProgress}% complete
                         </span>
                     )}
                     {isComplete && (
@@ -248,7 +248,7 @@ export function DigestCard({ item, onClick, onUnreadStateChange }: DigestCardPro
                 {/* Delete button */}
                 <button
                     onClick={handleDelete}
-                    aria-label={`Delete ${item.title}`}
+                    aria-label={`Delete ${reading.title}`}
                     className={`${ICON_BUTTON} text-muted-foreground hover:bg-red-500/10 hover:text-red-500`}
                 >
                     <Trash2 className="w-4 h-4" />

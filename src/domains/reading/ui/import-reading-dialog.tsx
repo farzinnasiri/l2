@@ -164,7 +164,7 @@ async function submitWithRetry(url: string, token: string, body: FormData) {
     throw lastError ?? new Error("We couldn't prepare this reading.");
 }
 
-export function AddReadingDialog({
+export function ImportReadingDialog({
     onImported,
     open: controlledOpen,
     onOpenChange,

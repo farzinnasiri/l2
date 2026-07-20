@@ -4,14 +4,14 @@ import {
     MAX_DIGEST_INTERESTS,
 } from "@/domains/learning-profile/interests";
 
-export type ResolvedDigestInterest = {
+export type DeliveryInterest = {
     id: string;
     label: string;
     emoji: string;
     source: "interest" | "legacy_domain" | "fallback";
 };
 
-export function normalizeDigestInterestIds(ids: readonly string[] | undefined): string[] {
+export function normalizeDeliveryInterestIds(ids: readonly string[] | undefined): string[] {
     const normalized: string[] = [];
     const seen = new Set<string>();
 
@@ -25,11 +25,11 @@ export function normalizeDigestInterestIds(ids: readonly string[] | undefined): 
     return normalized;
 }
 
-export function resolveDigestInterests(
+export function resolveDeliveryInterests(
     interestIds: readonly string[] | undefined,
     legacyDomainIds: readonly string[] | undefined,
-): ResolvedDigestInterest[] {
-    const interests = normalizeDigestInterestIds(interestIds)
+): DeliveryInterest[] {
+    const interests = normalizeDeliveryInterestIds(interestIds)
         .map((id) => interestById(id))
         .filter((interest): interest is NonNullable<typeof interest> => !!interest)
         .map((interest) => ({ ...interest, source: "interest" as const }));
@@ -59,14 +59,14 @@ function dayOrdinal(date: string): number {
     return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
 }
 
-export function planDigestInterests(input: {
+export function planDeliveryInterests(input: {
     interestIds: readonly string[] | undefined;
     legacyDomainIds: readonly string[] | undefined;
     date: string;
     count: number;
     recentInterestIds?: readonly string[];
-}): ResolvedDigestInterest[] {
-    const resolved = resolveDigestInterests(input.interestIds, input.legacyDomainIds);
+}): DeliveryInterest[] {
+    const resolved = resolveDeliveryInterests(input.interestIds, input.legacyDomainIds);
     const start = dayOrdinal(input.date) % resolved.length;
     const rotated = [...resolved.slice(start), ...resolved.slice(0, start)];
     const recent = new Set(input.recentInterestIds ?? []);

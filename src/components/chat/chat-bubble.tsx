@@ -4,9 +4,9 @@ import React, { useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Volume2, VolumeX, Languages, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { extractSelectionContext } from "@/lib/text-selection-context";
+import { extractSelectionContext } from "@/domains/reading/selection";
 import { TTSPlayButton } from "@/components/tts-play-button";
-import type { TextSelection } from "@/types/text-selection";
+import type { ReadingSelection } from "@/domains/reading/model";
 
 // =============================================================================
 // Types
@@ -40,7 +40,7 @@ export interface ChatBubbleProps {
     /** Uses the shared Digest-style playback speed selector */
     ttsSpeedControls?: boolean;
     /** Called when text inside this bubble is selected */
-    onTextSelection?: (selection: TextSelection) => void;
+    onTextSelection?: (selection: ReadingSelection) => void;
     /** Custom className */
     className?: string;
 }

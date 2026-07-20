@@ -2,6 +2,7 @@ import type { Doc } from "../../../convex/_generated/dataModel";
 import type { ChatMessage } from "@/types/chat";
 import type { ConversationFocusSource } from "@/types/conversation-focus";
 import type { LanguageCode } from "@/domains/learning-profile/languages";
+import type { ReadingLabSession } from "@/domains/reading/model";
 
 export type CoachProfile = Doc<"users"> & {
     learningProfileId: Doc<"learningProfiles">["_id"];
@@ -14,8 +15,6 @@ export type CoachProfile = Doc<"users"> & {
     trainingRhythm: NonNullable<Doc<"learningProfiles">["trainingRhythm"]>;
     exposureChannels: NonNullable<Doc<"learningProfiles">["exposureChannels"]>;
   };
-export type ReadingLabPiece = Doc<"readingLabPieces">;
-
 export type ResolvedConversationFocus =
   | {
       kind: "terms";
@@ -43,7 +42,7 @@ export type CoachFlowContext =
   | { kind: "general" }
   | {
       kind: "reading_lab";
-      piece: ReadingLabPiece;
+      session: ReadingLabSession;
     };
 
 export type CoachQuickAction =

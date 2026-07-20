@@ -9,7 +9,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { FilterProvider } from "@/components/filter-context";
 import { LanguageProvider } from "@/domains/learning-profile/ui/language-context";
 import { TTSProvider } from "@/components/tts-context";
-import { ContentProvider } from "@/components/content-context";
+import { ReadingProvider } from "@/domains/reading/ui/reading-context";
 import { FloatingDock } from "@/components/navigation-dock";
 import { ThemeColorProvider } from "@/components/theme-color-provider";
 import { SoundEffectsProvider } from "@/components/sound-effects-provider";
@@ -88,13 +88,13 @@ export default function RootLayout({
                           <CoachAvailabilityProvider>
                             <TTSProvider>
                               <SoundEffectsProvider>
-                                <ContentProvider>
+                                <ReadingProvider>
                                   <div className="min-h-screen relative">
                                     {children}
                                   </div>
                                   <FloatingDock />
                                   <Toaster />
-                                </ContentProvider>
+                                </ReadingProvider>
                               </SoundEffectsProvider>
                             </TTSProvider>
                           </CoachAvailabilityProvider>

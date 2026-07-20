@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, Plus, Type } from "lucide-react";
 import { AddTermModal } from "@/domains/vocabulary/ui/add-term-modal";
-import { AddReadingDialog } from "@/components/digest/add-reading-dialog";
+import { ImportReadingDialog } from "@/domains/reading/ui/import-reading-dialog";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -80,7 +80,7 @@ export function QuickCaptureLauncher() {
                 onOpenChange={setTermOpen}
                 trigger={null}
             />
-            <AddReadingDialog
+            <ImportReadingDialog
                 open={readingOpen}
                 onOpenChange={setReadingOpen}
                 trigger={null}

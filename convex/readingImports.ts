@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { contentParagraphValidator, languageValidator, readingImportKindValidator } from "./validators";
+import { insertImportedReading } from "./domains/reading/repository";
 
 export const profileForImport = internalQuery({
   args: { tokenIdentifier: v.string(), learningProfileId: v.id("learningProfiles") },
@@ -36,30 +37,13 @@ export const saveCanonicalReading = internalMutation({
   },
   returns: v.id("digestItems"),
   handler: async (ctx, args) => {
-    const wordCount = args.paragraphs.reduce(
-      (total, paragraph) => total + paragraph.text.split(/\s+/).filter(Boolean).length,
-      0,
-    );
-    return await ctx.db.insert("digestItems", {
+    return await insertImportedReading(ctx, {
       learningProfileId: args.learningProfileId,
+      kind: args.kind,
+      model: args.model,
       title: args.title,
       topic: args.topic,
       paragraphs: args.paragraphs,
-      medium: `imported_${args.kind}`,
-      origin: "imported",
-      importKind: args.kind,
-      importModel: args.model,
-      wordCount,
-      estimatedReadTime: Math.ceil((wordCount / 100) * 60 * 1.5),
-      status: "unread",
-      readProgress: 0,
-      currentSentenceIndex: 0,
-      isBookmarked: false,
-      isDeleted: false,
-      generatedForDate: new Date().toISOString().slice(0, 10),
-      lastReadAt: null,
-      completedAt: null,
-      createdAt: Date.now(),
     });
   },
 });

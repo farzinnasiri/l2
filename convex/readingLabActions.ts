@@ -9,7 +9,7 @@ import {
   readingLabLengthValidator,
   readingLabTopicSourceValidator,
 } from "./validators";
-import { generateReadingLabPiece } from "../src/lib/reading-lab-generation";
+import { generateReadingLabContent } from "./platform/ai/reading_lab";
 import type { Doc, Id } from "./_generated/dataModel";
 import { boundedText } from "./lib/aiAccess";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
@@ -47,7 +47,7 @@ export const generate = action({
       .set("request.format", args.format)
       .set("request.length", args.length)
       .startTiming("total");
-    let pending: Doc<"readingLabPieces"> | null = null;
+    let pendingSession: Doc<"readingLabPieces"> | null = null;
     try {
       const topic = boundedText(args.topic, "Topic", 500);
       const vocabularySeeds: string[] = await ctx.runQuery(internal.readingLabSeeds.selectSeeds, {
@@ -75,34 +75,34 @@ export const generate = action({
         accessLeaseExpiresAt: reservation.leaseExpiresAt,
         retryIncomplete: reservation.acquired,
       });
-      pending = pendingResult.item as Doc<"readingLabPieces"> | null;
-      if (!pending) throw new Error("Failed to create reading.");
+      pendingSession = pendingResult.session as Doc<"readingLabPieces"> | null;
+      if (!pendingSession) throw new Error("Failed to create reading.");
       if (!pendingResult.created) {
-        if (pending.status === "ready") {
+        if (pendingSession.status === "ready") {
           await ctx.runMutation(internal.coachAccess.settleByAccessKey, {
             accessKey: `reading-lab:${args.sessionId}:${args.clientRequestId}`,
           });
         }
-        return pending;
+        return pendingSession;
       }
-      const activePending = pending;
+      const activeSession = pendingSession;
       const generated = await withL2AiTrace({
         actorId: String(profile._id),
         feature: "reading_lab_generation",
         sessionId: String(args.sessionId),
         properties: {
-          "reading.id": String(activePending._id),
+          "reading.id": String(activeSession._id),
           "reading.format": args.format,
           "reading.length": args.length,
         },
       }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
-        return await generateReadingLabPiece(
+        return await generateReadingLabContent(
           profile,
           requestWithDomain,
           async (status, scenario) => {
             await ctx.runMutation(internal.readingLab.updateProgress, {
-              id: activePending._id as Id<"readingLabPieces">,
+              id: activeSession._id as Id<"readingLabPieces">,
               status,
               scenario,
             });
@@ -111,7 +111,7 @@ export const generate = action({
       });
 
       const completed = await ctx.runMutation(internal.readingLab.complete, {
-        id: activePending._id as Id<"readingLabPieces">,
+        id: activeSession._id as Id<"readingLabPieces">,
         title: generated.title,
         topic: generated.topic,
         hook: generated.hook,
@@ -120,14 +120,14 @@ export const generate = action({
         scenario: generated.scenario,
         coachAccessClaimId: reservation.claimId,
       }) as GenerateReadingLabResult;
-      event.endTiming("total").set("reading.id", String(activePending._id)).success();
+      event.endTiming("total").set("reading.id", String(activeSession._id)).success();
       await ctx.runMutation(internal.coachAccess.consume, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       return completed;
     } catch (error) {
-      if (pending) {
+      if (pendingSession) {
         await ctx.runMutation(internal.readingLab.fail, {
-          id: pending._id as Id<"readingLabPieces">,
+          id: pendingSession._id as Id<"readingLabPieces">,
           error: error instanceof Error ? error.message : "Reading generation failed.",
         });
       }

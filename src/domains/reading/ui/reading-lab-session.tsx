@@ -29,17 +29,17 @@ import { FEATURES } from "@/constants/features";
 import { INTEREST_AREA_LABELS, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
 import { TTSSegment, useTTS } from "@/components/tts-context";
-import { TextSelectionPopover } from "@/components/digest/text-selection-popover";
+import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
 import { Button } from "@/components/ui/button";
-import { ADJACENT_TOPICS } from "@/lib/reading-lab-topics";
+import { ADJACENT_TOPICS } from "@/domains/reading/lab/topics";
 import { cn } from "@/lib/utils";
-import { extractSelectionContext } from "@/lib/text-selection-context";
+import { extractSelectionContext } from "@/domains/reading/selection";
 import type { LearningProfile } from "@/domains/learning-profile/model";
-import type { TextSelection } from "@/types/text-selection";
+import type { ReadingLabSession, ReadingSelection } from "@/domains/reading/model";
 import type { ReadingActivityLaunch } from "@/domains/learning-plan/model";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { api } from "../../../convex/_generated/api";
-import type { Doc, Id } from "../../../convex/_generated/dataModel";
+import { api } from "../../../../convex/_generated/api";
+import type { Id } from "../../../../convex/_generated/dataModel";
 
 type ReadingFormat = "essay" | "article" | "dialogue" | "letter";
 type ReadingLength = "short" | "medium" | "long";
@@ -56,13 +56,13 @@ type TopicOption = {
 
 type ReaderSidebarState = "collapsed" | "open" | "expanded";
 
-type ReadingLabFlowProps = {
+type ReadingLabSessionFlowProps = {
   sessionId: Id<"chatSessions">;
   profile: LearningProfile | null;
   languageLabel: string;
   onExit: () => void;
   onAskAI?: (selection: { text: string; context: string }) => void;
-  initialPiece?: ReadingLabPiece | null;
+  initialSession?: ReadingLabSession | null;
   preset?: ReadingActivityLaunch;
   learningActivityId?: Id<"masteryMissions">;
 };
@@ -114,9 +114,7 @@ const difficultyOptions: Array<{
   },
 ];
 
-type ReadingLabPiece = Doc<"readingLabPieces">;
-
-const generationSteps: Array<{ status: NonNullable<ReadingLabPiece["status"]>; label: string }> = [
+const generationSteps: Array<{ status: NonNullable<ReadingLabSession["status"]>; label: string }> = [
   { status: "queued", label: "Checking profile" },
   { status: "planning", label: "Shaping idea" },
   { status: "drafting", label: "Writing draft" },
@@ -282,32 +280,32 @@ const coachOpeners: Record<string, string[]> = {
   ],
 };
 
-function coachOpener(languageLabel: string, piece?: ReadingLabPiece | null) {
+function coachOpener(languageLabel: string, session?: ReadingLabSession | null) {
   const phrases = coachOpeners[languageLabel] ?? [
     "Ready when you are. Read first, then we will talk.",
     "Take your time. I am here when you finish.",
     "Read calmly. Then tell me what stands out.",
   ];
-  const seed = piece?._id ?? piece?.title ?? languageLabel;
+  const seed = session?._id ?? session?.title ?? languageLabel;
   const index = Array.from(seed).reduce((total, char) => total + char.charCodeAt(0), 0) % phrases.length;
   return phrases[index];
 }
 
-export function ReadingLabFlow({
+export function ReadingLabSessionFlow({
   sessionId,
   profile,
   languageLabel,
   onExit,
   onAskAI,
-  initialPiece = null,
+  initialSession = null,
   preset,
   learningActivityId,
-}: ReadingLabFlowProps) {
+}: ReadingLabSessionFlowProps) {
   const generateReading = useAction(api.readingLabActions.generate);
   const recordConsumption = useMutation(api.readingLab.recordConsumption);
   const [relatedSeed, setRelatedSeed] = useState(1);
   const topicOptions = useMemo(() => makeTopicOptions(profile, relatedSeed), [profile, relatedSeed]);
-  const [stage, setStage] = useState<WizardStage>(initialPiece ? "ready" : preset ? "review" : "choice");
+  const [stage, setStage] = useState<WizardStage>(initialSession ? "ready" : preset ? "review" : "choice");
   const [format, setFormat] = useState<ReadingFormat>(preset?.format ?? "essay");
   const [topicId, setTopicId] = useState(preset ? CUSTOM_TOPIC_ID : topicOptions[0]?.id ?? "interest-philosophy");
   const [customTopic, setCustomTopic] = useState(preset?.topic ?? "");
@@ -316,14 +314,14 @@ export function ReadingLabFlow({
   const [customizeStep, setCustomizeStep] = useState<CustomizeStep>("format");
   const [generationStartedAt, setGenerationStartedAt] = useState<number | null>(null);
   const [generationError, setGenerationError] = useState<string | null>(null);
-  const [completedPiece, setCompletedPiece] = useState<ReadingLabPiece | null>(initialPiece);
-  const [readerSidebarState, setReaderSidebarState] = useState<ReaderSidebarState>(initialPiece ? "collapsed" : "open");
-  const [selection, setSelection] = useState<TextSelection | null>(null);
+  const [completedSession, setCompletedPiece] = useState<ReadingLabSession | null>(initialSession);
+  const [readerSidebarState, setReaderSidebarState] = useState<ReaderSidebarState>(initialSession ? "collapsed" : "open");
+  const [selection, setSelection] = useState<ReadingSelection | null>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const readerContentRef = useRef<HTMLDivElement>(null);
   const consumptionRecordedRef = useRef(false);
-  const generatedPiece = useQuery(api.readingLab.getForSession, generationStartedAt ? { sessionId } : "skip");
-  const readingPiece = completedPiece ?? generatedPiece ?? initialPiece;
+  const generatedSession = useQuery(api.readingLab.getForSession, generationStartedAt ? { sessionId } : "skip");
+  const readingLabSession = completedSession ?? generatedSession ?? initialSession;
 
   const selectedTopic = topicOptions.find((topic) => topic.id === topicId) ?? topicOptions[0];
   const trimmedCustomTopic = customTopic.trim();
@@ -334,7 +332,7 @@ export function ReadingLabFlow({
   const selectedLength = lengthOptions.find((option) => option.id === length) ?? lengthOptions[1];
   const selectedDifficulty = difficultyOptions.find((option) => option.id === difficulty) ?? difficultyOptions[1];
   const proficiency = PROFICIENCY_LEVELS.find((level) => level.id === profile?.proficiencyLevel);
-  const currentGenerationStatus = stage === "generating" ? readingPiece?.status ?? "queued" : "queued";
+  const currentGenerationStatus = stage === "generating" ? readingLabSession?.status ?? "queued" : "queued";
   const currentGenerationStep = Math.max(
     0,
     generationSteps.findIndex((step) => step.status === currentGenerationStatus),
@@ -362,30 +360,30 @@ export function ReadingLabFlow({
   }, [topicId, topicOptions, trimmedCustomTopic.length]);
 
   useEffect(() => {
-    if (!generatedPiece || !generationStartedAt) return;
-    const belongsToCurrentGeneration = generatedPiece.createdAt >= generationStartedAt;
+    if (!generatedSession || !generationStartedAt) return;
+    const belongsToCurrentGeneration = generatedSession.createdAt >= generationStartedAt;
     if (!belongsToCurrentGeneration) return;
-    if (generatedPiece.status === "ready") {
+    if (generatedSession.status === "ready") {
       setGenerationError(null);
-      setCompletedPiece(generatedPiece);
+      setCompletedPiece(generatedSession);
       setReaderSidebarState("open");
       setStage("ready");
-    } else if (generatedPiece.status === "failed") {
-      setGenerationError(generatedPiece.error ?? "Reading generation failed.");
+    } else if (generatedSession.status === "failed") {
+      setGenerationError(generatedSession.error ?? "Reading generation failed.");
       setStage("generating");
-    } else if (generatedPiece.status !== "queued" || generationStartedAt) {
+    } else if (generatedSession.status !== "queued" || generationStartedAt) {
       setStage("generating");
     }
-  }, [generationStartedAt, generatedPiece]);
+  }, [generationStartedAt, generatedSession]);
 
   useEffect(() => {
-    setStage(initialPiece ? "ready" : "choice");
-    setCompletedPiece(initialPiece);
+    setStage(initialSession ? "ready" : "choice");
+    setCompletedPiece(initialSession);
     setGenerationStartedAt(null);
     setGenerationError(null);
     setSelection(null);
-    setReaderSidebarState(initialPiece ? "collapsed" : "open");
-  }, [initialPiece, sessionId]);
+    setReaderSidebarState(initialSession ? "collapsed" : "open");
+  }, [initialSession, sessionId]);
 
   useEffect(() => {
     setPortalContainer(document.body);
@@ -458,20 +456,20 @@ export function ReadingLabFlow({
   }, [stage]);
 
   useEffect(() => {
-    if (stage !== "ready" || !readingPiece || consumptionRecordedRef.current) return;
+    if (stage !== "ready" || !readingLabSession || consumptionRecordedRef.current) return;
     const container = readerContentRef.current;
     const sentinel = container?.lastElementChild;
     if (!sentinel) return;
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting) || consumptionRecordedRef.current) return;
       consumptionRecordedRef.current = true;
-      void recordConsumption({ id: readingPiece._id, progress: 100 }).catch(() => {
+      void recordConsumption({ id: readingLabSession._id, progress: 100 }).catch(() => {
         consumptionRecordedRef.current = false;
       });
     }, { threshold: 0.75 });
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [readingPiece, recordConsumption, stage]);
+  }, [readingLabSession, recordConsumption, stage]);
 
   const clearSelection = () => {
     setSelection(null);
@@ -536,10 +534,10 @@ export function ReadingLabFlow({
   };
 
   const readerLayer =
-    stage === "ready" && readingPiece?.status === "ready" ? (
+    stage === "ready" && readingLabSession?.status === "ready" ? (
       <>
         <ReadingSidebar
-          piece={readingPiece}
+          session={readingLabSession}
           state={readerSidebarState}
           readerContentRef={readerContentRef}
           onStateChange={setReaderState}
@@ -547,7 +545,7 @@ export function ReadingLabFlow({
 
         <AnimatePresence>
           {selection && (
-            <TextSelectionPopover
+            <ReadingSelectionPopover
               selectedText={selection.text}
               contextSentence={selection.context}
               position={selection.position}
@@ -937,7 +935,7 @@ export function ReadingLabFlow({
               </div>
               <div className="max-w-[88%] rounded-[20px] rounded-tl-[4px] border border-black/5 bg-card px-4 py-3.5 shadow-sm dark:border-white/10">
                 <p className="text-[15px] leading-relaxed">
-                  {coachOpener(languageLabel, readingPiece)}
+                  {coachOpener(languageLabel, readingLabSession)}
                 </p>
               </div>
             </div>
@@ -1151,8 +1149,8 @@ function readingSegmentGroupId(paragraphIndex: number, sentenceIndex: number) {
   return `reading-lab-p-${paragraphIndex}-s-${sentenceIndex}`;
 }
 
-function getReadingSegments(piece: ReadingLabPiece, includeTranslations: boolean): TTSSegment[] {
-  return (piece.paragraphs ?? []).flatMap((paragraph) =>
+function getReadingSegments(session: ReadingLabSession, includeTranslations: boolean): TTSSegment[] {
+  return (session.paragraphs ?? []).flatMap((paragraph) =>
     paragraph.sentences.flatMap((sentence) => {
       const sourceSegment = {
         id: readingSourceSegmentId(paragraph.index, sentence.index),
@@ -1171,12 +1169,12 @@ function getReadingSegments(piece: ReadingLabPiece, includeTranslations: boolean
 }
 
 function ReadingSidebar({
-  piece,
+  session,
   state,
   readerContentRef,
   onStateChange,
 }: {
-  piece: ReadingLabPiece;
+  session: ReadingLabSession;
   state: ReaderSidebarState;
   readerContentRef: RefObject<HTMLDivElement | null>;
   onStateChange: (state: ReaderSidebarState) => void;
@@ -1184,7 +1182,7 @@ function ReadingSidebar({
   const collapsed = state === "collapsed";
   const expanded = state === "expanded";
   const [showTranslations, setShowTranslations] = useState(false);
-  const segments = useMemo(() => getReadingSegments(piece, showTranslations), [piece, showTranslations]);
+  const segments = useMemo(() => getReadingSegments(session, showTranslations), [session, showTranslations]);
   const segmentIds = useMemo(() => segments.map((segment) => segment.id), [segments]);
 
   return (
@@ -1255,7 +1253,7 @@ function ReadingSidebar({
 
             <div className="min-h-0 flex-1 overflow-y-auto scroll-pb-64">
               <ReadingArticleContent
-                piece={piece}
+                session={session}
                 expanded={expanded}
                 showTranslations={showTranslations}
                 readerContentRef={readerContentRef}
@@ -1383,19 +1381,19 @@ function ReaderToolbarButton({
 }
 
 function ReadingArticleContent({
-  piece,
+  session,
   expanded,
   showTranslations,
   readerContentRef,
   segmentIds,
 }: {
-  piece: ReadingLabPiece;
+  session: ReadingLabSession;
   expanded: boolean;
   showTranslations: boolean;
   readerContentRef: RefObject<HTMLDivElement | null>;
   segmentIds: string[];
 }) {
-  const paragraphs = piece.paragraphs ?? [];
+  const paragraphs = session.paragraphs ?? [];
   const { activeSegmentId } = useTTS();
 
   useEffect(() => {
@@ -1413,7 +1411,7 @@ function ReadingArticleContent({
       ref={readerContentRef}
     >
       <h1 className={cn("font-serif font-bold leading-tight tracking-tight text-foreground", expanded ? "text-[2.35rem]" : "text-[1.9rem]")}>
-        {piece.title}
+        {session.title}
       </h1>
 
       <div className={cn("mt-6 space-y-5 font-serif leading-[1.85] text-foreground", expanded ? "text-[1.18rem]" : "text-[1.05rem]")}>
@@ -1435,7 +1433,7 @@ function ReadingLabParagraph({
   showTranslations,
   activeSegmentId,
 }: {
-  paragraph: NonNullable<ReadingLabPiece["paragraphs"]>[number];
+  paragraph: NonNullable<ReadingLabSession["paragraphs"]>[number];
   showTranslations: boolean;
   activeSegmentId: string | null;
 }) {

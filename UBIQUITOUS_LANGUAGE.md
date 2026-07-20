@@ -153,9 +153,10 @@
 - `digestItems` stores both scheduled and imported readable artifacts. The
   domain entity should be **Reading**; **Daily Delivery** describes scheduling,
   not the entity.
-- `Reading Lab piece` mixes a generated artifact with a session lifecycle.
-  Decide whether the persisted record is a **Reading Lab Session** containing a
-  reading or a reading plus a separate session before renaming it.
+- A **Reading Lab Session** owns its request, generation lifecycle, coached
+  interaction, and resulting readable text. It is not a library **Reading**:
+  promoting Lab output into the reading library would be an explicit operation.
+  The legacy `readingLabPieces` table name remains isolated at persistence.
 - `chatSessions` and `coachSessions` overlap, and `legacyChatSessionId` confirms
   an unfinished model transition. Establish **Coach Session** as the top-level
   concept, then define whether general conversation needs a separate child

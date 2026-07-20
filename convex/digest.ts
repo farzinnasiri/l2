@@ -1,6 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { internalMutation, mutation, MutationCtx, query, QueryCtx } from "./_generated/server";
-import { Id } from "./_generated/dataModel";
+import { internalMutation, mutation, query } from "./_generated/server";
 import {
   contentMetaValidator,
   contentParagraphValidator,
@@ -10,14 +9,18 @@ import {
 import { maybeUserId } from "./users";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
 import { FEED_CONFIG } from "../src/constants/feed";
-import { digestEligibility } from "../src/lib/digest-policy";
+import { decideDailyDelivery } from "../src/domains/reading/delivery-policy";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { emitSuccess } from "./lib/observability";
 import { readingProgressChange } from "./domains/reading/progress";
-
-const DIGEST_LIMITS = {
-  listLimit: 100,
-};
+import {
+  currentDailyDeliveryState,
+  insertDailyReading,
+  localDateString,
+  READING_LIST_LIMIT,
+  requireOwnedReading,
+  unreadReadings,
+} from "./domains/reading/repository";
 
 const filterValidator = v.union(
   v.literal("all"),
@@ -38,132 +41,13 @@ const generatedContentInputValidator = v.object({
   meta: v.optional(contentMetaValidator),
 });
 
-function localDateString(timezoneOffsetMinutes = 0, now = Date.now()) {
-  const localTime = new Date(now - timezoneOffsetMinutes * 60_000);
-  const year = localTime.getUTCFullYear();
-  const month = String(localTime.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(localTime.getUTCDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function wordStats(paragraphs: Array<{ sentences: Array<{ text: string }> }>) {
-  let wordCount = 0;
-  for (const paragraph of paragraphs) {
-    for (const sentence of paragraph.sentences) {
-      wordCount += sentence.text.split(/\s+/).filter(Boolean).length;
-    }
-  }
-  return {
-    wordCount,
-    estimatedReadTime: Math.ceil((wordCount / 100) * 60 * 1.5),
-  };
-}
-
-type DigestCtx = QueryCtx | MutationCtx;
-type LearningProfileId = Id<"learningProfiles">;
-
-async function requireOwnedContent(ctx: MutationCtx, id: Id<"digestItems">) {
-  const item = await ctx.db.get(id);
-  if (!item) throw new ConvexError("Content not found");
-  const { userId } = await requireOwnedLearningProfile(ctx, item.learningProfileId);
-  return { item, userId };
-}
-
-async function unreadItems(ctx: DigestCtx, learningProfileId: LearningProfileId) {
-  const unread = await ctx.db
-    .query("digestItems")
-    .withIndex("by_learningProfileId_and_isDeleted_and_status_and_createdAt", (q) =>
-      q.eq("learningProfileId", learningProfileId).eq("isDeleted", false).eq("status", "unread"),
-    )
-    .order("desc")
-    .take(DIGEST_LIMITS.listLimit);
-  const inProgress = await ctx.db
-    .query("digestItems")
-    .withIndex("by_learningProfileId_and_isDeleted_and_status_and_createdAt", (q) =>
-      q.eq("learningProfileId", learningProfileId).eq("isDeleted", false).eq("status", "in_progress"),
-    )
-    .order("desc")
-    .take(DIGEST_LIMITS.listLimit);
-  return [...unread, ...inProgress]
-    .filter((item) => item.origin !== "imported")
-    .sort((a, b) => b.createdAt - a.createdAt);
-}
-
-async function currentGenerationState(
-  ctx: DigestCtx,
-  learningProfileId: LearningProfileId,
-  timezoneOffsetMinutes = 0,
-) {
-  const today = localDateString(timezoneOffsetMinutes);
-  const unread = await unreadItems(ctx, learningProfileId);
-  const hasStale = unread.some((item) => item.generatedForDate < today);
-  const log = await ctx.db
-    .query("digestLogs")
-    .withIndex("by_learningProfileId_and_date", (q) => q.eq("learningProfileId", learningProfileId).eq("date", today))
-    .unique();
-  return {
-    today,
-    unread,
-    hasStale,
-    generatedCount: log?.generatedCount ?? 0,
-    log,
-  };
-}
-
-async function insertGeneratedItem(
-  ctx: MutationCtx,
-  learningProfileId: LearningProfileId,
-  input: {
-    title: string;
-    topic: string;
-    hook?: string;
-    medium?: string;
-    sources?: Array<{ title: string; url: string; publisher?: string }>;
-    paragraphs: Array<{ text: string; translation: string; sentences: Array<{ text: string; translation: string; index: number }>; index: number }>;
-    generatedForDate: string;
-    meta?: {
-      pipelineVersion: "story_v1" | "daily_digest_v2";
-      writerAgent: "storyteller" | "source_editor";
-      storyLength: "short" | "medium" | "long";
-      ideaDomainId: string;
-      isExploration: boolean;
-      vocabularySeeds: string[];
-      entropyNonce: string;
-    };
-  },
-) {
-  const stats = wordStats(input.paragraphs);
-  const id = await ctx.db.insert("digestItems", {
-    learningProfileId,
-    title: input.title,
-    topic: input.topic,
-    hook: input.hook,
-    medium: input.medium,
-    sources: input.sources,
-    paragraphs: input.paragraphs,
-    meta: input.meta,
-    origin: "daily",
-    wordCount: stats.wordCount,
-    estimatedReadTime: stats.estimatedReadTime,
-    status: "unread",
-    readProgress: 0,
-    currentSentenceIndex: 0,
-    isBookmarked: false,
-    isDeleted: false,
-    generatedForDate: input.generatedForDate,
-    lastReadAt: null,
-    completedAt: null,
-    createdAt: Date.now(),
-  });
-  return await ctx.db.get(id);
-}
 
 export const list = query({
   args: { learningProfileId: v.id("learningProfiles"), filter: v.optional(filterValidator) },
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const filter = args.filter ?? "all";
-    if (filter === "unread") return unreadItems(ctx, learningProfile._id);
+    if (filter === "unread") return unreadReadings(ctx, learningProfile._id);
     if (filter === "imports") {
       const items = await ctx.db
         .query("digestItems")
@@ -171,7 +55,7 @@ export const list = query({
           q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false),
         )
         .order("desc")
-        .take(DIGEST_LIMITS.listLimit);
+        .take(READING_LIST_LIMIT);
       return items.filter((item) => item.origin === "imported");
     }
     if (filter === "bookmarked") {
@@ -181,7 +65,7 @@ export const list = query({
           q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false).eq("isBookmarked", true),
         )
         .order("desc")
-        .take(DIGEST_LIMITS.listLimit);
+        .take(READING_LIST_LIMIT);
     }
     if (filter === "archived") {
       return await ctx.db
@@ -190,7 +74,7 @@ export const list = query({
           q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false).eq("status", "complete"),
         )
         .order("desc")
-        .take(DIGEST_LIMITS.listLimit);
+        .take(READING_LIST_LIMIT);
     }
     return await ctx.db
       .query("digestItems")
@@ -198,7 +82,7 @@ export const list = query({
         q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false),
       )
       .order("desc")
-      .take(DIGEST_LIMITS.listLimit);
+      .take(READING_LIST_LIMIT);
   },
 });
 
@@ -219,7 +103,7 @@ export const unreadCount = query({
   args: { learningProfileId: v.id("learningProfiles") },
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    return (await unreadItems(ctx, learningProfile._id)).length;
+    return (await unreadReadings(ctx, learningProfile._id)).length;
   },
 });
 
@@ -230,7 +114,7 @@ export const navigationStatus = query({
     if (learningProfile.setupStatus !== "completed") {
       return { unreadCount: 0, hasStale: false };
     }
-    const unread = await unreadItems(ctx, learningProfile._id);
+    const unread = await unreadReadings(ctx, learningProfile._id);
     return {
       unreadCount: unread.length,
       hasStale: unread.some((item) => item.generatedForDate < args.localDate),
@@ -243,7 +127,7 @@ export const generationStatus = query({
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const user = await ctx.db.get(userId);
-    const state = await currentGenerationState(ctx, learningProfile._id, user?.timezoneOffsetMinutes);
+    const state = await currentDailyDeliveryState(ctx, learningProfile._id, user?.timezoneOffsetMinutes);
     const unreadCount = state.unread.length;
 
     if (unreadCount >= FEED_CONFIG.maxUnfinishedItems) {
@@ -304,8 +188,8 @@ export const prepareGeneration = internalMutation({
       return { shouldGenerate: false as const, reason: "attempts_exhausted" };
     }
 
-    const unfinished = await unreadItems(ctx, learningProfile._id);
-    const eligibility = digestEligibility({
+    const unfinished = await unreadReadings(ctx, learningProfile._id);
+    const eligibility = decideDailyDelivery({
       onboardingCompleted: learningProfile.setupStatus === "completed",
       hasLearningProfile: !!learningProfile.proficiency && !!learningProfile.persona,
       proficiency: learningProfile.proficiency ?? 3,
@@ -379,14 +263,14 @@ export const completeGeneration = internalMutation({
       .withIndex("by_learningProfileId_and_date", (q) => q.eq("learningProfileId", args.learningProfileId).eq("date", args.date))
       .unique();
     if (!log || log.status !== "running" || log.attemptCount !== args.attemptCount) return [];
-    const unfinished = await unreadItems(ctx, args.learningProfileId);
+    const unfinished = await unreadReadings(ctx, args.learningProfileId);
     const availableSlots = Math.max(0, FEED_CONFIG.maxUnfinishedItems - unfinished.length);
     const count = Math.min(args.items.length, log.requestedCount ?? args.items.length, availableSlots);
     const saved = [];
     const learningProfile = await ctx.db.get(args.learningProfileId);
     if (!learningProfile) return [];
     for (const item of args.items.slice(0, count)) {
-      const doc = await insertGeneratedItem(ctx, learningProfile._id, item);
+      const doc = await insertDailyReading(ctx, learningProfile._id, item);
       if (doc) saved.push(doc);
     }
     await ctx.db.patch(log._id, {
@@ -430,7 +314,7 @@ export const updateProgress = mutation({
     masteryMissionId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args) => {
-    const { item, userId } = await requireOwnedContent(ctx, args.id);
+    const { reading: item, userId } = await requireOwnedReading(ctx, args.id);
     const now = Date.now();
     const change = readingProgressChange(item, args, now);
     if (change.kind === "unchanged") return null;
@@ -456,7 +340,7 @@ export const updateProgress = mutation({
 export const setStatus = mutation({
   args: { id: v.id("digestItems"), status: contentStatusValidator },
   handler: async (ctx, args) => {
-    const { item } = await requireOwnedContent(ctx, args.id);
+    const { reading: item } = await requireOwnedReading(ctx, args.id);
     await ctx.db.patch(args.id, {
       status: args.status,
       completedAt: args.status === "complete" ? Date.now() : item.completedAt,
@@ -469,7 +353,7 @@ export const updateTitle = mutation({
   args: { id: v.id("digestItems"), title: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { userId } = await requireOwnedContent(ctx, args.id);
+    const { userId } = await requireOwnedReading(ctx, args.id);
     const title = args.title.trim();
     if (!title || title.length > 160) throw new ConvexError("Title must be between 1 and 160 characters");
     await ctx.db.patch(args.id, { title });
@@ -483,7 +367,7 @@ export const updateTitle = mutation({
 export const toggleBookmark = mutation({
   args: { id: v.id("digestItems") },
   handler: async (ctx, args) => {
-    const { item, userId } = await requireOwnedContent(ctx, args.id);
+    const { reading: item, userId } = await requireOwnedReading(ctx, args.id);
     const isBookmarked = !item.isBookmarked;
     await ctx.db.patch(args.id, { isBookmarked });
     await emitSuccess(ctx, "reading_bookmark_change", String(userId), {
@@ -497,7 +381,7 @@ export const toggleBookmark = mutation({
 export const softDelete = mutation({
   args: { id: v.id("digestItems") },
   handler: async (ctx, args) => {
-    const { item, userId } = await requireOwnedContent(ctx, args.id);
+    const { reading: item, userId } = await requireOwnedReading(ctx, args.id);
     await ctx.db.patch(args.id, { isDeleted: true });
     await emitSuccess(ctx, "reading_delete", String(userId), {
       "content.id": String(args.id),

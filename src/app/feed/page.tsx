@@ -5,17 +5,17 @@ import { motion, AnimatePresence } from "framer-motion";
 import { BookOpen, Archive, Bookmark, FileText, Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/domains/identity/ui/auth-context";
-import { useContent } from "@/components/content-context";
-import { DigestCard } from "@/components/digest/digest-card";
-import { ContentReader } from "@/components/digest/content-reader";
-import { ContentItem } from "@/types/content";
+import { useReadingNavigation } from "@/domains/reading/ui/reading-context";
+import { ReadingCard } from "@/domains/reading/ui/reading-card";
+import { ReadingReader } from "@/domains/reading/ui/reader";
+import type { Reading } from "@/domains/reading/model";
 import { FEED_CONFIG } from "@/constants/feed";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { contentItemFromDoc } from "@/lib/convex-mappers";
+import { readingFromDoc } from "@/domains/reading/client/projections";
 import { APP_HEADER, PAGE_CONTAINER } from "@/constants/ui";
-import { AddReadingDialog } from "@/components/digest/add-reading-dialog";
+import { ImportReadingDialog } from "@/domains/reading/ui/import-reading-dialog";
 import { FEATURES } from "@/constants/features";
 import { Button } from "@/components/ui/button";
 import { useStartFocusedChat } from "@/hooks/use-start-focused-chat";
@@ -34,24 +34,24 @@ const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
 
 export default function FeedPage() {
     const { user } = useAuth();
-    const { refreshUnreadCount } = useContent();
+    const { refreshUnreadCount } = useReadingNavigation();
     const { learningProfileId } = useLanguage();
     const { startFocusedChat } = useStartFocusedChat();
 
     const [activeTab, setActiveTab] = useState<TabId>('today');
-    const [items, setItems] = useState<ContentItem[]>([]);
-    const [selectedItem, setSelectedItem] = useState<ContentItem | null>(null);
+    const [readings, setReadings] = useState<Reading[]>([]);
+    const [selectedReading, setSelectedReading] = useState<Reading | null>(null);
     const [learningActivityId, setLearningActivityId] = useState<Id<"masteryMissions"> | null>(null);
-    const [targetDigestId, setTargetDigestId] = useState<string | null>(null);
+    const [targetReadingId, setTargetReadingId] = useState<string | null>(null);
     const [addReadingOpen, setAddReadingOpen] = useState(false);
     const activityOpened = useRef(false);
     const openLearningActivity = useMutation(api.mastery.openMission);
 
     useEffect(() => {
-        setItems([]);
-        setSelectedItem(null);
+        setReadings([]);
+        setSelectedReading(null);
         setLearningActivityId(null);
-        setTargetDigestId(null);
+        setTargetReadingId(null);
         setAddReadingOpen(false);
     }, [learningProfileId]);
 
@@ -61,29 +61,29 @@ export default function FeedPage() {
             activeTab === 'archive' ? 'archived' :
                 activeTab === 'bookmarks' ? 'bookmarked' :
                     'all';
-    const digestDocs = useQuery(
+    const readingDocs = useQuery(
         api.digest.list,
         user && learningProfileId ? { learningProfileId, filter } : "skip",
     );
 
     useEffect(() => {
-        if (!digestDocs) return;
-        const nextItems = digestDocs.map(contentItemFromDoc);
-        setItems(nextItems);
-    }, [digestDocs]);
+        if (!readingDocs) return;
+        const nextReadings = readingDocs.map(readingFromDoc);
+        setReadings(nextReadings);
+    }, [readingDocs]);
 
     useEffect(() => {
-        if (!targetDigestId) return;
-        const target = items.find((item) => item.id === targetDigestId);
-        if (target) setSelectedItem(target);
-    }, [items, targetDigestId]);
+        if (!targetReadingId) return;
+        const target = readings.find((reading) => reading.id === targetReadingId);
+        if (target) setSelectedReading(target);
+    }, [readings, targetReadingId]);
 
     useEffect(() => {
         if (typeof window === "undefined") return;
         const readingId = new URLSearchParams(window.location.search).get("reading");
         if (!readingId) return;
         setActiveTab('imports');
-        setTargetDigestId(readingId);
+        setTargetReadingId(readingId);
     }, []);
 
     useEffect(() => {
@@ -92,22 +92,22 @@ export default function FeedPage() {
         if (!activityId) return;
         activityOpened.current = true;
         void openLearningActivity({ learningProfileId, missionId: activityId }).then((launch) => {
-            if (launch.kind !== "digest") throw new Error("This Activity does not open the Digest");
+            if (launch.kind !== "digest") throw new Error("This activity does not open a reading");
             setLearningActivityId(activityId);
-            setTargetDigestId(String(launch.digestItemId));
+            setTargetReadingId(String(launch.digestItemId));
         }).catch((error) => {
-            console.error("Could not open Digest Activity", error);
+            console.error("Could not open reading activity", error);
         });
     }, [learningProfileId, openLearningActivity, user]);
 
-    // Handle item click (open reader)
-    const handleItemClick = (item: ContentItem) => {
-        setSelectedItem(item);
+    // Handle reading click (open reader)
+    const handleReadingClick = (reading: Reading) => {
+        setSelectedReading(reading);
     };
 
     // Close reader and refresh data
     const handleCloseReader = () => {
-        setSelectedItem(null);
+        setSelectedReading(null);
     };
 
     return (
@@ -162,11 +162,11 @@ export default function FeedPage() {
                 <div className="relative z-10 flex-1 overflow-y-auto pb-32">
                     <div className={`${PAGE_CONTAINER} py-6`}>
                         {/* Loading state */}
-                        {digestDocs === undefined ? (
+                        {readingDocs === undefined ? (
                             <div className="flex items-center justify-center py-20">
                                 <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
                             </div>
-                        ) : items.length === 0 ? (
+                        ) : readings.length === 0 ? (
                             /* Empty state */
                             <motion.div
                                 initial={{ opacity: 0, y: 20 }}
@@ -177,9 +177,9 @@ export default function FeedPage() {
                                     <BookOpen className="w-10 h-10 text-muted-foreground" />
                                 </div>
                                 <h2 className="text-xl font-semibold mb-2">
-                                    {activeTab === 'today' ? 'No content yet' :
+                                    {activeTab === 'today' ? 'No readings yet' :
                                         activeTab === 'imports' ? 'No imported readings' :
-                                        activeTab === 'archive' ? 'No archived content' :
+                                        activeTab === 'archive' ? 'No archived readings' :
                                             'No bookmarks'}
                                 </h2>
                                 <p className="text-muted-foreground mb-6 max-w-sm">
@@ -189,7 +189,7 @@ export default function FeedPage() {
                                             ? 'Add photos, paste text, or choose a PDF to create your first reading.'
                                         : activeTab === 'archive'
                                             ? 'Completed content will appear here.'
-                                            : 'Bookmark content you want to revisit later.'}
+                                            : 'Bookmark readings you want to revisit later.'}
                                 </p>
                             </motion.div>
                         ) : (
@@ -200,11 +200,11 @@ export default function FeedPage() {
                                 className="space-y-4"
                             >
                                 <AnimatePresence>
-                                    {items.map((item) => (
-                                        <DigestCard
-                                            key={item.id}
-                                            item={item}
-                                            onClick={() => handleItemClick(item)}
+                                    {readings.map((reading) => (
+                                        <ReadingCard
+                                            key={reading.id}
+                                            reading={reading}
+                                            onClick={() => handleReadingClick(reading)}
                                             onUnreadStateChange={refreshUnreadCount}
                                         />
                                     ))}
@@ -227,13 +227,13 @@ export default function FeedPage() {
                     >
                         <Plus className="size-6" />
                     </Button>
-                    <AddReadingDialog
+                    <ImportReadingDialog
                         open={addReadingOpen}
                         onOpenChange={setAddReadingOpen}
                         trigger={null}
                         onImported={(readingId) => {
                             setActiveTab('imports');
-                            setTargetDigestId(readingId);
+                            setTargetReadingId(readingId);
                             void refreshUnreadCount();
                         }}
                     />
@@ -242,22 +242,22 @@ export default function FeedPage() {
 
             {/* Content Reader Modal */}
             <AnimatePresence>
-                {selectedItem && (
-                    <ContentReader
-                        item={selectedItem}
+                {selectedReading && (
+                    <ReadingReader
+                        reading={selectedReading}
                         learningActivityId={learningActivityId ?? undefined}
                         onClose={handleCloseReader}
                         onUnreadStateChange={refreshUnreadCount}
                         onDiscuss={FEATURES.CONVERSATION_FOCUS_ENABLED ? async (source, selection) => {
-                            const item = selectedItem;
-                            if (!item) return;
+                            const reading = selectedReading;
+                            if (!reading) return;
                             const started = await startFocusedChat({
                                 kind: "reading",
                                 source,
-                                readingId: item.id as Id<"digestItems">,
+                                readingId: reading.id as Id<"digestItems">,
                                 ...(selection ? { selectedText: selection.text, contextSentence: selection.context } : {}),
                             });
-                            if (started) setSelectedItem(null);
+                            if (started) setSelectedReading(null);
                         } : undefined}
                     />
                 )}

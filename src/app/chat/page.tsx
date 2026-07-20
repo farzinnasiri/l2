@@ -26,14 +26,14 @@ import { ChatMessage as ChatMessageType, ChatSession } from "@/types/chat";
 import type { RoleplayReview, RoleplayReviewTermCandidate } from "@/types/roleplay";
 import { CHAT_CONFIG } from "@/constants/chat-config";
 import { ChatBubble } from "@/components/chat/chat-bubble";
-import { ReadingLabEmptyEntry, ReadingLabFlow, type ReadingQuickAction } from "@/components/chat/reading-lab-flow";
+import { ReadingLabEmptyEntry, ReadingLabSessionFlow, type ReadingQuickAction } from "@/domains/reading/ui/reading-lab-session";
 import { RoleplayFlow } from "@/components/chat/roleplay-flow";
 import { GuidedLearningFlow, GuidedLearningSessionBanner } from "@/components/chat/guided-learning-flow";
 import { RoleplaySceneCard } from "@/components/chat/roleplay-conversation";
 import { RoleplayPaceIndicator } from "@/components/chat/roleplay-pace-indicator";
 import { CoachActionDock } from "@/components/chat/coach-action-dock";
 import { ROLEPLAY_COACH_ACTIONS, ROLEPLAY_DRAFT_ACTION, RoleplayCoachSidebar, type RoleplayCoachQuickAction } from "@/components/chat/roleplay-coach-sidebar";
-import { TextSelectionPopover } from "@/components/digest/text-selection-popover";
+import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { useTTS } from "@/components/tts-context";
@@ -59,7 +59,7 @@ import { L2Mark } from "@/components/l2-mark";
 import { useL2ExpressionSequence } from "@/components/l2-face/use-l2-expression-sequence";
 import { triggerL2Expression } from "@/lib/l2-expression-events";
 import type { L2Expression } from "@/types/l2-expression";
-import type { TextSelection } from "@/types/text-selection";
+import type { ReadingSelection } from "@/domains/reading/model";
 import type { LearningTarget } from "@/lib/learning-targets/types";
 import { customLearningTarget } from "@/lib/learning-targets/catalog";
 import { clearStoredChatMode, clearStoredChatSession, getStoredChatMode, getStoredChatSession, setStoredChatMode, setStoredChatSession } from "@/lib/chat-session-storage";
@@ -68,8 +68,8 @@ import { CONVERSATION_FOCUS_LIMITS } from "@/constants/conversation-focus";
 import type { ConversationFocusPreview } from "@/types/conversation-focus";
 import { ConversationFocusBar } from "@/components/chat/conversation-focus-bar";
 import { ConversationFocusPicker } from "@/components/chat/conversation-focus-picker";
-import { ContentReader } from "@/components/digest/content-reader";
-import { contentItemFromDoc } from "@/lib/convex-mappers";
+import { ReadingReader } from "@/domains/reading/ui/reader";
+import { readingFromDoc } from "@/domains/reading/client/projections";
 import { LanguageGlyphBackground } from "@/components/language-glyph-background";
 
 // =============================================================================
@@ -212,13 +212,13 @@ export default function ChatPage() {
     const [coachOpen, setCoachOpen] = useState(false);
     const [pendingCoachAction, setPendingCoachAction] = useState<RoleplayCoachQuickAction | null>(null);
     const [pendingCoachPrompt, setPendingCoachPrompt] = useState<string | null>(null);
-    const [roleplayTextSelection, setRoleplayTextSelection] = useState<TextSelection | null>(null);
-    const [chatTextSelection, setChatTextSelection] = useState<TextSelection | null>(null);
+    const [roleplayTextSelection, setRoleplayTextSelection] = useState<ReadingSelection | null>(null);
+    const [chatTextSelection, setChatTextSelection] = useState<ReadingSelection | null>(null);
     const [quickActionsOpen, setQuickActionsOpen] = useState(true);
     const [roleplayActionsOpen, setRoleplayActionsOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [shouldResumeSessionArtifact, setShouldResumeSessionArtifact] = useState(false);
-    const [openedReadingPiece, setOpenedReadingPiece] = useState<Doc<"readingLabPieces"> | null>(null);
+    const [openedReadingLabSession, setOpenedReadingLabSession] = useState<Doc<"readingLabPieces"> | null>(null);
     const sessionProfileRef = useRef<string | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -239,7 +239,7 @@ export default function ChatPage() {
             setActiveRoleplaySessionId(null);
             setActiveGuidedLearningSessionId(null);
             setOpenedFocusReadingId(null);
-            setOpenedReadingPiece(null);
+            setOpenedReadingLabSession(null);
             setLearningActivityId(null);
             setLearningActivityLaunch(null);
             setHistoryOpen(false);
@@ -292,7 +292,7 @@ export default function ChatPage() {
         setIsGuidedLearningActive(false);
         setActiveRoleplaySessionId(null);
         setActiveGuidedLearningSessionId(null);
-        setOpenedReadingPiece(null);
+        setOpenedReadingLabSession(null);
         setShouldResumeSessionArtifact(false);
         setIsLoadingSession(false);
     }, [
@@ -490,7 +490,7 @@ export default function ChatPage() {
             setActiveRoleplaySessionId(null);
             setActiveGuidedLearningSessionId(null);
             setCoachOpen(false);
-            setOpenedReadingPiece(null);
+            setOpenedReadingLabSession(null);
             setShouldResumeSessionArtifact(false);
             setIsLoadingSession(false);
             return;
@@ -589,7 +589,7 @@ export default function ChatPage() {
         setIsReadingLabActive(false);
         setIsGuidedLearningActive(false);
         setActiveGuidedLearningSessionId(null);
-        setOpenedReadingPiece(null);
+        setOpenedReadingLabSession(null);
         setActiveRoleplaySessionId(roleplayResumeState);
         setCoachOpen(false);
     }, [roleplayResumeState, session?.id, shouldResumeSessionArtifact]);
@@ -663,7 +663,7 @@ export default function ChatPage() {
             setActiveRoleplaySessionId(null);
             setActiveGuidedLearningSessionId(null);
             setCoachOpen(false);
-            setOpenedReadingPiece(null);
+            setOpenedReadingLabSession(null);
             setHistoryOpen(false);
         } catch (error) {
             console.error('Failed to create new session:', error);
@@ -1013,7 +1013,7 @@ export default function ChatPage() {
             if (!activeSession) return;
             setStoredChatMode("reading_lab");
             setShouldResumeSessionArtifact(false);
-            setOpenedReadingPiece(null);
+            setOpenedReadingLabSession(null);
             setIsReadingLabActive(true);
             setIsRoleplayActive(false);
             setIsGuidedLearningActive(false);
@@ -1040,7 +1040,7 @@ export default function ChatPage() {
             setIsReadingLabActive(false);
             setIsGuidedLearningActive(false);
             setActiveGuidedLearningSessionId(null);
-            setOpenedReadingPiece(null);
+            setOpenedReadingLabSession(null);
             setHistoryOpen(false);
         })();
     }, [ensureSession, playSound, stopTTS]);
@@ -1078,7 +1078,7 @@ export default function ChatPage() {
             setPendingGuidedLearningTarget(null);
             setActiveGuidedLearningSessionId(null);
             setIsReadingLabActive(false);
-            setOpenedReadingPiece(null);
+            setOpenedReadingLabSession(null);
             setIsRoleplayActive(false);
             setActiveRoleplaySessionId(null);
             setCoachOpen(false);
@@ -1132,7 +1132,7 @@ export default function ChatPage() {
                 setLearningActivityId(activityId);
                 setLearningActivityLaunch(launch);
                 setShouldResumeSessionArtifact(false);
-                setOpenedReadingPiece(null);
+                setOpenedReadingLabSession(null);
                 setActiveRoleplaySessionId(null);
                 setActiveGuidedLearningSessionId(null);
                 setIsReadingLabActive(launch.kind === "reading_lab");
@@ -1178,15 +1178,15 @@ export default function ChatPage() {
         const nextSession = chatSessionFromDoc(item.session);
         syncedMessageSessionIdRef.current = null;
         setStoredChatSession(nextSession.id as Id<"chatSessions">);
-        setStoredChatMode(item.readingLabPiece ? "reading_lab" : item.roleplaySession ? "roleplay" : item.guidedLearningSession ? "guided_learning" : "chat");
-        setShouldResumeSessionArtifact(Boolean(item.readingLabPiece || item.roleplaySession || item.guidedLearningSession));
+        setStoredChatMode(item.readingLabSession ? "reading_lab" : item.roleplaySession ? "roleplay" : item.guidedLearningSession ? "guided_learning" : "chat");
+        setShouldResumeSessionArtifact(Boolean(item.readingLabSession || item.roleplaySession || item.guidedLearningSession));
         setSelectedSessionId(nextSession.id as Id<"chatSessions">);
         setSession(nextSession);
         setTurnCount(nextSession.turnCount);
         setMessages([]);
         setInput("");
-        setOpenedReadingPiece(null);
-        setIsReadingLabActive(Boolean(item.readingLabPiece));
+        setOpenedReadingLabSession(null);
+        setIsReadingLabActive(Boolean(item.readingLabSession));
         setIsRoleplayActive(Boolean(item.roleplaySession));
         setIsGuidedLearningActive(Boolean(item.guidedLearningSession));
         setActiveRoleplaySessionId(item.roleplaySession?._id ?? null);
@@ -1214,7 +1214,7 @@ export default function ChatPage() {
         setActiveRoleplaySessionId(null);
         setActiveGuidedLearningSessionId(null);
         setCoachOpen(false);
-        setOpenedReadingPiece(null);
+        setOpenedReadingLabSession(null);
         setHistoryOpen(false);
         setIsLoadingSession(false);
     }, [playSound, stopTTS]);
@@ -1252,7 +1252,7 @@ export default function ChatPage() {
             setIsReadingLabActive(false);
             setIsGuidedLearningActive(false);
             setActiveGuidedLearningSessionId(null);
-            setOpenedReadingPiece(null);
+            setOpenedReadingLabSession(null);
             setActiveRoleplaySessionId(generated._id);
             setCoachOpen(false);
             setInput("");
@@ -1304,8 +1304,8 @@ export default function ChatPage() {
     // Render
     // ==========================================================================
 
-    const activeReadingPiece = openedReadingPiece ?? (shouldResumeSessionArtifact && isReadingLabActive && sessionReadingPiece?.status === "ready" ? sessionReadingPiece : null);
-    const isReadingLabSurfaceActive = isReadingLabActive || Boolean(activeReadingPiece);
+    const activeReadingLabSession = openedReadingLabSession ?? (shouldResumeSessionArtifact && isReadingLabActive && sessionReadingPiece?.status === "ready" ? sessionReadingPiece : null);
+    const isReadingLabSurfaceActive = isReadingLabActive || Boolean(activeReadingLabSession);
     const hasRoleplayTurnLimit = isRoleplayConversationActive && typeof sessionRoleplay?.maxTurns === "number";
     const maxTurns = hasRoleplayTurnLimit
         ? sessionRoleplay.maxTurns
@@ -1513,13 +1513,13 @@ export default function ChatPage() {
 
                             {!isLoadingSession && session && isReadingLabSurfaceActive && (
                                 <MessageScrollerItem scrollAnchor>
-                                    <ReadingLabFlow
+                                    <ReadingLabSessionFlow
                                         sessionId={session.id as Id<"chatSessions">}
                                         profile={learningProfile}
                                         languageLabel={langConfig.label}
                                         onExit={handleExitReadingLab}
                                         onAskAI={handleSelectionAskAI}
-                                        initialPiece={activeReadingPiece}
+                                        initialSession={activeReadingLabSession}
                                         preset={learningActivityLaunch?.kind === "reading_lab" ? learningActivityLaunch : undefined}
                                         learningActivityId={learningActivityId ?? undefined}
                                     />
@@ -1915,7 +1915,7 @@ export default function ChatPage() {
             </div>
             <AnimatePresence>
                 {!isRoleplayActive && !isReadingLabSurfaceActive && chatTextSelection && (
-                    <TextSelectionPopover
+                    <ReadingSelectionPopover
                         selectedText={chatTextSelection.text}
                         contextSentence={chatTextSelection.context}
                         position={chatTextSelection.position}
@@ -1924,7 +1924,7 @@ export default function ChatPage() {
                     />
                 )}
                 {isRoleplayConversationActive && roleplayTextSelection && (
-                    <TextSelectionPopover
+                    <ReadingSelectionPopover
                         selectedText={roleplayTextSelection.text}
                         contextSentence={roleplayTextSelection.context}
                         position={roleplayTextSelection.position}
@@ -1958,8 +1958,8 @@ export default function ChatPage() {
                 />
             )}
             {openedFocusReadingDoc && (
-                <ContentReader
-                    item={contentItemFromDoc(openedFocusReadingDoc)}
+                <ReadingReader
+                    reading={readingFromDoc(openedFocusReadingDoc)}
                     onClose={() => setOpenedFocusReadingId(null)}
                     onUnreadStateChange={async () => undefined}
                     onDiscuss={async (source, selection) => {
@@ -1990,7 +1990,7 @@ type SessionHistoryItem = {
     activityAt: number;
     session: Doc<"chatSessions">;
     conversationFocusPreview: ConversationFocusPreview | null;
-    readingLabPiece: {
+    readingLabSession: {
         _id: Id<"readingLabPieces">;
         title?: string;
         topic?: string;
@@ -2921,12 +2921,12 @@ function SessionHistoryDialog({
                                             className="group flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                         >
                                             <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-                                                {item.readingLabPiece || item.conversationFocusPreview?.kind === "reading" ? <BookOpen className="size-4" /> : item.guidedLearningSession ? <BrainCircuit className="size-4" /> : item.conversationFocusPreview?.kind === "terms" ? <Bookmark className="size-4" /> : <MessageCircle className="size-4" />}
+                                                {item.readingLabSession || item.conversationFocusPreview?.kind === "reading" ? <BookOpen className="size-4" /> : item.guidedLearningSession ? <BrainCircuit className="size-4" /> : item.conversationFocusPreview?.kind === "terms" ? <Bookmark className="size-4" /> : <MessageCircle className="size-4" />}
                                             </div>
                                             <div className="min-w-0 flex-1 overflow-hidden">
                                                 <div className="flex items-center gap-2">
                                                     <span className="truncate text-sm font-semibold">
-                                                        {item.readingLabPiece ? "Reading Lab" : item.roleplaySession ? "Roleplay" : item.guidedLearningSession ? "Learn with L2" : item.conversationFocusPreview?.kind === "terms" ? "Terms with L2" : item.conversationFocusPreview?.kind === "reading" ? "Reading with L2" : "Chat"}
+                                                        {item.readingLabSession ? "Reading Lab" : item.roleplaySession ? "Roleplay" : item.guidedLearningSession ? "Learn with L2" : item.conversationFocusPreview?.kind === "terms" ? "Terms with L2" : item.conversationFocusPreview?.kind === "reading" ? "Reading with L2" : "Chat"}
                                                     </span>
                                                     <span className="shrink-0 text-xs text-muted-foreground">
                                                         {formatClock(sessionHistoryTimestamp(item))}
@@ -2962,14 +2962,14 @@ function SessionHistoryDialog({
 }
 
 function sessionHistorySubtitle(item: SessionHistoryItem, currentLanguage: LanguageCode) {
-    const piece = item.readingLabPiece;
-    if (!piece && item.guidedLearningSession) {
+    const readingLabSession = item.readingLabSession;
+    if (!readingLabSession && item.guidedLearningSession) {
         return [item.guidedLearningSession.targetLabel, item.guidedLearningSession.difficulty].filter(Boolean).join(" · ");
     }
-    if (!piece && item.roleplaySession) {
+    if (!readingLabSession && item.roleplaySession) {
         return [item.roleplaySession.title, item.roleplaySession.setting].filter(Boolean).join(" · ");
     }
-    if (!piece) {
+    if (!readingLabSession) {
         if (item.conversationFocusPreview?.kind === "terms") {
             const focus = item.conversationFocusPreview;
             const labels = focus.labels;
@@ -2982,9 +2982,9 @@ function sessionHistorySubtitle(item: SessionHistoryItem, currentLanguage: Langu
         }
         return `${item.session.turnCount} ${item.session.turnCount === 1 ? "turn" : "turns"}`;
     }
-    const format = piece.format;
-    const topic = piece.topic || piece.title;
-    const minutes = piece.estimatedReadTime ? Math.max(1, Math.round(piece.estimatedReadTime / 60)) : null;
+    const format = readingLabSession.format;
+    const topic = readingLabSession.topic || readingLabSession.title;
+    const minutes = readingLabSession.estimatedReadTime ? Math.max(1, Math.round(readingLabSession.estimatedReadTime / 60)) : null;
     return [format, topic, minutes ? `${minutes} min read` : null].filter(Boolean).join(" · ");
 }
 

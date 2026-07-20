@@ -6,14 +6,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Bookmark, Check, Loader2, MessageCircle, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAction, useMutation } from "convex/react";
-import { api } from "../../../convex/_generated/api";
+import { api } from "../../../../convex/_generated/api";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { cn } from "@/lib/utils";
 import type { ContextAwareMeaning } from "@/lib/ai-service";
 
-interface TextSelectionPopoverProps {
+interface ReadingSelectionPopoverProps {
   selectedText: string;
   contextSentence: string;
   position: { x: number; y: number };
@@ -45,7 +45,7 @@ function getAnchorPosition(position: { x: number; y: number }, expanded: boolean
   return { left, top };
 }
 
-export function TextSelectionPopover({
+export function ReadingSelectionPopover({
   selectedText,
   contextSentence,
   position,
@@ -53,7 +53,7 @@ export function TextSelectionPopover({
   onTermSaved,
   onAskAI,
   showAskAI = true,
-}: TextSelectionPopoverProps) {
+}: ReadingSelectionPopoverProps) {
   const { user } = useAuth();
   const { learningProfileId } = useLanguage();
   const { playSound } = useSoundEffects();

@@ -7,7 +7,7 @@ import { internalAction } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { READING_IMPORT_LIMITS, READING_IMPORT_MODEL } from "../src/constants/reading-import";
 import { languageValidator } from "./validators";
-import { extractCanonicalReading } from "../src/lib/reading-import";
+import { extractCanonicalReading } from "./platform/ai/reading_import";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
 import { withL2AiTrace } from "./lib/aiTelemetry";
 

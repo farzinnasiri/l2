@@ -53,6 +53,15 @@ names use snake_case because Convex module paths reject hyphens.
 | `convex/http.ts`, `convex/crons.ts`, `convex/convex.config.ts`, `convex/auth.config.ts` | Remain framework composition roots |
 | `convex/_generated/**` | Generated; never hand-edit |
 
+## Implemented checkpoints
+
+- Phase 4: `src/domains/reading` owns the `Reading` model, daily-delivery
+  policy, import preservation, playback, selection, reader controller, and
+  reading UI. `convex/domains/reading` owns persistence, ownership, progress,
+  and Reading Lab state helpers. Provider-specific generation, extraction, and
+  Lab generation live behind `convex/platform/ai` adapters. Root `digest*` and
+  `readingImport*` modules remain registration/compatibility seams.
+
 ## Dependency direction
 
 ```text

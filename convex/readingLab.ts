@@ -1,6 +1,5 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
 import {
   readingLabRequestValidator,
   readingLabScenarioValidator,
@@ -12,30 +11,14 @@ import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { emitSuccess } from "./lib/observability";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
 import { markCoachResultPersisted } from "./lib/coachAvailability/claims";
+import {
+  readingLabWordStats,
+  requireOwnedReadingLabSession,
+} from "./domains/reading/lab_session";
 
 const READING_LAB_LIMITS = {
   listLimit: 20,
 };
-
-function wordStats(paragraphs: Array<{ sentences: Array<{ text: string }> }>) {
-  let wordCount = 0;
-  for (const paragraph of paragraphs) {
-    for (const sentence of paragraph.sentences) {
-      wordCount += sentence.text.split(/\s+/).filter(Boolean).length;
-    }
-  }
-  return {
-    wordCount,
-    estimatedReadTime: Math.max(60, Math.ceil((wordCount / 120) * 60)),
-  };
-}
-
-async function requireOwnedPiece(ctx: Parameters<typeof requireOwnedLearningProfile>[0], id: Id<"readingLabPieces">) {
-  const piece = await ctx.db.get(id);
-  if (!piece) throw new ConvexError("Reading not found");
-  const { userId } = await requireOwnedLearningProfile(ctx, piece.learningProfileId);
-  return { piece, userId };
-}
 
 export const getForSession = query({
   args: {
@@ -75,8 +58,8 @@ export const markFailed = mutation({
     error: v.string(),
   },
   handler: async (ctx, args) => {
-    const { piece } = await requireOwnedPiece(ctx, args.id);
-    if (piece.status === "ready" || piece.status === "failed") throw new ConvexError("Reading generation is already finished");
+    const { session } = await requireOwnedReadingLabSession(ctx, args.id);
+    if (session.status === "ready" || session.status === "failed") throw new ConvexError("Reading generation is already finished");
     await ctx.db.patch(args.id, {
       status: "failed",
       error: args.error,
@@ -112,9 +95,9 @@ export const createPending = internalMutation({
           completedAt: null,
           updatedAt: now,
         });
-        return { item: await ctx.db.get(existing._id), created: true };
+        return { session: await ctx.db.get(existing._id), created: true };
       }
-      return { item: existing, created: false };
+      return { session: existing, created: false };
     }
 
     const now = Date.now();
@@ -143,7 +126,7 @@ export const createPending = internalMutation({
       updatedAt: now,
     });
     await ctx.db.patch(id, { coachSessionId });
-    return { item: await ctx.db.get(id), created: true };
+    return { session: await ctx.db.get(id), created: true };
   },
 });
 
@@ -153,29 +136,29 @@ export const recordConsumption = mutation({
     progress: v.number(),
   },
   handler: async (ctx, args) => {
-    const { piece, userId } = await requireOwnedPiece(ctx, args.id);
-    if (piece.status !== "ready") throw new ConvexError("Reading is not ready");
+    const { session, userId } = await requireOwnedReadingLabSession(ctx, args.id);
+    if (session.status !== "ready") throw new ConvexError("Reading is not ready");
 
     const now = Date.now();
-    const progress = Math.max(piece.readProgress ?? 0, Math.min(100, Math.round(args.progress)));
+    const progress = Math.max(session.readProgress ?? 0, Math.min(100, Math.round(args.progress)));
     await ctx.db.patch(args.id, {
       readProgress: progress,
-      startedReadingAt: piece.startedReadingAt ?? now,
-      consumedAt: progress >= 100 ? piece.consumedAt ?? now : piece.consumedAt,
+      startedReadingAt: session.startedReadingAt ?? now,
+      consumedAt: progress >= 100 ? session.consumedAt ?? now : session.consumedAt,
       updatedAt: now,
     });
-    if (progress >= 100 && !piece.consumedAt) {
+    if (progress >= 100 && !session.consumedAt) {
       await completeLearningActivity(ctx, {
         userId,
-        learningProfileId: piece.learningProfileId,
-        activityId: piece.masteryMissionId,
-        sourceId: String(piece._id),
+        learningProfileId: session.learningProfileId,
+        activityId: session.masteryMissionId,
+        sourceId: String(session._id),
       });
       await emitSuccess(ctx, "reading_lab_consume", String(userId), {
-        "reading.id": String(piece._id),
-        "reading.format": piece.request.format,
-        "reading.length": piece.request.length,
-        "reading.difficulty": piece.request.difficulty,
+        "reading.id": String(session._id),
+        "reading.format": session.request.format,
+        "reading.length": session.request.length,
+        "reading.difficulty": session.request.difficulty,
       });
     }
     return { progress };
@@ -189,8 +172,8 @@ export const updateProgress = internalMutation({
     scenario: v.optional(readingLabScenarioValidator),
   },
   handler: async (ctx, args) => {
-    const { piece } = await requireOwnedPiece(ctx, args.id);
-    if (piece.status === "ready" || piece.status === "failed") throw new ConvexError("Reading generation is already finished");
+    const { session } = await requireOwnedReadingLabSession(ctx, args.id);
+    if (session.status === "ready" || session.status === "failed") throw new ConvexError("Reading generation is already finished");
     const patch = {
       status: args.status,
       updatedAt: Date.now(),
@@ -213,10 +196,10 @@ export const complete = internalMutation({
     coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
   },
   handler: async (ctx, args) => {
-    const { piece } = await requireOwnedPiece(ctx, args.id);
-    if (piece.status === "ready" || piece.status === "failed") throw new ConvexError("Reading generation is already finished");
+    const { session } = await requireOwnedReadingLabSession(ctx, args.id);
+    if (session.status === "ready" || session.status === "failed") throw new ConvexError("Reading generation is already finished");
 
-    const stats = wordStats(args.paragraphs);
+    const stats = readingLabWordStats(args.paragraphs);
     const now = Date.now();
     await ctx.db.patch(args.id, {
       status: "ready",
@@ -231,14 +214,14 @@ export const complete = internalMutation({
       completedAt: now,
       updatedAt: now,
     });
-    if (piece.coachSessionId) {
-      await ctx.db.patch(piece.coachSessionId, { historyVisible: true, updatedAt: now });
+    if (session.coachSessionId) {
+      await ctx.db.patch(session.coachSessionId, { historyVisible: true, updatedAt: now });
     }
-    await ctx.db.patch(piece.sessionId, { updatedAt: now });
+    await ctx.db.patch(session.sessionId, { updatedAt: now });
     await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
-      learningProfileId: piece.learningProfileId,
+      learningProfileId: session.learningProfileId,
       capabilities: ["reading_lab_start"],
-      accessKey: `reading-lab:${piece.sessionId}:${piece.clientRequestId ?? ""}`,
+      accessKey: `reading-lab:${session.sessionId}:${session.clientRequestId ?? ""}`,
     });
     return await ctx.db.get(args.id);
   },
@@ -250,8 +233,8 @@ export const fail = internalMutation({
     error: v.string(),
   },
   handler: async (ctx, args) => {
-    const { piece } = await requireOwnedPiece(ctx, args.id);
-    if (piece.status === "ready" || piece.status === "failed") return piece;
+    const { session } = await requireOwnedReadingLabSession(ctx, args.id);
+    if (session.status === "ready" || session.status === "failed") return session;
     await ctx.db.patch(args.id, {
       status: "failed",
       error: args.error,

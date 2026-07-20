@@ -231,7 +231,7 @@ export const listSessionHistory = query({
           activityAt: coachSession.updatedAt,
           session: legacySession,
           conversationFocusPreview: await focusPreview(ctx, legacySession),
-          readingLabPiece: reading ? {
+          readingLabSession: reading ? {
             _id: reading._id,
             title: reading.title,
             topic: reading.topic,

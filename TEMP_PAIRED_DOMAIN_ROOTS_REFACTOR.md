@@ -39,7 +39,18 @@
   36 test files/147 tests, typecheck, lint, and production build pass;
   authenticated Home learning plan, phrase bank, and Practice selection render
   in the shared browser. Signed: Codex.
-- [ ] Phase 4 — Reading.
+- [x] **Phase 4 — Reading.** Completed 2026-07-20. Made `Reading` the
+  canonical readable artifact, `DailyDelivery` the allocation/generation
+  workflow, and `ReadingLabSession` the coached workflow; moved reading policy,
+  import preservation, playback, selection, UI, persistence, and provider AI
+  work behind the paired roots; split reader workflow from rendering; retained
+  legacy Convex tables, `api.digest`, and observed event keys only as explicit
+  compatibility seams; and consolidated reading coverage while deleting
+  private transport and catalog-size assertions. Verification: development
+  Convex sync, 35 test files/139 tests, typecheck, lint, and production build
+  pass; authenticated daily feed, imported readings, reader entry, and chat
+  session history render against the matching deployment with no browser
+  errors. Signed: Codex.
 - [ ] Phase 5 — Coach access, schedules, and appointments.
 - [ ] Phase 6 — Coaching sessions and focused conversation.
 - [ ] Phase 7 — Guided learning and roleplay.

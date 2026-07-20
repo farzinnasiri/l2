@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { INTEREST_AREA_LABELS, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
-import { selectReadingLabScenario } from "@/lib/reading-lab-director";
+import { selectReadingLabScenario } from "@/domains/reading/lab/director";
 import { structuredOutput } from "@/lib/ai-service";
 import type { CoachProfile } from "@/lib/coach/types";
 import { isLanguageCode, LANGUAGES } from "@/domains/learning-profile/languages";
@@ -33,7 +33,7 @@ export type ReadingLabScenarioMeta = {
   entropyNonce: string;
 };
 
-export type ReadingLabGeneratedPiece = {
+export type GeneratedReadingLabContent = {
   title: string;
   topic: string;
   hook: string;
@@ -248,11 +248,11 @@ function validateFinalArtifact(
   return issues;
 }
 
-export async function generateReadingLabPiece(
+export async function generateReadingLabContent(
   profile: CoachProfile,
   input: ReadingLabGenerationInput,
   onProgress?: (status: "planning" | "drafting" | "reviewing" | "structuring", scenario?: ReadingLabScenarioMeta) => Promise<void>,
-): Promise<ReadingLabGeneratedPiece> {
+): Promise<GeneratedReadingLabContent> {
   const nonce = entropyNonce();
   const level = targetLevel(profile.proficiency, input.difficulty);
   const length = lengthTargets[input.length];

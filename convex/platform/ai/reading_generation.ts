@@ -5,7 +5,7 @@ import { getLanguagePolishInstructions } from "@/constants/story-language-instru
 import { LANGUAGES, type LanguageCode } from "@/domains/learning-profile/languages";
 import { webSearchTextOutput } from "@/lib/ai-service";
 import { FEED_CONFIG } from "@/constants/feed";
-import type { ResolvedDigestInterest } from "@/lib/digest-interests";
+import type { DeliveryInterest } from "@/domains/reading/delivery-interests";
 
 const sourceSchema = z.object({
     title: z.string().min(1),
@@ -13,7 +13,7 @@ const sourceSchema = z.object({
     publisher: z.string().optional(),
 });
 
-const generatedDigestSchema = z.object({
+const generatedReadingSchema = z.object({
     title: z.string().min(1),
     topic: z.string().min(1),
     hook: z.string().min(1),
@@ -29,14 +29,14 @@ const generatedDigestSchema = z.object({
     })).min(1).max(5),
 });
 
-export type DigestGenerationProfile = {
+export type ReadingGenerationProfile = {
     targetLanguage: LanguageCode;
     proficiency: 1 | 2 | 3 | 4 | 5 | 6;
     persona: 1 | 2 | 3 | 4 | 5;
     learningGoals: Array<1 | 2 | 3 | 4 | 5>;
 };
 
-export type GeneratedDigestInput = {
+export type GeneratedReadingInput = {
     title: string;
     topic: string;
     hook: string;
@@ -55,7 +55,7 @@ export type GeneratedDigestInput = {
         storyLength: StoryLength;
         ideaDomainId: string;
         contentFocusId: string;
-        contentFocusSource: ResolvedDigestInterest["source"];
+        contentFocusSource: DeliveryInterest["source"];
         isExploration: boolean;
         vocabularySeeds: string[];
         entropyNonce: string;
@@ -67,20 +67,20 @@ function extractJson(text: string): unknown {
     const candidate = fenced?.[1] ?? text;
     const start = candidate.indexOf("{");
     const end = candidate.lastIndexOf("}");
-    if (start < 0 || end <= start) throw new Error("Digest generator returned invalid JSON");
+    if (start < 0 || end <= start) throw new Error("Daily reading generator returned invalid JSON");
     return JSON.parse(candidate.slice(start, end + 1));
 }
 
-export async function generateWebDigest(input: {
-    profile: DigestGenerationProfile;
-    interest: ResolvedDigestInterest;
-    allInterests: ResolvedDigestInterest[];
+export async function generateDailyReading(input: {
+    profile: ReadingGenerationProfile;
+    interest: DeliveryInterest;
+    allInterests: DeliveryInterest[];
     itemIndex: number;
     length: StoryLength;
     date: string;
     recentTopics: string[];
     entropyNonce: string;
-}): Promise<GeneratedDigestInput> {
+}): Promise<GeneratedReadingInput> {
     const { profile, interest, allInterests, itemIndex, length, date, recentTopics, entropyNonce } = input;
     const language = LANGUAGES[profile.targetLanguage].label;
     const level = PROFICIENCY_LEVELS.find((entry) => entry.id === profile.proficiency);
@@ -94,7 +94,7 @@ export async function generateWebDigest(input: {
     const interestLabels = allInterests.map((item) => item.label).join(", ");
 
     const prompt = `
-You are the source editor for a daily ${language} reading digest for one language learner.
+You are the source editor for a daily ${language} reading delivery for one language learner.
 
 CURRENT DATE: ${date}
 NONCE: ${entropyNonce}
@@ -103,7 +103,7 @@ LEARNER:
 - Proficiency: ${profile.proficiency}/6 (${level?.level ?? "intermediate"})
 - Vocabulary: ${level?.vocabulary ?? "level appropriate"}
 - Sentence guidance: ${level?.sentenceLength ?? "natural"}
-- Daily Digest interests: ${interestLabels}
+- Daily reading interests: ${interestLabels}
 - Primary interest for this piece: ${interest.label}
 - Learning goals: ${learningGoalLabels || "general fluency"}
 - Preferred voice: ${persona?.tone ?? "clear and engaging"}
@@ -148,7 +148,7 @@ Return only JSON with this exact shape:
         temperature: 0.35,
         maxTokens: 4000,
     });
-    const generated = generatedDigestSchema.parse(extractJson(response));
+    const generated = generatedReadingSchema.parse(extractJson(response));
     return {
         ...generated,
         paragraphs: generated.paragraphs.map((paragraph, paragraphIndex) => {

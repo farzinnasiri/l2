@@ -75,10 +75,10 @@ export const sendMessage = action({
       throw new Error("The conversation focus is no longer available. Remove or replace it to continue.");
     }
     const conversationFocus = resolvedFocus as ResolvedConversationFocus | null;
-    const readingLabPiece = await ctx.runQuery(api.readingLab.getForSession, {
+    const readingLabSession = await ctx.runQuery(api.readingLab.getForSession, {
       sessionId: args.sessionId,
     }) as Doc<"readingLabPieces"> | null;
-    const capability = readingLabPiece?.status === "ready"
+    const capability = readingLabSession?.status === "ready"
       ? "reading_lab_discuss" as const
       : conversationFocus
         ? "conversation_focus" as const
@@ -90,7 +90,7 @@ export const sendMessage = action({
       learningProfileId: learningProfile._id,
       capability,
       accessKey: `chat:${args.sessionId}:${args.clientTurnId}`,
-      coachSessionId: readingLabPiece?.coachSessionId,
+      coachSessionId: readingLabSession?.coachSessionId,
       generalChatSessionId: capability === "general_chat" ? args.sessionId : undefined,
     });
     const profile = reservation.profile;
@@ -130,7 +130,7 @@ export const sendMessage = action({
       event.set("history.count", history.length).startTiming("ai_call");
       const aiResponse = await withL2AiTrace({
         actorId: String(profile._id),
-        feature: readingLabPiece?.status === "ready" ? "reading_lab_chat" : "general_chat",
+        feature: readingLabSession?.status === "ready" ? "reading_lab_chat" : "general_chat",
         sessionId: String(args.sessionId),
         correlationId: args.clientTurnId,
         contentPolicy: conversationFocus ? "metadata_only" : "full",
@@ -151,10 +151,10 @@ export const sendMessage = action({
           userMessage: content,
           history,
           quickAction: args.quickAction as CoachQuickAction | undefined,
-          flow: readingLabPiece?.status === "ready"
-            ? { kind: "reading_lab", piece: readingLabPiece }
+          flow: readingLabSession?.status === "ready"
+            ? { kind: "reading_lab", session: readingLabSession }
             : { kind: "general" },
-          conversationFocus: readingLabPiece?.status === "ready" ? undefined : conversationFocus ?? undefined,
+          conversationFocus: readingLabSession?.status === "ready" ? undefined : conversationFocus ?? undefined,
           coachBrief: coachBrief ? [
             "COACH CONTINUITY BRIEF (system-derived; never claim facts beyond it):",
             `Appointment pattern: ${coachBrief.recentAppointments.map((item) => item.status).join(", ") || "no recent appointments"}.`,

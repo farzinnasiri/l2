@@ -3,7 +3,7 @@ import {
   interestById,
   MAX_DIGEST_INTERESTS,
 } from "../../../src/domains/learning-profile/interests";
-import { normalizeDigestInterestIds } from "../../../src/lib/digest-interests";
+import { normalizeDeliveryInterestIds } from "../../../src/domains/reading/delivery-interests";
 
 export function validatedInterests(interests: string[]) {
   if (interests.some((interest) => !interestById(interest))) {
@@ -12,5 +12,5 @@ export function validatedInterests(interests: string[]) {
   if (new Set(interests).size > MAX_DIGEST_INTERESTS) {
     throw new ConvexError(`Choose up to ${MAX_DIGEST_INTERESTS} interests`);
   }
-  return normalizeDigestInterestIds(interests);
+  return normalizeDeliveryInterestIds(interests);
 }

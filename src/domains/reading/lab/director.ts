@@ -1,6 +1,6 @@
 import { INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
 import type { CoachProfile } from "@/lib/coach/types";
-import { ADJACENT_TOPICS } from "@/lib/reading-lab-topics";
+import { ADJACENT_TOPICS } from "@/domains/reading/lab/topics";
 import { seededRandom, shuffleWithSeed } from "@/lib/deterministic-random";
 
 type TopicOverride = {
@@ -37,7 +37,7 @@ const ANGLES: Directive[] = [
   },
   {
     label: "unexpected consequence",
-    instruction: "Focus on a consequence people often miss, then let the piece unfold from there.",
+    instruction: "Focus on a consequence people often miss, then let the reading unfold from there.",
   },
   {
     label: "human cost",
@@ -68,7 +68,7 @@ const TAKES: DescribedDirective[] = [
   },
   {
     label: "provocative",
-    description: "Take a defensible opinion that gives the piece energy and direction.",
+    description: "Take a defensible opinion that gives the reading energy and direction.",
   },
 ];
 
@@ -121,7 +121,7 @@ const CONTENT_FORMS: Directive[] = [
   },
   {
     label: "two-sided pressure",
-    instruction: "Let two competing pressures shape the piece, then resolve or sharpen the tension.",
+    instruction: "Let two competing pressures shape the reading, then resolve or sharpen the tension.",
   },
 ];
 

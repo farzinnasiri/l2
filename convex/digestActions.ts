@@ -5,13 +5,13 @@ import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
-  generateWebDigest,
-  type DigestGenerationProfile,
-  type GeneratedDigestInput,
-} from "../src/lib/digest-generation";
-import { digestLengthFor } from "../src/lib/digest-policy";
+  generateDailyReading,
+  type ReadingGenerationProfile,
+  type GeneratedReadingInput,
+} from "./platform/ai/reading_generation";
+import { dailyReadingLength } from "../src/domains/reading/delivery-policy";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
-import { planDigestInterests, resolveDigestInterests } from "../src/lib/digest-interests";
+import { planDeliveryInterests, resolveDeliveryInterests } from "../src/domains/reading/delivery-interests";
 import { withL2AiTrace } from "./lib/aiTelemetry";
 
 type PrepareResult =
@@ -24,7 +24,7 @@ type PrepareResult =
       attemptCount: number;
       recentTopics: string[];
       recentInterestIds: string[];
-      profile: DigestGenerationProfile & {
+      profile: ReadingGenerationProfile & {
         domains: string[];
         interests: string[];
       };
@@ -56,29 +56,29 @@ export const generateForProfile = internalAction({
           "digest.date": claim.date,
           "digest.requested_count": claim.count,
         },
-      }, async (trace): Promise<GeneratedDigestInput[]> => {
+      }, async (trace): Promise<GeneratedReadingInput[]> => {
         event.set("ai.trace_id", trace.traceId);
-        const generatedItems: GeneratedDigestInput[] = [];
+        const generatedItems: GeneratedReadingInput[] = [];
         const { domains, interests, ...generationProfile } = claim.profile;
-        const interestPlan = planDigestInterests({
+        const interestPlan = planDeliveryInterests({
           interestIds: interests,
           legacyDomainIds: domains,
           date: claim.date,
           count: claim.count,
           recentInterestIds: claim.recentInterestIds,
         });
-        const allInterests = resolveDigestInterests(interests, domains);
+        const allInterests = resolveDeliveryInterests(interests, domains);
         for (let start = 0; start < claim.count; start += 2) {
           const indexes = Array.from(
             { length: Math.min(2, claim.count - start) },
             (_, offset) => start + offset,
           );
-          const batch = await Promise.all(indexes.map((index) => generateWebDigest({
+          const batch = await Promise.all(indexes.map((index) => generateDailyReading({
             profile: generationProfile,
             interest: interestPlan[index],
             allInterests,
             itemIndex: index,
-            length: digestLengthFor(generationProfile.proficiency, index),
+            length: dailyReadingLength(generationProfile.proficiency, index),
             date: claim.date,
             recentTopics: [...claim.recentTopics, ...generatedItems.map((item) => item.topic)],
             entropyNonce: `${args.learningProfileId}:${claim.date}:${index}:${crypto.randomUUID()}`,
