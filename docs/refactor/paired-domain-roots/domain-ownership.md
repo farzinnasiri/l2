@@ -1,0 +1,69 @@
+# Domain Ownership Map
+
+Status: accepted for the refactor on 2026-07-20.
+
+The mappings below are exhaustive by path family. A file matching more than one
+row belongs to the most specific row. Route entrypoints stay in `src/app` but
+their business logic moves to the listed domain.
+
+## Paired business domains
+
+| Target domain | Current frontend/shared sources | Current Convex sources |
+| --- | --- | --- |
+| `identity` | `auth-context`, `protected-route`, account portions of `settings-dialog`, `theme-*` ownership decisions | `users.ts`, `adminAccess.ts`, account-owned portions of `settings.ts`, auth helpers |
+| `learning-profile` | `language-context`, `language-profile-switcher`, `onboarding-provider`, `onboarding/**`, `onboarding-flow`, `types/user`, onboarding/language/interest constants, profile portions of settings and introduction walkthrough | `learningProfiles.ts`, profile portions of `users.ts`, commitment narration modules and profile validators |
+| `vocabulary` | `add-term-modal`, `term-card`, `term-list`, `meanings-editor`, `magic-wand-picker`, `quick-capture-launcher`, term pages/library route, term types/mappers | `terms.ts`, term validators, vocabulary-related AI operations |
+| `practice` | `components/practice/**`, practice route, `practice-logic`, `practice-config` | `practice.ts`, `practiceActions.ts`, practice validators/session schema |
+| `learning-plan` | `mastery-missions`, `language-battery`, level components, `learning-actions-panel`, mastery types, learning-target catalog where used for plan launches, home plan projection | `mastery.ts`, `dashboard.ts` plan projection, `learningActions.ts`, `lib/mastery/**`, mastery validators/tables and activity-evidence calls |
+| `reading` | feed route, `components/digest/**`, `content-context`, content/text-selection types, digest/reading modules and constants, reading mappers | `digest*.ts`, `readingImport*.ts`, `readingImports.ts`, reading portions of schema/validators/crons/http |
+| `coaching` | chat route shell, chat components not owned by specialized modes, coach prompt/runtime modules, conversation-focus types/constants/hooks, chat storage, chat mappers, `home-coach-preview` | `chat.ts`, `chatActions.ts`, `coachBriefs.ts`, `lib/aiAccess.ts`, chat/focus/session validators and tables |
+| `guided-learning` | `guided-learning-flow`, `lib/guided-learning/**`, learning-target catalog/types when used by guided learning | `guidedLearning.ts`, `guidedLearningActions.ts`, guided-learning validators/tables |
+| `roleplay` | roleplay chat components, roleplay hooks, `lib/roleplay/**`, roleplay types | `roleplay.ts`, `roleplayActions.ts`, roleplay validators/tables |
+| `coach-access` | `coach-availability-provider`, `components/coach/**`, `l2-availability-companion`, coach availability types/constants/presentation | `accessPlans.ts`, `coachAccess.ts`, `coachAvailability.ts`, `coachAppointmentScheduler.ts`, `coachPolicies.ts`, `coachReminders.ts`, `pushSubscriptions.ts`, `pushNotifications.ts`, email reminder template, `lib/coachAvailability/**`, related schema/validators/crons |
+
+## Platform ownership
+
+| Target platform | Current sources |
+| --- | --- |
+| `src/platform/ai` and `convex/platform/ai` | `src/lib/ai-service`, `src/constants/ai-models`, backend action adapters that call AI providers |
+| `src/platform/observability` and `convex/platform/observability` | `ai-telemetry/**`, `wide-events/**`, `posthog`, `posthog-observability`, `instrumentation-client`, `convex/observability.ts`, `convex/lib/aiTelemetry.ts`, `convex/lib/observability.ts` |
+| `src/platform/audio` | `LiveWaveform`, `useAudioRecorder`, `audio-utils`, `tts-*`, `tts-context`, `tts-play-button` |
+| `src/platform/sensory` | `sound-effects-provider`, `sensory-ui/**`, L2 expression event plumbing and face sequencing when not domain-owned |
+| `src/platform/browser` | PWA config, proxy-visible manifest rule, service-worker cleanup, theme bootstrap/storage, client provider |
+| `convex/platform/notifications` | push delivery implementation and email/push vendor adapters after coach-access policy is extracted |
+
+## Route-local and shared UI ownership
+
+| Path family | Decision |
+| --- | --- |
+| `src/app/**/page.tsx`, layouts, metadata | Remain route entrypoints; move business state and workflow to domains |
+| `src/components/ui/**` | Remain domain-neutral visual primitives |
+| `src/components/landing-page/**`, root landing route, robots, sitemap | Remain route-local marketing; excluded from business-domain moves |
+| `src/app/globals.css`, durable theme components, `src/constants/ui.ts` | Remain shared presentation until a durable design-system module earns a move |
+| `src/lib/utils.ts` | Remain a small domain-neutral utility |
+| `src/constants/features.ts` | Remain the cross-cutting experimental-feature registry |
+| `src/constants/languages.ts` | Move to learning-profile public model; platform adapters may consume it |
+| `src/lib/deterministic-random.ts` | Move to the first owning domain; duplicate only if algorithms have different domain meaning |
+| `src/lib/convex-mappers.ts` | Delete by moving each mapper to its owning domain client adapter |
+| `convex/schema.ts`, `convex/migrations.ts` | Remain framework roots; import domain validators/migrations where supported |
+| `convex/validators.ts` | Temporary compatibility export; empty by domain and delete in Phase 8/9 |
+| `convex/http.ts`, `convex/crons.ts`, `convex/convex.config.ts`, `convex/auth.config.ts` | Remain framework composition roots |
+| `convex/_generated/**` | Generated; never hand-edit |
+
+## Dependency direction
+
+```text
+route -> domain UI/controller -> domain interface/model
+                                      |
+                                      v
+                               browser adapter
+
+Convex registered interface -> Convex domain implementation -> domain model/policy
+                                      |
+                                      v
+                               platform adapter
+```
+
+No Convex module may import `src/app`, `src/components`, `src/hooks`, or a
+browser adapter. Cross-domain calls use public domain interfaces; they do not
+deep-import another domain's implementation.

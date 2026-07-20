@@ -1,0 +1,60 @@
+# Test Disposition Ledger
+
+Baseline: 44 files, 186 tests, all passing on 2026-07-20.
+
+No net-new tests are allowed during this refactor. `Rewrite` means replace the
+current test at the owning domain interface and delete the old test in the same
+phase. `Keep` means the current interface already protects a durable invariant;
+it may move mechanically. `Delete` means no replacement.
+
+| Current test | Decision | Protected invariant or reason | Phase |
+| --- | --- | --- | --- |
+| `convex/accessPlans.test.ts` | Rewrite | plan assignment, grant resolution, authorization | 5 |
+| `convex/chat.test.ts` | Rewrite | owned turn/focus persistence and idempotency | 6 |
+| `convex/coachAccess.test.ts` | Rewrite/consolidate | capability decisions and usage enforcement | 5 |
+| `convex/coachAvailability.test.ts` | Rewrite/consolidate | schedule ownership, occurrences, rescheduling | 5 |
+| `convex/coachPolicies.test.ts` | Rewrite/consolidate | active version and safe policy resolution | 5 |
+| `convex/coachReminders.test.ts` | Rewrite | idempotent delivery and retry outcome | 5 |
+| `convex/commitmentNarration.test.ts` | Delete | asset/config shape; no durable domain behavior | 2 |
+| `convex/digest.test.ts` | Rewrite | generation claim, ownership, progress/completion | 4 |
+| `convex/learningProfiles.test.ts` | Rewrite/consolidate | profile setup/commitment transition | 2 |
+| `convex/lib/coachAvailability/policy.test.ts` | Rewrite/consolidate | policy bounds through coach-access interface | 5 |
+| `convex/lib/coachAvailability/schedule.test.ts` | Rewrite/consolidate | schedule validation through coach-access interface | 5 |
+| `convex/lib/coachAvailability/time.test.ts` | Keep/move | timezone conversion correctness | 5 |
+| `convex/lib/mastery/battery.test.ts` | Rewrite | language battery from activity evidence | 3 |
+| `convex/lib/mastery/planner.test.ts` | Rewrite | deterministic learning-plan selection outcomes | 3 |
+| `convex/pushSubscriptions.test.ts` | Rewrite/consolidate | delivery retry/disable behavior | 5 |
+| `convex/readingImports.test.ts` | Rewrite | ownership and import lifecycle | 4 |
+| `convex/roleplay.test.ts` | Rewrite | owned/idempotent roleplay lifecycle | 7 |
+| `convex/users.test.ts` | Rewrite/consolidate | authenticated account/profile ownership | 2 |
+| `src/components/coach/coach-hours-designer-model.test.ts` | Rewrite smaller | durable schedule round-trip only; delete copy formatting assertions | 5 |
+| `src/components/landing-page/landing-language.test.ts` | Delete | marketing configuration/copy wiring | 1 |
+| `src/components/landing-page/landing-page-scroll.test.ts` | Delete | implementation threshold table | 1 |
+| `src/components/navigation-dock.test.ts` | Delete | duplicated route/auth wiring list | 1 |
+| `src/components/onboarding/commitment-content.test.ts` | Delete | exact content/order/config wiring | 2 |
+| `src/lib/ai-telemetry/adapters/posthog.test.ts` | Rewrite/consolidate | vendor mapping only where privacy/usage can regress | 8 |
+| `src/lib/ai-telemetry/index.test.ts` | Rewrite smaller | tracing outcome and failure isolation | 8 |
+| `src/lib/coach/availability-presentation.test.ts` | Delete | exact presentation prose | 5 |
+| `src/lib/coach/conversation-focus-prompt.test.ts` | Rewrite smaller | injection resistance and source budgeting, not prose | 6 |
+| `src/lib/coach/general-chat-prompt.test.ts` | Delete | literal prompt fragments | 6 |
+| `src/lib/digest-interests.test.ts` | Rewrite smaller | valid normalization and fair rotation; delete catalog-size assertions | 4 |
+| `src/lib/digest-policy.test.ts` | Rewrite | allocation/eligibility outcomes | 4 |
+| `src/lib/guided-learning/curriculum.test.ts` | Delete | catalog count/completeness shape | 7 |
+| `src/lib/guided-learning/domain.test.ts` | Rewrite/consolidate | evidence, support, completion transitions | 7 |
+| `src/lib/guided-learning/runtime.test.ts` | Delete | literal prompt fragments | 7 |
+| `src/lib/home-brief.test.ts` | Delete | greeting copy and implementation stability | 8 |
+| `src/lib/l2-expression-events.test.ts` | Delete | configuration/sequence shape | 8 |
+| `src/lib/onboarding-flow.test.ts` | Rewrite smaller | setup/edit eligibility outcomes, not exact arrays | 2 |
+| `src/lib/pwa-config.test.ts` | Delete | source substring and manifest wiring | 1 |
+| `src/lib/reading-import.test.ts` | Keep/move | loss prevention and binary request encoding | 4 |
+| `src/lib/reading-playback.test.ts` | Rewrite smaller | target/translation ordering and visible position | 1, 4 |
+| `src/lib/roleplay/roleplay-domain.test.ts` | Rewrite/consolidate | lifecycle, bounds, deterministic review | 7 |
+| `src/lib/sensory-ui/config/sensory-ui.test.ts` | Delete | function identity/config wiring | 8 |
+| `src/lib/theme-color-bootstrap.test.ts` | Keep/move | pre-paint storage validation | 8 |
+| `src/lib/wide-events/builder.test.ts` | Rewrite smaller | emission and failure isolation | 8 |
+| `src/lib/wide-events/sinks/posthog-sink.test.ts` | Rewrite/consolidate | privacy/redaction before external delivery | 8 |
+
+## Phase rule
+
+Before each phase commit, update this ledger with `done` beside every processed
+row and record the new total. A test move alone does not count as a rewrite.

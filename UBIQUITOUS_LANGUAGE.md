@@ -1,0 +1,168 @@
+# Ubiquitous Language
+
+> Accepted vocabulary for the paired-domain-roots refactor as of 2026-07-20.
+> Revisions require updating the rename ledger before applying production names.
+
+## People and profiles
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Learner** | The person using L2 to develop one or more languages. | User, account, profile |
+| **User Identity** | The authenticated Clerk identity used to establish who the learner is. | Learner, user profile |
+| **Learning Profile** | One learner's language-specific learning context and preferences. | UserProfile, profile, language workspace |
+| **Active Learning Profile** | The learning profile currently selected by the learner. | Active language, current user profile |
+| **Learning Language** | The language associated with a learning profile. | Target language, L2 language, profile language |
+| **Proficiency Level** | The learner's current self-reported ability in a learning language. | Level, proficiency, CEFR level |
+| **Coach Style** | The learner-selected conversational tone and correction posture used by L2. | Persona, personality, tutor persona |
+| **Learning Goal** | A long-term outcome the learner wants from a learning language. | Mission, objective, use case |
+| **Training Rhythm** | The learner's preferred intensity and cadence for learning activity. | Pace, schedule, frequency |
+| **Exposure Channel** | A real-life setting in which the learner encounters the learning language. | Environment, context, source |
+| **Interest Area** | A broad subject area used to personalize learning material. | Domain, learning domain, category |
+| **Interest** | A specific topic used to personalize readings and activities. | Content focus, precise interest, domain |
+
+## Vocabulary and practice
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Term** | A word or phrase the learner has saved for later use and review. | Vocabulary item, word, card |
+| **Meaning** | One translation and usage interpretation attached to a term. | Definition, gloss, translation record |
+| **Review Outcome** | The learner's demonstrated result for one term during review. | Rating, answer, SRS result |
+| **Practice Session** | A bounded activity in which selected terms are exercised and outcomes recorded. | Review session, drill, practice flow |
+| **Practice Task** | One learner action inside a practice session. | Exercise, question, challenge |
+
+## Learning plan
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Learning Plan** | The dated set of learning activities selected for one learning profile. | Mastery plan, daily plan, curriculum |
+| **Learning Activity** | One actionable item in a learning plan. | Mastery mission, mission, learning action |
+| **Activity Family** | The learning capability an activity develops, such as retrieval or production. | Mastery family, category, mode |
+| **Activity Evidence** | A durable outcome showing that a learning activity was attempted or completed. | Mastery evidence, progress event, result |
+| **Language Battery** | The product's short-term readiness indicator derived from recent learning activity. | Mastery battery, energy, score |
+| **Level Readiness** | Evidence that the learner is ready to advance beyond the current proficiency level. | Mastery, level progress, completion |
+
+## Readings
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Reading** | A persisted readable artifact in the learner's learning language. | ContentItem, digest item, piece, article |
+| **Daily Delivery** | The scheduled allocation of personalized readings to a learning profile. | Daily digest, feed generation, digest item |
+| **Imported Reading** | A reading created from text, images, or a PDF supplied by the learner. | Import, uploaded content, digest item |
+| **Reading Lab Session** | A coached workflow that creates and works through a custom reading. | Reading Lab piece, reading flow, lab artifact |
+| **Reading Progress** | The learner's persisted position and completion state for a reading. | Read progress, content status, reader state |
+| **Reading Selection** | A bounded excerpt selected from a reading for lookup or discussion. | Text selection, focus text, highlighted content |
+
+## Coaching and learning experiences
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Coach Session** | The top-level bounded interaction between a learner and L2 in one learning profile. | Chat session, conversation session, thread |
+| **General Conversation** | A coach-session mode for open-ended conversation without a specialized activity. | Chat, tutor mode, general chat |
+| **Conversation Focus** | Terms or a reading deliberately attached as material for a general conversation. | Context, attachment, selected content |
+| **Coach Turn** | One learner message and L2 response recorded as an interaction unit. | Chat turn, message pair, exchange |
+| **Guided Learning Session** | A coach-session mode that develops one learning target through adaptive evidence. | Lesson, tutor session, guided flow |
+| **Learning Target** | One observable language capability a guided-learning session aims to develop. | Topic, goal, objective |
+| **Roleplay Session** | A coach-session mode in which the learner participates in a simulated situation. | Scenario, simulation, roleplay flow |
+| **Roleplay Scenario** | The setting, roles, stakes, objectives, and scene structure for a roleplay session. | Situation, prompt, simulation |
+| **Roleplay Review** | The evidence-based assessment produced after a roleplay session. | Score, feedback, summary |
+
+## Coach access and time
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Access Plan** | A versioned commercial or operational definition of coach access. | Subscription, tier, policy |
+| **Coach Entitlement** | The effective coach-access configuration resolved for a learner. | Access, plan, permissions |
+| **Access Grant** | A time-bounded or manual override to a learner's normal entitlement. | Exception, permission, admin access |
+| **Coach Policy** | The versioned rules and limits used to derive coach capabilities. | Settings, plan, configuration |
+| **Coach Schedule** | The learner's recurring chosen times for full coach availability. | Availability, coach hours, calendar |
+| **Coach Appointment** | One materialized occurrence of the coach schedule. | Occurrence, slot, session, window |
+| **Availability Window** | The time interval during which an appointment makes full coach capability available. | Appointment, occurrence, schedule |
+| **Coach Capability** | One coach operation that may be allowed or denied at a particular moment. | Permission, feature, action |
+| **Capability Decision** | The current allow/deny result for one coach capability and its relevant timing. | Access check, availability, claim |
+| **Access Claim** | A short-lived reservation authorizing a specific coach operation. | Lease, lock, permission |
+| **Usage Budget** | A period-bounded allowance for limited coach use. | Limit, quota, allowance |
+
+## Relationships
+
+- A **Learner** has one **User Identity** and one or more **Learning Profiles**.
+- A **Learning Profile** belongs to exactly one **Learner** and exactly one
+  **Learning Language**.
+- One **Learning Profile** is the learner's **Active Learning Profile** at a
+  time.
+- A **Learning Profile** has zero or more **Interest Areas**, **Interests**,
+  **Learning Goals**, and **Exposure Channels**.
+- A **Term**, **Reading**, **Practice Session**, **Learning Plan**, and **Coach
+  Session** belong to exactly one **Learning Profile**.
+- A **Learning Plan** contains one or more **Learning Activities**; an activity
+  may be completed by a practice, reading, capture, guided-learning, or roleplay
+  outcome.
+- A **Coach Session** has exactly one mode: **General Conversation**, **Reading
+  Lab Session**, **Guided Learning Session**, or **Roleplay Session**.
+- A **Conversation Focus** belongs to a **General Conversation** and refers to
+  terms or one reading owned by the same learning profile.
+- A **Coach Schedule** materializes zero or more **Coach Appointments**.
+- A **Coach Entitlement**, active **Access Grants**, current **Coach Policy**,
+  **Coach Appointment**, and **Usage Budget** determine a **Capability Decision**.
+- An allowed **Capability Decision** may produce an **Access Claim** for one
+  coach operation.
+
+## Example dialogue
+
+> **Developer:** "When a **Learner** switches Italian to Spanish, are they
+> changing the **Learning Language** on the same **Learning Profile**?"
+
+> **Domain expert:** "No. They select a different **Learning Profile**. Terms,
+> readings, learning plans, and coach sessions remain owned by their original
+> profile."
+
+> **Developer:** "If the Spanish profile starts a roleplay during a scheduled
+> time, is the **Coach Appointment** also the **Roleplay Session**?"
+
+> **Domain expert:** "No. The appointment creates an **Availability Window**.
+> The **Capability Decision** may then allow a new **Roleplay Session** inside a
+> **Coach Session**."
+
+> **Developer:** "And finishing that roleplay can complete a **Learning
+> Activity**?"
+
+> **Domain expert:** "Yes. The roleplay produces **Activity Evidence**; the
+> **Learning Plan** owns the activity transition."
+
+## Flagged ambiguities
+
+- `UserProfile` currently combines global learner data with one
+  **Learning Profile**. Replace it with explicit projections; do not keep the
+  ambiguous name.
+- `targetLanguage` and `language` refer to the same **Learning Language**. Pick
+  one code term after the persistence migration is designed.
+- `domain` currently means both an architectural ownership area and a broad
+  personalization topic. Use **Interest Area** for the product concept and
+  reserve domain for architecture discussion.
+- `interests` and current `domains` are both personalization inputs at different
+  specificity. Keep **Interest** and **Interest Area** distinct and define how
+  legacy values are migrated.
+- `persona` is a general word but currently configures L2's conversational and
+  correction behavior. Use **Coach Style** unless product discovery establishes
+  a broader meaning.
+- `mission` currently means a long-term learning goal, an item selected by the
+  mastery planner, and sometimes a UI launch. Use **Learning Goal** for learner
+  intent and **Learning Activity** for an actionable plan item.
+- `learningActions` appears to store recurring issues to work on, not actions
+  already taken. Rename the concept after confirming its product meaning.
+- `digestItems` stores both scheduled and imported readable artifacts. The
+  domain entity should be **Reading**; **Daily Delivery** describes scheduling,
+  not the entity.
+- `Reading Lab piece` mixes a generated artifact with a session lifecycle.
+  Decide whether the persisted record is a **Reading Lab Session** containing a
+  reading or a reading plus a separate session before renaming it.
+- `chatSessions` and `coachSessions` overlap, and `legacyChatSessionId` confirms
+  an unfinished model transition. Establish **Coach Session** as the top-level
+  concept, then define whether general conversation needs a separate child
+  record.
+- `availability`, `appointment occurrence`, and `coach session` are sometimes
+  used as if interchangeable. They are respectively a time interval, a
+  scheduled event, and an interaction.
+- `mastery` is used for battery, plan, mission, evidence, and level progress even
+  though several of those represent short-term activity rather than mastery.
+  Keep **Level Readiness** only for advancement evidence and use the more
+  specific learning-plan terms elsewhere.
