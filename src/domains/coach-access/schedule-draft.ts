@@ -1,7 +1,7 @@
 import { MoonStar, Sun, SunMedium, Sunrise, Sunset } from "lucide-react";
-import type { CoachScheduleDraft } from "@/types/coach-availability";
+import type { CoachScheduleDraft } from "@/domains/coach-access/model";
 
-export type CoachHoursAllowance = {
+export type ScheduleDesignerAllowance = {
   minDays: number;
   maxDays: number;
   slotDurationMinutes: number;
@@ -65,7 +65,7 @@ export const COMMITMENT_LEVELS = {
   7: { emoji: "🔥", coachLine: "Every day? I’m in.", color: "oklch(0.58 0.2 25)" },
 } as const;
 
-export const FRONTEND_PREVIEW_ALLOWANCE: CoachHoursAllowance = {
+export const FRONTEND_PREVIEW_ALLOWANCE: ScheduleDesignerAllowance = {
   minDays: 2,
   maxDays: 7,
   slotDurationMinutes: 180,
@@ -76,7 +76,7 @@ export const FRONTEND_PREVIEW_ALLOWANCE: CoachHoursAllowance = {
   reminderOffsetsMinutes: [15, 30, 60],
 };
 
-export function dayPartsForAllowance(allowance: CoachHoursAllowance): DayPart[] {
+export function dayPartsForAllowance(allowance: ScheduleDesignerAllowance): DayPart[] {
   return DEFAULT_DAY_PARTS.map((part, index) => ({
     ...part,
     startMinute: allowance.offeredStartMinutes[index] ?? part.startMinute,
@@ -130,14 +130,14 @@ export function compactRange(startMinute: number, durationMinutes: number) {
   return `${compactTime(startMinute)}–${compactTime(startMinute + durationMinutes)}`;
 }
 
-export function scheduleSummary(schedule: DaySchedule, allowance: CoachHoursAllowance) {
+export function scheduleSummary(schedule: DaySchedule, allowance: ScheduleDesignerAllowance) {
   if (schedule.allDay) return ["All offered times"];
   return dayPartsForAllowance(allowance)
     .filter((part) => schedule.slotIds.includes(part.id))
     .map((part) => `${part.label} · ${formatRange(schedule.customStarts?.[part.id] ?? part.startMinute, allowance.slotDurationMinutes)}`);
 }
 
-export type CoachHoursPresentation = {
+export type CoachSchedulePresentation = {
   dayPhrase: string;
   durationPhrase: string;
   timePhrase: string;
@@ -146,11 +146,11 @@ export type CoachHoursPresentation = {
   complete: boolean;
 };
 
-export function deriveCoachHoursPresentation(
+export function deriveCoachSchedulePresentation(
   daysPerWeek: number,
   schedule: ScheduleDraft,
-  allowance: CoachHoursAllowance,
-): CoachHoursPresentation {
+  allowance: ScheduleDesignerAllowance,
+): CoachSchedulePresentation {
   const selectedSchedules = DAYS.flatMap((day) => schedule[day.value] ? [schedule[day.value]] : []);
   const selectedDayCount = selectedSchedules.length;
   const ordinaryPartIds = selectedSchedules.flatMap((daySchedule) => selectedSlotIds(daySchedule));
@@ -177,7 +177,7 @@ export function deriveCoachHoursPresentation(
 
 export function scheduleDraftFromCoachDraft(
   draft: CoachScheduleDraft,
-  allowance: CoachHoursAllowance,
+  allowance: ScheduleDesignerAllowance,
 ): ScheduleDraft {
   const parts = dayPartsForAllowance(allowance);
   const slotsByDay = new Map<number, number[]>();
@@ -213,7 +213,7 @@ export function scheduleDraftFromCoachDraft(
 
 export function coachDraftFromScheduleDraft(
   schedule: ScheduleDraft,
-  allowance: CoachHoursAllowance,
+  allowance: ScheduleDesignerAllowance,
   options: Pick<CoachScheduleDraft, "timeZone" | "notificationsEnabled" | "reminderOffsetMinutes">,
 ): CoachScheduleDraft {
   const parts = dayPartsForAllowance(allowance);

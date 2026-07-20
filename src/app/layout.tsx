@@ -15,7 +15,7 @@ import { ThemeColorProvider } from "@/components/theme-color-provider";
 import { SoundEffectsProvider } from "@/components/sound-effects-provider";
 import { buildThemeColorBootstrapScript } from "@/lib/theme-color-bootstrap";
 import { PostHogObservability } from "@/components/posthog-observability";
-import { CoachAvailabilityProvider } from "@/components/coach-availability-provider";
+import { CoachAccessProvider } from "@/domains/coach-access/ui/coach-access-provider";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -85,7 +85,7 @@ export default function RootLayout({
                     <WalkthroughProvider>
                       <FilterProvider>
                         <LanguageProvider>
-                          <CoachAvailabilityProvider>
+                          <CoachAccessProvider>
                             <TTSProvider>
                               <SoundEffectsProvider>
                                 <ReadingProvider>
@@ -97,7 +97,7 @@ export default function RootLayout({
                                 </ReadingProvider>
                               </SoundEffectsProvider>
                             </TTSProvider>
-                          </CoachAvailabilityProvider>
+                          </CoachAccessProvider>
                         </LanguageProvider>
                       </FilterProvider>
                     </WalkthroughProvider>

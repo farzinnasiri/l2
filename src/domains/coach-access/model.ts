@@ -1,8 +1,22 @@
-import type { Id } from "../../convex/_generated/dataModel";
+import type { Id } from "../../../convex/_generated/dataModel";
 
-export type CoachAvailabilityState = "limited" | "available";
+export type CoachAccessState = "limited" | "available";
 export type CoachAccessMode = "limited" | "available" | "unrestricted";
 export type MissionAvailability = "anytime" | "coach_window";
+export type EntitlementAccessMode = "standard" | "unrestricted";
+export type EntitlementSource = "default" | "subscription" | "billing" | "manual";
+
+export type AccessPlan = {
+  key: string;
+  version: number;
+  coachPolicyKey: string;
+};
+
+export type AccessGrant = {
+  scope: "all" | "coach";
+  mode: "unrestricted";
+  expiresAt?: number;
+};
 
 export type CoachCapability =
   | "general_chat"
@@ -58,6 +72,28 @@ export type CoachPolicySettings = {
   notificationsEnabled: boolean;
 };
 
+export type CoachPolicy = {
+  key: string;
+  version: number;
+  settings: CoachPolicySettings;
+};
+
+export type CoachEntitlement = {
+  planKey: string;
+  planVersion: number;
+  policyKey: string;
+  policyVersion: number;
+  settings: CoachPolicySettings;
+  source: EntitlementSource;
+  accessMode: EntitlementAccessMode;
+  allAccessMode: EntitlementAccessMode;
+  unrestricted: boolean;
+  unrestrictedAll: boolean;
+  accessGrantExpiresAt?: number;
+  allAccessGrantExpiresAt?: number;
+  fallback: boolean;
+};
+
 export type CoachScheduleSlot = {
   weekday: number;
   startMinute: number;
@@ -81,7 +117,7 @@ export type CoachScheduleAllowance = {
   reminderOffsetsMinutes: number[];
 };
 
-export type CoachOccurrenceView = {
+export type CoachAppointment = {
   id: Id<"coachAppointmentOccurrences">;
   localDate: string;
   timeZone: string;
@@ -103,38 +139,53 @@ export type CoachAccessErrorCode =
   | "COACH_SCHEDULE_CHANGE_LIMIT"
   | "COACH_RESCHEDULE_LIMIT";
 
-export type CoachCapabilityDecision = {
+export type CapabilityDecision = {
   allowed: boolean;
   code?: string;
   availableAt?: number;
-  occurrenceId?: Id<"coachAppointmentOccurrences">;
+  appointmentId?: Id<"coachAppointmentOccurrences">;
   leaseExpiresAt?: number;
 };
 
-export type CoachAvailabilityView = {
-  state: CoachAvailabilityState;
+export type AvailabilityWindow = {
+  startAt: number;
+  endAt: number;
+};
+
+export type UsageBudget = {
+  limit: number;
+  used: number;
+  reserved: number;
+  remaining: number;
+  sessionLimit: number;
+  sessionsUsed: number;
+  sessionsRemaining: number;
+  resetsAt: number;
+};
+
+export type AccessClaim = {
+  id: Id<"coachAccessClaims">;
+  capability: CoachCapability;
+  accessMode: CoachAccessMode;
+  appointmentId?: Id<"coachAppointmentOccurrences">;
+  leaseExpiresAt?: number;
+};
+
+export type CoachAccessView = {
+  state: CoachAccessState;
   accessMode: CoachAccessMode;
   scheduleRequired: boolean;
   timeZone: string;
   presentationNow: number;
   nextTransitionAt: number | null;
-  activeOccurrence: CoachOccurrenceView | null;
-  nextOccurrence: CoachOccurrenceView | null;
-  nextAvailabilityWindow: { startAt: number; endAt: number } | null;
-  limitedChat: {
-    limit: number;
-    used: number;
-    reserved: number;
-    remaining: number;
-    sessionLimit: number;
-    sessionsUsed: number;
-    sessionsRemaining: number;
-    resetsAt: number;
-  };
+  activeAppointment: CoachAppointment | null;
+  nextAppointment: CoachAppointment | null;
+  nextAvailabilityWindow: AvailabilityWindow | null;
+  limitedChat: UsageBudget;
   freeConversation: {
     startedAt: number | null;
     endsAt: number | null;
   };
-  capabilities: Record<CoachCapability, CoachCapabilityDecision>;
+  capabilities: Record<CoachCapability, CapabilityDecision>;
   policy: CoachPolicySettings;
 };

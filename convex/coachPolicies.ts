@@ -6,11 +6,11 @@ import {
   activePolicy,
   cachePolicyForEntitlement,
   coachScheduleAllowance,
-  effectiveCoachPolicy,
+  resolveCoachEntitlement,
   getOrSeedActivePolicy,
   requireAdmin,
   validateCoachPolicy,
-} from "./lib/coachAvailability/policy";
+} from "./domains/coach_access/policy";
 import { requireUserId } from "./users";
 
 export const getCurrent = query({
@@ -24,13 +24,13 @@ export const getCurrent = query({
   })),
   handler: async (ctx) => {
     const userId = await requireUserId(ctx);
-    const policy = await effectiveCoachPolicy(ctx, userId);
-    return !policy.fallback ? {
-      policyKey: policy.policyKey,
-      sourceVersion: policy.version,
-      source: policy.source,
-      effectivePolicy: policy.settings,
-      scheduleAllowance: coachScheduleAllowance(policy.settings, policy.unrestricted),
+    const entitlement = await resolveCoachEntitlement(ctx, userId);
+    return !entitlement.fallback ? {
+      policyKey: entitlement.policyKey,
+      sourceVersion: entitlement.policyVersion,
+      source: entitlement.source,
+      effectivePolicy: entitlement.settings,
+      scheduleAllowance: coachScheduleAllowance(entitlement.settings, entitlement.unrestricted),
     } : null;
   },
 });

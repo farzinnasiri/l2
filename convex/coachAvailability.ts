@@ -2,31 +2,31 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import {
-  coachOccurrenceSourceValidator,
-  coachOccurrenceStatusValidator,
+  coachAppointmentSourceValidator,
+  coachAppointmentStatusValidator,
   coachPolicySettingsValidator,
   coachScheduleAllowanceValidator,
   coachScheduleDraftValidator,
   coachScheduleSlotValidator,
 } from "./validators";
 import { requireCompletedLearningProfile } from "./learningProfiles";
-import { coachScheduleAllowance, effectiveCoachPolicy } from "./lib/coachAvailability/policy";
-import { materializeSchedule, validateScheduleDraft } from "./lib/coachAvailability/schedule";
-import { ensureScheduleForSetup } from "./lib/coachAvailability/setup";
-import { addLocalDays, instantForLocal, localDateAt, nextLocalMidnight } from "./lib/coachAvailability/time";
-import type { CoachCapability, CoachPolicySettings } from "../src/types/coach-availability";
+import { coachScheduleAllowance, resolveCoachEntitlement } from "./domains/coach_access/policy";
+import { materializeSchedule, validateScheduleDraft } from "./domains/coach_access/schedule";
+import { ensureScheduleForSetup } from "./domains/coach_access/setup";
+import { addLocalDays, instantForLocal, localDateAt, nextLocalMidnight } from "./domains/coach_access/time";
+import type { CoachCapability, CoachPolicySettings } from "../src/domains/coach-access/model";
 import { internal } from "./_generated/api";
 import { emitSuccess } from "./lib/observability";
-import { activeCoachOccurrence, nextCoachWindow } from "./lib/coachAvailability/occurrences";
+import { activeCoachAppointment, nextAvailabilityWindow } from "./domains/coach_access/appointments";
 
-const occurrenceViewValidator = v.object({
+const coachAppointmentValidator = v.object({
   id: v.id("coachAppointmentOccurrences"),
   localDate: v.string(),
   timeZone: v.string(),
   startAt: v.number(),
   endAt: v.number(),
-  status: coachOccurrenceStatusValidator,
-  source: coachOccurrenceSourceValidator,
+  status: coachAppointmentStatusValidator,
+  source: coachAppointmentSourceValidator,
   exceptionId: v.optional(v.id("coachScheduleExceptions")),
 });
 
@@ -34,7 +34,7 @@ const capabilityDecisionValidator = v.object({
   allowed: v.boolean(),
   code: v.optional(v.string()),
   availableAt: v.optional(v.number()),
-  occurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
+  appointmentId: v.optional(v.id("coachAppointmentOccurrences")),
   leaseExpiresAt: v.optional(v.number()),
 });
 
@@ -53,7 +53,7 @@ const capabilitiesValidator = v.object({
   structured_finalize: capabilityDecisionValidator,
 });
 
-function occurrenceView(item: Doc<"coachAppointmentOccurrences"> | null) {
+function coachAppointmentView(item: Doc<"coachAppointmentOccurrences"> | null) {
   return item ? {
     id: item._id,
     localDate: item.localDate,
@@ -74,12 +74,12 @@ function decisions(input: {
   policy: CoachPolicySettings;
   now: number;
 }) {
-  const result = {} as Record<CoachCapability, { allowed: boolean; code?: string; availableAt?: number; occurrenceId?: Id<"coachAppointmentOccurrences">; leaseExpiresAt?: number }>;
+  const result = {} as Record<CoachCapability, { allowed: boolean; code?: string; availableAt?: number; appointmentId?: Id<"coachAppointmentOccurrences">; leaseExpiresAt?: number }>;
   const structured = new Set(input.policy.enabledStructuredFlows);
   const availableAt = input.next?.startAt;
   const available = input.unrestricted || Boolean(input.active);
   const unavailable = { allowed: false, code: "COACH_CAPABILITY_UNAVAILABLE", ...(availableAt ? { availableAt } : {}) };
-  const allowed = { allowed: true, ...(input.active ? { occurrenceId: input.active._id, leaseExpiresAt: input.active.endAt + input.policy.structuredFlowGraceMinutes * 60_000 } : {}) };
+  const allowed = { allowed: true, ...(input.active ? { appointmentId: input.active._id, leaseExpiresAt: input.active.endAt + input.policy.structuredFlowGraceMinutes * 60_000 } : {}) };
   const freeConversationOpen = !input.active?.freeConversationEndsAt || input.now < input.active.freeConversationEndsAt;
   result.general_chat = input.unrestricted
     ? allowed
@@ -106,12 +106,12 @@ async function profileSchedule(ctx: Parameters<typeof requireCompletedLearningPr
   return { ...owned, schedule };
 }
 
-async function setOccurrenceMissionsBlocked(
+async function setAppointmentActivitiesBlocked(
   ctx: MutationCtx,
-  occurrenceId: Id<"coachAppointmentOccurrences">,
+  appointmentId: Id<"coachAppointmentOccurrences">,
   blocked: boolean,
 ) {
-  const plan = await ctx.db.query("masteryPlans").withIndex("by_appointmentOccurrenceId", (q) => q.eq("appointmentOccurrenceId", occurrenceId)).unique();
+  const plan = await ctx.db.query("masteryPlans").withIndex("by_appointmentOccurrenceId", (q) => q.eq("appointmentOccurrenceId", appointmentId)).unique();
   if (!plan) return;
   const missions = await ctx.db.query("masteryMissions").withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id)).take(12);
   for (const mission of missions) {
@@ -131,8 +131,8 @@ export const getStatus = query({
     timeZone: v.string(),
     presentationNow: v.number(),
     nextTransitionAt: v.union(v.number(), v.null()),
-    activeOccurrence: v.union(occurrenceViewValidator, v.null()),
-    nextOccurrence: v.union(occurrenceViewValidator, v.null()),
+    activeAppointment: v.union(coachAppointmentValidator, v.null()),
+    nextAppointment: v.union(coachAppointmentValidator, v.null()),
     nextAvailabilityWindow: v.union(v.null(), v.object({ startAt: v.number(), endAt: v.number() })),
     limitedChat: v.object({ limit: v.number(), used: v.number(), reserved: v.number(), remaining: v.number(), sessionLimit: v.number(), sessionsUsed: v.number(), sessionsRemaining: v.number(), resetsAt: v.number() }),
     freeConversation: v.object({ startedAt: v.union(v.number(), v.null()), endsAt: v.union(v.number(), v.null()) }),
@@ -141,24 +141,24 @@ export const getStatus = query({
   }),
   handler: async (ctx, args) => {
     const { userId, schedule } = await profileSchedule(ctx, args.learningProfileId);
-    const policy = await effectiveCoachPolicy(ctx, userId);
+    const entitlement = await resolveCoachEntitlement(ctx, userId);
     const timeZone = schedule?.timeZone ?? "UTC";
     const localDate = localDateAt(args.presentationNow, timeZone);
     const [usage, active, upcomingWindow] = await Promise.all([
       ctx.db.query("coachUsageDays").withIndex("by_learningProfileId_and_localDate", (q) => q.eq("learningProfileId", args.learningProfileId).eq("localDate", localDate)).unique(),
-      activeCoachOccurrence(ctx, args.learningProfileId, args.presentationNow),
-      nextCoachWindow(ctx, args.learningProfileId, args.presentationNow),
+      activeCoachAppointment(ctx, args.learningProfileId, args.presentationNow),
+      nextAvailabilityWindow(ctx, args.learningProfileId, args.presentationNow),
     ]);
-    const next = upcomingWindow?.occurrence ?? null;
-    const unrestricted = policy.unrestricted;
+    const next = upcomingWindow?.appointment ?? null;
+    const unrestricted = entitlement.unrestricted;
     const used = usage?.limitedTurnsUsed ?? 0;
     const reserved = usage?.limitedTurnsReserved ?? 0;
-    const remaining = unrestricted ? policy.settings.limitedGeneralTurnsPerLocalDay : Math.max(0, policy.settings.limitedGeneralTurnsPerLocalDay - used - reserved);
+    const remaining = unrestricted ? entitlement.settings.limitedGeneralTurnsPerLocalDay : Math.max(0, entitlement.settings.limitedGeneralTurnsPerLocalDay - used - reserved);
     const sessionsUsed = usage?.limitedSessionsUsed ?? 0;
     const nextTransitionAt = [
       active?.endAt,
       next?.startAt,
-      policy.accessGrantExpiresAt,
+      entitlement.accessGrantExpiresAt,
     ].filter((value): value is number => value !== undefined && value > args.presentationNow)
       .sort((a, b) => a - b)[0] ?? null;
     return {
@@ -168,24 +168,24 @@ export const getStatus = query({
       timeZone,
       presentationNow: args.presentationNow,
       nextTransitionAt,
-      activeOccurrence: occurrenceView(active),
-      nextOccurrence: occurrenceView(next),
+      activeAppointment: coachAppointmentView(active),
+      nextAppointment: coachAppointmentView(next),
       nextAvailabilityWindow: upcomingWindow
         ? { startAt: upcomingWindow.startAt, endAt: upcomingWindow.endAt }
         : null,
       limitedChat: {
-        limit: policy.settings.limitedGeneralTurnsPerLocalDay,
+        limit: entitlement.settings.limitedGeneralTurnsPerLocalDay,
         used,
         reserved,
         remaining,
-        sessionLimit: policy.settings.limitedSessionsPerLocalDay,
+        sessionLimit: entitlement.settings.limitedSessionsPerLocalDay,
         sessionsUsed,
-        sessionsRemaining: unrestricted ? policy.settings.limitedSessionsPerLocalDay : Math.max(0, policy.settings.limitedSessionsPerLocalDay - sessionsUsed),
+        sessionsRemaining: unrestricted ? entitlement.settings.limitedSessionsPerLocalDay : Math.max(0, entitlement.settings.limitedSessionsPerLocalDay - sessionsUsed),
         resetsAt: nextLocalMidnight(args.presentationNow, timeZone),
       },
       freeConversation: { startedAt: active?.freeConversationStartedAt ?? null, endsAt: active?.freeConversationEndsAt ?? null },
-      capabilities: decisions({ unrestricted, active, next, remaining, policy: policy.settings, now: args.presentationNow }),
-      policy: policy.settings,
+      capabilities: decisions({ unrestricted, active, next, remaining, policy: entitlement.settings, now: args.presentationNow }),
+      policy: entitlement.settings,
     };
   },
 });
@@ -196,15 +196,15 @@ export const getSchedule = query({
     schedule: v.union(v.null(), v.object({
       id: v.id("coachSchedules"), timeZone: v.string(), weeklySlots: v.array(coachScheduleSlotValidator), revision: v.number(), notificationsEnabled: v.boolean(), reminderOffsetMinutes: v.number(),
     })),
-    upcoming: v.array(occurrenceViewValidator),
+    upcoming: v.array(coachAppointmentValidator),
     policy: coachPolicySettingsValidator,
     allowance: coachScheduleAllowanceValidator,
     hasUnrestrictedAccess: v.boolean(),
   }),
   handler: async (ctx, args) => {
     const { userId, schedule } = await profileSchedule(ctx, args.learningProfileId);
-    const [policy, upcoming] = await Promise.all([
-      effectiveCoachPolicy(ctx, userId),
+    const [entitlement, upcoming] = await Promise.all([
+      resolveCoachEntitlement(ctx, userId),
       ctx.db.query("coachAppointmentOccurrences").withIndex("by_learningProfileId_and_startAt", (q) => q.eq("learningProfileId", args.learningProfileId).gte("startAt", args.presentationNow)).order("asc").take(15),
     ]);
     return {
@@ -216,10 +216,10 @@ export const getSchedule = query({
         notificationsEnabled: schedule.notificationsEnabled,
         reminderOffsetMinutes: schedule.reminderOffsetMinutes,
       } : null,
-      upcoming: upcoming.map((item) => occurrenceView(item)!),
-      policy: policy.settings,
-      allowance: coachScheduleAllowance(policy.settings, policy.unrestricted),
-      hasUnrestrictedAccess: policy.unrestricted,
+      upcoming: upcoming.map((item) => coachAppointmentView(item)!),
+      policy: entitlement.settings,
+      allowance: coachScheduleAllowance(entitlement.settings, entitlement.unrestricted),
+      hasUnrestrictedAccess: entitlement.unrestricted,
     };
   },
 });
@@ -229,8 +229,8 @@ export const saveRecurringSchedule = mutation({
   returns: v.id("coachSchedules"),
   handler: async (ctx, args) => {
     const { userId, schedule } = await profileSchedule(ctx, args.learningProfileId);
-    const policy = await effectiveCoachPolicy(ctx, userId);
-    const draft = validateScheduleDraft(args.draft, policy.settings, policy.unrestricted);
+    const entitlement = await resolveCoachEntitlement(ctx, userId);
+    const draft = validateScheduleDraft(args.draft, entitlement.settings, entitlement.unrestricted);
     if (!schedule) {
       const created = await ensureScheduleForSetup(ctx, { learningProfileId: args.learningProfileId, userId, draft });
       await emitSuccess(ctx, "coach_schedule_create", String(userId), {
@@ -246,14 +246,14 @@ export const saveRecurringSchedule = mutation({
         const next = draft.weeklySlots[index];
         return !next || slot.weekday !== next.weekday || slot.startMinute !== next.startMinute;
       });
-    const remindersChanged = schedule.notificationsEnabled !== (policy.settings.notificationsEnabled && draft.notificationsEnabled)
+    const remindersChanged = schedule.notificationsEnabled !== (entitlement.settings.notificationsEnabled && draft.notificationsEnabled)
       || schedule.reminderOffsetMinutes !== draft.reminderOffsetMinutes;
     if (!patternChanged && !remindersChanged) return schedule._id;
     if (args.expectedRevision !== undefined && schedule.revision !== args.expectedRevision) throw new ConvexError({ code: "COACH_SCHEDULE_CONFLICT" });
     const now = Date.now();
     const cutoff = now - 7 * 86_400_000;
     const recentPatternEdits = schedule.recentPatternEdits.filter((value) => value >= cutoff);
-    if (patternChanged && !policy.unrestricted && recentPatternEdits.length >= policy.settings.recurringEditsPerRollingWeek) throw new ConvexError({ code: "COACH_SCHEDULE_CHANGE_LIMIT" });
+    if (patternChanged && !entitlement.unrestricted && recentPatternEdits.length >= entitlement.settings.recurringEditsPerRollingWeek) throw new ConvexError({ code: "COACH_SCHEDULE_CHANGE_LIMIT" });
     const revision = schedule.revision + 1;
     const tomorrow = addLocalDays(localDateAt(now, schedule.timeZone), 1);
     if (patternChanged) {
@@ -269,9 +269,9 @@ export const saveRecurringSchedule = mutation({
     await ctx.db.patch(schedule._id, {
       timeZone: draft.timeZone,
       weeklySlots: draft.weeklySlots,
-      policyVersion: policy.version,
+      policyVersion: entitlement.policyVersion,
       revision,
-      notificationsEnabled: policy.settings.notificationsEnabled && draft.notificationsEnabled,
+      notificationsEnabled: entitlement.settings.notificationsEnabled && draft.notificationsEnabled,
       reminderOffsetMinutes: draft.reminderOffsetMinutes,
       recentPatternEdits: patternChanged ? [...recentPatternEdits, now] : recentPatternEdits,
       updatedAt: now,
@@ -279,7 +279,7 @@ export const saveRecurringSchedule = mutation({
     const updated = await ctx.db.get(schedule._id);
     if (!updated) throw new ConvexError("Could not update coach schedule");
     if (patternChanged) {
-      await materializeSchedule(ctx, updated, policy.settings, now, addLocalDays(localDateAt(now, draft.timeZone), 1));
+      await materializeSchedule(ctx, updated, entitlement.settings, now, addLocalDays(localDateAt(now, draft.timeZone), 1));
     }
     await emitSuccess(ctx, "coach_schedule_update", String(userId), {
       "coach_schedule.learning_profile_id": String(args.learningProfileId),
@@ -292,70 +292,70 @@ export const saveRecurringSchedule = mutation({
   },
 });
 
-export const cancelOccurrence = mutation({
-  args: { learningProfileId: v.id("learningProfiles"), occurrenceId: v.id("coachAppointmentOccurrences") },
+export const cancelAppointment = mutation({
+  args: { learningProfileId: v.id("learningProfiles"), appointmentId: v.id("coachAppointmentOccurrences") },
   returns: v.null(),
   handler: async (ctx, args) => {
     const { userId, schedule } = await profileSchedule(ctx, args.learningProfileId);
-    const occurrence = await ctx.db.get(args.occurrenceId);
-    if (!schedule || !occurrence || occurrence.learningProfileId !== args.learningProfileId || occurrence.scheduleId !== schedule._id) throw new ConvexError("Appointment not found");
-    if (occurrence.status !== "scheduled" || occurrence.exceptionId) throw new ConvexError("Restore the existing one-day change before changing this appointment again");
+    const appointment = await ctx.db.get(args.appointmentId);
+    if (!schedule || !appointment || appointment.learningProfileId !== args.learningProfileId || appointment.scheduleId !== schedule._id) throw new ConvexError("Appointment not found");
+    if (appointment.status !== "scheduled" || appointment.exceptionId) throw new ConvexError("Restore the existing one-day change before changing this appointment again");
     const now = Date.now();
-    if (occurrence.arrivedAt || occurrence.startAt <= now) throw new ConvexError("This appointment has already started");
+    if (appointment.arrivedAt || appointment.startAt <= now) throw new ConvexError("This appointment has already started");
     const exceptionId = await ctx.db.insert("coachScheduleExceptions", {
-      scheduleId: schedule._id, learningProfileId: args.learningProfileId, sourceLocalDate: occurrence.sourceLocalDate,
-      sourceStartMinute: occurrence.sourceStartMinute,
-      kind: "cancel", status: "active", timeZone: occurrence.timeZone, scheduleRevision: schedule.revision, createdAt: now, updatedAt: now,
+      scheduleId: schedule._id, learningProfileId: args.learningProfileId, sourceLocalDate: appointment.sourceLocalDate,
+      sourceStartMinute: appointment.sourceStartMinute,
+      kind: "cancel", status: "active", timeZone: appointment.timeZone, scheduleRevision: schedule.revision, createdAt: now, updatedAt: now,
     });
-    await ctx.db.patch(occurrence._id, { status: "cancelled", exceptionId, cancelledAt: now, updatedAt: now });
-    await setOccurrenceMissionsBlocked(ctx, occurrence._id, true);
+    await ctx.db.patch(appointment._id, { status: "cancelled", exceptionId, cancelledAt: now, updatedAt: now });
+    await setAppointmentActivitiesBlocked(ctx, appointment._id, true);
     await emitSuccess(ctx, "coach_appointment_cancel", String(userId), {
-      "coach_appointment.occurrence_id": String(occurrence._id),
-      "coach_appointment.start_at": occurrence.startAt,
+      "coach_appointment.occurrence_id": String(appointment._id),
+      "coach_appointment.start_at": appointment.startAt,
     });
     return null;
   },
 });
 
-export const rescheduleOccurrence = mutation({
-  args: { learningProfileId: v.id("learningProfiles"), occurrenceId: v.id("coachAppointmentOccurrences"), targetLocalDate: v.string(), targetStartMinute: v.number() },
+export const rescheduleAppointment = mutation({
+  args: { learningProfileId: v.id("learningProfiles"), appointmentId: v.id("coachAppointmentOccurrences"), targetLocalDate: v.string(), targetStartMinute: v.number() },
   returns: v.id("coachAppointmentOccurrences"),
   handler: async (ctx, args) => {
     const { userId, schedule } = await profileSchedule(ctx, args.learningProfileId);
-    const [occurrence, policy] = await Promise.all([ctx.db.get(args.occurrenceId), effectiveCoachPolicy(ctx, userId)]);
-    if (!schedule || !occurrence || occurrence.learningProfileId !== args.learningProfileId || occurrence.scheduleId !== schedule._id) throw new ConvexError("Appointment not found");
-    if (occurrence.status !== "scheduled" || occurrence.exceptionId) throw new ConvexError("Restore the existing one-day change before changing this appointment again");
+    const [appointment, entitlement] = await Promise.all([ctx.db.get(args.appointmentId), resolveCoachEntitlement(ctx, userId)]);
+    if (!schedule || !appointment || appointment.learningProfileId !== args.learningProfileId || appointment.scheduleId !== schedule._id) throw new ConvexError("Appointment not found");
+    if (appointment.status !== "scheduled" || appointment.exceptionId) throw new ConvexError("Restore the existing one-day change before changing this appointment again");
     const now = Date.now();
-    if (occurrence.arrivedAt || occurrence.startAt <= now) throw new ConvexError("This appointment has already started");
+    if (appointment.arrivedAt || appointment.startAt <= now) throw new ConvexError("This appointment has already started");
     const cutoff = now - 7 * 86_400_000;
     const recent = schedule.recentReschedules.filter((value) => value >= cutoff);
-    if (!policy.unrestricted && recent.length >= policy.settings.reschedulesPerRollingWeek) throw new ConvexError({ code: "COACH_RESCHEDULE_LIMIT" });
+    if (!entitlement.unrestricted && recent.length >= entitlement.settings.reschedulesPerRollingWeek) throw new ConvexError({ code: "COACH_RESCHEDULE_LIMIT" });
     const today = localDateAt(now, schedule.timeZone);
-    if (args.targetLocalDate < today || args.targetLocalDate > addLocalDays(today, policy.settings.rescheduleHorizonDays)) throw new ConvexError("Choose a date within the reschedule window");
-    if (args.targetStartMinute % policy.settings.timeIncrementMinutes !== 0 || args.targetStartMinute < 0 || args.targetStartMinute + policy.settings.slotMinutes > 1440) throw new ConvexError("Choose a valid appointment time");
+    if (args.targetLocalDate < today || args.targetLocalDate > addLocalDays(today, entitlement.settings.rescheduleHorizonDays)) throw new ConvexError("Choose a date within the reschedule window");
+    if (args.targetStartMinute % entitlement.settings.timeIncrementMinutes !== 0 || args.targetStartMinute < 0 || args.targetStartMinute + entitlement.settings.slotMinutes > 1440) throw new ConvexError("Choose a valid appointment time");
     const startAt = instantForLocal(args.targetLocalDate, args.targetStartMinute, schedule.timeZone);
     if (startAt <= now) throw new ConvexError("Choose a future appointment time");
-    const endAt = startAt + policy.settings.slotMinutes * 60_000;
-    const conflicts = await ctx.db.query("coachAppointmentOccurrences").withIndex("by_learningProfileId_and_startAt", (q) => q.eq("learningProfileId", args.learningProfileId).gte("startAt", startAt - policy.settings.slotMinutes * 60_000).lte("startAt", endAt)).take(5);
-    if (conflicts.some((item) => item._id !== occurrence._id && (item.status === "scheduled" || item.status === "attended") && item.endAt > startAt)) throw new ConvexError({ code: "COACH_SCHEDULE_CONFLICT" });
+    const endAt = startAt + entitlement.settings.slotMinutes * 60_000;
+    const conflicts = await ctx.db.query("coachAppointmentOccurrences").withIndex("by_learningProfileId_and_startAt", (q) => q.eq("learningProfileId", args.learningProfileId).gte("startAt", startAt - entitlement.settings.slotMinutes * 60_000).lte("startAt", endAt)).take(5);
+    if (conflicts.some((item) => item._id !== appointment._id && (item.status === "scheduled" || item.status === "attended") && item.endAt > startAt)) throw new ConvexError({ code: "COACH_SCHEDULE_CONFLICT" });
     const exceptionId = await ctx.db.insert("coachScheduleExceptions", {
-      scheduleId: schedule._id, learningProfileId: args.learningProfileId, sourceLocalDate: occurrence.sourceLocalDate,
-      sourceStartMinute: occurrence.sourceStartMinute,
+      scheduleId: schedule._id, learningProfileId: args.learningProfileId, sourceLocalDate: appointment.sourceLocalDate,
+      sourceStartMinute: appointment.sourceStartMinute,
       kind: "reschedule", status: "active", targetLocalDate: args.targetLocalDate, targetStartMinute: args.targetStartMinute,
       timeZone: schedule.timeZone, scheduleRevision: schedule.revision, createdAt: now, updatedAt: now,
     });
-    await ctx.db.patch(occurrence._id, { status: "superseded", exceptionId, updatedAt: now });
-    await setOccurrenceMissionsBlocked(ctx, occurrence._id, true);
+    await ctx.db.patch(appointment._id, { status: "superseded", exceptionId, updatedAt: now });
+    await setAppointmentActivitiesBlocked(ctx, appointment._id, true);
     const targetId = await ctx.db.insert("coachAppointmentOccurrences", {
-      scheduleId: schedule._id, learningProfileId: args.learningProfileId, sourceLocalDate: occurrence.sourceLocalDate,
-      sourceStartMinute: occurrence.sourceStartMinute,
+      scheduleId: schedule._id, learningProfileId: args.learningProfileId, sourceLocalDate: appointment.sourceLocalDate,
+      sourceStartMinute: appointment.sourceStartMinute,
       localDate: args.targetLocalDate, timeZone: schedule.timeZone, startAt, endAt, scheduleRevision: schedule.revision,
       source: "rescheduled", status: "scheduled", exceptionId, createdAt: now, updatedAt: now,
     });
     await ctx.db.patch(schedule._id, { recentReschedules: [...recent, now], updatedAt: now });
-    await ctx.scheduler.runAfter(0, internal.mastery.ensureForOccurrence, { occurrenceId: targetId });
+    await ctx.scheduler.runAfter(0, internal.mastery.ensureForAppointment, { appointmentId: targetId });
     await emitSuccess(ctx, "coach_appointment_reschedule", String(userId), {
-      "coach_appointment.source_occurrence_id": String(occurrence._id),
+      "coach_appointment.source_occurrence_id": String(appointment._id),
       "coach_appointment.target_occurrence_id": String(targetId),
       "coach_appointment.start_at": startAt,
     });
@@ -363,7 +363,7 @@ export const rescheduleOccurrence = mutation({
   },
 });
 
-export const restoreOccurrence = mutation({
+export const restoreAppointment = mutation({
   args: { learningProfileId: v.id("learningProfiles"), exceptionId: v.id("coachScheduleExceptions") },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -371,7 +371,7 @@ export const restoreOccurrence = mutation({
     const exception = await ctx.db.get(args.exceptionId);
     if (!schedule || !exception || exception.scheduleId !== schedule._id || exception.status !== "active") throw new ConvexError("Schedule change not found");
     const now = Date.now();
-    const policy = await effectiveCoachPolicy(ctx, userId);
+    const entitlement = await resolveCoachEntitlement(ctx, userId);
     const source = await ctx.db.query("coachAppointmentOccurrences")
       .withIndex("by_schedule_sourceDate_sourceStart_source", (q) => q
         .eq("scheduleId", schedule._id)
@@ -382,7 +382,7 @@ export const restoreOccurrence = mutation({
       .first();
     if (!source || source.startAt <= now) throw new ConvexError("This appointment can no longer be restored");
     const conflicts = await ctx.db.query("coachAppointmentOccurrences")
-      .withIndex("by_learningProfileId_and_startAt", (q) => q.eq("learningProfileId", args.learningProfileId).gte("startAt", source.startAt - policy.settings.slotMinutes * 60_000).lte("startAt", source.endAt))
+      .withIndex("by_learningProfileId_and_startAt", (q) => q.eq("learningProfileId", args.learningProfileId).gte("startAt", source.startAt - entitlement.settings.slotMinutes * 60_000).lte("startAt", source.endAt))
       .take(5);
     if (conflicts.some((item) => item._id !== source._id && item.exceptionId !== exception._id && (item.status === "scheduled" || item.status === "attended") && item.endAt > source.startAt)) {
       throw new ConvexError({ code: "COACH_SCHEDULE_CONFLICT" });
@@ -395,7 +395,7 @@ export const restoreOccurrence = mutation({
       }
     }
     await ctx.db.patch(source._id, { status: "scheduled", exceptionId: undefined, cancelledAt: undefined, updatedAt: now });
-    await setOccurrenceMissionsBlocked(ctx, source._id, false);
+    await setAppointmentActivitiesBlocked(ctx, source._id, false);
     await ctx.db.patch(exception._id, { status: "reverted", revertedAt: now, updatedAt: now });
     await emitSuccess(ctx, "coach_appointment_restore", String(userId), {
       "coach_appointment.occurrence_id": String(source._id),

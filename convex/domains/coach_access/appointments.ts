@@ -3,7 +3,7 @@ import type { MutationCtx, QueryCtx } from "../../_generated/server";
 
 type ReadCtx = QueryCtx | MutationCtx;
 
-function laterOccurrence(
+function laterAppointment(
   first: Doc<"coachAppointmentOccurrences"> | null,
   second: Doc<"coachAppointmentOccurrences"> | null,
 ) {
@@ -12,7 +12,7 @@ function laterOccurrence(
   return first.startAt >= second.startAt ? first : second;
 }
 
-function earlierOccurrence(
+function earlierAppointment(
   first: Doc<"coachAppointmentOccurrences"> | null,
   second: Doc<"coachAppointmentOccurrences"> | null,
 ) {
@@ -21,7 +21,7 @@ function earlierOccurrence(
   return first.startAt <= second.startAt ? first : second;
 }
 
-export async function activeCoachOccurrence(
+export async function activeCoachAppointment(
   ctx: ReadCtx,
   learningProfileId: Id<"learningProfiles">,
   now: number,
@@ -42,11 +42,11 @@ export async function activeCoachOccurrence(
       .order("desc")
       .first(),
   ]);
-  const occurrence = laterOccurrence(scheduled, attended);
-  return occurrence && now < occurrence.endAt ? occurrence : null;
+  const appointment = laterAppointment(scheduled, attended);
+  return appointment && now < appointment.endAt ? appointment : null;
 }
 
-export async function nextCoachOccurrence(
+export async function nextCoachAppointment(
   ctx: ReadCtx,
   learningProfileId: Id<"learningProfiles">,
   now: number,
@@ -60,7 +60,7 @@ export async function nextCoachOccurrence(
     .first();
 }
 
-export async function nextCoachWindow(
+export async function nextAvailabilityWindow(
   ctx: ReadCtx,
   learningProfileId: Id<"learningProfiles">,
   now: number,
@@ -76,14 +76,14 @@ export async function nextCoachWindow(
   if (!first) return null;
 
   let endAt = first.endAt;
-  for (const occurrence of upcoming.slice(1)) {
-    if (occurrence.startAt !== endAt) break;
-    endAt = occurrence.endAt;
+  for (const appointment of upcoming.slice(1)) {
+    if (appointment.startAt !== endAt) break;
+    endAt = appointment.endAt;
   }
-  return { occurrence: first, startAt: first.startAt, endAt };
+  return { appointment: first, startAt: first.startAt, endAt };
 }
 
-export async function coachOccurrenceForRange(
+export async function coachAppointmentForRange(
   ctx: ReadCtx,
   learningProfileId: Id<"learningProfiles">,
   startAt: number,
@@ -107,5 +107,5 @@ export async function coachOccurrenceForRange(
       .order("asc")
       .first(),
   ]);
-  return earlierOccurrence(scheduled, attended);
+  return earlierAppointment(scheduled, attended);
 }

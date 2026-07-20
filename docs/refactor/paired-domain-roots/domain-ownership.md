@@ -55,6 +55,13 @@ names use snake_case because Convex module paths reject hyphens.
 
 ## Implemented checkpoints
 
+- Phase 5: `src/domains/coach-access` owns the canonical coach-access model,
+  schedule draft policy, availability presentation, reminder enrollment, and
+  schedule/appointment UI. `convex/domains/coach_access` owns entitlement and
+  policy resolution, capability rules, claim accounting, schedule
+  materialization, appointments, and time conversion. Root `accessPlans`,
+  `coachAccess`, `coachAvailability`, scheduler, reminder, and notification
+  modules remain registered Convex interfaces and platform seams.
 - Phase 4: `src/domains/reading` owns the `Reading` model, daily-delivery
   policy, import preservation, playback, selection, reader controller, and
   reading UI. `convex/domains/reading` owns persistence, ownership, progress,

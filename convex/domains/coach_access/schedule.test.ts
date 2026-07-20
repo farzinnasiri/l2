@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SAFE_COACH_POLICY } from "../../../src/constants/coach-availability";
-import type { CoachScheduleDraft } from "../../../src/types/coach-availability";
+import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
+import type { CoachScheduleDraft } from "../../../src/domains/coach-access/model";
 import { validateScheduleDraft } from "./schedule";
 
 function draft(weeklySlots: CoachScheduleDraft["weeklySlots"]): CoachScheduleDraft {

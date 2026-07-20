@@ -53,9 +53,9 @@ import {
     coachScheduleDraftMatchesAllowance,
     defaultCoachSchedule,
     defaultCoachScheduleForAllowance,
-} from "@/constants/coach-availability";
-import type { CoachScheduleDraft } from "@/types/coach-availability";
-import { CoachHoursDesigner } from "@/components/coach/coach-hours-designer";
+} from "@/domains/coach-access/policy";
+import type { CoachScheduleDraft } from "@/domains/coach-access/model";
+import { CoachScheduleDesigner } from "@/domains/coach-access/ui/coach-schedule-designer";
 
 type Proficiency = 1 | 2 | 3 | 4 | 5 | 6;
 type CoachStyle = 1 | 2 | 3 | 4 | 5;
@@ -382,7 +382,7 @@ export default function OnboardingPage() {
     const currentProgress = ((stepIndex + 1) / flow.steps.length) * 100;
     const isEditing = flow.kind === "profile_edit";
     const isAdditionalLanguage = flow.kind === "additional_language";
-    const showCoachHoursDesigner = currentStep === "coachHours";
+    const showCoachScheduleDesigner = currentStep === "coachHours";
 
     if (currentStep === "commitment") {
         return (
@@ -395,7 +395,7 @@ export default function OnboardingPage() {
         );
     }
 
-    if (showCoachHoursDesigner) {
+    if (showCoachScheduleDesigner) {
         const allowance = currentCoachSchedule?.allowance ?? coachPolicy?.scheduleAllowance;
         const editingCompletedProfile = isEditing && activeLearningProfile?.setupStatus === "completed";
         if (!allowance || (editingCompletedProfile && currentCoachSchedule === undefined)) return null;
@@ -413,7 +413,7 @@ export default function OnboardingPage() {
             ? coachScheduleDraft
             : fallbackSchedule;
         return (
-            <CoachHoursDesigner
+            <CoachScheduleDesigner
                 name={formData.displayName || user?.displayName || "there"}
                 allowance={allowance}
                 initialValue={initialSchedule}
@@ -438,9 +438,9 @@ export default function OnboardingPage() {
     }
 
     return (
-        <div className={cn("flex w-full flex-col", showCoachHoursDesigner ? "pb-0" : "pb-32")}>
+        <div className={cn("flex w-full flex-col", showCoachScheduleDesigner ? "pb-0" : "pb-32")}>
             {isEditing && editingSection ? (
-                !showCoachHoursDesigner && <div className="fixed left-0 top-0 z-50 grid w-full grid-cols-[1fr_auto_1fr] items-center border-b border-border/60 bg-background/90 px-3 py-2.5 backdrop-blur-md supports-[backdrop-filter]:bg-background/75 sm:px-5">
+                !showCoachScheduleDesigner && <div className="fixed left-0 top-0 z-50 grid w-full grid-cols-[1fr_auto_1fr] items-center border-b border-border/60 bg-background/90 px-3 py-2.5 backdrop-blur-md supports-[backdrop-filter]:bg-background/75 sm:px-5">
                     <Button variant="ghost" size="sm" onClick={() => router.back()} className="w-fit text-muted-foreground">
                         <X className="size-4" />
                         Cancel
@@ -468,7 +468,7 @@ export default function OnboardingPage() {
                 </div>
             )}
 
-            <div className={cn("flex flex-col", !showCoachHoursDesigner && "py-12")}>
+            <div className={cn("flex flex-col", !showCoachScheduleDesigner && "py-12")}>
                 <AnimatePresence mode="wait">
                     <motion.div
                         key={currentStep}

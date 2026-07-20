@@ -14,7 +14,7 @@ import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { calculateRoleplayPaceTargetMs } from "../src/lib/roleplay/roleplay-pace";
 import { applyLearningFocusProposals } from "./domains/learning_plan/learning_focus";
 import { emitSuccess } from "./lib/observability";
-import { markCoachResultPersisted } from "./lib/coachAvailability/claims";
+import { markCoachResultPersisted } from "./domains/coach_access/claims";
 
 const ROLEPLAY_LIMITS = {
   defaultMessageLimit: 120,

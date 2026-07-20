@@ -1,17 +1,17 @@
 import { ConvexError } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
-import type { CoachScheduleDraft } from "../../../src/types/coach-availability";
-import { effectiveCoachPolicy, ensureUserAccess } from "./policy";
+import type { CoachScheduleDraft } from "../../../src/domains/coach-access/model";
+import { ensureCoachEntitlement, resolveCoachEntitlement } from "./policy";
 import { materializeSchedule, validateScheduleDraft } from "./schedule";
 
 export async function ensureScheduleForSetup(
   ctx: MutationCtx,
   input: { learningProfileId: Id<"learningProfiles">; userId: Id<"users">; draft: CoachScheduleDraft },
 ) {
-  await ensureUserAccess(ctx, input.userId);
-  const policy = await effectiveCoachPolicy(ctx, input.userId);
-  const draft = validateScheduleDraft(input.draft, policy.settings, policy.unrestricted);
+  await ensureCoachEntitlement(ctx, input.userId);
+  const entitlement = await resolveCoachEntitlement(ctx, input.userId);
+  const draft = validateScheduleDraft(input.draft, entitlement.settings, entitlement.unrestricted);
   const existing = await ctx.db.query("coachSchedules").withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", input.learningProfileId)).unique();
   if (existing) throw new ConvexError("Coach schedule already exists");
   const now = Date.now();
@@ -20,9 +20,9 @@ export async function ensureScheduleForSetup(
     timeZone: draft.timeZone,
     weeklySlots: draft.weeklySlots,
     status: "active",
-    policyVersion: policy.version,
+    policyVersion: entitlement.policyVersion,
     revision: 1,
-    notificationsEnabled: policy.settings.notificationsEnabled && draft.notificationsEnabled,
+    notificationsEnabled: entitlement.settings.notificationsEnabled && draft.notificationsEnabled,
     reminderOffsetMinutes: draft.reminderOffsetMinutes,
     recentPatternEdits: [],
     recentReschedules: [],
@@ -31,6 +31,6 @@ export async function ensureScheduleForSetup(
   });
   const schedule = await ctx.db.get(id);
   if (!schedule) throw new ConvexError("Could not create coach schedule");
-  await materializeSchedule(ctx, schedule, policy.settings, now);
+  await materializeSchedule(ctx, schedule, entitlement.settings, now);
   return schedule;
 }

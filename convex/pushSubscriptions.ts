@@ -60,13 +60,21 @@ export const subscriptionsForUser = internalQuery({
 });
 
 export const claimDelivery = internalMutation({
-  args: { occurrenceId: v.id("coachAppointmentOccurrences"), subscriptionId: v.id("pushSubscriptions"), offsetMinutes: v.number() },
+  args: { appointmentId: v.id("coachAppointmentOccurrences"), subscriptionId: v.id("pushSubscriptions"), offsetMinutes: v.number() },
   returns: v.union(v.id("coachReminderDeliveries"), v.null()),
   handler: async (ctx, args) => {
-    const existing = await ctx.db.query("coachReminderDeliveries").withIndex("by_occurrenceId_and_subscriptionId_and_offsetMinutes", (q) => q.eq("occurrenceId", args.occurrenceId).eq("subscriptionId", args.subscriptionId).eq("offsetMinutes", args.offsetMinutes)).unique();
+    const existing = await ctx.db.query("coachReminderDeliveries").withIndex("by_occurrenceId_and_subscriptionId_and_offsetMinutes", (q) => q.eq("occurrenceId", args.appointmentId).eq("subscriptionId", args.subscriptionId).eq("offsetMinutes", args.offsetMinutes)).unique();
     if (existing) return null;
     const now = Date.now();
-    return await ctx.db.insert("coachReminderDeliveries", { ...args, status: "pending", attemptCount: 0, createdAt: now, updatedAt: now });
+    return await ctx.db.insert("coachReminderDeliveries", {
+      occurrenceId: args.appointmentId,
+      subscriptionId: args.subscriptionId,
+      offsetMinutes: args.offsetMinutes,
+      status: "pending",
+      attemptCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
   },
 });
 
@@ -86,9 +94,9 @@ export const finishDelivery = internalMutation({
     const attemptCount = delivery.attemptCount + 1;
     let nextAttemptAt: number | undefined;
     if (!args.delivered && args.retryable && !args.disableSubscriptionId && attemptCount < MAX_DELIVERY_ATTEMPTS) {
-      const occurrence = await ctx.db.get(delivery.occurrenceId);
+      const appointment = await ctx.db.get(delivery.occurrenceId);
       const delay = RETRY_DELAYS_MS[attemptCount - 1];
-      if (occurrence?.status === "scheduled" && delay !== undefined && now + delay < occurrence.startAt) {
+      if (appointment?.status === "scheduled" && delay !== undefined && now + delay < appointment.startAt) {
         nextAttemptAt = now + delay;
         await ctx.scheduler.runAfter(delay, internal.pushNotifications.retryDelivery, { deliveryId: delivery._id });
       }
@@ -126,11 +134,11 @@ export const claimRetry = internalMutation({
       || delivery.attemptCount >= MAX_DELIVERY_ATTEMPTS
       || delivery.nextAttemptAt === undefined
       || delivery.nextAttemptAt > now) return null;
-    const [occurrence, subscription] = await Promise.all([
+    const [appointment, subscription] = await Promise.all([
       ctx.db.get(delivery.occurrenceId),
       ctx.db.get(delivery.subscriptionId),
     ]);
-    if (!occurrence || occurrence.status !== "scheduled" || occurrence.startAt <= now || !subscription?.enabled) return null;
+    if (!appointment || appointment.status !== "scheduled" || appointment.startAt <= now || !subscription?.enabled) return null;
     await ctx.db.patch(delivery._id, {
       status: "pending",
       errorCode: undefined,

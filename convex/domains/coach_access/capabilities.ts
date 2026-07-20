@@ -1,7 +1,7 @@
 import type {
   CoachCapability,
   CoachPolicySettings,
-} from "../../../src/types/coach-availability";
+} from "../../../src/domains/coach-access/model";
 
 type StructuredCoachFlow = CoachPolicySettings["enabledStructuredFlows"][number];
 

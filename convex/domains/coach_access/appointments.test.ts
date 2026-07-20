@@ -1,10 +1,10 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { api } from "./_generated/api";
-import schema from "./schema";
-import { SAFE_COACH_POLICY } from "../src/constants/coach-availability";
+import { api } from "../../_generated/api";
+import schema from "../../schema";
+import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
 
-const modules = import.meta.glob("./**/*.*s");
+const modules = import.meta.glob("../../**/*.*s");
 
 async function account() {
   const t = convexTest(schema, modules);
@@ -160,7 +160,7 @@ describe("coach schedule persistence", () => {
 
     const state = await t.run(async (ctx) => ({
       schedule: await ctx.db.get(scheduleId),
-      occurrences: await ctx.db.query("coachAppointmentOccurrences").collect(),
+      appointments: await ctx.db.query("coachAppointmentOccurrences").collect(),
     }));
     expect(state.schedule).toMatchObject({
       revision: 1,
@@ -168,15 +168,15 @@ describe("coach schedule persistence", () => {
       reminderOffsetMinutes: 30,
       recentPatternEdits: [],
     });
-    expect(state.occurrences.length).toBeGreaterThan(0);
-    const occurrencesPerDate = new Map<string, number>();
-    for (const occurrence of state.occurrences) {
-      occurrencesPerDate.set(
-        occurrence.sourceLocalDate,
-        (occurrencesPerDate.get(occurrence.sourceLocalDate) ?? 0) + 1,
+    expect(state.appointments.length).toBeGreaterThan(0);
+    const appointmentsPerDate = new Map<string, number>();
+    for (const appointment of state.appointments) {
+      appointmentsPerDate.set(
+        appointment.sourceLocalDate,
+        (appointmentsPerDate.get(appointment.sourceLocalDate) ?? 0) + 1,
       );
     }
-    expect([...occurrencesPerDate.values()]).toContain(2);
+    expect([...appointmentsPerDate.values()]).toContain(2);
   });
 
   it("does not spend a pattern edit when only reminder preferences change", async () => {
@@ -209,7 +209,7 @@ describe("coach schedule persistence", () => {
     });
   });
 
-  it("keeps one active occurrence per recurring source after extensive edits", async () => {
+  it("keeps one active appointment per recurring source after extensive edits", async () => {
     const { t, userId, learningProfileId } = await account();
     await t.run(async (ctx) => {
       const now = Date.now();
@@ -261,7 +261,7 @@ describe("coach schedule persistence", () => {
         .eq("learningProfileId", learningProfileId)
         .eq("status", "scheduled"))
       .collect());
-    const keys = scheduled.map((occurrence) => `${occurrence.sourceLocalDate}:${occurrence.sourceStartMinute}`);
+    const keys = scheduled.map((appointment) => `${appointment.sourceLocalDate}:${appointment.sourceStartMinute}`);
     expect(new Set(keys).size).toBe(keys.length);
   });
 

@@ -5,10 +5,10 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { L2Face, type L2Expression } from "@/components/l2-face/l2-face";
 import { Button } from "@/components/ui/button";
-import type { CoachHoursPresentation } from "./coach-hours-designer-model";
-import styles from "./coach-hours-designer.module.css";
+import type { CoachSchedulePresentation } from "../schedule-draft";
+import styles from "./coach-schedule-designer.module.css";
 
-export function CoachHoursShell({
+export function CoachScheduleShell({
   firstName,
   presentation,
   expression,
@@ -22,7 +22,7 @@ export function CoachHoursShell({
   children,
 }: {
   firstName: string;
-  presentation: CoachHoursPresentation;
+  presentation: CoachSchedulePresentation;
   expression: L2Expression;
   step: 0 | 1 | 2;
   direction: 1 | -1;

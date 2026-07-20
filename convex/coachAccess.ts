@@ -6,22 +6,22 @@ import {
   coachCapabilityValidator,
   coachProfileValidator,
 } from "./validators";
-import { effectiveCoachPolicy } from "./lib/coachAvailability/policy";
-import { localDateAt } from "./lib/coachAvailability/time";
+import { resolveCoachEntitlement } from "./domains/coach_access/policy";
+import { localDateAt } from "./domains/coach_access/time";
 import { internal } from "./_generated/api";
 import {
   consumeCoachAccessClaim,
   releaseCoachAccessClaim,
-} from "./lib/coachAvailability/claims";
-import { coachCapabilityDefinition } from "./lib/coachAvailability/capabilities";
-import { activeCoachOccurrence } from "./lib/coachAvailability/occurrences";
+} from "./domains/coach_access/claims";
+import { coachCapabilityDefinition } from "./domains/coach_access/capabilities";
+import { activeCoachAppointment } from "./domains/coach_access/appointments";
 import { emitSuccess } from "./lib/observability";
 
 const reservationValidator = v.object({
   claimId: v.id("coachAccessClaims"),
   acquired: v.boolean(),
   accessMode: coachAccessModeValidator,
-  occurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
+  appointmentId: v.optional(v.id("coachAppointmentOccurrences")),
   leaseExpiresAt: v.optional(v.number()),
   profile: coachProfileValidator,
   policyVersion: v.number(),
@@ -31,7 +31,7 @@ function accessError(code: string, extra: Record<string, string | number> = {}) 
   return new ConvexError({ code, ...extra });
 }
 
-async function accessIdentity(ctx: Parameters<typeof effectiveCoachPolicy>[0], learningProfileId: Id<"learningProfiles">) {
+async function accessIdentity(ctx: Parameters<typeof resolveCoachEntitlement>[0], learningProfileId: Id<"learningProfiles">) {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) throw new ConvexError("Not authenticated");
   const user = await ctx.db.query("users").withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", identity.tokenIdentifier)).unique();
@@ -71,7 +71,7 @@ export const reserve = internalMutation({
       .withIndex("by_accessKey", (q) => q.eq("accessKey", args.accessKey))
       .unique();
     const { user, learningProfile } = await accessIdentity(ctx, args.learningProfileId);
-    const policy = await effectiveCoachPolicy(ctx, user._id);
+    const entitlement = await resolveCoachEntitlement(ctx, user._id);
     if (existingClaim && existingClaim.learningProfileId !== learningProfile._id) {
       throw new ConvexError("Coach access key collision");
     }
@@ -80,52 +80,52 @@ export const reserve = internalMutation({
         claimId: existingClaim._id,
         acquired: false,
         accessMode: existingClaim.accessMode,
-        occurrenceId: existingClaim.occurrenceId,
+        appointmentId: existingClaim.occurrenceId,
         leaseExpiresAt: existingClaim.leaseExpiresAt,
         profile: coachProfile(user, learningProfile),
-        policyVersion: policy.version,
+        policyVersion: entitlement.policyVersion,
       };
     }
     const now = Date.now();
     const schedule = await ctx.db.query("coachSchedules").withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfile._id)).unique();
-    const occurrence = schedule?.status === "active"
-      ? await activeCoachOccurrence(ctx, learningProfile._id, now)
+    const appointment = schedule?.status === "active"
+      ? await activeCoachAppointment(ctx, learningProfile._id, now)
       : null;
-    const unrestricted = policy.unrestricted;
+    const unrestricted = entitlement.unrestricted;
     const timeZone = schedule?.timeZone ?? "UTC";
     const localDate = localDateAt(now, timeZone);
-    const accessMode: "limited" | "available" | "unrestricted" = unrestricted ? "unrestricted" : occurrence ? "available" : "limited";
+    const accessMode: "limited" | "available" | "unrestricted" = unrestricted ? "unrestricted" : appointment ? "available" : "limited";
     let leaseExpiresAt: number | undefined;
     const capability = coachCapabilityDefinition(args.capability);
 
     if (!unrestricted) {
       const flow = capability.structuredFlow;
-      if (flow && !policy.settings.enabledStructuredFlows.includes(flow)) throw accessError("COACH_CAPABILITY_UNAVAILABLE");
+      if (flow && !entitlement.settings.enabledStructuredFlows.includes(flow)) throw accessError("COACH_CAPABILITY_UNAVAILABLE");
       if (args.capability === "general_chat") {
-        if (occurrence?.freeConversationEndsAt && now >= occurrence.freeConversationEndsAt) throw accessError("COACH_FREE_CONVERSATION_ENDED");
+        if (appointment?.freeConversationEndsAt && now >= appointment.freeConversationEndsAt) throw accessError("COACH_FREE_CONVERSATION_ENDED");
       } else if (args.coachSessionId) {
         const session = await ctx.db.get(args.coachSessionId);
         if (!session || session.learningProfileId !== learningProfile._id) throw new ConvexError("Coach session not found");
-        if (!occurrence) throw accessError("COACH_CAPABILITY_UNAVAILABLE");
-        leaseExpiresAt = occurrence.endAt + policy.settings.structuredFlowGraceMinutes * 60_000;
-      } else if (!occurrence) {
+        if (!appointment) throw accessError("COACH_CAPABILITY_UNAVAILABLE");
+        leaseExpiresAt = appointment.endAt + entitlement.settings.structuredFlowGraceMinutes * 60_000;
+      } else if (!appointment) {
         throw accessError(schedule ? "COACH_CAPABILITY_UNAVAILABLE" : "COACH_SCHEDULE_REQUIRED");
       }
     }
 
     let usage = await ctx.db.query("coachUsageDays")
       .withIndex("by_learningProfileId_and_localDate", (q) => q.eq("learningProfileId", learningProfile._id).eq("localDate", localDate)).unique();
-    if (!unrestricted && args.capability === "general_chat" && !occurrence) {
+    if (!unrestricted && args.capability === "general_chat" && !appointment) {
       const generalSession = args.generalChatSessionId ? await ctx.db.get(args.generalChatSessionId) : null;
       if (!generalSession || generalSession.learningProfileId !== learningProfile._id) throw new ConvexError("Chat session not found");
       const startsSession = generalSession.limitedAccessLocalDate !== localDate;
       const sessionTurnsUsed = startsSession ? 0 : (generalSession.limitedTurnsUsed ?? 0);
-      if (sessionTurnsUsed >= policy.settings.limitedGeneralTurnsPerSession) throw accessError("COACH_SESSION_BUDGET_EXHAUSTED");
-      if (startsSession && (usage?.limitedSessionsUsed ?? 0) >= policy.settings.limitedSessionsPerLocalDay) {
+      if (sessionTurnsUsed >= entitlement.settings.limitedGeneralTurnsPerSession) throw accessError("COACH_SESSION_BUDGET_EXHAUSTED");
+      if (startsSession && (usage?.limitedSessionsUsed ?? 0) >= entitlement.settings.limitedSessionsPerLocalDay) {
         throw accessError("COACH_DAILY_SESSION_BUDGET_EXHAUSTED");
       }
       const consumed = (usage?.limitedTurnsReserved ?? 0) + (usage?.limitedTurnsUsed ?? 0);
-      if (consumed >= policy.settings.limitedGeneralTurnsPerLocalDay) throw accessError("COACH_DAILY_BUDGET_EXHAUSTED");
+      if (consumed >= entitlement.settings.limitedGeneralTurnsPerLocalDay) throw accessError("COACH_DAILY_BUDGET_EXHAUSTED");
       if (usage) {
         await ctx.db.patch(usage._id, {
           limitedTurnsReserved: usage.limitedTurnsReserved + 1,
@@ -138,7 +138,7 @@ export const reserve = internalMutation({
           learningProfileId: learningProfile._id,
           localDate,
           timeZone,
-          policyVersion: policy.version,
+          policyVersion: entitlement.policyVersion,
           limitedTurnsReserved: 1,
           limitedTurnsUsed: 0,
           limitedSessionsUsed: 1,
@@ -157,7 +157,7 @@ export const reserve = internalMutation({
     }
 
     if (capability.ai) {
-      const aiLimit = policy.settings.operationalAiLimits[capability.ai.kind]
+      const aiLimit = entitlement.settings.operationalAiLimits[capability.ai.kind]
         ?? capability.ai.fallbackDailyLimit;
       const aiUsage = await ctx.db.query("aiUsage")
         .withIndex("by_userId_and_date_and_kind", (q) =>
@@ -180,10 +180,10 @@ export const reserve = internalMutation({
       }
     }
 
-    if (occurrence && !occurrence.arrivedAt) {
-      await ctx.db.patch(occurrence._id, { status: "attended", arrivedAt: now, updatedAt: now });
+    if (appointment && !appointment.arrivedAt) {
+      await ctx.db.patch(appointment._id, { status: "attended", arrivedAt: now, updatedAt: now });
     }
-    if (occurrence) leaseExpiresAt ??= occurrence.endAt + policy.settings.structuredFlowGraceMinutes * 60_000;
+    if (appointment) leaseExpiresAt ??= appointment.endAt + entitlement.settings.structuredFlowGraceMinutes * 60_000;
     const claim = {
       learningProfileId: learningProfile._id,
       capability: args.capability,
@@ -192,7 +192,7 @@ export const reserve = internalMutation({
       accessKey: args.accessKey,
       localDate,
       accessMode,
-      occurrenceId: occurrence?._id,
+      occurrenceId: appointment?._id,
       status: "reserved" as const,
       reservationReleasedAt: undefined,
       leaseExpiresAt,
@@ -204,7 +204,7 @@ export const reserve = internalMutation({
     const claimId = existingClaim
       ? (await ctx.db.patch(existingClaim._id, claim), existingClaim._id)
       : await ctx.db.insert("coachAccessClaims", claim);
-    return { claimId, acquired: true, accessMode, occurrenceId: occurrence?._id, leaseExpiresAt, profile: coachProfile(user, learningProfile), policyVersion: policy.version };
+    return { claimId, acquired: true, accessMode, appointmentId: appointment?._id, leaseExpiresAt, profile: coachProfile(user, learningProfile), policyVersion: entitlement.policyVersion };
   },
 });
 
@@ -254,12 +254,12 @@ export const renewStructuredLease = mutation({
     const session = await ctx.db.get(args.coachSessionId);
     if (!session) throw new ConvexError("Coach session not found");
     const { user } = await accessIdentity(ctx, session.learningProfileId);
-    const policy = await effectiveCoachPolicy(ctx, user._id);
-    const occurrence = await activeCoachOccurrence(ctx, session.learningProfileId, Date.now());
-    const unrestricted = policy.unrestricted;
-    if (!occurrence && !unrestricted) throw accessError("COACH_CAPABILITY_UNAVAILABLE");
-    const expiresAt = unrestricted ? Date.now() + 24 * 60 * 60_000 : occurrence!.endAt + policy.settings.structuredFlowGraceMinutes * 60_000;
-    await ctx.db.patch(session._id, { appointmentOccurrenceId: occurrence?._id, accessLeaseExpiresAt: expiresAt, updatedAt: Date.now() });
+    const entitlement = await resolveCoachEntitlement(ctx, user._id);
+    const appointment = await activeCoachAppointment(ctx, session.learningProfileId, Date.now());
+    const unrestricted = entitlement.unrestricted;
+    if (!appointment && !unrestricted) throw accessError("COACH_CAPABILITY_UNAVAILABLE");
+    const expiresAt = unrestricted ? Date.now() + 24 * 60 * 60_000 : appointment!.endAt + entitlement.settings.structuredFlowGraceMinutes * 60_000;
+    await ctx.db.patch(session._id, { appointmentOccurrenceId: appointment?._id, accessLeaseExpiresAt: expiresAt, updatedAt: Date.now() });
     return expiresAt;
   },
 });

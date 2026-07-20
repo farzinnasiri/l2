@@ -11,7 +11,7 @@ import {
 } from "./validators";
 import { getOrCreateUserId, maybeUserId } from "./users";
 import { emitSuccess } from "./lib/observability";
-import { ensureScheduleForSetup } from "./lib/coachAvailability/setup";
+import { ensureScheduleForSetup } from "./domains/coach_access/setup";
 import { validatedInterests } from "./domains/learning_profile/interests";
 import {
   profileForLanguage,

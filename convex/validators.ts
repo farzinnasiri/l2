@@ -315,7 +315,7 @@ export const coachScheduleAllowanceValidator = v.object({
   reminderOffsetsMinutes: v.array(v.number()),
 });
 
-export const coachOccurrenceStatusValidator = v.union(
+export const coachAppointmentStatusValidator = v.union(
   v.literal("scheduled"),
   v.literal("attended"),
   v.literal("missed"),
@@ -323,7 +323,7 @@ export const coachOccurrenceStatusValidator = v.union(
   v.literal("superseded"),
 );
 
-export const coachOccurrenceSourceValidator = v.union(v.literal("recurring"), v.literal("rescheduled"));
+export const coachAppointmentSourceValidator = v.union(v.literal("recurring"), v.literal("rescheduled"));
 
 export const coachExceptionStatusValidator = v.union(
   v.literal("active"),

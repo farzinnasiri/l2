@@ -1,7 +1,7 @@
 import { Migrations } from "@convex-dev/migrations";
 import { components } from "./_generated/api";
 import schema from "./schema";
-import { ensureUserAccess } from "./lib/coachAvailability/policy";
+import { ensureCoachEntitlement } from "./domains/coach_access/policy";
 
 export const migrations = new Migrations(components.migrations, { schema });
 export const run = migrations.runner();
@@ -10,7 +10,7 @@ export const backfillUserCoachAccess = migrations.define({
   table: "users",
   migrateOne: async (ctx, user) => {
     if (user.role === undefined) await ctx.db.patch(user._id, { role: "learner" });
-    await ensureUserAccess(ctx, user._id);
+    await ensureCoachEntitlement(ctx, user._id);
   },
 });
 

@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { effectiveCoachPolicy } from "./lib/coachAvailability/policy";
-import { materializeSchedule } from "./lib/coachAvailability/schedule";
+import { resolveCoachEntitlement } from "./domains/coach_access/policy";
+import { materializeSchedule } from "./domains/coach_access/schedule";
 
 export const dispatch = internalMutation({
   args: { cursor: v.optional(v.string()) },
@@ -31,8 +31,8 @@ export const maintainSchedule = internalMutation({
     if (!schedule || schedule.status !== "active") return { inserted: 0, updated: 0 };
     const profile = await ctx.db.get(schedule.learningProfileId);
     if (!profile) return { inserted: 0, updated: 0 };
-    const policy = await effectiveCoachPolicy(ctx, profile.userId);
-    const result = await materializeSchedule(ctx, schedule, policy.settings);
+    const entitlement = await resolveCoachEntitlement(ctx, profile.userId);
+    const result = await materializeSchedule(ctx, schedule, entitlement.settings);
     const now = Date.now();
     const upcoming = ctx.db.query("coachAppointmentOccurrences")
       .withIndex("by_learningProfileId_and_status_and_startAt", (q) => q
@@ -40,8 +40,8 @@ export const maintainSchedule = internalMutation({
         .eq("status", "scheduled")
         .gte("startAt", now)
         .lte("startAt", now + 26 * 60 * 60_000));
-    for await (const occurrence of upcoming) {
-      await ctx.scheduler.runAfter(0, internal.mastery.ensureForOccurrence, { occurrenceId: occurrence._id });
+    for await (const appointment of upcoming) {
+      await ctx.scheduler.runAfter(0, internal.mastery.ensureForAppointment, { appointmentId: appointment._id });
     }
     return result;
   },
@@ -52,12 +52,12 @@ export const reconcileMisses = internalMutation({
   returns: v.number(),
   handler: async (ctx) => {
     const now = Date.now();
-    const occurrences = await ctx.db.query("coachAppointmentOccurrences")
+    const appointments = await ctx.db.query("coachAppointmentOccurrences")
       .withIndex("by_status_and_endAt", (q) => q.eq("status", "scheduled").lte("endAt", now - 5 * 60_000))
       .take(100);
-    for (const occurrence of occurrences) {
-      await ctx.db.patch(occurrence._id, { status: "missed", missedAt: now, updatedAt: now });
-      const plan = await ctx.db.query("masteryPlans").withIndex("by_appointmentOccurrenceId", (q) => q.eq("appointmentOccurrenceId", occurrence._id)).unique();
+    for (const appointment of appointments) {
+      await ctx.db.patch(appointment._id, { status: "missed", missedAt: now, updatedAt: now });
+      const plan = await ctx.db.query("masteryPlans").withIndex("by_appointmentOccurrenceId", (q) => q.eq("appointmentOccurrenceId", appointment._id)).unique();
       if (!plan) continue;
       const missions = await ctx.db.query("masteryMissions").withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id)).take(12);
       for (const mission of missions) {
@@ -65,10 +65,10 @@ export const reconcileMisses = internalMutation({
           await ctx.db.patch(mission._id, { status: "blocked", updatedAt: now });
         }
       }
-      const brief = await ctx.db.query("coachBriefs").withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", occurrence.learningProfileId)).unique();
+      const brief = await ctx.db.query("coachBriefs").withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", appointment.learningProfileId)).unique();
       if (brief && !brief.dirty) await ctx.db.patch(brief._id, { dirty: true, updatedAt: now });
     }
-    if (occurrences.length === 100) await ctx.scheduler.runAfter(0, internal.coachAppointmentScheduler.reconcileMisses, {});
-    return occurrences.length;
+    if (appointments.length === 100) await ctx.scheduler.runAfter(0, internal.coachAppointmentScheduler.reconcileMisses, {});
+    return appointments.length;
   },
 });

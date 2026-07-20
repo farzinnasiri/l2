@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { env, MutationCtx, QueryCtx, mutation, query } from "./_generated/server";
 import { Id } from "./_generated/dataModel";
 import { emitSuccess } from "./lib/observability";
-import { ensureUserAccess } from "./lib/coachAvailability/policy";
+import { ensureCoachEntitlement } from "./domains/coach_access/policy";
 import { ensureConfiguredAdmin } from "./adminAccess";
 
 async function identityUser(ctx: QueryCtx | MutationCtx) {
@@ -88,7 +88,7 @@ export async function getOrCreateUserId(
     if (identityChanged) {
       await ctx.db.patch("users", existing._id, { ...identityFields, updatedAt: Date.now() });
     }
-    await ensureUserAccess(ctx, existing._id);
+    await ensureCoachEntitlement(ctx, existing._id);
     if (isConfiguredAdmin) await ensureConfiguredAdmin(ctx, existing._id);
     return existing._id;
   }
@@ -105,7 +105,7 @@ export async function getOrCreateUserId(
     createdAt: Date.now(),
     updatedAt: Date.now(),
   });
-  await ensureUserAccess(ctx, userId);
+  await ensureCoachEntitlement(ctx, userId);
   if (isConfiguredAdmin) await ensureConfiguredAdmin(ctx, userId);
   await emitSuccess(ctx, "user_created", String(userId));
   return userId;

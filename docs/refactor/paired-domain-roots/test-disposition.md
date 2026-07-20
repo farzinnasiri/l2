@@ -9,32 +9,32 @@ it may move mechanically. `Delete` means no replacement.
 
 | Current test | Decision | Protected invariant or reason | Phase |
 | --- | --- | --- | --- |
-| `convex/accessPlans.test.ts` | Rewrite | plan assignment, grant resolution, authorization | 5 |
+| `convex/accessPlans.test.ts` | Done — rewritten at `convex/domains/coach_access/access_plans.test.ts` | plan assignment, grant resolution, authorization | 5 |
 | `convex/chat.test.ts` | Rewrite | owned turn/focus persistence and idempotency | 6 |
-| `convex/coachAccess.test.ts` | Rewrite/consolidate | capability decisions and usage enforcement | 5 |
-| `convex/coachAvailability.test.ts` | Rewrite/consolidate | schedule ownership, occurrences, rescheduling | 5 |
-| `convex/coachPolicies.test.ts` | Rewrite/consolidate | active version and safe policy resolution | 5 |
-| `convex/coachReminders.test.ts` | Rewrite | idempotent delivery and retry outcome | 5 |
+| `convex/coachAccess.test.ts` | Done — consolidated at `convex/domains/coach_access/access_claims.test.ts` | capability decisions and usage enforcement | 5 |
+| `convex/coachAvailability.test.ts` | Done — consolidated at `convex/domains/coach_access/appointments.test.ts` | schedule ownership, appointments, rescheduling | 5 |
+| `convex/coachPolicies.test.ts` | Done — deleted/consolidated into access-plan and policy tests | active version and safe policy resolution | 5 |
+| `convex/coachReminders.test.ts` | Done — rewritten at `convex/domains/coach_access/reminders.test.ts` | reminder eligibility at the appointment interface | 5 |
 | `convex/commitmentNarration.test.ts` | Done — deleted | asset/config shape; no durable domain behavior | 2 |
 | `convex/digest.test.ts` | Done — rewritten at `convex/domains/reading/reading.test.ts` | generation claim, ownership, progress/completion | 4 |
 | `convex/learningProfiles.test.ts` | Done — rewritten/consolidated | profile setup/commitment transition | 2 |
-| `convex/lib/coachAvailability/policy.test.ts` | Rewrite/consolidate | policy bounds through coach-access interface | 5 |
-| `convex/lib/coachAvailability/schedule.test.ts` | Rewrite/consolidate | schedule validation through coach-access interface | 5 |
-| `convex/lib/coachAvailability/time.test.ts` | Keep/move | timezone conversion correctness | 5 |
+| `convex/lib/coachAvailability/policy.test.ts` | Done — moved/consolidated at `convex/domains/coach_access/policy.test.ts` | policy bounds through coach-access interface | 5 |
+| `convex/lib/coachAvailability/schedule.test.ts` | Done — moved/consolidated at `convex/domains/coach_access/schedule.test.ts` | schedule validation through coach-access interface | 5 |
+| `convex/lib/coachAvailability/time.test.ts` | Done — moved to `convex/domains/coach_access/time.test.ts` | timezone conversion correctness | 5 |
 | `convex/lib/mastery/battery.test.ts` | Done — rewritten/consolidated at `convex/domains/learning_plan/learning_plan.test.ts` | language battery from activity evidence | 3 |
 | `convex/lib/mastery/planner.test.ts` | Done — rewritten/consolidated at `convex/domains/learning_plan/learning_plan.test.ts` | deterministic learning-plan selection outcomes | 3 |
-| `convex/pushSubscriptions.test.ts` | Rewrite/consolidate | delivery retry/disable behavior | 5 |
+| `convex/pushSubscriptions.test.ts` | Done — consolidated at `convex/domains/coach_access/reminder_delivery.test.ts` | idempotent retry and delivery accounting | 5 |
 | `convex/readingImports.test.ts` | Done — moved to `convex/domains/reading/imports.test.ts` | canonical persistence and import provenance | 4 |
 | `convex/roleplay.test.ts` | Rewrite | owned/idempotent roleplay lifecycle | 7 |
 | `convex/users.test.ts` | Done — consolidated into `convex/learningProfiles.test.ts` | authenticated account/profile ownership | 2 |
-| `src/components/coach/coach-hours-designer-model.test.ts` | Rewrite smaller | durable schedule round-trip only; delete copy formatting assertions | 5 |
+| `src/components/coach/coach-hours-designer-model.test.ts` | Done — rewritten at `src/domains/coach-access/schedule-draft.test.ts` | durable schedule round-trip only; copy formatting assertions deleted | 5 |
 | `src/components/landing-page/landing-language.test.ts` | Done — deleted | marketing configuration/copy wiring | 1 |
 | `src/components/landing-page/landing-page-scroll.test.ts` | Done — deleted | implementation threshold table | 1 |
 | `src/components/navigation-dock.test.ts` | Done — deleted | duplicated route/auth wiring list | 1 |
 | `src/components/onboarding/commitment-content.test.ts` | Done — deleted | exact content/order/config wiring | 2 |
 | `src/lib/ai-telemetry/adapters/posthog.test.ts` | Rewrite/consolidate | vendor mapping only where privacy/usage can regress | 8 |
 | `src/lib/ai-telemetry/index.test.ts` | Rewrite smaller | tracing outcome and failure isolation | 8 |
-| `src/lib/coach/availability-presentation.test.ts` | Delete | exact presentation prose | 5 |
+| `src/lib/coach/availability-presentation.test.ts` | Done — deleted | exact presentation prose | 5 |
 | `src/lib/coach/conversation-focus-prompt.test.ts` | Rewrite smaller | injection resistance and source budgeting, not prose | 6 |
 | `src/lib/coach/general-chat-prompt.test.ts` | Delete | literal prompt fragments | 6 |
 | `src/lib/digest-interests.test.ts` | Done — consolidated at `src/domains/reading/delivery.test.ts` | precise-interest priority and fair rotation; catalog-size assertion deleted | 4 |
@@ -66,3 +66,5 @@ Phase 2 total: 37 files, 154 tests.
 Phase 3 total: 36 files, 147 tests.
 
 Phase 4 total: 35 files, 139 tests.
+
+Phase 5 total: 33 files, 128 tests.

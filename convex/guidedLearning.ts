@@ -24,7 +24,7 @@ import {
   supportForEvidence,
 } from "../src/lib/guided-learning/domain";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
-import { markCoachResultPersisted } from "./lib/coachAvailability/claims";
+import { markCoachResultPersisted } from "./domains/coach_access/claims";
 
 const sessionResult = v.union(guidedLearningSessionValidator, v.null());
 const messagesResult = v.array(guidedLearningMessageValidator);

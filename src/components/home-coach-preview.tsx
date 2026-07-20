@@ -5,8 +5,8 @@ import { motion, useReducedMotion } from "framer-motion";
 import { buildHomeBrief } from "@/lib/home-brief";
 import { LearningActivities, type LearningPlanOverview } from "@/domains/learning-plan/ui/learning-activities";
 import { useL2ExpressionSequence } from "@/components/l2-face/use-l2-expression-sequence";
-import { useCoachAvailability } from "@/components/coach-availability-provider";
-import { L2AvailabilityCompanion } from "@/components/l2-availability-companion";
+import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider";
+import { CoachAvailabilityCompanion } from "@/domains/coach-access/ui/availability-companion";
 import { LANGUAGES, useLanguage } from "@/domains/learning-profile/ui/language-context";
 
 type BriefData = {
@@ -28,7 +28,7 @@ export function HomeCoachPreview({ firstName, data, learningPlan }: {
   data: BriefData;
   learningPlan: LearningPlanOverview;
 }) {
-  const { availability } = useCoachAvailability();
+  const { availability } = useCoachAccess();
   const { language } = useLanguage();
   const brief = useMemo(() => {
     const now = new Date();
@@ -74,7 +74,7 @@ export function HomeCoachPreview({ firstName, data, learningPlan }: {
           transition={{ duration: 0.32, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
           className="flex flex-col items-center pt-2"
         >
-          <L2AvailabilityCompanion
+          <CoachAvailabilityCompanion
             availability={availability}
             expression={expression}
             size="companion"
@@ -88,7 +88,7 @@ export function HomeCoachPreview({ firstName, data, learningPlan }: {
         transition={{ duration: 0.26, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
         className="relative z-10 mt-2 w-full"
       >
-        <LearningActivities overview={learningPlan} coachAvailable={availability?.state === "available" || availability?.accessMode === "unrestricted"} nextCoachAt={availability?.nextOccurrence?.startAt ?? null} />
+        <LearningActivities overview={learningPlan} coachAvailable={availability?.state === "available" || availability?.accessMode === "unrestricted"} nextCoachAt={availability?.nextAppointment?.startAt ?? null} />
       </motion.div>
     </motion.section>
   );

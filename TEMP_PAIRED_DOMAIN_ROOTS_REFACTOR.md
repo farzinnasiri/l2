@@ -51,7 +51,22 @@
   pass; authenticated daily feed, imported readings, reader entry, and chat
   session history render against the matching deployment with no browser
   errors. Signed: Codex.
-- [ ] Phase 5 — Coach access, schedules, and appointments.
+- [x] **Phase 5 — Coach access, schedules, and appointments.** Completed
+  2026-07-20. Established the paired coach-access roots and made `AccessPlan`,
+  `CoachEntitlement`, `AccessGrant`, `CoachPolicy`, `CoachSchedule`,
+  `CoachAppointment`, `AvailabilityWindow`, `CoachCapability`,
+  `CapabilityDecision`, `AccessClaim`, and `UsageBudget` explicit domain
+  concepts. Convex now owns entitlement resolution, policy validation,
+  identity-derived capability decisions, claim accounting, schedule and
+  appointment transitions, and idempotent reminder selection/delivery; the
+  frontend root owns schedule drafting, access presentation, and its UI. Legacy
+  occurrence table, field, index, and observability names remain isolated as
+  compatibility seams. Replaced public source arguments and response fields
+  with appointment language and consolidated exact-copy tests. Verification:
+  development Convex sync, 33 test files/128 tests, typecheck, lint, and
+  production build pass; authenticated Home availability and the multi-step
+  coach-schedule designer render against the matching deployment without
+  browser errors. Signed: Codex.
 - [ ] Phase 6 — Coaching sessions and focused conversation.
 - [ ] Phase 7 — Guided learning and roleplay.
 - [ ] Phase 8 — Platform extraction and frontend completion.
@@ -492,7 +507,7 @@ language. It is safe to stop.
 
 ### Phase 5 — Coach access, schedules, and appointments
 
-**Goal:** hide policy, grants, entitlements, scheduling, occurrences, claims,
+**Goal:** hide policy, grants, entitlements, scheduling, appointments, claims,
 usage, and reminders behind one coach-access interface.
 
 Work:
@@ -513,8 +528,8 @@ Work:
    assertions.
 
 **Checkpoint 5:** access-plan resolution, limited/unrestricted access, coach
-hours, occurrences, rescheduling, claims, budgets, upcoming appointments, push,
-and email reminders work end to end. It is safe to stop.
+schedules, appointments, rescheduling, claims, budgets, upcoming appointments,
+push, and email reminders work end to end. It is safe to stop.
 
 ### Phase 6 — Coaching sessions and focused conversation
 

@@ -1,9 +1,9 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
-import { effectiveCoachPolicy } from "./policy";
+import { resolveCoachEntitlement } from "./policy";
 import { coachCapabilityDefinition } from "./capabilities";
-import type { CoachCapability } from "../../../src/types/coach-availability";
+import type { CoachCapability } from "../../../src/domains/coach-access/model";
 
 type Claim = Doc<"coachAccessClaims">;
 
@@ -76,16 +76,16 @@ async function applyConsumedAccounting(
   }
 
   if (claim.occurrenceId && claim.capability === "general_chat") {
-    const occurrence = await ctx.db.get(claim.occurrenceId);
-    if (occurrence && !occurrence.freeConversationStartedAt) {
+    const appointment = await ctx.db.get(claim.occurrenceId);
+    if (appointment && !appointment.freeConversationStartedAt) {
       const profile = await ctx.db.get(claim.learningProfileId);
       if (!profile) throw new ConvexError("Learning profile not found");
-      const policy = await effectiveCoachPolicy(ctx, profile.userId);
-      await ctx.db.patch(occurrence._id, {
+      const entitlement = await resolveCoachEntitlement(ctx, profile.userId);
+      await ctx.db.patch(appointment._id, {
         freeConversationStartedAt: now,
         freeConversationEndsAt: Math.min(
-          occurrence.endAt,
-          now + policy.settings.freeConversationMinutes * 60_000,
+          appointment.endAt,
+          now + entitlement.settings.freeConversationMinutes * 60_000,
         ),
         updatedAt: now,
       });

@@ -19,7 +19,7 @@ type CoachReservation = {
   claimId: Id<"coachAccessClaims">;
   acquired: boolean;
   accessMode: "limited" | "available" | "unrestricted";
-  occurrenceId?: Id<"coachAppointmentOccurrences">;
+  appointmentId?: Id<"coachAppointmentOccurrences">;
   leaseExpiresAt?: number;
   profile: CoachProfile;
   policyVersion: number;

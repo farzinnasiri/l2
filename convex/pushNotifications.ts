@@ -65,14 +65,14 @@ export const dispatchDue = internalAction({
         subscriptionsByUser.set(userKey, subscriptions);
       }
       for (const subscription of subscriptions) {
-        const deliveryId = await ctx.runMutation(internal.pushSubscriptions.claimDelivery, { occurrenceId: item.occurrenceId, subscriptionId: subscription._id, offsetMinutes: item.offsetMinutes });
+        const deliveryId = await ctx.runMutation(internal.pushSubscriptions.claimDelivery, { appointmentId: item.appointmentId, subscriptionId: subscription._id, offsetMinutes: item.offsetMinutes });
         if (!deliveryId) continue;
         try {
           await sendNotification(subscription, item.offsetMinutes);
           await ctx.runMutation(internal.pushSubscriptions.finishDelivery, { id: deliveryId, delivered: true });
           await scheduleWideEvent(ctx, createConvexWideEvent("coach_reminder_push_delivery")
             .setUser(String(item.userId))
-            .set("coach_reminder.occurrence_id", String(item.occurrenceId))
+            .set("coach_reminder.occurrence_id", String(item.appointmentId))
             .set("coach_reminder.offset_minutes", item.offsetMinutes)
             .set("coach_reminder.delivery_id", String(deliveryId))
             .success());
@@ -88,7 +88,7 @@ export const dispatchDue = internalAction({
           });
           await scheduleWideEvent(ctx, createConvexWideEvent("coach_reminder_push_delivery")
             .setUser(String(item.userId))
-            .set("coach_reminder.occurrence_id", String(item.occurrenceId))
+            .set("coach_reminder.occurrence_id", String(item.appointmentId))
             .set("coach_reminder.offset_minutes", item.offsetMinutes)
             .set("coach_reminder.delivery_id", String(deliveryId))
             .set("coach_reminder.retryable", failure.retryable)

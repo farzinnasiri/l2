@@ -47,6 +47,14 @@ Phase 4 source renames are complete. `ContentItem`, digest-item, and Reading Lab
 piece aliases were removed from domain code. `digestItems`, `digestLogs`,
 `readingLabPieces`, `api.digest`, and existing digest observability keys remain
 explicit compatibility seams for Phase 9 rather than a second domain model.
+
+Phase 5 source renames are complete. Coach access now resolves a
+`CoachEntitlement`; schedule operations produce `CoachAppointment` values and
+`CapabilityDecision` results; and client/internal arguments use appointment
+language. `coachAppointmentOccurrences`, persisted `occurrenceId` fields,
+occurrence-named indexes, coach-brief compatibility fields, and existing
+observability keys remain storage or analytics seams for Phase 9.
+
 | Access Plan | subscription, tier | `AccessPlan` | current tables remain canonical | none | 5 |
 | Coach Entitlement | access, plan result | `CoachEntitlement` | `coachEntitlements` remains canonical | source | 5 |
 | Coach Policy | settings, access policy | `CoachPolicy` | current policy tables remain canonical | source | 5 |

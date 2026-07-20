@@ -31,8 +31,8 @@ import { cn } from "@/lib/utils";
 import {
   COMMITMENT_LEVELS,
   DAYS,
-  type CoachHoursAllowance,
-  type CoachHoursPresentation,
+  type ScheduleDesignerAllowance,
+  type CoachSchedulePresentation,
   type DaySchedule,
   compactRange,
   dayPartsForAllowance,
@@ -42,9 +42,9 @@ import {
   scheduleSummary,
   selectedSlotIds,
   type ScheduleDraft,
-} from "./coach-hours-designer-model";
-import styles from "./coach-hours-designer.module.css";
-import { PushReminderEnrollment } from "./push-reminder-enrollment";
+} from "../schedule-draft";
+import styles from "./coach-schedule-designer.module.css";
+import { ReminderEnrollment } from "./reminder-enrollment";
 
 export function CommitmentStep({
   daysPerWeek,
@@ -52,7 +52,7 @@ export function CommitmentStep({
   onChange,
 }: {
   daysPerWeek: number;
-  allowance: CoachHoursAllowance;
+  allowance: ScheduleDesignerAllowance;
   onChange: (days: number) => void;
 }) {
   const reduceMotion = useReducedMotion();
@@ -125,8 +125,8 @@ export function TimeMatrixStep({
 }: {
   daysPerWeek: number;
   schedule: ScheduleDraft;
-  presentation: CoachHoursPresentation;
-  allowance: CoachHoursAllowance;
+  presentation: CoachSchedulePresentation;
+  allowance: ScheduleDesignerAllowance;
   onTogglePart: (weekday: number, partId: string) => void;
   onAllDay: (weekday: number) => void;
 }) {
@@ -248,7 +248,7 @@ function DayTimeEditor({
 }: {
   weekday: number | null;
   schedule: DaySchedule | null;
-  allowance: CoachHoursAllowance;
+  allowance: ScheduleDesignerAllowance;
   onClose: () => void;
   onSave: (schedule: DaySchedule) => void;
 }) {
@@ -372,7 +372,7 @@ export function ReviewStep({
   onScheduleChange,
 }: {
   schedule: ScheduleDraft;
-  allowance: CoachHoursAllowance;
+  allowance: ScheduleDesignerAllowance;
   reminders: boolean;
   reminderMinutes: number;
   onRemindersChange: (enabled: boolean) => void;
@@ -442,7 +442,7 @@ export function ReviewStep({
         </div>
         {reminders && (
           <div className={styles.pushEnrollment}>
-            <PushReminderEnrollment />
+            <ReminderEnrollment />
           </div>
         )}
       </div>

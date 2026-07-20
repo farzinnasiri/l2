@@ -1,4 +1,4 @@
-import type { CoachAvailabilityView } from "@/types/coach-availability";
+import type { CoachAccessView } from "@/domains/coach-access/model";
 
 function localDateParts(timestamp: number, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -28,17 +28,17 @@ function timeRange(startAt: number, endAt: number, timeZone: string) {
   return `${formatter.format(new Date(startAt))}–${formatter.format(new Date(endAt))}`;
 }
 
-export function coachAvailabilitySpeech(availability: CoachAvailabilityView) {
+export function coachAvailabilitySpeech(availability: CoachAccessView) {
   if (availability.accessMode === "unrestricted") {
     return "I’m here whenever you need me.";
   }
 
-  if (availability.activeOccurrence) {
+  if (availability.activeAppointment) {
     return `I’m fully here with you until ${new Intl.DateTimeFormat(undefined, {
       timeZone: availability.timeZone,
       hour: "numeric",
       minute: "2-digit",
-    }).format(new Date(availability.activeOccurrence.endAt))}.`;
+    }).format(new Date(availability.activeAppointment.endAt))}.`;
   }
 
   if (availability.scheduleRequired) {

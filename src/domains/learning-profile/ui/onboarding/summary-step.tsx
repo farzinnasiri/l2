@@ -9,7 +9,7 @@ import { LANGUAGES } from "@/domains/learning-profile/ui/language-context";
 import { CheckCircle2, ArrowLeft, ChevronDown, ChevronUp } from "lucide-react";
 import { INTEREST_AREA_LABELS, COACH_STYLES } from "@/domains/learning-profile/profile-options";
 import { interestById } from "@/domains/learning-profile/interests";
-import type { CoachScheduleDraft } from "@/types/coach-availability";
+import type { CoachScheduleDraft } from "@/domains/coach-access/model";
 
 interface SummaryStepProps {
     data: Partial<LearningProfileSetupDraft>;

@@ -3,19 +3,19 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { api } from "../../convex/_generated/api";
+import { api } from "../../../../convex/_generated/api";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
-type CoachAvailabilityView = FunctionReturnType<typeof api.coachAvailability.getStatus>;
+type CoachAccessView = FunctionReturnType<typeof api.coachAvailability.getStatus>;
 
-type CoachAvailabilityContextValue = {
-  availability: CoachAvailabilityView | undefined;
+type CoachAccessContextValue = {
+  availability: CoachAccessView | undefined;
   loading: boolean;
 };
 
-const CoachAvailabilityContext = createContext<CoachAvailabilityContextValue | null>(null);
+const CoachAccessContext = createContext<CoachAccessContextValue | null>(null);
 
-function nextInvalidationAt(availability: CoachAvailabilityView) {
+function nextInvalidationAt(availability: CoachAccessView) {
   const candidates = [
     availability.nextTransitionAt,
     availability.limitedChat.resetsAt,
@@ -24,7 +24,7 @@ function nextInvalidationAt(availability: CoachAvailabilityView) {
   return candidates.length > 0 ? Math.min(...candidates) : null;
 }
 
-export function CoachAvailabilityProvider({ children }: { children: ReactNode }) {
+export function CoachAccessProvider({ children }: { children: ReactNode }) {
   const { learningProfileId, profile } = useLanguage();
   const profileKey = learningProfileId ? String(learningProfileId) : null;
   const [clock, setClock] = useState(() => ({ profileKey: null as string | null, presentationNow: Date.now() }));
@@ -70,14 +70,14 @@ export function CoachAvailabilityProvider({ children }: { children: ReactNode })
   }), [availability, queryEnabled, queryReady]);
 
   return (
-    <CoachAvailabilityContext.Provider value={value}>
+    <CoachAccessContext.Provider value={value}>
       {children}
-    </CoachAvailabilityContext.Provider>
+    </CoachAccessContext.Provider>
   );
 }
 
-export function useCoachAvailability() {
-  const context = useContext(CoachAvailabilityContext);
-  if (!context) throw new Error("useCoachAvailability must be used within CoachAvailabilityProvider");
+export function useCoachAccess() {
+  const context = useContext(CoachAccessContext);
+  if (!context) throw new Error("useCoachAccess must be used within CoachAccessProvider");
   return context;
 }

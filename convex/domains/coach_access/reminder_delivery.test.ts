@@ -1,9 +1,9 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { internal } from "./_generated/api";
-import schema from "./schema";
+import { internal } from "../../_generated/api";
+import schema from "../../schema";
 
-const modules = import.meta.glob("./**/*.*s");
+const modules = import.meta.glob("../../**/*.*s");
 
 describe("push reminder delivery retries", () => {
   it("reclaims a transiently failed delivery without creating a duplicate", async () => {
@@ -38,7 +38,7 @@ describe("push reminder delivery retries", () => {
         createdAt: now,
         updatedAt: now,
       });
-      const occurrenceId = await ctx.db.insert("coachAppointmentOccurrences", {
+      const appointmentId = await ctx.db.insert("coachAppointmentOccurrences", {
         scheduleId,
         learningProfileId,
         sourceLocalDate: "2099-01-05",
@@ -63,7 +63,7 @@ describe("push reminder delivery retries", () => {
         createdAt: now,
         updatedAt: now,
       });
-      return { occurrenceId, subscriptionId };
+      return { appointmentId, subscriptionId };
     });
 
     const deliveryId = await t.mutation(internal.pushSubscriptions.claimDelivery, {

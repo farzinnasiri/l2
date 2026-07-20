@@ -10,7 +10,7 @@ import { maybeUserId } from "./users";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { emitSuccess } from "./lib/observability";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
-import { markCoachResultPersisted } from "./lib/coachAvailability/claims";
+import { markCoachResultPersisted } from "./domains/coach_access/claims";
 import {
   readingLabWordStats,
   requireOwnedReadingLabSession,

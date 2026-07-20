@@ -3,23 +3,23 @@ import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { env, internalAction, internalMutation, internalQuery } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { COACH_POLICY_HARD_LIMITS } from "../src/constants/coach-availability";
+import { COACH_POLICY_HARD_LIMITS } from "../src/domains/coach-access/policy";
 import { coachAppointmentReminderEmail } from "./emailTemplates/coachAppointmentReminder";
-import { effectiveCoachPolicy } from "./lib/coachAvailability/policy";
+import { resolveCoachEntitlement } from "./domains/coach_access/policy";
 import { emitSuccess } from "./lib/observability";
 
 const REMINDER_WINDOW_MS = 5 * 60_000;
 const ONE_WEEK_MS = 7 * 24 * 60 * 60_000;
 
 const reminderCandidateValidator = v.object({
-  occurrenceId: v.id("coachAppointmentOccurrences"),
+  appointmentId: v.id("coachAppointmentOccurrences"),
   userId: v.id("users"),
   startAt: v.number(),
   offsetMinutes: v.number(),
 });
 
 type ReminderCandidate = {
-  occurrenceId: Id<"coachAppointmentOccurrences">;
+  appointmentId: Id<"coachAppointmentOccurrences">;
   userId: Id<"users">;
   startAt: number;
   offsetMinutes: number;
@@ -51,7 +51,7 @@ export const due = internalQuery({
         .lte("startAt", args.presentationNow + COACH_POLICY_HARD_LIMITS.maxReminderOffsetMinutes * 60_000 + REMINDER_WINDOW_MS))
       .paginate({ numItems: 100, cursor: args.cursor ?? null });
     const schedules = new Map(await Promise.all(
-      [...new Set(page.page.map((occurrence) => occurrence.scheduleId))].map(async (scheduleId) => (
+      [...new Set(page.page.map((appointment) => appointment.scheduleId))].map(async (scheduleId) => (
         [String(scheduleId), await ctx.db.get(scheduleId)] as const
       )),
     ));
@@ -60,14 +60,14 @@ export const due = internalQuery({
         .map(async (profileId) => [String(profileId), await ctx.db.get(profileId)] as const),
     ));
     const items: ReminderCandidate[] = [];
-    for (const occurrence of page.page) {
-      const schedule = schedules.get(String(occurrence.scheduleId));
+    for (const appointment of page.page) {
+      const schedule = schedules.get(String(appointment.scheduleId));
       if (!schedule?.notificationsEnabled) continue;
       const profile = profiles.get(String(schedule.learningProfileId));
       if (!profile) continue;
       const offsetMinutes = schedule.reminderOffsetMinutes;
-      if (Math.abs(occurrence.startAt - args.presentationNow - offsetMinutes * 60_000) <= REMINDER_WINDOW_MS) {
-        items.push({ occurrenceId: occurrence._id, userId: profile.userId, startAt: occurrence.startAt, offsetMinutes });
+      if (Math.abs(appointment.startAt - args.presentationNow - offsetMinutes * 60_000) <= REMINDER_WINDOW_MS) {
+        items.push({ appointmentId: appointment._id, userId: profile.userId, startAt: appointment.startAt, offsetMinutes });
       }
     }
     return { items, isDone: page.isDone, continueCursor: page.continueCursor };
@@ -76,49 +76,49 @@ export const due = internalQuery({
 
 export const enqueueEmail = internalMutation({
   args: {
-    occurrenceId: v.id("coachAppointmentOccurrences"),
+    appointmentId: v.id("coachAppointmentOccurrences"),
     offsetMinutes: v.number(),
     presentationNow: v.number(),
   },
   returns: v.union(v.string(), v.null()),
   handler: async (ctx, args) => {
-    const occurrence = await ctx.db.get(args.occurrenceId);
-    if (!occurrence || occurrence.status !== "scheduled") return null;
-    const schedule = await ctx.db.get(occurrence.scheduleId);
+    const appointment = await ctx.db.get(args.appointmentId);
+    if (!appointment || appointment.status !== "scheduled") return null;
+    const schedule = await ctx.db.get(appointment.scheduleId);
     if (!schedule?.notificationsEnabled) return null;
     const profile = await ctx.db.get(schedule.learningProfileId);
     if (!profile) return null;
-    const [user, policy] = await Promise.all([
+    const [user, entitlement] = await Promise.all([
       ctx.db.get(profile.userId),
-      effectiveCoachPolicy(ctx, profile.userId),
+      resolveCoachEntitlement(ctx, profile.userId),
     ]);
     const offsetMinutes = schedule.reminderOffsetMinutes;
     if (offsetMinutes !== args.offsetMinutes
-      || Math.abs(occurrence.startAt - args.presentationNow - offsetMinutes * 60_000) > REMINDER_WINDOW_MS
+      || Math.abs(appointment.startAt - args.presentationNow - offsetMinutes * 60_000) > REMINDER_WINDOW_MS
       || !user?.email) return null;
     const existing = await ctx.db.query("coachEmailReminderDeliveries")
       .withIndex("by_occurrenceId_and_offsetMinutes", (q) => q
-        .eq("occurrenceId", occurrence._id)
+        .eq("occurrenceId", appointment._id)
         .eq("offsetMinutes", offsetMinutes))
       .unique();
     if (existing) return existing.resendEmailId;
     const email = coachAppointmentReminderEmail({
       displayName: user.displayName,
       language: profile.language,
-      startAt: occurrence.startAt,
-      timeZone: occurrence.timeZone,
+      startAt: appointment.startAt,
+      timeZone: appointment.timeZone,
       offsetMinutes,
-      durationMinutes: policy.settings.slotMinutes,
+      durationMinutes: entitlement.settings.slotMinutes,
     });
     const emailId = await resend.sendEmail(ctx, {
       from: env.COACH_REMINDER_FROM_EMAIL,
       to: user.email,
       subject: email.subject,
       template: email.template,
-      headers: [{ name: "X-Entity-Ref-ID", value: String(occurrence._id) }],
+      headers: [{ name: "X-Entity-Ref-ID", value: String(appointment._id) }],
     });
     await ctx.db.insert("coachEmailReminderDeliveries", {
-      occurrenceId: occurrence._id,
+      occurrenceId: appointment._id,
       userId: profile.userId,
       offsetMinutes,
       recipient: user.email,
@@ -126,9 +126,9 @@ export const enqueueEmail = internalMutation({
       createdAt: Date.now(),
     });
     await emitSuccess(ctx, "coach_reminder_email_enqueue", String(profile.userId), {
-      "coach_reminder.occurrence_id": String(occurrence._id),
+      "coach_reminder.occurrence_id": String(appointment._id),
       "coach_reminder.offset_minutes": offsetMinutes,
-      "coach_reminder.start_at": occurrence.startAt,
+      "coach_reminder.start_at": appointment.startAt,
     });
     return emailId;
   },
@@ -146,7 +146,7 @@ export const dispatchEmailDue = internalAction({
     let enqueued = 0;
     for (const item of page.items) {
       const emailId: string | null = await ctx.runMutation(internal.coachReminders.enqueueEmail, {
-        occurrenceId: item.occurrenceId,
+        appointmentId: item.appointmentId,
         offsetMinutes: item.offsetMinutes,
         presentationNow,
       });

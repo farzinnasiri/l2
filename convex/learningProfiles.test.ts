@@ -2,7 +2,7 @@
 
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { defaultCoachSchedule } from "../src/constants/coach-availability";
+import { defaultCoachSchedule } from "../src/domains/coach-access/policy";
 import { api } from "./_generated/api";
 import schema from "./schema";
 

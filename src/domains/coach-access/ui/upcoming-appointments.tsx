@@ -5,8 +5,8 @@ import { useMutation } from "convex/react";
 import { CalendarClock, CalendarDays, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import type { FunctionReturnType } from "convex/server";
-import { api } from "../../../convex/_generated/api";
-import type { Id } from "../../../convex/_generated/dataModel";
+import { api } from "../../../../convex/_generated/api";
+import type { Id } from "../../../../convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -31,9 +31,9 @@ export function CoachUpcomingAppointments({
   learningProfileId: Id<"learningProfiles">;
   result: ScheduleResult;
 }) {
-  const cancelOccurrence = useMutation(api.coachAvailability.cancelOccurrence);
-  const rescheduleOccurrence = useMutation(api.coachAvailability.rescheduleOccurrence);
-  const restoreOccurrence = useMutation(api.coachAvailability.restoreOccurrence);
+  const cancelAppointment = useMutation(api.coachAvailability.cancelAppointment);
+  const rescheduleAppointment = useMutation(api.coachAvailability.rescheduleAppointment);
+  const restoreAppointment = useMutation(api.coachAvailability.restoreAppointment);
   const [moving, setMoving] = useState<ScheduleResult["upcoming"][number] | null>(null);
   const [targetDate, setTargetDate] = useState("");
   const [targetTime, setTargetTime] = useState("18:00");
@@ -43,7 +43,7 @@ export function CoachUpcomingAppointments({
     if (!moving || !targetDate) return;
     const [hour, minute] = targetTime.split(":").map(Number);
     try {
-      await rescheduleOccurrence({ learningProfileId, occurrenceId: moving.id, targetLocalDate: targetDate, targetStartMinute: hour * 60 + minute });
+      await rescheduleAppointment({ learningProfileId, appointmentId: moving.id, targetLocalDate: targetDate, targetStartMinute: hour * 60 + minute });
       toast.success("Appointment moved");
       setMoving(null);
     } catch (error) {
@@ -92,7 +92,7 @@ export function CoachUpcomingAppointments({
                 {changed && item.exceptionId ? (
                   <Button variant="outline" size="sm" onClick={async () => {
                     try {
-                      await restoreOccurrence({ learningProfileId, exceptionId: item.exceptionId! });
+                      await restoreAppointment({ learningProfileId, exceptionId: item.exceptionId! });
                       toast.success("Appointment restored");
                     } catch (error) {
                       toast.error(error instanceof Error ? error.message : "Could not restore this appointment");
@@ -104,7 +104,7 @@ export function CoachUpcomingAppointments({
                   <>
                     <Button variant="ghost" size="sm" onClick={async () => {
                       try {
-                        await cancelOccurrence({ learningProfileId, occurrenceId: item.id });
+                        await cancelAppointment({ learningProfileId, appointmentId: item.id });
                         toast.success("Appointment cancelled");
                       } catch (error) {
                         toast.error(error instanceof Error ? error.message : "Could not cancel this appointment");

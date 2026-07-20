@@ -6,15 +6,16 @@ import {
   COACH_POLICY_KEY,
   COACH_POLICY_VERSION,
   SAFE_COACH_POLICY,
-} from "../../../src/constants/coach-availability";
+} from "../../../src/domains/coach-access/policy";
 import {
   BASE_ACCESS_PLAN_KEY,
   BASE_ACCESS_PLAN_VERSION,
 } from "../../../src/constants/access-plans";
 import type {
+  CoachEntitlement,
   CoachPolicySettings,
   CoachScheduleAllowance,
-} from "../../../src/types/coach-availability";
+} from "../../../src/domains/coach-access/model";
 
 type ReadCtx = QueryCtx | MutationCtx;
 
@@ -338,7 +339,7 @@ export async function materializeCoachEntitlement(ctx: MutationCtx, userId: Id<"
   return (await ctx.db.get(id))!;
 }
 
-export async function ensureUserAccess(ctx: MutationCtx, userId: Id<"users">) {
+export async function ensureCoachEntitlement(ctx: MutationCtx, userId: Id<"users">) {
   const existing = await getCoachEntitlement(ctx, userId);
   if (existing?.planKey
     && existing.planDefinitionId
@@ -357,22 +358,28 @@ export async function getCoachEntitlement(ctx: ReadCtx, userId: Id<"users">) {
     .unique();
 }
 
-export async function effectiveCoachPolicy(ctx: ReadCtx, userId: Id<"users">) {
+export async function resolveCoachEntitlement(
+  ctx: ReadCtx,
+  userId: Id<"users">,
+): Promise<CoachEntitlement> {
   const entitlement = await getCoachEntitlement(ctx, userId);
   const unrestricted = entitlement?.accessMode === "unrestricted"
     && (entitlement.accessGrantExpiresAt === undefined || entitlement.accessGrantExpiresAt > Date.now());
   const unrestrictedAll = entitlement?.allAccessMode === "unrestricted"
     && (entitlement.allAccessGrantExpiresAt === undefined || entitlement.allAccessGrantExpiresAt > Date.now());
   return {
-    settings: normalizeCoachPolicy((entitlement?.effectivePolicy ?? SAFE_COACH_POLICY) as CoachPolicySettings),
-    version: entitlement?.sourceVersion ?? 0,
-    policyKey: entitlement?.policyKey ?? "safe_fallback",
     planKey: entitlement?.planKey ?? BASE_ACCESS_PLAN_KEY,
     planVersion: entitlement?.planVersion ?? 0,
+    policyKey: entitlement?.policyKey ?? "safe_fallback",
+    policyVersion: entitlement?.sourceVersion ?? 0,
+    settings: normalizeCoachPolicy((entitlement?.effectivePolicy ?? SAFE_COACH_POLICY) as CoachPolicySettings),
     source: entitlement?.source ?? "default" as const,
+    accessMode: unrestricted ? "unrestricted" : "standard",
+    allAccessMode: unrestrictedAll ? "unrestricted" : "standard",
     unrestricted,
     unrestrictedAll,
     accessGrantExpiresAt: unrestricted ? entitlement?.accessGrantExpiresAt : undefined,
+    allAccessGrantExpiresAt: unrestrictedAll ? entitlement?.allAccessGrantExpiresAt : undefined,
     fallback: !entitlement,
   };
 }

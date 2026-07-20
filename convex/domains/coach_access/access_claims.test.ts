@@ -1,10 +1,10 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { internal } from "./_generated/api";
-import schema from "./schema";
-import { SAFE_COACH_POLICY } from "../src/constants/coach-availability";
+import { internal } from "../../_generated/api";
+import schema from "../../schema";
+import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
 
-const modules = import.meta.glob("./**/*.*s");
+const modules = import.meta.glob("../../**/*.*s");
 
 async function account(role: "learner" | "admin" = "learner") {
   const t = convexTest(schema, modules);

@@ -8,8 +8,8 @@ import { conversationFocusRequestValidator, l2ExpressionValidator } from "./vali
 import { emitSuccess } from "./lib/observability";
 import { CONVERSATION_FOCUS_LIMITS } from "../src/constants/conversation-focus";
 import type { ConversationFocusRequest } from "../src/types/conversation-focus";
-import { requireActiveCoachWindow } from "./lib/coachAvailability/access";
-import { markCoachResultPersisted } from "./lib/coachAvailability/claims";
+import { requireActiveCoachWindow } from "./domains/coach_access/access";
+import { markCoachResultPersisted } from "./domains/coach_access/claims";
 
 const CHAT_LIMITS = {
   maxTurnsPerSession: 30,

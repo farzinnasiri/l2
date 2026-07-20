@@ -71,7 +71,7 @@ export const generate = action({
         request: requestWithDomain,
         masteryMissionId: args.masteryMissionId,
         clientRequestId: args.clientRequestId,
-        appointmentOccurrenceId: reservation.occurrenceId,
+        appointmentOccurrenceId: reservation.appointmentId,
         accessLeaseExpiresAt: reservation.leaseExpiresAt,
         retryIncomplete: reservation.acquired,
       });

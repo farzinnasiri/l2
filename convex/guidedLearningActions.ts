@@ -64,7 +64,7 @@ export const start = action({
         clientRequestId: args.clientRequestId,
         request,
         masteryMissionId: args.masteryMissionId,
-        appointmentOccurrenceId: reservation.occurrenceId,
+        appointmentOccurrenceId: reservation.appointmentId,
         accessLeaseExpiresAt: reservation.leaseExpiresAt,
         retryIncomplete: reservation.acquired,
       });

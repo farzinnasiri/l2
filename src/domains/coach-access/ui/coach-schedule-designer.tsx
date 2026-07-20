@@ -4,30 +4,30 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { createWideEvent } from "@/lib/wide-events";
-import type { CoachScheduleDraft } from "@/types/coach-availability";
-import { CoachHoursShell } from "./coach-hours-shell";
-import { CommitmentStep, ReviewStep, TimeMatrixStep } from "./coach-hours-steps";
+import type { CoachScheduleDraft } from "@/domains/coach-access/model";
+import { CoachScheduleShell } from "./coach-schedule-shell";
+import { CommitmentStep, ReviewStep, TimeMatrixStep } from "./coach-schedule-steps";
 import {
   createDefaultSchedule,
   coachDraftFromScheduleDraft,
   daysInCoachDraft,
-  deriveCoachHoursPresentation,
+  deriveCoachSchedulePresentation,
   scheduleDraftFromCoachDraft,
   scheduleFromSlots,
   selectedSlotIds,
   SUGGESTED_DAYS,
-  type CoachHoursAllowance,
+  type ScheduleDesignerAllowance,
   type DaySchedule,
   type ScheduleDraft,
-} from "./coach-hours-designer-model";
+} from "../schedule-draft";
 import { useL2ScheduleReaction } from "./use-l2-schedule-reaction";
 
-export { FRONTEND_PREVIEW_ALLOWANCE } from "./coach-hours-designer-model";
-export type { CoachHoursAllowance } from "./coach-hours-designer-model";
+export { FRONTEND_PREVIEW_ALLOWANCE } from "../schedule-draft";
+export type { ScheduleDesignerAllowance } from "../schedule-draft";
 
-type CoachHoursStep = 0 | 1 | 2;
+type CoachScheduleStep = 0 | 1 | 2;
 
-export function CoachHoursDesigner({
+export function CoachScheduleDesigner({
   name,
   onExit,
   allowance,
@@ -36,13 +36,13 @@ export function CoachHoursDesigner({
 }: {
   name: string;
   onExit: () => void;
-  allowance: CoachHoursAllowance;
+  allowance: ScheduleDesignerAllowance;
   initialValue: CoachScheduleDraft;
   onSave: (draft: CoachScheduleDraft) => Promise<void> | void;
 }) {
   const savedDays = daysInCoachDraft(initialValue);
   const initialDays = Math.min(Math.max(savedDays || 3, allowance.minDays), allowance.maxDays);
-  const [step, setStep] = useState<CoachHoursStep>(0);
+  const [step, setStep] = useState<CoachScheduleStep>(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [daysPerWeek, setDaysPerWeek] = useState(initialDays);
   const [schedule, setSchedule] = useState<ScheduleDraft>(() => (
@@ -57,7 +57,7 @@ export function CoachHoursDesigner({
   const { playSound } = useSoundEffects();
 
   const presentation = useMemo(
-    () => deriveCoachHoursPresentation(daysPerWeek, schedule, allowance),
+    () => deriveCoachSchedulePresentation(daysPerWeek, schedule, allowance),
     [allowance, daysPerWeek, schedule],
   );
   const reactions = useL2ScheduleReaction(presentation.complete);
@@ -70,7 +70,7 @@ export function CoachHoursDesigner({
       .emit();
   }, [initialDays]);
 
-  const moveToStep = (nextStep: CoachHoursStep) => {
+  const moveToStep = (nextStep: CoachScheduleStep) => {
     if (nextStep === 2 && !presentation.complete) return;
     if (nextStep !== step) {
       createWideEvent("coach_schedule_step_view")
@@ -164,7 +164,7 @@ export function CoachHoursDesigner({
 
   const handleNext = async () => {
     if (step < 2) {
-      moveToStep((step + 1) as CoachHoursStep);
+      moveToStep((step + 1) as CoachScheduleStep);
       return;
     }
     if (isSaving) return;
@@ -186,7 +186,7 @@ export function CoachHoursDesigner({
   };
 
   return (
-    <CoachHoursShell
+    <CoachScheduleShell
       firstName={firstName}
       presentation={presentation}
       expression={reactions.expression}
@@ -195,7 +195,7 @@ export function CoachHoursDesigner({
       nextLabel={step === 0 ? "Choose times" : step === 1 ? "Review" : isSaving ? "Saving…" : saved ? "Saved" : "Save these times"}
       nextDisabled={(step === 1 && !presentation.complete) || saved || isSaving}
       onExit={onExit}
-      onBack={() => moveToStep(Math.max(0, step - 1) as CoachHoursStep)}
+      onBack={() => moveToStep(Math.max(0, step - 1) as CoachScheduleStep)}
       onNext={() => void handleNext()}
     >
       {step === 0 && (
@@ -225,6 +225,6 @@ export function CoachHoursDesigner({
           onScheduleChange={updateDaySchedule}
         />
       )}
-    </CoachHoursShell>
+    </CoachScheduleShell>
   );
 }

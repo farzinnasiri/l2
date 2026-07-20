@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
-import { effectiveCoachPolicy } from "./lib/coachAvailability/policy";
-import { addLocalDays, isoWeekday, localDateAt } from "./lib/coachAvailability/time";
+import { resolveCoachEntitlement } from "./domains/coach_access/policy";
+import { addLocalDays, isoWeekday, localDateAt } from "./domains/coach_access/time";
 import { requireCompletedLearningProfile } from "./learningProfiles";
 
 const BRIEF_SCHEMA_VERSION = 1;
@@ -20,9 +20,9 @@ export const getFresh = internalMutation({
       return existing;
     }
 
-    const [schedule, policy, occurrences, upcoming, missions, actions] = await Promise.all([
+    const [schedule, entitlement, recentAppointmentDocs, upcomingAppointmentDocs, missions, actions] = await Promise.all([
       ctx.db.query("coachSchedules").withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", args.learningProfileId)).unique(),
-      effectiveCoachPolicy(ctx, userId),
+      resolveCoachEntitlement(ctx, userId),
       ctx.db.query("coachAppointmentOccurrences").withIndex("by_learningProfileId_and_startAt", (q) => q.eq("learningProfileId", args.learningProfileId).gte("startAt", now - 28 * 86_400_000).lte("startAt", now)).order("desc").take(8),
       ctx.db.query("coachAppointmentOccurrences").withIndex("by_learningProfileId_and_startAt", (q) => q.eq("learningProfileId", args.learningProfileId).gt("startAt", now)).order("asc").take(8),
       ctx.db.query("masteryMissions").withIndex("by_learningProfileId_and_status_and_completedAt", (q) => q.eq("learningProfileId", args.learningProfileId).eq("status", "completed").gte("completedAt", now - 14 * 86_400_000)).order("desc").take(120),
@@ -30,14 +30,14 @@ export const getFresh = internalMutation({
     ]);
     const timeZone = schedule?.timeZone ?? "UTC";
     const today = localDateAt(now, timeZone);
-    const recentAppointments = occurrences.map((item) => ({
+    const recentAppointments = recentAppointmentDocs.map((item) => ({
       startAt: item.startAt,
       status: item.status,
-      lateChange: item.status === "cancelled" && Boolean(item.cancelledAt && item.startAt - item.cancelledAt < policy.settings.relationshipThresholds.lateChangeMinutes * 60_000),
+      lateChange: item.status === "cancelled" && Boolean(item.cancelledAt && item.startAt - item.cancelledAt < entitlement.settings.relationshipThresholds.lateChangeMinutes * 60_000),
     }));
     const recentMisses = recentAppointments.filter((item) => item.status === "missed").length;
     const recentLateChanges = recentAppointments.filter((item) => item.lateChange).length;
-    const thresholds = policy.settings.relationshipThresholds;
+    const thresholds = entitlement.settings.relationshipThresholds;
     const relationshipStance = (recentAppointments.length >= thresholds.directRecentAppointments && recentMisses >= thresholds.directMisses) || recentLateChanges >= thresholds.directLateChanges
       ? "direct_reset" as const
       : (recentAppointments.length >= thresholds.mismatchRecentAppointments && recentMisses >= thresholds.mismatchMisses) || recentLateChanges >= thresholds.mismatchLateChanges
@@ -55,16 +55,16 @@ export const getFresh = internalMutation({
     });
     const split = (items: Doc<"masteryMissions">[], availability: "anytime" | "coach_window") => items.filter((mission) => (mission.availability ?? "coach_window") === availability).length;
     const activeDays = new Set(completed.map((mission) => localDateAt(mission.completedAt!, timeZone))).size;
-    const currentOccurrence = occurrences.find((item) => (item.status === "scheduled" || item.status === "attended") && item.startAt <= now && now < item.endAt);
-    const nextOccurrence = upcoming.find((item) => item.status === "scheduled");
+    const currentAppointment = recentAppointmentDocs.find((item) => (item.status === "scheduled" || item.status === "attended") && item.startAt <= now && now < item.endAt);
+    const nextAppointment = upcomingAppointmentDocs.find((item) => item.status === "scheduled");
     const cueKey = relationshipStance === "steady" ? undefined : `${relationshipStance}:${recentAppointments[0]?.startAt ?? today}`;
     const value = {
       learningProfileId: args.learningProfileId,
       schemaVersion: BRIEF_SCHEMA_VERSION,
       computedAt: now,
       dirty: false,
-      currentOccurrenceId: currentOccurrence?._id,
-      nextOccurrenceAt: nextOccurrence?.startAt,
+      currentOccurrenceId: currentAppointment?._id,
+      nextOccurrenceAt: nextAppointment?.startAt,
       recentAppointments,
       currentWeekAnytimeCompleted: split(currentWeek, "anytime"),
       currentWeekCoachCompleted: split(currentWeek, "coach_window"),

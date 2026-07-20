@@ -37,7 +37,7 @@ import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 import { useTTS } from "@/components/tts-context";
-import { useCoachAvailability } from "@/components/coach-availability-provider";
+import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider";
 import { useAction, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Doc, Id } from "../../../convex/_generated/dataModel";
@@ -54,7 +54,7 @@ import { cn } from "@/lib/utils";
 import { useSoundEffects } from "@/components/sound-effects-provider";
 import { calculateRoleplayPaceTargetMs } from "@/lib/roleplay/roleplay-pace";
 import type { LearningActivityLaunch } from "@/domains/learning-plan/model";
-import { L2AvailabilityCompanion } from "@/components/l2-availability-companion";
+import { CoachAvailabilityCompanion } from "@/domains/coach-access/ui/availability-companion";
 import { L2Mark } from "@/components/l2-mark";
 import { useL2ExpressionSequence } from "@/components/l2-face/use-l2-expression-sequence";
 import { triggerL2Expression } from "@/lib/l2-expression-events";
@@ -149,7 +149,7 @@ export default function ChatPage() {
     const { user } = useAuth();
     const { learningProfile } = useOnboarding();
     const { playSound } = useSoundEffects();
-    const { availability: coachAvailability } = useCoachAvailability();
+    const { availability: coachAvailability } = useCoachAccess();
     const fullCoachAccess = coachAvailability === undefined
         || coachAvailability.accessMode === "unrestricted"
         || coachAvailability.state === "available";
@@ -1342,7 +1342,7 @@ export default function ChatPage() {
 
                 {!isReadingLabActive && !isRoleplayActive && !isGuidedLearningActive && (
                     <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-                        <L2AvailabilityCompanion
+                        <CoachAvailabilityCompanion
                             availability={coachAvailability}
                             expression={chatFaceExpression}
                             size="guide"

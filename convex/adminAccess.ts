@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { materializeCoachEntitlement, requireAdmin } from "./lib/coachAvailability/policy";
+import { materializeCoachEntitlement, requireAdmin } from "./domains/coach_access/policy";
 
 async function setGrant(
   ctx: MutationCtx,

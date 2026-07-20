@@ -104,6 +104,8 @@
 - A **Conversation Focus** belongs to a **General Conversation** and refers to
   terms or one reading owned by the same learning profile.
 - A **Coach Schedule** materializes zero or more **Coach Appointments**.
+- A **Coach Appointment** opens one **Availability Window**; it is not a
+  **Coach Session** and does not itself authorize a capability.
 - A **Coach Entitlement**, active **Access Grants**, current **Coach Policy**,
   **Coach Appointment**, and **Usage Budget** determine a **Capability Decision**.
 - An allowed **Capability Decision** may produce an **Access Claim** for one

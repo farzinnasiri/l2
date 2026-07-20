@@ -214,7 +214,7 @@ export const generateScenario = action({
           language,
         },
         masteryMissionId: args.masteryMissionId,
-        appointmentOccurrenceId: reservation.occurrenceId,
+        appointmentOccurrenceId: reservation.appointmentId,
         accessLeaseExpiresAt: reservation.leaseExpiresAt,
         retryIncomplete: reservation.acquired,
       });

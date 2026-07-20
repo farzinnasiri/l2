@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useMutation } from "convex/react";
 import { BellRing, Check, TriangleAlert } from "lucide-react";
-import { api } from "../../../convex/_generated/api";
+import { api } from "../../../../convex/_generated/api";
 import { Button } from "@/components/ui/button";
 import { createWideEvent } from "@/lib/wide-events";
 
@@ -27,7 +27,7 @@ function captureEnrollment(outcome: "enabled" | "denied" | "unsupported" | "erro
     .emit();
 }
 
-export function PushReminderEnrollment() {
+export function ReminderEnrollment() {
   const save = useMutation(api.pushSubscriptions.save);
   const [state, setState] = useState<"checking" | "idle" | "working" | "enabled" | "unsupported" | "denied" | "error">("checking");
   const publicKey = process.env.NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY;

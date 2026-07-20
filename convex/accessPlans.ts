@@ -4,11 +4,11 @@ import { internal } from "./_generated/api";
 import {
   activeAccessPlan,
   activePolicy,
-  effectiveCoachPolicy,
+  resolveCoachEntitlement,
   getOrSeedBaseAccessPlan,
   materializeCoachEntitlement,
   requireAdmin,
-} from "./lib/coachAvailability/policy";
+} from "./domains/coach_access/policy";
 import { requireUserId } from "./users";
 
 function requirePlanKey(planKey: string) {
@@ -29,16 +29,16 @@ export const getCurrent = query({
   }),
   handler: async (ctx) => {
     const userId = await requireUserId(ctx);
-    const [user, access] = await Promise.all([
+    const [user, entitlement] = await Promise.all([
       ctx.db.get(userId),
-      effectiveCoachPolicy(ctx, userId),
+      resolveCoachEntitlement(ctx, userId),
     ]);
     return {
       role: user?.role ?? "learner",
-      planKey: access.planKey,
-      planVersion: access.planVersion,
-      unrestricted: access.unrestricted,
-      accessGrantExpiresAt: access.accessGrantExpiresAt,
+      planKey: entitlement.planKey,
+      planVersion: entitlement.planVersion,
+      unrestricted: entitlement.unrestricted,
+      accessGrantExpiresAt: entitlement.accessGrantExpiresAt,
     };
   },
 });
@@ -47,11 +47,11 @@ export const getCurrentAccount = internalQuery({
   args: {},
   handler: async (ctx) => {
     const userId = await requireUserId(ctx);
-    const [user, access] = await Promise.all([
+    const [user, entitlement] = await Promise.all([
       ctx.db.get(userId),
-      effectiveCoachPolicy(ctx, userId),
+      resolveCoachEntitlement(ctx, userId),
     ]);
-    return user ? { ...user, unrestrictedAccess: access.unrestrictedAll } : null;
+    return user ? { ...user, unrestrictedAccess: entitlement.unrestrictedAll } : null;
   },
 });
 
