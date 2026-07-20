@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { isPostHogConfigured, posthog } from "@/platform/observability/posthog";
-import { ConsoleSink, createWideEvent, initWideEvents } from "@/platform/observability/wide-events";
+import { createWideEvent, initWideEvents } from "@/platform/observability/wide-events";
 import { PostHogSink } from "@/platform/observability/wide-events/sinks/posthog-sink";
 
 function routePattern(pathname: string): string {
@@ -23,7 +23,6 @@ export function PostHogObservability() {
 
     useEffect(() => {
         const sinks = isPostHogConfigured ? [new PostHogSink()] : [];
-        if (process.env.NODE_ENV === "development") sinks.push(new ConsoleSink());
         initWideEvents({ sinks });
     }, []);
 

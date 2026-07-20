@@ -4,13 +4,11 @@
 
 import { WideEventType, WideEventConfig } from './types';
 import { WideEventBuilder } from './builder';
-import { ConsoleSink } from './sinks/console-sink';
 import { AsyncEventQueue } from './queue';
 
 // Export all types
 export * from './types';
 export { WideEventBuilder } from './builder';
-export { ConsoleSink } from './sinks/console-sink';
 export { AsyncEventQueue } from './queue';
 
 // =============================================================================
@@ -44,8 +42,7 @@ export function initWideEvents(config?: Partial<WideEventConfig>): void {
         return;
     }
 
-    // Default sinks: console in development
-    const sinks = config?.sinks ?? [new ConsoleSink()];
+    const sinks = config?.sinks ?? [];
 
     // Serverless production requests may end before an async queue flushes.
     // Console events are emitted synchronously there and collected by the host.
