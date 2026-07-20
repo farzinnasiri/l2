@@ -1,8 +1,8 @@
 import { AI_MODELS } from "@/constants/ai-models";
 import { textOutput } from "@/lib/ai-service";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
-import type { RoleplayGenerationInput } from "./roleplay-generation";
-import type { RoleplayScenario } from "@/types/roleplay";
+import type { RoleplayGenerationInput } from "./roleplay_scenario";
+import type { RoleplayScenario } from "@/domains/roleplay/model";
 
 export type CompiledRoleplayPrompt = {
   model: string;

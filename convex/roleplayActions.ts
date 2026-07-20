@@ -1,7 +1,6 @@
 "use node";
 
 import { ConvexError, v } from "convex/values";
-import { z } from "zod";
 import { action, type ActionCtx } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import {
@@ -11,23 +10,24 @@ import {
   roleplayCastModeValidator,
   roleplayPressureValidator,
 } from "./validators";
-import { generateRoleplayScenario } from "../src/lib/roleplay/roleplay-generation";
-import { compileRoleplaySimulationPrompt } from "../src/lib/roleplay/roleplay-prompt-compiler";
-import { generateRoleplayTurn } from "../src/lib/roleplay/roleplay-runtime";
-import { generateRoleplayCoachReply, type RoleplayCoachToolType } from "../src/lib/roleplay/roleplay-coach-runtime";
+import { generateRoleplayScenario } from "./platform/ai/roleplay_scenario";
+import { compileRoleplaySimulationPrompt } from "./platform/ai/roleplay_prompt";
+import { generateRoleplayTurn } from "./platform/ai/roleplay_turn";
+import { generateRoleplayCoachReply, type RoleplayCoachToolType } from "./platform/ai/roleplay_coach";
+import { generateRoleplaySuggestion } from "./platform/ai/roleplay_suggestion";
+import { generateRoleplayReview } from "./platform/ai/roleplay_review";
 import {
   calculateRoleplayPaceTargetMs,
   normalizeRoleplayResponseTiming,
   summarizeRoleplayPace,
-} from "../src/lib/roleplay/roleplay-pace";
-import { structuredOutput } from "../src/lib/ai-service";
+} from "../src/domains/roleplay/pace";
 import { buildCoachPromptStack } from "../src/domains/coaching/prompt-stack";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { RoleplayScenario } from "../src/types/roleplay";
-import type { RoleplayRuntimeMessage } from "../src/lib/roleplay/roleplay-runtime";
+import type { RoleplayScenario } from "../src/domains/roleplay/model";
+import type { RoleplayRuntimeMessage } from "./platform/ai/roleplay_turn";
 import { LANGUAGES } from "../src/domains/learning-profile/languages";
 import { boundedText, requireAiAccess } from "./lib/aiAccess";
-import { calculateRoleplayReviewScore } from "../src/lib/roleplay/roleplay-domain";
+import { calculateRoleplayReviewScore } from "../src/domains/roleplay/policy";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
 import { withL2AiTrace } from "./lib/aiTelemetry";
 
@@ -39,51 +39,7 @@ type StoredLearningAction = {
   count: number;
 };
 
-const reviewCriterionSchema = z.object({
-  id: z.enum(["comprehension", "response", "expression"]),
-  label: z.string(),
-  score: z.number().min(0).max(10),
-  rationale: z.string(),
-  rationaleTranslation: z.string(),
-  evidence: z.string(),
-});
-
-const reviewTermCandidateSchema = z.object({
-  term: z.string(),
-  meaning: z.string(),
-  contextPhrase: z.string().nullable(),
-});
-
-const reviewNextActionProposalSchema = z.object({
-  matchKey: z.string().nullable(),
-  canonicalIssue: z.string(),
-  title: z.string(),
-  detail: z.string().nullable(),
-});
-
-const reviewSchema = z.object({
-  summary: z.string(),
-  survived: z.boolean(),
-  score: z.number().min(0).max(10),
-  criteria: z.array(reviewCriterionSchema).length(3),
-  strengths: z.array(z.string()).min(1).max(6),
-  weakPoints: z.array(z.string()).min(1).max(6),
-  suggestedDrills: z.array(z.string()).min(1).max(6),
-  understood: z.array(z.string()).min(1).max(4),
-  missed: z.array(z.string()).min(1).max(4),
-  bestProducedPhrase: z.string(),
-  repairMoment: z.string(),
-  priority: z.string(),
-  retryDrill: z.string(),
-  termCandidates: z.array(reviewTermCandidateSchema).min(2).max(5),
-  nextActionProposals: z.array(reviewNextActionProposalSchema).min(1).max(2),
-});
-
 const ROLEPLAY_GRACE_TURNS = 2;
-
-const situationSuggestionSchema = z.object({
-  situation: z.string(),
-});
 
 const situationSuggestionModeValidator = v.union(
   v.literal("surprise"),
@@ -101,47 +57,6 @@ function latestRoleplayPromptText(messages: Doc<"roleplayMessages">[]) {
     }
   }
   return promptParts.join("\n");
-}
-
-function situationSuggestionInstructions(args: {
-  mode: "surprise" | "remix" | "shape";
-  bucket?: string;
-  baseSituation: string;
-  variation?: { timing: string; socialContext: string; friction: string };
-}) {
-  const variation = args.variation
-    ? `\nVariation brief:\n- Timing: ${args.variation.timing}\n- Social context: ${args.variation.socialContext}\n- Friction: ${args.variation.friction}`
-    : "";
-
-  if (args.mode === "surprise") {
-    return `
-Create a fresh situation from this randomly selected starting point. Do not infer or preserve any previous user selection.
-
-Selected area: ${args.bucket ?? "not specified"}
-Starting point: ${args.baseSituation}${variation}
-
-Use the starting point and variation brief together. Do not drift into a familiar restaurant, sandwich, tuna, station, or counter-order scenario unless the starting point itself requires it.
-`.trim();
-  }
-
-  if (args.mode === "remix") {
-    return `
-Create a new concrete incident for the same selected challenge, rather than a paraphrase of it.
-
-Selected area: ${args.bucket ?? "not specified"}
-Challenge: ${args.baseSituation}${variation}
-
-Keep the learning purpose, but make the place, people, and practical complication follow the variation brief. Do not recycle the same recognizable item, venue, or service flow.
-
-The selected challenge is deliberately generic. Do not invent a sandwich, panino, tuna, tramezzino, railway station, or counter order unless the challenge itself names it.
-`.trim();
-  }
-
-  return `
-Turn this learner-written idea into one specific, usable roleplay situation. Preserve its core intent; expand it rather than replacing it with a different task.
-
-Learner's idea: ${args.baseSituation}
-`.trim();
 }
 
 function requireScenario(session: Doc<"roleplaySessions">): RoleplayScenario {
@@ -165,7 +80,7 @@ function promptStackText(messages: Array<{ role: "system" | "user" | "assistant"
 
 export const generateScenario = action({
   args: {
-    chatSessionId: v.id("chatSessions"),
+    coachSessionId: v.id("coachSessions"),
     situation: v.string(),
     learningFocus: v.optional(learningTargetValidator),
     pressure: roleplayPressureValidator,
@@ -175,13 +90,17 @@ export const generateScenario = action({
     clientRequestId: v.string(),
   },
   handler: async (ctx, args): Promise<Doc<"roleplaySessions"> | null> => {
+    const launchContext = await ctx.runQuery(internal.coachSessions.getLaunchContext, {
+      coachSessionId: args.coachSessionId,
+    });
+    const generalConversationId = launchContext.generalConversationId;
     const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
-      sessionId: args.chatSessionId,
+      sessionId: generalConversationId,
     });
     const reservation = await ctx.runMutation(internal.coachAccess.reserve, {
       learningProfileId: learningProfile._id,
       capability: "roleplay_start",
-      accessKey: `roleplay-start:${args.chatSessionId}:${args.clientRequestId}`,
+      accessKey: `roleplay-start:${generalConversationId}:${args.clientRequestId}`,
     });
     const profile = reservation.profile;
     const language = LANGUAGES[learningProfile.language].label;
@@ -203,7 +122,7 @@ export const generateScenario = action({
         strategy: args.learningFocus.strategy,
       } : undefined;
       const pendingResult = await ctx.runMutation(internal.roleplay.createPending, {
-        chatSessionId: args.chatSessionId,
+        coachSessionId: args.coachSessionId,
         clientRequestId: args.clientRequestId,
         request: {
           situation,
@@ -227,7 +146,7 @@ export const generateScenario = action({
           || pending.status === "completed"
         ) {
           await ctx.runMutation(internal.coachAccess.settleByAccessKey, {
-            accessKey: `roleplay-start:${args.chatSessionId}:${args.clientRequestId}`,
+            accessKey: `roleplay-start:${generalConversationId}:${args.clientRequestId}`,
           });
         }
         return pending;
@@ -288,7 +207,7 @@ export const generateScenario = action({
 
 export const suggestSituation = action({
   args: {
-    chatSessionId: v.id("chatSessions"),
+    coachSessionId: v.id("coachSessions"),
     mode: situationSuggestionModeValidator,
     bucket: v.optional(v.string()),
     baseSituation: v.string(),
@@ -300,13 +219,17 @@ export const suggestSituation = action({
     clientRequestId: v.string(),
   },
   handler: async (ctx, args): Promise<string> => {
+    const launchContext = await ctx.runQuery(internal.coachSessions.getLaunchContext, {
+      coachSessionId: args.coachSessionId,
+    });
+    const generalConversationId = launchContext.generalConversationId;
     const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
-      sessionId: args.chatSessionId,
+      sessionId: generalConversationId,
     });
     const reservation = await ctx.runMutation(internal.coachAccess.reserve, {
       learningProfileId: learningProfile._id,
       capability: "roleplay_suggestion",
-      accessKey: `roleplay-suggestion:${args.chatSessionId}:${args.clientRequestId}`,
+      accessKey: `roleplay-suggestion:${generalConversationId}:${args.clientRequestId}`,
     });
     const profile = reservation.profile;
     const language = LANGUAGES[learningProfile.language].label;
@@ -318,8 +241,7 @@ export const suggestSituation = action({
       .startTiming("total");
 
     try {
-      const domains = profile.domains?.length ? profile.domains.join(", ") : "daily life, work, food, travel";
-      const parsed = await withL2AiTrace({
+      const suggestion = await withL2AiTrace({
         actorId: String(profile._id),
         feature: "roleplay_suggestion",
         properties: {
@@ -327,30 +249,20 @@ export const suggestSituation = action({
         },
       }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
-        return await structuredOutput(
-          situationSuggestionSchema,
-          `
-Write one concrete roleplay situation for a live ${language} conversation.
-
-Participant interests/domains: ${domains}
-Target speech complexity: ${profile.proficiency ?? "unknown"}
-
-${situationSuggestionInstructions({ ...args, baseSituation })}
-
-Rules:
-- Make it specific, real-world, and survivability-oriented.
-- Include place, social context, participant goal, and one likely complication.
-- Do not write a title. Write one sentence, 18-35 words.
-- Avoid generic textbook situations.
-`.trim(),
-          { model: "fast", name: "roleplay_situation_suggestion" },
-        );
+        return await generateRoleplaySuggestion({
+          profile,
+          language,
+          mode: args.mode,
+          bucket: args.bucket,
+          baseSituation,
+          variation: args.variation,
+        });
       });
 
       event.endTiming("total").success();
       await ctx.runMutation(internal.coachAccess.consume, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
-      return parsed.situation;
+      return suggestion;
     } catch (error) {
       event.endTiming("total").failure(error instanceof Error ? error : "Suggestion failed");
       await ctx.runMutation(internal.coachAccess.release, { claimId: reservation.claimId });
@@ -645,78 +557,15 @@ Review stance:
       userMessage: "Review the completed roleplay transcript using the required schema.",
     }));
 
-    const generatedReview = await structuredOutput(
-      reviewSchema,
-      `
-Use this exact L2 prompt foundation before judging the roleplay:
-
-${l2PromptFoundation}
-
-Now create a concise evidence-based review for this language roleplay.
-
-Scenario: ${scenario.title}
-Objective: ${scenario.objective}
-${session.request.learningFocus ? `Selected learning focus: ${session.request.learningFocus.label}
-Practical focus goal: ${session.request.learningFocus.outcome}
-Judge whether the learner used this capability across the scenario's different contexts. Reflect concrete evidence in the existing response and expression criteria, without adding a fourth criterion or rewarding attempts that failed the real-world objective.` : ""}
-
-Precalculated conversation pace evidence:
-${pace
-  ? pace.turns.map((turn) => (
-      `Turn ${turn.turnIndex}: ${Math.round(turn.activeMs / 1000)}s active / ${Math.round(turn.targetMs / 1000)}s expected (${turn.ratio}x), ${turn.band}${turn.assisted ? ", assisted" : ""}`
-    )).join("\n")
-  : "No reliable timing evidence is available for this roleplay."}
-
-Transcript:
-${transcript}
-
-Existing learning actions for ${targetLanguageName}:
-${JSON.stringify(existingLearningActions)}
-
-Score the learner on exactly these three criteria from 0 to 10 and return exactly these criterion ids/labels:
-1. id "comprehension", label "Did you follow what they said?": understood the character, situation, options, implications, and task constraints.
-2. id "response", label "Did you get the job done?": achieved the real-world objective with useful target-language replies under pressure, even if imperfect.
-3. id "expression", label "Did you sound natural?": produced natural, idiomatic, socially plausible phrasing for their level, including grammar, word choice, register, and fluency.
-
-Set score to the rounded average of the three criteria scores. Do not inflate it.
-
-Use conversation pace only as supporting evidence for the response criterion. A fast but useless answer is not successful, and an accurate answer should not collapse solely because it needed time. Do not penalize model latency. Treat assisted turns as evidence of current support needs, not as failure.
-
-For each criterion:
-- rationale must be in ${targetLanguageName}.
-- rationaleTranslation must be the English translation/explanation of that same rationale.
-- If the criterion score is below 7, rationale must explain the problem more concretely and include 1-2 better ${targetLanguageName} alternatives the learner could have said.
-- For expression especially, include natural replacement phrases when the score is below 8.
-
-Also include:
-- Did the learner achieve the real-world objective?
-- What did they seem to understand?
-- What did they miss or fail to answer?
-- What was their best produced target-language phrase?
-- Where did repair, clarification, or conversational recovery break down or succeed?
-- What is the single grammar/vocabulary priority?
-- What is one short retry drill?
-- 2-5 termCandidates worth saving. Prefer useful target-language phrases from the character/NPC lines; include learner-produced or corrected learner phrases only when they are genuinely high value. Each candidate must include a short English meaning for display and, when possible, the source sentence as contextPhrase. Do not provide grammatical analysis or a context translation.
-- 1-2 distinct nextActionProposals. These are durable practice/memory items, not praise. Write both the title and detail in English. Include target-language words or phrases only where an example or correction makes the action actionable, for example: "Use accents in common questions and replies" / "Write C'è and Sì consistently before focusing on speed."
-  - If an existing learning action covers the same underlying issue, return its exact matchKey and canonicalIssue. You may refine title or detail only when new evidence makes the wording more precise.
-  - If no existing action covers the issue, return matchKey as null and a stable lowercase kebab-case canonicalIssue.
-  - Never invent a matchKey. Do not propose the same action twice. Do not return a count; the backend owns counts.
-
-Be honest, specific, and not humiliating.
-Write criterion rationales in ${targetLanguageName}. English belongs in rationaleTranslation.
-Keep every field short:
-- summary: 1 sentence
-- each criterion rationale: 1-3 compact sentences, with examples when the score is weak
-- each criterion rationaleTranslation/evidence: 1-2 short sentences
-- understood/missed/strengths/weakPoints/suggestedDrills: short fragments, not paragraphs
-- bestProducedPhrase: one target-language phrase only
-- repairMoment/priority/retryDrill: 1 short sentence each
-- termCandidates: target-language phrase plus plain English meaning
-- nextActionProposals: matchKey or null, stable canonicalIssue, short English title, and one-line English detail with target-language examples only when required
-Do not use mock scores. Base all scores and answers on the transcript above.
-`.trim(),
-      { model: "roleplayReviewer", temperature: 0.2, reasoningEffort: "low", name: "roleplay_review" },
-    );
+    const generatedReview = await generateRoleplayReview({
+      promptFoundation: l2PromptFoundation,
+      targetLanguageName,
+      scenario,
+      ...(session.request.learningFocus ? { learningTarget: session.request.learningFocus } : {}),
+      pace: pace ?? null,
+      transcript,
+      existingLearningActions,
+    });
 
     const review = {
       ...generatedReview,

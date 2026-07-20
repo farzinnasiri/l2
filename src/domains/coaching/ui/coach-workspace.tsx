@@ -18,21 +18,21 @@ import { LanguageProfileSwitcher } from "@/domains/learning-profile/ui/language-
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
-import { useRoleplayPace } from "@/hooks/use-roleplay-pace";
-import { clearStoredRoleplaySessionId, readStoredRoleplaySessionId, useActiveRoleplaySession } from "@/hooks/use-active-roleplay-session";
+import { useRoleplayPace } from "@/domains/roleplay/client/use-roleplay-pace";
+import { useRoleplaySession } from "@/domains/roleplay/client/use-roleplay-session";
 import { LiveWaveform } from "@/components/LiveWaveform";
 import { convertBlobToBase64 } from "@/lib/audio-utils";
 import type { CoachMessage, CoachSession } from "@/domains/coaching/model";
-import type { RoleplayReview, RoleplayReviewTermCandidate } from "@/types/roleplay";
+import type { RoleplayReview, RoleplayReviewTermCandidate } from "@/domains/roleplay/model";
 import { COACHING_CONFIG } from "@/domains/coaching/config";
 import { CoachMessageBubble } from "@/domains/coaching/ui/coach-message";
 import { ReadingLabEmptyEntry, ReadingLabSessionFlow } from "@/domains/reading/ui/reading-lab-session";
-import { RoleplayFlow } from "@/components/chat/roleplay-flow";
-import { GuidedLearningFlow, GuidedLearningSessionBanner } from "@/components/chat/guided-learning-flow";
-import { RoleplaySceneCard } from "@/components/chat/roleplay-conversation";
-import { RoleplayPaceIndicator } from "@/components/chat/roleplay-pace-indicator";
+import { RoleplayFlow } from "@/domains/roleplay/ui/roleplay-flow";
+import { GuidedLearningFlow, GuidedLearningSessionBanner } from "@/domains/guided-learning/ui/guided-learning-flow";
+import { RoleplaySceneCard } from "@/domains/roleplay/ui/roleplay-conversation";
+import { RoleplayPaceIndicator } from "@/domains/roleplay/ui/roleplay-pace-indicator";
 import { CoachActionDock } from "@/domains/coaching/ui/coach-action-dock";
-import { ROLEPLAY_COACH_ACTIONS, ROLEPLAY_DRAFT_ACTION, RoleplayCoachSidebar, type RoleplayCoachQuickAction } from "@/components/chat/roleplay-coach-sidebar";
+import { ROLEPLAY_COACH_ACTIONS, ROLEPLAY_DRAFT_ACTION, RoleplayCoachSidebar, type RoleplayCoachQuickAction } from "@/domains/roleplay/ui/roleplay-coach-sidebar";
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -42,7 +42,7 @@ import { useAction, useMutation, usePaginatedQuery, useQuery } from "convex/reac
 import { api } from "../../../../convex/_generated/api";
 import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { coachMessageFromDoc, coachSessionFromView } from "@/domains/coaching/client/projections";
-import { roleplayMessageFromDoc } from "@/lib/convex-mappers";
+import { roleplayMessageFromDoc } from "@/domains/roleplay/client/projections";
 import { APP_HEADER, SURFACE_CARD } from "@/constants/ui";
 import {
     COMPOSER_MIC_CLASS,
@@ -53,7 +53,7 @@ import {
 } from "@/domains/coaching/ui/composer-parts";
 import { cn } from "@/lib/utils";
 import { useSoundEffects } from "@/components/sound-effects-provider";
-import { calculateRoleplayPaceTargetMs } from "@/lib/roleplay/roleplay-pace";
+import { calculateRoleplayPaceTargetMs } from "@/domains/roleplay/pace";
 import type { LearningActivityLaunch } from "@/domains/learning-plan/model";
 import { CoachAvailabilityCompanion } from "@/domains/coach-access/ui/availability-companion";
 import { L2Mark } from "@/components/l2-mark";
@@ -61,8 +61,8 @@ import { useL2ExpressionSequence } from "@/components/l2-face/use-l2-expression-
 import { triggerL2Expression } from "@/lib/l2-expression-events";
 import type { L2Expression } from "@/types/l2-expression";
 import type { ReadingSelection } from "@/domains/reading/model";
-import type { LearningTarget } from "@/lib/learning-targets/types";
-import { customLearningTarget } from "@/lib/learning-targets/catalog";
+import type { LearningTarget } from "@/domains/guided-learning/learning-target";
+import { customLearningTarget } from "@/domains/guided-learning/learning-target-catalog";
 import { clearStoredCoachMode, clearStoredCoachSession, getStoredCoachMode, getStoredCoachSession, setStoredCoachMode, setStoredCoachSession } from "@/domains/coaching/client/session-storage";
 import { FEATURES } from "@/constants/features";
 import type { ConversationFocusPreview } from "@/domains/coaching/model-focus";
@@ -194,7 +194,6 @@ export function CoachWorkspace() {
         if (sessionProfileRef.current && sessionProfileRef.current !== nextProfileId) {
             clearStoredCoachSession();
             clearStoredCoachMode();
-            clearStoredRoleplaySessionId();
             setSelectedSessionId(null);
             setSession(null);
             setMessages([]);
@@ -248,7 +247,6 @@ export function CoachWorkspace() {
         stopTTS();
         clearStoredCoachMode();
         clearStoredCoachSession();
-        clearStoredRoleplaySessionId();
         setSelectedSessionId(null);
         setSession(null);
         setMessages([]);
@@ -306,7 +304,7 @@ export function CoachWorkspace() {
             ? { sessionId: session.generalConversationId }
             : "skip",
     );
-    const sessionRoleplay = useActiveRoleplaySession(
+    const sessionRoleplay = useRoleplaySession(
         sessionBelongsToActiveProfile ? activeRoleplaySessionId : null,
     );
     const sessionRoleplayReview = sessionRoleplay
@@ -319,9 +317,9 @@ export function CoachWorkspace() {
             : "skip",
     );
     const resumableGuidedLearningSession = useQuery(
-        api.guidedLearning.getForChatSession,
-        isGuidedLearningActive && shouldResumeSessionArtifact && session?.generalConversationId && sessionBelongsToActiveProfile
-            ? { chatSessionId: session.generalConversationId }
+        api.guidedLearning.getForCoachSession,
+        isGuidedLearningActive && shouldResumeSessionArtifact && session?.id && sessionBelongsToActiveProfile
+            ? { coachSessionId: session.id }
             : "skip",
     );
     const guidedLearningSession = useQuery(
@@ -448,13 +446,12 @@ export function CoachWorkspace() {
         const nextSession = coachSessionFromView(selectedSessionDoc);
         setSession(nextSession);
         setTurnCount(nextSession.turnCount);
-        const storedMode = getStoredCoachMode();
+        const storedMode = nextSession.mode === "general" ? getStoredCoachMode() : nextSession.mode;
         setIsReadingLabActive(storedMode === "reading_lab");
         setIsRoleplayActive(storedMode === "roleplay");
         setIsGuidedLearningActive(storedMode === "guided_learning");
-        if (storedMode === "roleplay" && !activeRoleplaySessionId) {
-            const storedRoleplayId = readStoredRoleplaySessionId();
-            if (storedRoleplayId) setActiveRoleplaySessionId(storedRoleplayId);
+        if (storedMode === "roleplay" && nextSession.roleplaySessionId) {
+            setActiveRoleplaySessionId(nextSession.roleplaySessionId);
         }
         setShouldResumeSessionArtifact(storedMode !== "general");
         setIsLoadingSession(false);
@@ -1047,11 +1044,18 @@ export function CoachWorkspace() {
         abortControllerRef.current?.abort();
         stopTTS();
         playSound("navigation.backward");
+        clearStoredCoachSession();
         setStoredCoachMode("general");
         setShouldResumeSessionArtifact(false);
+        syncedMessageSessionIdRef.current = null;
+        setSelectedSessionId(null);
+        setSession(null);
+        setMessages([]);
+        setTurnCount(0);
         setIsGuidedLearningActive(false);
         setActiveGuidedLearningSessionId(null);
         setOptimisticGuidedLearningMessages([]);
+        setIsLoadingSession(false);
     }, [playSound, stopTTS]);
 
     useEffect(() => {
@@ -1084,12 +1088,18 @@ export function CoachWorkspace() {
 
     const handleExitRoleplay = useCallback(() => {
         playSound("navigation.backward");
+        clearStoredCoachSession();
         setStoredCoachMode("general");
         setShouldResumeSessionArtifact(false);
+        syncedMessageSessionIdRef.current = null;
+        setSelectedSessionId(null);
+        setSession(null);
+        setMessages([]);
+        setTurnCount(0);
         setIsRoleplayActive(false);
         setActiveRoleplaySessionId(null);
-        clearStoredRoleplaySessionId();
         setCoachOpen(false);
+        setIsLoadingSession(false);
     }, [playSound]);
 
     const handleFinishRoleplay = useCallback(async () => {
@@ -1157,7 +1167,7 @@ export function CoachWorkspace() {
     }, [playSound, stopTTS]);
 
     const handleRetryWeakMoment = useCallback(async () => {
-        if (!session?.generalConversationId || !sessionRoleplay || !sessionRoleplayReview || isSending) return;
+        if (!session || !sessionRoleplay || !sessionRoleplayReview || isSending) return;
         const review = sessionRoleplayReview;
         const scenario = sessionRoleplay.scenario;
         const retrySituation = [
@@ -1174,15 +1184,18 @@ export function CoachWorkspace() {
         try {
             const generated = await generateRoleplayScenario({
                 clientRequestId: crypto.randomUUID(),
-                chatSessionId: session.generalConversationId,
+                coachSessionId: session.id,
                 situation: retrySituation,
                 pressure: "gentle",
                 difficulty: "simple",
                 castMode: "one",
             });
             if (!generated) throw new Error("Could not create retry roleplay.");
+            if (!generated.coachSessionId) throw new Error("Could not establish the coach session.");
             const started = await startRoleplay({ roleplaySessionId: generated._id });
             if (!started) throw new Error("Could not start retry roleplay.");
+            setStoredCoachSession(generated.coachSessionId);
+            setSelectedSessionId(generated.coachSessionId);
             setStoredCoachMode("roleplay");
             setShouldResumeSessionArtifact(true);
             setIsRoleplayActive(true);
@@ -1414,13 +1427,15 @@ export function CoachWorkspace() {
 
                             {isGuidedLearningActive && !activeGuidedLearningSessionId && (
                                 <MessageScrollerItem scrollAnchor>
-                                    {session?.generalConversationId ? (
+                                    {session ? (
                                         <GuidedLearningFlow
-                                            chatSessionId={session.generalConversationId}
+                                            coachSessionId={session.id}
                                             initialTarget={pendingGuidedLearningTarget ?? undefined}
                                             learningActivityId={learningActivityId ?? undefined}
                                             onExit={handleExitGuidedLearning}
-                                            onStarted={(guidedLearningSessionId) => {
+                                            onStarted={(guidedLearningSessionId, coachSessionId) => {
+                                                setStoredCoachSession(coachSessionId);
+                                                setSelectedSessionId(coachSessionId);
                                                 setShouldResumeSessionArtifact(true);
                                                 setActiveGuidedLearningSessionId(guidedLearningSessionId);
                                             }}
@@ -1431,14 +1446,16 @@ export function CoachWorkspace() {
 
                             {isRoleplayActive && !activeRoleplaySessionId && (
                                 <MessageScrollerItem scrollAnchor>
-                                    {session?.generalConversationId ? (
+                                    {session ? (
                                         <RoleplayFlow
-                                            chatSessionId={session.generalConversationId}
+                                            coachSessionId={session.id}
                                             preset={learningActivityLaunch?.kind === "roleplay" ? learningActivityLaunch : undefined}
                                             learningActivityId={learningActivityId ?? undefined}
                                             initialLearningFocus={pendingRoleplayLearningFocus ?? undefined}
                                             onExit={handleExitRoleplay}
-                                            onStarted={(roleplaySessionId) => {
+                                            onStarted={(roleplaySessionId, coachSessionId) => {
+                                                setStoredCoachSession(coachSessionId);
+                                                setSelectedSessionId(coachSessionId);
                                                 setShouldResumeSessionArtifact(true);
                                                 setActiveRoleplaySessionId(roleplaySessionId);
                                                 setCoachOpen(false);

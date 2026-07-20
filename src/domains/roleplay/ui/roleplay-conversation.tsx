@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Languages, MessageCircle, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { RoleplayDisplayMessage } from "@/types/roleplay";
+import type { RoleplayDisplayMessage } from "@/domains/roleplay/model";
 
 export function RoleplaySceneCard({
   message,

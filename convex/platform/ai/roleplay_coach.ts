@@ -1,7 +1,7 @@
-import { runCoachTurn } from "../../../convex/platform/ai/coach_turn";
+import { runCoachTurn } from "./coach_turn";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
-import type { RoleplayReview, RoleplayScenario, RoleplayStatus } from "@/types/roleplay";
-import type { RoleplayRuntimeMessage } from "./roleplay-runtime";
+import type { RoleplayReview, RoleplayScenario, RoleplayStatus } from "@/domains/roleplay/model";
+import type { RoleplayRuntimeMessage } from "./roleplay_turn";
 
 export type RoleplayCoachMessage = {
   role: "user" | "coach";

@@ -1,4 +1,4 @@
-import type { LearningTarget, LearningTargetStrategy } from "./types";
+import type { LearningTarget, LearningTargetStrategy } from "./learning-target";
 
 export type LearningTargetCategory = {
   id: string;

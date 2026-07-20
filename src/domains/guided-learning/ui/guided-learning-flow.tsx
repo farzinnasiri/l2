@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -18,25 +17,22 @@ import {
   Wand2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useAction } from "convex/react";
-import { api } from "../../../convex/_generated/api";
-import type { Doc, Id } from "../../../convex/_generated/dataModel";
+import type { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
-import { DEFAULT_LEARNING_TARGET, LEARNING_TARGET_CATEGORIES, customLearningTarget } from "@/lib/learning-targets/catalog";
+import { LEARNING_TARGET_CATEGORIES } from "@/domains/guided-learning/learning-target-catalog";
 import type {
   GuidedLearningDifficulty,
   GuidedLearningPhase,
-} from "@/lib/guided-learning/types";
-import type { LearningTarget } from "@/lib/learning-targets/types";
+} from "@/domains/guided-learning/model";
+import type { LearningTarget } from "@/domains/guided-learning/learning-target";
 import { cn } from "@/lib/utils";
-
-type WizardStage = "choose" | "review" | "starting";
+import { useGuidedLearningSetup } from "@/domains/guided-learning/client/use-guided-learning-setup";
 
 type GuidedLearningFlowProps = {
-  chatSessionId: Id<"chatSessions">;
+  coachSessionId: Id<"coachSessions">;
   onExit: () => void;
-  onStarted: (sessionId: Id<"guidedLearningSessions">) => void;
+  onStarted: (sessionId: Id<"guidedLearningSessions">, coachSessionId: Id<"coachSessions">) => void;
   initialTarget?: LearningTarget;
   learningActivityId?: Id<"masteryMissions">;
 };
@@ -62,48 +58,28 @@ const categoryIcons: Record<string, LucideIcon> = {
 };
 
 export function GuidedLearningFlow({
-  chatSessionId,
+  coachSessionId,
   onExit,
   onStarted,
   initialTarget,
   learningActivityId,
 }: GuidedLearningFlowProps) {
-  const startSession = useAction(api.guidedLearningActions.start);
-  const [stage, setStage] = useState<WizardStage>(initialTarget ? "review" : "choose");
-  const [categoryId, setCategoryId] = useState(initialTarget?.categoryId ?? LEARNING_TARGET_CATEGORIES[0].id);
-  const [selectedTarget, setSelectedTarget] = useState<LearningTarget | null>(initialTarget?.id === "custom" ? null : initialTarget ?? DEFAULT_LEARNING_TARGET);
-  const [customTarget, setCustomTarget] = useState(initialTarget?.id === "custom" ? initialTarget.label : "");
-  const [difficulty, setDifficulty] = useState<GuidedLearningDifficulty>("adaptive");
-  const [error, setError] = useState<string | null>(null);
-
-  const selectedCategory = useMemo(
-    () => LEARNING_TARGET_CATEGORIES.find((category) => category.id === categoryId) ?? LEARNING_TARGET_CATEGORIES[0],
-    [categoryId],
-  );
-  const resolvedTarget = customTarget.trim() ? customLearningTarget(customTarget) : selectedTarget;
-
-  const handleStart = async () => {
-    if (!resolvedTarget) return;
-    setStage("starting");
-    setError(null);
-    try {
-      const session = await startSession({
-        chatSessionId,
-        target: resolvedTarget,
-        difficulty,
-        masteryMissionId: learningActivityId,
-        clientRequestId: crypto.randomUUID(),
-      }) as Doc<"guidedLearningSessions"> | null;
-      if (!session) throw new Error("L2 could not start this session.");
-      onStarted(session._id);
-    } catch (startError) {
-      const message = startError instanceof Error ? startError.message : "";
-      setError(message.includes("OPENAI_API_KEY")
-        ? "Learn with L2 needs the OpenAI API key in the active Convex environment."
-        : "L2 could not start this session. Please try again.");
-      setStage("review");
-    }
-  };
+  const {
+    stage,
+    setStage,
+    categoryId,
+    setCategoryId,
+    selectedTarget,
+    setSelectedTarget,
+    customTarget,
+    setCustomTarget,
+    difficulty,
+    setDifficulty,
+    error,
+    selectedCategory,
+    resolvedTarget,
+    start: handleStart,
+  } = useGuidedLearningSetup({ coachSessionId, initialTarget, learningActivityId, onStarted });
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">

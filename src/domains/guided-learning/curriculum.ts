@@ -1,4 +1,4 @@
-import type { LearningTarget } from "@/lib/learning-targets/types";
+import type { LearningTarget } from "@/domains/guided-learning/learning-target";
 
 export type GuidedLearningTeachingBrief = {
   idea: string;

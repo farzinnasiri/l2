@@ -64,6 +64,13 @@ and `chat.*` observability fields are compatibility adapters for specialized
 workflow migration and Phase 9 removal. Product copy and coaching-domain code
 use coach-session and conversation language.
 
+Phase 7 source and public-interface renames are complete for specialized
+coaching. `GuidedLearningSession`, `LearningTarget`, `RoleplaySession`,
+`RoleplayScenario`, and `RoleplayReview` are canonical across frontend domain
+interfaces and backend action inputs. Specialized workflows accept and return
+`CoachSession` identities; persisted `chatSessionId` fields and indexes remain
+contained compatibility storage for the Phase 9 backfill and narrowing step.
+
 | Access Plan | subscription, tier | `AccessPlan` | current tables remain canonical | none | 5 |
 | Coach Entitlement | access, plan result | `CoachEntitlement` | `coachEntitlements` remains canonical | source | 5 |
 | Coach Policy | settings, access policy | `CoachPolicy` | current policy tables remain canonical | source | 5 |
@@ -77,11 +84,11 @@ use coach-session and conversation language.
 | General Conversation | chat, tutor mode | `GeneralConversation` | legacy chat references mapped during session migration | source/product | 6 |
 | Conversation Focus | context, attachment | `ConversationFocus` | current field remains canonical | source | 6 |
 | Coach Turn | chat turn, exchange | `CoachTurn` | messages remain separately stored | source/observed | 6 |
-| Guided Learning Session | lesson, guided flow | `GuidedLearningSession` | table remains canonical | source/product | 7 |
-| Learning Target | lesson target, objective | `LearningTarget` | request shape remains canonical | source | 7 |
-| Roleplay Session | simulation, roleplay flow | `RoleplaySession` | table remains canonical | source/product | 7 |
-| Roleplay Scenario | situation, prompt | `RoleplayScenario` | stored scenario remains canonical | source | 7 |
-| Roleplay Review | score, feedback | `RoleplayReview` | current fields remain canonical | source | 7 |
+| Guided Learning Session | lesson, guided flow | `GuidedLearningSession` | `guidedLearningSessions.chatSessionId` remains a Phase 9 storage seam | source/product/persisted | 7, 9 |
+| Learning Target | lesson target, objective | `LearningTarget` | request shape is canonical | source | 7 |
+| Roleplay Session | simulation, roleplay flow | `RoleplaySession` | `roleplaySessions.chatSessionId` remains a Phase 9 storage seam | source/product/persisted | 7, 9 |
+| Roleplay Scenario | situation, prompt | `RoleplayScenario` | stored scenario is canonical | source | 7 |
+| Roleplay Review | score, feedback | `RoleplayReview` | stored review is canonical | source | 7 |
 
 ## Resolved concept
 

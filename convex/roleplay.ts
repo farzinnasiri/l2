@@ -1,6 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import {
   roleplayCoachToolTypeValidator,
   roleplayRequestValidator,
@@ -9,24 +8,18 @@ import {
   roleplayScenarioValidator,
 } from "./validators";
 import { maybeUserId } from "./users";
-import { requireOwnedLearningProfile } from "./learningProfiles";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
-import { calculateRoleplayPaceTargetMs } from "../src/lib/roleplay/roleplay-pace";
+import { calculateRoleplayPaceTargetMs } from "../src/domains/roleplay/pace";
 import { applyLearningFocusProposals } from "./domains/learning_plan/learning_focus";
 import { emitSuccess } from "./lib/observability";
 import { markCoachResultPersisted } from "./domains/coach_access/claims";
+import { requireOwnedRoleplaySession } from "./domains/roleplay/sessions";
+import { requireOwnedCoachSession } from "./domains/coaching/sessions";
 
 const ROLEPLAY_LIMITS = {
   defaultMessageLimit: 120,
   defaultCoachMessageLimit: 80,
 };
-
-async function requireOwnedSession(ctx: QueryCtx | MutationCtx, id: Id<"roleplaySessions">) {
-  const session = await ctx.db.get(id);
-  if (!session) throw new ConvexError("Roleplay not found");
-  const { userId } = await requireOwnedLearningProfile(ctx, session.learningProfileId);
-  return { session, userId };
-}
 
 export const get = query({
   args: {
@@ -49,7 +42,7 @@ export const listMessages = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireOwnedSession(ctx, args.roleplaySessionId);
+    await requireOwnedRoleplaySession(ctx, args.roleplaySessionId);
     const limit = Math.min(args.limit ?? ROLEPLAY_LIMITS.defaultMessageLimit, ROLEPLAY_LIMITS.defaultMessageLimit);
     const messages = await ctx.db
       .query("roleplayMessages")
@@ -66,7 +59,7 @@ export const listCoachMessages = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireOwnedSession(ctx, args.roleplaySessionId);
+    await requireOwnedRoleplaySession(ctx, args.roleplaySessionId);
     const limit = Math.min(args.limit ?? ROLEPLAY_LIMITS.defaultCoachMessageLimit, ROLEPLAY_LIMITS.defaultCoachMessageLimit);
     const messages = await ctx.db
       .query("roleplayCoachMessages")
@@ -82,7 +75,7 @@ export const getSimulationPrompt = internalQuery({
     roleplaySessionId: v.id("roleplaySessions"),
   },
   handler: async (ctx, args) => {
-    await requireOwnedSession(ctx, args.roleplaySessionId);
+    await requireOwnedRoleplaySession(ctx, args.roleplaySessionId);
     return await ctx.db
       .query("roleplaySimulationPrompts")
       .withIndex("by_roleplaySessionId", (q) => q.eq("roleplaySessionId", args.roleplaySessionId))
@@ -96,7 +89,7 @@ export const getTurnByClientId = internalQuery({
     clientTurnId: v.string(),
   },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedSession(ctx, args.roleplaySessionId);
+    const { session } = await requireOwnedRoleplaySession(ctx, args.roleplaySessionId);
     const userMessage = await ctx.db
       .query("roleplayMessages")
       .withIndex("by_roleplaySessionId_and_clientTurnId", (q) =>
@@ -119,7 +112,7 @@ export const getPromptDebug = internalQuery({
     roleplaySessionId: v.id("roleplaySessions"),
   },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedSession(ctx, args.roleplaySessionId);
+    const { session } = await requireOwnedRoleplaySession(ctx, args.roleplaySessionId);
     const prompt = await ctx.db
       .query("roleplaySimulationPrompts")
       .withIndex("by_roleplaySessionId", (q) => q.eq("roleplaySessionId", args.roleplaySessionId))
@@ -133,7 +126,7 @@ export const start = mutation({
     roleplaySessionId: v.id("roleplaySessions"),
   },
   handler: async (ctx, args) => {
-    const { session, userId } = await requireOwnedSession(ctx, args.roleplaySessionId);
+    const { session, userId } = await requireOwnedRoleplaySession(ctx, args.roleplaySessionId);
     if (!session.scenario) throw new ConvexError("Roleplay scenario is not ready");
     if (session.status === "active") return session;
     if (session.status !== "ready") throw new ConvexError("Roleplay is not ready");
@@ -172,6 +165,12 @@ export const start = mutation({
       startedAt: now,
       updatedAt: now,
     });
+    if (session.coachSessionId) {
+      await ctx.db.patch(session.coachSessionId, {
+        status: "active",
+        updatedAt: now,
+      });
+    }
     await emitSuccess(ctx, "roleplay_session_start", String(userId), {
       "roleplay.id": String(args.roleplaySessionId),
       "roleplay.difficulty": session.request.difficulty ?? "adaptive",
@@ -186,7 +185,7 @@ export const finish = mutation({
     roleplaySessionId: v.id("roleplaySessions"),
   },
   handler: async (ctx, args) => {
-    const { session, userId } = await requireOwnedSession(ctx, args.roleplaySessionId);
+    const { session, userId } = await requireOwnedRoleplaySession(ctx, args.roleplaySessionId);
     if (session.status === "completed") return session;
     if (session.status !== "active") throw new ConvexError("Roleplay is not active");
 
@@ -196,6 +195,13 @@ export const finish = mutation({
       completedAt: now,
       updatedAt: now,
     });
+    if (session.coachSessionId) {
+      await ctx.db.patch(session.coachSessionId, {
+        status: "completed",
+        completedAt: now,
+        updatedAt: now,
+      });
+    }
     await emitSuccess(ctx, "roleplay_session_complete", String(userId), {
       "roleplay.id": String(args.roleplaySessionId),
       "roleplay.turn_count": session.turnCount,
@@ -206,7 +212,7 @@ export const finish = mutation({
 
 export const createPending = internalMutation({
   args: {
-    chatSessionId: v.id("chatSessions"),
+    coachSessionId: v.id("coachSessions"),
     request: roleplayRequestValidator,
     masteryMissionId: v.optional(v.id("masteryMissions")),
     clientRequestId: v.string(),
@@ -215,11 +221,10 @@ export const createPending = internalMutation({
     retryIncomplete: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const chatSession = await ctx.db.get(args.chatSessionId);
-    if (!chatSession) throw new ConvexError("Session not found");
-    await requireOwnedLearningProfile(ctx, chatSession.learningProfileId);
+    const { generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
+    if (!generalConversation) throw new ConvexError("General conversation not found");
     const existing = await ctx.db.query("roleplaySessions")
-      .withIndex("by_chatSessionId_and_clientRequestId", (q) => q.eq("chatSessionId", args.chatSessionId).eq("clientRequestId", args.clientRequestId))
+      .withIndex("by_chatSessionId_and_clientRequestId", (q) => q.eq("chatSessionId", generalConversation._id).eq("clientRequestId", args.clientRequestId))
       .unique();
     if (existing) {
       if (
@@ -238,8 +243,8 @@ export const createPending = internalMutation({
 
     const now = Date.now();
     const id = await ctx.db.insert("roleplaySessions", {
-      learningProfileId: chatSession.learningProfileId,
-      chatSessionId: args.chatSessionId,
+      learningProfileId: generalConversation.learningProfileId,
+      chatSessionId: generalConversation._id,
       clientRequestId: args.clientRequestId,
       status: "draft",
       request: args.request,
@@ -253,13 +258,14 @@ export const createPending = internalMutation({
       completedAt: null,
     });
     const coachSessionId = await ctx.db.insert("coachSessions", {
-      learningProfileId: chatSession.learningProfileId,
+      learningProfileId: generalConversation.learningProfileId,
       mode: "roleplay",
       historyVisible: false,
-      legacyChatSessionId: args.chatSessionId,
+      legacyChatSessionId: generalConversation._id,
       roleplaySessionId: id,
       appointmentOccurrenceId: args.appointmentOccurrenceId,
       accessLeaseExpiresAt: args.accessLeaseExpiresAt,
+      status: "active",
       turnCount: 0,
       createdAt: now,
       updatedAt: now,
@@ -281,7 +287,7 @@ export const completeScenario = internalMutation({
     coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
   },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedSession(ctx, args.id);
+    const { session } = await requireOwnedRoleplaySession(ctx, args.id);
     if (session.status !== "draft") throw new ConvexError("Roleplay scenario cannot be replaced");
     const now = Date.now();
     const existingPrompt = await ctx.db
@@ -345,7 +351,7 @@ export const appendTurn = internalMutation({
     coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
   },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedSession(ctx, args.id);
+    const { session } = await requireOwnedRoleplaySession(ctx, args.id);
     if (session.status !== "active") throw new ConvexError("Roleplay is not active");
     const existing = await ctx.db
       .query("roleplayMessages")
@@ -434,7 +440,12 @@ export const appendTurn = internalMutation({
       updatedAt: now,
     });
     if (session.coachSessionId) {
-      await ctx.db.patch(session.coachSessionId, { turnCount: nextTurn, updatedAt: now });
+      await ctx.db.patch(session.coachSessionId, {
+        turnCount: nextTurn,
+        status: completed ? "completed" : "active",
+        completedAt: completed ? now : undefined,
+        updatedAt: now,
+      });
     }
     await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
       learningProfileId: session.learningProfileId,
@@ -460,7 +471,7 @@ export const appendCoachTurn = internalMutation({
     coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
   },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedSession(ctx, args.id);
+    const { session } = await requireOwnedRoleplaySession(ctx, args.id);
     const existing = await ctx.db.query("roleplayCoachMessages")
       .withIndex("by_roleplaySessionId_and_clientMessageId", (q) => q.eq("roleplaySessionId", args.id).eq("clientMessageId", args.clientMessageId))
       .unique();
@@ -514,7 +525,7 @@ export const appendCoachTurn = internalMutation({
 export const getCoachTurnByClientId = internalQuery({
   args: { roleplaySessionId: v.id("roleplaySessions"), clientMessageId: v.string() },
   handler: async (ctx, args) => {
-    await requireOwnedSession(ctx, args.roleplaySessionId);
+    await requireOwnedRoleplaySession(ctx, args.roleplaySessionId);
     const userMessage = await ctx.db.query("roleplayCoachMessages")
       .withIndex("by_roleplaySessionId_and_clientMessageId", (q) => q.eq("roleplaySessionId", args.roleplaySessionId).eq("clientMessageId", args.clientMessageId))
       .unique();
@@ -531,7 +542,7 @@ export const getCoachTurnByClientId = internalQuery({
 export const beginReview = internalMutation({
   args: { id: v.id("roleplaySessions") },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedSession(ctx, args.id);
+    const { session } = await requireOwnedRoleplaySession(ctx, args.id);
     if (session.status !== "completed") throw new ConvexError("Roleplay is not completed");
     if (session.review) return { shouldGenerate: false, session };
     const now = Date.now();
@@ -561,7 +572,7 @@ export const finalizeReview = internalMutation({
     })),
   },
   handler: async (ctx, args) => {
-    const { session, userId } = await requireOwnedSession(ctx, args.id);
+    const { session, userId } = await requireOwnedRoleplaySession(ctx, args.id);
     if (session.status !== "completed") throw new ConvexError("Roleplay is not completed");
     if (session.review) return session;
     const nextActions = await applyLearningFocusProposals(ctx, {
@@ -594,7 +605,7 @@ export const finalizeReview = internalMutation({
 export const failReview = internalMutation({
   args: { id: v.id("roleplaySessions"), error: v.string() },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedSession(ctx, args.id);
+    const { session } = await requireOwnedRoleplaySession(ctx, args.id);
     if (session.review) return session;
     await ctx.db.patch(args.id, {
       reviewStatus: "failed",
@@ -612,13 +623,17 @@ export const fail = internalMutation({
     error: v.string(),
   },
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedSession(ctx, args.id);
+    const { session } = await requireOwnedRoleplaySession(ctx, args.id);
     if (session.status !== "draft") return session;
+    const now = Date.now();
     await ctx.db.patch(args.id, {
       status: "failed",
       error: args.error,
-      updatedAt: Date.now(),
+      updatedAt: now,
     });
+    if (session.coachSessionId) {
+      await ctx.db.patch(session.coachSessionId, { status: "completed", completedAt: now, updatedAt: now });
+    }
     return await ctx.db.get(args.id);
   },
 });

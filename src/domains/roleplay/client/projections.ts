@@ -1,5 +1,5 @@
-import { Doc } from "../../convex/_generated/dataModel";
-import { RoleplayCoachDisplayMessage, RoleplayDisplayMessage } from "@/types/roleplay";
+import type { Doc } from "../../../../convex/_generated/dataModel";
+import { RoleplayCoachDisplayMessage, RoleplayDisplayMessage } from "@/domains/roleplay/model";
 
 export function roleplayMessageFromDoc(doc: Doc<"roleplayMessages">): RoleplayDisplayMessage {
     return {

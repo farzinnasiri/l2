@@ -1,8 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import { internalMutation, internalQuery, query, type MutationCtx, type QueryCtx } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import { internalMutation, internalQuery, query } from "./_generated/server";
 import { maybeUserId } from "./users";
-import { requireOwnedLearningProfile } from "./learningProfiles";
 import {
   guidedLearningEvidenceValidator,
   guidedLearningCompletedTurnValidator,
@@ -22,19 +20,14 @@ import {
   normalizePhase,
   shouldCompleteGuidedLearning,
   supportForEvidence,
-} from "../src/lib/guided-learning/domain";
+} from "../src/domains/guided-learning/policy";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import { markCoachResultPersisted } from "./domains/coach_access/claims";
+import { requireOwnedGuidedLearningSession } from "./domains/guided_learning/sessions";
+import { requireOwnedCoachSession } from "./domains/coaching/sessions";
 
 const sessionResult = v.union(guidedLearningSessionValidator, v.null());
 const messagesResult = v.array(guidedLearningMessageValidator);
-
-async function requireOwnedSession(ctx: QueryCtx | MutationCtx, sessionId: Id<"guidedLearningSessions">) {
-  const session = await ctx.db.get(sessionId);
-  if (!session) throw new ConvexError("Learning session not found");
-  await requireOwnedLearningProfile(ctx, session.learningProfileId);
-  return session;
-}
 
 export const get = query({
   args: { sessionId: v.id("guidedLearningSessions") },
@@ -67,11 +60,28 @@ export const getForChatSession = query({
   },
 });
 
+export const getForCoachSession = query({
+  args: { coachSessionId: v.id("coachSessions") },
+  returns: sessionResult,
+  handler: async (ctx, args) => {
+    const userId = await maybeUserId(ctx);
+    if (!userId) return null;
+    const coachSession = await ctx.db.get(args.coachSessionId);
+    if (!coachSession) return null;
+    const profile = await ctx.db.get(coachSession.learningProfileId);
+    if (!profile || profile.userId !== userId) return null;
+    return await ctx.db
+      .query("guidedLearningSessions")
+      .withIndex("by_coachSessionId", (q) => q.eq("coachSessionId", args.coachSessionId))
+      .unique();
+  },
+});
+
 export const listMessages = query({
   args: { sessionId: v.id("guidedLearningSessions") },
   returns: messagesResult,
   handler: async (ctx, args) => {
-    await requireOwnedSession(ctx, args.sessionId);
+    await requireOwnedGuidedLearningSession(ctx, args.sessionId);
     return await ctx.db
       .query("guidedLearningMessages")
       .withIndex("by_guidedLearningSessionId_and_sequence", (q) => q.eq("guidedLearningSessionId", args.sessionId))
@@ -82,7 +92,7 @@ export const listMessages = query({
 
 export const create = internalMutation({
   args: {
-    chatSessionId: v.id("chatSessions"),
+    coachSessionId: v.id("coachSessions"),
     request: guidedLearningRequestValidator,
     masteryMissionId: v.optional(v.id("masteryMissions")),
     appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
@@ -92,11 +102,10 @@ export const create = internalMutation({
   },
   returns: v.object({ session: sessionResult, created: v.boolean() }),
   handler: async (ctx, args) => {
-    const chatSession = await ctx.db.get(args.chatSessionId);
-    if (!chatSession) throw new ConvexError("Chat session not found");
-    await requireOwnedLearningProfile(ctx, chatSession.learningProfileId);
+    const { generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
+    if (!generalConversation) throw new ConvexError("General conversation not found");
     const existing = await ctx.db.query("guidedLearningSessions")
-      .withIndex("by_chatSessionId_and_clientRequestId", (q) => q.eq("chatSessionId", args.chatSessionId).eq("clientRequestId", args.clientRequestId))
+      .withIndex("by_chatSessionId_and_clientRequestId", (q) => q.eq("chatSessionId", generalConversation._id).eq("clientRequestId", args.clientRequestId))
       .unique();
     if (existing) {
       if (
@@ -114,8 +123,8 @@ export const create = internalMutation({
     }
     const now = Date.now();
     const sessionId = await ctx.db.insert("guidedLearningSessions", {
-      learningProfileId: chatSession.learningProfileId,
-      chatSessionId: args.chatSessionId,
+      learningProfileId: generalConversation.learningProfileId,
+      chatSessionId: generalConversation._id,
       clientRequestId: args.clientRequestId,
       masteryMissionId: args.masteryMissionId,
       status: "starting",
@@ -134,13 +143,14 @@ export const create = internalMutation({
       completedAt: null,
     });
     const coachSessionId = await ctx.db.insert("coachSessions", {
-      learningProfileId: chatSession.learningProfileId,
+      learningProfileId: generalConversation.learningProfileId,
       mode: "guided_learning",
       historyVisible: false,
-      legacyChatSessionId: args.chatSessionId,
+      legacyChatSessionId: generalConversation._id,
       guidedLearningSessionId: sessionId,
       appointmentOccurrenceId: args.appointmentOccurrenceId,
       accessLeaseExpiresAt: args.accessLeaseExpiresAt,
+      status: "active",
       turnCount: 0,
       createdAt: now,
       updatedAt: now,
@@ -162,7 +172,7 @@ export const activate = internalMutation({
   },
   returns: sessionResult,
   handler: async (ctx, args) => {
-    const session = await requireOwnedSession(ctx, args.sessionId);
+    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
     if (session.status !== "starting") throw new ConvexError("Learning session has already started");
     const now = Date.now();
     await ctx.db.insert("guidedLearningMessages", {
@@ -201,7 +211,7 @@ export const getRuntime = internalQuery({
     messages: messagesResult,
   }),
   handler: async (ctx, args) => {
-    const session = await requireOwnedSession(ctx, args.sessionId);
+    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
     const messages = await ctx.db
       .query("guidedLearningMessages")
       .withIndex("by_guidedLearningSessionId_and_sequence", (q) => q.eq("guidedLearningSessionId", args.sessionId))
@@ -219,7 +229,7 @@ export const getTurnByClientId = internalQuery({
     assistantMessage: v.union(guidedLearningMessageValidator, v.null()),
   })),
   handler: async (ctx, args) => {
-    const session = await requireOwnedSession(ctx, args.sessionId);
+    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
     const userMessage = await ctx.db
       .query("guidedLearningMessages")
       .withIndex("by_guidedLearningSessionId_and_clientTurnId", (q) =>
@@ -257,18 +267,30 @@ export const appendTurn = internalMutation({
   },
   returns: guidedLearningCompletedTurnValidator,
   handler: async (ctx, args) => {
-    const session = await requireOwnedSession(ctx, args.sessionId);
-    if (session.status !== "active") throw new ConvexError("Learning session is not active");
-    if (session.turnCount !== args.expectedTurnCount) throw new ConvexError("Learning session changed. Please retry.");
-    if (session.turnCount >= session.hardTurnLimit) throw new ConvexError("Learning session is complete");
-
+    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
     const existing = await ctx.db
       .query("guidedLearningMessages")
       .withIndex("by_guidedLearningSessionId_and_clientTurnId", (q) =>
         q.eq("guidedLearningSessionId", args.sessionId).eq("clientTurnId", args.clientTurnId),
       )
       .unique();
-    if (existing) throw new ConvexError("This learning turn was already saved");
+    if (existing) {
+      const assistantMessage = await ctx.db
+        .query("guidedLearningMessages")
+        .withIndex("by_guidedLearningSessionId_and_sequence", (q) => q
+          .eq("guidedLearningSessionId", args.sessionId)
+          .gt("sequence", existing.sequence))
+        .first();
+      await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
+        learningProfileId: session.learningProfileId,
+        capabilities: ["guided_learning_turn"],
+        accessKey: `guided:turn:${session._id}:${args.clientTurnId}`,
+      });
+      return { session, userMessage: existing, assistantMessage };
+    }
+    if (session.status !== "active") throw new ConvexError("Learning session is not active");
+    if (session.turnCount !== args.expectedTurnCount) throw new ConvexError("GUIDED_LEARNING_TURN_CONFLICT");
+    if (session.turnCount >= session.hardTurnLimit) throw new ConvexError("Learning session is complete");
 
     const now = Date.now();
     const nextTurnCount = session.turnCount + 1;
@@ -318,7 +340,12 @@ export const appendTurn = internalMutation({
       completedAt: completed ? now : null,
     });
     if (session.coachSessionId) {
-      await ctx.db.patch(session.coachSessionId, { turnCount: nextTurnCount, updatedAt: now });
+      await ctx.db.patch(session.coachSessionId, {
+        turnCount: nextTurnCount,
+        status: completed ? "completed" : "active",
+        completedAt: completed ? now : undefined,
+        updatedAt: now,
+      });
     }
     await ctx.db.patch(session.chatSessionId, { updatedAt: now });
     if (completed && session.masteryMissionId) {
@@ -347,9 +374,13 @@ export const fail = internalMutation({
   args: { sessionId: v.id("guidedLearningSessions"), error: v.string() },
   returns: sessionResult,
   handler: async (ctx, args) => {
-    const session = await requireOwnedSession(ctx, args.sessionId);
+    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
     if (session.status !== "starting") return session;
-    await ctx.db.patch(session._id, { status: "failed", error: args.error, updatedAt: Date.now() });
+    const now = Date.now();
+    await ctx.db.patch(session._id, { status: "failed", error: args.error, updatedAt: now });
+    if (session.coachSessionId) {
+      await ctx.db.patch(session.coachSessionId, { status: "completed", completedAt: now, updatedAt: now });
+    }
     return await ctx.db.get(session._id);
   },
 });

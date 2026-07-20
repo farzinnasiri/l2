@@ -522,6 +522,7 @@ export const guidedLearningSessionValidator = v.object({
   _creationTime: v.number(),
   learningProfileId: v.id("learningProfiles"),
   chatSessionId: v.id("chatSessions"),
+  clientRequestId: v.optional(v.string()),
   coachSessionId: v.optional(v.id("coachSessions")),
   masteryMissionId: v.optional(v.id("masteryMissions")),
   status: guidedLearningStatusValidator,

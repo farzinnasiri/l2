@@ -55,6 +55,16 @@ names use snake_case because Convex module paths reject hyphens.
 
 ## Implemented checkpoints
 
+- Phase 7: `src/domains/guided-learning` owns learning targets, curriculum,
+  evidence/support/completion policy, setup control, projections, and guided
+  UI. `src/domains/roleplay` owns request/scenario/review models, lifecycle and
+  pace policy, setup/coach controllers, projections, and roleplay UI. Matching
+  Convex roots own specialized-session authorization, lifecycle, idempotency,
+  evidence, and parent coach-session transitions. All specialized provider
+  calls, including review generation, are behind `convex/platform/ai`.
+  Registered `guidedLearning*` and `roleplay*` files remain public Convex
+  composition roots; legacy general-conversation storage identifiers do not
+  escape those persistence adapters.
 - Phase 6: `src/domains/coaching` owns the canonical coach-session model,
   general-conversation prompts and policy, conversation focus, quick actions,
   projections, browser storage, its focused-conversation controller, and the

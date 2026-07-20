@@ -1,0 +1,175 @@
+import { convexTest } from "convex-test";
+import { describe, expect, it } from "vitest";
+import { api, internal } from "../../_generated/api";
+import schema from "../../schema";
+import {
+  GUIDED_LEARNING_HARD_TURN_LIMIT,
+  advanceIndependentEvidence,
+  clampChallengeLevel,
+  shouldCompleteGuidedLearning,
+} from "../../../src/domains/guided-learning/policy";
+import { customLearningTarget } from "../../../src/domains/guided-learning/learning-target-catalog";
+
+const modules = import.meta.glob("../../**/*.*s");
+
+async function fixture() {
+  const t = convexTest(schema, modules);
+  const ids = await t.run(async (ctx) => {
+    const now = Date.now();
+    const userId = await ctx.db.insert("users", {
+      tokenIdentifier: "test|guided-learning",
+      clerkUserId: "guided-learning",
+      role: "learner",
+      createdAt: now,
+      updatedAt: now,
+    });
+    const learningProfileId = await ctx.db.insert("learningProfiles", {
+      userId,
+      language: "it",
+      setupStatus: "completed",
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.patch(userId, { activeLearningProfileId: learningProfileId });
+    const otherUserId = await ctx.db.insert("users", {
+      tokenIdentifier: "test|other-guided-learning",
+      clerkUserId: "other-guided-learning",
+      role: "learner",
+      createdAt: now,
+      updatedAt: now,
+    });
+    const otherLearningProfileId = await ctx.db.insert("learningProfiles", {
+      userId: otherUserId,
+      language: "it",
+      setupStatus: "completed",
+      createdAt: now,
+      updatedAt: now,
+    });
+    return { learningProfileId, otherLearningProfileId };
+  });
+  return {
+    t,
+    learner: t.withIdentity({ tokenIdentifier: "test|guided-learning" }),
+    other: t.withIdentity({ tokenIdentifier: "test|other-guided-learning" }),
+    ...ids,
+  };
+}
+
+async function activeSession() {
+  const setup = await fixture();
+  const base = await setup.learner.mutation(api.coachSessions.createGeneral, {
+    learningProfileId: setup.learningProfileId,
+  });
+  if (!base.generalConversationId) throw new Error("Missing compatibility conversation");
+  const created = await setup.learner.mutation(internal.guidedLearning.create, {
+    coachSessionId: base.id,
+    request: {
+      target: customLearningTarget("tell time naturally"),
+      difficulty: "adaptive",
+      language: "Italian",
+    },
+    clientRequestId: "guided-request",
+  });
+  if (!created.session?.coachSessionId) throw new Error("Missing guided learning session");
+  const active = await setup.learner.mutation(internal.guidedLearning.activate, {
+    sessionId: created.session._id,
+    message: "Che ore sono?",
+    phase: "check",
+    support: "medium",
+    challengeLevel: 2,
+    nextGoal: "Check time comprehension",
+  });
+  if (!active) throw new Error("Guided learning did not activate");
+  return { ...setup, session: active, coachSessionId: created.session.coachSessionId };
+}
+
+describe("guided learning", () => {
+  it("keeps challenge, evidence, and completion within deterministic bounds", () => {
+    expect(clampChallengeLevel(2, 5)).toBe(3);
+    expect(advanceIndependentEvidence({
+      contextFamilies: ["transaction"],
+      evidence: "independent",
+      contextFamily: "travel",
+    })).toEqual({ independentSuccesses: 2, independentContextFamilies: ["transaction", "travel"] });
+    expect(shouldCompleteGuidedLearning({
+      difficulty: "adaptive",
+      nextTurnCount: 6,
+      independentSuccesses: 2,
+      modelCompleted: true,
+    })).toBe(true);
+    expect(shouldCompleteGuidedLearning({
+      difficulty: "challenge",
+      nextTurnCount: GUIDED_LEARNING_HARD_TURN_LIMIT,
+      independentSuccesses: 0,
+      modelCompleted: false,
+    })).toBe(true);
+  });
+
+  it("owns a specialized coach session and hides it from another learner", async () => {
+    const { learner, other, session, coachSessionId } = await activeSession();
+    await expect(learner.query(api.guidedLearning.getForCoachSession, { coachSessionId }))
+      .resolves.toMatchObject({ _id: session._id, status: "active" });
+    await expect(other.query(api.guidedLearning.get, { sessionId: session._id })).resolves.toBeNull();
+    await expect(other.query(api.guidedLearning.listMessages, { sessionId: session._id }))
+      .rejects.toThrow("Learning session not found");
+  });
+
+  it("persists an idempotent turn and advances independent evidence", async () => {
+    const { learner, session, coachSessionId } = await activeSession();
+    const args = {
+      sessionId: session._id,
+      clientTurnId: "guided-turn",
+      expectedTurnCount: 0,
+      userContent: "Sono le tre.",
+      assistantContent: "Esatto. E adesso: 4:30?",
+      phase: "use" as const,
+      support: "medium" as const,
+      challengeLevel: 5,
+      evidence: "independent" as const,
+      evidenceObservation: "Produced the time independently",
+      evidenceContextKey: "train departure",
+      evidenceContextFamily: "travel" as const,
+      nextGoal: "Use a second context",
+      modelCompleted: false,
+    };
+    const first = await learner.mutation(internal.guidedLearning.appendTurn, args);
+    const second = await learner.mutation(internal.guidedLearning.appendTurn, args);
+    const messages = await learner.query(api.guidedLearning.listMessages, { sessionId: session._id });
+    const coachSession = await learner.query(api.coachSessions.get, {
+      coachSessionId,
+      learningProfileId: session.learningProfileId,
+    });
+
+    expect(second.userMessage?._id).toBe(first.userMessage?._id);
+    expect(messages).toHaveLength(3);
+    expect(first.session).toMatchObject({ turnCount: 1, challengeLevel: 3, independentSuccesses: 1 });
+    expect(coachSession).toMatchObject({ mode: "guided_learning", turnCount: 1, status: "active" });
+  });
+
+  it("completes both the guided workflow and coach session at the hard limit", async () => {
+    const { t, learner, session, coachSessionId } = await activeSession();
+    await t.run(async (ctx) => ctx.db.patch(session._id, { turnCount: GUIDED_LEARNING_HARD_TURN_LIMIT - 1 }));
+    const completed = await learner.mutation(internal.guidedLearning.appendTurn, {
+      sessionId: session._id,
+      clientTurnId: "final-turn",
+      expectedTurnCount: GUIDED_LEARNING_HARD_TURN_LIMIT - 1,
+      userContent: "Sono le cinque.",
+      assistantContent: "Ora sai comunicare l'ora in contesti diversi.",
+      phase: "use",
+      support: "low",
+      challengeLevel: 2,
+      evidence: "supported",
+      evidenceObservation: "Completed with support",
+      evidenceContextKey: "appointment",
+      evidenceContextFamily: "schedule",
+      nextGoal: "Reuse later",
+      modelCompleted: false,
+    });
+    const coachSession = await learner.query(api.coachSessions.get, {
+      coachSessionId,
+      learningProfileId: session.learningProfileId,
+    });
+    expect(completed.session).toMatchObject({ status: "completed", phase: "takeaway" });
+    expect(coachSession).toMatchObject({ status: "completed", turnCount: GUIDED_LEARNING_HARD_TURN_LIMIT });
+  });
+});

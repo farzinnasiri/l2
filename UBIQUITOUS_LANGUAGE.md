@@ -101,6 +101,12 @@
   later learning-activity selection; it is not itself an activity or evidence.
 - A **Coach Session** has exactly one mode: **General Conversation**, **Reading
   Lab Session**, **Guided Learning Session**, or **Roleplay Session**.
+- A **Guided Learning Session** develops exactly one **Learning Target** and
+  emits **Activity Evidence** through the learning-plan interface; it does not
+  own a learning activity.
+- A **Roleplay Session** owns one generated **Roleplay Scenario** and may
+  produce one **Roleplay Review** plus **Activity Evidence** through the
+  learning-plan interface.
 - A **Conversation Focus** belongs to a **General Conversation** and refers to
   terms or one reading owned by the same learning profile.
 - A **Coach Schedule** materializes zero or more **Coach Appointments**.

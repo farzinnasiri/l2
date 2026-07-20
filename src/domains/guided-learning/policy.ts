@@ -4,7 +4,7 @@ import type {
   GuidedLearningEvidence,
   GuidedLearningPhase,
   GuidedLearningSupport,
-} from "./types";
+} from "./model";
 
 export const GUIDED_LEARNING_SOFT_TURN_TARGET = 12;
 export const GUIDED_LEARNING_HARD_TURN_LIMIT = 22;

@@ -4,15 +4,20 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUp, CheckCheck, CircleHelp, Compass, Loader2, Mic, PanelRightClose, ShieldCheck, Square, TextCursorInput, X } from "lucide-react";
-import { useAction, useQuery } from "convex/react";
+import { useAction } from "convex/react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { LiveWaveform } from "@/components/LiveWaveform";
 import { useAudioRecorder } from "@/hooks/useAudioRecorder";
 import { convertBlobToBase64 } from "@/lib/audio-utils";
-import { api } from "../../../convex/_generated/api";
-import type { Id } from "../../../convex/_generated/dataModel";
-import { roleplayCoachMessageFromDoc } from "@/lib/convex-mappers";
+import { api } from "../../../../convex/_generated/api";
+import type { Id } from "../../../../convex/_generated/dataModel";
+import {
+  useRoleplayCoach,
+  type RoleplayCoachQuickAction,
+  type RoleplayCoachTool,
+  type RoleplayCoachToolType,
+} from "@/domains/roleplay/client/use-roleplay-coach";
 import { CoachMessageBubble } from "@/domains/coaching/ui/coach-message";
 import {
   COMPOSER_MIC_CLASS,
@@ -35,8 +40,7 @@ type RoleplayCoachSidebarProps = {
   onBusyChange?: (busy: boolean) => void;
 };
 
-type CoachToolType = "meaning" | "build_reply" | "situation" | "draft" | "review_summary" | "retry_plan" | "next_move" | "check_draft" | "repair" | "tone";
-export type RoleplayCoachQuickAction = "meaning" | "build_reply" | "situation" | "draft";
+export type { RoleplayCoachQuickAction } from "@/domains/roleplay/client/use-roleplay-coach";
 
 export const ROLEPLAY_COACH_ACTIONS: Array<{
   type: RoleplayCoachQuickAction;
@@ -74,7 +78,7 @@ export const ROLEPLAY_DRAFT_ACTION = {
 };
 
 const REVIEW_TOOLS: Array<{
-  type: CoachToolType;
+  type: RoleplayCoachToolType;
   label: string;
   prompt: string;
   icon: typeof CircleHelp;
@@ -93,14 +97,6 @@ const REVIEW_TOOLS: Array<{
   },
 ];
 
-type CoachConversationMessage = {
-  id: string;
-  role: "user" | "coach";
-  content: string;
-  toolType?: CoachToolType;
-  isLoading?: boolean;
-};
-
 export function RoleplayCoachSidebar({
   roleplaySessionId,
   currentDraft,
@@ -114,15 +110,9 @@ export function RoleplayCoachSidebar({
   onBusyChange,
 }: RoleplayCoachSidebarProps) {
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
-  const [input, setInput] = useState("");
-  const [isSending, setIsSending] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [optimisticMessages, setOptimisticMessages] = useState<CoachConversationMessage[]>([]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
-  const optimisticIdRef = useRef(0);
-  const pendingPersistedCountRef = useRef<number | null>(null);
-  const sendCoachMessage = useAction(api.roleplayActions.sendCoachMessage);
   const transcribeAudio = useAction(api.ai.transcribe);
   const {
     isRecording,
@@ -133,39 +123,26 @@ export function RoleplayCoachSidebar({
     error: recordingError,
     duration,
   } = useAudioRecorder();
-  const messageDocs = useQuery(
-    api.roleplay.listCoachMessages,
-    roleplaySessionId ? { roleplaySessionId } : "skip",
-  );
-  const messageDocsLength = messageDocs?.length;
-  const persistedMessages: CoachConversationMessage[] = (messageDocs ?? []).map((doc) => {
-    const message = roleplayCoachMessageFromDoc(doc);
-    return {
-      id: message.id,
-      role: message.role,
-      content: message.content,
-      toolType: message.toolType as CoachToolType | undefined,
-    };
+  const { input, setInput, isSending, messages, send, sendTool } = useRoleplayCoach({
+    roleplaySessionId,
+    currentDraft,
+    phase,
+    open,
+    blocked: isProcessing,
+    requestedAction,
+    onRequestedActionHandled,
+    requestedPrompt,
+    onRequestedPromptHandled,
   });
-  const messages: CoachConversationMessage[] = [...persistedMessages, ...optimisticMessages];
   const tools = phase === "review" ? REVIEW_TOOLS : COACH_TOOLS;
+
+  useEffect(() => {
+    if (!isSending) inputRef.current?.focus();
+  }, [isSending]);
 
   useEffect(() => {
     setPortalContainer(document.body);
   }, []);
-
-  useEffect(() => {
-    pendingPersistedCountRef.current = null;
-    setOptimisticMessages([]);
-  }, [roleplaySessionId]);
-
-  useEffect(() => {
-    if (messageDocsLength === undefined || optimisticMessages.length === 0) return;
-    const pendingCount = pendingPersistedCountRef.current;
-    if (pendingCount === null || messageDocsLength <= pendingCount) return;
-    pendingPersistedCountRef.current = null;
-    setOptimisticMessages([]);
-  }, [messageDocsLength, optimisticMessages.length]);
 
   const resizeInput = useCallback(() => {
     const el = inputRef.current;
@@ -204,84 +181,6 @@ export function RoleplayCoachSidebar({
     onBusyChange?.(isSending || isProcessing);
     return () => onBusyChange?.(false);
   }, [isProcessing, isSending, onBusyChange]);
-
-  const sendCoachTurn = async (content: string, toolType?: CoachToolType) => {
-    if (!content || !roleplaySessionId || isSending) return;
-    setInput("");
-    setIsSending(true);
-    optimisticIdRef.current += 1;
-    const optimisticId = optimisticIdRef.current;
-    pendingPersistedCountRef.current = messageDocsLength ?? persistedMessages.length;
-    setOptimisticMessages([
-      {
-        id: `optimistic-user-${optimisticId}`,
-        role: "user",
-        content,
-        toolType,
-      },
-      {
-        id: `optimistic-l2-${optimisticId}`,
-        role: "coach",
-        content: "",
-        isLoading: true,
-      },
-    ]);
-    try {
-      await sendCoachMessage({
-        clientMessageId: crypto.randomUUID(),
-        roleplaySessionId,
-        content,
-        ...(toolType ? { toolType } : {}),
-        ...(currentDraft.trim() ? { currentDraft: currentDraft.trim() } : {}),
-      });
-    } catch (error) {
-      console.error("Failed to send L2 coach turn:", error);
-      pendingPersistedCountRef.current = null;
-      setOptimisticMessages([
-        {
-          id: `optimistic-error-${optimisticId}`,
-          role: "coach",
-          content: "I could not answer just now. Try again in a moment.",
-        },
-      ]);
-    } finally {
-      setIsSending(false);
-      inputRef.current?.focus();
-    }
-  };
-
-  const send = async () => {
-    const content = input.trim();
-    if (!content) return;
-    await sendCoachTurn(content);
-  };
-
-  const sendTool = async (tool: (typeof COACH_TOOLS)[number] | (typeof REVIEW_TOOLS)[number] | typeof ROLEPLAY_DRAFT_ACTION) => {
-    if (!roleplaySessionId || isSending || isProcessing) return;
-    await sendCoachTurn(tool.prompt, tool.type);
-  };
-
-  const sendToolRef = useRef(sendTool);
-  const sendCoachTurnRef = useRef(sendCoachTurn);
-
-  useEffect(() => {
-    sendToolRef.current = sendTool;
-    sendCoachTurnRef.current = sendCoachTurn;
-  });
-
-  useEffect(() => {
-    if (!requestedAction || phase !== "live" || !open || isSending || isProcessing) return;
-    const tool = [...COACH_TOOLS, ROLEPLAY_DRAFT_ACTION].find((candidate) => candidate.type === requestedAction);
-    if (!tool) return;
-    onRequestedActionHandled?.();
-    void sendToolRef.current(tool);
-  }, [isProcessing, isSending, onRequestedActionHandled, open, phase, requestedAction]);
-
-  useEffect(() => {
-    if (!requestedPrompt || !open || isSending || isProcessing) return;
-    onRequestedPromptHandled?.();
-    void sendCoachTurnRef.current(requestedPrompt);
-  }, [isProcessing, isSending, onRequestedPromptHandled, open, requestedPrompt]);
 
   const handleStartRecording = async () => {
     try {
@@ -426,7 +325,7 @@ export function RoleplayCoachSidebar({
                   <button
                     key={tool.type}
                     type="button"
-                    onClick={() => void sendTool(tool)}
+                    onClick={() => void sendTool(tool as RoleplayCoachTool)}
                     disabled={disabled}
                     className={cn(
                       "flex h-10 items-center gap-2 rounded-2xl border border-border/70 bg-card/70 px-3 text-left text-xs font-bold text-foreground transition-colors",
@@ -511,7 +410,7 @@ export function RoleplayCoachSidebar({
   );
 }
 
-function toolLabel(toolType: CoachToolType) {
+function toolLabel(toolType: RoleplayCoachToolType) {
   switch (toolType) {
     case "meaning":
       return "What did they say?";

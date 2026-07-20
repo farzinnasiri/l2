@@ -11,8 +11,8 @@ import {
 } from "./validators";
 import { boundedText } from "./lib/aiAccess";
 import { createConvexWideEvent, scheduleWideEvent } from "./lib/observability";
-import { generateGuidedLearningTurn } from "../src/lib/guided-learning/runtime";
-import type { GuidedLearningRequest } from "../src/lib/guided-learning/types";
+import { generateGuidedLearningTurn } from "./platform/ai/guided_learning";
+import type { GuidedLearningRequest } from "../src/domains/guided-learning/model";
 import type { Doc, Id } from "./_generated/dataModel";
 import { withL2AiTrace } from "./lib/aiTelemetry";
 import { LANGUAGES } from "../src/domains/learning-profile/languages";
@@ -25,7 +25,7 @@ type GuidedLearningCompletedTurn = {
 
 export const start = action({
   args: {
-    chatSessionId: v.id("chatSessions"),
+    coachSessionId: v.id("coachSessions"),
     target: learningTargetValidator,
     difficulty: guidedLearningDifficultyValidator,
     masteryMissionId: v.optional(v.id("masteryMissions")),
@@ -33,13 +33,17 @@ export const start = action({
   },
   returns: v.union(guidedLearningSessionValidator, v.null()),
   handler: async (ctx, args): Promise<Doc<"guidedLearningSessions"> | null> => {
+    const launchContext = await ctx.runQuery(internal.coachSessions.getLaunchContext, {
+      coachSessionId: args.coachSessionId,
+    });
+    const generalConversationId = launchContext.generalConversationId;
     const learningProfile = await ctx.runQuery(internal.chat.getSessionLearningProfile, {
-      sessionId: args.chatSessionId,
+      sessionId: generalConversationId,
     });
     const reservation = await ctx.runMutation(internal.coachAccess.reserve, {
       learningProfileId: learningProfile._id,
       capability: "guided_learning_start",
-      accessKey: `guided:start:${args.chatSessionId}:${args.clientRequestId}`,
+      accessKey: `guided:start:${generalConversationId}:${args.clientRequestId}`,
     });
     const profile = reservation.profile;
     const event = createConvexWideEvent("guided_learning_start")
@@ -60,7 +64,7 @@ export const start = action({
         language: LANGUAGES[learningProfile.language].label,
       };
       const pendingResult = await ctx.runMutation(internal.guidedLearning.create, {
-        chatSessionId: args.chatSessionId,
+        coachSessionId: args.coachSessionId,
         clientRequestId: args.clientRequestId,
         request,
         masteryMissionId: args.masteryMissionId,
@@ -73,7 +77,7 @@ export const start = action({
       if (!pendingResult.created) {
         if (pending.status === "active" || pending.status === "completed") {
           await ctx.runMutation(internal.coachAccess.settleByAccessKey, {
-            accessKey: `guided:start:${args.chatSessionId}:${args.clientRequestId}`,
+            accessKey: `guided:start:${generalConversationId}:${args.clientRequestId}`,
           });
         }
         return pending;

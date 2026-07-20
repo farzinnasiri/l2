@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -23,34 +22,25 @@ import {
   Wand2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useAction, useMutation } from "convex/react";
 import { Button } from "@/components/ui/button";
 import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
 import { cn } from "@/lib/utils";
-import { api } from "../../../convex/_generated/api";
-import type { Id } from "../../../convex/_generated/dataModel";
-import type { RoleplayCastMode, RoleplayDifficulty, RoleplayLearningFocus, RoleplayPressure } from "@/types/roleplay";
+import type { Id } from "../../../../convex/_generated/dataModel";
+import type { RoleplayCastMode, RoleplayDifficulty, RoleplayPressure } from "@/domains/roleplay/model";
 import type { RoleplayActivityLaunch } from "@/domains/learning-plan/model";
-import { customLearningTarget, DEFAULT_LEARNING_TARGET, LEARNING_TARGET_CATEGORIES } from "@/lib/learning-targets/catalog";
-import type { LearningTarget } from "@/lib/learning-targets/types";
-import {
-  pickSituationVariation,
-  pickSurpriseSituation,
-  type SituationBucketSeed,
-} from "@/lib/roleplay/surprise-situations";
+import { LEARNING_TARGET_CATEGORIES } from "@/domains/guided-learning/learning-target-catalog";
+import type { LearningTarget } from "@/domains/guided-learning/learning-target";
+import type { SituationBucketSeed } from "@/domains/roleplay/surprise-situations";
+import { useRoleplaySetup } from "@/domains/roleplay/client/use-roleplay-setup";
 
 type RoleplayFlowProps = {
-  chatSessionId: Id<"chatSessions">;
+  coachSessionId: Id<"coachSessions">;
   onExit: () => void;
-  onStarted: (roleplaySessionId: Id<"roleplaySessions">) => void;
+  onStarted: (roleplaySessionId: Id<"roleplaySessions">, coachSessionId: Id<"coachSessions">) => void;
   preset?: RoleplayActivityLaunch;
   learningActivityId?: Id<"masteryMissions">;
   initialLearningFocus?: LearningTarget;
 };
-
-type RoleplayStage = "choose" | "generating";
-type RoleplayEntryPath = "situation" | "skill";
-type SituationSuggestionAction = "surprise" | "remix" | "shape" | null;
 
 type SituationBucket = SituationBucketSeed & {
   icon: LucideIcon;
@@ -470,148 +460,52 @@ const sceneBuildingSteps = [
   },
 ];
 
-function randomCastMode(): RoleplayCastMode {
-  return castOptions[Math.floor(Math.random() * castOptions.length)]?.id ?? "multi";
-}
-
-export function RoleplayFlow({ chatSessionId, onExit, onStarted, preset, learningActivityId, initialLearningFocus }: RoleplayFlowProps) {
-  const generateScenario = useAction(api.roleplayActions.generateScenario);
-  const suggestSituation = useAction(api.roleplayActions.suggestSituation);
-  const startRoleplay = useMutation(api.roleplay.start);
-  const [stage, setStage] = useState<RoleplayStage>("choose");
-  const [entryPath, setEntryPath] = useState<RoleplayEntryPath>(initialLearningFocus ? "skill" : "situation");
-  const [bucketId, setBucketId] = useState("food");
-  const [selectedSceneId, setSelectedSceneId] = useState("busy_counter");
-  const [customSituation, setCustomSituation] = useState(preset?.situation ?? "");
-  const [skillCategoryId, setSkillCategoryId] = useState(initialLearningFocus?.categoryId ?? DEFAULT_LEARNING_TARGET.categoryId);
-  const [skillId, setSkillId] = useState(initialLearningFocus?.id ?? DEFAULT_LEARNING_TARGET.id);
-  const [customSkill, setCustomSkill] = useState(initialLearningFocus?.id === "custom" ? initialLearningFocus.label : "");
-  const [difficulty, setDifficulty] = useState<RoleplayDifficulty>(preset?.difficulty ?? "adaptive");
-  const [randomCast] = useState<RoleplayCastMode>(() => randomCastMode());
-  const [explicitCast, setExplicitCast] = useState<RoleplayCastMode | null>(preset?.castMode ?? null);
-  const [showAdjust, setShowAdjust] = useState(false);
-  const [suggestionAction, setSuggestionAction] = useState<SituationSuggestionAction>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [sceneBuildingStep, setSceneBuildingStep] = useState(0);
-
-  const selectedBucket = situationBuckets.find((bucket) => bucket.id === bucketId) ?? situationBuckets[1];
-  const selectedScene = selectedBucket.scenes.find((scene) => scene.id === selectedSceneId) ?? selectedBucket.scenes[0];
-  const selectedDifficulty = difficultyOptions.find((option) => option.id === difficulty) ?? difficultyOptions[1];
-  const selectedSkillCategory = LEARNING_TARGET_CATEGORIES.find((category) => category.id === skillCategoryId) ?? LEARNING_TARGET_CATEGORIES[0];
-  const selectedSkill = selectedSkillCategory.targets.find((skill) => skill.id === skillId) ?? selectedSkillCategory.targets[0] ?? DEFAULT_LEARNING_TARGET;
-  const learningFocus: RoleplayLearningFocus | undefined = entryPath === "skill"
-    ? initialLearningFocus && !customSkill.trim() && initialLearningFocus.id === skillId
-      ? initialLearningFocus
-      : customSkill.trim()
-      ? customLearningTarget(customSkill)
-      : selectedSkill
-    : undefined;
-  const castMode = explicitCast ?? randomCast;
-  const selectedCast = castOptions.find((option) => option.id === castMode) ?? castOptions[1];
-  const trimmedCustomSituation = customSituation.trim();
-  const isSuggesting = suggestionAction !== null;
-  const situationForGeneration = learningFocus
-    ? `Create a realistic situation where the participant needs to ${learningFocus.outcome.toLowerCase()}`
-    : trimmedCustomSituation || selectedScene.seed;
-  const situationLabel = learningFocus?.label ?? (trimmedCustomSituation || selectedScene.title);
-  const setupSummary = `${selectedDifficulty.label} · ${explicitCast ? selectedCast.label : "Auto scene shape"}`;
-
-  useEffect(() => {
-    if (stage !== "generating") {
-      setSceneBuildingStep(0);
-      return;
-    }
-
-    const timers = [
-      window.setTimeout(() => setSceneBuildingStep(1), 3_000),
-      window.setTimeout(() => setSceneBuildingStep(2), 7_500),
-      window.setTimeout(() => setSceneBuildingStep(3), 12_500),
-    ];
-
-    return () => timers.forEach(window.clearTimeout);
-  }, [stage]);
-
-  const handleSelectBucket = (nextBucketId: string) => {
-    const nextBucket = situationBuckets.find((bucket) => bucket.id === nextBucketId);
-    if (!nextBucket) return;
-    setBucketId(nextBucket.id);
-    setSelectedSceneId(nextBucket.scenes[0]?.id ?? "");
-    setCustomSituation("");
-  };
-
-  const handleGenerateAndStart = async () => {
-    setSceneBuildingStep(0);
-    setStage("generating");
-    setError(null);
-    try {
-      const generated = await generateScenario({
-        clientRequestId: crypto.randomUUID(),
-        chatSessionId,
-        situation: situationForGeneration,
-        learningFocus,
-        pressure: preset?.pressure ?? selectedDifficulty.pressure,
-        difficulty,
-        castMode,
-        masteryMissionId: learningActivityId,
-      });
-      if (!generated) throw new Error("Could not create roleplay.");
-      const started = await startRoleplay({ roleplaySessionId: generated._id });
-      if (!started) throw new Error("Could not start roleplay.");
-      onStarted(generated._id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Roleplay generation failed.");
-      setStage("choose");
-    }
-  };
-
-  const requestSituation = async (
-    action: Exclude<SituationSuggestionAction, null>,
-    request: {
-      bucket?: string;
-      baseSituation: string;
-      variation?: { timing: string; socialContext: string; friction: string };
-    },
-  ) => {
-    setSuggestionAction(action);
-    setError(null);
-    try {
-      const suggestion = await suggestSituation({
-        clientRequestId: crypto.randomUUID(),
-        chatSessionId,
-        mode: action,
-        bucket: request.bucket,
-        baseSituation: request.baseSituation,
-        variation: request.variation,
-      });
-      setCustomSituation(suggestion);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not shape this roleplay moment.");
-    } finally {
-      setSuggestionAction(null);
-    }
-  };
-
-  const handleSurpriseSituation = () => {
-    const surprise = pickSurpriseSituation(situationBuckets);
-    return requestSituation("surprise", {
-      bucket: surprise.bucket.label,
-      baseSituation: surprise.scene.seed,
-      variation: surprise.variation,
-    });
-  };
-
-  const handleRemixChallenge = () => {
-    return requestSituation("remix", {
-      bucket: selectedBucket.label,
-      baseSituation: selectedScene.seed,
-      variation: pickSituationVariation(),
-    });
-  };
-
-  const handleShapeCustomSituation = () => {
-    if (!trimmedCustomSituation) return;
-    return requestSituation("shape", { baseSituation: trimmedCustomSituation });
-  };
+export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learningActivityId, initialLearningFocus }: RoleplayFlowProps) {
+  const {
+    stage,
+    entryPath,
+    setEntryPath,
+    bucketId,
+    selectedSceneId,
+    setSelectedSceneId,
+    customSituation,
+    setCustomSituation,
+    skillCategoryId,
+    setSkillCategoryId,
+    skillId,
+    setSkillId,
+    customSkill,
+    setCustomSkill,
+    difficulty,
+    setDifficulty,
+    explicitCast,
+    setExplicitCast,
+    showAdjust,
+    setShowAdjust,
+    suggestionAction,
+    error,
+    sceneBuildingStep,
+    selectedBucket,
+    selectedSkillCategory,
+    trimmedCustomSituation,
+    isSuggesting,
+    situationLabel,
+    setupSummary,
+    selectBucket: handleSelectBucket,
+    start: handleGenerateAndStart,
+    surprise: handleSurpriseSituation,
+    remix: handleRemixChallenge,
+    shapeCustom: handleShapeCustomSituation,
+  } = useRoleplaySetup({
+    coachSessionId,
+    onStarted,
+    preset,
+    learningActivityId,
+    initialLearningFocus,
+    situationBuckets,
+    difficultyOptions,
+    castOptions,
+  });
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">

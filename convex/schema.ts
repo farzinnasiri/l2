@@ -618,6 +618,7 @@ export default defineSchema({
     completedAt: v.union(v.number(), v.null()),
   })
     .index("by_learningProfileId_and_status_and_updatedAt", ["learningProfileId", "status", "updatedAt"])
+    .index("by_coachSessionId", ["coachSessionId"])
     .index("by_chatSessionId_and_createdAt", ["chatSessionId", "createdAt"])
     .index("by_chatSessionId_and_clientRequestId", ["chatSessionId", "clientRequestId"]),
 
@@ -685,6 +686,7 @@ export default defineSchema({
     masteryMissionId: v.optional(v.id("masteryMissions")),
   })
     .index("by_learningProfileId_and_status_and_createdAt", ["learningProfileId", "status", "createdAt"])
+    .index("by_coachSessionId", ["coachSessionId"])
     .index("by_chatSessionId_and_createdAt", ["chatSessionId", "createdAt"])
     .index("by_chatSessionId_and_clientRequestId", ["chatSessionId", "clientRequestId"]),
 

@@ -2,12 +2,13 @@ import { z } from "zod";
 import { PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { structuredOutput } from "@/lib/ai-service";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
-import type { RoleplayCastMode, RoleplayDifficulty, RoleplayLearningFocus, RoleplayPressure, RoleplayScenario } from "@/types/roleplay";
+import type { RoleplayCastMode, RoleplayDifficulty, RoleplayPressure, RoleplayScenario } from "@/domains/roleplay/model";
+import type { LearningTarget } from "@/domains/guided-learning/learning-target";
 import { isLanguageCode, LANGUAGES } from "@/domains/learning-profile/languages";
 
 export type RoleplayGenerationInput = {
   situation: string;
-  learningFocus?: RoleplayLearningFocus;
+  learningFocus?: LearningTarget;
   pressure: RoleplayPressure;
   difficulty?: RoleplayDifficulty;
   castMode: RoleplayCastMode;

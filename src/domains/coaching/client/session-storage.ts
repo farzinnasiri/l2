@@ -4,6 +4,7 @@ const ACTIVE_COACH_SESSION_KEY = "l2.activeCoachSessionId";
 const ACTIVE_COACH_MODE_KEY = "l2.activeCoachSessionMode";
 const LEGACY_CHAT_SESSION_KEY = "l2.activeChatSessionId";
 const LEGACY_CHAT_MODE_KEY = "l2.activeChatMode";
+const LEGACY_ROLEPLAY_SESSION_KEY = "l2.activeRoleplaySessionId";
 
 export type ActiveCoachMode = "general" | "reading_lab" | "roleplay" | "guided_learning";
 
@@ -33,4 +34,5 @@ export function getStoredCoachSession(): Id<"coachSessions"> | null {
 export function clearStoredCoachSession() {
   window.localStorage.removeItem(ACTIVE_COACH_SESSION_KEY);
   window.localStorage.removeItem(LEGACY_CHAT_SESSION_KEY);
+  window.localStorage.removeItem(LEGACY_ROLEPLAY_SESSION_KEY);
 }

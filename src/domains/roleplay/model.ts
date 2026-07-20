@@ -1,11 +1,12 @@
-import type { LearningTarget } from "@/lib/learning-targets/types";
+import type { LearningTarget } from "@/domains/guided-learning/learning-target";
+import type { RoleplayPaceBand, RoleplayResponseTiming } from "@/domains/roleplay/pace";
+
+export type { RoleplayPaceBand, RoleplayResponseTiming } from "@/domains/roleplay/pace";
 
 export type RoleplayPressure = "gentle" | "realistic" | "chaotic";
 export type RoleplayDifficulty = "simple" | "adaptive" | "challenge";
 export type RoleplayCastMode = "one" | "multi" | "moving";
 export type RoleplayStatus = "draft" | "ready" | "active" | "completed" | "failed";
-
-export type RoleplayLearningFocus = LearningTarget;
 
 export type RoleplayCharacter = {
   id: string;
@@ -61,7 +62,7 @@ export type RoleplayScenario = {
 
 export type RoleplayRequest = {
   situation: string;
-  learningFocus?: RoleplayLearningFocus;
+  learningFocus?: LearningTarget;
   pressure: RoleplayPressure;
   difficulty?: RoleplayDifficulty;
   castMode: RoleplayCastMode;
@@ -87,18 +88,6 @@ export type RoleplayReviewNextAction = {
   title: string;
   detail?: string;
   count: number;
-};
-
-export type RoleplayPaceBand = "fluid" | "on_pace" | "deliberate" | "stalled";
-
-export type RoleplayResponseTiming = {
-  wallMs: number;
-  activeMs: number;
-  targetMs: number;
-  systemWaitMs: number;
-  usedCoach: boolean;
-  usedTranslation: boolean;
-  algorithmVersion: "pace_v1";
 };
 
 export type RoleplayReviewPace = {

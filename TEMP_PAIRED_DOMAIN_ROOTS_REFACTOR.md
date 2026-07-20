@@ -83,7 +83,23 @@
   production build pass; authenticated creation/turn persistence, quick
   actions, history labeling, and resume work against the matching deployment
   without browser errors. Signed: Codex.
-- [ ] Phase 7 — Guided learning and roleplay.
+- [x] **Phase 7 — Guided learning and roleplay.** Completed 2026-07-20.
+  Established paired `guided-learning` and `roleplay` roots for their models,
+  deterministic policy, controllers, projections, and UI, with persistence and
+  ownership rules under matching Convex domain roots. Both specialized flows
+  now launch and resume through canonical `CoachSession` identities while the
+  legacy general-conversation identifier remains encapsulated inside the
+  persistence adapter. Scenario, turn, coach-help, suggestion, guided-learning,
+  and review model calls now live behind backend AI adapters; large setup and
+  coach-sidebar workflows were split from their views. Replaced fragmented
+  tests with eight interface-level lifecycle, ownership, idempotency, bounds,
+  evidence, completion, and review tests; deleted literal prompt/catalog tests.
+  Verification: development Convex sync, 29 test files/110 tests, typecheck,
+  lint with no warnings, and production build pass. Authenticated history
+  rendered the canonical specialized-session labels and persisted artifacts;
+  the test profile's closed coach availability window correctly prevented
+  interactive specialized resume, while ownership/resume paths passed at the
+  domain interface. Signed: Codex.
 - [ ] Phase 8 — Platform extraction and frontend completion.
 - [ ] Phase 9 — Language and compatibility closeout.
 

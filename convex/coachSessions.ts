@@ -244,6 +244,19 @@ export const getGeneralConversationId = internalQuery({
   },
 });
 
+export const getLaunchContext = internalQuery({
+  args: { coachSessionId: v.id("coachSessions") },
+  handler: async (ctx, args) => {
+    const { coachSession, learningProfile, generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
+    if (!generalConversation) throw new ConvexError("General conversation not found");
+    return {
+      coachSessionId: coachSession._id,
+      generalConversationId: generalConversation._id,
+      learningProfileId: learningProfile._id,
+    };
+  },
+});
+
 export const getCoachSessionIdForGeneralConversation = internalQuery({
   args: { generalConversationId: v.id("chatSessions") },
   returns: v.id("coachSessions"),

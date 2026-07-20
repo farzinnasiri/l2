@@ -25,7 +25,7 @@ it may move mechanically. `Delete` means no replacement.
 | `convex/lib/mastery/planner.test.ts` | Done — rewritten/consolidated at `convex/domains/learning_plan/learning_plan.test.ts` | deterministic learning-plan selection outcomes | 3 |
 | `convex/pushSubscriptions.test.ts` | Done — consolidated at `convex/domains/coach_access/reminder_delivery.test.ts` | idempotent retry and delivery accounting | 5 |
 | `convex/readingImports.test.ts` | Done — moved to `convex/domains/reading/imports.test.ts` | canonical persistence and import provenance | 4 |
-| `convex/roleplay.test.ts` | Rewrite | owned/idempotent roleplay lifecycle | 7 |
+| `convex/roleplay.test.ts` | Done — rewritten at `convex/domains/roleplay/roleplay.test.ts` | owned/idempotent lifecycle, bounds, completion, review lease, evidence | 7 |
 | `convex/users.test.ts` | Done — consolidated into `convex/learningProfiles.test.ts` | authenticated account/profile ownership | 2 |
 | `src/components/coach/coach-hours-designer-model.test.ts` | Done — rewritten at `src/domains/coach-access/schedule-draft.test.ts` | durable schedule round-trip only; copy formatting assertions deleted | 5 |
 | `src/components/landing-page/landing-language.test.ts` | Done — deleted | marketing configuration/copy wiring | 1 |
@@ -39,16 +39,16 @@ it may move mechanically. `Delete` means no replacement.
 | `src/lib/coach/general-chat-prompt.test.ts` | Done — deleted | literal prompt fragments | 6 |
 | `src/lib/digest-interests.test.ts` | Done — consolidated at `src/domains/reading/delivery.test.ts` | precise-interest priority and fair rotation; catalog-size assertion deleted | 4 |
 | `src/lib/digest-policy.test.ts` | Done — consolidated at `src/domains/reading/delivery.test.ts` | allocation/eligibility outcomes | 4 |
-| `src/lib/guided-learning/curriculum.test.ts` | Delete | catalog count/completeness shape | 7 |
-| `src/lib/guided-learning/domain.test.ts` | Rewrite/consolidate | evidence, support, completion transitions | 7 |
-| `src/lib/guided-learning/runtime.test.ts` | Delete | literal prompt fragments | 7 |
+| `src/lib/guided-learning/curriculum.test.ts` | Done — deleted | catalog count/completeness shape | 7 |
+| `src/lib/guided-learning/domain.test.ts` | Done — rewritten/consolidated at `convex/domains/guided_learning/guided_learning.test.ts` | evidence, support, completion, ownership, idempotency | 7 |
+| `src/lib/guided-learning/runtime.test.ts` | Done — deleted | literal prompt fragments | 7 |
 | `src/lib/home-brief.test.ts` | Delete | greeting copy and implementation stability | 8 |
 | `src/lib/l2-expression-events.test.ts` | Delete | configuration/sequence shape | 8 |
 | `src/lib/onboarding-flow.test.ts` | Done — rewritten at `src/domains/learning-profile/onboarding-flow.test.ts` | setup/edit eligibility outcomes, not exact arrays | 2 |
 | `src/lib/pwa-config.test.ts` | Done — deleted | source substring and manifest wiring | 1 |
 | `src/lib/reading-import.test.ts` | Done — rewritten at `src/domains/reading/import-policy.test.ts` | loss prevention; private binary adapter assertions deleted | 4 |
 | `src/lib/reading-playback.test.ts` | Done — rewritten at `src/domains/reading/playback.test.ts` | target/translation ordering and visible position | 1, 4 |
-| `src/lib/roleplay/roleplay-domain.test.ts` | Rewrite/consolidate | lifecycle, bounds, deterministic review | 7 |
+| `src/lib/roleplay/roleplay-domain.test.ts` | Done — consolidated at `convex/domains/roleplay/roleplay.test.ts` | lifecycle, bounds, deterministic review | 7 |
 | `src/lib/sensory-ui/config/sensory-ui.test.ts` | Delete | function identity/config wiring | 8 |
 | `src/lib/theme-color-bootstrap.test.ts` | Keep/move | pre-paint storage validation | 8 |
 | `src/lib/wide-events/builder.test.ts` | Rewrite smaller | emission and failure isolation | 8 |
@@ -70,3 +70,5 @@ Phase 4 total: 35 files, 139 tests.
 Phase 5 total: 33 files, 128 tests.
 
 Phase 6 total: 32 files, 120 tests.
+
+Phase 7 total: 29 files, 110 tests.
