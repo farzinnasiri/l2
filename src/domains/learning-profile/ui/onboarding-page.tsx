@@ -431,7 +431,7 @@ export default function OnboardingPage() {
                         draft,
                     });
                     playSound("notification.success");
-                    router.back();
+                    router.push("/home");
                 }}
             />
         );
