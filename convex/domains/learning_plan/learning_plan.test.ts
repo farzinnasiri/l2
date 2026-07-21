@@ -40,6 +40,13 @@ function learningPlanState(
     learningFocuses: [],
     recentActivityIds: [],
     previousDeepPulseCompleted: false,
+    outsideInput: {
+      durationMinutes: 0,
+      effectiveMinutes: 0,
+      targetEffectiveMinutes: 10,
+      suggestedMinutes: 25,
+      entryCount: 0,
+    },
     ...overrides,
   };
 }

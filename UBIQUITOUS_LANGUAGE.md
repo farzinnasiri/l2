@@ -41,6 +41,9 @@
 | **Activity Evidence** | A durable outcome showing that a learning activity was attempted or completed. | Mastery evidence, progress event, result |
 | **Language Battery** | The product's short-term readiness indicator derived from recent learning activity. | Mastery battery, energy, score |
 | **Level Readiness** | Evidence that the learner is ready to advance beyond the current proficiency level. | Mastery, level progress, completion |
+| **Exposure Entry** | A learner-reported encounter with audio or audiovisual material in the learning language outside L2. | Side mission, immersion log, input activity |
+| **Comprehension Estimate** | The learner's coarse estimate of how much meaning they followed during an exposure entry. | Comprehension score, understanding level |
+| **Effective Exposure Minutes** | Duration adjusted by the comprehension estimate for bounded Battery and planning credit. | Input points, weighted minutes |
 
 ## Readings
 
@@ -99,6 +102,10 @@
   outcome.
 - A **Learning Focus** belongs to one **Learning Profile** and may influence
   later learning-activity selection; it is not itself an activity or evidence.
+- An **Exposure Entry** belongs to one **Learning Profile** and produces
+  **Effective Exposure Minutes** from its duration and **Comprehension
+  Estimate**; it can influence the **Language Battery** and later plan
+  selection but does not establish **Level Readiness**.
 - A **Coach Session** has exactly one mode: **General Conversation**, **Reading
   Lab Session**, **Guided Learning Session**, or **Roleplay Session**.
 - A **Guided Learning Session** develops exactly one **Learning Target** and

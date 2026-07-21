@@ -29,4 +29,11 @@ export type LearningPlanState = {
   learningFocuses: Array<{ id: string; title: string; detail: string; count: number }>;
   recentActivityIds: string[];
   previousDeepPulseCompleted: boolean;
+  outsideInput: {
+    durationMinutes: number;
+    effectiveMinutes: number;
+    targetEffectiveMinutes: number;
+    suggestedMinutes: number;
+    entryCount: number;
+  };
 };

@@ -58,6 +58,7 @@ import type * as domains_reading_repository from "../domains/reading/repository.
 import type * as domains_roleplay_sessions from "../domains/roleplay/sessions.js";
 import type * as domains_vocabulary_policy from "../domains/vocabulary/policy.js";
 import type * as domains_vocabulary_review from "../domains/vocabulary/review.js";
+import type * as exposure from "../exposure.js";
 import type * as generalConversations from "../generalConversations.js";
 import type * as guidedLearning from "../guidedLearning.js";
 import type * as guidedLearningActions from "../guidedLearningActions.js";
@@ -163,6 +164,7 @@ declare const fullApi: ApiFromModules<{
   "domains/roleplay/sessions": typeof domains_roleplay_sessions;
   "domains/vocabulary/policy": typeof domains_vocabulary_policy;
   "domains/vocabulary/review": typeof domains_vocabulary_review;
+  exposure: typeof exposure;
   generalConversations: typeof generalConversations;
   guidedLearning: typeof guidedLearning;
   guidedLearningActions: typeof guidedLearningActions;

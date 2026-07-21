@@ -74,6 +74,11 @@ export async function learningPlanOverview(ctx: QueryCtx, input: {
     languageBattery: state.languageBattery,
     heatmap: state.heatmap,
     daysSinceActivity: state.daysSinceActivity,
+    outsideL2: {
+      ...state.outsideInput,
+      progress: Math.min(1, state.outsideInput.effectiveMinutes / state.outsideInput.targetEffectiveMinutes),
+      completed: state.outsideInput.effectiveMinutes >= state.outsideInput.targetEffectiveMinutes,
+    },
     stats: {
       totalTermCount: state.totalTermCount,
       activeTermCount: state.activeTermCount,
