@@ -23,6 +23,10 @@ Use the paired-domain architecture before inventing new boundaries:
 - `src/shell/` - authenticated provider and navigation composition
 - `convex/` - framework composition roots only
 
+Before changing structure, trace the relevant flow through the current code and read the high-level architecture docs; do not infer the design from filenames alone.
+Preserve the paired-domain direction established by the refactor, including thin composition roots and domain-owned policy, application logic, and UI.
+Do not introduce new root-level modules, cross-domain shortcuts, or parallel abstractions until you have confirmed the existing boundary cannot own the change cleanly.
+
 ## Commands
 
 ```bash
