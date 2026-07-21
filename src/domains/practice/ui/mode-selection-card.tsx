@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PracticeMode } from "@/domains/practice/config";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
     const [activeIndex, setActiveIndex] = useState(0);
     const [duration, setDuration] = useState<Duration>("short");
     const { playSound } = useSoundEffects();
+    const reduceMotion = useReducedMotion();
 
     const currentMode = PRACTICE_MODE_OPTIONS[activeIndex];
     const currentDuration = DURATIONS.find(d => d.key === duration)!;
@@ -47,8 +48,9 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
             {/* Zone 1: Mode Carousel */}
             <div className="flex-1 flex flex-col items-center justify-center pt-8 pb-4 overflow-hidden">
                 <motion.h1
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
+                    initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(-8px)" }}
+                    animate={{ opacity: 1, transform: "translateY(0px)" }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                     className="mb-2 text-3xl font-bold tracking-tight"
                 >
                     Practice
@@ -85,10 +87,10 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                         <AnimatePresence mode="popLayout">
                             <motion.div
                                 key={currentMode.key}
-                                initial={{ opacity: 0, scale: 0.95 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0, scale: 0.95 }}
-                                transition={{ duration: 0.15 }}
+                                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "scale(0.96)" }}
+                                animate={{ opacity: 1, transform: "scale(1)" }}
+                                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "scale(0.96)" }}
+                                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                                 className={cn(
                                     SURFACE_CARD,
                                     "absolute z-20 flex h-[320px] w-[min(260px,calc(100vw-7rem))] flex-col items-center justify-center p-6 text-center"
@@ -145,10 +147,10 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                         >
                             <span
                                 className={cn(
-                                    "h-1.5 rounded-full transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] duration-200",
+                                    "h-1.5 w-6 rounded-full transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)]",
                                     index === activeIndex
-                                        ? "w-6 bg-primary"
-                                        : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50"
+                                        ? "scale-x-100 bg-primary"
+                                        : "scale-x-25 bg-muted-foreground/30 hover:bg-muted-foreground/50"
                                 )}
                             />
                         </button>
@@ -173,7 +175,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                                 <motion.div
                                     layoutId="duration-pill"
                                     className="absolute inset-0 rounded-full bg-primary shadow-sm"
-                                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                                    transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
                                 />
                             )}
                             <span className={cn("relative z-10", duration === d.key ? "text-primary-foreground" : "text-muted-foreground")}>

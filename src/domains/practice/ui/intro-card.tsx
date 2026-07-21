@@ -1,7 +1,8 @@
 "use client";
 
 import type { Term } from "@/domains/vocabulary/model";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+import { Button } from "@/components/ui/button";
 
 interface IntroCardProps {
     terms: Term[];
@@ -9,10 +10,13 @@ interface IntroCardProps {
 }
 
 export function IntroCard({ terms, onStart }: IntroCardProps) {
+    const reduceMotion = useReducedMotion();
+
     return (
         <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(12px)" }}
+            animate={{ opacity: 1, transform: "translateY(0px)" }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="flex flex-col items-center justify-center space-y-8 p-6 text-center w-full"
         >
             <div className="space-y-4">
@@ -26,9 +30,9 @@ export function IntroCard({ terms, onStart }: IntroCardProps) {
                 {terms.slice(0, 10).map((t, i) => (
                     <motion.span
                         key={t.id}
-                        initial={{ opacity: 0, scale: 0.96 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ delay: i * 0.05 }}
+                        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "scale(0.96)" }}
+                        animate={{ opacity: 1, transform: "scale(1)" }}
+                        transition={{ duration: 0.16, delay: reduceMotion ? 0 : i * 0.03, ease: [0.22, 1, 0.36, 1] }}
                         className="px-3 py-1 bg-secondary rounded-full text-sm font-medium"
                     >
                         {t.term}
@@ -36,12 +40,13 @@ export function IntroCard({ terms, onStart }: IntroCardProps) {
                 ))}
             </div>
 
-            <button
+            <Button
+                size="lg"
                 onClick={onStart}
-                className="w-full max-w-sm h-14 bg-primary text-primary-foreground rounded-2xl text-xl font-bold shadow-lg shadow-primary/20 hover:scale-105 transition-transform active:scale-95"
+                className="h-14 w-full max-w-sm rounded-2xl text-xl font-bold shadow-lg shadow-primary/20"
             >
-                Let&apos;s Go
-            </button>
+                Start Practice
+            </Button>
         </motion.div>
     );
 }

@@ -162,6 +162,19 @@
   progressbar reported 20; a complete five-term session persisted and rendered
   the backend results; Back to Library reached `/library`; and browser error
   logs were empty. Safe to stop. Signed: Codex.
+- [x] **Practice hardening checkpoint 3 — Accessible, coherent Practice UI.**
+  Completed 2026-07-21. Moved context-prompt construction into a domain module
+  that guarantees either a masked context target or a masked meaning-recall
+  fallback; replaced the clickable span with a keyboard-operable button;
+  removed decorative shimmer and punitive movement; added reduced-motion
+  behavior and GPU-safe transform syntax; normalized mode/intro motion and
+  control copy; replaced punitive answer controls with the learning-warning
+  role; and removed the unfinished `/game` route and implementation. No tests
+  were added. Verification: 24 test files/95 tests, zero-warning lint,
+  typecheck, and production build pass; the build route manifest excludes
+  `/game`; authenticated keyboard reveal works; context double-Continue
+  advances only 3/10 to 4/10; and a forced no-alignment check still returns one
+  hidden recall target. Safe to stop. Signed: Codex.
 
 ## Outcome
 

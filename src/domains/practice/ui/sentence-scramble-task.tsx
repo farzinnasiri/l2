@@ -225,15 +225,15 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, onComplete }:
 
             <div className="flex justify-center">
                 <Button
-                    variant="destructive"
-                    className="h-12 rounded-xl px-8 font-semibold shadow-sm"
+                    variant="outline"
+                    className="h-12 rounded-xl border-learning-warning/30 bg-learning-warning-soft/40 px-8 font-semibold text-learning-warning-foreground shadow-sm hover:bg-learning-warning-soft"
                     onClick={() => {
                         playSound("overlay.expand");
                         dispatch({ type: "give-up" });
                     }}
                     disabled={scramble.phase !== "answering"}
                 >
-                    Give Up
+                    Show Answer
                 </Button>
             </div>
         </motion.div>
