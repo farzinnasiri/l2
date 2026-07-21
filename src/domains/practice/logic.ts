@@ -1,4 +1,5 @@
 import type { Term } from "@/domains/vocabulary/model";
+import { shuffleDeterministically } from "@/domains/practice/deterministic-shuffle";
 
 export type TaskType = 'context-inference' | 'sentence-scramble';
 
@@ -19,7 +20,7 @@ export interface SessionStats {
     toughTerms: string[]; // IDs of terms where user peeked or failed
 }
 
-export function generateTasks(terms: Term[]): PracticeTask[] {
+export function generateTasks(terms: Term[], sessionSeed: string): PracticeTask[] {
     const tasks: PracticeTask[] = [];
 
     terms.forEach(term => {
@@ -33,7 +34,7 @@ export function generateTasks(terms: Term[]): PracticeTask[] {
         let m1: number, m2: number;
 
         if (contextualMeanings.length > 0) {
-            const shuffled = shuffle(contextualMeanings);
+            const shuffled = shuffleDeterministically(contextualMeanings, `${sessionSeed}:${term.id}:meanings`);
             m1 = shuffled[0].originalIndex;
             // Use second meaning if exists, otherwise same as first
             m2 = (shuffled[1] || shuffled[0]).originalIndex;
@@ -57,9 +58,5 @@ export function generateTasks(terms: Term[]): PracticeTask[] {
         });
     });
 
-    return shuffle(tasks);
-}
-
-function shuffle<T>(array: T[]): T[] {
-    return [...array].sort(() => Math.random() - 0.5);
+    return shuffleDeterministically(tasks, `${sessionSeed}:tasks`);
 }

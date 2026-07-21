@@ -137,6 +137,17 @@
   the matching deployment without page errors. This signed temporary plan is
   retained pending the explicit closeout approval required below. Signed:
   Codex.
+- [x] **Practice hardening checkpoint 1 — Reconstruction integrity.** Completed
+  2026-07-21. Replaced index-coupled word arrays with a reducer-owned stable
+  token model; made word, meaning, and task shuffling deterministic and
+  unbiased; separated layout and press transforms; locked the solved state;
+  reserved answer geometry; and anchored the task shell so content changes do
+  not recenter it. No tests were added, in keeping with the accepted suite
+  policy. Verification: scoped lint and typecheck pass; an adversarial reducer
+  check ignores duplicate selection; authenticated browser verification found
+  no duplicate or invisible pool buttons after a correct double-click and held
+  the answer card at a constant 148px top/240px height through completion. Safe
+  to stop. Signed: Codex.
 
 ## Outcome
 

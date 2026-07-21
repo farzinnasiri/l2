@@ -63,7 +63,7 @@ export const generatePracticeTasks = action({
       .set("practice.selection.mid_level", levelMidCount)
       .set("practice.selection.mastered", masteredCount);
 
-    const tasks = generateTasks(terms);
+    const tasks = generateTasks(terms, String(args.sessionId));
     wideEvent.endTiming("task_generation");
     wideEvent.set("practice.tasks.total", tasks.length);
     wideEvent.set(

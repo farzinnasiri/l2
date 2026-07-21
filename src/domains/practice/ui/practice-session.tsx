@@ -311,7 +311,7 @@ export function PracticeSession() {
                 </div>
             </header>
 
-            <main className="relative flex min-h-[calc(100dvh-9rem)] flex-1 items-center overflow-y-auto px-2 pb-24">
+            <main className="relative flex min-h-[calc(100dvh-9rem)] flex-1 items-start overflow-y-auto px-2 pb-24">
                 <AnimatePresence mode="wait">
                     {currentTask.type === 'context-inference' ? (
                         <ContextInferenceTask
@@ -324,6 +324,7 @@ export function PracticeSession() {
                     ) : (
                         <SentenceScrambleTask
                             key={currentTask.id}
+                            taskId={currentTask.id}
                             term={currentTask.term}
                             meaningIndex={currentTask.meaningIndex}
                             onComplete={handleTaskComplete}
