@@ -14,17 +14,32 @@ and orchestration. `src/platform` and `convex/platform` isolate technical
 capabilities. `src/shell` composes authenticated providers and cross-domain
 navigation. Domains must not import routes or the shell.
 
+## Convex interfaces
+
+Registered functions are exported directly from their owning
+`convex/domains/<domain>/*_interface.ts` or `convex/platform/**/*_interface.ts`
+module. Their generated paths therefore include that ownership boundary, such
+as `api.domains.reading.interface.list`. Backend domains use the same generated
+domain paths when scheduling or invoking one another.
+
+The `convex/` root contains only framework composition registries: schema,
+stored-data validators, cron jobs, HTTP routes, migrations, authentication, and
+Convex component configuration. Do not add root registration wrappers to
+shorten generated API paths. Callers absorb the longer path once; keeping a
+second compatibility surface would recreate a permanent shallow layer.
+
+AI provider execution, credentials, model routes, and reasoning levels are
+backend-only concerns under `convex/platform/ai`. Access Plan selection of an
+AI model policy belongs to `convex/domains/access`; no browser module owns or
+loads provider configuration.
+
 ## Canonical language
 
 `UBIQUITOUS_LANGUAGE.md` is the vocabulary source of truth. Public Convex
 interfaces, URL parameters, domain types, product copy, and observability
-builder inputs use those terms. Important registered interfaces include:
-
-- `learningProfiles`, `learningPlan`, and `learningFocus`
-- `readings`, `readingActions`, and `readingScheduler`
-- `coachSessions`, `coachActions`, and internal `generalConversations`
-- `guidedLearning`, `guidedLearningActions`, `roleplay`, and
-  `roleplayActions`
+builder inputs use those terms. Generated function paths reflect architectural
+ownership; product vocabulary lives in the exported function names and
+contracts, not in compatibility filenames at the Convex root.
 
 The schema registry is `convex/schemaValidators.ts`. It describes stored data;
 it is not a domain API.

@@ -4,7 +4,7 @@ import { api } from "../../_generated/api";
 import schema from "../../schema";
 import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
 
-const modules = import.meta.glob("../../**/*.*s");
+const modules = import.meta.glob("/convex/**/*.*s");
 
 async function account() {
   const t = convexTest(schema, modules);
@@ -125,7 +125,7 @@ describe("coach schedule persistence", () => {
       await ctx.db.patch(userId, { activeLearningProfileId: learningProfileId });
     });
 
-    const status = await t.query(api.coachAvailability.getStatus, {
+    const status = await t.query(api.domains.coach_access.availability_interface.getStatus, {
       learningProfileId,
       presentationNow: now,
     });
@@ -148,11 +148,11 @@ describe("coach schedule persistence", () => {
       reminderOffsetMinutes: 30,
     };
 
-    const scheduleId = await t.mutation(api.coachAvailability.saveRecurringSchedule, {
+    const scheduleId = await t.mutation(api.domains.coach_access.availability_interface.saveRecurringSchedule, {
       learningProfileId,
       draft,
     });
-    await t.mutation(api.coachAvailability.saveRecurringSchedule, {
+    await t.mutation(api.domains.coach_access.availability_interface.saveRecurringSchedule, {
       learningProfileId,
       expectedRevision: 1,
       draft,
@@ -190,12 +190,12 @@ describe("coach schedule persistence", () => {
       notificationsEnabled: true,
       reminderOffsetMinutes: 30,
     };
-    const scheduleId = await t.mutation(api.coachAvailability.saveRecurringSchedule, {
+    const scheduleId = await t.mutation(api.domains.coach_access.availability_interface.saveRecurringSchedule, {
       learningProfileId,
       draft,
     });
 
-    await t.mutation(api.coachAvailability.saveRecurringSchedule, {
+    await t.mutation(api.domains.coach_access.availability_interface.saveRecurringSchedule, {
       learningProfileId,
       expectedRevision: 1,
       draft: { ...draft, reminderOffsetMinutes: 15 },
@@ -236,13 +236,13 @@ describe("coach schedule persistence", () => {
       notificationsEnabled: false,
       reminderOffsetMinutes: 30,
     };
-    await t.mutation(api.coachAvailability.saveRecurringSchedule, {
+    await t.mutation(api.domains.coach_access.availability_interface.saveRecurringSchedule, {
       learningProfileId,
       draft: baseDraft,
     });
     for (let index = 1; index <= 40; index += 1) {
       const startMinute = index * 30;
-      await t.mutation(api.coachAvailability.saveRecurringSchedule, {
+      await t.mutation(api.domains.coach_access.availability_interface.saveRecurringSchedule, {
         learningProfileId,
         expectedRevision: index,
         draft: {
@@ -303,13 +303,13 @@ describe("coach schedule persistence", () => {
       });
     });
 
-    await expect(t.mutation(api.learningPlan.openActivity, { learningProfileId, activityId: missionId }))
+    await expect(t.mutation(api.domains.learning_plan.interface.openActivity, { learningProfileId, activityId: missionId }))
       .rejects.toThrow("COACH_CAPABILITY_UNAVAILABLE");
     await t.run(async (ctx) => {
       const entitlement = await ctx.db.query("coachEntitlements").withIndex("by_userId", (q) => q.eq("userId", userId)).unique();
       if (entitlement) await ctx.db.patch(entitlement._id, { accessMode: "unrestricted" });
     });
-    await expect(t.mutation(api.learningPlan.openActivity, { learningProfileId, activityId: missionId }))
+    await expect(t.mutation(api.domains.learning_plan.interface.openActivity, { learningProfileId, activityId: missionId }))
       .resolves.toMatchObject({ kind: "roleplay" });
   });
 });

@@ -47,15 +47,15 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
         currentPage, setCurrentPage,
     } = useFilter();
 
-    const termDocs = useQuery(api.terms.list, learningProfileId ? {
+    const termDocs = useQuery(api.domains.vocabulary.interface.list, learningProfileId ? {
         learningProfileId,
         search,
         favoriteOnly: activeTab === "favorites",
         sortBy,
         sortDir,
     } : "skip");
-    const updateTerm = useMutation(api.terms.update);
-    const removeTerm = useMutation(api.terms.remove);
+    const updateTerm = useMutation(api.domains.vocabulary.interface.update);
+    const removeTerm = useMutation(api.domains.vocabulary.interface.remove);
     const { playSound } = useSoundEffects();
     const { startFocusedConversation } = useStartFocusedConversation();
     const queryCacheKey = useMemo(() => JSON.stringify({ learningProfileId, language, search, sortBy, sortDir, activeTab }), [learningProfileId, language, search, sortBy, sortDir, activeTab]);

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../../../../convex/_generated/api";
 import { createWideEvent } from "@/platform/observability/wide-events";
-import { COMMITMENT_NARRATION } from "./commitment-narration";
+import { COMMITMENT_NARRATION } from "@/domains/learning-profile/commitment-narration";
 import type { CommitmentBeatId } from "./commitment-content";
 
 type NarrationStatus = "idle" | "loading" | "playing" | "complete";
@@ -19,7 +19,7 @@ const ESTIMATED_DURATION_BY_BEAT = new Map(
 );
 
 export function useCommitmentNarration() {
-  const assets = useQuery(api.commitmentNarration.list, {});
+  const assets = useQuery(api.domains.learning_profile.commitment_narration_interface.list, {});
   const urls = useMemo(
     () => new Map(assets?.map((asset) => [asset.beatId, asset.url]) ?? []),
     [assets],

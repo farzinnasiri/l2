@@ -1,5 +1,5 @@
-import { aiModelRoute } from "@/platform/ai/models";
-import { textOutput } from "@/platform/ai/service";
+import { aiModelRoute } from "./models";
+import { textOutput } from "./service";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import type { RoleplayGenerationInput } from "./roleplay_scenario";
 import type { RoleplayScenario } from "@/domains/roleplay/model";

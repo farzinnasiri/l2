@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { internal } from "../../_generated/api";
 import schema from "../../schema";
 
-const modules = import.meta.glob("../../**/*.*s");
+const modules = import.meta.glob("/convex/**/*.*s");
 
 describe("push reminder delivery retries", () => {
   it("reclaims a transiently failed delivery without creating a duplicate", async () => {
@@ -66,12 +66,12 @@ describe("push reminder delivery retries", () => {
       return { appointmentId, subscriptionId };
     });
 
-    const deliveryId = await t.mutation(internal.pushSubscriptions.claimDelivery, {
+    const deliveryId = await t.mutation(internal.platform.notifications.push_subscriptions_interface.claimDelivery, {
       ...ids,
       offsetMinutes: 30,
     });
     expect(deliveryId).not.toBeNull();
-    await t.mutation(internal.pushSubscriptions.finishDelivery, {
+    await t.mutation(internal.platform.notifications.push_subscriptions_interface.finishDelivery, {
       id: deliveryId!,
       delivered: false,
       errorCode: "503",
@@ -81,9 +81,9 @@ describe("push reminder delivery retries", () => {
       await ctx.db.patch(deliveryId!, { nextAttemptAt: Date.now() - 1 });
     });
 
-    const retry = await t.mutation(internal.pushSubscriptions.claimRetry, { deliveryId: deliveryId! });
+    const retry = await t.mutation(internal.platform.notifications.push_subscriptions_interface.claimRetry, { deliveryId: deliveryId! });
     expect(retry).toMatchObject({ deliveryId, subscriptionId: ids.subscriptionId, offsetMinutes: 30 });
-    const duplicate = await t.mutation(internal.pushSubscriptions.claimDelivery, {
+    const duplicate = await t.mutation(internal.platform.notifications.push_subscriptions_interface.claimDelivery, {
       ...ids,
       offsetMinutes: 30,
     });

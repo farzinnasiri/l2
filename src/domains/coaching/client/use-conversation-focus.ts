@@ -21,12 +21,12 @@ export function useConversationFocus({
 }) {
   const [busy, setBusy] = useState(false);
   const openingRequestRef = useRef<number | null>(null);
-  const openFocusedGeneral = useAction(api.coachActions.openFocusedGeneral);
-  const removeFocusMutation = useMutation(api.coachSessions.removeConversationFocus);
-  const setFocusMutation = useMutation(api.coachSessions.setConversationFocus);
-  const dismissOpeningMutation = useMutation(api.coachSessions.dismissFocusedOpening);
+  const openFocusedGeneral = useAction(api.domains.coaching.actions_interface.openFocusedGeneral);
+  const removeFocusMutation = useMutation(api.domains.coaching.interface.removeConversationFocus);
+  const setFocusMutation = useMutation(api.domains.coaching.interface.setConversationFocus);
+  const dismissOpeningMutation = useMutation(api.domains.coaching.interface.dismissFocusedOpening);
   const focusQuery = useQuery(
-    api.coachSessions.getConversationFocus,
+    api.domains.coaching.interface.getConversationFocus,
     authenticated && coachSessionId && belongsToActiveProfile
       ? { coachSessionId }
       : "skip",

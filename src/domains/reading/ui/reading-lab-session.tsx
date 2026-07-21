@@ -301,8 +301,8 @@ export function ReadingLabSessionFlow({
   preset,
   learningActivityId,
 }: ReadingLabSessionFlowProps) {
-  const generateReading = useAction(api.readingLabActions.generate);
-  const recordConsumption = useMutation(api.readingLab.recordConsumption);
+  const generateReading = useAction(api.domains.reading.lab_actions_interface.generate);
+  const recordConsumption = useMutation(api.domains.reading.lab_interface.recordConsumption);
   const [relatedSeed, setRelatedSeed] = useState(1);
   const topicOptions = useMemo(() => makeTopicOptions(profile, relatedSeed), [profile, relatedSeed]);
   const [stage, setStage] = useState<WizardStage>(initialSession ? "ready" : preset ? "review" : "choice");
@@ -320,7 +320,7 @@ export function ReadingLabSessionFlow({
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const readerContentRef = useRef<HTMLDivElement>(null);
   const consumptionRecordedRef = useRef(false);
-  const generatedSession = useQuery(api.readingLab.getForConversation, generationStartedAt ? { generalConversationId } : "skip");
+  const generatedSession = useQuery(api.domains.reading.lab_interface.getForConversation, generationStartedAt ? { generalConversationId } : "skip");
   const readingLabSession = completedSession ?? generatedSession ?? initialSession;
 
   const selectedTopic = topicOptions.find((topic) => topic.id === topicId) ?? topicOptions[0];

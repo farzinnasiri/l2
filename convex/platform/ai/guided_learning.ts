@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { buildStableCoachContext, logCoachPromptStack, type CoachPromptMessage } from "@/domains/coaching/prompt-stack";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
-import { structuredOutput } from "@/platform/ai/service";
+import { structuredOutput } from "./service";
 import { GUIDED_LEARNING_HARD_TURN_LIMIT, GUIDED_LEARNING_SOFT_TURN_TARGET } from "@/domains/guided-learning/policy";
 import { formatTeachingBrief } from "@/domains/guided-learning/curriculum";
 import type {

@@ -17,8 +17,8 @@ function routePattern(pathname: string): string {
 export function PostHogObservability() {
     const pathname = usePathname();
     const { isLoaded, user } = useUser();
-    const profile = useQuery(api.users.getCurrentProfile, user ? {} : "skip");
-    const learningProfile = useQuery(api.learningProfiles.getActive, user ? {} : "skip");
+    const profile = useQuery(api.domains.identity.interface.getCurrentProfile, user ? {} : "skip");
+    const learningProfile = useQuery(api.domains.learning_profile.interface.getActive, user ? {} : "skip");
     const previousUserId = useRef<string | null | undefined>(undefined);
 
     useEffect(() => {

@@ -28,12 +28,12 @@ Adapter names are listed in `docs/architecture/paired-domain-roots.md`.
 | Review Outcome | SRS result, rating | `ReviewOutcome` | existing term status fields remain until vocabulary policy owns them | source | 3 |
 | Learning Plan | mastery plan, daily plan | `LearningPlan` | `masteryPlans` is a storage-adapter name | source/persisted/observed | 3, 9 |
 | Learning Activity | mastery mission, mission | `LearningActivity` | `masteryMissions` and `mastery_*` events are mapped adapter names | source/persisted/observed | 3, 9 |
-| Learning Focus | learning action, recurring action, issue | `LearningFocus` | persisted `learningActions` is an adapter; public module is `api.learningFocus` | source/persisted/public | 3, 9 |
+| Learning Focus | learning action, recurring action, issue | `LearningFocus` | persisted `learningActions` is an adapter; registered functions live in the backend Learning Plan domain | source/persisted/public | 3, 9 |
 | Activity Family | mastery family | `ActivityFamily` | stored literal values remain | source | 3 |
 | Activity Evidence | mastery evidence, result | `ActivityEvidence` | event compatibility maintained | source/observed | 3, 9 |
 | Language Battery | mastery battery, charge | `LanguageBattery` | analytics property mapping retained | source/product | 3 |
 | Level Readiness | mastery, level progress | `LevelReadiness` | no persisted rename unless model requires it | source/product | 3 |
-| Exposure Entry | side mission, immersion log, input activity | `ExposureEntry` and `api.exposure` | `exposureEntries` is canonical persistence | source/public/product/persisted | post-refactor |
+| Exposure Entry | side mission, immersion log, input activity | `ExposureEntry` | `exposureEntries` is canonical persistence; registered functions live in the backend Learning Plan domain | source/public/product/persisted | post-refactor |
 | Comprehension Estimate | comprehension score, understanding level | `ComprehensionLevel` | stored as `comprehensionLevel`; analytics retain the numeric level | source/product/observed | post-refactor |
 | Effective Exposure Minutes | input points, weighted minutes | `effectiveExposureMinutes` | derived from duration and the versioned comprehension multiplier | source | post-refactor |
 | Reading | ContentItem, digest item, piece | `Reading` | `digestItems` is a storage-adapter name until data migration is justified | source/public/persisted | 4, 9 |
@@ -45,8 +45,9 @@ Adapter names are listed in `docs/architecture/paired-domain-roots.md`.
 
 Phase 4 source renames are complete. `ContentItem`, digest-item, and Reading Lab
 piece aliases were removed from domain code. `digestItems`, `digestLogs`, and
-`readingLabPieces` are storage adapters; the public module is `api.readings`.
-Existing digest observability keys remain stable analytics contracts.
+`readingLabPieces` are storage adapters; registered functions live in the
+backend Reading domain. Existing digest observability keys remain stable
+analytics contracts.
 
 Phase 5 source renames are complete. Coach access now resolves a
 `CoachEntitlement`; schedule operations produce `CoachAppointment` values and

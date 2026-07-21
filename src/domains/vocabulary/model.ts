@@ -13,6 +13,8 @@ export interface Meaning {
   contextTranslation?: string;
 }
 
+export type MeaningSuggestion = Required<Meaning>;
+
 export interface Term {
   id: TermId;
   term: string;

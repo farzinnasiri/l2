@@ -21,7 +21,7 @@ export default function LibraryPage() {
   const router = useRouter();
   const [latestTerm, setLatestTerm] = useState<Term | null>(null);
   const [learningActivityId, setLearningActivityId] = useState<Id<"masteryMissions"> | null>(null);
-  const openLearningActivity = useMutation(api.learningPlan.openActivity);
+  const openLearningActivity = useMutation(api.domains.learning_plan.interface.openActivity);
   const { learningProfileId } = useLanguage();
   const activityOpened = useRef(false);
 

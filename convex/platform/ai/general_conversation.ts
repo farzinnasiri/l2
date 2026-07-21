@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { L2_EXPRESSIONS, type L2Expression } from "@/platform/sensory/model";
-import { structuredOutput } from "@/platform/ai/service";
+import { structuredOutput } from "./service";
 import type { CoachPromptMessage } from "../../../src/domains/coaching/prompt-stack";
 
 const generalConversationReplySchema = z.object({

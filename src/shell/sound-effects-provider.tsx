@@ -62,7 +62,7 @@ function SoundEffectsBridge({
 
 export function SoundEffectsProvider({ children }: { children: React.ReactNode }) {
     const { user } = useAuth();
-    const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
+    const storedSettings = useQuery(api.domains.identity.settings_interface.get, user ? {} : "skip");
     const [enabled, setEnabledState] = useState(getStoredPreference);
 
     useEffect(() => {

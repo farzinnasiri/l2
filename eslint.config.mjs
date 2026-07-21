@@ -67,7 +67,7 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ["convex/domains/**/*.ts"],
+    files: ["convex/{domains,platform}/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -75,7 +75,15 @@ const eslintConfig = defineConfig([
           patterns: [
             {
               regex: "^\\.\\./(?:\\.\\./)*src/(?:app|components|hooks)/",
-              message: "Convex domains cannot depend on frontend implementations.",
+              message: "Convex backend modules cannot depend on frontend implementations.",
+            },
+            {
+              regex: "^\\.\\./(?:\\.\\./)*src/domains/.*/ui/",
+              message: "Convex modules cannot depend on domain UI implementations.",
+            },
+            {
+              regex: "^\\.\\./\\.\\./(?!_generated/|schema(?:Validators)?$)[^/]+$",
+              message: "Convex backend modules depend on domain modules, not root composition files.",
             },
           ],
         },

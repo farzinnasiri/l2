@@ -6,7 +6,7 @@ import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../../convex/_generated/api";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
-type CoachAccessView = FunctionReturnType<typeof api.coachAvailability.getStatus>;
+type CoachAccessView = FunctionReturnType<typeof api.domains.coach_access.availability_interface.getStatus>;
 
 type CoachAccessContextValue = {
   availability: CoachAccessView | undefined;
@@ -31,7 +31,7 @@ export function CoachAccessProvider({ children }: { children: ReactNode }) {
   const queryEnabled = Boolean(learningProfileId && profile?.setupStatus === "completed");
   const queryReady = queryEnabled && clock.profileKey === profileKey;
   const availability = useQuery(
-    api.coachAvailability.getStatus,
+    api.domains.coach_access.availability_interface.getStatus,
     queryReady && learningProfileId ? { learningProfileId, presentationNow: clock.presentationNow } : "skip",
   );
 

@@ -54,7 +54,7 @@ export function ConversationFocusPicker({ open, onOpenChange, coachSessionId, le
   const termAddButtonRef = useRef<HTMLButtonElement>(null);
   const autoSelectRequestRef = useRef(0);
   const convex = useConvex();
-  const setFocus = useMutation(api.coachSessions.setConversationFocus);
+  const setFocus = useMutation(api.domains.coaching.interface.setConversationFocus);
   const pickerVisible = open && !termModalOpen;
   const termsActive = pickerVisible && !pendingReplacement && kind === "terms";
   const readingsActive = pickerVisible && !pendingReplacement && kind === "reading";
@@ -64,7 +64,7 @@ export function ConversationFocusPicker({ open, onOpenChange, coachSessionId, le
         ? "archived"
         : readingSourceFilter === "imports" ? "imports" : "all";
   const terms = useQuery(
-    api.terms.list,
+    api.domains.vocabulary.interface.list,
     termsActive ? {
       learningProfileId,
       favoriteOnly: termScope === "favorites",
@@ -73,7 +73,7 @@ export function ConversationFocusPicker({ open, onOpenChange, coachSessionId, le
     } : "skip",
   );
   const readings = useQuery(
-    api.readings.list,
+    api.domains.reading.interface.list,
     readingsActive ? { learningProfileId, filter: readingQueryFilter } : "skip",
   );
 
@@ -197,7 +197,7 @@ export function ConversationFocusPicker({ open, onOpenChange, coachSessionId, le
     const requestId = ++autoSelectRequestRef.current;
     setAutoSelectingMode(mode);
     try {
-      const result = await convex.query(api.practice.selectSessionTerms, {
+      const result = await convex.query(api.domains.practice.interface.selectSessionTerms, {
         learningProfileId,
         sessionSize: 5,
         mode,

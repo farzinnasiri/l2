@@ -7,8 +7,8 @@ import {
   type AiTelemetryAdapter,
   type AiTrace,
   type AiTraceContext,
-} from "../../../src/platform/observability/ai-telemetry";
-import { createPostHogAiTelemetryAdapter } from "../../../src/platform/observability/ai-telemetry/adapters/posthog";
+} from "./ai_telemetry_core";
+import { createPostHogAiTelemetryAdapter } from "./ai_telemetry_core/adapters/posthog";
 
 const noopAdapter: AiTelemetryAdapter = {
   async captureGeneration() {},

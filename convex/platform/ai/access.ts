@@ -18,17 +18,17 @@ export async function requireAiAccess(
   learningProfileId?: Id<"learningProfiles">,
 ): Promise<CoachProfile> {
   const [account, learningProfile] = await Promise.all([
-    ctx.runQuery(internal.accessPlans.getCurrentAccount, {}),
-    ctx.runQuery(internal.learningProfiles.getStored, { learningProfileId }),
+    ctx.runQuery(internal.domains.access.access_plans_interface.getCurrentAccount, {}),
+    ctx.runQuery(internal.domains.learning_profile.interface.getStored, { learningProfileId }),
   ]);
   if (!account || !learningProfile || learningProfile.setupStatus !== "completed") {
     throw new ConvexError("Complete this language setup first.");
   }
   const date = new Date().toISOString().slice(0, 10);
   if (account.unrestrictedAccess) {
-    await ctx.runMutation(internal.aiUsage.record, { date, kind });
+    await ctx.runMutation(internal.domains.coach_access.ai_usage_interface.record, { date, kind });
   } else {
-    await ctx.runMutation(internal.aiUsage.consume, { date, kind, limit: dailyLimit });
+    await ctx.runMutation(internal.domains.coach_access.ai_usage_interface.consume, { date, kind, limit: dailyLimit });
   }
   return {
     ...account,

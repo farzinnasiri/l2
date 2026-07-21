@@ -120,23 +120,23 @@ export default function OnboardingPage() {
     const { theme = "system", setTheme } = useTheme();
     const { playSound } = useSoundEffects();
     const router = useRouter();
-    const updateProfile = useMutation(api.users.updateProfile);
-    const createLearningProfile = useMutation(api.learningProfiles.create);
-    const completeLearningProfile = useMutation(api.learningProfiles.completeSetup);
-    const updateLearningProfile = useMutation(api.learningProfiles.update);
-    const saveSettings = useMutation(api.settings.save);
-    const saveCoachSchedule = useMutation(api.coachAvailability.saveRecurringSchedule);
+    const updateProfile = useMutation(api.domains.identity.interface.updateProfile);
+    const createLearningProfile = useMutation(api.domains.learning_profile.interface.create);
+    const completeLearningProfile = useMutation(api.domains.learning_profile.interface.completeSetup);
+    const updateLearningProfile = useMutation(api.domains.learning_profile.interface.update);
+    const saveSettings = useMutation(api.domains.identity.settings_interface.save);
+    const saveCoachSchedule = useMutation(api.domains.coach_access.availability_interface.saveRecurringSchedule);
     const [editingSection, setEditingSection] = useState<ProfileEditSection | null>();
     const [presentationNow] = useState(() => Date.now());
-    const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
+    const storedSettings = useQuery(api.domains.identity.settings_interface.get, user ? {} : "skip");
     const currentCoachSchedule = useQuery(
-        api.coachAvailability.getSchedule,
+        api.domains.coach_access.availability_interface.getSchedule,
         editingSection === "coachSchedule" && activeLearningProfile?.setupStatus === "completed"
             ? { learningProfileId: activeLearningProfile.learningProfileId, presentationNow }
             : "skip",
     );
     const coachPolicy = useQuery(
-        api.coachPolicies.getCurrent,
+        api.domains.coach_access.policies_interface.getCurrent,
         user && activeLearningProfile?.setupStatus !== "completed" ? {} : "skip",
     );
     const [stepIndex, setStepIndex] = useState(0);

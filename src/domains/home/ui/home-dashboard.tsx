@@ -70,7 +70,7 @@ type DashboardData = {
     learningPlan: LearningPlanOverview;
 };
 
-type LearningPlanOverview = FunctionReturnType<typeof api.learningPlan.getOverview>;
+type LearningPlanOverview = FunctionReturnType<typeof api.domains.learning_plan.interface.getOverview>;
 
 function initials(name?: string | null, email?: string | null) {
     const source = name || email || "L2";
@@ -112,7 +112,7 @@ function useDashboardData(): DashboardData | undefined | null {
         [learningProfileId, timeContext],
     );
     const dashboard = useQuery(
-        api.dashboard.get,
+        api.domains.home.interface.get,
         user && args ? args : "skip",
     );
 

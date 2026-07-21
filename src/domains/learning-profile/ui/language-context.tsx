@@ -24,10 +24,10 @@ const LanguageContext = createContext<LanguageState | undefined>(undefined);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
     const { user } = useAuth();
-    const profiles = useQuery(api.learningProfiles.list, user ? {} : "skip");
-    const activeProfile = useQuery(api.learningProfiles.getActive, user ? {} : "skip");
-    const createProfile = useMutation(api.learningProfiles.create);
-    const setActiveProfile = useMutation(api.learningProfiles.setActive);
+    const profiles = useQuery(api.domains.learning_profile.interface.list, user ? {} : "skip");
+    const activeProfile = useQuery(api.domains.learning_profile.interface.getActive, user ? {} : "skip");
+    const createProfile = useMutation(api.domains.learning_profile.interface.create);
+    const setActiveProfile = useMutation(api.domains.learning_profile.interface.setActive);
 
     const setLanguage = async (language: LanguageCode) => {
         const existing = profiles?.find((profile) => profile.learningLanguage === language);

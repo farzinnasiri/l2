@@ -4,7 +4,7 @@ import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
 
-const modules = import.meta.glob("../../**/*.*s");
+const modules = import.meta.glob("/convex/**/*.*s");
 
 function identity(name: string) {
   return { subject: name, tokenIdentifier: `test|${name}` };
@@ -49,7 +49,7 @@ describe("access plans", () => {
     });
 
     await t.withIdentity(identity("future-base-plan"))
-      .mutation(api.users.ensureCurrentUser, {});
+      .mutation(api.domains.identity.interface.ensureCurrentUser, {});
 
     const state = await t.run(async (ctx) => ({
       plans: await ctx.db.query("accessPlanDefinitions").collect(),
@@ -65,7 +65,7 @@ describe("access plans", () => {
     const t = convexTest(schema, modules);
     const user = t.withIdentity(identity("base-plan"));
 
-    await user.mutation(api.users.ensureCurrentUser, { displayName: "Base learner" });
+    await user.mutation(api.domains.identity.interface.ensureCurrentUser, { displayName: "Base learner" });
     const firstCacheUpdatedAt = await t.run(async (ctx) => (
       await ctx.db.query("coachEntitlements").unique()
     )!.cacheUpdatedAt);
@@ -74,7 +74,7 @@ describe("access plans", () => {
       await ctx.db.patch(row!._id, { updatedAt: 123 });
       return 123;
     });
-    await user.mutation(api.users.ensureCurrentUser, { displayName: "Base learner" });
+    await user.mutation(api.domains.identity.interface.ensureCurrentUser, { displayName: "Base learner" });
     const state = await t.run(async (ctx) => ({
       user: await ctx.db.query("users").unique(),
       plan: await ctx.db.query("accessPlanDefinitions").unique(),
@@ -102,9 +102,9 @@ describe("access plans", () => {
     const t = convexTest(schema, modules);
     const accountIdentity = identity("staff-admin");
     const user = t.withIdentity(accountIdentity);
-    await user.mutation(api.users.ensureCurrentUser, {});
+    await user.mutation(api.domains.identity.interface.ensureCurrentUser, {});
 
-    await t.mutation(internal.adminAccess.bootstrap, {
+    await t.mutation(internal.domains.access.admin_access_interface.bootstrap, {
       clerkUserId: accountIdentity.subject,
       reason: "Development testing",
     });
@@ -133,9 +133,9 @@ describe("access plans", () => {
     const learnerIdentity = identity("scope-learner");
     const admin = t.withIdentity(adminIdentity);
     const learner = t.withIdentity(learnerIdentity);
-    await admin.mutation(api.users.ensureCurrentUser, {});
-    await learner.mutation(api.users.ensureCurrentUser, {});
-    await t.mutation(internal.adminAccess.bootstrap, {
+    await admin.mutation(api.domains.identity.interface.ensureCurrentUser, {});
+    await learner.mutation(api.domains.identity.interface.ensureCurrentUser, {});
+    await t.mutation(internal.domains.access.admin_access_interface.bootstrap, {
       clerkUserId: adminIdentity.subject,
       reason: "Manage scoped access",
     });
@@ -145,17 +145,17 @@ describe("access plans", () => {
         .unique()
     )!._id);
 
-    await admin.mutation(api.adminAccess.setUnrestrictedAccess, {
+    await admin.mutation(api.domains.access.admin_access_interface.setUnrestrictedAccess, {
       targetUserId: learnerId,
       scope: "coach",
       unrestricted: true,
       reason: "Test coach features",
     });
 
-    await expect(learner.query(api.accessPlans.getCurrent, {})).resolves.toMatchObject({
+    await expect(learner.query(api.domains.access.access_plans_interface.getCurrent, {})).resolves.toMatchObject({
       unrestricted: true,
     });
-    await expect(learner.query(internal.accessPlans.getCurrentAccount, {})).resolves.toMatchObject({
+    await expect(learner.query(internal.domains.access.access_plans_interface.getCurrentAccount, {})).resolves.toMatchObject({
       unrestrictedAccess: false,
     });
   });
@@ -166,38 +166,38 @@ describe("access plans", () => {
     const learnerIdentity = identity("plan-learner");
     const admin = t.withIdentity(adminIdentity);
     const learner = t.withIdentity(learnerIdentity);
-    await admin.mutation(api.users.ensureCurrentUser, {});
-    await learner.mutation(api.users.ensureCurrentUser, {});
-    await t.mutation(internal.adminAccess.bootstrap, {
+    await admin.mutation(api.domains.identity.interface.ensureCurrentUser, {});
+    await learner.mutation(api.domains.identity.interface.ensureCurrentUser, {});
+    await t.mutation(internal.domains.access.admin_access_interface.bootstrap, {
       clerkUserId: adminIdentity.subject,
       reason: "Manage access plans",
     });
 
-    const coachDefinitionId = await admin.mutation(api.coachPolicies.createDraft, {
+    const coachDefinitionId = await admin.mutation(api.domains.coach_access.policies_interface.createDraft, {
       policyKey: "plus",
       version: 1,
       settings: { ...SAFE_COACH_POLICY, maxSlotsPerDay: 3 },
     });
-    await admin.mutation(api.coachPolicies.activate, { definitionId: coachDefinitionId });
-    const planDefinitionId = await admin.mutation(api.accessPlans.createDraft, {
+    await admin.mutation(api.domains.coach_access.policies_interface.activate, { definitionId: coachDefinitionId });
+    const planDefinitionId = await admin.mutation(api.domains.access.access_plans_interface.createDraft, {
       planKey: "plus",
       version: 1,
       coachPolicyKey: "plus",
     });
-    await admin.mutation(api.accessPlans.activate, { definitionId: planDefinitionId });
+    await admin.mutation(api.domains.access.access_plans_interface.activate, { definitionId: planDefinitionId });
     const learnerId = await t.run(async (ctx) => {
       const row = await ctx.db.query("users")
         .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", learnerIdentity.tokenIdentifier))
         .unique();
       return row!._id;
     });
-    await admin.mutation(api.accessPlans.assign, {
+    await admin.mutation(api.domains.access.access_plans_interface.assign, {
       targetUserId: learnerId,
       planKey: "plus",
       reason: "Test Plus plan",
     });
 
-    await expect(learner.query(api.accessPlans.getCurrent, {})).resolves.toMatchObject({
+    await expect(learner.query(api.domains.access.access_plans_interface.getCurrent, {})).resolves.toMatchObject({
       role: "learner",
       planKey: "plus",
       planVersion: 1,

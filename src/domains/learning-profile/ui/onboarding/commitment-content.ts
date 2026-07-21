@@ -1,12 +1,7 @@
 import type { L2Expression } from "@/platform/sensory/model";
+import type { CommitmentBeatId } from "@/domains/learning-profile/commitment-narration";
 
-export type CommitmentBeatId =
-  | "honesty"
-  | "messy"
-  | "support"
-  | "real-talk"
-  | "deal"
-  | "signature";
+export type { CommitmentBeatId } from "@/domains/learning-profile/commitment-narration";
 
 export type CommitmentBeat = {
   id: CommitmentBeatId;

@@ -10,7 +10,7 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type ScheduleResult = FunctionReturnType<typeof api.coachAvailability.getSchedule>;
+type ScheduleResult = FunctionReturnType<typeof api.domains.coach_access.availability_interface.getSchedule>;
 
 function localDateInput(timestamp: number, timeZone: string) {
   return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(timestamp));
@@ -31,9 +31,9 @@ export function CoachUpcomingAppointments({
   learningProfileId: Id<"learningProfiles">;
   result: ScheduleResult;
 }) {
-  const cancelAppointment = useMutation(api.coachAvailability.cancelAppointment);
-  const rescheduleAppointment = useMutation(api.coachAvailability.rescheduleAppointment);
-  const restoreAppointment = useMutation(api.coachAvailability.restoreAppointment);
+  const cancelAppointment = useMutation(api.domains.coach_access.availability_interface.cancelAppointment);
+  const rescheduleAppointment = useMutation(api.domains.coach_access.availability_interface.rescheduleAppointment);
+  const restoreAppointment = useMutation(api.domains.coach_access.availability_interface.restoreAppointment);
   const [moving, setMoving] = useState<ScheduleResult["upcoming"][number] | null>(null);
   const [targetDate, setTargetDate] = useState("");
   const [targetTime, setTargetTime] = useState("18:00");

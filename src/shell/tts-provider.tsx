@@ -29,7 +29,7 @@ type AudioContextWindow = Window & typeof globalThis & {
 export function TTSProvider({ children }: { children: React.ReactNode }) {
     const { language, profile } = useLanguage();
     const pathname = usePathname();
-    const generateSpeech = useAction(api.ai.generateSpeech);
+    const generateSpeech = useAction(api.platform.ai.interface.generateSpeech);
     const [voice, setVoice] = useState<string>(DEFAULT_VOICE);
     const [speed, setSpeed] = useState<Speed>(Speed.Normal);
     const [isPlaying, setIsPlaying] = useState(false);

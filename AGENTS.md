@@ -21,7 +21,7 @@ Use the paired-domain architecture before inventing new boundaries:
 - `src/components/ui/` - shadcn/Radix primitives
 - `src/platform/`, `convex/platform/` - technical adapters
 - `src/shell/` - authenticated provider and navigation composition
-- `convex/` - registered interfaces and framework composition roots
+- `convex/` - framework composition roots only
 
 ## Commands
 
@@ -63,19 +63,19 @@ change build tooling casually.
 - Convex stored-data validators: `convex/schemaValidators.ts`
 - Backend work with secrets or external APIs belongs in Convex actions, not
   Next Server Actions.
-- Learner identity and learning profiles: `convex/users.ts`,
-  `convex/learningProfiles.ts`, `src/domains/identity/`, and
+- Learner identity and learning profiles: `convex/domains/identity/`,
+  `convex/domains/learning_profile/`, `src/domains/identity/`, and
   `src/domains/learning-profile/`
-- Terms and SRS writes: `convex/terms.ts`
-- Practice term selection/cooldowns: `convex/practice.ts`
-- Reading delivery and persistence: `convex/readings.ts`,
-  `convex/readingActions.ts`, and `src/domains/reading/`
-- Reading Lab: `src/domains/reading/lab/`, `convex/readingLab.ts`, and
-  `convex/readingLabActions.ts`
-- Coach turns: use `convex/coachSessions.ts` and `convex/coachActions.ts`.
+- Terms and SRS writes: `convex/domains/vocabulary/interface.ts`
+- Practice term selection/cooldowns: `convex/domains/practice/interface.ts`
+- Reading delivery and persistence: `convex/domains/reading/` and
+  `src/domains/reading/`
+- Reading Lab: `src/domains/reading/lab/` and the `lab_*_interface.ts` modules
+  under `convex/domains/reading/`
+- Coach turns: use the interfaces under `convex/domains/coaching/`.
 - TTS playback/cache: `src/platform/audio/`
-- Provider AI work: `convex/platform/ai/`; model names:
-  `src/platform/ai/models.ts`
+- Provider AI work and model routing: `convex/platform/ai/`; Access Plan model
+  policy: `convex/domains/access/ai_model_policy.ts`
 
 Read `UBIQUITOUS_LANGUAGE.md` before naming business concepts. Public APIs,
 domain types, URL parameters, and product copy use its canonical terms. Older
@@ -107,8 +107,8 @@ Convex is the durable source of truth for backend-backed state. Client caches ar
 only local acceleration or UI convenience.
 
 Do not reintroduce frontend-only selection for practice terms. The authenticated
-selection query and cooldown logic live in `convex/practice.ts`; final SRS
-outcomes are applied through `convex/terms.ts`.
+selection query and cooldown logic live in `convex/domains/practice/`; final
+SRS outcomes are applied through `convex/domains/vocabulary/`.
 
 ## Local QA
 

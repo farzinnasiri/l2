@@ -25,7 +25,7 @@ export function useGuidedLearningSetup({
   learningActivityId?: Id<"masteryMissions">;
   onStarted: (sessionId: Id<"guidedLearningSessions">, coachSessionId: Id<"coachSessions">) => void;
 }) {
-  const startSession = useAction(api.guidedLearningActions.start);
+  const startSession = useAction(api.domains.guided_learning.actions_interface.start);
   const [stage, setStage] = useState<GuidedLearningSetupStage>(initialTarget ? "review" : "choose");
   const [categoryId, setCategoryId] = useState(initialTarget?.categoryId ?? LEARNING_TARGET_CATEGORIES[0].id);
   const [selectedTarget, setSelectedTarget] = useState<LearningTarget | null>(

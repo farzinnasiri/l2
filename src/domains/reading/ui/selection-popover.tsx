@@ -11,7 +11,7 @@ import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { cn } from "@/lib/utils";
-import type { ContextAwareMeaning } from "@/platform/ai/service";
+import type { ContextAwareMeaning } from "@/domains/reading/model";
 
 interface ReadingSelectionPopoverProps {
   selectedText: string;
@@ -57,8 +57,8 @@ export function ReadingSelectionPopover({
   const { user } = useAuth();
   const { learningProfileId } = useLanguage();
   const { playSound } = useSoundEffects();
-  const getTermMeaning = useAction(api.ai.getTermMeaning);
-  const addOrAppendMeaning = useMutation(api.terms.addOrAppendMeaning);
+  const getTermMeaning = useAction(api.platform.ai.interface.getTermMeaning);
+  const addOrAppendMeaning = useMutation(api.domains.vocabulary.interface.addOrAppendMeaning);
 
   const [mode, setMode] = useState<PopoverMode>("actions");
   const [meaning, setMeaning] = useState<ContextAwareMeaning | null>(null);

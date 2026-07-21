@@ -48,9 +48,9 @@ export function useRoleplaySetup({
   difficultyOptions: DifficultyOption[];
   castOptions: CastOption[];
 }) {
-  const generateScenario = useAction(api.roleplayActions.generateScenario);
-  const suggestSituation = useAction(api.roleplayActions.suggestSituation);
-  const startRoleplay = useMutation(api.roleplay.start);
+  const generateScenario = useAction(api.domains.roleplay.actions_interface.generateScenario);
+  const suggestSituation = useAction(api.domains.roleplay.actions_interface.suggestSituation);
+  const startRoleplay = useMutation(api.domains.roleplay.interface.start);
   const [stage, setStage] = useState<RoleplaySetupStage>("choose");
   const [entryPath, setEntryPath] = useState<RoleplayEntryPath>(initialLearningFocus ? "skill" : "situation");
   const [bucketId, setBucketId] = useState("food");

@@ -19,7 +19,7 @@ export function createConvexWideEvent(eventType: WideEventType) {
 export async function scheduleWideEvent(ctx: EventContext, event: WideEventBuilder) {
   const payload = safeWideEventProperties(event.build());
   try {
-    await ctx.scheduler.runAfter(0, internal.observability.emit, { event: payload });
+    await ctx.scheduler.runAfter(0, internal.platform.observability.interface.emit, { event: payload });
   } catch (error) {
     console.warn("Wide event scheduling failed", {
       eventType: payload["event.type"],

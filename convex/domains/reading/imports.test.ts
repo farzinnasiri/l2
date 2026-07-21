@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import schema from "../../schema";
 import type { Id } from "../../_generated/dataModel";
 
-const modules = import.meta.glob("../../**/*.*s");
+const modules = import.meta.glob("/convex/**/*.*s");
 
 const saveCanonicalReading = makeFunctionReference<
   "mutation",
@@ -23,7 +23,7 @@ const saveCanonicalReading = makeFunctionReference<
     }>;
   },
   Id<"digestItems">
->("readingImports:saveCanonicalReading");
+>("domains/reading/import_interface:saveCanonicalReading");
 
 describe("reading imports", () => {
   it("persists only canonical reader content and import provenance", async () => {

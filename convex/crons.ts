@@ -8,35 +8,35 @@ const crons = cronJobs();
 crons.interval(
   "dispatch daily readings",
   { hours: READING_CONFIG.cronIntervalHours },
-  internal.readingScheduler.dispatch,
+  internal.domains.reading.scheduler_interface.dispatch,
   {},
 );
 
 crons.interval(
   "maintain coach appointments",
   { hours: 1 },
-  internal.coachAppointmentScheduler.dispatch,
+  internal.domains.coach_access.appointment_scheduler_interface.dispatch,
   {},
 );
 
 crons.interval(
   "send coach appointment reminders",
   { minutes: 5 },
-  internal.pushNotifications.dispatchDue,
+  internal.platform.notifications.push_notifications_interface.dispatchDue,
   {},
 );
 
 crons.interval(
   "send coach appointment email reminders",
   { minutes: 5 },
-  internal.coachReminders.dispatchEmailDue,
+  internal.domains.coach_access.reminders_interface.dispatchEmailDue,
   {},
 );
 
 crons.interval(
   "clean up delivered coach reminder emails",
   { hours: 24 },
-  internal.coachReminders.cleanupDeliveredEmails,
+  internal.domains.coach_access.reminders_interface.cleanupDeliveredEmails,
   {},
 );
 

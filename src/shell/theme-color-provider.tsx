@@ -8,7 +8,7 @@ import { DEFAULT_THEME_COLOR, isThemeColor, saveThemeColor } from "@/platform/br
 
 export function ThemeColorProvider({ children }: { children: ReactNode }) {
     const { user, loading } = useAuth();
-    const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
+    const storedSettings = useQuery(api.domains.identity.settings_interface.get, user ? {} : "skip");
 
     useEffect(() => {
         if (loading) return;

@@ -80,9 +80,9 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
     const { user, logout } = useAuth();
     const { learner, learningProfile } = useOnboarding();
     const router = useRouter();
-    const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
-    const saveSettings = useMutation(api.settings.save);
-    const updateLearningProfile = useMutation(api.learningProfiles.update);
+    const storedSettings = useQuery(api.domains.identity.settings_interface.get, user ? {} : "skip");
+    const saveSettings = useMutation(api.domains.identity.settings_interface.save);
+    const updateLearningProfile = useMutation(api.domains.learning_profile.interface.update);
     const [open, setOpen] = useState(false);
     const wasOpen = useRef(false);
     const hydratedSettings = useRef<string | null>(null);

@@ -6,7 +6,7 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 
 export function useRoleplaySession(roleplaySessionId: Id<"roleplaySessions"> | null) {
   return useQuery(
-    api.roleplay.get,
+    api.domains.roleplay.interface.get,
     roleplaySessionId ? { roleplaySessionId } : "skip",
   );
 }

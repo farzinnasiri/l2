@@ -39,10 +39,10 @@
 | **Term** | A single word or phrase being learned. Core entity of the app. | [index.ts](file:///Users/farzin/MyProjects/L2/src/types/index.ts) |
 | **TermMeaning** | One translation of a Term, including grammatical context and an example sentence. A Term has 1+ meanings. | `Term.meanings[]` |
 | **SRS Level** (0-4) | Spaced Repetition System "mastery" level. 0 = new, 4 = mastered. | `Term.status` |
-| **SRS Interval** | Days until a term is due for review. `[0, 1, 3, 7, 30]` for levels 0-4. | `convex/practice.ts` |
-| **Overdue Term** | A term past its SRS interval, prioritized in practice sessions. | `isOverdue()` in `convex/practice.ts` |
-| **Fresh Add** | A Level 0 term added within the last 48 hours. Prioritized in practice. | `convex/practice.ts` |
-| **Stale New** | A Level 0 term older than 48 hours. Lower priority than Fresh Adds. | Pool logic in `convex/practice.ts` |
+| **SRS Interval** | Days until a term is due for review. `[0, 1, 3, 7, 30]` for levels 0-4. | `convex/domains/practice/` |
+| **Overdue Term** | A term past its SRS interval, prioritized in practice sessions. | `convex/domains/practice/` |
+| **Fresh Add** | A Level 0 term added within the last 48 hours. Prioritized in practice. | `convex/domains/practice/` |
+| **Stale New** | A Level 0 term older than 48 hours. Lower priority than Fresh Adds. | `convex/domains/practice/` |
 | **Bridge Term** | A term from the user's library that appears in the context phrase of another selected term. Builds associative memory. | 20% of session allocation. |
 
 ---
@@ -51,16 +51,16 @@
 
 | Term | Definition | Code Reference |
 | :--- | :--- | :--- |
-| **Daily Digest** | The feature that delivers AI-generated reading content each day. | Route: `/feed` |
-| **ContentItem** | A single piece of generated content stored in the Convex `digestItems` table. | [content.ts](file:///Users/farzin/MyProjects/L2/src/types/content.ts), `convex/digest.ts` |
+| **Daily Delivery** | The workflow that allocates AI-generated readings each day. | Route: `/feed` |
+| **Reading** | A persisted readable artifact stored in the legacy `digestItems` table. | `src/domains/reading/model.ts`, `convex/domains/reading/interface.ts` |
 | **Medium** | Current story pipeline stores a `story_short`, `story_medium`, or `story_long` marker. Older artifact-style mediums are not active. | `story-pipeline.ts`, `content-generation.ts` |
 | **Story Pipeline** | Active content-generation flow: idea → storyteller draft → tutor/polisher. | `content-generation.ts` |
 | **Graded Realism** | Older content-director concept for artifact-like content. Treat as legacy/experimental unless reactivated. | `content-pipeline.ts`, `content-director.ts` |
-| **Hook** | An English one-liner explaining the "social move" in the content. | `ContentItem.hook` |
+| **Hook** | An English one-liner explaining the "social move" in the reading. | `Reading.hook` |
 | **Reading Mode** | UI display mode: `sentence`, `paragraph`, or `article`. | `FEED_CONFIG.readingModes` |
-| **Content Status** | Lifecycle stage: `unread` → `in_progress` → `complete`. | `ContentItem.status` |
+| **Reading Status** | Lifecycle stage: `unread` → `in_progress` → `complete`. | `Reading.status` |
 | **Stale Content** | An unread item older than 1 day. Triggers "Generate Fresh Content" prompt. | `FEED_CONFIG.staleContentDays` |
-| **Unread Block** | System blocks new generation when unread content reaches the backend Digest limit. | `convex/digest.ts` |
+| **Unread Block** | The system blocks new generation when unread readings fill the configured backlog. | `convex/domains/reading/delivery-policy.ts` |
 
 ---
 
@@ -80,8 +80,8 @@
 
 | Term | Definition | Code Reference |
 | :--- | :--- | :--- |
-| **Practice Session** | A focused review of items from the user's library. Duration is Short (5 terms) or Long (10 terms). Convex selects eligible terms. | `convex/practice.ts` |
-| **Practice Mode** | The selection algorithm used to pick terms for a session. | `convex/practice.ts`, `PracticeMode` type |
+| **Practice Session** | A focused review of items from the user's library. Duration is Short (5 terms) or Long (10 terms). Convex selects eligible terms. | `convex/domains/practice/` |
+| **Practice Mode** | The selection algorithm used to pick terms for a session. | `convex/domains/practice/`, `PracticeMode` type |
 | **Smart Mode** | Primary SRS algorithm. Prioritizes overdue terms and recent adds. | `PRACTICE_MODES.SMART` |
 | **Newest Mode** | Targets recently created terms to reinforce fresh memory. | `PRACTICE_MODES.NEWEST` |
 | **Hardest Mode** | Focuses on terms with a high burden (high review count, low SRS level). | `PRACTICE_MODES.HARDEST` |
@@ -90,8 +90,8 @@
 | **Context Inference** | Practice task that masks an exact term occurrence inside its sentence context. Recall options may be requested. | `type: 'context-inference'` |
 | **Meaning Recall** | Task type: retrieve a term from its meaning when no reliable contextual blank can be constructed. | `type: 'meaning-recall'` |
 | **Sentence Scramble** | Task type: reorder words to form a correct sentence. | `type: 'sentence-scramble'` |
-| **Session Cooldown** | 12-hour window where a just-practiced term won't reappear. | `convex/practice.ts` |
-| **Pool Weights** | (Smart Mode only) Target distribution of term types per session. | `convex/practice.ts` |
+| **Session Cooldown** | 12-hour window where a just-practiced term won't reappear. | `convex/domains/practice/` |
+| **Pool Weights** | (Smart Mode only) Target distribution of term types per session. | `convex/domains/practice/` |
 | **Peek** | When a user reveals options early. Prevents term from leveling up that session. | `PracticeTermResult.needsReview` |
 | **Promotion** | When a term advances to the next SRS level after a clean practice outcome. Vocabulary owns the final SRS update. | `convex/domains/vocabulary/review.ts` |
 

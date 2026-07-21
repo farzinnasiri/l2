@@ -125,15 +125,15 @@ export function CoachWorkspace() {
     const fullCoachAccess = coachAvailability === undefined
         || coachAvailability.accessMode === "unrestricted"
         || coachAvailability.state === "available";
-    const sendCoachTurn = useAction(api.coachActions.sendTurn);
-    const sendRoleplayTurn = useAction(api.roleplayActions.sendRoleplayTurn);
-    const sendGuidedLearningTurn = useAction(api.guidedLearningActions.sendTurn);
-    const generateRoleplayReview = useAction(api.roleplayActions.generateReview);
-    const generateRoleplayScenario = useAction(api.roleplayActions.generateScenario);
-    const finishRoleplay = useMutation(api.roleplay.finish);
-    const openLearningActivity = useMutation(api.learningPlan.openActivity);
-    const translateCoachText = useAction(api.ai.translateCoachText);
-    const transcribeAudio = useAction(api.ai.transcribe);
+    const sendCoachTurn = useAction(api.domains.coaching.actions_interface.sendTurn);
+    const sendRoleplayTurn = useAction(api.domains.roleplay.actions_interface.sendRoleplayTurn);
+    const sendGuidedLearningTurn = useAction(api.domains.guided_learning.actions_interface.sendTurn);
+    const generateRoleplayReview = useAction(api.domains.roleplay.actions_interface.generateReview);
+    const generateRoleplayScenario = useAction(api.domains.roleplay.actions_interface.generateScenario);
+    const finishRoleplay = useMutation(api.domains.roleplay.interface.finish);
+    const openLearningActivity = useMutation(api.domains.learning_plan.interface.openActivity);
+    const translateCoachText = useAction(api.platform.ai.interface.translateCoachText);
+    const transcribeAudio = useAction(api.platform.ai.interface.transcribe);
 
     // Session state
     const [session, setSession] = useState<CoachSession | null>(null);
@@ -233,7 +233,7 @@ export function CoachWorkspace() {
     const syncedMessageSessionIdRef = useRef<string | null>(null);
     const reviewGenerationSessionRef = useRef<string | null>(null);
     const selectedSessionDoc = useQuery(
-        api.coachSessions.get,
+        api.domains.coaching.interface.get,
         user && selectedSessionId && learningProfileId
             ? { coachSessionId: selectedSessionId, learningProfileId }
             : "skip",
@@ -287,19 +287,19 @@ export function CoachWorkspace() {
     const effectiveLanguage = activeConversationFocus?.language ?? language;
     const effectiveLangConfig = LANGUAGES[effectiveLanguage];
     const openedFocusReadingDoc = useQuery(
-        api.readings.get,
+        api.domains.reading.interface.get,
         openedFocusReadingId && learningProfileId
             ? { id: openedFocusReadingId, learningProfileId }
             : "skip",
     );
     const messageDocs = useQuery(
-        api.coachSessions.listTurns,
+        api.domains.coaching.interface.listTurns,
         session && sessionBelongsToActiveProfile
             ? { coachSessionId: session.id }
             : "skip",
     );
     const sessionReadingPiece = useQuery(
-        api.readingLab.getForConversation,
+        api.domains.reading.lab_interface.getForConversation,
         session?.generalConversationId && sessionBelongsToActiveProfile
             ? { generalConversationId: session.generalConversationId }
             : "skip",
@@ -311,25 +311,25 @@ export function CoachWorkspace() {
         ? (sessionRoleplay as { review?: RoleplayReview }).review
         : undefined;
     const roleplayMessageDocs = useQuery(
-        api.roleplay.listMessages,
+        api.domains.roleplay.interface.listMessages,
         activeRoleplaySessionId && sessionBelongsToActiveProfile
             ? { roleplaySessionId: activeRoleplaySessionId }
             : "skip",
     );
     const resumableGuidedLearningSession = useQuery(
-        api.guidedLearning.getForCoachSession,
+        api.domains.guided_learning.interface.getForCoachSession,
         isGuidedLearningActive && shouldResumeSessionArtifact && session?.id && sessionBelongsToActiveProfile
             ? { coachSessionId: session.id }
             : "skip",
     );
     const guidedLearningSession = useQuery(
-        api.guidedLearning.get,
+        api.domains.guided_learning.interface.get,
         activeGuidedLearningSessionId && sessionBelongsToActiveProfile
             ? { sessionId: activeGuidedLearningSessionId }
             : "skip",
     );
     const guidedLearningMessageDocs = useQuery(
-        api.guidedLearning.listMessages,
+        api.domains.guided_learning.interface.listMessages,
         activeGuidedLearningSessionId && sessionBelongsToActiveProfile
             ? { sessionId: activeGuidedLearningSessionId }
             : "skip",
@@ -373,12 +373,12 @@ export function CoachWorkspace() {
         targetMs: lastStableRoleplayPrompt?.paceTargetMs ?? scenarioPaceTargetMs,
     });
     const sessionHistory = usePaginatedQuery(
-        api.coachSessions.listHistory,
+        api.domains.coaching.interface.listHistory,
         user && historyOpen && learningProfileId ? { learningProfileId } : "skip",
         { initialNumItems: 12 },
     );
-    const createSession = useMutation(api.coachSessions.createGeneral);
-    const startRoleplay = useMutation(api.roleplay.start);
+    const createSession = useMutation(api.domains.coaching.interface.createGeneral);
+    const startRoleplay = useMutation(api.domains.roleplay.interface.start);
 
     // ==========================================================================
     // Session Initialization
@@ -1989,9 +1989,9 @@ function RoleplayReviewCard({
     const [savedTermIds, setSavedTermIds] = useState<Map<string, Id<"terms">>>(new Map());
     const { learningProfileId } = useLanguage();
     const { playSound } = useSoundEffects();
-    const getTermMeaning = useAction(api.ai.getTermMeaning);
-    const addOrAppendMeaning = useMutation(api.terms.addOrAppendMeaning);
-    const archiveTerm = useMutation(api.terms.archive);
+    const getTermMeaning = useAction(api.platform.ai.interface.getTermMeaning);
+    const addOrAppendMeaning = useMutation(api.domains.vocabulary.interface.addOrAppendMeaning);
+    const archiveTerm = useMutation(api.domains.vocabulary.interface.archive);
 
     if (isLoading || !review) {
         return (

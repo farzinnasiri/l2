@@ -32,10 +32,10 @@ export function PracticeSession() {
     const { user } = useAuth();
     const { learningProfileId } = useLanguage();
     const router = useRouter();
-    const startPracticeSession = useMutation(api.practice.startSession);
-    const recordPracticeResult = useMutation(api.practice.recordResult);
-    const openLearningActivity = useMutation(api.learningPlan.openActivity);
-    const generatePracticeTasks = useAction(api.practiceActions.generatePracticeTasks);
+    const startPracticeSession = useMutation(api.domains.practice.interface.startSession);
+    const recordPracticeResult = useMutation(api.domains.practice.interface.recordResult);
+    const openLearningActivity = useMutation(api.domains.learning_plan.interface.openActivity);
+    const generatePracticeTasks = useAction(api.domains.practice.actions_interface.generatePracticeTasks);
     const { playSound } = useSoundEffects();
 
     const [state, setState] = useState<SessionState>('mode-selection');

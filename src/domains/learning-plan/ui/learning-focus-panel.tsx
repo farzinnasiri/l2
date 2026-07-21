@@ -124,7 +124,7 @@ export function LearningFocusPanel() {
   const { user } = useAuth();
   const { learningProfileId } = useLanguage();
   const learningFocuses = useQuery(
-    api.learningFocus.list,
+    api.domains.learning_plan.learning_focus_interface.list,
     user && learningProfileId ? { learningProfileId } : "skip",
   );
   const [open, setOpen] = useState(false);

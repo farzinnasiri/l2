@@ -13,7 +13,7 @@ import { LevelSlider } from "@/domains/vocabulary/ui/level-slider";
 import { MagicWandPicker } from "@/domains/vocabulary/ui/magic-wand-picker";
 import { MeaningsEditor } from "@/domains/vocabulary/ui/meanings-editor";
 import type { Meaning, Term } from "@/domains/vocabulary/model";
-import type { MeaningSuggestion } from "@/platform/ai/service";
+import type { MeaningSuggestion } from "@/domains/vocabulary/model";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { useAction, useMutation } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
@@ -52,9 +52,9 @@ export function AddTermModal({ onTermAdded, learningActivityId, defaultOpen = fa
     const [showPicker, setShowPicker] = useState(false);
 
     const { learningProfileId } = useLanguage();
-    const createTerm = useMutation(api.terms.create);
-    const translate = useAction(api.ai.translate);
-    const generateMeanings = useAction(api.ai.generateMeanings);
+    const createTerm = useMutation(api.domains.vocabulary.interface.create);
+    const translate = useAction(api.platform.ai.interface.translate);
+    const generateMeanings = useAction(api.platform.ai.interface.generateMeanings);
     const { playSound } = useSoundEffects();
     const open = controlledOpen ?? internalOpen;
 

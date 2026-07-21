@@ -45,7 +45,7 @@ export default function FeedPage() {
     const [targetReadingId, setTargetReadingId] = useState<string | null>(null);
     const [addReadingOpen, setAddReadingOpen] = useState(false);
     const activityOpened = useRef(false);
-    const openLearningActivity = useMutation(api.learningPlan.openActivity);
+    const openLearningActivity = useMutation(api.domains.learning_plan.interface.openActivity);
 
     useEffect(() => {
         setReadings([]);
@@ -62,7 +62,7 @@ export default function FeedPage() {
                 activeTab === 'bookmarks' ? 'bookmarked' :
                     'all';
     const readingDocs = useQuery(
-        api.readings.list,
+        api.domains.reading.interface.list,
         user && learningProfileId ? { learningProfileId, filter } : "skip",
     );
 

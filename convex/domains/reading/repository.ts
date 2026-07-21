@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { requireOwnedLearningProfile } from "../../learningProfiles";
+import { requireOwnedLearningProfile } from "../learning_profile/interface";
 
 export const READING_LIST_LIMIT = 100;
 

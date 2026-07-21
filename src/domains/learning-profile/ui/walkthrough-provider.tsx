@@ -23,7 +23,7 @@ export const WalkthroughProvider = ({ children }: { children: React.ReactNode })
     const { user } = useAuth();
     const { learner, isCompleted: onboardingCompleted } = useOnboarding();
     const [dismissed, setDismissed] = useState(false);
-    const markWalkthrough = useMutation(api.users.markWalkthrough);
+    const markWalkthrough = useMutation(api.domains.identity.interface.markWalkthrough);
 
     const hasSeenWalkthrough = learner?.introWalkthroughStatus === 'completed' ||
         learner?.introWalkthroughStatus === 'skipped';

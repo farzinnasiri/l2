@@ -3,7 +3,7 @@ import { convexTest } from "convex-test";
 import { internal } from "../../_generated/api";
 import schema from "../../schema";
 
-const modules = import.meta.glob("../../**/*.*s");
+const modules = import.meta.glob("/convex/**/*.*s");
 
 describe("coach appointment reminders", () => {
   it("selects only notification-enabled appointments at their configured lead time", async () => {
@@ -56,7 +56,7 @@ describe("coach appointment reminders", () => {
       });
     });
 
-    const page = await t.query(internal.coachReminders.due, { presentationNow });
+    const page = await t.query(internal.domains.coach_access.reminders_interface.due, { presentationNow });
 
     expect(page.items).toEqual([expect.objectContaining({
       appointmentId,

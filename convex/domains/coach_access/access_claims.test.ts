@@ -4,7 +4,7 @@ import { internal } from "../../_generated/api";
 import schema from "../../schema";
 import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
 
-const modules = import.meta.glob("../../**/*.*s");
+const modules = import.meta.glob("/convex/**/*.*s");
 
 async function account(role: "learner" | "admin" = "learner") {
   const t = convexTest(schema, modules);
@@ -38,8 +38,8 @@ describe("coach access enforcement", () => {
   it("allows one standard 30-turn general conversation outside appointments", async () => {
     const { t, learningProfileId, firstSessionId, secondSessionId } = await account();
     for (let index = 0; index < 30; index += 1) {
-      const reservation = await t.mutation(internal.coachAccess.reserve, { learningProfileId, capability: "general_conversation", accessKey: `chat:${firstSessionId}:first:${index}`, generalConversationId: firstSessionId });
-      await t.mutation(internal.generalConversations.appendTurn, {
+      const reservation = await t.mutation(internal.domains.coach_access.interface.reserve, { learningProfileId, capability: "general_conversation", accessKey: `chat:${firstSessionId}:first:${index}`, generalConversationId: firstSessionId });
+      await t.mutation(internal.domains.coaching.general_conversations_interface.appendTurn, {
         generalConversationId: firstSessionId,
         clientTurnId: `first:${index}`,
         expectedTurnCount: index,
@@ -47,18 +47,18 @@ describe("coach access enforcement", () => {
         assistantContent: `Coach ${index}`,
         coachAccessClaimId: reservation.claimId,
       });
-      await t.mutation(internal.coachAccess.consume, { claimId: reservation.claimId });
+      await t.mutation(internal.domains.coach_access.interface.consume, { claimId: reservation.claimId });
     }
-    await expect(t.mutation(internal.coachAccess.reserve, { learningProfileId, capability: "general_conversation", accessKey: "first:blocked", generalConversationId: firstSessionId })).rejects.toThrow("COACH_SESSION_BUDGET_EXHAUSTED");
-    await expect(t.mutation(internal.coachAccess.reserve, { learningProfileId, capability: "general_conversation", accessKey: "second:blocked", generalConversationId: secondSessionId })).rejects.toThrow("COACH_DAILY_SESSION_BUDGET_EXHAUSTED");
+    await expect(t.mutation(internal.domains.coach_access.interface.reserve, { learningProfileId, capability: "general_conversation", accessKey: "first:blocked", generalConversationId: firstSessionId })).rejects.toThrow("COACH_SESSION_BUDGET_EXHAUSTED");
+    await expect(t.mutation(internal.domains.coach_access.interface.reserve, { learningProfileId, capability: "general_conversation", accessKey: "second:blocked", generalConversationId: secondSessionId })).rejects.toThrow("COACH_DAILY_SESSION_BUDGET_EXHAUSTED");
   });
 
   it("blocks structured starts while away but lets an admin test all capabilities", async () => {
     const learner = await account();
-    await expect(learner.t.mutation(internal.coachAccess.reserve, { learningProfileId: learner.learningProfileId, capability: "roleplay_start", accessKey: "roleplay:learner" })).rejects.toThrow("COACH_CAPABILITY_UNAVAILABLE");
+    await expect(learner.t.mutation(internal.domains.coach_access.interface.reserve, { learningProfileId: learner.learningProfileId, capability: "roleplay_start", accessKey: "roleplay:learner" })).rejects.toThrow("COACH_CAPABILITY_UNAVAILABLE");
 
     const admin = await account("admin");
-    const reservation = await admin.t.mutation(internal.coachAccess.reserve, { learningProfileId: admin.learningProfileId, capability: "roleplay_start", accessKey: "roleplay:admin" });
+    const reservation = await admin.t.mutation(internal.domains.coach_access.interface.reserve, { learningProfileId: admin.learningProfileId, capability: "roleplay_start", accessKey: "roleplay:admin" });
     expect(reservation.accessMode).toBe("unrestricted");
     const usage = await admin.t.run(async (ctx) => ctx.db.query("aiUsage").collect());
     expect(usage).toMatchObject([{ kind: "roleplay_scenario", count: 1 }]);
@@ -66,15 +66,15 @@ describe("coach access enforcement", () => {
 
   it("does not settle a released claim without a persisted result", async () => {
     const { t, learningProfileId, firstSessionId } = await account();
-    const reservation = await t.mutation(internal.coachAccess.reserve, {
+    const reservation = await t.mutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId,
       capability: "general_conversation",
       accessKey: "chat:recovered-turn",
       generalConversationId: firstSessionId,
     });
 
-    await t.mutation(internal.coachAccess.release, { claimId: reservation.claimId });
-    await t.mutation(internal.coachAccess.settleByAccessKey, { accessKey: "chat:recovered-turn" });
+    await t.mutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
+    await t.mutation(internal.domains.coach_access.interface.settleByAccessKey, { accessKey: "chat:recovered-turn" });
 
     const state = await t.run(async (ctx) => ({
       claim: await ctx.db.get(reservation.claimId),
@@ -92,7 +92,7 @@ describe("coach access enforcement", () => {
 
   it("does not expose structured finalization outside a window or lease", async () => {
     const { t, learningProfileId } = await account();
-    await expect(t.mutation(internal.coachAccess.reserve, {
+    await expect(t.mutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId,
       capability: "structured_finalize",
       accessKey: "finalize:away",
@@ -101,23 +101,23 @@ describe("coach access enforcement", () => {
 
   it("requires persistence before consuming durable work but allows ephemeral results", async () => {
     const learner = await account();
-    const durable = await learner.t.mutation(internal.coachAccess.reserve, {
+    const durable = await learner.t.mutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId: learner.learningProfileId,
       capability: "general_conversation",
       accessKey: "chat:durable-not-persisted",
       generalConversationId: learner.firstSessionId,
     });
-    await expect(learner.t.mutation(internal.coachAccess.consume, {
+    await expect(learner.t.mutation(internal.domains.coach_access.interface.consume, {
       claimId: durable.claimId,
     })).rejects.toThrow("Coach result was not persisted");
 
     const admin = await account("admin");
-    const ephemeral = await admin.t.mutation(internal.coachAccess.reserve, {
+    const ephemeral = await admin.t.mutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId: admin.learningProfileId,
       capability: "roleplay_suggestion",
       accessKey: "roleplay-suggestion:ephemeral",
     });
-    await admin.t.mutation(internal.coachAccess.consume, {
+    await admin.t.mutation(internal.domains.coach_access.interface.consume, {
       claimId: ephemeral.claimId,
     });
     const consumed = await admin.t.run(async (ctx) => ctx.db.get(ephemeral.claimId));
@@ -131,7 +131,7 @@ describe("coach access enforcement", () => {
       if (entitlement) await ctx.db.patch(entitlement._id, { accessMode: "standard" });
     });
 
-    await expect(admin.t.mutation(internal.coachAccess.reserve, {
+    await expect(admin.t.mutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId: admin.learningProfileId,
       capability: "roleplay_start",
       accessKey: "roleplay:unscoped-admin",
@@ -147,8 +147,8 @@ describe("coach access enforcement", () => {
       generalConversationId: firstSessionId,
     };
     const [first, second] = await Promise.all([
-      t.mutation(internal.coachAccess.reserve, args),
-      t.mutation(internal.coachAccess.reserve, args),
+      t.mutation(internal.domains.coach_access.interface.reserve, args),
+      t.mutation(internal.domains.coach_access.interface.reserve, args),
     ]);
     const claims = await t.run(async (ctx) => ctx.db.query("coachAccessClaims").collect());
 
@@ -158,7 +158,7 @@ describe("coach access enforcement", () => {
 
   it("holds one limited-session reservation until its final concurrent claim is released", async () => {
     const { t, learningProfileId, firstSessionId } = await account();
-    const reserve = (accessKey: string) => t.mutation(internal.coachAccess.reserve, {
+    const reserve = (accessKey: string) => t.mutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId,
       capability: "general_conversation",
       accessKey,
@@ -169,7 +169,7 @@ describe("coach access enforcement", () => {
       reserve("chat:concurrent-two"),
     ]);
 
-    await t.mutation(internal.coachAccess.release, { claimId: first.claimId });
+    await t.mutation(internal.domains.coach_access.interface.release, { claimId: first.claimId });
     const whileOneRemains = await t.run(async (ctx) => ({
       usage: await ctx.db.query("coachUsageDays").unique(),
       session: await ctx.db.get(firstSessionId),
@@ -177,7 +177,7 @@ describe("coach access enforcement", () => {
     expect(whileOneRemains.usage?.limitedSessionsUsed).toBe(1);
     expect(whileOneRemains.session?.limitedAccessLocalDate).toBeTruthy();
 
-    await t.mutation(internal.coachAccess.release, { claimId: second.claimId });
+    await t.mutation(internal.domains.coach_access.interface.release, { claimId: second.claimId });
     const afterBothRelease = await t.run(async (ctx) => ({
       usage: await ctx.db.query("coachUsageDays").unique(),
       session: await ctx.db.get(firstSessionId),
@@ -193,15 +193,15 @@ describe("coach access enforcement", () => {
 
   it("reconciles a persisted result when settlement is interrupted", async () => {
     const { t, learningProfileId, firstSessionId } = await account();
-    const reservation = await t.mutation(internal.coachAccess.reserve, {
+    const reservation = await t.mutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId,
       capability: "general_conversation",
       accessKey: `chat:${firstSessionId}:persisted-before-settlement`,
       generalConversationId: firstSessionId,
     });
 
-    await t.mutation(internal.coachAccess.release, { claimId: reservation.claimId });
-    await t.mutation(internal.generalConversations.appendTurn, {
+    await t.mutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
+    await t.mutation(internal.domains.coaching.general_conversations_interface.appendTurn, {
       generalConversationId: firstSessionId,
       clientTurnId: "persisted-before-settlement",
       expectedTurnCount: 0,
@@ -216,7 +216,7 @@ describe("coach access enforcement", () => {
     await t.run(async (ctx) => {
       await ctx.db.patch(reservation.claimId, { expiresAt: Date.now() - 1 });
     });
-    await t.mutation(internal.coachAccess.releaseExpired, {});
+    await t.mutation(internal.domains.coach_access.interface.releaseExpired, {});
 
     const reconciled = await t.run(async (ctx) => ({
       claim: await ctx.db.get(reservation.claimId),
@@ -234,7 +234,7 @@ describe("coach access enforcement", () => {
 
   it("releases expired reservations that have no persisted result", async () => {
     const { t, learningProfileId, firstSessionId } = await account();
-    const reservation = await t.mutation(internal.coachAccess.reserve, {
+    const reservation = await t.mutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId,
       capability: "general_conversation",
       accessKey: "chat:abandoned",
@@ -244,7 +244,7 @@ describe("coach access enforcement", () => {
       await ctx.db.patch(reservation.claimId, { expiresAt: Date.now() - 1 });
     });
 
-    await t.mutation(internal.coachAccess.releaseExpired, { phase: "reserved" });
+    await t.mutation(internal.domains.coach_access.interface.releaseExpired, { phase: "reserved" });
 
     const state = await t.run(async (ctx) => ({
       claim: await ctx.db.get(reservation.claimId),
@@ -264,20 +264,20 @@ describe("coach access enforcement", () => {
 
   it("does not charge a recovered older turn to the session's newer local day", async () => {
     const { t, learningProfileId, firstSessionId } = await account();
-    const reservation = await t.mutation(internal.coachAccess.reserve, {
+    const reservation = await t.mutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId,
       capability: "general_conversation",
       accessKey: `chat:${firstSessionId}:late-result`,
       generalConversationId: firstSessionId,
     });
-    await t.mutation(internal.coachAccess.release, { claimId: reservation.claimId });
+    await t.mutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
     await t.run(async (ctx) => {
       await ctx.db.patch(firstSessionId, {
         limitedAccessLocalDate: "9999-12-31",
         limitedTurnsUsed: 2,
       });
     });
-    await t.mutation(internal.generalConversations.appendTurn, {
+    await t.mutation(internal.domains.coaching.general_conversations_interface.appendTurn, {
       generalConversationId: firstSessionId,
       clientTurnId: "late-result",
       expectedTurnCount: 0,
@@ -289,7 +289,7 @@ describe("coach access enforcement", () => {
       await ctx.db.patch(reservation.claimId, { expiresAt: Date.now() - 1 });
     });
 
-    await t.mutation(internal.coachAccess.releaseExpired, {});
+    await t.mutation(internal.domains.coach_access.interface.releaseExpired, {});
 
     const state = await t.run(async (ctx) => ({
       usage: await ctx.db.query("coachUsageDays").unique(),
@@ -307,7 +307,7 @@ describe("coach access enforcement", () => {
 
   it("rejects a claim from another learning profile without persisting the result", async () => {
     const { t, learningProfileId, firstSessionId } = await account();
-    const reservation = await t.mutation(internal.coachAccess.reserve, {
+    const reservation = await t.mutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId,
       capability: "general_conversation",
       accessKey: "chat:wrong-profile",
@@ -333,7 +333,7 @@ describe("coach access enforcement", () => {
       });
     });
 
-    await expect(t.mutation(internal.generalConversations.appendTurn, {
+    await expect(t.mutation(internal.domains.coaching.general_conversations_interface.appendTurn, {
       generalConversationId: otherSessionId,
       clientTurnId: "wrong-profile",
       expectedTurnCount: 0,
@@ -352,13 +352,13 @@ describe("coach access enforcement", () => {
 
   it("rejects a same-profile claim for the wrong capability and access key", async () => {
     const { t, learningProfileId, firstSessionId } = await account("admin");
-    const reservation = await t.mutation(internal.coachAccess.reserve, {
+    const reservation = await t.mutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId,
       capability: "roleplay_start",
       accessKey: `roleplay-start:${firstSessionId}:wrong-capability`,
     });
 
-    await expect(t.mutation(internal.generalConversations.appendTurn, {
+    await expect(t.mutation(internal.domains.coaching.general_conversations_interface.appendTurn, {
       generalConversationId: firstSessionId,
       clientTurnId: "wrong-capability",
       expectedTurnCount: 0,

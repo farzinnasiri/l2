@@ -11,7 +11,7 @@ import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
 export function useStartFocusedConversation() {
   const router = useRouter();
-  const createFocusedSession = useMutation(api.coachSessions.createFocusedGeneral);
+  const createFocusedSession = useMutation(api.domains.coaching.interface.createFocusedGeneral);
   const { learningProfileId } = useLanguage();
   const [isStarting, setIsStarting] = useState(false);
   const inFlightRef = useRef(false);

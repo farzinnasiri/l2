@@ -6,7 +6,7 @@ import schema from "../../schema";
 import { calculateRoleplayReviewScore, canTransitionRoleplay } from "../../../src/domains/roleplay/policy";
 import { roleplayScenarioSchema } from "../../platform/ai/roleplay_scenario";
 
-const modules = import.meta.glob("../../**/*.*s");
+const modules = import.meta.glob("/convex/**/*.*s");
 
 const validScenario = {
   title: "A real scene",
@@ -155,26 +155,26 @@ describe("roleplay", () => {
   it("deduplicates a client turn and rejects a different stale turn", async () => {
     const { learner, learningProfileId, roleplaySessionId, coachSessionId } = await activeRoleplay();
     const args = turn(roleplaySessionId, "turn-1", 0);
-    const first = await learner.mutation(internal.roleplay.appendTurn, args);
-    const second = await learner.mutation(internal.roleplay.appendTurn, args);
-    const messages = await learner.query(api.roleplay.listMessages, { roleplaySessionId });
-    const coachSession = await learner.query(api.coachSessions.get, { coachSessionId, learningProfileId });
+    const first = await learner.mutation(internal.domains.roleplay.interface.appendTurn, args);
+    const second = await learner.mutation(internal.domains.roleplay.interface.appendTurn, args);
+    const messages = await learner.query(api.domains.roleplay.interface.listMessages, { roleplaySessionId });
+    const coachSession = await learner.query(api.domains.coaching.interface.get, { coachSessionId, learningProfileId });
 
     expect(second.messages[0]?._id).toBe(first.messages[0]?._id);
     expect(messages).toHaveLength(2);
     expect(coachSession).toMatchObject({ mode: "roleplay", turnCount: 1, status: "active" });
-    await expect(learner.mutation(internal.roleplay.appendTurn, turn(roleplaySessionId, "turn-2", 0)))
+    await expect(learner.mutation(internal.domains.roleplay.interface.appendTurn, turn(roleplaySessionId, "turn-2", 0)))
       .rejects.toThrow("ROLEPLAY_TURN_CONFLICT");
   });
 
   it("completes the parent coach session at the roleplay hard cap", async () => {
     const { t, learner, learningProfileId, roleplaySessionId, coachSessionId } = await activeRoleplay();
     await t.run(async (ctx) => ctx.db.patch(roleplaySessionId, { turnCount: 7 }));
-    const completed = await learner.mutation(internal.roleplay.appendTurn, {
+    const completed = await learner.mutation(internal.domains.roleplay.interface.appendTurn, {
       ...turn(roleplaySessionId, "final", 7),
       completed: true,
     });
-    const coachSession = await learner.query(api.coachSessions.get, { coachSessionId, learningProfileId });
+    const coachSession = await learner.query(api.domains.coaching.interface.get, { coachSessionId, learningProfileId });
     expect(completed.session).toMatchObject({ status: "completed", turnCount: 8 });
     expect(coachSession).toMatchObject({ status: "completed", turnCount: 8 });
   });
@@ -191,15 +191,15 @@ describe("roleplay", () => {
       },
       clientRequestId: "stable-roleplay-request",
     };
-    const created = await learner.mutation(internal.roleplay.createPending, createArgs);
-    const repeated = await learner.mutation(internal.roleplay.createPending, createArgs);
+    const created = await learner.mutation(internal.domains.roleplay.interface.createPending, createArgs);
+    const repeated = await learner.mutation(internal.domains.roleplay.interface.createPending, createArgs);
     expect(repeated.item?._id).toBe(created.item?._id);
     expect(created.item?.coachSessionId).toBeTruthy();
-    await expect(other.query(api.roleplay.get, { roleplaySessionId })).resolves.toBeNull();
-    await expect(other.query(api.roleplay.listMessages, { roleplaySessionId })).rejects.toThrow("Roleplay not found");
+    await expect(other.query(api.domains.roleplay.interface.get, { roleplaySessionId })).resolves.toBeNull();
+    await expect(other.query(api.domains.roleplay.interface.listMessages, { roleplaySessionId })).rejects.toThrow("Roleplay not found");
     await t.run(async (ctx) => ctx.db.patch(roleplaySessionId, { status: "completed", completedAt: Date.now() }));
-    const first = await learner.mutation(internal.roleplay.beginReview, { id: roleplaySessionId });
-    const second = await learner.mutation(internal.roleplay.beginReview, { id: roleplaySessionId });
+    const first = await learner.mutation(internal.domains.roleplay.interface.beginReview, { id: roleplaySessionId });
+    const second = await learner.mutation(internal.domains.roleplay.interface.beginReview, { id: roleplaySessionId });
     expect(first.shouldGenerate).toBe(true);
     expect(second.shouldGenerate).toBe(false);
   });

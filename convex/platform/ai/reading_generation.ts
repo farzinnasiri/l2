@@ -3,7 +3,7 @@ import { LEARNING_GOALS, COACH_STYLES, PROFICIENCY_LEVELS } from "@/domains/lear
 import { STORY_LENGTH_CONFIG, type StoryLength } from "@/domains/reading/story-pipeline";
 import { getLanguagePolishInstructions } from "@/domains/reading/story-language-instructions";
 import { LANGUAGES, type LanguageCode } from "@/domains/learning-profile/languages";
-import { webSearchTextOutput } from "@/platform/ai/service";
+import { webSearchTextOutput } from "./service";
 import { READING_CONFIG } from "@/domains/reading/config";
 import type { DeliveryInterest } from "@/domains/reading/delivery-interests";
 

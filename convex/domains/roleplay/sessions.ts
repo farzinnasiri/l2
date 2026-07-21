@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { requireUserId } from "../../users";
+import { requireUserId } from "../identity/interface";
 
 export async function requireOwnedRoleplaySession(
   ctx: QueryCtx | MutationCtx,

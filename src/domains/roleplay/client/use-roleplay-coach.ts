@@ -68,9 +68,9 @@ export function useRoleplayCoach({
   const [optimisticMessages, setOptimisticMessages] = useState<RoleplayCoachConversationMessage[]>([]);
   const optimisticIdRef = useRef(0);
   const pendingPersistedCountRef = useRef<number | null>(null);
-  const sendCoachMessage = useAction(api.roleplayActions.sendCoachMessage);
+  const sendCoachMessage = useAction(api.domains.roleplay.actions_interface.sendCoachMessage);
   const messageDocs = useQuery(
-    api.roleplay.listCoachMessages,
+    api.domains.roleplay.interface.listCoachMessages,
     roleplaySessionId ? { roleplaySessionId } : "skip",
   );
   const messageDocsLength = messageDocs?.length;

@@ -159,8 +159,8 @@ function OptionalSection({
 }
 
 export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summary; context: LogContext }) {
-  const logExposure = useMutation(api.exposure.log);
-  const removeExposure = useMutation(api.exposure.remove);
+  const logExposure = useMutation(api.domains.learning_plan.exposure_interface.log);
+  const removeExposure = useMutation(api.domains.learning_plan.exposure_interface.remove);
   const { playSound } = useSoundEffects();
   const [open, setOpen] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState(Math.min(MAX_DURATION_MINUTES, Math.max(15, summary.suggestedMinutes)));

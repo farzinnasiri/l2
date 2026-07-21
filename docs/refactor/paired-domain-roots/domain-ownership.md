@@ -93,15 +93,14 @@ names use snake_case because Convex module paths reject hyphens.
   schedule draft policy, availability presentation, reminder enrollment, and
   schedule/appointment UI. `convex/domains/coach_access` owns entitlement and
   policy resolution, capability rules, claim accounting, schedule
-  materialization, appointments, and time conversion. Root `accessPlans`,
-  `coachAccess`, `coachAvailability`, scheduler, reminder, and notification
-  modules remain registered Convex interfaces and platform seams.
+  materialization, appointments, and time conversion. Registered functions
+  are exported directly from their owning domain or platform interfaces.
 - Phase 4: `src/domains/reading` owns the `Reading` model, daily-delivery
   policy, import preservation, playback, selection, reader controller, and
   reading UI. `convex/domains/reading` owns persistence, ownership, progress,
   and Reading Lab state helpers. Provider-specific generation, extraction, and
-  Lab generation live behind `convex/platform/ai` adapters. Root `digest*` and
-  `readingImport*` modules remain registration/compatibility seams.
+  Lab generation live behind `convex/platform/ai` adapters. Reading and import
+  functions are registered directly from the backend Reading domain.
 
 ## Dependency direction
 

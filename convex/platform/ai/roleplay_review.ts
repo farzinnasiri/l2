@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { structuredOutput } from "@/platform/ai/service";
+import { structuredOutput } from "./service";
 import type { RoleplayReviewPace, RoleplayScenario } from "../../../src/domains/roleplay/model";
 import type { LearningTarget } from "../../../src/domains/guided-learning/learning-target";
 

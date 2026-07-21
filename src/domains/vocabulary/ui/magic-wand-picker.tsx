@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import type { MeaningSuggestion } from "@/platform/ai/service";
+import type { MeaningSuggestion } from "@/domains/vocabulary/model";
 import { Check, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";

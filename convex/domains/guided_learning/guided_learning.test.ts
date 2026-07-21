@@ -10,7 +10,7 @@ import {
 } from "../../../src/domains/guided-learning/policy";
 import { customLearningTarget } from "../../../src/domains/guided-learning/learning-target-catalog";
 
-const modules = import.meta.glob("../../**/*.*s");
+const modules = import.meta.glob("/convex/**/*.*s");
 
 async function fixture() {
   const t = convexTest(schema, modules);
@@ -57,11 +57,11 @@ async function fixture() {
 
 async function activeSession() {
   const setup = await fixture();
-  const base = await setup.learner.mutation(api.coachSessions.createGeneral, {
+  const base = await setup.learner.mutation(api.domains.coaching.interface.createGeneral, {
     learningProfileId: setup.learningProfileId,
   });
   if (!base.generalConversationId) throw new Error("Missing compatibility conversation");
-  const created = await setup.learner.mutation(internal.guidedLearning.create, {
+  const created = await setup.learner.mutation(internal.domains.guided_learning.interface.create, {
     coachSessionId: base.id,
     request: {
       target: customLearningTarget("tell time naturally"),
@@ -71,7 +71,7 @@ async function activeSession() {
     clientRequestId: "guided-request",
   });
   if (!created.session?.coachSessionId) throw new Error("Missing guided learning session");
-  const active = await setup.learner.mutation(internal.guidedLearning.activate, {
+  const active = await setup.learner.mutation(internal.domains.guided_learning.interface.activate, {
     sessionId: created.session._id,
     message: "Che ore sono?",
     phase: "check",
@@ -107,10 +107,10 @@ describe("guided learning", () => {
 
   it("owns a specialized coach session and hides it from another learner", async () => {
     const { learner, other, session, coachSessionId } = await activeSession();
-    await expect(learner.query(api.guidedLearning.getForCoachSession, { coachSessionId }))
+    await expect(learner.query(api.domains.guided_learning.interface.getForCoachSession, { coachSessionId }))
       .resolves.toMatchObject({ _id: session._id, status: "active" });
-    await expect(other.query(api.guidedLearning.get, { sessionId: session._id })).resolves.toBeNull();
-    await expect(other.query(api.guidedLearning.listMessages, { sessionId: session._id }))
+    await expect(other.query(api.domains.guided_learning.interface.get, { sessionId: session._id })).resolves.toBeNull();
+    await expect(other.query(api.domains.guided_learning.interface.listMessages, { sessionId: session._id }))
       .rejects.toThrow("Learning session not found");
   });
 
@@ -132,10 +132,10 @@ describe("guided learning", () => {
       nextGoal: "Use a second context",
       modelCompleted: false,
     };
-    const first = await learner.mutation(internal.guidedLearning.appendTurn, args);
-    const second = await learner.mutation(internal.guidedLearning.appendTurn, args);
-    const messages = await learner.query(api.guidedLearning.listMessages, { sessionId: session._id });
-    const coachSession = await learner.query(api.coachSessions.get, {
+    const first = await learner.mutation(internal.domains.guided_learning.interface.appendTurn, args);
+    const second = await learner.mutation(internal.domains.guided_learning.interface.appendTurn, args);
+    const messages = await learner.query(api.domains.guided_learning.interface.listMessages, { sessionId: session._id });
+    const coachSession = await learner.query(api.domains.coaching.interface.get, {
       coachSessionId,
       learningProfileId: session.learningProfileId,
     });
@@ -149,7 +149,7 @@ describe("guided learning", () => {
   it("completes both the guided workflow and coach session at the hard limit", async () => {
     const { t, learner, session, coachSessionId } = await activeSession();
     await t.run(async (ctx) => ctx.db.patch(session._id, { turnCount: GUIDED_LEARNING_HARD_TURN_LIMIT - 1 }));
-    const completed = await learner.mutation(internal.guidedLearning.appendTurn, {
+    const completed = await learner.mutation(internal.domains.guided_learning.interface.appendTurn, {
       sessionId: session._id,
       clientTurnId: "final-turn",
       expectedTurnCount: GUIDED_LEARNING_HARD_TURN_LIMIT - 1,
@@ -165,7 +165,7 @@ describe("guided learning", () => {
       nextGoal: "Reuse later",
       modelCompleted: false,
     });
-    const coachSession = await learner.query(api.coachSessions.get, {
+    const coachSession = await learner.query(api.domains.coaching.interface.get, {
       coachSessionId,
       learningProfileId: session.learningProfileId,
     });

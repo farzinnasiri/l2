@@ -4,7 +4,7 @@ import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
 
-const modules = import.meta.glob("../../**/*.*s");
+const modules = import.meta.glob("/convex/**/*.*s");
 
 async function fixture() {
   const t = convexTest(schema, modules);
@@ -154,11 +154,11 @@ async function fixture() {
 describe("coach sessions", () => {
   it("creates one top-level general session with a compatibility conversation", async () => {
     const { learner, learningProfileId } = await fixture();
-    const session = await learner.mutation(api.coachSessions.createGeneral, { learningProfileId });
+    const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
 
     expect(session).toMatchObject({ mode: "general", status: "active", turnCount: 0 });
     expect(session.generalConversationId).toBeTruthy();
-    const resolved = await learner.query(api.coachSessions.get, {
+    const resolved = await learner.query(api.domains.coaching.interface.get, {
       coachSessionId: session.id,
       learningProfileId,
     });
@@ -167,22 +167,22 @@ describe("coach sessions", () => {
 
   it("accepts owned terms while rejecting empty, duplicate, and foreign focus", async () => {
     const { learner, learningProfileId, termIds, foreignTermId } = await fixture();
-    const focused = await learner.mutation(api.coachSessions.createFocusedGeneral, {
+    const focused = await learner.mutation(api.domains.coaching.interface.createFocusedGeneral, {
       learningProfileId,
       focus: { kind: "terms", source: "term_card", termIds: termIds.slice(0, 2) },
     });
-    await expect(learner.query(api.coachSessions.getConversationFocus, {
+    await expect(learner.query(api.domains.coaching.interface.getConversationFocus, {
       coachSessionId: focused.id,
     })).resolves.toMatchObject({ kind: "terms", available: true, missingCount: 0 });
-    await expect(learner.mutation(api.coachSessions.createFocusedGeneral, {
+    await expect(learner.mutation(api.domains.coaching.interface.createFocusedGeneral, {
       learningProfileId,
       focus: { kind: "terms", source: "composer", termIds: [] },
     })).rejects.toThrow();
-    await expect(learner.mutation(api.coachSessions.createFocusedGeneral, {
+    await expect(learner.mutation(api.domains.coaching.interface.createFocusedGeneral, {
       learningProfileId,
       focus: { kind: "terms", source: "composer", termIds: [termIds[0], termIds[0]] },
     })).rejects.toThrow();
-    await expect(learner.mutation(api.coachSessions.createFocusedGeneral, {
+    await expect(learner.mutation(api.domains.coaching.interface.createFocusedGeneral, {
       learningProfileId,
       focus: { kind: "terms", source: "composer", termIds: [foreignTermId] },
     })).rejects.toThrow();
@@ -190,7 +190,7 @@ describe("coach sessions", () => {
 
   it("validates reading passages and reports source loss without leaking text", async () => {
     const { t, learner, learningProfileId, readingId } = await fixture();
-    const session = await learner.mutation(api.coachSessions.createFocusedGeneral, {
+    const session = await learner.mutation(api.domains.coaching.interface.createFocusedGeneral, {
       learningProfileId,
       focus: {
         kind: "reading",
@@ -200,35 +200,35 @@ describe("coach sessions", () => {
         contextSentence: "Questa frase contiene parole importanti.",
       },
     });
-    const preview = await learner.query(api.coachSessions.getConversationFocus, { coachSessionId: session.id });
+    const preview = await learner.query(api.domains.coaching.interface.getConversationFocus, { coachSessionId: session.id });
     expect(preview).toMatchObject({ kind: "reading", hasPassage: true, available: true });
     expect(preview).not.toHaveProperty("selectedText");
     await t.run(async (ctx) => ctx.db.patch(readingId, { isDeleted: true }));
-    await expect(learner.query(api.coachSessions.getConversationFocus, {
+    await expect(learner.query(api.domains.coaching.interface.getConversationFocus, {
       coachSessionId: session.id,
     })).resolves.toMatchObject({ available: false });
   });
 
   it("replaces and removes focus without changing term review state", async () => {
     const { learner, learningProfileId, termIds, readingId } = await fixture();
-    const session = await learner.mutation(api.coachSessions.createGeneral, { learningProfileId });
-    await learner.mutation(api.coachSessions.setConversationFocus, {
+    const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
+    await learner.mutation(api.domains.coaching.interface.setConversationFocus, {
       coachSessionId: session.id,
       focus: { kind: "terms", source: "composer", termIds: [termIds[0]] },
     });
-    await learner.mutation(api.coachSessions.setConversationFocus, {
+    await learner.mutation(api.domains.coaching.interface.setConversationFocus, {
       coachSessionId: session.id,
       focus: { kind: "reading", source: "composer", readingId },
     });
-    const removed = await learner.mutation(api.coachSessions.removeConversationFocus, { coachSessionId: session.id });
+    const removed = await learner.mutation(api.domains.coaching.interface.removeConversationFocus, { coachSessionId: session.id });
     expect(removed?.status).toBe("removed");
-    const term = await learner.query(api.terms.get, { id: termIds[0], learningProfileId });
+    const term = await learner.query(api.domains.vocabulary.interface.get, { id: termIds[0], learningProfileId });
     expect(term?.reviewCount).toBe(0);
   });
 
   it("records an idempotent coach turn and completes the top-level session", async () => {
     const { learner, learningProfileId } = await fixture();
-    const session = await learner.mutation(api.coachSessions.createGeneral, { learningProfileId });
+    const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
     const args = {
       coachSessionId: session.id,
       clientTurnId: "stable-client-turn",
@@ -236,14 +236,14 @@ describe("coach sessions", () => {
       learnerContent: "Ciao",
       coachContent: "Ciao!",
     };
-    const first = await learner.mutation(internal.coachSessions.appendTurn, args);
-    const second = await learner.mutation(internal.coachSessions.appendTurn, args);
-    const turns = await learner.query(api.coachSessions.listTurns, { coachSessionId: session.id });
+    const first = await learner.mutation(internal.domains.coaching.interface.appendTurn, args);
+    const second = await learner.mutation(internal.domains.coaching.interface.appendTurn, args);
+    const turns = await learner.query(api.domains.coaching.interface.listTurns, { coachSessionId: session.id });
 
     expect(second.userMessage._id).toBe(first.userMessage._id);
     expect(turns).toHaveLength(2);
-    await learner.mutation(api.coachSessions.complete, { coachSessionId: session.id });
-    await expect(learner.query(api.coachSessions.get, {
+    await learner.mutation(api.domains.coaching.interface.complete, { coachSessionId: session.id });
+    await expect(learner.query(api.domains.coaching.interface.get, {
       coachSessionId: session.id,
       learningProfileId,
     })).resolves.toMatchObject({ status: "completed", turnCount: 1, historyVisible: true });
@@ -251,12 +251,12 @@ describe("coach sessions", () => {
 
   it("does not expose or mutate another learner's coach session", async () => {
     const { learner, other, learningProfileId, termIds } = await fixture();
-    const session = await learner.mutation(api.coachSessions.createGeneral, { learningProfileId });
-    await expect(other.query(api.coachSessions.get, {
+    const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
+    await expect(other.query(api.domains.coaching.interface.get, {
       coachSessionId: session.id,
       learningProfileId,
     })).resolves.toBeNull();
-    await expect(other.mutation(api.coachSessions.setConversationFocus, {
+    await expect(other.mutation(api.domains.coaching.interface.setConversationFocus, {
       coachSessionId: session.id,
       focus: { kind: "terms", source: "composer", termIds: [termIds[0]] },
     })).rejects.toThrow("Coach session not found");

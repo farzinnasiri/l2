@@ -27,6 +27,13 @@ export type ReadingSource = {
   publisher?: string;
 };
 
+export type ContextAwareMeaning = {
+  term: string;
+  translation: string;
+  grammaticalContext: string;
+  contextTranslation: string;
+};
+
 /**
  * A persisted readable artifact. Its origin describes how it entered the
  * library; daily delivery and Reading Lab remain workflows, not aliases for

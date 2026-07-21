@@ -113,7 +113,7 @@ export function RoleplayCoachSidebar({
   const [isProcessing, setIsProcessing] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
-  const transcribeAudio = useAction(api.ai.transcribe);
+  const transcribeAudio = useAction(api.platform.ai.interface.transcribe);
   const {
     isRecording,
     startRecording,

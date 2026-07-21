@@ -1,0 +1,242 @@
+import { v } from "convex/values";
+import { internalQuery, mutation, query } from "../../_generated/server";
+import {
+  exposureChannelValidator,
+  languageValidator,
+  learningGoalValidator,
+  coachStyleValidator,
+  proficiencyLevelValidator,
+  trainingRhythmValidator,
+  coachScheduleDraftValidator,
+} from "../../schemaValidators";
+import { getOrCreateUserId, maybeUserId } from "../identity/interface";
+import { emitSuccess } from "../../platform/observability/wide_events";
+import { ensureScheduleForSetup } from "../coach_access/setup";
+import { validatedInterests } from "./interests";
+import {
+  profileForLanguage,
+  requireCompletedLearningProfile,
+  requireOwnedLearningProfile,
+} from "./ownership";
+import { learningProfileView } from "./projection";
+
+export { requireCompletedLearningProfile, requireOwnedLearningProfile };
+
+const list = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await maybeUserId(ctx);
+    if (!userId) return [];
+    const profiles = await ctx.db
+      .query("learningProfiles")
+      .withIndex("by_userId_and_updatedAt", (q) => q.eq("userId", userId))
+      .order("asc")
+      .collect();
+    return profiles.map(learningProfileView);
+  },
+});
+
+const getActive = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await maybeUserId(ctx);
+    if (!userId) return null;
+    const user = await ctx.db.get(userId);
+    if (!user?.activeLearningProfileId) return null;
+    const learningProfile = await ctx.db.get(user.activeLearningProfileId);
+    return learningProfile?.userId === userId ? learningProfileView(learningProfile) : null;
+  },
+});
+
+const get = query({
+  args: { learningProfileId: v.id("learningProfiles") },
+  handler: async (ctx, args) => {
+    const userId = await maybeUserId(ctx);
+    if (!userId) return null;
+    const learningProfile = await ctx.db.get(args.learningProfileId);
+    return learningProfile?.userId === userId ? learningProfileView(learningProfile) : null;
+  },
+});
+
+const getStored = internalQuery({
+  args: { learningProfileId: v.optional(v.id("learningProfiles")) },
+  handler: async (ctx, args) => {
+    const userId = await maybeUserId(ctx);
+    if (!userId) return null;
+    if (args.learningProfileId) {
+      const learningProfile = await ctx.db.get(args.learningProfileId);
+      return learningProfile?.userId === userId ? learningProfile : null;
+    }
+    const user = await ctx.db.get(userId);
+    if (!user?.activeLearningProfileId) return null;
+    const learningProfile = await ctx.db.get(user.activeLearningProfileId);
+    return learningProfile?.userId === userId ? learningProfile : null;
+  },
+});
+
+const create = mutation({
+  args: { learningLanguage: languageValidator },
+  handler: async (ctx, args) => {
+    const userId = await getOrCreateUserId(ctx);
+    const existing = await profileForLanguage(ctx, userId, args.learningLanguage);
+    if (existing) {
+      await ctx.db.patch(userId, {
+        activeLearningProfileId: existing._id,
+        updatedAt: Date.now(),
+      });
+      return learningProfileView(existing);
+    }
+
+    const now = Date.now();
+    const learningProfileId = await ctx.db.insert("learningProfiles", {
+      userId,
+      language: args.learningLanguage,
+      setupStatus: "pending_setup",
+      commitmentCompleted: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await ctx.db.patch(userId, {
+      activeLearningProfileId: learningProfileId,
+      updatedAt: now,
+    });
+    await emitSuccess(ctx, "learning_profile_created", String(userId), {
+      "learning_profile.id": String(learningProfileId),
+      "learning_profile.language": args.learningLanguage,
+    });
+    const created = await ctx.db.get(learningProfileId);
+    return created ? learningProfileView(created) : null;
+  },
+});
+
+const setActive = mutation({
+  args: { learningProfileId: v.id("learningProfiles") },
+  handler: async (ctx, args) => {
+    const { userId, learningProfile } = await requireOwnedLearningProfile(
+      ctx,
+      args.learningProfileId,
+    );
+    await ctx.db.patch(userId, {
+      activeLearningProfileId: learningProfile._id,
+      updatedAt: Date.now(),
+    });
+    await emitSuccess(ctx, "learning_profile_activated", String(userId), {
+      "learning_profile.id": String(learningProfile._id),
+      "learning_profile.language": learningProfile.language,
+    });
+    return learningProfileView(learningProfile);
+  },
+});
+
+const completeSetup = mutation({
+  args: {
+    learningProfileId: v.id("learningProfiles"),
+    proficiencyLevel: proficiencyLevelValidator,
+    interestAreas: v.array(v.string()),
+    interests: v.array(v.string()),
+    coachStyle: coachStyleValidator,
+    learningGoals: v.array(learningGoalValidator),
+    trainingRhythm: trainingRhythmValidator,
+    exposureChannels: v.array(exposureChannelValidator),
+    voice: v.optional(v.string()),
+    speed: v.optional(v.string()),
+    coachSchedule: coachScheduleDraftValidator,
+  },
+  handler: async (ctx, args) => {
+    const { userId, learningProfile } = await requireOwnedLearningProfile(
+      ctx,
+      args.learningProfileId,
+    );
+    const {
+      learningProfileId: _learningProfileId,
+      proficiencyLevel,
+      interestAreas,
+      interests,
+      coachStyle,
+      coachSchedule,
+      ...profile
+    } = args;
+    void _learningProfileId;
+    await ctx.db.patch(learningProfile._id, {
+      ...profile,
+      proficiency: proficiencyLevel,
+      domains: interestAreas,
+      interests: validatedInterests(interests),
+      persona: coachStyle,
+      setupStatus: "completed",
+      commitmentCompleted: true,
+      updatedAt: Date.now(),
+    });
+    await ctx.db.patch(userId, {
+      activeLearningProfileId: learningProfile._id,
+      updatedAt: Date.now(),
+    });
+    const existingSchedule = await ctx.db.query("coachSchedules").withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfile._id)).unique();
+    if (!existingSchedule) await ensureScheduleForSetup(ctx, { learningProfileId: learningProfile._id, userId, draft: coachSchedule });
+    await emitSuccess(ctx, "learning_profile_setup_completed", String(userId), {
+      "learning_profile.id": String(learningProfile._id),
+      "learning_profile.language": learningProfile.language,
+      "learning_profile.proficiency": args.proficiencyLevel,
+      "commitment.completed": true,
+    });
+    const completed = await ctx.db.get(learningProfile._id);
+    return completed ? learningProfileView(completed) : null;
+  },
+});
+
+const update = mutation({
+  args: {
+    learningProfileId: v.id("learningProfiles"),
+    proficiencyLevel: v.optional(proficiencyLevelValidator),
+    interestAreas: v.optional(v.array(v.string())),
+    interests: v.optional(v.array(v.string())),
+    coachStyle: v.optional(coachStyleValidator),
+    learningGoals: v.optional(v.array(learningGoalValidator)),
+    trainingRhythm: v.optional(trainingRhythmValidator),
+    exposureChannels: v.optional(v.array(exposureChannelValidator)),
+    voice: v.optional(v.string()),
+    speed: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const { userId, learningProfile } = await requireOwnedLearningProfile(
+      ctx,
+      args.learningProfileId,
+    );
+    const {
+      learningProfileId: _learningProfileId,
+      proficiencyLevel,
+      interestAreas,
+      interests,
+      coachStyle,
+      ...updates
+    } = args;
+    void _learningProfileId;
+    await ctx.db.patch(learningProfile._id, {
+      ...updates,
+      ...(proficiencyLevel === undefined ? {} : { proficiency: proficiencyLevel }),
+      ...(interestAreas === undefined ? {} : { domains: interestAreas }),
+      ...(interests === undefined ? {} : { interests: validatedInterests(interests) }),
+      ...(coachStyle === undefined ? {} : { persona: coachStyle }),
+      updatedAt: Date.now(),
+    });
+    await emitSuccess(ctx, "learning_profile_updated", String(userId), {
+      "learning_profile.id": String(learningProfile._id),
+      "learning_profile.changed_fields": Object.keys(args).filter(
+        (key) => key !== "learningProfileId",
+      ),
+    });
+    const updated = await ctx.db.get(learningProfile._id);
+    return updated ? learningProfileView(updated) : null;
+  },
+});
+
+export {
+  list,
+  getActive,
+  get,
+  getStored,
+  create,
+  setActive,
+  completeSetup,
+  update,
+};

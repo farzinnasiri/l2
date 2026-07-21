@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { LevelSlider } from "@/domains/vocabulary/ui/level-slider";
 import { MagicWandPicker } from "@/domains/vocabulary/ui/magic-wand-picker";
 import { MeaningsEditor } from "@/domains/vocabulary/ui/meanings-editor";
-import type { MeaningSuggestion } from "@/platform/ai/service";
+import type { MeaningSuggestion } from "@/domains/vocabulary/model";
 import { TTSPlayButton } from "@/platform/audio/tts-play-button";
 import { DeleteAlertDialog } from "@/domains/vocabulary/ui/delete-alert-dialog";
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
@@ -40,14 +40,14 @@ export default function TermDetail() {
     const { isAuthenticated, isLoading: convexAuthLoading } = useConvexAuth();
     const shouldQueryTerm = !!id && isAuthenticated;
     const termDoc = useQuery(
-        api.terms.get,
+        api.domains.vocabulary.interface.get,
         shouldQueryTerm && learningProfileId
             ? { id: id as Id<"terms">, learningProfileId }
             : "skip",
     );
-    const updateTerm = useMutation(api.terms.update);
-    const removeTerm = useMutation(api.terms.remove);
-    const generateMeanings = useAction(api.ai.generateMeanings);
+    const updateTerm = useMutation(api.domains.vocabulary.interface.update);
+    const removeTerm = useMutation(api.domains.vocabulary.interface.remove);
+    const generateMeanings = useAction(api.platform.ai.interface.generateMeanings);
     const { playSound } = useSoundEffects();
     const { startFocusedConversation, isStarting } = useStartFocusedConversation();
     const [saving, setSaving] = useState(false);

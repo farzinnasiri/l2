@@ -35,8 +35,8 @@ export function useReaderSession({
 }: ReaderSessionInput) {
   const { user } = useAuth();
   const { stop: stopTTS, activeSegmentId } = useTTS();
-  const updateReadProgress = useMutation(api.readings.updateProgress);
-  const toggleBookmark = useMutation(api.readings.toggleBookmark);
+  const updateReadProgress = useMutation(api.domains.reading.interface.updateProgress);
+  const toggleBookmark = useMutation(api.domains.reading.interface.toggleBookmark);
   const { playSound } = useSoundEffects();
   const lastPersistedCheckpoint = useRef<string | null>(null);
   const completionStarted = useRef(false);

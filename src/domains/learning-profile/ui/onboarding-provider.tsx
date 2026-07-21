@@ -27,9 +27,9 @@ export const useOnboarding = () => useContext(OnboardingContext);
 
 export const OnboardingProvider = ({ children }: { children: React.ReactNode }) => {
     const { user, loading: authLoading } = useAuth();
-    const account = useQuery(api.users.getCurrentProfile, user ? {} : "skip");
-    const learningProfile = useQuery(api.learningProfiles.getActive, user ? {} : "skip");
-    const ensureCurrentUser = useMutation(api.users.ensureCurrentUser);
+    const account = useQuery(api.domains.identity.interface.getCurrentProfile, user ? {} : "skip");
+    const learningProfile = useQuery(api.domains.learning_profile.interface.getActive, user ? {} : "skip");
+    const ensureCurrentUser = useMutation(api.domains.identity.interface.ensureCurrentUser);
     const ensureAttemptedFor = useRef<string | null>(null);
     const router = useRouter();
     const pathname = usePathname();

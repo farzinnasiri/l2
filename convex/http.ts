@@ -1,5 +1,8 @@
 import { httpRouter } from "convex/server";
-import { importReading, importReadingOptions } from "./readingImportHttp";
+import {
+  importReading,
+  importReadingOptions,
+} from "./domains/reading/import_http_interface";
 
 const http = httpRouter();
 

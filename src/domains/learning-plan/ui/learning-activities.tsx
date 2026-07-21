@@ -25,15 +25,15 @@ function todayArgs(learningProfileId: Id<"learningProfiles">) {
   return { learningProfileId, timeZone, localDate: `${value.year}-${value.month}-${value.day}` };
 }
 
-export type LearningPlanOverview = FunctionReturnType<typeof api.learningPlan.getOverview>;
+export type LearningPlanOverview = FunctionReturnType<typeof api.domains.learning_plan.interface.getOverview>;
 
 export function LearningActivities({ overview, coachAvailable = true, nextCoachAt = null }: { overview: LearningPlanOverview; coachAvailable?: boolean; nextCoachAt?: number | null }) {
   const { learningProfileId, language } = useLanguage();
   const args = useMemo(() => learningProfileId ? todayArgs(learningProfileId) : null, [learningProfileId]);
-  const ensureLearningPlan = useMutation(api.learningPlan.ensureToday);
-  const swapLearningActivity = useMutation(api.learningPlan.swapActivity);
-  const checkProgress = useMutation(api.learningPlan.checkProgress);
-  const addMore = useMutation(api.learningPlan.addMore);
+  const ensureLearningPlan = useMutation(api.domains.learning_plan.interface.ensureToday);
+  const swapLearningActivity = useMutation(api.domains.learning_plan.interface.swapActivity);
+  const checkProgress = useMutation(api.domains.learning_plan.interface.checkProgress);
+  const addMore = useMutation(api.domains.learning_plan.interface.addMore);
   const [expanded, setExpanded] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

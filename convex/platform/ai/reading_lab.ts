@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { INTEREST_AREA_LABELS, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { selectReadingLabScenario } from "@/domains/reading/lab/director";
-import { structuredOutput } from "@/platform/ai/service";
+import { structuredOutput } from "./service";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import { isLanguageCode, LANGUAGES } from "@/domains/learning-profile/languages";
 
