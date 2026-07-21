@@ -1,4 +1,4 @@
-import { AI_MODELS } from "@/platform/ai/models";
+import { aiModelRoute } from "@/platform/ai/models";
 import { textOutput } from "@/platform/ai/service";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import type { RoleplayGenerationInput } from "./roleplay_scenario";
@@ -148,11 +148,11 @@ export async function compileRoleplaySimulationPrompt(
       },
       { role: "user", content: promptCompilerInput },
     ],
-    { name: "roleplay_prompt_compiler", model: "roleplayPromptCompiler", temperature: 0.55, maxTokens: 1800 },
+    { name: "roleplay_prompt_compiler", model: "roleplayPromptCompiler", temperature: 0.55, maxTokens: 1800, accessPlanKey: profile.accessPlanKey },
   );
 
   return {
-    model: AI_MODELS.roleplayPromptCompiler,
+    model: aiModelRoute("roleplayPromptCompiler", profile.accessPlanKey).primary.model,
     promptCompilerInput,
     simulationPrompt: repairCharacterPrompt(rawSimulationPrompt, primaryCharacterName(scenario)),
   };

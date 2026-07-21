@@ -29,6 +29,7 @@ export const translate = action({
     }, async () => await translateText(
       boundedText(args.term, "Term", 300),
       args.contextPhrase?.slice(0, 1200),
+      profile.accessPlanKey,
     ));
   },
 });
@@ -45,6 +46,7 @@ export const generateMeanings = action({
     }, async () => await generateMeaningSuggestions(
       boundedText(args.term, "Term", 300),
       LANGUAGES[profile.learningLanguage].label,
+      profile.accessPlanKey,
     ));
   },
 });
@@ -63,6 +65,7 @@ export const getTermMeaning = action({
       boundedText(args.term, "Term", 300),
       boundedText(args.contextSentence, "Context", 1600),
       LANGUAGES[profile.learningLanguage].label,
+      profile.accessPlanKey,
     ));
   },
 });
@@ -87,8 +90,9 @@ Text: "${text}"
       feature: "chat_translation",
     }, async () => await textOutput([{ role: "user", content: prompt }], {
       name: "translate_chat_text",
-      model: "fast",
+      model: "translation",
       temperature: 0.2,
+      accessPlanKey: profile.accessPlanKey,
     }));
     if (!result) throw new Error("No translation response from AI");
     return result.trim();

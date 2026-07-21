@@ -1,0 +1,121 @@
+export type AiProvider = "openai" | "openrouter";
+export type AiReasoningEffort = "low" | "medium" | "high";
+
+export type AiTextWorkload =
+  | "generalConversation"
+  | "guidedLearning"
+  | "readingCoach"
+  | "roleplayLive"
+  | "roleplayCoach"
+  | "translation"
+  | "meaningGeneration"
+  | "practiceDistractors"
+  | "roleplaySuggestion"
+  | "dailyReading"
+  | "roleplayScenario"
+  | "roleplayPromptCompiler"
+  | "roleplayReviewer"
+  | "readingPlanner"
+  | "readingWriter"
+  | "readingReviewer"
+  | "readingStructurer"
+  | "readingImport";
+
+export type AiModelRoute = {
+  provider: AiProvider;
+  model: string;
+  reasoningEffort?: AiReasoningEffort;
+};
+
+export type AiModelPolicy = {
+  key: string;
+  version: number;
+  textFallback: AiModelRoute;
+  workloads: Record<AiTextWorkload, AiModelRoute>;
+};
+
+const LUNA_LOW = {
+  provider: "openai",
+  model: "gpt-5.6-luna",
+  reasoningEffort: "low",
+} as const satisfies AiModelRoute;
+
+const LUNA_MEDIUM = {
+  provider: "openai",
+  model: "gpt-5.6-luna",
+  reasoningEffort: "medium",
+} as const satisfies AiModelRoute;
+
+const LUNA_HIGH = {
+  provider: "openai",
+  model: "gpt-5.6-luna",
+  reasoningEffort: "high",
+} as const satisfies AiModelRoute;
+
+export const STANDARD_AI_MODEL_POLICY = {
+  key: "standard",
+  version: 1,
+  textFallback: {
+    provider: "openai",
+    model: "chat-latest",
+  },
+  workloads: {
+    generalConversation: {
+      provider: "openrouter",
+      model: "x-ai/grok-4.5",
+    },
+    guidedLearning: LUNA_MEDIUM,
+    readingCoach: LUNA_LOW,
+    roleplayLive: LUNA_LOW,
+    roleplayCoach: LUNA_LOW,
+    translation: LUNA_LOW,
+    meaningGeneration: LUNA_LOW,
+    practiceDistractors: LUNA_LOW,
+    roleplaySuggestion: LUNA_LOW,
+    dailyReading: LUNA_MEDIUM,
+    roleplayScenario: LUNA_MEDIUM,
+    roleplayPromptCompiler: LUNA_LOW,
+    roleplayReviewer: LUNA_HIGH,
+    readingPlanner: LUNA_MEDIUM,
+    readingWriter: LUNA_MEDIUM,
+    readingReviewer: LUNA_HIGH,
+    readingStructurer: LUNA_LOW,
+    // PDF import currently depends on OpenRouter's file-parser plugin. Keep this
+    // non-OpenAI workload on OpenRouter until the import adapter moves to the
+    // OpenAI Responses file-input API.
+    readingImport: {
+      provider: "openrouter",
+      model: "google/gemini-3.1-flash-lite",
+    },
+  },
+} as const satisfies AiModelPolicy;
+
+const AI_MODEL_POLICIES = {
+  [STANDARD_AI_MODEL_POLICY.key]: STANDARD_AI_MODEL_POLICY,
+} as const;
+
+export type AiModelPolicyKey = keyof typeof AI_MODEL_POLICIES;
+
+// Access Plans own policy selection. All plans intentionally share the same
+// policy today; adding a plan-specific binding is a one-line change here.
+const AI_MODEL_POLICY_BY_ACCESS_PLAN: Readonly<Record<string, AiModelPolicyKey>> = {
+  base: "standard",
+};
+
+export function aiModelPolicyForAccessPlan(accessPlanKey?: string): AiModelPolicy {
+  const policyKey = accessPlanKey
+    ? AI_MODEL_POLICY_BY_ACCESS_PLAN[accessPlanKey] ?? STANDARD_AI_MODEL_POLICY.key
+    : STANDARD_AI_MODEL_POLICY.key;
+  return AI_MODEL_POLICIES[policyKey];
+}
+
+export function aiModelRoute(
+  workload: AiTextWorkload,
+  accessPlanKey?: string,
+): { primary: AiModelRoute; fallback: AiModelRoute } {
+  const policy = aiModelPolicyForAccessPlan(accessPlanKey);
+  return {
+    primary: policy.workloads[workload],
+    fallback: policy.textFallback,
+  };
+}

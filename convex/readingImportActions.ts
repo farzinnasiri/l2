@@ -4,8 +4,10 @@ import { PDFDocument } from "pdf-lib";
 import { makeFunctionReference } from "convex/server";
 import { v } from "convex/values";
 import { internalAction } from "./_generated/server";
+import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { READING_IMPORT_LIMITS, READING_IMPORT_MODEL } from "../src/domains/reading/import-config";
+import { READING_IMPORT_LIMITS } from "../src/domains/reading/import-config";
+import { aiModelRoute } from "../src/platform/ai/models";
 import { languageValidator } from "./schemaValidators";
 import { extractCanonicalReading } from "./platform/ai/reading_import";
 import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
@@ -44,7 +46,11 @@ export const processImport = internalAction({
     source: importSourceValidator,
   },
   returns: v.id("digestItems"),
-  handler: async (ctx, args) => {
+  handler: async (ctx, args): Promise<Id<"digestItems">> => {
+    const accessPlanKey: string = await ctx.runQuery(internal.accessPlans.getAccessPlanForUser, {
+      userId: args.userId,
+    });
+    const importModel: string = aiModelRoute("readingImport", accessPlanKey).primary.model;
     const event = createConvexWideEvent("reading_import")
       .setUser(String(args.userId))
       .set("import.kind", args.source.kind)
@@ -95,13 +101,17 @@ export const processImport = internalAction({
         },
       }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
-        return await extractCanonicalReading({ source, learningLanguage: args.learningLanguage });
+        return await extractCanonicalReading({
+          source,
+          learningLanguage: args.learningLanguage,
+          accessPlanKey,
+        });
       });
-      const readingId = await ctx.runMutation(saveCanonicalReading, {
+      const readingId: Id<"digestItems"> = await ctx.runMutation(saveCanonicalReading, {
         userId: args.userId,
         learningProfileId: args.learningProfileId,
         kind: source.kind,
-        model: READING_IMPORT_MODEL,
+        model: importModel,
         ...reading,
       });
       event.endTiming("total").set("content.id", String(readingId)).success();

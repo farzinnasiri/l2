@@ -21,6 +21,7 @@ export type RoleplayTurnContext = {
   history: RoleplayRuntimeMessage[];
   responseMs?: number;
   responseTargetMs?: number;
+  accessPlanKey?: string;
 };
 
 export type RoleplayTurnOutput = {
@@ -167,6 +168,7 @@ Return structured output only.
     model: "roleplayLive",
     temperature: 0.65,
     name: "roleplay_turn",
+    accessPlanKey: context.accessPlanKey,
   });
 
   if (parsed.nextSceneIndex >= context.scenario.scenes.length) {

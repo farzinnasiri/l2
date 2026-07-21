@@ -316,7 +316,7 @@ Each plan should take a real opinion, lens, or narrative angle. Prefer concrete,
 Think about what ${lang} speakers, writers, journalists, or thinkers might find sharp, funny, tense, humane, controversial, or worth saying about this topic.
 Do not write the final piece yet.
 `.trim(),
-    { model: "readingPlanner", temperature: 0.85, name: "reading_lab_plan" },
+    { model: "readingPlanner", temperature: 0.85, name: "reading_lab_plan", accessPlanKey: profile.accessPlanKey },
   );
   const plan = planOptions.plans[Math.floor(Math.random() * planOptions.plans.length)] ?? planOptions.plans[0];
 
@@ -353,7 +353,7 @@ CONSTRAINTS:
 
 Return only the requested structured fields.
 `.trim(),
-    { model: "readingWriter", temperature: 0.9, name: "reading_lab_draft" },
+    { model: "readingWriter", temperature: 0.9, name: "reading_lab_draft", accessPlanKey: profile.accessPlanKey },
   );
 
   await onProgress?.("reviewing", scenarioMeta);
@@ -387,7 +387,7 @@ Review for:
 
 Return revision instructions only, not a rewritten piece.
 `.trim(),
-    { model: "readingReviewer", temperature: 0.35, name: "reading_lab_review" },
+    { model: "readingReviewer", temperature: 0.35, name: "reading_lab_review", accessPlanKey: profile.accessPlanKey },
   );
 
   await onProgress?.("structuring", scenarioMeta);
@@ -436,7 +436,7 @@ OUTPUT RULES:
 - coachPrompt should be one short instruction the coach can say after showing the reading.
 - Do not include markdown.
 `.trim(),
-    { model: "readingStructurer", temperature: 0.45, name: "reading_lab_final" },
+    { model: "readingStructurer", temperature: 0.45, name: "reading_lab_final", accessPlanKey: profile.accessPlanKey },
   );
 
   const validationIssues = validateFinalArtifact(final, input, length);
@@ -479,7 +479,7 @@ NON-NEGOTIABLE OUTPUT RULES:
 - Provide sentence-level and paragraph-level English translations.
 - Do not include markdown.
 `.trim(),
-      { model: "readingStructurer", temperature: 0.45, name: "reading_lab_repair" },
+      { model: "readingStructurer", temperature: 0.45, name: "reading_lab_repair", accessPlanKey: profile.accessPlanKey },
     );
 
     const remainingIssues = validateFinalArtifact(final, input, length);

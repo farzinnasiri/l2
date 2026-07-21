@@ -369,6 +369,7 @@ export const sendRoleplayTurn = action({
           history: toRuntimeMessages(historyDocs),
           responseMs: args.responseMs,
           responseTargetMs,
+          accessPlanKey: profile.accessPlanKey,
         });
       });
       event.endTiming("ai_call");
@@ -565,6 +566,7 @@ Review stance:
       pace: pace ?? null,
       transcript,
       existingLearningFocuses,
+      accessPlanKey: profile.accessPlanKey,
     });
 
     const review = {

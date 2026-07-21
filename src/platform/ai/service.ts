@@ -1,7 +1,15 @@
 import { ChatOpenAI, tools } from "@langchain/openai";
+import { ChatOpenRouter } from "@langchain/openrouter";
 import OpenAI, { toFile } from "openai";
 import { z } from "zod";
-import { AI_MODELS, OPENAI_TTS_VOICE_MAP } from "@/platform/ai/models";
+import {
+    aiModelRoute,
+    OPENAI_TTS_VOICE_MAP,
+    SPECIALIZED_AI_MODELS,
+    type AiModelRoute,
+    type AiReasoningEffort,
+    type AiTextWorkload,
+} from "@/platform/ai/models";
 import { Speed } from "@/platform/audio/model";
 import type { Meaning } from "@/domains/vocabulary/model";
 import { createWideEvent } from "@/platform/observability/wide-events";
@@ -28,49 +36,56 @@ export type ContextAwareMeaning = {
     contextTranslation: string;
 };
 
-export type TextModelKind =
-    | "guidedLearning"
-    | "readingCoach"
-    | "roleplayLive"
-    | "roleplayCoach"
-    | "content"
-    | "fast"
-    | "roleplayScenario"
-    | "roleplayPromptCompiler"
-    | "roleplayReviewer"
-    | "readingPlanner"
-    | "readingWriter"
-    | "readingReviewer"
-    | "readingStructurer";
-
 export const getOpenAIApiKey = (): string => {
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) throw new Error("OPENAI_API_KEY is missing. Add it to the active env file.");
     return apiKey;
 };
 
+function getOpenRouterApiKey(): string {
+    const apiKey = process.env.OPENROUTER_API_KEY;
+    if (!apiKey) throw new Error("OPENROUTER_API_KEY is missing from the Convex environment.");
+    return apiKey;
+}
+
 function modelSupportsTemperature(model: string) {
     return !/^(gpt-5|o[134])(?:[.-]|$)/i.test(model);
 }
 
-function chatModelOptions(
-    kind: TextModelKind,
+function openAiModelOptions(
+    route: AiModelRoute,
     temperature?: number,
     maxTokens?: number,
-    reasoningEffort?: "low" | "medium" | "high",
+    reasoningEffort?: AiReasoningEffort,
 ) {
-    const model = AI_MODELS[kind];
+    const effort = reasoningEffort ?? route.reasoningEffort;
     return {
         apiKey: getOpenAIApiKey(),
-        model,
-        ...(modelSupportsTemperature(model) && temperature !== undefined ? { temperature } : {}),
+        model: route.model,
+        ...(modelSupportsTemperature(route.model) && temperature !== undefined ? { temperature } : {}),
         ...(maxTokens !== undefined ? { maxTokens } : {}),
-        ...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
+        ...(effort ? { reasoning: { effort } } : {}),
     };
 }
 
-export function createChatModel(kind: TextModelKind, temperature = 0.7) {
-    return new ChatOpenAI(chatModelOptions(kind, temperature));
+function createModel(
+    route: AiModelRoute,
+    options: { temperature?: number; maxTokens?: number; reasoningEffort?: AiReasoningEffort },
+) {
+    if (route.provider === "openrouter") {
+        return new ChatOpenRouter(route.model, {
+            apiKey: getOpenRouterApiKey(),
+            ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
+            ...(options.maxTokens !== undefined ? { maxTokens: options.maxTokens } : {}),
+            siteName: "L2",
+        });
+    }
+    return new ChatOpenAI(openAiModelOptions(
+        route,
+        options.temperature,
+        options.maxTokens,
+        options.reasoningEffort,
+    ));
 }
 
 type LangChainResponse = {
@@ -163,34 +178,42 @@ export async function observeLangChainCall<T>(
 
 export async function structuredOutput<T extends z.ZodType>(
     schema: T,
-    prompt: string,
+    prompt: string | Array<{ role: "system" | "user" | "assistant"; content: string }>,
     options: {
-        model?: TextModelKind;
+        model: AiTextWorkload;
         temperature?: number;
-        reasoningEffort?: "low" | "medium" | "high";
+        reasoningEffort?: AiReasoningEffort;
+        accessPlanKey?: string;
+        maxTokens?: number;
         name: string;
     },
 ): Promise<z.infer<T>> {
-    const kind = options.model ?? "fast";
+    const kind = options.model;
     const temperature = options.temperature ?? 0.4;
-    const model = new ChatOpenAI(chatModelOptions(kind, temperature, undefined, options.reasoningEffort));
-    const structured = model.withStructuredOutput(schema, {
-        name: options.name,
-        strict: true,
-        includeRaw: true,
-    });
-    return await observeLangChainCall(
-        prompt,
-        {
-            operation: options.name,
-            provider: "openai",
-            model: AI_MODELS[kind],
+    const route = aiModelRoute(kind, options.accessPlanKey);
+    const invoke = async (modelRoute: AiModelRoute, fallback: boolean) => {
+        const model = createModel(modelRoute, {
+            temperature,
+            maxTokens: options.maxTokens,
+            reasoningEffort: options.reasoningEffort,
+        });
+        const structured = model.withStructuredOutput(schema, {
+            name: options.name,
+            strict: true,
+            includeRaw: true,
+        });
+        return await observeLangChainCall(prompt, {
+            operation: fallback ? `${options.name}_fallback` : options.name,
+            provider: modelRoute.provider,
+            model: modelRoute.model,
             modelParameters: {
                 temperature,
-                ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
+                ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+                reasoning_effort: options.reasoningEffort ?? modelRoute.reasoningEffort,
+                fallback,
             },
-        },
-        async () => {
+            ...(modelRoute.provider === "openrouter" ? { baseUrl: "https://openrouter.ai/api/v1" } : {}),
+        }, async () => {
             const result = await structured.invoke(prompt);
             if (result.parsed === null) {
                 throw new Error(`AI returned invalid structured output for ${options.name}`);
@@ -200,43 +223,62 @@ export async function structuredOutput<T extends z.ZodType>(
                 value: result.parsed as z.infer<T>,
                 output: result.parsed,
             };
-        },
-    );
+        });
+    };
+    try {
+        return await invoke(route.primary, false);
+    } catch (error) {
+        if (route.primary.provider === route.fallback.provider
+            && route.primary.model === route.fallback.model) throw error;
+        return await invoke(route.fallback, true);
+    }
 }
 
 export async function textOutput(
     messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
-    options: { name: string; model?: TextModelKind; temperature?: number; maxTokens?: number },
+    options: { name: string; model: AiTextWorkload; temperature?: number; maxTokens?: number; accessPlanKey?: string },
 ): Promise<string> {
-    const kind = options.model ?? "fast";
+    const kind = options.model;
     const temperature = options.temperature ?? 0.7;
-    const model = new ChatOpenAI(chatModelOptions(kind, temperature, options.maxTokens));
-    return await observeLangChainCall(
-        messages,
-        {
-            operation: options.name,
-            provider: "openai",
-            model: AI_MODELS[kind],
-            modelParameters: { temperature, ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}) },
-        },
-        async () => {
+    const route = aiModelRoute(kind, options.accessPlanKey);
+    const invoke = async (modelRoute: AiModelRoute, fallback: boolean) => {
+        const model = createModel(modelRoute, { temperature, maxTokens: options.maxTokens });
+        return await observeLangChainCall(messages, {
+            operation: fallback ? `${options.name}_fallback` : options.name,
+            provider: modelRoute.provider,
+            model: modelRoute.model,
+            modelParameters: {
+                temperature,
+                ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+                reasoning_effort: modelRoute.reasoningEffort,
+                fallback,
+            },
+            ...(modelRoute.provider === "openrouter" ? { baseUrl: "https://openrouter.ai/api/v1" } : {}),
+        }, async () => {
             const response = await model.invoke(messages);
             const content = response.content;
             const value = typeof content === "string"
                 ? content.trim()
                 : content.map(part => typeof part === "string" ? part : part.type === "text" ? part.text : "").join("").trim();
             return { response, value };
-        },
-    );
+        });
+    };
+    try {
+        return await invoke(route.primary, false);
+    } catch (error) {
+        if (route.primary.provider === route.fallback.provider
+            && route.primary.model === route.fallback.model) throw error;
+        return await invoke(route.fallback, true);
+    }
 }
 
 export async function webSearchTextOutput(
     prompt: string,
-    options: { name: string; model?: TextModelKind; temperature?: number; maxTokens?: number },
+    options: { name: string; model: AiTextWorkload; temperature?: number; maxTokens?: number; accessPlanKey?: string },
 ): Promise<string> {
-    const kind = options.model ?? "fast";
+    const kind = options.model;
     const temperature = options.temperature ?? 0.4;
-    const model = new ChatOpenAI(chatModelOptions(kind, temperature, options.maxTokens));
+    const route = aiModelRoute(kind, options.accessPlanKey);
     const searchTool = tools.webSearch({
         search_context_size: "medium",
         userLocation: {
@@ -245,24 +287,38 @@ export async function webSearchTextOutput(
             timezone: "Europe/Rome",
         },
     });
-    return await observeLangChainCall(
-        prompt,
-        {
-            operation: options.name,
-            provider: "openai",
-            model: AI_MODELS[kind],
-            modelParameters: { temperature, ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}) },
+    const invoke = async (modelRoute: AiModelRoute, fallback: boolean) => {
+        if (modelRoute.provider !== "openai") {
+            throw new Error(`Web search workload ${kind} must use an OpenAI model route.`);
+        }
+        const model = createModel(modelRoute, { temperature, maxTokens: options.maxTokens });
+        return await observeLangChainCall(prompt, {
+            operation: fallback ? `${options.name}_fallback` : options.name,
+            provider: modelRoute.provider,
+            model: modelRoute.model,
+            modelParameters: {
+                temperature,
+                ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+                reasoning_effort: modelRoute.reasoningEffort,
+                fallback,
+            },
             tools: [searchTool],
-        },
-        async () => {
+        }, async () => {
             const response = await model.invoke(prompt, { tools: [searchTool] });
             const content = response.content;
             const value = typeof content === "string"
                 ? content.trim()
                 : content.map(part => typeof part === "string" ? part : part.type === "text" ? part.text : "").join("").trim();
             return { response, value };
-        },
-    );
+        });
+    };
+    try {
+        return await invoke(route.primary, false);
+    } catch (error) {
+        if (route.primary.provider === route.fallback.provider
+            && route.primary.model === route.fallback.model) throw error;
+        return await invoke(route.fallback, true);
+    }
 }
 
 const translationSchema = z.object({
@@ -272,7 +328,8 @@ const translationSchema = z.object({
 
 export const translateText = async (
     term: string,
-    contextPhrase?: string
+    contextPhrase?: string,
+    accessPlanKey?: string,
 ): Promise<TranslationResult> => {
     const result = await structuredOutput(
         translationSchema,
@@ -281,7 +338,7 @@ Translate the following term into English: "${term}".
 ${contextPhrase ? `Also translate this context phrase into English: "${contextPhrase}".` : ""}
 Return only the requested structured fields.
 `.trim(),
-        { model: "fast", temperature: 0.2, name: "translate_term" },
+        { model: "translation", temperature: 0.2, name: "translate_term", accessPlanKey },
     );
 
     return {
@@ -330,13 +387,14 @@ function resolveSaveableTerm(proposedTerm: string, contextSentence: string): str
 export const getContextAwareMeaning = async (
     term: string,
     contextSentence: string,
-    language: string
+    language: string,
+    accessPlanKey?: string,
 ): Promise<ContextAwareMeaning> => {
     const wideEvent = createWideEvent('translation_request')
         .set('translation.term', term)
         .set('translation.language', language)
         .set('translation.context_length', contextSentence.length)
-        .set('translation.model', AI_MODELS.fast)
+        .set('translation.model', aiModelRoute("meaningGeneration", accessPlanKey).primary.model)
         .startTiming('llm_call');
 
     try {
@@ -362,7 +420,7 @@ The selected characters may begin or end mid-word, include a typo-like fragment,
 
 Then provide the meaning, grammatical context, and context translation for the resolved term as used in this specific context. Do not describe the user selection as OCR or malformed text.
 `.trim(),
-            { model: "fast", temperature: 0.2, name: "context_aware_meaning" },
+            { model: "meaningGeneration", temperature: 0.2, name: "context_aware_meaning", accessPlanKey },
         );
 
         wideEvent
@@ -395,7 +453,8 @@ const meaningSuggestionSchema = z.object({
 
 export const generateMeaningSuggestions = async (
     term: string,
-    language: string
+    language: string,
+    accessPlanKey?: string,
 ): Promise<MeaningSuggestion[]> => {
     const result = await structuredOutput(
         meaningSuggestionSchema,
@@ -409,7 +468,7 @@ For each meaning, include:
 - contextPhrase: an example sentence in ${language}
 - contextTranslation: English translation of the example sentence
 `.trim(),
-        { model: "fast", temperature: 0.4, name: "meaning_suggestions" },
+        { model: "meaningGeneration", temperature: 0.4, name: "meaning_suggestions", accessPlanKey },
     );
     return result.meanings;
 };
@@ -422,6 +481,7 @@ export async function generateDistractors(
     correctTerm: string,
     contextPhrase: string,
     language: string,
+    accessPlanKey?: string,
 ): Promise<string[]> {
     try {
         const result = await structuredOutput(
@@ -435,7 +495,7 @@ Correct word: "${correctTerm}"
 
 The distractors must be real ${language} words, grammatically plausible, clearly different in meaning, and appropriate for learners.
 `.trim(),
-            { model: "fast", temperature: 0.5, name: "practice_distractors" },
+            { model: "practiceDistractors", temperature: 0.5, name: "practice_distractors", accessPlanKey },
         );
         return shuffleRandomly([correctTerm, ...result.distractors]);
     } catch (error) {
@@ -444,7 +504,11 @@ The distractors must be real ${language} words, grammatically plausible, clearly
     }
 }
 
-export async function generateContextIfNeeded(term: string, language: string): Promise<Meaning> {
+export async function generateContextIfNeeded(
+    term: string,
+    language: string,
+    accessPlanKey?: string,
+): Promise<Meaning> {
     return await structuredOutput(
         z.object({
             grammaticalContext: z.string(),
@@ -456,7 +520,7 @@ export async function generateContextIfNeeded(term: string, language: string): P
 Generate a simple, natural context sentence for the ${language} word "${term}".
 Return a learner-friendly meaning, grammatical context, context sentence, and English translation.
 `.trim(),
-        { model: "fast", temperature: 0.4, name: "term_context" },
+        { model: "meaningGeneration", temperature: 0.4, name: "term_context", accessPlanKey },
     );
 }
 
@@ -471,7 +535,7 @@ export const transcribeAudio = async (
     const file = await toFile(audio, `recording.${extension}`, { type: mimeType || "audio/webm" });
     const response = await openai.audio.transcriptions.create({
         file,
-        model: AI_MODELS.transcription,
+        model: SPECIALIZED_AI_MODELS.transcription,
         language: language.length === 2 ? language : undefined,
         prompt: `Transcribe raw speech for a language learner. Learning language: ${language}. Preserve fillers, hesitations, and stutters. Do not translate.`,
     });
@@ -503,7 +567,7 @@ export const generateSpeechFile = async (
     const openai = new OpenAI({ apiKey: getOpenAIApiKey() });
     const voice = OPENAI_TTS_VOICE_MAP[options.voiceId] || OPENAI_TTS_VOICE_MAP["female-1"];
     const response = await openai.audio.speech.create({
-        model: AI_MODELS.tts,
+        model: SPECIALIZED_AI_MODELS.speech,
         voice,
         input: text,
         instructions: options.instructions,

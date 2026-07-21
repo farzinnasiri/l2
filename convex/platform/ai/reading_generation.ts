@@ -34,6 +34,7 @@ export type ReadingGenerationProfile = {
     proficiencyLevel: 1 | 2 | 3 | 4 | 5 | 6;
     coachStyle: 1 | 2 | 3 | 4 | 5;
     learningGoals: Array<1 | 2 | 3 | 4 | 5>;
+    accessPlanKey: string;
 };
 
 export type GeneratedReadingInput = {
@@ -144,9 +145,10 @@ Return only JSON with this exact shape:
 
     const response = await webSearchTextOutput(prompt, {
         name: "daily_digest_content",
-        model: "content",
+        model: "dailyReading",
         temperature: 0.35,
         maxTokens: 4000,
+        accessPlanKey: profile.accessPlanKey,
     });
     const generated = generatedReadingSchema.parse(extractJson(response));
     return {

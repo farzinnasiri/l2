@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { ConvexError, v } from "convex/values";
 import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { AI_MODELS } from "../src/platform/ai/models";
+import { SPECIALIZED_AI_MODELS } from "../src/platform/ai/models";
 import { generateSpeechFile } from "../src/platform/ai/service";
 import {
   COMMITMENT_NARRATION,
@@ -35,7 +35,7 @@ export const generateAll = action({
           text: script.text,
           direction: COMMITMENT_NARRATION_DIRECTION,
           voice: COMMITMENT_NARRATION_VOICE,
-          model: AI_MODELS.tts,
+          model: SPECIALIZED_AI_MODELS.speech,
           version: COMMITMENT_NARRATION_VERSION,
         }))
         .digest("hex");
@@ -61,7 +61,7 @@ export const generateAll = action({
           storageId,
           contentHash,
           voice: COMMITMENT_NARRATION_VOICE,
-          model: AI_MODELS.tts,
+          model: SPECIALIZED_AI_MODELS.speech,
         },
       );
       if (replacedStorageId) await ctx.storage.delete(replacedStorageId);

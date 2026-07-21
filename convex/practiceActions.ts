@@ -7,7 +7,7 @@ import { generateTasks, type PracticeTask } from "../src/domains/practice/logic"
 import { generateDistractors } from "../src/platform/ai/service";
 import { termId, type Term } from "../src/domains/vocabulary/model";
 import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { withL2AiTrace } from "./platform/observability/ai_telemetry";
 
 const DISTRACTOR_TIMEOUT_MS = 5000;
@@ -44,7 +44,10 @@ export const generatePracticeTasks = action({
   handler: async (ctx, args): Promise<PracticeTask[]> => {
     const preparation = await ctx.runQuery(internal.practice.getTermsForTaskGeneration, {
       sessionId: args.sessionId,
-    }) as { userId: string; terms: Doc<"terms">[]; language: Doc<"practiceSessions">["language"] };
+    }) as { userId: Id<"users">; terms: Doc<"terms">[]; language: Doc<"practiceSessions">["language"] };
+    const accessPlanKey: string = await ctx.runQuery(internal.accessPlans.getAccessPlanForUser, {
+      userId: preparation.userId,
+    });
     const termDocs = preparation.terms as Doc<"terms">[];
     const language = preparation.language;
     const terms = termDocs.map(termFromDoc);
@@ -85,7 +88,7 @@ export const generatePracticeTasks = action({
 
       try {
         const options = await withTimeout(
-          generateDistractors(task.term.term, recallPrompt, language),
+          generateDistractors(task.term.term, recallPrompt, language, accessPlanKey),
           DISTRACTOR_TIMEOUT_MS,
         );
         return { ...task, options };

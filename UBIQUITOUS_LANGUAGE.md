@@ -74,7 +74,7 @@
 
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
-| **Access Plan** | A versioned commercial or operational definition of coach access. | Subscription, tier, policy |
+| **Access Plan** | A versioned commercial or operational definition that selects coach access and AI model policy. | Subscription, tier, policy |
 | **Coach Entitlement** | The effective coach-access configuration resolved for a learner. | Access, plan, permissions |
 | **Access Grant** | A time-bounded or manual override to a learner's normal entitlement. | Exception, permission, admin access |
 | **Coach Policy** | The versioned rules and limits used to derive coach capabilities. | Settings, plan, configuration |
@@ -85,6 +85,9 @@
 | **Capability Decision** | The current allow/deny result for one coach capability and its relevant timing. | Access check, availability, claim |
 | **Access Claim** | A short-lived reservation authorizing a specific coach operation. | Lease, lock, permission |
 | **Usage Budget** | A period-bounded allowance for limited coach use. | Limit, quota, allowance |
+| **AI Workload** | A stable product task that requires model inference, independent of its current provider or model. | Model alias, AI feature |
+| **AI Model Policy** | A versioned mapping from AI workloads to model routes selected by an access plan. | Model config, AI settings |
+| **Model Route** | The provider, model, and reasoning effort used for one AI workload. | Model name, endpoint |
 
 ## Relationships
 
@@ -123,6 +126,9 @@
   **Coach Appointment**, and **Usage Budget** determine a **Capability Decision**.
 - An allowed **Capability Decision** may produce an **Access Claim** for one
   coach operation.
+- An **Access Plan** selects one **AI Model Policy**. The policy resolves each
+  **AI Workload** to a **Model Route**; learner and administrator roles do not
+  select models.
 
 ## Example dialogue
 

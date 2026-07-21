@@ -37,6 +37,7 @@ export async function runCoachTurn(request: CoachRuntimeRequest) {
     model,
     temperature: request.temperature,
     maxTokens: request.maxTokens,
+    accessPlanKey: request.profile.accessPlanKey,
   });
   if (!response?.trim()) throw new Error("Coach returned an empty response");
   return response.trim();

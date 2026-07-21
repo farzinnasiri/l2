@@ -14,6 +14,7 @@ export type CoachProfile = Doc<"users"> & {
     learningGoals: NonNullable<Doc<"learningProfiles">["learningGoals"]>;
     trainingRhythm: NonNullable<Doc<"learningProfiles">["trainingRhythm"]>;
     exposureChannels: NonNullable<Doc<"learningProfiles">["exposureChannels"]>;
+    accessPlanKey: string;
   };
 export type ResolvedConversationFocus =
   | {

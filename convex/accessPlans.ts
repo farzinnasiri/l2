@@ -51,8 +51,18 @@ export const getCurrentAccount = internalQuery({
       ctx.db.get(userId),
       resolveCoachEntitlement(ctx, userId),
     ]);
-    return user ? { ...user, unrestrictedAccess: entitlement.unrestrictedAll } : null;
+    return user ? {
+      ...user,
+      unrestrictedAccess: entitlement.unrestrictedAll,
+      accessPlanKey: entitlement.planKey,
+    } : null;
   },
+});
+
+export const getAccessPlanForUser = internalQuery({
+  args: { userId: v.id("users") },
+  returns: v.string(),
+  handler: async (ctx, args) => (await resolveCoachEntitlement(ctx, args.userId)).planKey,
 });
 
 export const seedBase = internalMutation({

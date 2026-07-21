@@ -176,5 +176,6 @@ Return only the structured scenario.
     model: "roleplayScenario",
     temperature: 0.7,
     name: "roleplay_scenario",
+    accessPlanKey: profile.accessPlanKey,
   }) as RoleplayScenario;
 }

@@ -43,7 +43,11 @@ async function accessIdentity(ctx: Parameters<typeof resolveCoachEntitlement>[0]
   return { user, learningProfile };
 }
 
-function coachProfile(user: Doc<"users">, profile: Doc<"learningProfiles">) {
+function coachProfile(
+  user: Doc<"users">,
+  profile: Doc<"learningProfiles">,
+  accessPlanKey: string,
+) {
   return {
     ...user,
     learningProfileId: profile._id,
@@ -55,6 +59,7 @@ function coachProfile(user: Doc<"users">, profile: Doc<"learningProfiles">) {
     learningGoals: profile.learningGoals ?? [],
     trainingRhythm: profile.trainingRhythm ?? "flow",
     exposureChannels: profile.exposureChannels ?? ["l2_only"],
+    accessPlanKey,
   };
 }
 
@@ -87,7 +92,7 @@ export const reserve = internalMutation({
         accessMode: existingClaim.accessMode,
         appointmentId: existingClaim.occurrenceId,
         leaseExpiresAt: existingClaim.leaseExpiresAt,
-        profile: coachProfile(user, learningProfile),
+        profile: coachProfile(user, learningProfile, entitlement.planKey),
         policyVersion: entitlement.policyVersion,
       };
     }
@@ -209,7 +214,7 @@ export const reserve = internalMutation({
     const claimId = existingClaim
       ? (await ctx.db.patch(existingClaim._id, claim), existingClaim._id)
       : await ctx.db.insert("coachAccessClaims", claim);
-    return { claimId, acquired: true, accessMode, appointmentId: appointment?._id, leaseExpiresAt, profile: coachProfile(user, learningProfile), policyVersion: entitlement.policyVersion };
+    return { claimId, acquired: true, accessMode, appointmentId: appointment?._id, leaseExpiresAt, profile: coachProfile(user, learningProfile, entitlement.planKey), policyVersion: entitlement.policyVersion };
   },
 });
 

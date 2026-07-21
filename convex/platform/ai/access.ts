@@ -41,5 +41,6 @@ export async function requireAiAccess(
     learningGoals: learningProfile.learningGoals ?? [],
     trainingRhythm: learningProfile.trainingRhythm ?? "flow",
     exposureChannels: learningProfile.exposureChannels ?? ["l2_only"],
+    accessPlanKey: account.accessPlanKey,
   };
 }

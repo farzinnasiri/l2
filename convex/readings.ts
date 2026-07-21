@@ -13,6 +13,7 @@ import { decideDailyDelivery } from "../src/domains/reading/delivery-policy";
 import { completeReadingLearningActivity } from "./domains/learning_plan/evidence";
 import { emitSuccess } from "./platform/observability/wide_events";
 import { readingProgressChange } from "./domains/reading/progress";
+import { resolveCoachEntitlement } from "./domains/coach_access/policy";
 import {
   currentDailyDeliveryState,
   insertDailyReading,
@@ -207,6 +208,7 @@ export const prepareGeneration = internalMutation({
       .order("desc")
       .take(12);
     const now = Date.now();
+    const entitlement = await resolveCoachEntitlement(ctx, user._id);
     if (existingLog) {
       await ctx.db.patch(existingLog._id, {
         status: "running",
@@ -245,6 +247,7 @@ export const prepareGeneration = internalMutation({
         interests: learningProfile.interests ?? [],
         coachStyle: learningProfile.persona!,
         learningGoals: learningProfile.learningGoals ?? [],
+        accessPlanKey: entitlement.planKey,
       },
     };
   },

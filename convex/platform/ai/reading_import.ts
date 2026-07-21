@@ -7,8 +7,8 @@ import {
 import { ChatOpenRouter } from "@langchain/openrouter";
 import { z } from "zod";
 import type { LanguageCode } from "@/domains/learning-profile/languages";
-import { READING_IMPORT_MODEL } from "@/domains/reading/import-config";
 import { observeLangChainCall } from "@/platform/ai/service";
+import { aiModelRoute } from "@/platform/ai/models";
 import {
     assertImportPreserved,
     type CanonicalImportedReading,
@@ -66,10 +66,14 @@ function openRouterKey() {
     return key;
 }
 
-function model(maxTokens = 16_000) {
+function model(accessPlanKey?: string, maxTokens = 16_000) {
+    const route = aiModelRoute("readingImport", accessPlanKey).primary;
+    if (route.provider !== "openrouter") {
+        throw new Error("PDF reading import currently requires an OpenRouter model route.");
+    }
     return new ChatOpenRouter({
         apiKey: openRouterKey(),
-        model: READING_IMPORT_MODEL,
+        model: route.model,
         temperature: 0.1,
         maxTokens,
         siteName: "L2",
@@ -136,7 +140,9 @@ export function fileBlockForOpenRouter(file: { bytes: Uint8Array; mimeType: stri
 async function transcribeImages(
     files: Array<{ bytes: Uint8Array; mimeType: string }>,
     learningLanguage: LanguageCode,
+    accessPlanKey?: string,
 ): Promise<string> {
+    const route = aiModelRoute("readingImport", accessPlanKey).primary;
     const messages = [
         new SystemMessage(`
 Transcribe all meaningful ${learningLanguage} reading text visible in these page images, preserving their supplied order.
@@ -159,13 +165,13 @@ Rules:
         messages,
         {
             operation: "reading_import_transcribe_images",
-            provider: "openrouter",
-            model: READING_IMPORT_MODEL,
+            provider: route.provider,
+            model: route.model,
             baseUrl: "https://openrouter.ai/api/v1",
             modelParameters: { temperature: 0.1, max_tokens: 12_000 },
         },
         async () => {
-            const response = await model(12_000).invoke(messages);
+            const response = await model(accessPlanKey, 12_000).invoke(messages);
             const value = textContent(response.content).trim();
             return { response, value };
         },
@@ -177,13 +183,15 @@ Rules:
 async function canonicalizeSource(input: {
     source: Exclude<ImportSource, { kind: "images" }>;
     learningLanguage: LanguageCode;
+    accessPlanKey?: string;
 }): Promise<CanonicalReading> {
+    const route = aiModelRoute("readingImport", input.accessPlanKey).primary;
     const configuredModel = input.source.kind === "pdf"
-        ? model().withConfig({
+        ? model(input.accessPlanKey).withConfig({
             response_format: { type: "json_object" },
             plugins: [{ id: "file-parser", pdf: { engine: "cloudflare-ai" } }],
         })
-        : model().withConfig({ response_format: { type: "json_object" } });
+        : model(input.accessPlanKey).withConfig({ response_format: { type: "json_object" } });
 
     const sourceKind = input.source.kind;
     const system = new SystemMessage(`
@@ -227,8 +235,8 @@ Return one JSON object with exactly this shape:
         [system, human],
         {
             operation: `reading_import_canonicalize_${sourceKind}`,
-            provider: "openrouter",
-            model: READING_IMPORT_MODEL,
+            provider: route.provider,
+            model: route.model,
             baseUrl: "https://openrouter.ai/api/v1",
             modelParameters: { temperature: 0.1, max_tokens: 16_000 },
         },
@@ -244,18 +252,25 @@ Return one JSON object with exactly this shape:
 export async function extractCanonicalReading(input: {
     source: ImportSource;
     learningLanguage: LanguageCode;
+    accessPlanKey?: string;
 }): Promise<CanonicalReading> {
     if (input.source.kind !== "images") {
         return canonicalizeSource(input as {
             source: Exclude<ImportSource, { kind: "images" }>;
             learningLanguage: LanguageCode;
+            accessPlanKey?: string;
         });
     }
 
-    const transcription = await transcribeImages(input.source.files, input.learningLanguage);
+    const transcription = await transcribeImages(
+        input.source.files,
+        input.learningLanguage,
+        input.accessPlanKey,
+    );
     const reading = await canonicalizeSource({
         source: { kind: "text", text: transcription },
         learningLanguage: input.learningLanguage,
+        accessPlanKey: input.accessPlanKey,
     });
     assertImportPreserved(transcription, reading satisfies CanonicalImportedReading);
     return reading;

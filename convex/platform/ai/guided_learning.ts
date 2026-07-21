@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { buildStableCoachContext, logCoachPromptStack, type CoachPromptMessage } from "@/domains/coaching/prompt-stack";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
-import { createChatModel, observeLangChainCall } from "@/platform/ai/service";
-import { AI_MODELS } from "@/platform/ai/models";
+import { structuredOutput } from "@/platform/ai/service";
 import { GUIDED_LEARNING_HARD_TURN_LIMIT, GUIDED_LEARNING_SOFT_TURN_TARGET } from "@/domains/guided-learning/policy";
 import { formatTeachingBrief } from "@/domains/guided-learning/curriculum";
 import type {
@@ -12,10 +11,6 @@ import type {
   GuidedLearningSupport,
   GuidedLearningTurn,
 } from "@/domains/guided-learning/model";
-
-function createGuidedLearningModel(temperature = 0.45) {
-  return createChatModel("guidedLearning", temperature);
-}
 
 const guidedLearningTurnSchema = z.object({
   message: z.string().min(1),
@@ -179,30 +174,14 @@ export async function generateGuidedLearningTurn(
     { role: "user", content: context.userMessage },
   ];
   logCoachPromptStack("guided_learning", messages);
-  const model = createGuidedLearningModel();
-  const structured = model.withStructuredOutput(guidedLearningTurnSchema, {
-    name: "guided_learning_turn",
-    strict: true,
-    includeRaw: true,
-  });
-  return await observeLangChainCall(
+  return await structuredOutput(
+    guidedLearningTurnSchema,
     messages,
     {
-      operation: "guided_learning_turn",
-      provider: "openai",
-      model: AI_MODELS.guidedLearning,
-      modelParameters: { temperature: 0.45 },
-    },
-    async () => {
-      const result = await structured.invoke(messages);
-      if (result.parsed === null) {
-        throw new Error("AI returned invalid structured output for guided learning");
-      }
-      return {
-        response: result.raw,
-        value: result.parsed as GuidedLearningTurn,
-        output: result.parsed,
-      };
+      name: "guided_learning_turn",
+      model: "guidedLearning",
+      temperature: 0.45,
+      accessPlanKey: context.profile.accessPlanKey,
     },
   );
 }

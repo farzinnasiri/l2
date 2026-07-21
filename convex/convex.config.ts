@@ -14,6 +14,10 @@ const app = defineApp({
     WEB_PUSH_VAPID_PRIVATE_KEY: v.optional(v.string()),
     WEB_PUSH_VAPID_SUBJECT: v.optional(v.string()),
     BOOTSTRAP_ADMIN_EMAIL: v.optional(v.string()),
+    OPENAI_API_KEY: v.string(),
+    OPENROUTER_API_KEY: v.string(),
+    TTS_FEMALE_VOICE: v.optional(v.string()),
+    TTS_MALE_VOICE: v.optional(v.string()),
   },
 });
 app.use(migrations);

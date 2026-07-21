@@ -397,6 +397,7 @@ export const coachProfileValidator = v.object({
   learningGoals: v.array(learningGoalValidator),
   trainingRhythm: trainingRhythmValidator,
   exposureChannels: v.array(exposureChannelValidator),
+  accessPlanKey: v.string(),
 });
 
 export const practiceSessionStatusValidator = v.union(

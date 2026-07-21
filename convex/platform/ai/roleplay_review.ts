@@ -59,6 +59,7 @@ type GenerateRoleplayReviewInput = {
   pace: RoleplayReviewPace | null;
   transcript: string;
   existingLearningFocuses: ExistingRoleplayLearningFocus[];
+  accessPlanKey?: string;
 };
 
 export async function generateRoleplayReview(input: GenerateRoleplayReviewInput) {
@@ -133,6 +134,6 @@ Keep every field short:
 - nextActionProposals: matchKey or null, stable canonicalIssue, short English title, and one-line English detail with target-language examples only when required
 Do not use mock scores. Base all scores and answers on the transcript above.
 `.trim(),
-    { model: "roleplayReviewer", temperature: 0.2, reasoningEffort: "low", name: "roleplay_review" },
+    { model: "roleplayReviewer", temperature: 0.2, name: "roleplay_review", accessPlanKey: input.accessPlanKey },
   );
 }

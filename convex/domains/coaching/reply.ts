@@ -68,7 +68,7 @@ export async function generateCoachReply(context: CoachTurnContext): Promise<Gen
       userMessage: `[${promptTimestamp(new Date())}] ${context.userMessage}`,
     });
     logCoachPromptStack("general", messages);
-    return await runGeneralConversationTurn(messages);
+    return await runGeneralConversationTurn(messages, context.profile.accessPlanKey);
   }
 
   const content = await runCoachTurn({
