@@ -12,6 +12,7 @@ export function initializePostHog(): void {
         api_host: host,
         defaults: "2026-05-30",
         autocapture: false,
+        capture_dead_clicks: false,
         capture_pageview: false,
         capture_pageleave: false,
         disable_session_recording: true,

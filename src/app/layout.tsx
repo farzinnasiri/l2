@@ -17,7 +17,7 @@ import { buildThemeColorBootstrapScript } from "@/platform/browser/theme-color-b
 import { PostHogObservability } from "@/platform/observability/posthog-observability";
 import { CoachAccessProvider } from "@/domains/coach-access/ui/coach-access-provider";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], preload: false });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://myl2.app"),

@@ -19,20 +19,24 @@ export const EXPOSURE_SOURCES = [
   { value: "music", label: "Music", visualDefault: false },
   { value: "audiobook", label: "Audiobook", visualDefault: false },
   { value: "social_video", label: "Social video", visualDefault: true },
-  { value: "other", label: "Other", visualDefault: false },
+  { value: "other", label: "Other", visualDefault: undefined },
 ] as const;
 
 export type ExposureSource = (typeof EXPOSURE_SOURCES)[number]["value"];
 
+export function sourceHasVisuals(source?: ExposureSource) {
+  return EXPOSURE_SOURCES.find((item) => item.value === source)?.visualDefault;
+}
+
 export const EXPOSURE_TOPICS = [
-  "Everyday life",
-  "Culture",
-  "Comedy",
-  "News",
-  "Sport",
-  "Technology",
-  "History",
-  "Science",
+  { value: "Everyday life", label: "Everyday life", emoji: "☕" },
+  { value: "Culture", label: "Culture", emoji: "🎭" },
+  { value: "Comedy", label: "Comedy", emoji: "😄" },
+  { value: "News", label: "News", emoji: "📰" },
+  { value: "Sport", label: "Sport", emoji: "⚽" },
+  { value: "Technology", label: "Technology", emoji: "💻" },
+  { value: "History", label: "History", emoji: "🏛️" },
+  { value: "Science", label: "Science", emoji: "🔬" },
 ] as const;
 
 const BASE_EFFECTIVE_MINUTES: Record<number, number> = {

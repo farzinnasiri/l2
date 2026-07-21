@@ -5,7 +5,7 @@ import { collectLearningPlanState } from "./domains/learning_plan/evidence";
 import { validatedLocalDate } from "./domains/learning_plan/time";
 import { emitSuccess } from "./platform/observability/wide_events";
 import { comprehensionLevelValidator, exposureSourceValidator } from "./schemaValidators";
-import { dailyExposureTarget, EXPOSURE_POLICY_VERSION } from "../src/domains/learning-plan/exposure";
+import { dailyExposureTarget, EXPOSURE_POLICY_VERSION, sourceHasVisuals } from "../src/domains/learning-plan/exposure";
 
 const MAX_DURATION_MINUTES = 12 * 60;
 const MAX_TOPICS = 8;
@@ -28,7 +28,6 @@ export const log = mutation({
     durationMinutes: v.number(),
     comprehensionLevel: comprehensionLevelValidator,
     source: v.optional(exposureSourceValidator),
-    hadVisuals: v.optional(v.boolean()),
     topics: v.array(v.string()),
     note: v.optional(v.string()),
   },
@@ -69,7 +68,7 @@ export const log = mutation({
       comprehensionLevel: args.comprehensionLevel,
       targetEffectiveMinutes,
       source: args.source,
-      hadVisuals: args.hadVisuals,
+      hadVisuals: sourceHasVisuals(args.source),
       topics,
       note,
       policyVersion: EXPOSURE_POLICY_VERSION,
@@ -81,7 +80,7 @@ export const log = mutation({
       "exposure.duration_minutes": args.durationMinutes,
       "exposure.comprehension_level": args.comprehensionLevel,
       "exposure.source": args.source ?? "unspecified",
-      "exposure.had_visuals": args.hadVisuals ?? "unspecified",
+      "exposure.had_visuals": sourceHasVisuals(args.source) ?? "unspecified",
       "exposure.topic_count": topics.length,
     });
     return entryId;

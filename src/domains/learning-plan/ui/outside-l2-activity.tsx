@@ -1,18 +1,31 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties, type FormEvent } from "react";
+import {
+  useMemo,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useMutation } from "convex/react";
 import { toast } from "sonner";
 import {
   AudioLines,
+  BookOpenText,
   Check,
   ChevronDown,
+  CircleEllipsis,
+  Clapperboard,
   Clock3,
-  Eye,
-  EyeOff,
+  FileText,
   Headphones,
+  Music2,
   Plus,
-  Tag,
+  Podcast,
+  Smartphone,
+  SquarePlay,
+  Tags,
+  type LucideIcon,
 } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -20,7 +33,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -30,6 +42,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import {
   COMPREHENSION_LEVELS,
   EXPOSURE_SOURCES,
@@ -40,6 +53,10 @@ import {
   type ExposureSource,
 } from "../exposure";
 import styles from "./outside-l2-activity.module.css";
+import {
+  DurationDial,
+  MAX_DURATION_MINUTES,
+} from "./duration-dial";
 
 type OutsideL2Summary = {
   durationMinutes: number;
@@ -58,24 +75,98 @@ type LogContext = {
   languageLabel: string;
 };
 
-const DURATION_PRESETS = [15, 30, 60, 90];
+type OptionalSectionKey = "source" | "topics" | "note";
+
 const SHORT_LEVEL_LABELS = ["Passive", "Bits", "Gist", "Most", "Full"];
+const COMPREHENSION_COLORS = [
+  "oklch(0.55 0.025 252)",
+  "oklch(0.64 0.16 45)",
+  "oklch(0.68 0.14 84)",
+  "oklch(0.59 0.13 187)",
+  "oklch(0.54 0.15 151)",
+] as const;
+
+const SOURCE_ICONS: Record<ExposureSource, LucideIcon> = {
+  youtube: SquarePlay,
+  film_tv: Clapperboard,
+  podcast: Podcast,
+  music: Music2,
+  audiobook: BookOpenText,
+  social_video: Smartphone,
+  other: CircleEllipsis,
+};
 
 function progressCopy(summary: OutsideL2Summary) {
-  if (summary.completed) return `${formatExposureDuration(summary.durationMinutes)} logged · today’s input is covered`;
-  if (summary.durationMinutes > 0) return `${formatExposureDuration(summary.durationMinutes)} logged · ${Math.round(summary.progress * 100)}% of today’s goal`;
-  return `About ${formatExposureDuration(summary.suggestedMinutes)} today · comprehension adjusts the goal`;
+  if (summary.completed) return `${formatExposureDuration(summary.durationMinutes)} added · today is covered`;
+  if (summary.durationMinutes > 0) return `${formatExposureDuration(summary.durationMinutes)} added today`;
+  return summary.suggestedMinutes ? `About ${formatExposureDuration(summary.suggestedMinutes)} today` : "Add some time today";
+}
+
+function OptionalSection({
+  sectionKey,
+  activeSection,
+  icon: Icon,
+  title,
+  summary,
+  onToggle,
+  children,
+}: {
+  sectionKey: OptionalSectionKey;
+  activeSection: OptionalSectionKey | null;
+  icon: LucideIcon;
+  title: string;
+  summary: string;
+  onToggle: (section: OptionalSectionKey) => void;
+  children: ReactNode;
+}) {
+  const open = activeSection === sectionKey;
+  return (
+    <section className="border-t border-border/70">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={`exposure-${sectionKey}`}
+        onClick={() => onToggle(sectionKey)}
+        className="flex min-h-14 w-full items-center gap-3 rounded-sm py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className={cn(
+          "grid size-9 shrink-0 place-items-center rounded-full transition-colors duration-[var(--duration-fast)]",
+          open ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+        )}>
+          <Icon className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">{title}</span>
+          <span className="block truncate text-xs text-muted-foreground">{summary}</span>
+        </span>
+        <ChevronDown className={cn(
+          "size-4 shrink-0 text-muted-foreground transition-transform duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] motion-reduce:transition-none",
+          open && "rotate-180",
+        )} />
+      </button>
+      <div
+        id={`exposure-${sectionKey}`}
+        className={cn(styles.disclosure, open && styles.disclosureOpen)}
+        aria-hidden={!open}
+        inert={!open}
+      >
+        <div>
+          <div className="pb-5 pl-12 pt-2">{children}</div>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summary; context: LogContext }) {
   const logExposure = useMutation(api.exposure.log);
   const removeExposure = useMutation(api.exposure.remove);
+  const { playSound } = useSoundEffects();
   const [open, setOpen] = useState(false);
-  const [durationMinutes, setDurationMinutes] = useState(Math.min(240, Math.max(15, summary.suggestedMinutes)));
+  const [durationMinutes, setDurationMinutes] = useState(Math.min(MAX_DURATION_MINUTES, Math.max(15, summary.suggestedMinutes)));
   const [comprehensionLevel, setComprehensionLevel] = useState<ComprehensionLevel>(2);
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<OptionalSectionKey | null>(null);
   const [source, setSource] = useState<ExposureSource | null>(null);
-  const [hadVisuals, setHadVisuals] = useState<boolean | null>(null);
   const [topics, setTopics] = useState<string[]>([]);
   const [customTopic, setCustomTopic] = useState("");
   const [note, setNote] = useState("");
@@ -86,22 +177,39 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
     () => effectiveExposureMinutes(durationMinutes, comprehensionLevel),
     [comprehensionLevel, durationMinutes],
   );
+  const effectiveMinutesRemaining = Math.max(0, summary.targetEffectiveMinutes - summary.effectiveMinutes);
+  const minutesNeededForGoal = effectiveMinutesRemaining === 0
+    ? 0
+    : Math.ceil((effectiveMinutesRemaining / comprehension.multiplier) / 5) * 5;
   const projectedProgress = Math.min(1, (summary.effectiveMinutes + effectiveMinutes) / summary.targetEffectiveMinutes);
+  const selectedSource = EXPOSURE_SOURCES.find((item) => item.value === source);
+  const selectedSourceLabel = selectedSource?.label ?? "Where it came from";
+  const selectedTopicSummary = topics.length === 0
+    ? "What it was about"
+    : topics.length === 1
+      ? topics[0]
+      : `${topics.length} topics selected`;
+  const noteSummary = note.trim() ? "Note added" : "Anything worth remembering";
   const sliderStyle = {
-    "--duration-fill": `${((durationMinutes - 5) / (240 - 5)) * 100}%`,
-    "--comprehension-fill": `${(comprehensionLevel / 4) * 100}%`,
+    "--comprehension-color": COMPREHENSION_COLORS[comprehensionLevel],
   } as CSSProperties;
+
+  const chooseComprehension = (level: ComprehensionLevel) => {
+    if (level === comprehensionLevel) return;
+    setComprehensionLevel(level);
+    playSound("interaction.subtle");
+  };
 
   const chooseSource = (value: ExposureSource) => {
     setSource((current) => current === value ? null : value);
-    const selected = EXPOSURE_SOURCES.find((item) => item.value === value);
-    if (selected && source !== value) setHadVisuals(selected.visualDefault);
+    playSound("interaction.toggle");
   };
 
   const toggleTopic = (topic: string) => {
     setTopics((current) => current.includes(topic)
       ? current.filter((item) => item !== topic)
       : current.length < 8 ? [...current, topic] : current);
+    playSound("interaction.toggle");
   };
 
   const addCustomTopic = () => {
@@ -109,14 +217,20 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
     if (!topic || topics.includes(topic) || topics.length >= 8) return;
     setTopics((current) => [...current, topic]);
     setCustomTopic("");
+    playSound("interaction.confirm");
+  };
+
+  const toggleSection = (section: OptionalSectionKey) => {
+    const opening = activeSection !== section;
+    setActiveSection(opening ? section : null);
+    playSound(opening ? "overlay.expand" : "overlay.collapse");
   };
 
   const reset = () => {
-    setDurationMinutes(Math.min(240, Math.max(15, summary.suggestedMinutes)));
+    setDurationMinutes(Math.min(MAX_DURATION_MINUTES, Math.max(15, summary.suggestedMinutes)));
     setComprehensionLevel(2);
-    setDetailsOpen(false);
+    setActiveSection(null);
     setSource(null);
-    setHadVisuals(null);
     setTopics([]);
     setCustomTopic("");
     setNote("");
@@ -134,21 +248,22 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
         durationMinutes,
         comprehensionLevel,
         source: source ?? undefined,
-        hadVisuals: hadVisuals ?? undefined,
         topics,
         note: note.trim() || undefined,
       });
+      playSound("notification.success");
       setOpen(false);
       reset();
-      toast.success(`${formatExposureDuration(durationMinutes)} of ${context.languageLabel} logged`, {
-        description: projectedProgress >= 1 ? "That covers today’s outside input." : "Your Battery and consistency have been updated.",
+      toast.success(`${formatExposureDuration(durationMinutes)} of ${context.languageLabel} added`, {
+        description: projectedProgress >= 1 ? "That is enough for today." : "Your Battery and consistency have been updated.",
         action: {
           label: "Undo",
           onClick: () => void removeExposure({ learningProfileId: context.learningProfileId, entryId }),
         },
       });
     } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Could not log this exposure");
+      playSound("notification.error");
+      toast.error(reason instanceof Error ? reason.message : "Could not save this time");
     } finally {
       setSaving(false);
     }
@@ -158,13 +273,13 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
     <Dialog open={open} onOpenChange={setOpen}>
       <section className="mt-4" aria-labelledby="outside-l2-heading">
         <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
-          <span id="outside-l2-heading">Outside L2</span>
+          <span id="outside-l2-heading">{context.languageLabel} in your day</span>
           <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-[0.08em]">Optional</span>
         </div>
         <DialogTrigger asChild>
           <button
             type="button"
-            className="group flex min-h-16 w-full items-center gap-3 border-y border-border/60 py-2 text-left transition-[background-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:bg-muted/35 active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group flex min-h-16 w-full items-center gap-3 border-y border-border/60 px-3 py-2 text-left transition-[background-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:bg-muted/35 active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4"
           >
             <span className={cn(
               "relative grid size-10 shrink-0 place-items-center rounded-full",
@@ -179,10 +294,12 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
               )}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">Spend time with real {context.languageLabel}</span>
+              <span className="block text-sm font-semibold">Spend time with {context.languageLabel}</span>
               <span className="block truncate text-xs text-muted-foreground">{progressCopy(summary)}</span>
             </span>
-            <span className="shrink-0 text-xs font-semibold text-primary">{summary.durationMinutes ? "Log more" : "Log input"}</span>
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
+              <Plus className="size-3.5" /> Add
+            </span>
           </button>
         </DialogTrigger>
       </section>
@@ -191,55 +308,29 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
         <form onSubmit={submit} style={sliderStyle}>
           <DialogHeader className="border-b border-border/70 px-5 pb-5 pt-6 text-left sm:px-7">
             <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-              <AudioLines className="size-4" /> Outside L2
+              <AudioLines className="size-4" /> {context.languageLabel} in your day
             </div>
-            <DialogTitle className="pr-10 text-2xl tracking-[-0.03em]">Log real-world {context.languageLabel}</DialogTitle>
-            <DialogDescription>
-              Duration and comprehension are enough. Everything else is optional.
-            </DialogDescription>
+            <DialogTitle className="pr-10 text-2xl tracking-[-0.03em]">Add {context.languageLabel} time</DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-7 px-5 py-6 sm:px-7">
-            <fieldset className="space-y-4">
-              <legend className="flex w-full items-end justify-between gap-3">
-                <span className="text-sm font-semibold">How long?</span>
-                <span className="text-2xl font-bold tracking-[-0.04em] tabular-nums">{formatExposureDuration(durationMinutes)}</span>
-              </legend>
-              <input
-                type="range"
-                min={5}
-                max={240}
-                step={5}
+          <div className="px-5 py-6 sm:px-7">
+            <fieldset className="space-y-3 pb-8">
+              <legend className="text-sm font-semibold">How long?</legend>
+              <DurationDial
                 value={durationMinutes}
-                onChange={(event) => setDurationMinutes(Number(event.target.value))}
-                aria-label="Exposure duration"
-                aria-valuetext={formatExposureDuration(durationMinutes)}
-                className={cn(styles.range, styles.durationRange)}
+                goalMinutes={minutesNeededForGoal}
+                goalComplete={summary.completed}
+                onChange={setDurationMinutes}
+                onCommit={() => playSound("interaction.subtle")}
               />
-              <div className="grid grid-cols-4 gap-2">
-                {DURATION_PRESETS.map((minutes) => (
-                  <button
-                    key={minutes}
-                    type="button"
-                    aria-pressed={durationMinutes === minutes}
-                    onClick={() => setDurationMinutes(minutes)}
-                    className={cn(
-                      "min-h-10 rounded-md border px-2 text-xs font-semibold tabular-nums transition-[background-color,border-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      durationMinutes === minutes ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted",
-                    )}
-                  >
-                    {formatExposureDuration(minutes)}
-                  </button>
-                ))}
-              </div>
             </fieldset>
 
-            <fieldset className="space-y-4">
+            <fieldset className="space-y-4 pb-8">
               <legend className="text-sm font-semibold">How much could you follow?</legend>
-              <div className="min-h-[4.75rem] rounded-xl bg-primary/7 px-4 py-3">
+              <div className={styles.comprehensionCard}>
                 <div className="flex items-center justify-between gap-3">
                   <strong className="text-base">{comprehension.label}</strong>
-                  <span className="text-sm font-bold tabular-nums text-primary">≈ {comprehension.percentage}%</span>
+                  <span className={styles.comprehensionValue}>≈ {comprehension.percentage}%</span>
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">{comprehension.detail}</p>
               </div>
@@ -249,23 +340,21 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
                 max={4}
                 step={1}
                 value={comprehensionLevel}
-                onChange={(event) => setComprehensionLevel(Number(event.target.value) as ComprehensionLevel)}
+                onChange={(event) => chooseComprehension(Number(event.target.value) as ComprehensionLevel)}
                 aria-label="Comprehension level"
                 aria-valuetext={`${comprehension.label}, about ${comprehension.percentage} percent understood`}
                 className={cn(styles.range, styles.comprehensionRange)}
               />
-              <TooltipProvider delayDuration={180}>
-                <div className="grid grid-cols-5 gap-1">
+              <TooltipProvider delayDuration={300}>
+                <div className={styles.comprehensionLabels}>
                   {COMPREHENSION_LEVELS.map((level, index) => (
                     <Tooltip key={level.value}>
                       <TooltipTrigger asChild>
                         <button
                           type="button"
-                          onClick={() => setComprehensionLevel(level.value)}
-                          className={cn(
-                            "min-h-9 truncate rounded-sm px-1 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[11px]",
-                            comprehensionLevel === level.value ? "text-primary" : "text-muted-foreground hover:text-foreground",
-                          )}
+                          onClick={() => chooseComprehension(level.value)}
+                          className={cn(styles.comprehensionLabel, comprehensionLevel === level.value && styles.comprehensionLabelActive)}
+                          style={{ "--tick-position": `${(index / 4) * 100}%` } as CSSProperties}
                         >
                           {SHORT_LEVEL_LABELS[index]}
                         </button>
@@ -280,132 +369,122 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
               </TooltipProvider>
             </fieldset>
 
-            <div className="border-t border-border/70 pt-2">
-              <button
-                type="button"
-                aria-expanded={detailsOpen}
-                onClick={() => setDetailsOpen((value) => !value)}
-                className="flex min-h-11 w-full items-center justify-between gap-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="flex items-center gap-2"><Tag className="size-4 text-primary" /> Add source, topics or a note</span>
-                <ChevronDown className={cn("size-4 text-muted-foreground transition-transform duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] motion-reduce:transition-none", detailsOpen && "rotate-180")} />
-              </button>
-              <div
-                className={cn(styles.disclosure, detailsOpen && styles.disclosureOpen)}
-                aria-hidden={!detailsOpen}
-                inert={!detailsOpen}
-              >
-                <div>
-                  <div className="space-y-6 pb-1 pt-4">
-                    <fieldset>
-                      <legend className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Source</legend>
-                      <div className="flex flex-wrap gap-2">
-                        {EXPOSURE_SOURCES.map((item) => (
-                          <button
-                            key={item.value}
-                            type="button"
-                            aria-pressed={source === item.value}
-                            onClick={() => chooseSource(item.value)}
-                            className={cn(
-                              "min-h-10 rounded-full border px-3 text-sm font-medium transition-[background-color,border-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                              source === item.value ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted",
-                            )}
-                          >
-                            {item.label}
-                          </button>
-                        ))}
-                      </div>
-                    </fieldset>
-
-                    <fieldset>
-                      <legend className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Did it have visuals?</legend>
-                      <div className="grid grid-cols-2 gap-2">
-                        {[
-                          { value: true, label: "Yes, I watched", icon: Eye },
-                          { value: false, label: "No, audio only", icon: EyeOff },
-                        ].map((item) => {
-                          const Icon = item.icon;
-                          return (
-                            <button
-                              key={String(item.value)}
-                              type="button"
-                              aria-pressed={hadVisuals === item.value}
-                              onClick={() => setHadVisuals((current) => current === item.value ? null : item.value)}
-                              className={cn(
-                                "flex min-h-12 items-center gap-2 rounded-md border px-3 text-left text-sm font-medium transition-[background-color,border-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                hadVisuals === item.value ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted",
-                              )}
-                            >
-                              <Icon className="size-4" /> {item.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-
-                    <fieldset>
-                      <legend className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Topics</legend>
-                      <div className="flex flex-wrap gap-2">
-                        {EXPOSURE_TOPICS.map((topic) => (
-                          <button
-                            key={topic}
-                            type="button"
-                            aria-pressed={topics.includes(topic)}
-                            onClick={() => toggleTopic(topic)}
-                            className={cn(
-                              "min-h-9 rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                              topics.includes(topic) ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted",
-                            )}
-                          >
-                            {topic}
-                          </button>
-                        ))}
-                        {topics.filter((topic) => !EXPOSURE_TOPICS.includes(topic as (typeof EXPOSURE_TOPICS)[number])).map((topic) => (
-                          <button key={topic} type="button" onClick={() => toggleTopic(topic)} className="min-h-9 rounded-full border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                            {topic} ×
-                          </button>
-                        ))}
-                      </div>
-                      <div className="mt-3 flex gap-2">
-                        <Input
-                          value={customTopic}
-                          onChange={(event) => setCustomTopic(event.target.value)}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter") {
-                              event.preventDefault();
-                              addCustomTopic();
-                            }
-                          }}
-                          maxLength={40}
-                          placeholder="Add your own topic"
-                          aria-label="Custom topic"
-                        />
-                        <Button type="button" variant="outline" size="icon" onClick={addCustomTopic} disabled={!customTopic.trim() || topics.length >= 8} aria-label="Add topic">
-                          <Plus className="size-4" />
-                        </Button>
-                      </div>
-                    </fieldset>
-
-                    <div>
-                      <label htmlFor="exposure-note" className="mb-2 block text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Note</label>
-                      <Textarea id="exposure-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} placeholder="A phrase, creator, or moment worth remembering…" />
-                    </div>
-                  </div>
-                </div>
+            <OptionalSection
+              sectionKey="source"
+              activeSection={activeSection}
+              icon={selectedSource ? SOURCE_ICONS[selectedSource.value] : AudioLines}
+              title="What was it?"
+              summary={selectedSourceLabel}
+              onToggle={toggleSection}
+            >
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {EXPOSURE_SOURCES.map((item) => {
+                  const Icon = SOURCE_ICONS[item.value];
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      aria-pressed={source === item.value}
+                      onClick={() => chooseSource(item.value)}
+                      className={cn(
+                        "flex min-h-16 flex-col items-start justify-between rounded-lg border p-3 text-left transition-[background-color,border-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        source === item.value ? "border-primary bg-primary/8 text-primary" : "border-border hover:bg-muted/60",
+                      )}
+                    >
+                      <Icon className="size-5" />
+                      <span className="mt-2 text-xs font-semibold">{item.label}</span>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
+            </OptionalSection>
+
+            <OptionalSection
+              sectionKey="topics"
+              activeSection={activeSection}
+              icon={Tags}
+              title="What was it about?"
+              summary={selectedTopicSummary}
+              onToggle={toggleSection}
+            >
+              <div className="flex flex-wrap gap-2">
+                {EXPOSURE_TOPICS.map((topic) => (
+                  <button
+                    key={topic.value}
+                    type="button"
+                    aria-pressed={topics.includes(topic.value)}
+                    onClick={() => toggleTopic(topic.value)}
+                    className={cn(
+                      "flex min-h-10 items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-[var(--duration-fast)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      topics.includes(topic.value) ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted",
+                    )}
+                  >
+                    <span aria-hidden="true">{topic.emoji}</span>
+                    {topic.label}
+                  </button>
+                ))}
+                {topics.filter((topic) => !EXPOSURE_TOPICS.some((preset) => preset.value === topic)).map((topic) => (
+                  <button
+                    key={topic}
+                    type="button"
+                    onClick={() => toggleTopic(topic)}
+                    className="min-h-10 rounded-full border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {topic} ×
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3 flex gap-2">
+                <Input
+                  value={customTopic}
+                  onChange={(event) => setCustomTopic(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      addCustomTopic();
+                    }
+                  }}
+                  maxLength={40}
+                  placeholder="Add your own"
+                  aria-label="Custom topic"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={addCustomTopic}
+                  disabled={!customTopic.trim() || topics.length >= 8}
+                  aria-label="Add topic"
+                >
+                  <Plus className="size-4" />
+                </Button>
+              </div>
+            </OptionalSection>
+
+            <OptionalSection
+              sectionKey="note"
+              activeSection={activeSection}
+              icon={FileText}
+              title="Leave a note"
+              summary={noteSummary}
+              onToggle={toggleSection}
+            >
+              <label htmlFor="exposure-note" className="sr-only">Note</label>
+              <Textarea
+                id="exposure-note"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                maxLength={500}
+                placeholder="A creator, phrase, or moment worth remembering…"
+              />
+            </OptionalSection>
           </div>
 
           <DialogFooter className="sticky bottom-0 border-t border-border/70 bg-background/95 px-5 py-4 backdrop-blur sm:px-7">
-            <div className="flex w-full items-center justify-between gap-4">
-              <span className="text-xs text-muted-foreground">
-                {projectedProgress >= 1 ? "Covers today’s goal" : `${Math.round(projectedProgress * 100)}% of today’s goal`}
-              </span>
-              <Button type="submit" disabled={saving} className="min-w-32 rounded-full">
-                {saving ? <Clock3 className="size-4 animate-spin" /> : <Headphones className="size-4" />}
-                {saving ? "Logging…" : `Log ${formatExposureDuration(durationMinutes)}`}
-              </Button>
-            </div>
+            <Button type="submit" disabled={saving} className="ml-auto min-w-36 rounded-full">
+              {saving ? <Clock3 className="size-4 animate-spin" /> : <Check className="size-4" />}
+              {saving ? "Saving…" : `Add ${formatExposureDuration(durationMinutes)}`}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
