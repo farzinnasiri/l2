@@ -42,7 +42,7 @@ function splitByMatch(sentence: string, matchStart: number, matchEnd: number): R
     ].filter((part) => part.text.length > 0);
 }
 
-function findExactTermRange(sentence: string, term: string) {
+export function findExactTermRange(sentence: string, term: string) {
     const escaped = escapeRegExp(term.trim());
     if (!escaped) return null;
     const exactMatch = new RegExp(`(^|[^\\p{L}\\p{N}_])(${escaped})(?=$|[^\\p{L}\\p{N}_])`, "iu").exec(sentence);

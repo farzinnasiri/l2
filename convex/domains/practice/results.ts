@@ -1,19 +1,10 @@
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 
-export interface RecordedPracticeTermResult {
-  termId: Id<"terms">;
-  previousLevel: Doc<"terms">["status"];
-  nextLevel: Doc<"terms">["status"];
-  promoted: boolean;
-  needsReview: boolean;
-  sessionCompleted: boolean;
-}
-
 export function projectRecordedPracticeTermResult(
   session: Doc<"practiceSessions">,
   term: Doc<"terms">,
-): RecordedPracticeTermResult {
+) {
   const promoted = session.promotedTermIds.includes(term._id);
   return {
     termId: term._id,

@@ -5,7 +5,7 @@ import { action } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { generateTasks, type PracticeTask } from "../src/domains/practice/logic";
 import { generateDistractors } from "../src/platform/ai/service";
-import type { Term } from "../src/domains/vocabulary/model";
+import { termId, type Term } from "../src/domains/vocabulary/model";
 import { createConvexWideEvent, scheduleWideEvent } from "./platform/observability/wide_events";
 import type { Doc } from "./_generated/dataModel";
 import { withL2AiTrace } from "./platform/observability/ai_telemetry";
@@ -23,7 +23,7 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
 
 function termFromDoc(doc: Doc<"terms">): Term {
   return {
-    id: doc._id,
+    id: termId(String(doc._id)),
     term: doc.term,
     termLower: doc.termLower,
     meanings: doc.meanings,

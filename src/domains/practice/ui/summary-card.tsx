@@ -1,7 +1,7 @@
 "use client";
 
 import type { Term } from "@/domains/vocabulary/model";
-import type { PracticeTermResult } from "@/domains/practice/logic";
+import type { PracticeTermResult } from "@/domains/practice/client/contracts";
 import { motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,7 +18,7 @@ export function SummaryCard({ terms, results, onRestart }: SummaryCardProps) {
     const router = useRouter();
     const reduceMotion = useReducedMotion();
 
-    const termsById = new Map(terms.map((term) => [term.id, term]));
+    const termsById = new Map<string, Term>(terms.map((term) => [term.id, term]));
     const promotedResults = results.filter((result) => result.promoted);
     const needsReviewResults = results.filter((result) => result.needsReview);
 

@@ -1,25 +1,27 @@
 import type { Term } from "@/domains/vocabulary/model";
 import { shuffleDeterministically } from "@/domains/practice/deterministic-shuffle";
 import { canMaskTermInContext } from "@/domains/practice/recall";
+import { createSentenceScramblePrompt, type SentenceScramblePrompt } from "@/domains/practice/sentence-scramble";
 
-export type TaskType = 'context-inference' | 'meaning-recall' | 'sentence-scramble';
+type RecallTaskType = 'context-inference' | 'meaning-recall';
 
-export interface PracticeTask {
+interface PracticeTaskBase {
     id: string;
     term: Term;
     meaningIndex: number; // Which meaning we are testing
-    type: TaskType;
-    options?: string[];  // Recall choices, including the correct term.
 }
 
-export interface PracticeTermResult {
-    termId: string;
-    previousLevel: 0 | 1 | 2 | 3 | 4;
-    nextLevel: 0 | 1 | 2 | 3 | 4;
-    promoted: boolean;
-    needsReview: boolean;
-    sessionCompleted: boolean;
-}
+export type PracticeTask =
+    | (PracticeTaskBase & {
+        type: RecallTaskType;
+        options?: string[];  // Recall choices, including the correct term.
+    })
+    | (PracticeTaskBase & {
+        type: 'sentence-scramble';
+        prompt: SentenceScramblePrompt;
+    });
+
+export type TaskType = PracticeTask["type"];
 
 export interface PracticeTaskEvidence {
     success: boolean;
@@ -59,11 +61,18 @@ export function generateTasks(terms: Term[], sessionSeed: string): PracticeTask[
                 term.term,
             ) ? 'context-inference' : 'meaning-recall'
         });
+        const secondMeaning = term.meanings[m2];
+        const sentencePrompt = secondMeaning.contextPhrase
+            ? createSentenceScramblePrompt(secondMeaning.contextPhrase, term.term)
+            : null;
+
         tasks.push({
             id: `${term.id}-2`,
             term,
             meaningIndex: m2,
-            type: 'sentence-scramble'
+            ...(sentencePrompt
+                ? { type: 'sentence-scramble' as const, prompt: sentencePrompt }
+                : { type: 'meaning-recall' as const }),
         });
     });
 

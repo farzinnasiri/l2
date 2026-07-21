@@ -7,6 +7,7 @@ import type { Meaning } from "@/domains/vocabulary/model";
 import { createWideEvent } from "@/platform/observability/wide-events";
 import { observeGeneration, type AiUsage } from "@/platform/observability/ai-telemetry";
 import { TTS_AUDIO_FORMAT } from "@/platform/audio/encoding";
+import { shuffleRandomly } from "@/platform/random/shuffle";
 
 export type TranslationResult = {
     termTranslation: string;
@@ -436,10 +437,10 @@ The distractors must be real ${language} words, grammatically plausible, clearly
 `.trim(),
             { model: "fast", temperature: 0.5, name: "practice_distractors" },
         );
-        return shuffle([correctTerm, ...result.distractors]);
+        return shuffleRandomly([correctTerm, ...result.distractors]);
     } catch (error) {
         console.error("Failed to generate distractors:", error);
-        return shuffle([correctTerm, "-", "-", "-"]);
+        return shuffleRandomly([correctTerm, "-", "-", "-"]);
     }
 }
 
@@ -511,7 +512,3 @@ export const generateSpeechFile = async (
     });
     return new Uint8Array(await response.arrayBuffer());
 };
-
-function shuffle<T>(array: T[]): T[] {
-    return [...array].sort(() => Math.random() - 0.5);
-}

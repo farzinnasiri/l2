@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import type { Term } from "@/domains/vocabulary/model";
-import type { PracticeTask, PracticeTaskEvidence, PracticeTermResult } from "@/domains/practice/logic";
+import type { PracticeTermResult } from "@/domains/practice/client/contracts";
+import type { PracticeTask, PracticeTaskEvidence } from "@/domains/practice/logic";
 import { PRACTICE_MODES, PracticeMode } from "@/domains/practice/config";
 import { ModeSelectionCard } from "./mode-selection-card";
 import { IntroCard } from "./intro-card";
@@ -22,6 +23,7 @@ import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { termFromDoc } from "@/domains/vocabulary/client/projections";
+import { termIdToDocument } from "@/domains/vocabulary/client/identifiers";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 
 type SessionState = 'mode-selection' | 'loading' | 'intro' | 'active' | 'summary';
@@ -234,7 +236,7 @@ export function PracticeSession() {
                 });
                 const result = await recordPracticeResult({
                     sessionId: practiceSessionId,
-                    termId: completedTask.term.id as Id<"terms">,
+                    termId: termIdToDocument(completedTask.term.id),
                     outcome: cleanOutcome ? "promote" : "review",
                     needsReview: !cleanOutcome,
                 });
@@ -338,6 +340,7 @@ export function PracticeSession() {
                             taskId={currentTask.id}
                             term={currentTask.term}
                             meaningIndex={currentTask.meaningIndex}
+                            prompt={currentTask.prompt}
                             onComplete={handleTaskComplete}
                         />
                     )}

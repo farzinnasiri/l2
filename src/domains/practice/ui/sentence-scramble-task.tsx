@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useReducer } from "react";
+import { useEffect, useReducer } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Eye } from "lucide-react";
 
@@ -10,6 +10,7 @@ import { IconTooltip } from "@/components/ui/icon-tooltip";
 import {
     createSentenceScrambleState,
     reduceSentenceScramble,
+    type SentenceScramblePrompt,
 } from "@/domains/practice/sentence-scramble";
 import type { PracticeTaskEvidence } from "@/domains/practice/logic";
 import type { Term } from "@/domains/vocabulary/model";
@@ -20,19 +21,17 @@ interface SentenceScrambleTaskProps {
     taskId: string;
     term: Term;
     meaningIndex: number;
+    prompt: SentenceScramblePrompt;
     onComplete: (evidence: PracticeTaskEvidence) => Promise<void>;
 }
 
-export function SentenceScrambleTask({ taskId, term, meaningIndex, onComplete }: SentenceScrambleTaskProps) {
+export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, onComplete }: SentenceScrambleTaskProps) {
     const { playSound } = useSoundEffects();
     const reduceMotion = useReducedMotion();
     const meaning = term.meanings[meaningIndex];
     const sentence = meaning.contextPhrase?.trim() || term.term;
     const translationHint = meaning.contextTranslation || meaning.translation;
-    const { prefix, suffix, answerWords } = useMemo(
-        () => createSentenceWindow(sentence, term.term),
-        [sentence, term.term],
-    );
+    const { answerWords, hasLeadingOmission, hasTrailingOmission } = prompt;
     const [scramble, dispatch] = useReducer(
         reduceSentenceScramble,
         undefined,
@@ -134,38 +133,33 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, onComplete }:
                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground/40">Reconstruct the sentence</p>
                 </div>
 
-                <Card className={`relative flex min-h-60 flex-wrap content-center justify-center gap-2 border-2 bg-secondary/10 p-6 transition-[background-color,border-color] duration-[var(--duration-fast)] ${scramble.mistakeVisible ? "border-learning-warning/60 bg-learning-warning-soft/30" : ""}`}>
-                    <div className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-3">
-                        {prefix.map((word, index) => (
-                            <span key={`prefix-${index}`} className="px-1 text-lg opacity-40">{word}</span>
-                        ))}
+                <div className="relative">
+                    <Card className={`flex h-60 flex-wrap content-center justify-center gap-2 overflow-y-auto border-2 bg-secondary/10 p-6 transition-[background-color,border-color] duration-[var(--duration-fast)] ${scramble.mistakeVisible ? "border-learning-warning/60 bg-learning-warning-soft/30" : ""}`}>
+                        <div className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-3">
+                            {hasLeadingOmission && <span className="mx-1 text-lg opacity-20">…</span>}
 
-                        {prefix.length > 0 && <span className="mx-1 text-lg opacity-20">…</span>}
+                            {scramble.placedTokens.map((token) => (
+                                <motion.span
+                                    key={token.id}
+                                    initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "scale(0.96)" }}
+                                    animate={{ opacity: 1, transform: "scale(1)" }}
+                                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                                    className="rounded-xl bg-primary px-3 py-1 text-lg font-bold text-primary-foreground shadow-md"
+                                >
+                                    {token.text}
+                                </motion.span>
+                            ))}
 
-                        {scramble.placedTokens.map((token) => (
-                            <motion.span
-                                key={token.id}
-                                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "scale(0.96)" }}
-                                animate={{ opacity: 1, transform: "scale(1)" }}
-                                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                                className="rounded-xl bg-primary px-3 py-1 text-lg font-bold text-primary-foreground shadow-md"
-                            >
-                                {token.text}
-                            </motion.span>
-                        ))}
+                            {scramble.phase === "answering" && (
+                                <div aria-hidden="true" className="h-9 w-16 rounded-xl border-2 border-dashed border-muted-foreground/30" />
+                            )}
 
-                        {scramble.phase === "answering" && (
-                            <div aria-hidden="true" className="h-9 w-16 rounded-xl border-2 border-dashed border-muted-foreground/30" />
-                        )}
-
-                        {suffix.length > 0 && <span className="mx-1 text-lg opacity-20">…</span>}
-                        {suffix.map((word, index) => (
-                            <span key={`suffix-${index}`} className="px-1 text-lg opacity-40">{word}</span>
-                        ))}
-                    </div>
+                            {hasTrailingOmission && <span className="mx-1 text-lg opacity-20">…</span>}
+                        </div>
+                    </Card>
 
                     {translationHint && (
-                        <div className="mt-5 min-h-12 w-full border-t border-dashed border-border/60 pt-4 text-center text-sm italic text-muted-foreground">
+                        <div className="min-h-12 w-full border-x-2 border-b-2 border-dashed border-border/60 bg-card px-6 pb-3 pt-4 text-center text-sm italic text-muted-foreground">
                             <span className={scramble.hintRevealed ? "opacity-100" : "opacity-0"} aria-hidden={!scramble.hintRevealed}>
                                 {translationHint}
                             </span>
@@ -189,7 +183,7 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, onComplete }:
                             </IconTooltip>
                         </div>
                     )}
-                </Card>
+                </div>
             </div>
 
             <div className="min-h-32">
@@ -229,21 +223,4 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, onComplete }:
             </div>
         </motion.div>
     );
-}
-
-function createSentenceWindow(sentence: string, term: string) {
-    const words = sentence.split(/\s+/).filter(Boolean);
-    const termIndex = words.findIndex((word) => word.toLocaleLowerCase().includes(term.toLocaleLowerCase()));
-
-    if (words.length <= 12 || termIndex === -1) {
-        return { prefix: [] as string[], suffix: [] as string[], answerWords: words };
-    }
-
-    const start = Math.max(0, termIndex - 2);
-    const end = Math.min(words.length, termIndex + 3);
-    return {
-        prefix: words.slice(0, start),
-        suffix: words.slice(end),
-        answerWords: words.slice(start, end),
-    };
 }

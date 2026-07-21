@@ -85,6 +85,7 @@ import type * as platform_notifications_email from "../platform/notifications/em
 import type * as platform_notifications_push from "../platform/notifications/push.js";
 import type * as platform_observability_ai_telemetry from "../platform/observability/ai_telemetry.js";
 import type * as platform_observability_wide_events from "../platform/observability/wide_events.js";
+import type * as platform_random_shuffle from "../platform/random/shuffle.js";
 import type * as practice from "../practice.js";
 import type * as practiceActions from "../practiceActions.js";
 import type * as pushNotifications from "../pushNotifications.js";
@@ -189,6 +190,7 @@ declare const fullApi: ApiFromModules<{
   "platform/notifications/push": typeof platform_notifications_push;
   "platform/observability/ai_telemetry": typeof platform_observability_ai_telemetry;
   "platform/observability/wide_events": typeof platform_observability_wide_events;
+  "platform/random/shuffle": typeof platform_random_shuffle;
   practice: typeof practice;
   practiceActions: typeof practiceActions;
   pushNotifications: typeof pushNotifications;

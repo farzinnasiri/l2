@@ -1,4 +1,13 @@
 import { shuffleDeterministically } from "@/domains/practice/deterministic-shuffle";
+import { findExactTermRange } from "@/domains/practice/recall";
+
+const MAX_SCRAMBLE_WORDS = 12;
+
+export interface SentenceScramblePrompt {
+    answerWords: string[];
+    hasLeadingOmission: boolean;
+    hasTrailingOmission: boolean;
+}
 
 export interface SentenceScrambleToken {
     id: string;
@@ -24,6 +33,38 @@ export type SentenceScrambleAction =
     | { type: "give-up" }
     | { type: "show-feedback" }
     | { type: "clear-mistake"; version: number };
+
+export function createSentenceScramblePrompt(
+    sentence: string,
+    term: string,
+): SentenceScramblePrompt | null {
+    const targetRange = findExactTermRange(sentence, term);
+    if (!targetRange) return null;
+
+    const wordMatches = [...sentence.matchAll(/\S+/g)];
+    const targetStart = wordMatches.findIndex((match) => (
+        match.index <= targetRange.start && match.index + match[0].length > targetRange.start
+    ));
+    const targetEnd = wordMatches.findLastIndex((match) => (
+        match.index < targetRange.end && match.index + match[0].length >= targetRange.end
+    ));
+    if (targetStart === -1 || targetEnd === -1) return null;
+
+    const targetWordCount = targetEnd - targetStart + 1;
+    if (targetWordCount > MAX_SCRAMBLE_WORDS) return null;
+
+    const answerWordCount = Math.min(MAX_SCRAMBLE_WORDS, wordMatches.length);
+    const surroundingWordCount = answerWordCount - targetWordCount;
+    const idealStart = targetStart - Math.floor(surroundingWordCount / 2);
+    const start = Math.max(0, Math.min(idealStart, wordMatches.length - answerWordCount));
+    const end = start + answerWordCount;
+
+    return {
+        answerWords: wordMatches.slice(start, end).map((match) => match[0]),
+        hasLeadingOmission: start > 0,
+        hasTrailingOmission: end < wordMatches.length,
+    };
+}
 
 export function createSentenceScrambleState(
     answerWords: string[],

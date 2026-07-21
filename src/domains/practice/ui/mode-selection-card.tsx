@@ -147,7 +147,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                         >
                             <span
                                 className={cn(
-                                    "h-1.5 w-6 rounded-full transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)]",
+                                    "h-1.5 w-6 rounded-full transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] motion-reduce:transition-none",
                                     index === activeIndex
                                         ? "scale-x-100 bg-primary"
                                         : "scale-x-25 bg-muted-foreground/30 hover:bg-muted-foreground/50"

@@ -1,4 +1,5 @@
 import type { Doc } from "../../_generated/dataModel";
+import { shuffleRandomly } from "../../platform/random/shuffle";
 
 export const PRACTICE_SELECTION_LIMITS = {
   candidateTerms: 200,
@@ -30,7 +31,7 @@ export function selectPracticeTerms(
     case "hardest":
       return selectHardestTerms(eligible, sessionSize);
     case "random":
-      return shuffle(eligible).slice(0, sessionSize);
+      return shuffleRandomly(eligible).slice(0, sessionSize);
     case "smart":
       return selectSmartTerms(eligible, sessionSize, now);
   }
@@ -64,24 +65,24 @@ function selectSmartTerms(eligible: TermDoc[], sessionSize: number, now: number)
   const overdue = eligible.filter((term) => term.status > 0 && isOverdue(term, now));
   const freshAdds = eligible.filter((term) => term.status === 0 && isFreshlyAdded(term, now));
   const staleNew = eligible.filter((term) => term.status === 0 && !isFreshlyAdded(term, now));
-  const selectedOverdue = shuffle(overdue).slice(0, Math.floor(sessionSize * PRACTICE_SELECTION_LIMITS.poolWeights.overdue));
-  const selectedFreshAdds = shuffle(freshAdds).slice(0, Math.floor(sessionSize * PRACTICE_SELECTION_LIMITS.poolWeights.freshAdds));
-  const selectedStaleNew = shuffle(staleNew).slice(0, Math.floor(sessionSize * PRACTICE_SELECTION_LIMITS.poolWeights.staleNew));
+  const selectedOverdue = shuffleRandomly(overdue).slice(0, Math.floor(sessionSize * PRACTICE_SELECTION_LIMITS.poolWeights.overdue));
+  const selectedFreshAdds = shuffleRandomly(freshAdds).slice(0, Math.floor(sessionSize * PRACTICE_SELECTION_LIMITS.poolWeights.freshAdds));
+  const selectedStaleNew = shuffleRandomly(staleNew).slice(0, Math.floor(sessionSize * PRACTICE_SELECTION_LIMITS.poolWeights.staleNew));
   const selectedIds = new Set([...selectedOverdue, ...selectedFreshAdds, ...selectedStaleNew].map((term) => term._id));
   const bridgeCandidates = selectBridgeCandidates(
     [...selectedOverdue, ...selectedFreshAdds, ...selectedStaleNew],
     eligible.filter((term) => !selectedIds.has(term._id)),
   );
-  const selectedBridge = shuffle(bridgeCandidates).slice(0, Math.floor(sessionSize * PRACTICE_SELECTION_LIMITS.poolWeights.bridge));
+  const selectedBridge = shuffleRandomly(bridgeCandidates).slice(0, Math.floor(sessionSize * PRACTICE_SELECTION_LIMITS.poolWeights.bridge));
   let selection = [...selectedOverdue, ...selectedFreshAdds, ...selectedBridge, ...selectedStaleNew];
   if (selection.length < sessionSize) {
     const alreadySelected = new Set(selection.map((term) => term._id));
     selection = [
       ...selection,
-      ...shuffle(eligible.filter((term) => !alreadySelected.has(term._id))).slice(0, sessionSize - selection.length),
+      ...shuffleRandomly(eligible.filter((term) => !alreadySelected.has(term._id))).slice(0, sessionSize - selection.length),
     ];
   }
-  return shuffle(selection).slice(0, sessionSize);
+  return shuffleRandomly(selection).slice(0, sessionSize);
 }
 
 function selectBridgeCandidates(selected: TermDoc[], candidates: TermDoc[]): TermDoc[] {
@@ -95,8 +96,4 @@ function selectBridgeCandidates(selected: TermDoc[], candidates: TermDoc[]): Ter
     }
   }
   return [...candidateById.values()];
-}
-
-function shuffle<T>(array: T[]): T[] {
-  return [...array].sort(() => Math.random() - 0.5);
 }

@@ -1,3 +1,11 @@
+declare const termIdBrand: unique symbol;
+
+export type TermId = string & { readonly [termIdBrand]: "TermId" };
+
+export function termId(value: string): TermId {
+  return value as TermId;
+}
+
 export interface Meaning {
   translation: string;
   grammaticalContext?: string;
@@ -6,7 +14,7 @@ export interface Meaning {
 }
 
 export interface Term {
-  id: string;
+  id: TermId;
   term: string;
   termLower?: string;
   meanings: Meaning[];

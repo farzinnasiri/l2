@@ -186,7 +186,16 @@
   consolidated Continue locking and task evidence; used shared controls for all
   Practice actions; and completed reduced-motion behavior. Updated the
   ubiquitous language and documented the legacy `difficultTermIds` persistence
-  adapter. No tests were added. Verification: development Convex sync,
+  adapter. The final standards review also removed the duplicated client result
+  contract: `Term` now carries a domain-owned `TermId`, its client adapter owns
+  Convex ID conversion, and the client derives `PracticeTermResult` from the
+  public mutation boundary. The final motion review fixed answer-card height,
+  bounded aligned reconstruction prompts to twelve words, routes contexts that
+  cannot safely test the term to Meaning Recall, keeps translation feedback
+  outside the scrollable answer area, and disables the remaining carousel
+  transform transition under reduced motion. Practice selection and distractor
+  ordering now use unbiased Fisher-Yates shuffles as well. No tests were added.
+  Verification: development Convex sync,
   typecheck, all 24 test files/95 tests, zero-warning lint, and production build
   pass; the build manifest excludes `/game`; authenticated keyboard reveal
   works; double-Continue advances exactly once; and selecting a correct word

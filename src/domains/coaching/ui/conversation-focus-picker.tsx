@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { AddTermModal } from "@/domains/vocabulary/ui/add-term-modal";
+import { termIdToDocument } from "@/domains/vocabulary/client/identifiers";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CONVERSATION_FOCUS_LIMITS } from "@/domains/coaching/policy";
@@ -311,7 +312,7 @@ export function ConversationFocusPicker({ open, onOpenChange, coachSessionId, le
         }}
         trigger={null}
         onTermAdded={(term) => {
-          const row: TermRow = { _id: term.id as Id<"terms">, term: term.term, meanings: term.meanings };
+          const row: TermRow = { _id: termIdToDocument(term.id), term: term.term, meanings: term.meanings };
           setSelectedTerms((current) => current.size >= CONVERSATION_FOCUS_LIMITS.maxTerms
             ? current
             : new Map(current).set(row._id, row));
