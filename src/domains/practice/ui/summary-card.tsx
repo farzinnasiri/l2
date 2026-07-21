@@ -1,25 +1,26 @@
 "use client";
 
 import type { Term } from "@/domains/vocabulary/model";
+import type { PracticeTermResult } from "@/domains/practice/logic";
 import { motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { CheckCircle2, TrendingUp, AlertCircle, RotateCcw, Home } from "lucide-react";
+import { CheckCircle2, TrendingUp, AlertCircle, RotateCcw, Library } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 interface SummaryCardProps {
     terms: Term[];
-    promotedIds: string[];
-    toughIds: string[];
+    results: PracticeTermResult[];
     onRestart: () => void;
 }
 
-export function SummaryCard({ terms, promotedIds, toughIds, onRestart }: SummaryCardProps) {
+export function SummaryCard({ terms, results, onRestart }: SummaryCardProps) {
     const router = useRouter();
     const reduceMotion = useReducedMotion();
 
-    const promotedTerms = terms.filter(t => promotedIds.includes(t.id));
-    const toughTerms = terms.filter(t => toughIds.includes(t.id));
+    const termsById = new Map(terms.map((term) => [term.id, term]));
+    const promotedResults = results.filter((result) => result.promoted);
+    const needsReviewResults = results.filter((result) => result.needsReview);
 
     return (
         <motion.div
@@ -63,42 +64,49 @@ export function SummaryCard({ terms, promotedIds, toughIds, onRestart }: Summary
                 transition={{ duration: 0.26, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
                 className="grid gap-4"
             >
-                {promotedTerms.length > 0 && (
+                {promotedResults.length > 0 && (
                     <Card className="border-success/20 bg-success-soft/50 p-4">
                         <div className="mb-3 flex items-center gap-2 font-bold text-success-foreground">
                             <TrendingUp className="h-4 w-4" />
-                            <span>Words Promoted</span>
+                            <span>Terms Promoted</span>
                             <span className="ml-auto rounded-full bg-success px-2 py-0.5 text-xs text-background">
-                                +{promotedTerms.length}
+                                +{promotedResults.length}
                             </span>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                            {promotedTerms.map(t => (
-                                <span key={t.id} className="flex items-center gap-1 rounded bg-card/70 px-2 py-1 text-sm shadow-sm">
-                                    {t.term} <span className="text-[10px] font-bold text-success-foreground">L{t.status}→{t.status + 1}</span>
-                                </span>
-                            ))}
+                            {promotedResults.map((result) => {
+                                const term = termsById.get(result.termId);
+                                if (!term) return null;
+                                return (
+                                    <span key={result.termId} className="flex items-center gap-1 rounded bg-card/70 px-2 py-1 text-sm shadow-sm">
+                                        {term.term} <span className="text-[10px] font-bold text-success-foreground">L{result.previousLevel}→{result.nextLevel}</span>
+                                    </span>
+                                );
+                            })}
                         </div>
                     </Card>
                 )}
 
-                {toughTerms.length > 0 && (
+                {needsReviewResults.length > 0 && (
                     <Card className="border-learning-warning/20 bg-learning-warning-soft/50 p-4">
                         <div className="mb-3 flex items-center gap-2 font-bold text-learning-warning-foreground">
                             <AlertCircle className="h-4 w-4" />
-                            <span>Tough Ones</span>
+                            <span>Needs Review</span>
                             <span className="ml-auto rounded-full bg-learning-warning px-2 py-0.5 text-xs text-background">
-                                {toughTerms.length}
+                                {needsReviewResults.length}
                             </span>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                            {toughTerms.map(t => (
-                                <span key={t.id} className="rounded bg-card/70 px-2 py-1 text-sm shadow-sm">
-                                    {t.term}
-                                </span>
-                            ))}
+                            {needsReviewResults.map((result) => {
+                                const term = termsById.get(result.termId);
+                                return term ? (
+                                    <span key={result.termId} className="rounded bg-card/70 px-2 py-1 text-sm shadow-sm">
+                                        {term.term}
+                                    </span>
+                                ) : null;
+                            })}
                         </div>
-                        <p className="mt-3 text-xs italic text-learning-warning-foreground/75">Want to see these {toughTerms.length} again?</p>
+                        <p className="mt-3 text-xs italic text-learning-warning-foreground/75">These terms will stay at their current level for another review.</p>
                     </Card>
                 )}
             </motion.div>
@@ -112,9 +120,9 @@ export function SummaryCard({ terms, promotedIds, toughIds, onRestart }: Summary
                 <Button
                     size="lg"
                     className="h-14 rounded-2xl text-lg font-bold"
-                    onClick={() => router.push("/")}
+                    onClick={() => router.push("/library")}
                 >
-                    <Home className="mr-2 h-5 w-5" />
+                    <Library className="mr-2 h-5 w-5" />
                     Back to Library
                 </Button>
                 <Button

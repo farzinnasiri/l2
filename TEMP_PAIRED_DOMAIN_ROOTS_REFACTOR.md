@@ -148,6 +148,20 @@
   no duplicate or invisible pool buttons after a correct double-click and held
   the answer card at a constant 148px top/240px height through completion. Safe
   to stop. Signed: Codex.
+- [x] **Practice hardening checkpoint 2 — Session and result integrity.**
+  Completed 2026-07-21. Made Convex return the authoritative SRS transition,
+  real promotion status, review need, and session completion for each term;
+  made retries idempotent even after final-session completion; replaced client
+  promotion prediction with recorded results; guarded advancement and anchored
+  it to the completed task index; aligned progress text, visuals, and accessible
+  value; corrected Home/Library destinations; and removed Practice console
+  writes. The historical `difficultTermIds` field remains an encapsulated
+  persistence name while the interface and product use `needsReview`. No tests
+  were added. Verification: development Convex sync, scoped lint, and typecheck
+  pass; an authenticated double-Continue advanced only 1/10 to 2/10; the
+  progressbar reported 20; a complete five-term session persisted and rendered
+  the backend results; Back to Library reached `/library`; and browser error
+  logs were empty. Safe to stop. Signed: Codex.
 
 ## Outcome
 

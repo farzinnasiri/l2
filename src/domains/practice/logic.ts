@@ -11,6 +11,15 @@ export interface PracticeTask {
     options?: string[];  // 4 options for context-inference (index 0 = correct answer)
 }
 
+export interface PracticeTermResult {
+    termId: string;
+    previousLevel: 0 | 1 | 2 | 3 | 4;
+    nextLevel: 0 | 1 | 2 | 3 | 4;
+    promoted: boolean;
+    needsReview: boolean;
+    sessionCompleted: boolean;
+}
+
 export interface SessionStats {
     totalTasks: number;
     completedTasks: number;

@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { ConvexError } from "convex/values";
 import { internalQuery, mutation, query } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
-import { practiceModeValidator, practiceSizeValidator } from "./schemaValidators";
+import { practiceModeValidator, practiceSizeValidator, srsLevelValidator } from "./schemaValidators";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "./learningProfiles";
 import { completeLearningActivity } from "./domains/learning_plan/evidence";
 import {
@@ -11,6 +11,7 @@ import {
 } from "./domains/practice/selection";
 import { nextSrsLevel } from "./domains/vocabulary/policy";
 import { emitSuccess } from "./platform/observability/wide_events";
+import type { PracticeTermResult } from "../src/domains/practice/logic";
 type TermDoc = Doc<"terms">;
 
 export const selectSessionTerms = query({
@@ -104,16 +105,36 @@ export const recordResult = mutation({
     sessionId: v.id("practiceSessions"),
     termId: v.id("terms"),
     outcome: v.union(v.literal("promote"), v.literal("review")),
-    difficult: v.boolean(),
+    needsReview: v.boolean(),
   },
-  handler: async (ctx, args) => {
+  returns: v.object({
+    termId: v.id("terms"),
+    previousLevel: srsLevelValidator,
+    nextLevel: srsLevelValidator,
+    promoted: v.boolean(),
+    needsReview: v.boolean(),
+    sessionCompleted: v.boolean(),
+  }),
+  handler: async (ctx, args): Promise<PracticeTermResult & { termId: Doc<"terms">["_id"] }> => {
     const [session, term] = await Promise.all([ctx.db.get(args.sessionId), ctx.db.get(args.termId)]);
-    if (!session || session.status !== "active") throw new ConvexError("Practice session not found");
+    if (!session) throw new ConvexError("Practice session not found");
     const { userId } = await requireOwnedLearningProfile(ctx, session.learningProfileId);
     if (!term || term.learningProfileId !== session.learningProfileId || !session.termIds.includes(args.termId)) throw new ConvexError("Practice term not found");
-    if (session.completedTermIds.includes(args.termId)) return null;
+    if (session.completedTermIds.includes(args.termId)) {
+      const promoted = session.promotedTermIds.includes(args.termId);
+      return {
+        termId: term._id,
+        previousLevel: promoted ? Math.max(0, term.status - 1) as Doc<"terms">["status"] : term.status,
+        nextLevel: term.status,
+        promoted,
+        needsReview: session.difficultTermIds.includes(args.termId),
+        sessionCompleted: session.status === "completed",
+      };
+    }
+    if (session.status !== "active") throw new ConvexError("Practice session is not active");
     const now = Date.now();
     const nextStatus = nextSrsLevel(term.status, args.outcome);
+    const promoted = nextStatus > term.status;
     await ctx.db.patch(term._id, {
       status: nextStatus,
       reviewCount: term.reviewCount + 1,
@@ -122,8 +143,8 @@ export const recordResult = mutation({
       updatedAt: now,
     });
     const completedTermIds = [...session.completedTermIds, term._id];
-    const promotedTermIds = args.outcome === "promote" ? [...session.promotedTermIds, term._id] : session.promotedTermIds;
-    const difficultTermIds = args.difficult ? [...session.difficultTermIds, term._id] : session.difficultTermIds;
+    const promotedTermIds = promoted ? [...session.promotedTermIds, term._id] : session.promotedTermIds;
+    const difficultTermIds = args.needsReview ? [...session.difficultTermIds, term._id] : session.difficultTermIds;
     const completed = completedTermIds.length >= session.termIds.length;
     await ctx.db.patch(session._id, {
       completedTermIds,
@@ -143,7 +164,14 @@ export const recordResult = mutation({
         "practice.difficult_count": difficultTermIds.length,
       });
     }
-    return null;
+    return {
+      termId: term._id,
+      previousLevel: term.status,
+      nextLevel: nextStatus,
+      promoted,
+      needsReview: args.needsReview,
+      sessionCompleted: completed,
+    };
   },
 });
 

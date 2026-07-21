@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import type { Term } from "@/domains/vocabulary/model";
-import { PracticeTask } from "@/domains/practice/logic";
+import type { PracticeTask, PracticeTermResult } from "@/domains/practice/logic";
 import { PRACTICE_MODES, PracticeMode } from "@/domains/practice/config";
 import { ModeSelectionCard } from "./mode-selection-card";
 import { IntroCard } from "./intro-card";
@@ -50,10 +50,9 @@ export function PracticeSession() {
     const practiceProfileRef = useRef<string | null>(null);
     const requestVersion = useRef(0);
 
-    // Result tracking
-    const [promotedIds, setPromotedIds] = useState<string[]>([]);
-    const [toughIds, setToughIds] = useState<string[]>([]);
-    const [, setPeekedTasks] = useState<Set<string>>(new Set());
+    const [termResults, setTermResults] = useState<PracticeTermResult[]>([]);
+    const taskEvidenceRef = useRef(new Map<string, { success: boolean; peeked: boolean }>());
+    const advancingRef = useRef(false);
 
     useEffect(() => {
         if (!learningProfileId) return;
@@ -69,9 +68,9 @@ export function PracticeSession() {
             setPracticeSessionId(null);
             setLearningActivityId(null);
             setSessionSelection(undefined);
-            setPromotedIds([]);
-            setToughIds([]);
-            setPeekedTasks(new Set());
+            setTermResults([]);
+            taskEvidenceRef.current.clear();
+            advancingRef.current = false;
             preparingSelectionKey.current = null;
         }
         practiceProfileRef.current = nextProfileId;
@@ -96,8 +95,7 @@ export function PracticeSession() {
             setSessionSelection({ terms: selection.terms, hasTerms: selection.hasTerms });
         }).catch((error) => {
             if (version !== requestVersion.current || practiceProfileRef.current !== profileId) return;
-            console.error("Failed to start practice session", error);
-            toast.error("Failed to start practice session");
+            toast.error(error instanceof Error ? error.message : "Failed to start practice session");
             preparingSelectionKey.current = null;
             setState('mode-selection');
         });
@@ -132,8 +130,7 @@ export function PracticeSession() {
                 setState('intro');
             } catch (error) {
                 if (version !== requestVersion.current || practiceProfileRef.current !== profileId) return;
-                console.error("Failed to prepare practice session", error);
-                toast.error("Failed to prepare practice session");
+                toast.error(error instanceof Error ? error.message : "Failed to prepare practice session");
                 setState('mode-selection');
             }
         };
@@ -148,9 +145,9 @@ export function PracticeSession() {
         setSelectedTerms([]);
         setTasks([]);
         setCurrentIndex(0);
-        setPromotedIds([]);
-        setToughIds([]);
-        setPeekedTasks(new Set());
+        setTermResults([]);
+        taskEvidenceRef.current.clear();
+        advancingRef.current = false;
         preparingSelectionKey.current = null;
         setSessionSelection(undefined);
         setPracticeSessionId(null);
@@ -197,9 +194,9 @@ export function PracticeSession() {
         playSound("navigation.backward");
         setState('mode-selection');
         setCurrentIndex(0);
-        setPromotedIds([]);
-        setToughIds([]);
-        setPeekedTasks(new Set());
+        setTermResults([]);
+        taskEvidenceRef.current.clear();
+        advancingRef.current = false;
         preparingSelectionKey.current = null;
         setSessionSelection(undefined);
         setPracticeSessionId(null);
@@ -207,53 +204,58 @@ export function PracticeSession() {
         setPracticeMode(PRACTICE_MODES.SMART);
     };
 
-    const handleTaskComplete = useCallback(async (success: boolean, peeked?: boolean) => {
-        const currentTask = tasks[currentIndex];
-        const term = currentTask.term;
+    const handleTaskComplete = useCallback(async (success: boolean, peeked = false) => {
+        if (advancingRef.current) return;
+        advancingRef.current = true;
 
-        if (peeked) {
-            setPeekedTasks(prev => new Set(prev).add(currentTask.id));
+        const completedIndex = currentIndex;
+        const completedTask = tasks[completedIndex];
+        if (!completedTask || !practiceSessionId) {
+            advancingRef.current = false;
+            toast.error("This practice session is no longer available");
+            throw new Error("Practice session is unavailable");
         }
 
-        if (!success || peeked) {
-            setToughIds(prev => Array.from(new Set([...prev, term.id])));
-        }
+        taskEvidenceRef.current.set(completedTask.id, { success, peeked });
 
-        const termTasks = tasks.filter(t => t.term.id === term.id);
-        const isLastTaskForTerm = tasks.slice(0, currentIndex + 1).filter(t => t.term.id === term.id).length === termTasks.length;
+        try {
+            const termTasks = tasks.filter((task) => task.term.id === completedTask.term.id);
+            const completedTermTaskCount = tasks
+                .slice(0, completedIndex + 1)
+                .filter((task) => task.term.id === completedTask.term.id)
+                .length;
+            const isLastTaskForTerm = completedTermTaskCount === termTasks.length;
 
-        if (isLastTaskForTerm) {
-            const hasFailedAny = toughIds.includes(term.id) || !success || (peeked === true);
-
-            if (!hasFailedAny && !promotedIds.includes(term.id)) {
-                setPromotedIds(prev => [...prev, term.id]);
-                if (user && practiceSessionId) {
-                    await recordPracticeResult({
-                        sessionId: practiceSessionId,
-                        termId: term.id as Id<"terms">,
-                        outcome: "promote",
-                        difficult: false,
-                    });
-                }
-            } else {
-                if (user && practiceSessionId) {
-                    await recordPracticeResult({
-                        sessionId: practiceSessionId,
-                        termId: term.id as Id<"terms">,
-                        outcome: "review",
-                        difficult: true,
-                    });
-                }
+            if (isLastTaskForTerm) {
+                const cleanOutcome = termTasks.every((task) => {
+                    const evidence = taskEvidenceRef.current.get(task.id);
+                    return evidence?.success === true && evidence.peeked === false;
+                });
+                const result = await recordPracticeResult({
+                    sessionId: practiceSessionId,
+                    termId: completedTask.term.id as Id<"terms">,
+                    outcome: cleanOutcome ? "promote" : "review",
+                    needsReview: !cleanOutcome,
+                });
+                setTermResults((previous) => [
+                    ...previous.filter((existing) => existing.termId !== result.termId),
+                    result,
+                ]);
             }
-        }
 
-        if (currentIndex < tasks.length - 1) {
-            setCurrentIndex(prev => prev + 1);
-        } else {
-            playSound("hero.complete");
-            setState('summary');
+            if (completedIndex < tasks.length - 1) {
+                setCurrentIndex(completedIndex + 1);
+            } else {
+                playSound("hero.complete");
+                setState('summary');
+            }
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Could not save this result. Try again.");
+            throw error;
+        } finally {
+            advancingRef.current = false;
         }
-    }, [currentIndex, tasks, toughIds, promotedIds, user, practiceSessionId, recordPracticeResult, playSound]);
+    }, [currentIndex, tasks, practiceSessionId, recordPracticeResult, playSound]);
 
     if (state === 'mode-selection') return <ModeSelectionCard onSelectMode={handleModeSelect} />;
 
@@ -269,8 +271,12 @@ export function PracticeSession() {
                         : "Add some terms to your library to start practicing."}
                 </p>
             </div>
-            <Button onClick={() => router.push("/")} size="lg" className="rounded-2xl px-8">
-                Go to Dashboard
+            <Button
+                onClick={() => router.push(sessionSelection.hasTerms ? "/home" : "/library")}
+                size="lg"
+                className="rounded-2xl px-8"
+            >
+                {sessionSelection.hasTerms ? "Back to Home" : "Go to Library"}
             </Button>
         </div>
     );
@@ -278,7 +284,7 @@ export function PracticeSession() {
     if (state === 'loading') return (
         <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
             <Spinner className="size-10 text-primary" />
-            <p className="text-muted-foreground animate-pulse font-medium">Preparing your session...</p>
+            <p className="font-medium text-muted-foreground motion-safe:animate-pulse">Preparing your session...</p>
         </div>
     );
 
@@ -287,19 +293,18 @@ export function PracticeSession() {
     if (state === 'summary') return (
         <SummaryCard
             terms={selectedTerms}
-            promotedIds={promotedIds}
-            toughIds={toughIds}
+            results={termResults}
             onRestart={handleRestart}
         />
     );
 
     const currentTask = tasks[currentIndex];
-    const progress = (currentIndex / tasks.length) * 100;
+    const progress = ((currentIndex + 1) / tasks.length) * 100;
 
     return (
         <div className="flex flex-col h-full w-full max-w-lg mx-auto overflow-hidden">
             <header className="flex items-center gap-4 py-4 px-2">
-                <Button variant="ghost" size="icon" onClick={() => router.push("/")} className="shrink-0">
+                <Button variant="ghost" size="icon" onClick={() => router.push("/home")} className="shrink-0" aria-label="Back to Home">
                     <ArrowLeft className="h-5 w-5" />
                 </Button>
                 <div className="flex-1 space-y-1">
