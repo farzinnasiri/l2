@@ -38,6 +38,8 @@ import {
   termMeaningValidator,
   trainingRhythmValidator,
   exposureChannelValidator,
+  exposureSourceValidator,
+  comprehensionLevelValidator,
   guidedLearningEvidenceValidator,
   guidedLearningMessageRoleValidator,
   guidedLearningPhaseValidator,
@@ -520,6 +522,25 @@ export default defineSchema({
     .index("by_planId_and_ordinal", ["planId", "ordinal"])
     .index("by_learningProfileId_and_status", ["learningProfileId", "status"])
     .index("by_learningProfileId_and_status_and_completedAt", ["learningProfileId", "status", "completedAt"]),
+
+  exposureEntries: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    language: languageValidator,
+    localDate: v.string(),
+    timeZone: v.string(),
+    durationMinutes: v.number(),
+    comprehensionLevel: comprehensionLevelValidator,
+    targetEffectiveMinutes: v.number(),
+    source: v.optional(exposureSourceValidator),
+    hadVisuals: v.optional(v.boolean()),
+    topics: v.array(v.string()),
+    note: v.optional(v.string()),
+    policyVersion: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_learningProfileId_and_localDate", ["learningProfileId", "localDate"])
+    .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"]),
 
   practiceSessions: defineTable({
     learningProfileId: v.id("learningProfiles"),

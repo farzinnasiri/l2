@@ -33,6 +33,9 @@ Adapter names are listed in `docs/architecture/paired-domain-roots.md`.
 | Activity Evidence | mastery evidence, result | `ActivityEvidence` | event compatibility maintained | source/observed | 3, 9 |
 | Language Battery | mastery battery, charge | `LanguageBattery` | analytics property mapping retained | source/product | 3 |
 | Level Readiness | mastery, level progress | `LevelReadiness` | no persisted rename unless model requires it | source/product | 3 |
+| Exposure Entry | side mission, immersion log, input activity | `ExposureEntry` and `api.exposure` | `exposureEntries` is canonical persistence | source/public/product/persisted | post-refactor |
+| Comprehension Estimate | comprehension score, understanding level | `ComprehensionLevel` | stored as `comprehensionLevel`; analytics retain the numeric level | source/product/observed | post-refactor |
+| Effective Exposure Minutes | input points, weighted minutes | `effectiveExposureMinutes` | derived from duration and the versioned comprehension multiplier | source | post-refactor |
 | Reading | ContentItem, digest item, piece | `Reading` | `digestItems` is a storage-adapter name until data migration is justified | source/public/persisted | 4, 9 |
 | Daily Delivery | daily digest, feed generation | `DailyDelivery` | `digestLogs` and `daily_digest_*` events are adapter names | source/observed | 4, 9 |
 | Imported Reading | import, uploaded content | `ImportedReading` | existing origin/import fields remain | source | 4 |

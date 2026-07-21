@@ -113,6 +113,24 @@ export const exposureChannelValidator = v.union(
   v.literal("local_environment"),
 );
 
+export const exposureSourceValidator = v.union(
+  v.literal("youtube"),
+  v.literal("film_tv"),
+  v.literal("podcast"),
+  v.literal("music"),
+  v.literal("audiobook"),
+  v.literal("social_video"),
+  v.literal("other"),
+);
+
+export const comprehensionLevelValidator = v.union(
+  v.literal(0),
+  v.literal(1),
+  v.literal(2),
+  v.literal(3),
+  v.literal(4),
+);
+
 export const activityFamilyValidator = v.union(
   v.literal("retrieval"),
   v.literal("input"),

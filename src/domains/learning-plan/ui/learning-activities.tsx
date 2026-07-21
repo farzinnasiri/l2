@@ -8,9 +8,10 @@ import { toast } from "sonner";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { useLanguage } from "@/domains/learning-profile/ui/language-context";
+import { LANGUAGES, useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { OutsideL2Activity } from "./outside-l2-activity";
 
 function todayArgs(learningProfileId: Id<"learningProfiles">) {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -27,7 +28,7 @@ function todayArgs(learningProfileId: Id<"learningProfiles">) {
 export type LearningPlanOverview = FunctionReturnType<typeof api.learningPlan.getOverview>;
 
 export function LearningActivities({ overview, coachAvailable = true, nextCoachAt = null }: { overview: LearningPlanOverview; coachAvailable?: boolean; nextCoachAt?: number | null }) {
-  const { learningProfileId } = useLanguage();
+  const { learningProfileId, language } = useLanguage();
   const args = useMemo(() => learningProfileId ? todayArgs(learningProfileId) : null, [learningProfileId]);
   const ensureLearningPlan = useMutation(api.learningPlan.ensureToday);
   const swapLearningActivity = useMutation(api.learningPlan.swapActivity);
@@ -119,6 +120,17 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
           );
         })}
       </ul></div>)}
+      {learningProfileId && args && (
+        <OutsideL2Activity
+          summary={overview.outsideL2}
+          context={{
+            learningProfileId,
+            localDate: args.localDate,
+            timeZone: args.timeZone,
+            languageLabel: LANGUAGES[language].label,
+          }}
+        />
+      )}
       <div className="mt-2 flex items-center justify-between gap-3">
         {plan.activities.length > 3 ? <button type="button" className="min-h-11 text-xs font-semibold text-muted-foreground hover:text-foreground" onClick={() => setExpanded((value) => !value)}>{expanded ? "Show less" : `Show ${plan.activities.length - 3} more`}</button> : <span />}
         {plan.baseComplete && !plan.supplementalAdded && <Button size="sm" variant="ghost" onClick={() => learningProfileId && void addMore({ learningProfileId, planId: plan.id as Id<"masteryPlans"> })}>Add more</Button>}

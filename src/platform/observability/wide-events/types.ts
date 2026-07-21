@@ -84,7 +84,9 @@ export type WideEventType =
     | 'mastery_mission_open'
     | 'mastery_mission_complete'
     | 'mastery_mission_swap'
-    | 'mastery_missions_add';
+    | 'mastery_missions_add'
+    | 'outside_l2_exposure_logged'
+    | 'outside_l2_exposure_removed';
 
 /**
  * Base wide event structure following the wide event philosophy.

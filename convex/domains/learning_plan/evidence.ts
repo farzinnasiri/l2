@@ -6,6 +6,11 @@ import { defaultExposure, defaultRhythm } from "./policy";
 import type { LearningPlanState } from "./state";
 import { localDateAt, recentLocalDates } from "./time";
 import { emitSuccess } from "../../platform/observability/wide_events";
+import {
+  dailyExposureCredits,
+  dailyExposureTarget,
+  effectiveExposureMinutes,
+} from "../../../src/domains/learning-plan/exposure";
 
 type ReadCtx = QueryCtx | MutationCtx;
 const DAY_MS = 86_400_000;
@@ -14,6 +19,13 @@ const SRS_INTERVAL_DAYS = [0, 1, 3, 7, 30];
 export type ActivityEvidenceSnapshot = {
   terms: Doc<"terms">[];
   deliveryReadings: Doc<"digestItems">[];
+};
+
+type ExposureDay = {
+  durationMinutes: number;
+  effectiveMinutes: number;
+  targetEffectiveMinutes: number;
+  entryCount: number;
 };
 
 function daysSince(timestamp: number | null | undefined, now: number) {
@@ -36,7 +48,7 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   now: number;
   evidence?: ActivityEvidenceSnapshot;
 }): Promise<LearningPlanState> {
-  const [profile, terms, deliveryReadings, readings, roleplays, sessions, actions, recentPlans] = await Promise.all([
+  const [profile, terms, deliveryReadings, readings, roleplays, sessions, actions, recentPlans, exposureEntries] = await Promise.all([
     ctx.db.get(input.learningProfileId),
     input.evidence?.terms ?? ctx.db.query("terms")
       .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", input.learningProfileId))
@@ -59,6 +71,9 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     ctx.db.query("masteryPlans")
       .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", input.learningProfileId))
       .order("desc").take(8),
+    ctx.db.query("exposureEntries")
+      .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", input.learningProfileId))
+      .order("desc").take(500),
   ]);
   if (!profile || profile.userId !== input.userId) throw new Error("Learning profile not found");
 
@@ -95,13 +110,42 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     }
   }
 
+  const exposureByDate = new Map<string, ExposureDay>();
+  for (const entry of exposureEntries) {
+    const day = exposureByDate.get(entry.localDate) ?? {
+      durationMinutes: 0,
+      effectiveMinutes: 0,
+      targetEffectiveMinutes: entry.targetEffectiveMinutes,
+      entryCount: 0,
+    };
+    day.durationMinutes += entry.durationMinutes;
+    day.effectiveMinutes += effectiveExposureMinutes(entry.durationMinutes, entry.comprehensionLevel);
+    day.entryCount += 1;
+    exposureByDate.set(entry.localDate, day);
+  }
+  for (const [date, exposure] of exposureByDate) {
+    activities.push({
+      date,
+      credits: dailyExposureCredits(exposure.effectiveMinutes, exposure.targetEffectiveMinutes),
+    });
+  }
+
   const dates = recentLocalDates(input.now, input.timeZone, 112);
   const languageBattery = calculateLanguageBattery(activities, dates);
+  const todayExposure = exposureByDate.get(input.localDate);
+  const generatedTarget = dailyExposureTarget({
+    proficiencyLevel: profile.proficiency ?? 1,
+    trainingRhythm: profileGoals(profile).trainingRhythm,
+    languageBattery: languageBattery.languageBattery,
+    daysSinceActivity: languageBattery.daysSinceActivity,
+  });
+  const targetEffectiveMinutes = todayExposure?.targetEffectiveMinutes ?? generatedTarget.targetEffectiveMinutes;
   const now = input.now;
   const mostRecentInput = Math.max(
     0,
     ...deliveryReadings.filter((item) => item.status === "complete").map((item) => item.completedAt ?? 0),
     ...readings.map((item) => item.consumedAt ?? 0),
+    ...exposureEntries.map((entry) => entry.createdAt),
   );
   const mostRecentProduction = Math.max(0, ...roleplays.filter((item) => item.review).map((item) => item.completedAt ?? 0));
   const recentPlan = recentPlans.find((plan) => plan.localDate !== input.localDate);
@@ -154,6 +198,13 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     })),
     recentActivityIds,
     previousDeepPulseCompleted,
+    outsideInput: {
+      durationMinutes: todayExposure?.durationMinutes ?? 0,
+      effectiveMinutes: todayExposure?.effectiveMinutes ?? 0,
+      targetEffectiveMinutes,
+      suggestedMinutes: Math.ceil((targetEffectiveMinutes / 0.4) / 5) * 5,
+      entryCount: todayExposure?.entryCount ?? 0,
+    },
   };
 }
 

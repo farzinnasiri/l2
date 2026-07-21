@@ -48,3 +48,6 @@ next-env.d.ts
 # pwa
 public/sw.js
 public/workbox-*.js
+
+# clerk configuration (can include secrets)
+/.clerk/
