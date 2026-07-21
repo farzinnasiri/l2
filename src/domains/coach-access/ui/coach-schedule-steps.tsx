@@ -411,8 +411,8 @@ export function ReviewStep({
           <span className={styles.reminderCopy}>
             {reminders ? <Bell /> : <BellOff />}
             <span>
-              <strong>Appointment reminder</strong>
-              <small>{reminders ? "Get a nudge before our time." : "Reminders are off."}</small>
+              <strong>Appointment reminders</strong>
+              <small>{reminders ? "I’ll email you before our time. You can also enable this browser below." : "Email and browser reminders are off."}</small>
             </span>
           </span>
           <div className={styles.reminderControls}>
@@ -433,7 +433,7 @@ export function ReviewStep({
               </SelectContent>
             </Select>
             <Switch
-              id="coach-hours-reminders"
+              id="coach-schedule-reminders"
               checked={reminders}
               onCheckedChange={onRemindersChange}
               aria-label="Appointment reminders"

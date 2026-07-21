@@ -71,7 +71,7 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
       {groups.map((group) => <div key={group.key} className="mb-3">
         <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
           <span>{group.label}</span>
-          {group.key === "coach_window" && !coachAvailable && <span>{nextCoachAt ? `Opens ${new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(nextCoachAt))}` : "Opens during coach hours"}</span>}
+          {group.key === "coach_window" && !coachAvailable && <span>{nextCoachAt ? `Opens ${new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(nextCoachAt))}` : "Opens during an availability window"}</span>}
         </div>
       <ul className="divide-y divide-border/60 border-y border-border/60">
         {group.activities.map((activity) => {
@@ -114,7 +114,7 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
                   className="inline-flex min-h-11 items-center gap-1 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >{busyId === activity.id ? <Loader2 className="size-3.5 animate-spin" /> : <SearchCheck className="size-3.5" />}<span className="hidden sm:inline">Check progress</span></button>
               )}
-              <Link href={locked ? "#" : activity.href} aria-disabled={locked} onClick={(event) => locked && event.preventDefault()} aria-label={locked ? `${activity.title} opens during coach hours` : `Open ${activity.title}`} className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowRight className="size-4" /></Link>
+              <Link href={locked ? "#" : activity.href} aria-disabled={locked} onClick={(event) => locked && event.preventDefault()} aria-label={locked ? `${activity.title} opens during a coach availability window` : `Open ${activity.title}`} className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowRight className="size-4" /></Link>
             </li>
           );
         })}

@@ -131,7 +131,7 @@ export default function OnboardingPage() {
     const storedSettings = useQuery(api.settings.get, user ? {} : "skip");
     const currentCoachSchedule = useQuery(
         api.coachAvailability.getSchedule,
-        editingSection === "coachHours" && activeLearningProfile?.setupStatus === "completed"
+        editingSection === "coachSchedule" && activeLearningProfile?.setupStatus === "completed"
             ? { learningProfileId: activeLearningProfile.learningProfileId, presentationNow }
             : "skip",
     );
@@ -153,9 +153,9 @@ export default function OnboardingPage() {
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         const section = params.get("edit");
-        if (section?.match(/^coachHours[1-5]$/)) {
-            router.replace("/onboarding?edit=coachHours");
-            setEditingSection("coachHours");
+        if (section === "coachHours" || section?.match(/^coachHours[1-5]$/)) {
+            router.replace("/onboarding?edit=coachSchedule");
+            setEditingSection("coachSchedule");
         } else {
             setEditingSection(isProfileEditSection(section) ? section : null);
         }
@@ -315,7 +315,7 @@ export default function OnboardingPage() {
                         exposureChannels: formData.exposureChannels?.length ? formData.exposureChannels : ["l2_only"],
                     });
                     break;
-                case "coachHours":
+                case "coachSchedule":
                     await saveCoachSchedule({
                         learningProfileId: learningProfile!.learningProfileId,
                         expectedRevision: currentCoachSchedule?.schedule?.revision,
@@ -382,7 +382,7 @@ export default function OnboardingPage() {
     const currentProgress = ((stepIndex + 1) / flow.steps.length) * 100;
     const isEditing = flow.kind === "profile_edit";
     const isAdditionalLanguage = flow.kind === "additional_language";
-    const showCoachScheduleDesigner = currentStep === "coachHours";
+    const showCoachScheduleDesigner = currentStep === "coachSchedule";
 
     if (currentStep === "commitment") {
         return (
@@ -431,7 +431,7 @@ export default function OnboardingPage() {
                         draft,
                     });
                     playSound("notification.success");
-                    router.push("/");
+                    router.back();
                 }}
             />
         );

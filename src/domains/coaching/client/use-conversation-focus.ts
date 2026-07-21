@@ -37,7 +37,7 @@ export function useConversationFocus({
   useEffect(() => {
     if (coachAvailable || !activeFocus || !coachSessionId) return;
     void removeFocusMutation({ coachSessionId }).catch((error) => {
-      console.error("Could not clear conversation focus outside coach hours", error);
+      console.error("Could not clear conversation focus outside a coach availability window", error);
     });
   }, [activeFocus, coachAvailable, coachSessionId, removeFocusMutation]);
 

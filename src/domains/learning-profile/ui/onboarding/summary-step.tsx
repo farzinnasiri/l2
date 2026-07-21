@@ -34,7 +34,7 @@ export function SummaryStep({ data, variant, onBack, onContinue, coachSchedule }
         { id: "interestAreas", label: "Interest areas", value: data.interestAreas?.length ? `${data.interestAreas.length} topics` : "None", icon: "🌈" },
         { id: "interests", label: "Daily interests", value: interestPreview, icon: "🗞️" },
         { id: "coachStyle", label: "Coach style", value: coachStyleTitle, icon: "🎙️" },
-        { id: "coachHours", label: "Coach hours", value: `${coachDays} days · ${coachTimes} weekly ${coachTimes === 1 ? "time" : "times"}`, icon: "🕰️" },
+        { id: "coachSchedule", label: "Coach schedule", value: `${coachDays} days · ${coachTimes} weekly ${coachTimes === 1 ? "time" : "times"}`, icon: "🕰️" },
     ];
     const sections = variant === "first_language"
         ? [

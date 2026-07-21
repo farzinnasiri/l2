@@ -33,7 +33,7 @@ export function CoachAvailabilityCompanion({
     >
       {availability?.scheduleRequired ? (
         <Link
-          href="/onboarding?edit=coachHours"
+          href="/onboarding?edit=coachSchedule"
           className={cn(styles.bubble, styles.bubbleLink)}
         >
           {speech}

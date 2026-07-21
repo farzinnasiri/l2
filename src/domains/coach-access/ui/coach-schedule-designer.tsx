@@ -178,7 +178,7 @@ export function CoachScheduleDesigner({
       setSaved(true);
       reactions.reactToSave();
     } catch (error) {
-      console.error("Could not save coach hours", error);
+      console.error("Could not save coach schedule", error);
       toast.error(error instanceof Error ? error.message : "Couldn’t save these times. Please try again.");
     } finally {
       setIsSaving(false);

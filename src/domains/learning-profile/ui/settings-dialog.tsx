@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Settings, Save, Volume2, Turtle, Rabbit, Globe, Palette, LogOut, User, Pencil } from "lucide-react";
+import { ArrowLeft, CalendarClock, ChevronRight, Settings, Save, Volume2, Turtle, Rabbit, Globe, Palette, LogOut, User, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
 import { useTheme } from "next-themes";
@@ -397,13 +397,23 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                         </div>
                                         <ProfileEditButton label="language life" onClick={() => openProfileEditor("life")} />
                                     </div>
-                                    <div className="flex items-center justify-between gap-3 border-t border-muted/30 py-3">
-                                        <div>
-                                            <span className="block text-[10px] text-muted-foreground uppercase font-semibold">Coach hours</span>
-                                            <span className="text-xs text-muted-foreground">Your weekly appointment rhythm and reminders</span>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        onClick={() => openProfileEditor("coachSchedule")}
+                                        className="h-auto w-full justify-between gap-3 border-t border-muted/30 px-1 py-3 text-left hover:bg-background/50"
+                                    >
+                                        <div className="flex min-w-0 items-center gap-3">
+                                            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                                                <CalendarClock className="size-4" />
+                                            </span>
+                                            <span className="min-w-0">
+                                                <span className="block text-sm font-semibold">Coach schedule</span>
+                                                <span className="block text-xs font-normal text-muted-foreground">Weekly times and email reminders</span>
+                                            </span>
                                         </div>
-                                        <ProfileEditButton label="coach hours" onClick={() => openProfileEditor("coachHours")} />
-                                    </div>
+                                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                                    </Button>
                                 </div>
                             </div>
                         ) : (

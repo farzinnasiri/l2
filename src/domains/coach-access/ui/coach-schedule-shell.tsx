@@ -38,7 +38,7 @@ export function CoachScheduleShell({
   return (
     <main className={styles.page}>
       <div className={styles.shell}>
-        <nav className={styles.utilityBar} aria-label="Coach-hours setup">
+        <nav className={styles.utilityBar} aria-label="Coach schedule setup">
           <Button variant="ghost" sound="navigation.backward" onClick={onExit} className={styles.exitButton}>
             <ArrowLeft className="size-4" /> Exit
           </Button>
