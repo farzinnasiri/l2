@@ -87,12 +87,13 @@
 | **Hardest Mode** | Focuses on terms with a high burden (high review count, low SRS level). | `PRACTICE_MODES.HARDEST` |
 | **Random Mode** | A pure shuffle of the whole library for variety. | `PRACTICE_MODES.RANDOM` |
 | **PracticeTask** | A single question within a session. Each term gets 2 tasks. Task rendering remains frontend-owned. | `PracticeTask` type |
-| **Context Inference** | Task type: fill-in-the-blank with 4 multiple-choice options. | `type: 'context-inference'` |
+| **Context Inference** | Practice task that masks an exact term occurrence inside its sentence context. Recall options may be requested. | `type: 'context-inference'` |
+| **Meaning Recall** | Task type: retrieve a term from its meaning when no reliable contextual blank can be constructed. | `type: 'meaning-recall'` |
 | **Sentence Scramble** | Task type: reorder words to form a correct sentence. | `type: 'sentence-scramble'` |
 | **Session Cooldown** | 12-hour window where a just-practiced term won't reappear. | `convex/practice.ts` |
 | **Pool Weights** | (Smart Mode only) Target distribution of term types per session. | `convex/practice.ts` |
-| **Peek** | When a user reveals options early. Prevents term from leveling up that session. | `SessionStats.peekCount` |
-| **Promotion** | When a term advances to the next SRS level after a clean practice outcome. Convex owns the final SRS update. | `convex/terms.ts` |
+| **Peek** | When a user reveals options early. Prevents term from leveling up that session. | `PracticeTermResult.needsReview` |
+| **Promotion** | When a term advances to the next SRS level after a clean practice outcome. Vocabulary owns the final SRS update. | `convex/domains/vocabulary/review.ts` |
 
 ---
 

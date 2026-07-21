@@ -175,6 +175,23 @@
   `/game`; authenticated keyboard reveal works; context double-Continue
   advances only 3/10 to 4/10; and a forced no-alignment check still returns one
   hidden recall target. Safe to stop. Signed: Codex.
+- [x] **Practice hardening checkpoint 4 — Review closeout.** Completed
+  2026-07-21. Revisited the implementation against both the original findings
+  and the paired-root architecture. Moved Practice session projection into the
+  backend Practice domain and SRS mutation into the backend Vocabulary domain;
+  made the UI require authoritative session completion before showing its
+  summary; replaced heuristic context masking with exact-match Context
+  Inference plus an explicit Meaning Recall task; removed the selected tile
+  immediately while preserving stable layout animation for surviving tiles;
+  consolidated Continue locking and task evidence; used shared controls for all
+  Practice actions; and completed reduced-motion behavior. Updated the
+  ubiquitous language and documented the legacy `difficultTermIds` persistence
+  adapter. No tests were added. Verification: development Convex sync,
+  typecheck, all 24 test files/95 tests, zero-warning lint, and production build
+  pass; the build manifest excludes `/game`; authenticated keyboard reveal
+  works; double-Continue advances exactly once; and selecting a correct word
+  removes exactly one pool button without an exiting duplicate. Safe to stop.
+  Signed: Codex.
 
 ## Outcome
 

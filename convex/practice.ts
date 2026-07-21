@@ -9,9 +9,12 @@ import {
   PRACTICE_SELECTION_LIMITS,
   selectPracticeTerms,
 } from "./domains/practice/selection";
-import { nextSrsLevel } from "./domains/vocabulary/policy";
+import {
+  appendPracticeSessionResult,
+  projectRecordedPracticeTermResult,
+} from "./domains/practice/results";
+import { applyPracticeReview } from "./domains/vocabulary/review";
 import { emitSuccess } from "./platform/observability/wide_events";
-import type { PracticeTermResult } from "../src/domains/practice/logic";
 type TermDoc = Doc<"terms">;
 
 export const selectSessionTerms = query({
@@ -115,62 +118,47 @@ export const recordResult = mutation({
     needsReview: v.boolean(),
     sessionCompleted: v.boolean(),
   }),
-  handler: async (ctx, args): Promise<PracticeTermResult & { termId: Doc<"terms">["_id"] }> => {
+  handler: async (ctx, args) => {
     const [session, term] = await Promise.all([ctx.db.get(args.sessionId), ctx.db.get(args.termId)]);
     if (!session) throw new ConvexError("Practice session not found");
     const { userId } = await requireOwnedLearningProfile(ctx, session.learningProfileId);
     if (!term || term.learningProfileId !== session.learningProfileId || !session.termIds.includes(args.termId)) throw new ConvexError("Practice term not found");
     if (session.completedTermIds.includes(args.termId)) {
-      const promoted = session.promotedTermIds.includes(args.termId);
-      return {
-        termId: term._id,
-        previousLevel: promoted ? Math.max(0, term.status - 1) as Doc<"terms">["status"] : term.status,
-        nextLevel: term.status,
-        promoted,
-        needsReview: session.difficultTermIds.includes(args.termId),
-        sessionCompleted: session.status === "completed",
-      };
+      return projectRecordedPracticeTermResult(session, term);
     }
     if (session.status !== "active") throw new ConvexError("Practice session is not active");
     const now = Date.now();
-    const nextStatus = nextSrsLevel(term.status, args.outcome);
-    const promoted = nextStatus > term.status;
-    await ctx.db.patch(term._id, {
-      status: nextStatus,
-      reviewCount: term.reviewCount + 1,
-      lastReviewedAt: now,
-      lastPracticeSessionId: session._id,
-      updatedAt: now,
+    const transition = await applyPracticeReview(ctx, {
+      term,
+      outcome: args.outcome,
+      practiceSessionId: session._id,
+      reviewedAt: now,
     });
-    const completedTermIds = [...session.completedTermIds, term._id];
-    const promotedTermIds = promoted ? [...session.promotedTermIds, term._id] : session.promotedTermIds;
-    const difficultTermIds = args.needsReview ? [...session.difficultTermIds, term._id] : session.difficultTermIds;
-    const completed = completedTermIds.length >= session.termIds.length;
-    await ctx.db.patch(session._id, {
-      completedTermIds,
-      promotedTermIds,
-      difficultTermIds,
-      status: completed ? "completed" : "active",
-      completedAt: completed ? now : undefined,
+    const sessionResult = await appendPracticeSessionResult(ctx, {
+      session,
+      termId: term._id,
+      promoted: transition.promoted,
+      needsReview: args.needsReview,
+      recordedAt: now,
     });
-    if (completed) {
+    if (sessionResult.sessionCompleted) {
       await completeLearningActivity(ctx, { userId, learningProfileId: session.learningProfileId, activityId: session.masteryMissionId, sourceId: String(session._id) });
       await emitSuccess(ctx, "practice_session_complete", String(userId), {
         "practice.session_id": String(session._id),
         "practice.language": session.language,
         "practice.mode": session.mode,
         "practice.term_count": session.termIds.length,
-        "practice.promoted_count": promotedTermIds.length,
-        "practice.difficult_count": difficultTermIds.length,
+        "practice.promoted_count": sessionResult.promotedCount,
+        "practice.difficult_count": sessionResult.needsReviewCount,
       });
     }
     return {
       termId: term._id,
-      previousLevel: term.status,
-      nextLevel: nextStatus,
-      promoted,
+      previousLevel: transition.previousLevel,
+      nextLevel: transition.nextLevel,
+      promoted: transition.promoted,
       needsReview: args.needsReview,
-      sessionCompleted: completed,
+      sessionCompleted: sessionResult.sessionCompleted,
     };
   },
 });
@@ -184,14 +172,16 @@ export const getTermsForTaskGeneration = internalQuery({
     if (!session) throw new ConvexError("Practice session not found");
     const { userId } = await requireOwnedLearningProfile(ctx, session.learningProfileId);
     const terms = await Promise.all(session.termIds.map((termId) => ctx.db.get(termId)));
+    const hasUnavailableTerm = terms.some((term) => (
+      term === null ||
+      term.learningProfileId !== session.learningProfileId ||
+      term.isArchived
+    ));
+    if (hasUnavailableTerm) throw new ConvexError("Practice terms changed. Start a new session");
     return {
       userId,
       language: session.language,
-      terms: terms.filter((term): term is TermDoc => (
-        term !== null &&
-        term.learningProfileId === session.learningProfileId &&
-        !term.isArchived
-      )),
+      terms: terms as TermDoc[],
     };
   },
 });

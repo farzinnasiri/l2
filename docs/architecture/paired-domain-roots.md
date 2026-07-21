@@ -41,6 +41,7 @@ so these names are stable storage-adapter contracts:
 - `coachAccessClaims.generalChatSessionId` and its `general_chat` capability
   discriminator
 - `coachAppointmentOccurrences` and occurrence-named relation fields
+- `practiceSessions.difficultTermIds`
 - learning-profile fields `language`, `proficiency`, `domains`, and `persona`
 
 These identifiers may appear in `schema.ts`, `schemaValidators.ts`, migrations,

@@ -1,41 +1,42 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Eye, LayoutGrid } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { createContextInferencePrompt } from "@/domains/practice/context-inference";
+import type { PracticeTaskEvidence, TaskType } from "@/domains/practice/logic";
+import { createRecallPrompt } from "@/domains/practice/recall";
 import type { Term } from "@/domains/vocabulary/model";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
+import { usePracticeContinue } from "./use-practice-continue";
 
-interface ContextInferenceTaskProps {
+interface RecallTaskProps {
+    taskType: Exclude<TaskType, "sentence-scramble">;
     term: Term;
     meaningIndex: number;
     options?: string[];
-    onComplete: (success: boolean, peeked: boolean) => Promise<void>;
+    onComplete: (evidence: PracticeTaskEvidence) => Promise<void>;
 }
 
-export function ContextInferenceTask({ term, meaningIndex, options = [], onComplete }: ContextInferenceTaskProps) {
+export function RecallTask({ taskType, term, meaningIndex, options = [], onComplete }: RecallTaskProps) {
     const { playSound } = useSoundEffects();
     const reduceMotion = useReducedMotion();
     const [revealed, setRevealed] = useState(false);
     const [showingOptions, setShowingOptions] = useState(false);
-    const [feedback, setFeedback] = useState<{ success: boolean; peeked: boolean } | null>(null);
-    const [isContinuing, setIsContinuing] = useState(false);
-    const continuingRef = useRef(false);
+    const [feedback, setFeedback] = useState<PracticeTaskEvidence | null>(null);
     const meaning = term.meanings[meaningIndex];
     const sentence = meaning.contextPhrase?.trim() || term.term;
     const prompt = useMemo(
-        () => createContextInferencePrompt(
-            sentence,
-            term.term,
-            meaning.translation,
-            meaning.contextTranslation,
-        ),
-        [meaning.contextTranslation, meaning.translation, sentence, term.term],
+        () => createRecallPrompt({
+            context: taskType === "context-inference" ? meaning.contextPhrase : undefined,
+            term: term.term,
+            translation: meaning.translation,
+        }),
+        [meaning.contextPhrase, meaning.translation, taskType, term.term],
     );
+    const { continuePractice, isContinuing } = usePracticeContinue(feedback, onComplete);
 
     const handleOptionSelect = (option: string) => {
         if (feedback) return;
@@ -50,19 +51,6 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
         setFeedback({ success, peeked: showingOptions });
     };
 
-    const handleContinue = async () => {
-        if (!feedback || continuingRef.current) return;
-        continuingRef.current = true;
-        setIsContinuing(true);
-        playSound("navigation.forward");
-        try {
-            await onComplete(feedback.success, feedback.peeked);
-        } finally {
-            continuingRef.current = false;
-            setIsContinuing(false);
-        }
-    };
-
     const revealTerm = () => {
         if (revealed) return;
         playSound("overlay.expand");
@@ -72,9 +60,9 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
     if (feedback) {
         return (
             <motion.div
-                initial={{ opacity: 0 }}
+                initial={reduceMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
                 className="flex h-full w-full flex-col items-center justify-center space-y-6 p-6 text-center"
             >
                 <div className="flex w-full flex-1 flex-col items-center justify-center space-y-6">
@@ -104,7 +92,7 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
                 <Button
                     size="lg"
                     className="h-14 w-full max-w-xs rounded-2xl text-lg"
-                    onClick={() => void handleContinue()}
+                    onClick={() => void continuePractice()}
                     disabled={isContinuing}
                 >
                     {isContinuing ? "Saving…" : "Continue"}
@@ -119,12 +107,12 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
             animate={{ opacity: 1, transform: "translateX(0px)" }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateX(-12px)" }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="flex h-full w-full flex-col space-y-6"
+            className="flex min-h-full w-full flex-col space-y-6 py-6"
         >
-            <div className="flex flex-1 flex-col justify-center">
+            <div className="flex flex-col">
                 <div className="pb-4 text-center">
                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground/40">
-                        {prompt.kind === "context" ? "Infer meaning from context" : "Recall the term"}
+                        {taskType === "context-inference" ? "Infer meaning from context" : "Recall the term"}
                     </p>
                 </div>
                 <Card className="relative overflow-hidden border-2 bg-card p-8 shadow-sm">
@@ -136,16 +124,18 @@ export function ContextInferenceTask({ term, meaningIndex, options = [], onCompl
 
                     <div className="text-center text-2xl font-medium leading-relaxed">
                         {prompt.parts.map((part, index) => part.isHidden ? (
-                            <button
+                            <Button
                                 key={`hidden-${index}`}
                                 type="button"
+                                variant="ghost"
+                                size="sm"
                                 onClick={revealTerm}
                                 disabled={revealed}
                                 aria-label={revealed ? `Revealed term: ${part.text}` : "Reveal hidden term"}
-                                className={`relative inline-flex min-h-10 items-center justify-center rounded-lg px-4 py-1 align-middle transition-[background-color,box-shadow,color] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${revealed ? "bg-primary/10 font-bold text-primary" : "cursor-pointer bg-foreground/85 text-transparent shadow-inner hover:bg-foreground"}`}
+                                className={`relative inline-flex h-auto min-h-10 rounded-lg px-4 py-1 align-middle disabled:opacity-100 ${revealed ? "bg-primary/10 font-bold text-primary" : "cursor-pointer bg-foreground/85 text-transparent shadow-inner hover:bg-foreground"}`}
                             >
                                 {part.text}
-                            </button>
+                            </Button>
                         ) : (
                             <span key={`context-${index}`}>{part.text}</span>
                         ))}

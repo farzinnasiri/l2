@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useEffect, useMemo, useReducer } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Eye } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,14 +11,16 @@ import {
     createSentenceScrambleState,
     reduceSentenceScramble,
 } from "@/domains/practice/sentence-scramble";
+import type { PracticeTaskEvidence } from "@/domains/practice/logic";
 import type { Term } from "@/domains/vocabulary/model";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
+import { usePracticeContinue } from "./use-practice-continue";
 
 interface SentenceScrambleTaskProps {
     taskId: string;
     term: Term;
     meaningIndex: number;
-    onComplete: (success: boolean, peeked: boolean) => Promise<void>;
+    onComplete: (evidence: PracticeTaskEvidence) => Promise<void>;
 }
 
 export function SentenceScrambleTask({ taskId, term, meaningIndex, onComplete }: SentenceScrambleTaskProps) {
@@ -36,8 +38,10 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, onComplete }:
         undefined,
         () => createSentenceScrambleState(answerWords, taskId),
     );
-    const [isContinuing, setIsContinuing] = useState(false);
-    const continuingRef = useRef(false);
+    const feedback = scramble.success === null
+        ? null
+        : { success: scramble.success, peeked: scramble.hintRevealed };
+    const { continuePractice, isContinuing } = usePracticeContinue(feedback, onComplete);
 
     useEffect(() => {
         if (scramble.phase !== "settling") return;
@@ -68,19 +72,6 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, onComplete }:
         dispatch({ type: "select", tokenId });
     };
 
-    const handleNext = async () => {
-        if (continuingRef.current || scramble.success === null) return;
-        continuingRef.current = true;
-        setIsContinuing(true);
-        playSound("navigation.forward");
-        try {
-            await onComplete(scramble.success, scramble.hintRevealed);
-        } finally {
-            continuingRef.current = false;
-            setIsContinuing(false);
-        }
-    };
-
     const revealTranslation = () => {
         if (scramble.hintRevealed || scramble.phase !== "answering") return;
         playSound("overlay.expand");
@@ -91,9 +82,9 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, onComplete }:
         const succeededWithoutHint = scramble.success && !scramble.hintRevealed;
         return (
             <motion.div
-                initial={{ opacity: 0 }}
+                initial={reduceMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
                 className="flex h-full w-full flex-col items-center justify-center space-y-6 p-6 text-center"
             >
                 <div className="flex w-full flex-1 flex-col items-center justify-center space-y-6">
@@ -121,7 +112,7 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, onComplete }:
                 <Button
                     size="lg"
                     className="h-14 w-full max-w-xs rounded-2xl text-lg"
-                    onClick={() => void handleNext()}
+                    onClick={() => void continuePractice()}
                     disabled={isContinuing}
                 >
                     {isContinuing ? "Saving…" : "Continue"}
@@ -184,15 +175,17 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, onComplete }:
                     {translationHint && (
                         <div className="absolute inset-x-0 -bottom-5 flex justify-center">
                             <IconTooltip label={scramble.hintRevealed ? "Translation shown" : "Reveal translation"}>
-                                <button
+                                <Button
                                     type="button"
+                                    variant="outline"
                                     onClick={revealTranslation}
                                     disabled={scramble.hintRevealed || scramble.phase !== "answering"}
-                                    className="grid size-10 place-items-center rounded-full border border-border/70 bg-background text-muted-foreground shadow-sm transition-colors duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:cursor-default disabled:border-primary/25 disabled:bg-primary/10 disabled:text-primary"
+                                    size="icon-lg"
+                                    className="rounded-full border-border/70 bg-background text-muted-foreground shadow-sm hover:bg-muted hover:text-foreground disabled:cursor-default disabled:border-primary/25 disabled:bg-primary/10 disabled:text-primary disabled:opacity-100"
                                     aria-label={scramble.hintRevealed ? "Translation shown" : "Reveal translation"}
                                 >
                                     <Eye className="size-4" />
-                                </button>
+                                </Button>
                             </IconTooltip>
                         </div>
                     )}
@@ -201,25 +194,23 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, onComplete }:
 
             <div className="min-h-32">
                 <div className="flex flex-wrap justify-center gap-3" aria-label="Available words">
-                    <AnimatePresence mode="popLayout" initial={false}>
-                        {scramble.remainingTokens.map((token) => (
-                            <motion.div
-                                key={token.id}
-                                layout={reduceMotion ? false : "position"}
-                                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "scale(0.96)" }}
-                                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    {scramble.remainingTokens.map((token) => (
+                        <motion.div
+                            key={token.id}
+                            layout={reduceMotion ? false : "position"}
+                            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                        >
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => handleTileClick(token.id)}
+                                disabled={scramble.phase !== "answering"}
+                                className={`h-auto rounded-2xl border-b-4 bg-card px-4 py-3 text-lg font-semibold shadow-md hover:bg-accent ${scramble.mistakeVisible ? "border-learning-warning/50" : ""}`}
                             >
-                                <button
-                                    type="button"
-                                    onClick={() => handleTileClick(token.id)}
-                                    disabled={scramble.phase !== "answering"}
-                                    className={`rounded-2xl border border-border border-b-4 bg-card px-4 py-3 text-lg font-semibold shadow-md transition-[background-color,border-color,box-shadow,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:bg-accent active:scale-[0.97] disabled:pointer-events-none ${scramble.mistakeVisible ? "border-learning-warning/50" : ""}`}
-                                >
-                                    {token.text}
-                                </button>
-                            </motion.div>
-                        ))}
-                    </AnimatePresence>
+                                {token.text}
+                            </Button>
+                        </motion.div>
+                    ))}
                 </div>
             </div>
 

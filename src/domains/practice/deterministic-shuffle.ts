@@ -7,11 +7,6 @@ export function shuffleDeterministically<T>(items: T[], seedValue: string): T[] 
         [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
     }
 
-    if (shuffled.length > 1 && shuffled.every((item, index) => item === items[index])) {
-        const first = shuffled.shift();
-        if (first !== undefined) shuffled.push(first);
-    }
-
     return shuffled;
 }
 

@@ -1,14 +1,15 @@
 import type { Term } from "@/domains/vocabulary/model";
 import { shuffleDeterministically } from "@/domains/practice/deterministic-shuffle";
+import { canMaskTermInContext } from "@/domains/practice/recall";
 
-export type TaskType = 'context-inference' | 'sentence-scramble';
+export type TaskType = 'context-inference' | 'meaning-recall' | 'sentence-scramble';
 
 export interface PracticeTask {
     id: string;
     term: Term;
     meaningIndex: number; // Which meaning we are testing
     type: TaskType;
-    options?: string[];  // 4 options for context-inference (index 0 = correct answer)
+    options?: string[];  // Recall choices, including the correct term.
 }
 
 export interface PracticeTermResult {
@@ -20,13 +21,9 @@ export interface PracticeTermResult {
     sessionCompleted: boolean;
 }
 
-export interface SessionStats {
-    totalTasks: number;
-    completedTasks: number;
-    correctCount: number;
-    peekCount: number;
-    promotedTerms: string[]; // IDs of terms that went up a level
-    toughTerms: string[]; // IDs of terms where user peeked or failed
+export interface PracticeTaskEvidence {
+    success: boolean;
+    peeked: boolean;
 }
 
 export function generateTasks(terms: Term[], sessionSeed: string): PracticeTask[] {
@@ -57,7 +54,10 @@ export function generateTasks(terms: Term[], sessionSeed: string): PracticeTask[
             id: `${term.id}-1`,
             term,
             meaningIndex: m1,
-            type: 'context-inference'
+            type: contextualMeanings.length > 0 && canMaskTermInContext(
+                term.meanings[m1].contextPhrase || "",
+                term.term,
+            ) ? 'context-inference' : 'meaning-recall'
         });
         tasks.push({
             id: `${term.id}-2`,

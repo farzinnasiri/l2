@@ -70,19 +70,22 @@ export const generatePracticeTasks = action({
       "practice.tasks.context_inference",
       tasks.filter(t => t.type === "context-inference").length,
     );
+    wideEvent.set(
+      "practice.tasks.meaning_recall",
+      tasks.filter(t => t.type === "meaning-recall").length,
+    );
 
     wideEvent.startTiming("distractor_generation");
 
     const generateTaskOptions = async () => await Promise.all(tasks.map(async (task) => {
-      if (task.type !== "context-inference") return task;
+      if (task.type === "sentence-scramble") return task;
 
       const meaning = task.term.meanings[task.meaningIndex];
-      const contextPhrase = meaning.contextPhrase || "";
-      if (!contextPhrase) return task;
+      const recallPrompt = meaning.contextPhrase || meaning.translation;
 
       try {
         const options = await withTimeout(
-          generateDistractors(task.term.term, contextPhrase, language),
+          generateDistractors(task.term.term, recallPrompt, language),
           DISTRACTOR_TIMEOUT_MS,
         );
         return { ...task, options };

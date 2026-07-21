@@ -2,11 +2,11 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import type { Term } from "@/domains/vocabulary/model";
-import type { PracticeTask, PracticeTermResult } from "@/domains/practice/logic";
+import type { PracticeTask, PracticeTaskEvidence, PracticeTermResult } from "@/domains/practice/logic";
 import { PRACTICE_MODES, PracticeMode } from "@/domains/practice/config";
 import { ModeSelectionCard } from "./mode-selection-card";
 import { IntroCard } from "./intro-card";
-import { ContextInferenceTask } from "./context-inference-task";
+import { RecallTask } from "./recall-task";
 import { SentenceScrambleTask } from "./sentence-scramble-task";
 import { SummaryCard } from "./summary-card";
 import { Progress } from "@/components/ui/progress";
@@ -51,7 +51,7 @@ export function PracticeSession() {
     const requestVersion = useRef(0);
 
     const [termResults, setTermResults] = useState<PracticeTermResult[]>([]);
-    const taskEvidenceRef = useRef(new Map<string, { success: boolean; peeked: boolean }>());
+    const taskEvidenceRef = useRef(new Map<string, PracticeTaskEvidence>());
     const advancingRef = useRef(false);
 
     useEffect(() => {
@@ -204,7 +204,7 @@ export function PracticeSession() {
         setPracticeMode(PRACTICE_MODES.SMART);
     };
 
-    const handleTaskComplete = useCallback(async (success: boolean, peeked = false) => {
+    const handleTaskComplete = useCallback(async (evidence: PracticeTaskEvidence) => {
         if (advancingRef.current) return;
         advancingRef.current = true;
 
@@ -216,9 +216,10 @@ export function PracticeSession() {
             throw new Error("Practice session is unavailable");
         }
 
-        taskEvidenceRef.current.set(completedTask.id, { success, peeked });
+        taskEvidenceRef.current.set(completedTask.id, evidence);
 
         try {
+            let recordedResult: PracticeTermResult | null = null;
             const termTasks = tasks.filter((task) => task.term.id === completedTask.term.id);
             const completedTermTaskCount = tasks
                 .slice(0, completedIndex + 1)
@@ -237,6 +238,7 @@ export function PracticeSession() {
                     outcome: cleanOutcome ? "promote" : "review",
                     needsReview: !cleanOutcome,
                 });
+                recordedResult = result;
                 setTermResults((previous) => [
                     ...previous.filter((existing) => existing.termId !== result.termId),
                     result,
@@ -246,6 +248,9 @@ export function PracticeSession() {
             if (completedIndex < tasks.length - 1) {
                 setCurrentIndex(completedIndex + 1);
             } else {
+                if (!recordedResult?.sessionCompleted) {
+                    throw new Error("The practice session could not be completed. Try again.");
+                }
                 playSound("hero.complete");
                 setState('summary');
             }
@@ -318,9 +323,10 @@ export function PracticeSession() {
 
             <main className="relative flex min-h-[calc(100dvh-9rem)] flex-1 items-start overflow-y-auto px-2 pb-24">
                 <AnimatePresence mode="wait">
-                    {currentTask.type === 'context-inference' ? (
-                        <ContextInferenceTask
+                    {currentTask.type !== 'sentence-scramble' ? (
+                        <RecallTask
                             key={currentTask.id}
+                            taskType={currentTask.type}
                             term={currentTask.term}
                             meaningIndex={currentTask.meaningIndex}
                             options={currentTask.options}
