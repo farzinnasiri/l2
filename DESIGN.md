@@ -13,7 +13,7 @@ colors:
   destructive: "oklch(0.577 0.245 27.325)"
   notification: "oklch(0.68 0.17 55)"
   theme-blue: "oklch(0.55 0.18 252)"
-  theme-green: "oklch(0.56 0.15 155)"
+  theme-green: "oklch(0.53 0.15 155)"
   theme-orange: "oklch(0.68 0.17 55)"
   theme-rose: "oklch(0.58 0.2 12)"
 typography:

@@ -198,7 +198,7 @@ html[data-theme-color-pending="true"] body {
 }
 
 :root[data-theme-color="green"] {
-  --primary: oklch(0.56 0.15 155);
+  --primary: oklch(0.53 0.15 155);
   --primary-foreground: oklch(0.985 0.004 155);
   --secondary: oklch(0.96 0.025 155);
   --secondary-foreground: oklch(0.29 0.1 155);
@@ -206,7 +206,7 @@ html[data-theme-color-pending="true"] body {
   --ring: oklch(0.62 0.13 155);
   --accent: oklch(0.96 0.03 155);
   --accent-foreground: oklch(0.3 0.1 155);
-  --sidebar-primary: oklch(0.56 0.15 155);
+  --sidebar-primary: oklch(0.53 0.15 155);
   --primary-soft: oklch(0.96 0.04 155);
   --primary-soft-foreground: oklch(0.3 0.1 155);
   --primary-surface: oklch(0.98 0.012 155);
