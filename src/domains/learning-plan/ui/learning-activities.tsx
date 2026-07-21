@@ -27,7 +27,7 @@ function todayArgs(learningProfileId: Id<"learningProfiles">) {
 
 export type LearningPlanOverview = FunctionReturnType<typeof api.domains.learning_plan.interface.getOverview>;
 
-export function LearningActivities({ overview, coachAvailable = true, nextCoachAt = null }: { overview: LearningPlanOverview; coachAvailable?: boolean; nextCoachAt?: number | null }) {
+export function LearningActivities({ overview, coachAvailable = true, nextCoachAt = null, className }: { overview: LearningPlanOverview; coachAvailable?: boolean; nextCoachAt?: number | null; className?: string }) {
   const { learningProfileId, language } = useLanguage();
   const args = useMemo(() => learningProfileId ? todayArgs(learningProfileId) : null, [learningProfileId]);
   const ensureLearningPlan = useMutation(api.domains.learning_plan.interface.ensureToday);
@@ -64,7 +64,7 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
     { key: "coach_window", label: "With L2", activities: allVisible.filter((activity) => activity.availability === "coach_window") },
   ].filter((group) => group.activities.length > 0);
   return (
-    <div className="mt-5 min-w-0">
+    <div className={cn("mt-5 min-w-0", className)}>
       <div className="mb-2 flex items-center justify-between gap-3">
         <h3 className="text-sm font-bold">Today&apos;s Activities</h3>
         <span className="text-xs font-semibold tabular-nums text-muted-foreground">{plan.completedCount} of {plan.totalCount}</span>

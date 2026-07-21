@@ -120,7 +120,7 @@ function LearningFocusRow({
   );
 }
 
-export function LearningFocusPanel() {
+export function LearningFocusPanel({ embedded = false }: { embedded?: boolean }) {
   const { user } = useAuth();
   const { learningProfileId } = useLanguage();
   const learningFocuses = useQuery(
@@ -140,10 +140,12 @@ export function LearningFocusPanel() {
     setOpen(true);
   };
 
-  const visibleFocuses = learningFocuses?.slice(0, 3) ?? [];
+  const visibleFocuses = learningFocuses?.slice(0, embedded ? 2 : 3) ?? [];
 
   return (
-    <section className="rounded-2xl border border-border/60 bg-transparent p-4 sm:p-5">
+    <section className={cn(
+      embedded ? "mt-5 border-t border-border/60 pt-4" : "rounded-2xl border border-border/60 bg-transparent p-4 sm:p-5",
+    )}>
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold">Learning focus</h2>
         <button
@@ -165,7 +167,7 @@ export function LearningFocusPanel() {
           <div className="h-12 animate-pulse rounded-lg bg-muted/40" />
         </div>
       ) : learningFocuses.length === 0 ? (
-        <div className="flex min-h-44 flex-col justify-end">
+        <div className={cn("flex flex-col justify-end", embedded ? "min-h-16" : "min-h-44")}>
           <p className="text-sm font-medium text-foreground">Nothing recurring yet.</p>
           <p className="mt-1 max-w-[24rem] text-sm leading-5 text-muted-foreground">
             Patterns from your roleplay reviews will collect here when they are worth revisiting.

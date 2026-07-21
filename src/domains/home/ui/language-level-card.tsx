@@ -24,6 +24,7 @@ import { PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { cn } from "@/lib/utils";
 import type { LevelReadinessCriterion } from "@/domains/learning-plan/model";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
+import { LearningFocusPanel } from "@/domains/learning-plan/ui/learning-focus-panel";
 
 type LevelReadiness = {
   currentLevel: number;
@@ -270,6 +271,8 @@ export function LanguageLevelCard({ level }: { level: LevelReadiness }) {
           </div>
         </div>
       )}
+
+      <LearningFocusPanel embedded />
     </section>
   );
 }

@@ -8,8 +8,6 @@ import { cn } from "@/lib/utils";
 import { useReadingNavigation } from "@/domains/reading/ui/reading-context";
 import { READING_CONFIG } from "@/domains/reading/config";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
-import { L2Face } from "@/platform/sensory/l2-face/l2-face";
-import { FEATURES } from "@/constants/features";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { shouldShowFloatingDock } from "@/shell/navigation-visibility";
 
@@ -82,7 +80,6 @@ export function FloatingDock() {
     const router = useRouter();
     const { playSound } = useSoundEffects();
     const { user, loading: authLoading } = useAuth();
-    const [hoveredPath, setHoveredPath] = React.useState<string | null>(null);
 
     // Safely try to use content context (may not be available yet)
     let unreadCount = 0;
@@ -119,10 +116,6 @@ export function FloatingDock() {
                                 if (pathname !== item.path) playSound("navigation.tab");
                                 router.push(item.path);
                             }}
-                            onPointerEnter={(event) => {
-                                if (event.pointerType !== "touch") setHoveredPath(item.path);
-                            }}
-                            onPointerLeave={() => setHoveredPath(null)}
                             className="group relative flex size-14 items-center justify-center rounded-full transition-[color,background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                             aria-label={item.name}
                             aria-current={isActive ? "page" : undefined}
@@ -135,20 +128,12 @@ export function FloatingDock() {
                                 />
                             )}
                             {Icon ? (
-                                item.path === "/chat" && FEATURES.COACH_FACE_ENABLED ? (
-                                    <L2Face
-                                        expression={isActive ? "happy" : hoveredPath === item.path ? "winking" : "neutral"}
-                                        size="dock"
-                                        className="relative z-10 transition-transform duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] group-hover:scale-[1.04]"
-                                    />
-                                ) : (
-                                    <Icon
-                                        className={cn(
-                                            "relative z-10 h-6 w-6 transition-colors duration-[var(--duration-fast)]",
-                                            isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-                                        )}
-                                    />
-                                )
+                                <Icon
+                                    className={cn(
+                                        "relative z-10 h-6 w-6 transition-colors duration-[var(--duration-fast)]",
+                                        isActive ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                />
                             ) : null}
                             {/* Badge for unread readings. */}
                             {item.hasBadge && (

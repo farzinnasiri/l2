@@ -6,19 +6,17 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import {
     ArrowRight,
-    Brain,
+    BatteryCharging,
+    CalendarClock,
     Dumbbell,
-    Flame,
     Inbox,
-    Library,
     Newspaper,
-    Shuffle,
 } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import { Doc } from "../../../../convex/_generated/dataModel";
 import { QuickCaptureLauncher } from "@/domains/vocabulary/ui/quick-capture-launcher";
 import { useAuth } from "@/domains/identity/ui/auth-context";
-import { useLanguage } from "@/domains/learning-profile/ui/language-context";
+import { LANGUAGES, useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { SettingsDialog } from "@/domains/learning-profile/ui/settings-dialog";
 import { LanguageProfileSwitcher } from "@/domains/learning-profile/ui/language-profile-switcher";
 import ProtectedRoute from "@/domains/identity/ui/protected-route";
@@ -33,17 +31,19 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { termFromDoc } from "@/domains/vocabulary/client/projections";
 import { cn } from "@/lib/utils";
 import { LanguageGlyphBackground } from "@/components/language-glyph-background";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
 import { LanguageLevelCard } from "@/domains/home/ui/language-level-card";
-import { LearningFocusPanel } from "@/domains/learning-plan/ui/learning-focus-panel";
-import { HomeCoachPreview } from "@/domains/home/ui/home-coach-preview";
+import { LanguageBatteryIndicator } from "@/domains/learning-plan/ui/language-battery";
+import { LearningActivities } from "@/domains/learning-plan/ui/learning-activities";
+import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider";
+import { selectConsistencyMessage, selectHomeCompanionExpression, selectHomeGreeting } from "@/domains/home/model";
+import { DraggableL2Companion } from "@/platform/sensory/l2-face/draggable-l2-companion";
+import { L2Face } from "@/platform/sensory/l2-face/l2-face";
+import { useL2ExpressionSequence } from "@/platform/sensory/l2-face/use-l2-expression-sequence";
 import { FEATURES } from "@/constants/features";
-import { IconTooltip } from "@/components/ui/icon-tooltip";
-import { LanguageBatteryIndicator, LanguageBatteryMeter } from "@/domains/learning-plan/ui/language-battery";
 
 type DashboardData = {
     battery: number;
@@ -65,7 +65,6 @@ type DashboardData = {
         title: string;
         preview: string;
     }>;
-    recentTerms: Doc<"terms">[];
     heatmap: number[];
     learningPlan: LearningPlanOverview;
 };
@@ -162,118 +161,94 @@ function Heatmap({ data }: { data: number[] }) {
     );
 }
 
-function ConsistencyPanel({ charge, heatmap }: { charge: number; heatmap: number[] }) {
+function ConsistencyPanel({ charge, heatmap, daysSinceActivity }: { charge: number; heatmap: number[]; daysSinceActivity: number | null }) {
+    const [expanded, setExpanded] = useState(false);
+    const currentWeek = heatmap.slice(-7);
+    const activeDays = currentWeek.filter((level) => level > 0).length;
+    const message = selectConsistencyMessage({ activeDaysThisWeek: activeDays, battery: charge, daysSinceActivity });
+    const colors = ["bg-muted", "bg-primary/15", "bg-primary/30", "bg-primary/55", "bg-primary"];
+
     return (
-        <section className="border-t border-border/60 pt-5">
-            <div className="mb-5">
-                <h2 className="text-sm font-semibold">Consistency</h2>
-            </div>
-            <div className="space-y-5">
-                <LanguageBatteryMeter value={charge} />
-                <Heatmap data={heatmap} />
-            </div>
+        <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
+            <button
+                type="button"
+                className="w-full p-4 text-left transition-colors duration-[var(--duration-fast)] hover:bg-primary-surface/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-5"
+                aria-expanded={expanded}
+                aria-controls="consistency-history"
+                aria-label={`${expanded ? "Hide" : "Show"} 16-week consistency history. ${activeDays} active ${activeDays === 1 ? "day" : "days"} this week. Language battery ${Math.round(charge)} percent.`}
+                onClick={() => setExpanded((value) => !value)}
+            >
+                <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-2 text-sm font-semibold">
+                            <BatteryCharging className="size-4 text-primary" />
+                            Consistency
+                        </div>
+                        <p className="mt-2 text-sm leading-5 text-muted-foreground">{message}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                        <div className="text-xl font-bold tabular-nums">{Math.round(charge)}%</div>
+                        <div className="text-[11px] font-medium text-muted-foreground">battery</div>
+                    </div>
+                </div>
+                <div className="mt-4 flex items-center justify-between gap-4 border-t border-border/60 pt-3">
+                    <div className="flex gap-1.5" aria-label={`${activeDays} active ${activeDays === 1 ? "day" : "days"} this week`}>
+                        {currentWeek.map((level, index) => (
+                            <span
+                                key={index}
+                                className={cn("size-4 rounded-[4px]", colors[level])}
+                                title={`${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][index]} activity level ${level}`}
+                            />
+                        ))}
+                    </div>
+                    <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+                        {activeDays} active {activeDays === 1 ? "day" : "days"}
+                        <ArrowRight className={cn("size-3.5 transition-transform", expanded && "rotate-90")} />
+                    </span>
+                </div>
+            </button>
+
+            {expanded && (
+                <div id="consistency-history" className="border-t border-border/60 px-4 pb-5 pt-4 sm:px-5">
+                    <div className="mb-4">
+                        <h3 className="text-sm font-semibold">16 weeks of consistency</h3>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                            Each square reflects meaningful reading, capture, or retrieval activity.
+                        </p>
+                    </div>
+                    <div className="overflow-x-auto pb-1">
+                        <div className="min-w-[29rem]">
+                            <Heatmap data={heatmap} />
+                        </div>
+                    </div>
+                </div>
+            )}
         </section>
     );
 }
 
-function ActionRow({
-    href,
-    icon: Icon,
-    title,
-    detail,
-    primary,
-}: {
-    href: string;
-    icon: React.ElementType;
-    title: string;
-    detail: string;
-    primary?: boolean;
-}) {
-    const { playSound } = useSoundEffects();
+function HomeL2Companion({ data, coachLimited }: { data: DashboardData; coachLimited: boolean }) {
+    const settleExpression = coachLimited
+        ? "sleepy"
+        : selectHomeCompanionExpression({
+            battery: data.learningPlan.languageBattery,
+            todayActivity: data.todayActivity,
+            daysSinceActivity: data.daysSinceActivity,
+            termCount: data.termCount,
+            completedPieces: data.completedPieces,
+            unreadDelivered: data.unreadDelivered,
+            localHour: new Date().getHours(),
+        });
+    const expression = useL2ExpressionSequence({
+        target: "home-coach",
+        initialEvent: "home_arrival",
+        settleExpression,
+    });
 
     return (
-        <Link
-            href={href}
-            onClick={() => playSound("navigation.forward")}
-            className={cn(
-                "group flex min-h-16 items-center gap-3 rounded-xl border p-3 transition-[color,background-color,border-color,box-shadow,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] active:scale-[0.985] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                primary ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "bg-background hover:bg-accent"
-            )}
-        >
-            <span
-                className={cn(
-                    "flex size-10 shrink-0 items-center justify-center rounded-full",
-                    primary ? "bg-primary-foreground/15" : "bg-primary/10 text-primary"
-                )}
-            >
-                <Icon className="size-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-                <span className="block font-semibold leading-5">{title}</span>
-                <span className={cn("block truncate text-sm", primary ? "text-primary-foreground/75" : "text-muted-foreground")}>
-                    {detail}
-                </span>
-            </span>
-            <ArrowRight className="size-4 shrink-0 opacity-55 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
-        </Link>
-    );
-}
-
-const practiceQuickActions = [
-    {
-        href: "/practice?mode=smart",
-        icon: Brain,
-        title: "Smart review",
-        detail: "Balanced SRS practice.",
-        primary: true,
-    },
-    {
-        href: "/practice?mode=newest",
-        icon: Flame,
-        title: "Newest terms",
-        detail: "Drill recent captures.",
-    },
-    {
-        href: "/practice?mode=hardest",
-        icon: Shuffle,
-        title: "Hardest terms",
-        detail: "Target weak recall.",
-    },
-];
-
-function RecentTerms({ terms }: { terms: Doc<"terms">[] }) {
-    const { playSound } = useSoundEffects();
-
-    if (terms.length === 0) {
-        return (
-            <div className="text-sm text-muted-foreground">
-                Capture a phrase and L2 can turn it into review material.
-            </div>
-        );
-    }
-
-    return (
-        <div className="space-y-3">
-            {terms.slice(0, 3).map((doc) => {
-                const term = termFromDoc(doc);
-                return (
-                <Link
-                    key={term.id}
-                    href={`/term/${term.id}`}
-                    onClick={() => playSound("navigation.forward")}
-                    className="group flex items-start justify-between gap-3 transition hover:text-primary"
-                >
-                    <span className="min-w-0">
-                        <span className="block truncate font-medium">{term.term}</span>
-                        <span className="mt-0.5 block truncate text-sm text-muted-foreground">{term.meanings[0]?.translation ?? "Saved phrase"}</span>
-                    </span>
-                    <span className="mt-0.5 shrink-0 text-xs font-medium text-muted-foreground group-hover:text-primary">
-                        L{term.status}
-                    </span>
-                </Link>
-                );
-            })}
-        </div>
+        <DraggableL2Companion>
+            <L2Face expression={expression} size="guide" />
+        </DraggableL2Companion>
     );
 }
 
@@ -352,35 +327,13 @@ function HeaderInbox({ data }: { data: DashboardData }) {
     );
 }
 
-function RecentlyCapturedPanel({ terms }: { terms: Doc<"terms">[] }) {
-    const { playSound } = useSoundEffects();
-
-    return (
-        <section className="border-t border-border/60 pt-5">
-            <div className="mb-5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                    <Library className="size-4 text-primary" />
-                    <h2 className="text-sm font-semibold">Recently captured</h2>
-                </div>
-                <IconTooltip label="Open term library">
-                    <Button asChild variant="ghost" size="icon-sm" aria-label="Open term library">
-                        <Link href="/library" onClick={() => playSound("navigation.forward")}>
-                            <ArrowRight className="size-4" />
-                        </Link>
-                    </Button>
-                </IconTooltip>
-            </div>
-            <RecentTerms terms={terms} />
-        </section>
-    );
-}
-
 export function HomeDashboard() {
     const { user, loading } = useAuth();
     const data = useDashboardData();
-    const { playSound } = useSoundEffects();
+    const { language } = useLanguage();
     const { learner } = useOnboarding();
-    const { learningProfileId } = useLanguage();
+    const { availability } = useCoachAccess();
+    const { playSound } = useSoundEffects();
     const learnerName = firstName(learner?.displayName) ?? firstName(user?.displayName);
 
     if (loading || !user || data === undefined) {
@@ -397,6 +350,17 @@ export function HomeDashboard() {
 
     if (data === null) return null;
     const learningPlan = data.learningPlan;
+    const now = new Date();
+    const greeting = selectHomeGreeting({
+        firstName: learnerName,
+        languageLabel: LANGUAGES[language].label,
+        battery: learningPlan.languageBattery,
+        todayActivity: data.todayActivity,
+        daysSinceActivity: data.daysSinceActivity,
+        localDateKey: now.toLocaleDateString("en-CA"),
+        localDay: now.getDay(),
+        localHour: now.getHours(),
+    });
 
     return (
         <ProtectedRoute>
@@ -404,62 +368,60 @@ export function HomeDashboard() {
                 <LanguageGlyphBackground />
                 <div className="relative z-10 mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-8">
                     <header className="mb-6 flex items-center justify-between gap-2 sm:gap-4">
-                        <div className="min-w-0">
-                            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Home</h1>
-                            <p className="mt-1 hidden truncate text-sm text-muted-foreground sm:block">
-                                {learnerName ? `${learnerName}’s dashboard` : "Your dashboard"}
-                            </p>
+                        <div className="flex min-w-0 items-center gap-3">
+                            <Avatar className="size-12 shrink-0 border border-border shadow-sm sm:size-14">
+                                <AvatarImage src={user.imageUrl} alt={user.displayName || user.email || "User avatar"} />
+                                <AvatarFallback className="text-sm font-semibold">
+                                    {initials(user.displayName, user.email)}
+                                </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Home</h1>
+                                <p className="mt-0.5 truncate text-xs text-muted-foreground sm:text-sm">
+                                    {learnerName ? `${learnerName}’s dashboard` : "Your dashboard"}
+                                </p>
+                            </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
                             <LanguageProfileSwitcher className="size-10 sm:size-12" />
                             <LanguageBatteryIndicator value={learningPlan.languageBattery} />
-                            <Avatar className="size-9 border border-border shadow-sm">
-                                <AvatarImage src={user.imageUrl} alt={user.displayName || user.email || "User avatar"} />
-                                <AvatarFallback className="text-xs font-semibold">
-                                    {initials(user.displayName, user.email)}
-                                </AvatarFallback>
-                            </Avatar>
+                            <Button asChild variant="ghost" size="icon" className="size-10 rounded-full sm:size-12">
+                                <Link
+                                    href="/onboarding?edit=coachSchedule"
+                                    aria-label="Coach availability settings"
+                                    onClick={() => playSound("navigation.forward")}
+                                >
+                                    <CalendarClock className="size-5" />
+                                </Link>
+                            </Button>
                             <HeaderInbox data={data} />
                             <SettingsDialog triggerClassName="size-10 sm:size-12" />
                         </div>
                     </header>
 
                     <div className="space-y-5">
-                        {FEATURES.COACH_FACE_ENABLED && learningProfileId && (
-                            <HomeCoachPreview
-                                firstName={learnerName}
-                                data={data}
-                                learningPlan={learningPlan}
+                        <section className="px-1 pt-1">
+                            <h2 className="max-w-2xl text-[clamp(1.5rem,5vw,2.15rem)] font-bold leading-[1.05] tracking-[-0.035em]">
+                                {greeting}
+                            </h2>
+                        </section>
+
+                        <ConsistencyPanel
+                            charge={learningPlan.languageBattery}
+                            heatmap={learningPlan.heatmap}
+                            daysSinceActivity={data.daysSinceActivity}
+                        />
+
+                        <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm sm:p-5">
+                            <LearningActivities
+                                overview={learningPlan}
+                                coachAvailable={availability?.state === "available" || availability?.accessMode === "unrestricted"}
+                                nextCoachAt={availability?.nextAppointment?.startAt ?? null}
+                                className="mt-0"
                             />
-                        )}
+                        </section>
 
                         <LanguageLevelCard level={learningPlan.level} />
-
-                        <div id="learning-options" className="grid scroll-mt-6 gap-5 lg:grid-cols-2">
-                            <section className="rounded-2xl border border-primary/20 bg-primary-surface p-4 shadow-sm sm:p-5">
-                                <div className="mb-4">
-                                    <h2 className="text-sm font-semibold">Quick actions</h2>
-                                </div>
-                                <div className="grid gap-3">
-                                    {practiceQuickActions.map((action) => (
-                                        <ActionRow
-                                            key={action.href}
-                                            href={action.href}
-                                            icon={action.icon}
-                                            title={action.title}
-                                            detail={action.detail}
-                                            primary={action.primary}
-                                        />
-                                    ))}
-                                </div>
-                            </section>
-
-                            <LearningFocusPanel />
-                        </div>
-
-                        <ConsistencyPanel charge={learningPlan.languageBattery} heatmap={learningPlan.heatmap} />
-
-                        <RecentlyCapturedPanel terms={data.recentTerms} />
                     </div>
                 </div>
 
@@ -471,6 +433,13 @@ export function HomeDashboard() {
                     </Button>
                     <QuickCaptureLauncher />
                 </div>
+
+                {FEATURES.COACH_FACE_ENABLED && (
+                    <HomeL2Companion
+                        data={data}
+                        coachLimited={availability?.state === "limited"}
+                    />
+                )}
             </main>
         </ProtectedRoute>
     );

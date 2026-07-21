@@ -56,7 +56,7 @@ import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { calculateRoleplayPaceTargetMs } from "@/domains/roleplay/pace";
 import type { LearningActivityLaunch } from "@/domains/learning-plan/model";
 import { CoachAvailabilityCompanion } from "@/domains/coach-access/ui/availability-companion";
-import { L2Mark } from "@/components/l2-mark";
+import { DraggableL2Companion } from "@/platform/sensory/l2-face/draggable-l2-companion";
 import { useL2ExpressionSequence } from "@/platform/sensory/l2-face/use-l2-expression-sequence";
 import { triggerL2Expression } from "@/platform/sensory/expression-events";
 import type { L2Expression } from "@/platform/sensory/model";
@@ -1279,28 +1279,12 @@ export function CoachWorkspace() {
             {/* Header */}
             <header className={`fixed left-0 right-0 top-0 z-[100] px-4 py-4 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] ${APP_HEADER}`}>
               <div className="relative mx-auto flex min-h-18 w-full max-w-2xl items-center gap-3">
-                <div className="relative grid size-10 shrink-0 place-items-center">
-                    <L2Mark className="size-10" priority />
-                    <div className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-background bg-primary"></div>
-                </div>
                 <div className="flex flex-col flex-1">
                     <h1 className="text-base font-bold leading-none text-foreground">L2</h1>
                     <span className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-primary">
                         {langConfig.label}
                     </span>
                 </div>
-
-                {!isReadingLabActive && !isRoleplayActive && !isGuidedLearningActive && (
-                    <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-                        <CoachAvailabilityCompanion
-                            availability={coachAvailability}
-                            expression={chatFaceExpression}
-                            size="guide"
-                            placement="chat"
-                            showSpeech={restingBetweenAppointments}
-                        />
-                    </div>
-                )}
 
                 <LanguageProfileSwitcher />
 
@@ -1360,6 +1344,18 @@ export function CoachWorkspace() {
                 </Button>}
               </div>
             </header>
+
+            {FEATURES.COACH_FACE_ENABLED && (
+                <DraggableL2Companion>
+                    <CoachAvailabilityCompanion
+                        availability={coachAvailability}
+                        expression={chatFaceExpression}
+                        size="guide"
+                        placement="chat"
+                        showSpeech={restingBetweenAppointments}
+                    />
+                </DraggableL2Companion>
+            )}
 
             <AnimatePresence>
                 {historyOpen && (

@@ -1,16 +1,10 @@
-import type { L2Expression } from "@/platform/sensory/model";
+export type ConsistencyMessageInput = {
+  activeDaysThisWeek: number;
+  battery: number;
+  daysSinceActivity: number | null;
+};
 
-const DAILY_REVIEW_TARGET = 5;
-
-export type HomeBriefState =
-  | "getting_started"
-  | "complete"
-  | "making_progress"
-  | "gentle_recovery"
-  | "reading_ready"
-  | "ready";
-
-export type HomeBriefInput = {
+export type HomeGreetingInput = {
   firstName: string | null;
   languageLabel: string;
   battery: number;
@@ -20,21 +14,19 @@ export type HomeBriefInput = {
     completedPieces: number;
   };
   daysSinceActivity: number | null;
-  termCount: number;
-  activeVocabulary: number;
-  completedPieces: number;
-  unreadDelivered: number;
   localDateKey: string;
   localDay: number;
   localHour: number;
 };
 
-export type HomeBrief = {
-  state: HomeBriefState;
-  expression: L2Expression;
-  headline: string;
-  action: { label: string; href: string };
-  isComplete: boolean;
+export type HomeCompanionStateInput = {
+  battery: number;
+  todayActivity: HomeGreetingInput["todayActivity"];
+  daysSinceActivity: number | null;
+  termCount: number;
+  completedPieces: number;
+  unreadDelivered: number;
+  localHour: number;
 };
 
 function named(firstName: string | null, withName: (name: string) => string, withoutName: string) {
@@ -47,7 +39,7 @@ function stableIndex(seed: string, length: number) {
   return Math.abs(hash) % length;
 }
 
-export function selectHomeGreeting(input: HomeBriefInput) {
+export function selectHomeGreeting(input: HomeGreetingInput) {
   const greetings: string[] = [];
   const { firstName, localHour } = input;
   const timeOfDay = localHour < 12 ? "morning" : localHour < 18 ? "afternoon" : localHour < 21 ? "evening" : "night";
@@ -115,77 +107,38 @@ export function selectHomeGreeting(input: HomeBriefInput) {
   return greetings[stableIndex(contextSeed, greetings.length)];
 }
 
-export function buildHomeBrief(input: HomeBriefInput): HomeBrief {
-  const headline = selectHomeGreeting(input);
-
+export function selectHomeCompanionExpression(input: HomeCompanionStateInput) {
   if (input.termCount === 0 && input.completedPieces === 0 && input.unreadDelivered === 0) {
-    return {
-      state: "getting_started",
-      expression: "happy",
-      headline,
-      action: { label: "Start with L2", href: "/chat" },
-      isComplete: false,
-    };
+    return "happy";
   }
 
   const completedToday = input.todayActivity.completedPieces > 0
-    || input.todayActivity.reviewedTerms >= DAILY_REVIEW_TARGET;
-
+    || input.todayActivity.reviewedTerms >= 5;
   if (completedToday) {
     const strongDay = input.todayActivity.completedPieces > 0
-      && input.todayActivity.reviewedTerms >= DAILY_REVIEW_TARGET;
-    return {
-      state: "complete",
-      expression: strongDay ? "excited" : "happy",
-      headline,
-      action: { label: "Explore if you want", href: "/feed" },
-      isComplete: true,
-    };
+      && input.todayActivity.reviewedTerms >= 5;
+    return strongDay ? "excited" : "happy";
   }
 
   const hasStartedToday = input.todayActivity.reviewedTerms > 0
     || input.todayActivity.capturedTerms > 0
     || input.todayActivity.completedPieces > 0;
-
-  if (hasStartedToday) {
-    return {
-      state: "making_progress",
-      expression: "happy",
-      headline,
-      action: { label: "Finish with 5 phrases", href: "/practice?mode=smart&size=5" },
-      isComplete: false,
-    };
-  }
+  if (hasStartedToday) return "happy";
 
   if (input.daysSinceActivity === null || input.daysSinceActivity >= 3 || input.battery < 35) {
-    return {
-      state: "gentle_recovery",
-      expression: "neutral",
-      headline,
-      action: { label: "Warm up with 5 phrases", href: "/practice?mode=smart&size=5" },
-      isComplete: false,
-    };
+    return "neutral";
   }
 
-  if (input.unreadDelivered > 0) {
-    return {
-      state: "reading_ready",
-      expression: "wideEyed",
-      headline,
-      action: { label: "Open today’s reading", href: "/feed" },
-      isComplete: false,
-    };
-  }
+  if (input.unreadDelivered > 0) return "wideEyed";
+  return input.localHour >= 21 ? "sleepy" : "neutral";
+}
 
-  const isLate = input.localHour >= 21;
-  return {
-    state: "ready",
-    expression: isLate ? "sleepy" : "neutral",
-    headline,
-    action: {
-      label: isLate ? "Review 5 phrases" : "Start 5-phrase review",
-      href: "/practice?mode=smart&size=5",
-    },
-    isComplete: false,
-  };
+export function selectConsistencyMessage(input: ConsistencyMessageInput) {
+  if (input.activeDaysThisWeek >= 6) return "You’ve kept me busy all week. I like this rhythm.";
+  if (input.activeDaysThisWeek >= 4) return `We’ve met ${input.activeDaysThisWeek} days this week. That’s real momentum.`;
+  if (input.activeDaysThisWeek >= 2) return `I’ve seen you ${input.activeDaysThisWeek} days this week. Let’s keep the thread alive.`;
+  if (input.activeDaysThisWeek === 1) return "I saw you show up this week. One more visit and we have a rhythm.";
+  if (input.daysSinceActivity !== null && input.daysSinceActivity >= 7) return "I kept your place. A small session is enough to start again.";
+  if (input.battery < 35) return "I’m a little sleepy too. Five useful minutes will wake us both up.";
+  return "Nothing to protect yet. Let’s make today the first square.";
 }

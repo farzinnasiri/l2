@@ -16,6 +16,7 @@ import { SoundEffectsProvider } from "@/shell/sound-effects-provider";
 import { buildThemeColorBootstrapScript } from "@/platform/browser/theme-color-bootstrap";
 import { PostHogObservability } from "@/platform/observability/posthog-observability";
 import { CoachAccessProvider } from "@/domains/coach-access/ui/coach-access-provider";
+import { PersistentL2Companion } from "@/shell/persistent-l2-companion";
 
 const inter = Inter({ subsets: ["latin"], preload: false });
 
@@ -92,6 +93,7 @@ export default function RootLayout({
                                   <div className="min-h-screen relative">
                                     {children}
                                   </div>
+                                  <PersistentL2Companion />
                                   <FloatingDock />
                                   <Toaster />
                                 </ReadingProvider>
