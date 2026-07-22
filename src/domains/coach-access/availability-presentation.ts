@@ -63,3 +63,33 @@ export function coachAvailabilitySpeech(availability: CoachAccessView) {
   }).format(new Date(nextWindow.startAt));
   return `I’m resting. I’ll be fully here ${weekday}, ${range}.`;
 }
+
+export function coachAvailabilityHint(availability: CoachAccessView | undefined) {
+  if (!availability) return "Checking L2’s availability…";
+
+  if (availability.activeAppointment) {
+    const end = new Intl.DateTimeFormat(undefined, {
+      timeZone: availability.activeAppointment.timeZone,
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date(availability.activeAppointment.endAt));
+    return `L2 is available until ${end}.`;
+  }
+
+  if (availability.accessMode === "unrestricted") return "L2 is available.";
+  if (availability.scheduleRequired) return "Set L2’s availability.";
+
+  const nextWindow = availability.nextAvailabilityWindow;
+  if (!nextWindow) return "L2 is off right now.";
+
+  const range = timeRange(nextWindow.startAt, nextWindow.endAt, availability.timeZone);
+  const distance = dayDistance(availability.presentationNow, nextWindow.startAt, availability.timeZone);
+  if (distance === 0) return `L2 is off right now. Available today, ${range}.`;
+  if (distance === 1) return `L2 is off right now. Available tomorrow, ${range}.`;
+
+  const weekday = new Intl.DateTimeFormat(undefined, {
+    timeZone: availability.timeZone,
+    weekday: "long",
+  }).format(new Date(nextWindow.startAt));
+  return `L2 is off right now. Available ${weekday}, ${range}.`;
+}

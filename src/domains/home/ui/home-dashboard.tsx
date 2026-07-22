@@ -7,7 +7,6 @@ import type { FunctionReturnType } from "convex/server";
 import {
     ArrowRight,
     BatteryCharging,
-    CalendarClock,
     Dumbbell,
     Inbox,
     Newspaper,
@@ -39,6 +38,7 @@ import { LanguageLevelCard } from "@/domains/home/ui/language-level-card";
 import { LanguageBatteryBar, LanguageBatteryIndicator } from "@/domains/learning-plan/ui/language-battery";
 import { LearningActivities } from "@/domains/learning-plan/ui/learning-activities";
 import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider";
+import { AvailabilityShortcut } from "@/domains/coach-access/ui/availability-shortcut";
 import { selectConsistencyMessage, selectHomeCompanionExpression, selectHomeGreeting } from "@/domains/home/model";
 import { DraggableL2Companion } from "@/platform/sensory/l2-face/draggable-l2-companion";
 import { L2Face } from "@/platform/sensory/l2-face/l2-face";
@@ -386,15 +386,7 @@ export function HomeDashboard() {
                         <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
                             <LanguageProfileSwitcher className="size-10 sm:size-12" />
                             <LanguageBatteryIndicator value={learningPlan.languageBattery} />
-                            <Button asChild variant="ghost" size="icon" className="size-10 rounded-full sm:size-12">
-                                <Link
-                                    href="/onboarding?edit=coachSchedule"
-                                    aria-label="Coach availability settings"
-                                    onClick={() => playSound("navigation.forward")}
-                                >
-                                    <CalendarClock className="size-5" />
-                                </Link>
-                            </Button>
+                            <AvailabilityShortcut onNavigate={() => playSound("navigation.forward")} />
                             <HeaderInbox data={data} />
                             <SettingsDialog triggerClassName="size-10 sm:size-12" />
                         </div>
