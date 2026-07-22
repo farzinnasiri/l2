@@ -8,7 +8,7 @@ import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observa
 import type { CoachMessage } from "../../../src/domains/coaching/model";
 import type { CoachQuickAction } from "../../../src/domains/coaching/model-runtime";
 import type { ResolvedConversationFocus } from "../../../src/domains/coaching/model-runtime";
-import { focusedOpeningInstruction } from "../../../src/domains/coaching/conversation-focus";
+import { focusedOpeningInstruction } from "../../../src/domains/coaching/prompts/conversation-focus.prompt";
 import { CONVERSATION_FOCUS_LIMITS } from "../../../src/domains/coaching/policy";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { boundedText } from "../../platform/ai/access";

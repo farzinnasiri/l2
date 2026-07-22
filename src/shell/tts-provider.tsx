@@ -214,11 +214,6 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             return;
         }
 
-        // Resume context if suspended (browser policy)
-        if (ctx.state === 'suspended') {
-            await ctx.resume();
-        }
-
         // Increment request ID for this new play request
         const thisRequestId = ++requestIdRef.current;
         sequenceIdRef.current++;
@@ -239,6 +234,13 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             .startTiming("total");
 
         try {
+            // Resume inside the error boundary so browser-policy failures reset the UI.
+            if (ctx.state === 'suspended') {
+                await ctx.resume();
+            }
+
+            if (thisRequestId !== requestIdRef.current) return;
+
             const base64Audio = await loadAudio(text, playbackSpeed, options?.languageOverride);
 
             // Check if this request is still the active one
@@ -286,10 +288,6 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             return;
         }
 
-        if (ctx.state === 'suspended') {
-            await ctx.resume();
-        }
-
         const thisRequestId = ++requestIdRef.current;
         const thisSequenceId = ++sequenceIdRef.current;
 
@@ -305,6 +303,12 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             .startTiming("total");
 
         try {
+            if (ctx.state === 'suspended') {
+                await ctx.resume();
+            }
+
+            if (thisRequestId !== requestIdRef.current || thisSequenceId !== sequenceIdRef.current) return;
+
             for (let index = startIndex; index < playableSegments.length; index++) {
                 if (thisRequestId !== requestIdRef.current || thisSequenceId !== sequenceIdRef.current) return;
 

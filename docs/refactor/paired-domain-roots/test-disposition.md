@@ -35,7 +35,7 @@ it may move mechanically. `Delete` means no replacement.
 | `src/lib/ai-telemetry/adapters/posthog.test.ts` | Done — consolidated at `src/platform/observability/ai-telemetry/index.test.ts` | metadata-only vendor mapping at the privacy boundary | 8 |
 | `src/lib/ai-telemetry/index.test.ts` | Done — rewritten smaller at `src/platform/observability/ai-telemetry/index.test.ts` | correlation, redaction, provider failure, failure isolation, flush | 8 |
 | `src/lib/coach/availability-presentation.test.ts` | Done — deleted | exact presentation prose | 5 |
-| `src/lib/coach/conversation-focus-prompt.test.ts` | Done — rewritten at `src/domains/coaching/conversation-focus.test.ts` | untrusted-material boundaries, turn bounds, source budgeting | 6 |
+| `src/lib/coach/conversation-focus-prompt.test.ts` | Done — rewritten at `src/domains/coaching/prompts/conversation-focus.prompt.test.ts` | untrusted-material boundaries, turn bounds, source budgeting | 6 |
 | `src/lib/coach/general-chat-prompt.test.ts` | Done — deleted | literal prompt fragments | 6 |
 | `src/lib/digest-interests.test.ts` | Done — consolidated at `src/domains/reading/delivery.test.ts` | precise-interest priority and fair rotation; catalog-size assertion deleted | 4 |
 | `src/lib/digest-policy.test.ts` | Done — consolidated at `src/domains/reading/delivery.test.ts` | allocation/eligibility outcomes | 4 |

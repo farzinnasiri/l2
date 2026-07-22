@@ -10,21 +10,21 @@ import {
   roleplayCastModeValidator,
   roleplayPressureValidator,
 } from "../../schemaValidators";
-import { generateRoleplayScenario } from "../../platform/ai/roleplay_scenario";
-import { compileRoleplaySimulationPrompt } from "../../platform/ai/roleplay_prompt";
-import { generateRoleplayTurn } from "../../platform/ai/roleplay_turn";
-import { generateRoleplayCoachReply, type RoleplayCoachToolType } from "../../platform/ai/roleplay_coach";
-import { generateRoleplaySuggestion } from "../../platform/ai/roleplay_suggestion";
-import { generateRoleplayReview } from "../../platform/ai/roleplay_review";
+import { generateRoleplayScenario } from "./prompts/scenario.prompt";
+import { compileRoleplaySimulationPrompt } from "./prompts/character.prompt";
+import { generateRoleplayTurn } from "./prompts/turn.prompt";
+import { generateRoleplayCoachReply, type RoleplayCoachToolType } from "./prompts/coach.prompt";
+import { generateRoleplaySuggestion } from "./prompts/suggestion.prompt";
+import { generateRoleplayReview } from "./prompts/review.prompt";
 import {
   calculateRoleplayPaceTargetMs,
   normalizeRoleplayResponseTiming,
   summarizeRoleplayPace,
 } from "../../../src/domains/roleplay/pace";
-import { buildCoachPromptStack } from "../../../src/domains/coaching/prompt-stack";
+import { buildCoachPromptStack } from "../../../src/domains/coaching/prompts/stack";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { RoleplayScenario } from "../../../src/domains/roleplay/model";
-import type { RoleplayRuntimeMessage } from "../../platform/ai/roleplay_turn";
+import type { RoleplayRuntimeMessage } from "./prompts/turn.prompt";
 import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
 import { boundedText, requireAiAccess } from "../../platform/ai/access";
 import { calculateRoleplayReviewScore } from "../../../src/domains/roleplay/policy";

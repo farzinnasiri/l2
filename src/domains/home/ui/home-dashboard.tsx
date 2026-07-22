@@ -36,7 +36,7 @@ import { LanguageGlyphBackground } from "@/components/language-glyph-background"
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
 import { LanguageLevelCard } from "@/domains/home/ui/language-level-card";
-import { LanguageBatteryIndicator } from "@/domains/learning-plan/ui/language-battery";
+import { LanguageBatteryBar, LanguageBatteryIndicator } from "@/domains/learning-plan/ui/language-battery";
 import { LearningActivities } from "@/domains/learning-plan/ui/learning-activities";
 import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider";
 import { selectConsistencyMessage, selectHomeCompanionExpression, selectHomeGreeting } from "@/domains/home/model";
@@ -191,7 +191,8 @@ function ConsistencyPanel({ charge, heatmap, daysSinceActivity }: { charge: numb
                         <div className="text-[11px] font-medium text-muted-foreground">battery</div>
                     </div>
                 </div>
-                <div className="mt-4 flex items-center justify-between gap-4 border-t border-border/60 pt-3">
+                <LanguageBatteryBar value={charge} className="mt-4 h-2" />
+                <div className="mt-3 flex items-center justify-between gap-4 border-t border-border/60 pt-3">
                     <div className="flex gap-1.5" aria-label={`${activeDays} active ${activeDays === 1 ? "day" : "days"} this week`}>
                         {currentWeek.map((level, index) => (
                             <span

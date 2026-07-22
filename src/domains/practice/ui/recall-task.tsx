@@ -115,7 +115,7 @@ export function RecallTask({ taskType, term, meaningIndex, options = [], onCompl
                         {taskType === "context-inference" ? "Infer meaning from context" : "Recall the term"}
                     </p>
                 </div>
-                <Card className="relative overflow-hidden border-2 bg-card p-8 shadow-sm">
+                <Card className="relative overflow-hidden border-2 bg-card p-5 shadow-sm sm:p-8">
                     {prompt.kind === "meaning" && (
                         <p className="mb-6 text-center text-base text-muted-foreground">
                             How do you say &quot;{prompt.translation}&quot;?
@@ -161,14 +161,14 @@ export function RecallTask({ taskType, term, meaningIndex, options = [], onCompl
                                 animate={{ opacity: 1, transform: "translateY(0px)" }}
                                 exit={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(-8px)" }}
                                 transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                                className="mt-6 grid grid-cols-2 gap-3"
+                                className="mt-6 grid grid-cols-1 gap-3"
                             >
                                 {options.map((option) => (
                                     <Button
                                         key={option}
                                         variant="outline"
                                         size="lg"
-                                        className="h-14 rounded-xl text-lg font-medium hover:border-primary hover:bg-primary/10"
+                                        className="h-auto min-h-14 min-w-0 whitespace-normal break-words rounded-xl px-4 py-3 text-center text-base font-medium leading-snug hover:border-primary hover:bg-primary/10 sm:text-lg"
                                         onClick={() => handleOptionSelect(option)}
                                     >
                                         {option}

@@ -6,7 +6,6 @@ import { Eye } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { IconTooltip } from "@/components/ui/icon-tooltip";
 import {
     createSentenceScrambleState,
     reduceSentenceScramble,
@@ -133,7 +132,7 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, onCom
                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground/40">Reconstruct the sentence</p>
                 </div>
 
-                <div className="relative">
+                <div>
                     <Card className={`flex h-60 flex-wrap content-center justify-center gap-2 overflow-y-auto border-2 bg-secondary/10 p-6 transition-[background-color,border-color] duration-[var(--duration-fast)] ${scramble.mistakeVisible ? "border-learning-warning/60 bg-learning-warning-soft/30" : ""}`}>
                         <div className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-3">
                             {hasLeadingOmission && <span className="mx-1 text-lg opacity-20">…</span>}
@@ -159,29 +158,19 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, onCom
                     </Card>
 
                     {translationHint && (
-                        <div className="min-h-12 w-full border-x-2 border-b-2 border-dashed border-border/60 bg-card px-6 pb-3 pt-4 text-center text-sm italic text-muted-foreground">
-                            <span className={scramble.hintRevealed ? "opacity-100" : "opacity-0"} aria-hidden={!scramble.hintRevealed}>
-                                {translationHint}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={revealTranslation}
+                            disabled={scramble.hintRevealed || scramble.phase !== "answering"}
+                            className="mt-3 h-auto min-h-12 w-full whitespace-normal rounded-xl border-dashed border-border/70 bg-card px-5 py-3 text-center text-sm leading-relaxed text-muted-foreground shadow-none hover:bg-secondary/30 hover:text-foreground disabled:cursor-default disabled:border-primary/25 disabled:bg-primary/10 disabled:text-primary disabled:opacity-100"
+                            aria-label={scramble.hintRevealed ? "Translation shown" : "Reveal translation"}
+                        >
+                            <Eye className="size-4" />
+                            <span className={scramble.hintRevealed ? "italic" : "font-medium"}>
+                                {scramble.hintRevealed ? translationHint : "Reveal translation"}
                             </span>
-                        </div>
-                    )}
-
-                    {translationHint && (
-                        <div className="absolute inset-x-0 -bottom-5 flex justify-center">
-                            <IconTooltip label={scramble.hintRevealed ? "Translation shown" : "Reveal translation"}>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={revealTranslation}
-                                    disabled={scramble.hintRevealed || scramble.phase !== "answering"}
-                                    size="icon-lg"
-                                    className="rounded-full border-border/70 bg-background text-muted-foreground shadow-sm hover:bg-muted hover:text-foreground disabled:cursor-default disabled:border-primary/25 disabled:bg-primary/10 disabled:text-primary disabled:opacity-100"
-                                    aria-label={scramble.hintRevealed ? "Translation shown" : "Reveal translation"}
-                                >
-                                    <Eye className="size-4" />
-                                </Button>
-                            </IconTooltip>
-                        </div>
+                        </Button>
                     )}
                 </div>
             </div>

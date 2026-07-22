@@ -4,7 +4,7 @@ import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import schema from "../../schema";
 import { calculateRoleplayReviewScore, canTransitionRoleplay } from "../../../src/domains/roleplay/policy";
-import { roleplayScenarioSchema } from "../../platform/ai/roleplay_scenario";
+import { roleplayScenarioSchema } from "./prompts/scenario.prompt";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { budgetReadingSource, buildConversationFocusPrompt, focusedOpeningInstruction } from "./conversation-focus";
-import type { ResolvedConversationFocus } from "./model-runtime";
+import { budgetReadingSource, buildConversationFocusPrompt, focusedOpeningInstruction } from "./conversation-focus.prompt";
+import type { ResolvedConversationFocus } from "../model-runtime";
 
 const term = {
   _id: "term-1",

@@ -2,17 +2,19 @@
 
 import { useCallback, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Languages, MessageCircle, Volume2, VolumeX } from "lucide-react";
+import { Languages, Loader2, MessageCircle, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { RoleplayDisplayMessage } from "@/domains/roleplay/model";
 
 export function RoleplaySceneCard({
   message,
+  isLoading,
   isSpeaking,
   onSpeak,
   onStopSpeak,
 }: {
   message: RoleplayDisplayMessage;
+  isLoading: boolean;
   isSpeaking: boolean;
   onSpeak: (text: string) => void;
   onStopSpeak: () => void;
@@ -20,12 +22,13 @@ export function RoleplaySceneCard({
   const [translationOpen, setTranslationOpen] = useState(false);
 
   const handleSpeak = useCallback(() => {
+    if (isLoading) return;
     if (isSpeaking) {
       onStopSpeak();
       return;
     }
     onSpeak(message.content);
-  }, [isSpeaking, message.content, onSpeak, onStopSpeak]);
+  }, [isLoading, isSpeaking, message.content, onSpeak, onStopSpeak]);
 
   return (
     <div className="flex justify-center">
@@ -39,13 +42,14 @@ export function RoleplaySceneCard({
           <button
             type="button"
             onClick={handleSpeak}
-            aria-label={isSpeaking ? "Stop scene audio" : "Listen to scene"}
+            disabled={isLoading}
+            aria-label={isLoading ? "Loading scene audio" : isSpeaking ? "Stop scene audio" : "Listen to scene"}
             className={cn(
-              "flex size-9 items-center justify-center rounded-full transition-colors",
-              isSpeaking ? "text-primary" : "text-muted-foreground hover:text-primary",
+              "flex size-9 items-center justify-center rounded-full transition-colors disabled:cursor-wait",
+              isLoading || isSpeaking ? "text-primary" : "text-muted-foreground hover:text-primary",
             )}
           >
-            {isSpeaking ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+            {isLoading ? <Loader2 className="size-4 animate-spin" /> : isSpeaking ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
           </button>
           {message.translation && (
             <button

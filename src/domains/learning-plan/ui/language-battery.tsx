@@ -15,6 +15,18 @@ function batteryLevel(value: number) {
   return { percentage, fillClassName: "bg-primary", textClassName: "text-primary" };
 }
 
+export function LanguageBatteryBar({ value, className }: { value: number; className?: string }) {
+  const level = batteryLevel(value);
+  return (
+    <div aria-hidden="true" className={cn("h-2.5 overflow-hidden rounded-full bg-muted", className)}>
+      <div
+        className={cn("h-full rounded-full transition-[width] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)]", level.fillClassName)}
+        style={{ width: `${level.percentage}%` }}
+      />
+    </div>
+  );
+}
+
 export function LanguageBatteryMeter({ value }: { value: number }) {
   const level = batteryLevel(value);
   return (
@@ -26,12 +38,7 @@ export function LanguageBatteryMeter({ value }: { value: number }) {
         </div>
         <span className="text-xl font-bold tabular-nums">{level.percentage}%</span>
       </div>
-      <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-muted">
-        <div
-          className={cn("h-full rounded-full transition-[width] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)]", level.fillClassName)}
-          style={{ width: `${level.percentage}%` }}
-        />
-      </div>
+      <LanguageBatteryBar value={value} className="mt-3" />
     </div>
   );
 }

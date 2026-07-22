@@ -80,6 +80,9 @@ change build tooling casually.
 - TTS playback/cache: `src/platform/audio/`
 - Provider AI work and model routing: `convex/platform/ai/`; Access Plan model
   policy: `convex/domains/access/ai_model_policy.ts`
+- Human-editable AI prompt policy belongs in the owning domain's `prompts/`
+  directory and uses `*.prompt.ts`; `docs/ai-prompts.md` is the discovery map.
+  Keep provider execution and model routing in `convex/platform/ai/`.
 
 Read `UBIQUITOUS_LANGUAGE.md` before naming business concepts. Public APIs,
 domain types, URL parameters, and product copy use its canonical terms. Older

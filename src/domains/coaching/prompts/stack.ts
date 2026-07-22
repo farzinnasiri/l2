@@ -1,8 +1,8 @@
 import { COACHING_CONFIG } from "@/domains/coaching/config";
-import { BASE_COACH_SYSTEM_PROMPT } from "./base-prompt";
-import { buildAdaptiveCoachPolicy } from "./adaptive-policy";
-import { buildCoachProfileBlock } from "./profile-block";
-import type { CoachProfile } from "./model-runtime";
+import { BASE_COACH_SYSTEM_PROMPT } from "./base.prompt";
+import { buildAdaptiveCoachPolicy } from "./adaptive-policy.prompt";
+import { buildCoachProfileBlock } from "./profile-block.prompt";
+import type { CoachProfile } from "../model-runtime";
 
 export type CoachPromptMessage = {
   role: "system" | "user" | "assistant";

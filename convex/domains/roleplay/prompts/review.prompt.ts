@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { structuredOutput } from "./service";
-import type { RoleplayReviewPace, RoleplayScenario } from "../../../src/domains/roleplay/model";
-import type { LearningTarget } from "../../../src/domains/guided-learning/learning-target";
+import { structuredOutput } from "../../../platform/ai/service";
+import type { RoleplayReviewPace, RoleplayScenario } from "@/domains/roleplay/model";
+import type { LearningTarget } from "@/domains/guided-learning/learning-target";
 
 const reviewCriterionSchema = z.object({
   id: z.enum(["comprehension", "response", "expression"]),

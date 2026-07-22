@@ -225,7 +225,7 @@ export function CoachWorkspace() {
     });
 
     // TTS
-    const { play: playTTS, stop: stopTTS, isPlaying: isTTSPlaying, currentText: currentTTSText } = useTTS();
+    const { play: playTTS, stop: stopTTS, isPlaying: isTTSPlaying, isLoading: isTTSLoading, currentText: currentTTSText } = useTTS();
 
     // Abort controller for cancelling requests
     const abortControllerRef = useRef<AbortController | null>(null);
@@ -1502,6 +1502,7 @@ export function CoachWorkspace() {
                                             >
                                                 <RoleplaySceneCard
                                                     message={msg}
+                                                    isLoading={isTTSLoading && currentTTSText === msg.content}
                                                     isSpeaking={isTTSPlaying && currentTTSText === msg.content}
                                                     onSpeak={handleSpeak}
                                                     onStopSpeak={handleStopSpeak}

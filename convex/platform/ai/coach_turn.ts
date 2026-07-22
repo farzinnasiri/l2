@@ -1,5 +1,5 @@
 import { textOutput } from "./service";
-import { buildCoachPromptStack, logCoachPromptStack, type CoachPromptMessage } from "../../../src/domains/coaching/prompt-stack";
+import { buildCoachPromptStack, logCoachPromptStack, type CoachPromptMessage } from "../../../src/domains/coaching/prompts/stack";
 import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
 
 export type CoachRuntimeMode = "general" | "reading_lab" | "roleplay_live" | "roleplay_review";

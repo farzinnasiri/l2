@@ -1,0 +1,47 @@
+# AI Prompt Map
+
+Prompt text is owned by the domain whose product behavior it defines. Use
+`*.prompt.ts` for files whose main purpose is prompt composition. Keep model
+routing, provider calls, retries, and tracing in `convex/platform/ai/`.
+
+To list the prompt sources:
+
+```bash
+rg --files -g '*.prompt.ts'
+```
+
+## Coaching
+
+The coaching prompt stack is in `src/domains/coaching/prompts/`:
+
+- `base.prompt.ts` - stable L2 identity and general coaching behavior
+- `profile-block.prompt.ts` - learner profile context
+- `adaptive-policy.prompt.ts` - proficiency and learner-specific policy
+- `flow.prompt.ts` - feature and session-specific coaching instructions
+- `general-conversation.prompt.ts` - general chat personality adjustments
+- `conversation-focus.prompt.ts` - reading and term focus context
+- `stack.ts` - prompt assembly and development logging
+
+## Roleplay
+
+Roleplay prompt operations are in `convex/domains/roleplay/prompts/`:
+
+- `scenario.prompt.ts` - scenario generation
+- `character.prompt.ts` - reusable character identity compilation
+- `turn.prompt.ts` - live in-scene turns
+- `coach.prompt.ts` - out-of-scene coaching
+- `review.prompt.ts` - completed-session review
+- `suggestion.prompt.ts` - situation suggestions
+
+## Reading
+
+Reading prompt operations currently live in the following platform files and
+should move into `convex/domains/reading/prompts/` when each operation is next
+changed:
+
+- `convex/platform/ai/reading_generation.ts`
+- `convex/platform/ai/reading_lab.ts`
+- `convex/platform/ai/reading_import.ts`
+
+Do not duplicate prompt text in this map. It is only a route to the authoritative
+builder or operation.

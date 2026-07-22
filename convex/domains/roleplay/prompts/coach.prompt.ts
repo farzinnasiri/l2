@@ -1,7 +1,7 @@
-import { runCoachTurn } from "./coach_turn";
+import { runCoachTurn } from "../../../platform/ai/coach_turn";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import type { RoleplayReview, RoleplayScenario, RoleplayStatus } from "@/domains/roleplay/model";
-import type { RoleplayRuntimeMessage } from "./roleplay_turn";
+import type { RoleplayRuntimeMessage } from "./turn.prompt";
 
 export type RoleplayCoachMessage = {
   role: "user" | "coach";

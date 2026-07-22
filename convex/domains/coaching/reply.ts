@@ -1,10 +1,10 @@
 import { COACHING_CONFIG } from "../../../src/domains/coaching/config";
 import type { CoachMessage } from "../../../src/domains/coaching/model";
-import { buildFlowPrompt } from "../../../src/domains/coaching/flow-prompts";
-import { buildCoachPromptStack, logCoachPromptStack } from "../../../src/domains/coaching/prompt-stack";
-import { buildGeneralConversationPersonality } from "../../../src/domains/coaching/general-conversation-prompt";
+import { buildFlowPrompt } from "../../../src/domains/coaching/prompts/flow.prompt";
+import { buildCoachPromptStack, logCoachPromptStack } from "../../../src/domains/coaching/prompts/stack";
+import { buildGeneralConversationPersonality } from "../../../src/domains/coaching/prompts/general-conversation.prompt";
 import type { CoachQuickAction, CoachTurnContext } from "../../../src/domains/coaching/model-runtime";
-import { buildConversationFocusPrompt } from "../../../src/domains/coaching/conversation-focus";
+import { buildConversationFocusPrompt } from "../../../src/domains/coaching/prompts/conversation-focus.prompt";
 import { runCoachTurn } from "../../platform/ai/coach_turn";
 import { runGeneralConversationTurn, type GeneralConversationReply } from "../../platform/ai/general_conversation";
 

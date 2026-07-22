@@ -1,5 +1,5 @@
 import { getCoachStyleById } from "@/domains/coaching/config";
-import type { CoachProfile } from "./model-runtime";
+import type { CoachProfile } from "../model-runtime";
 
 const COACH_STYLE_NUDGES: Record<number, string> = {
   1: "Let your local fluency show through natural reactions and light cultural texture. Keep slang selective and understandable.",

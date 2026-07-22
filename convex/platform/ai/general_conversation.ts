@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { L2_EXPRESSIONS, type L2Expression } from "@/platform/sensory/model";
 import { structuredOutput } from "./service";
-import type { CoachPromptMessage } from "../../../src/domains/coaching/prompt-stack";
+import type { CoachPromptMessage } from "../../../src/domains/coaching/prompts/stack";
 
 const generalConversationReplySchema = z.object({
   message: z.string().min(1).describe("The conversational reply shown to the learner. Never include JSON or expression metadata in this text."),

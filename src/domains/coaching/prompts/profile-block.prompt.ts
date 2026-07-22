@@ -1,7 +1,7 @@
 import { getCoachStyleById, getProficiencyLevelById } from "@/domains/coaching/config";
 import { INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
 import { LANGUAGES } from "@/domains/learning-profile/languages";
-import type { CoachProfile } from "./model-runtime";
+import type { CoachProfile } from "../model-runtime";
 
 const LEARNING_GOAL_LABELS: Record<number, string> = {
   1: "Social connections",
