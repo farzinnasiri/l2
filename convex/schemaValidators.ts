@@ -47,6 +47,14 @@ export const termMeaningValidator = v.object({
   contextTranslation: v.optional(v.string()),
 });
 
+export const preparedTermValidator = v.object({
+  term: v.string(),
+  meaning: v.string(),
+  grammaticalContext: v.string(),
+  contextPhrase: v.string(),
+  contextTranslation: v.string(),
+});
+
 export const readingSentenceValidator = v.object({
   text: v.string(),
   translation: v.string(),
@@ -103,6 +111,16 @@ export const trainingRhythmValidator = v.union(
   v.literal("pulse"),
   v.literal("flow"),
   v.literal("immersion"),
+);
+
+export const learningProfilePreparationStatusValidator = v.union(
+  v.literal("selected"),
+  v.literal("pending"),
+  v.literal("preparing_terms"),
+  v.literal("preparing_readings"),
+  v.literal("preparing_plan"),
+  v.literal("ready"),
+  v.literal("failed"),
 );
 
 export const exposureChannelValidator = v.union(

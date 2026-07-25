@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Circle, Loader2, RefreshCw, RotateCcw, SearchCheck } from "lucide-react";
 import { useMutation } from "convex/react";
@@ -12,6 +12,7 @@ import { LANGUAGES, useLanguage } from "@/domains/learning-profile/ui/language-c
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { OutsideL2Activity } from "./outside-l2-activity";
+import styles from "./learning-activities.module.css";
 
 function todayArgs(learningProfileId: Id<"learningProfiles">) {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -26,6 +27,72 @@ function todayArgs(learningProfileId: Id<"learningProfiles">) {
 }
 
 export type LearningPlanOverview = FunctionReturnType<typeof api.domains.learning_plan.interface.getOverview>;
+
+const ENGAGED_PLAN_KEY_PREFIX = "l2:daily-activities-engaged:";
+
+export function TodayActivitiesCard({
+  overview,
+  coachAvailable = true,
+  nextCoachAt = null,
+}: {
+  overview: LearningPlanOverview;
+  coachAvailable?: boolean;
+  nextCoachAt?: number | null;
+}) {
+  const plan = overview.plan;
+  const engagementKey = plan ? `${ENGAGED_PLAN_KEY_PREFIX}${plan.id}` : null;
+  const [engagedPlanKey, setEngagedPlanKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!engagementKey) return;
+    try {
+      setEngagedPlanKey(
+        window.localStorage.getItem(engagementKey) === "1" ? engagementKey : null,
+      );
+    } catch {
+      setEngagedPlanKey(null);
+    }
+  }, [engagementKey]);
+
+  const complete = !plan || plan.totalCount === 0 || plan.completedCount >= plan.totalCount;
+  const remaining = complete
+    ? 0
+    : 1 - plan.completedCount / plan.totalCount;
+  const engaged = engagementKey !== null && engagedPlanKey === engagementKey;
+  const strength = (22 + remaining * 33) * (engaged ? 0.65 : 1);
+  const attentionStyle = {
+    "--daily-activities-glow-strength": `${strength.toFixed(1)}%`,
+    "--daily-activities-glow-radius": `${Math.round(18 + remaining * 20)}px`,
+  } as CSSProperties;
+
+  const markEngaged = () => {
+    if (!engagementKey || engaged) return;
+    setEngagedPlanKey(engagementKey);
+    try {
+      window.localStorage.setItem(engagementKey, "1");
+    } catch {
+      // The quieter in-memory state is enough when storage is unavailable.
+    }
+  };
+
+  return (
+    <section
+      className={styles.card}
+      data-attention-active={!complete}
+      data-attention-pulse={!complete && !engaged}
+      style={attentionStyle}
+      onPointerDownCapture={markEngaged}
+      onFocusCapture={markEngaged}
+    >
+      <LearningActivities
+        overview={overview}
+        coachAvailable={coachAvailable}
+        nextCoachAt={nextCoachAt}
+        className="mt-0"
+      />
+    </section>
+  );
+}
 
 export function LearningActivities({ overview, coachAvailable = true, nextCoachAt = null, className }: { overview: LearningPlanOverview; coachAvailable?: boolean; nextCoachAt?: number | null; className?: string }) {
   const { learningProfileId, language } = useLanguage();

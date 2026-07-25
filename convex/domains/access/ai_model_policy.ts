@@ -9,6 +9,7 @@ export type AiTextWorkload =
   | "roleplayCoach"
   | "translation"
   | "meaningGeneration"
+  | "termPreparation"
   | "practiceDistractors"
   | "roleplaySuggestion"
   | "dailyReading"
@@ -70,6 +71,7 @@ export const STANDARD_AI_MODEL_POLICY = {
     roleplayCoach: LUNA_LOW,
     translation: LUNA_LOW,
     meaningGeneration: LUNA_LOW,
+    termPreparation: LUNA_MEDIUM,
     practiceDistractors: LUNA_LOW,
     roleplaySuggestion: LUNA_LOW,
     dailyReading: LUNA_MEDIUM,

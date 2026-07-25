@@ -1,7 +1,7 @@
 "use node";
 
 import { v } from "convex/values";
-import { internalAction } from "../../_generated/server";
+import { internalAction, type ActionCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import {
@@ -15,28 +15,50 @@ import { planDeliveryInterests, resolveDeliveryInterests } from "../../../src/do
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 
 type PrepareResult =
-  | { shouldGenerate: false; reason: string }
+  | {
+      shouldGenerate: false;
+      reason: string;
+      generatedCount?: number;
+      generatedItemIds?: Id<"digestItems">[];
+    }
   | {
       shouldGenerate: true;
       userId: Id<"users">;
       count: number;
       date: string;
+      claimDate: string;
       attemptCount: number;
+      allowsBacklogOverflow: boolean;
       recentTopics: string[];
       recentInterestIds: string[];
+      vocabularySeeds: string[];
       profile: ReadingGenerationProfile & {
         interestAreas: string[];
         interests: string[];
       };
     };
 
-const generateForProfile = internalAction({
+export async function generateDailyDelivery(
+  ctx: ActionCtx,
   args: {
-    learningProfileId: v.id("learningProfiles"),
+    learningProfileId: Id<"learningProfiles">;
+    requestedCount?: number;
+    date?: string;
+    claimKey?: string;
   },
-  handler: async (ctx, args): Promise<{ generated: number; reason: string }> => {
+): Promise<{
+  generated: number;
+  readingIds: Id<"digestItems">[];
+  reason: string;
+}> {
     const claim: PrepareResult = await ctx.runMutation(internal.domains.reading.interface.prepareGeneration, args);
-    if (!claim.shouldGenerate) return { generated: 0, reason: claim.reason };
+    if (!claim.shouldGenerate) {
+      return {
+        generated: claim.generatedCount ?? 0,
+        readingIds: claim.generatedItemIds ?? [],
+        reason: claim.reason,
+      };
+    }
 
     const event = createConvexWideEvent("daily_digest_generation")
       .setUser(String(claim.userId), {
@@ -81,6 +103,9 @@ const generateForProfile = internalAction({
             length: dailyReadingLength(generationProfile.proficiencyLevel, index),
             date: claim.date,
             recentTopics: [...claim.recentTopics, ...generatedItems.map((item) => item.topic)],
+            vocabularySeeds: claim.vocabularySeeds
+              .filter((_, seedIndex) => seedIndex % claim.count === index)
+              .slice(0, 8),
             entropyNonce: `${args.learningProfileId}:${claim.date}:${index}:${crypto.randomUUID()}`,
           })));
           generatedItems.push(...batch);
@@ -90,7 +115,14 @@ const generateForProfile = internalAction({
 
       const saved: Array<{ _id: Id<"digestItems"> }> = await ctx.runMutation(
         internal.domains.reading.interface.completeGeneration,
-        { learningProfileId: args.learningProfileId, date: claim.date, attemptCount: claim.attemptCount, items },
+        {
+          learningProfileId: args.learningProfileId,
+          date: claim.date,
+          claimDate: claim.claimDate,
+          attemptCount: claim.attemptCount,
+          allowsBacklogOverflow: claim.allowsBacklogOverflow,
+          items,
+        },
       );
       event
         .endTiming("generation")
@@ -98,20 +130,34 @@ const generateForProfile = internalAction({
         .set("digest.topics", items.map((item) => item.topic))
         .success();
       await scheduleWideEvent(ctx, event);
-      return { generated: saved.length, reason: "complete" };
+      return {
+        generated: saved.length,
+        readingIds: saved.map((reading) => reading._id),
+        reason: "complete",
+      };
     } catch (error) {
       const message = error instanceof Error ? error.message : "Daily reading generation failed";
       await ctx.runMutation(internal.domains.reading.interface.failGeneration, {
         learningProfileId: args.learningProfileId,
         date: claim.date,
+        claimDate: claim.claimDate,
         attemptCount: claim.attemptCount,
         error: message,
       });
       event.endTiming("generation").failure(message);
       await scheduleWideEvent(ctx, event);
-      return { generated: 0, reason: "failed" };
+      return { generated: 0, readingIds: [], reason: "failed" };
     }
+}
+
+const generateForProfile = internalAction({
+  args: {
+    learningProfileId: v.id("learningProfiles"),
+    requestedCount: v.optional(v.number()),
+    date: v.optional(v.string()),
+    claimKey: v.optional(v.string()),
   },
+  handler: generateDailyDelivery,
 });
 
 export {

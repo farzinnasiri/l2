@@ -43,6 +43,7 @@ import type * as domains_guided_learning_sessions from "../domains/guided_learni
 import type * as domains_home_interface from "../domains/home/interface.js";
 import type * as domains_identity_interface from "../domains/identity/interface.js";
 import type * as domains_identity_settings_interface from "../domains/identity/settings_interface.js";
+import type * as domains_learning_plan_activities from "../domains/learning_plan/activities.js";
 import type * as domains_learning_plan_activity_catalog from "../domains/learning_plan/activity_catalog.js";
 import type * as domains_learning_plan_battery from "../domains/learning_plan/battery.js";
 import type * as domains_learning_plan_evidence from "../domains/learning_plan/evidence.js";
@@ -61,6 +62,9 @@ import type * as domains_learning_profile_commitment_narration_interface from ".
 import type * as domains_learning_profile_interests from "../domains/learning_profile/interests.js";
 import type * as domains_learning_profile_interface from "../domains/learning_profile/interface.js";
 import type * as domains_learning_profile_ownership from "../domains/learning_profile/ownership.js";
+import type * as domains_learning_profile_preparation from "../domains/learning_profile/preparation.js";
+import type * as domains_learning_profile_preparation_actions_interface from "../domains/learning_profile/preparation_actions_interface.js";
+import type * as domains_learning_profile_preparation_interface from "../domains/learning_profile/preparation_interface.js";
 import type * as domains_learning_profile_projection from "../domains/learning_profile/projection.js";
 import type * as domains_practice_actions_interface from "../domains/practice/actions_interface.js";
 import type * as domains_practice_interface from "../domains/practice/interface.js";
@@ -83,6 +87,7 @@ import type * as domains_roleplay_interface from "../domains/roleplay/interface.
 import type * as domains_roleplay_sessions from "../domains/roleplay/sessions.js";
 import type * as domains_vocabulary_interface from "../domains/vocabulary/interface.js";
 import type * as domains_vocabulary_policy from "../domains/vocabulary/policy.js";
+import type * as domains_vocabulary_preparation from "../domains/vocabulary/preparation.js";
 import type * as domains_vocabulary_review from "../domains/vocabulary/review.js";
 import type * as http from "../http.js";
 import type * as migrations from "../migrations.js";
@@ -153,6 +158,7 @@ declare const fullApi: ApiFromModules<{
   "domains/home/interface": typeof domains_home_interface;
   "domains/identity/interface": typeof domains_identity_interface;
   "domains/identity/settings_interface": typeof domains_identity_settings_interface;
+  "domains/learning_plan/activities": typeof domains_learning_plan_activities;
   "domains/learning_plan/activity_catalog": typeof domains_learning_plan_activity_catalog;
   "domains/learning_plan/battery": typeof domains_learning_plan_battery;
   "domains/learning_plan/evidence": typeof domains_learning_plan_evidence;
@@ -171,6 +177,9 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_profile/interests": typeof domains_learning_profile_interests;
   "domains/learning_profile/interface": typeof domains_learning_profile_interface;
   "domains/learning_profile/ownership": typeof domains_learning_profile_ownership;
+  "domains/learning_profile/preparation": typeof domains_learning_profile_preparation;
+  "domains/learning_profile/preparation_actions_interface": typeof domains_learning_profile_preparation_actions_interface;
+  "domains/learning_profile/preparation_interface": typeof domains_learning_profile_preparation_interface;
   "domains/learning_profile/projection": typeof domains_learning_profile_projection;
   "domains/practice/actions_interface": typeof domains_practice_actions_interface;
   "domains/practice/interface": typeof domains_practice_interface;
@@ -193,6 +202,7 @@ declare const fullApi: ApiFromModules<{
   "domains/roleplay/sessions": typeof domains_roleplay_sessions;
   "domains/vocabulary/interface": typeof domains_vocabulary_interface;
   "domains/vocabulary/policy": typeof domains_vocabulary_policy;
+  "domains/vocabulary/preparation": typeof domains_vocabulary_preparation;
   "domains/vocabulary/review": typeof domains_vocabulary_review;
   http: typeof http;
   migrations: typeof migrations;

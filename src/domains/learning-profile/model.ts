@@ -15,7 +15,6 @@ export interface Learner {
   displayName: string;
   birthYear: number;
   timezoneOffsetMinutes?: number;
-  introWalkthroughStatus?: "completed" | "skipped" | null;
 }
 
 export interface LearningProfile {

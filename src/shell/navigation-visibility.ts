@@ -2,6 +2,7 @@ const DOCKLESS_ROUTES = [
   "/",
   "/login",
   "/onboarding",
+  "/welcome",
   "/sign-in",
   "/sign-up",
   "/verify-email",

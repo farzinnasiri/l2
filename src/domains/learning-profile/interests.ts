@@ -224,6 +224,14 @@ const INTERESTS_BY_ID = new Map<string, InterestItem>(
     INTEREST_CATEGORIES.flatMap((category) => category.items).map((item) => [item.id, item]),
 );
 
+const INTEREST_CATEGORIES_BY_INTEREST_ID = new Map<string, InterestCategory>(
+    INTEREST_CATEGORIES.flatMap((category) => category.items.map((item) => [item.id, category])),
+);
+
 export function interestById(id: string): InterestItem | undefined {
     return INTERESTS_BY_ID.get(id);
+}
+
+export function interestCategoryByInterestId(id: string): InterestCategory | undefined {
+    return INTEREST_CATEGORIES_BY_INTEREST_ID.get(id);
 }

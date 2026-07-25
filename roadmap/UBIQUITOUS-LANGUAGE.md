@@ -12,7 +12,6 @@
 | **UserProfile** | Persistent user settings stored in Convex. Contains identity and learning preferences. | [user.ts](file:///Users/farzin/MyProjects/L2/src/types/user.ts) |
 | **Target Language** | The language the user is learning. ISO code (`it`, `de`, `es`). | `UserProfile.targetLanguage` |
 | **Onboarding** | First-time setup flow capturing user preferences. Status is `pending` or `completed`. | `UserProfile.onboardingStatus` |
-| **Intro Walkthrough** | Post-onboarding interactive tutorial. Status is `completed`, `skipped`, or `null`. | `UserProfile.introWalkthroughStatus` |
 
 ---
 

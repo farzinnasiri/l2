@@ -390,7 +390,7 @@ export default function OnboardingPage() {
                 name={formData.displayName || user?.displayName || "there"}
                 onBack={prevStep}
                 onCommit={completeLanguageSetup}
-                onComplete={() => router.push("/home")}
+                onComplete={() => router.push("/welcome")}
             />
         );
     }

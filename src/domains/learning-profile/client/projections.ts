@@ -6,6 +6,5 @@ export function learnerFromDoc(account: Doc<"users">): Learner {
     displayName: account.displayName ?? "Learner",
     birthYear: account.birthYear ?? 2000,
     timezoneOffsetMinutes: account.timezoneOffsetMinutes,
-    introWalkthroughStatus: account.introWalkthroughStatus,
   };
 }

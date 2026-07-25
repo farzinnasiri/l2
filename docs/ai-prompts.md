@@ -45,3 +45,9 @@ changed:
 
 Do not duplicate prompt text in this map. It is only a route to the authoritative
 builder or operation.
+
+## Vocabulary
+
+Term preparation is in `convex/domains/vocabulary/prompts/`:
+
+- `preparation.prompt.ts` - one-pass, profile-aware selection of the learner's initial Term set

@@ -6,12 +6,13 @@ import { collectLearningPlanState, completeLearningActivity, learningActivityCom
 import { learningPlanOverview } from "./overview";
 import { LEARNING_PLAN_MAX_DAILY_ACTIVITIES, LEARNING_PLAN_POLICY_VERSION } from "./policy";
 import { planDailyActivities, type PlannedActivity } from "./planner";
-import { validatedLocalDate } from "./time";
+import { localDateAt, validatedLocalDate } from "./time";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { resolveCoachEntitlement } from "../coach_access/policy";
 import { instantForLocal, addLocalDays } from "../coach_access/time";
 import { activeCoachAppointment, coachAppointmentForRange } from "../coach_access/appointments";
 import type { LearningActivityLaunch } from "../../../src/domains/learning-plan/model";
+import { liveLearningPlanActivities } from "./activities";
 
 const dateArgs = {
   learningProfileId: v.id("learningProfiles"),
@@ -74,6 +75,123 @@ function learningActivityLaunch(activity: Doc<"masteryMissions">) {
   return activity.launch;
 }
 
+async function ensureLearningPlan(ctx: MutationCtx, input: {
+  userId: Doc<"users">["_id"];
+  learningProfile: Doc<"learningProfiles">;
+  localDate: string;
+  timeZone: string;
+  refreshExistingBefore?: number;
+}) {
+  const {
+    userId,
+    learningProfile,
+    localDate,
+    timeZone,
+    refreshExistingBefore,
+  } = input;
+  const existing = await ctx.db.query("masteryPlans")
+    .withIndex("by_learningProfileId_and_localDate", (q) =>
+      q.eq("learningProfileId", learningProfile._id).eq("localDate", localDate),
+    )
+    .unique();
+  if (
+    existing
+    && (
+      refreshExistingBefore === undefined
+      || existing.createdAt >= refreshExistingBefore
+    )
+  ) return existing._id;
+
+  const now = Date.now();
+  const dayStart = instantForLocal(localDate, 0, timeZone);
+  const dayEnd = instantForLocal(addLocalDays(localDate, 1), 0, timeZone);
+  const [state, entitlement, appointment] = await Promise.all([
+    collectLearningPlanState(ctx, {
+      userId,
+      learningProfileId: learningProfile._id,
+      localDate,
+      timeZone,
+      now,
+    }),
+    resolveCoachEntitlement(ctx, userId),
+    coachAppointmentForRange(ctx, learningProfile._id, dayStart, dayEnd),
+  ]);
+  const planned = planDailyActivities(state, {
+    coachWindow: Boolean(appointment),
+    coachActivityCount: appointment
+      ? entitlement.settings.appointmentMissionCounts[state.trainingRhythm]
+      : 0,
+  });
+  if (existing) {
+    const activities = await liveLearningPlanActivities(ctx, existing._id);
+    const preserved = activities.filter((activity) =>
+      activity.status === "in_progress" || activity.status === "completed"
+    );
+    const refreshAt = Date.now();
+    for (const activity of activities) {
+      if (activity.status === "pending" || activity.status === "blocked") {
+        await ctx.db.patch(activity._id, {
+          status: "replaced",
+          replacedAt: refreshAt,
+          updatedAt: refreshAt,
+        });
+      }
+    }
+    const preservedActivityIds = new Set(
+      preserved.map((activity) => activity.activityId),
+    );
+    const replacements = planned.activities
+      .filter((activity) => !preservedActivityIds.has(activity.activityId))
+      .slice(0, LEARNING_PLAN_MAX_DAILY_ACTIVITIES - preserved.length);
+    await insertActivities(ctx, {
+      plan: existing,
+      activities: replacements,
+      cycle: existing.cycle,
+      startOrdinal: preserved.reduce(
+        (next, activity) => Math.max(next, activity.ordinal + 1),
+        0,
+      ),
+    });
+    await ctx.db.patch(existing._id, {
+      ...(replacements.length
+        ? { status: "active" as const, completedAt: undefined }
+        : {}),
+      policyVersion: LEARNING_PLAN_POLICY_VERSION,
+      updatedAt: refreshAt,
+    });
+    return existing._id;
+  }
+  const planId = await ctx.db.insert("masteryPlans", {
+    learningProfileId: learningProfile._id,
+    language: learningProfile.language,
+    localDate,
+    timeZone,
+    status: "active",
+    policyVersion: LEARNING_PLAN_POLICY_VERSION,
+    cycle: 0,
+    swapUsed: false,
+    supplementalAdded: false,
+    createdAt: now,
+    updatedAt: now,
+    appointmentOccurrenceId: appointment?._id,
+    scheduleRevision: appointment?.scheduleRevision,
+  });
+  const plan = await ctx.db.get(planId);
+  if (!plan) throw new ConvexError("Could not create today's plan");
+  await insertActivities(ctx, {
+    plan,
+    activities: planned.activities,
+    cycle: 0,
+    startOrdinal: 0,
+  });
+  await emitSuccess(ctx, "mastery_plan_create", String(userId), {
+    "mastery.plan_id": String(planId),
+    "mastery.language": learningProfile.language,
+    "mastery.mission_count": planned.activities.length,
+  });
+  return planId;
+}
+
 const getOverview = query({
   args: dateArgs,
   handler: async (ctx, args) => {
@@ -88,47 +206,42 @@ const ensureToday = mutation({
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const now = Date.now();
     const localDate = validatedLocalDate(args.localDate, args.timeZone, now);
-    const existing = await ctx.db.query("masteryPlans")
-      .withIndex("by_learningProfileId_and_localDate", (q) =>
-        q.eq("learningProfileId", learningProfile._id).eq("localDate", localDate),
-      )
-      .unique();
-    if (existing) return existing._id;
-    const dayStart = instantForLocal(localDate, 0, args.timeZone);
-    const dayEnd = instantForLocal(addLocalDays(localDate, 1), 0, args.timeZone);
-    const [state, entitlement, appointment] = await Promise.all([
-      collectLearningPlanState(ctx, { userId, ...args, localDate, now }),
-      resolveCoachEntitlement(ctx, userId),
-      coachAppointmentForRange(ctx, learningProfile._id, dayStart, dayEnd),
-    ]);
-    const planned = planDailyActivities(state, {
-      coachWindow: Boolean(appointment),
-      coachActivityCount: appointment ? entitlement.settings.appointmentMissionCounts[state.trainingRhythm] : 0,
-    });
-    const planId = await ctx.db.insert("masteryPlans", {
-      learningProfileId: learningProfile._id,
-      language: learningProfile.language,
+    return await ensureLearningPlan(ctx, {
+      userId,
+      learningProfile,
       localDate,
       timeZone: args.timeZone,
-      status: "active",
-      policyVersion: LEARNING_PLAN_POLICY_VERSION,
-      cycle: 0,
-      swapUsed: false,
-      supplementalAdded: false,
-      createdAt: now,
-      updatedAt: now,
-      appointmentOccurrenceId: appointment?._id,
-      scheduleRevision: appointment?.scheduleRevision,
     });
-    const plan = await ctx.db.get(planId);
-    if (!plan) throw new ConvexError("Could not create today's plan");
-    await insertActivities(ctx, { plan, activities: planned.activities, cycle: 0, startOrdinal: 0 });
-    await emitSuccess(ctx, "mastery_plan_create", String(userId), {
-      "mastery.plan_id": String(planId),
-      "mastery.language": learningProfile.language,
-      "mastery.mission_count": planned.activities.length,
+  },
+});
+
+const ensureForPreparation = internalMutation({
+  args: { learningProfileId: v.id("learningProfiles") },
+  returns: v.union(v.null(), v.id("masteryPlans")),
+  handler: async (ctx, args) => {
+    const learningProfile = await ctx.db.get(args.learningProfileId);
+    if (!learningProfile || learningProfile.setupStatus !== "completed") return null;
+    const user = await ctx.db.get(learningProfile.userId);
+    if (!user) return null;
+    const schedule = await ctx.db.query("coachSchedules")
+      .withIndex("by_learningProfileId", (q) =>
+        q.eq("learningProfileId", learningProfile._id),
+      )
+      .unique();
+    const preparation = await ctx.db
+      .query("learningProfilePreparations")
+      .withIndex("by_learningProfileId", (q) =>
+        q.eq("learningProfileId", learningProfile._id),
+      )
+      .unique();
+    const timeZone = schedule?.timeZone ?? "UTC";
+    return await ensureLearningPlan(ctx, {
+      userId: user._id,
+      learningProfile,
+      localDate: localDateAt(Date.now(), timeZone),
+      timeZone,
+      refreshExistingBefore: preparation?.updatedAt,
     });
-    return planId;
   },
 });
 
@@ -150,8 +263,7 @@ const ensureForAppointment = internalMutation({
       coachActivityCount: entitlement.settings.appointmentMissionCounts[state.trainingRhythm],
     });
     if (existing) {
-      const activities = await ctx.db.query("masteryMissions").withIndex("by_planId_and_ordinal", (q) => q.eq("planId", existing._id)).take(12);
-      const live = activities.filter((activity) => activity.status !== "replaced");
+      const live = await liveLearningPlanActivities(ctx, existing._id);
       const existingIds = new Set(live.map((activity) => activity.activityId));
       const additions = planned.activities.filter((activity) => activity.availability === "coach_window" && !existingIds.has(activity.activityId)).slice(0, LEARNING_PLAN_MAX_DAILY_ACTIVITIES - live.length);
       await ctx.db.patch(existing._id, { appointmentOccurrenceId: appointment._id, scheduleRevision: appointment.scheduleRevision, updatedAt: Date.now() });
@@ -258,8 +370,7 @@ const swapActivity = mutation({
     if (!plan) throw new ConvexError("Daily Plan not found");
     const freeSwap = activity.status === "blocked";
     if (plan.swapUsed && !freeSwap) throw new ConvexError("Today's swap has already been used");
-    const activities = await ctx.db.query("masteryMissions")
-      .withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id)).take(12);
+    const activities = await liveLearningPlanActivities(ctx, plan._id);
     const state = await collectLearningPlanState(ctx, {
       userId,
       learningProfileId: plan.learningProfileId,
@@ -299,9 +410,7 @@ const addMore = mutation({
     if (!plan || plan.learningProfileId !== learningProfile._id) throw new ConvexError("Daily Plan not found");
     if (!plan.baseCompletedAt) throw new ConvexError("Complete the base Activities first");
     if (plan.supplementalAdded) throw new ConvexError("Today's extra set is already active");
-    const activities = await ctx.db.query("masteryMissions")
-      .withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id)).take(12);
-    const live = activities.filter((activity) => activity.status !== "replaced");
+    const live = await liveLearningPlanActivities(ctx, plan._id);
     const state = await collectLearningPlanState(ctx, {
       userId,
       learningProfileId: plan.learningProfileId,
@@ -337,6 +446,7 @@ const addMore = mutation({
 export {
   getOverview,
   ensureToday,
+  ensureForPreparation,
   ensureForAppointment,
   openActivity,
   checkProgress,

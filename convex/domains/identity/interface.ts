@@ -100,7 +100,6 @@ export async function getOrCreateUserId(
     imageUrl,
     displayName,
     timezoneOffsetMinutes: syncedProfile.timezoneOffsetMinutes,
-    introWalkthroughStatus: null,
     role: "learner",
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -158,28 +157,8 @@ const updateProfile = mutation({
   },
 });
 
-const markWalkthrough = mutation({
-  args: {
-    status: v.union(v.literal("completed"), v.literal("skipped")),
-  },
-  handler: async (ctx, args) => {
-    const userId = await requireUserId(ctx);
-    await ctx.db.patch("users", userId, {
-      introWalkthroughStatus: args.status,
-      updatedAt: Date.now(),
-    });
-    await emitSuccess(
-      ctx,
-      args.status === "completed" ? "walkthrough_completed" : "walkthrough_skipped",
-      String(userId),
-    );
-    return null;
-  },
-});
-
 export {
   getCurrentProfile,
   ensureCurrentUser,
   updateProfile,
-  markWalkthrough,
 };

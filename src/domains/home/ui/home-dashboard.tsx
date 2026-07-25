@@ -36,7 +36,7 @@ import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
 import { LanguageLevelCard } from "@/domains/home/ui/language-level-card";
 import { LanguageBatteryBar, LanguageBatteryIndicator } from "@/domains/learning-plan/ui/language-battery";
-import { LearningActivities } from "@/domains/learning-plan/ui/learning-activities";
+import { TodayActivitiesCard } from "@/domains/learning-plan/ui/learning-activities";
 import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider";
 import { AvailabilityShortcut } from "@/domains/coach-access/ui/availability-shortcut";
 import { selectConsistencyMessage, selectHomeCompanionExpression, selectHomeGreeting } from "@/domains/home/model";
@@ -405,14 +405,11 @@ export function HomeDashboard() {
                             daysSinceActivity={data.daysSinceActivity}
                         />
 
-                        <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm sm:p-5">
-                            <LearningActivities
-                                overview={learningPlan}
-                                coachAvailable={availability?.state === "available" || availability?.accessMode === "unrestricted"}
-                                nextCoachAt={availability?.nextAppointment?.startAt ?? null}
-                                className="mt-0"
-                            />
-                        </section>
+                        <TodayActivitiesCard
+                            overview={learningPlan}
+                            coachAvailable={availability?.state === "available" || availability?.accessMode === "unrestricted"}
+                            nextCoachAt={availability?.nextAppointment?.startAt ?? null}
+                        />
 
                         <LanguageLevelCard level={learningPlan.level} />
                     </div>

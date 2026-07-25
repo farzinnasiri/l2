@@ -215,6 +215,8 @@ The compact phone-style language battery in the Home header and the full Consist
 
 Cards group one coherent object or task. Use the shared surface radius and moderate internal spacing. Nested cards are prohibited. When a simple divider, section, or spacing boundary communicates the relationship, do not introduce a card.
 
+An incomplete Today’s Activities card may use a learner-accent halo to direct the next action. It pulses only until the learner first engages with that day’s card, then remains still and fades as Activities are completed. The halo disappears when the day is complete, and reduced-motion mode never pulses it.
+
 ### Navigation
 
 The floating dock is a stable spatial anchor. Its current item moves with a short 200ms ease-out transition. Navigation sounds are directional or tab-like, never generic clicks. The coach face may wink on pointer discovery, but navigation remains instantly usable and the expression never blocks selection.

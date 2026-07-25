@@ -54,7 +54,6 @@ export const viewport: Viewport = {
 };
 
 import { OnboardingProvider } from "@/domains/learning-profile/ui/onboarding-provider";
-import { WalkthroughProvider } from "@/domains/learning-profile/ui/walkthrough-provider";
 import { DevServiceWorkerCleanup } from "@/platform/browser/dev-service-worker-cleanup";
 
 const themeColorScript = buildThemeColorBootstrapScript();
@@ -83,26 +82,24 @@ export default function RootLayout({
               <AuthProvider>
                 <ThemeColorProvider>
                   <OnboardingProvider>
-                    <WalkthroughProvider>
-                      <FilterProvider>
-                        <LanguageProvider>
-                          <CoachAccessProvider>
-                            <TTSProvider>
-                              <SoundEffectsProvider>
-                                <ReadingProvider>
-                                  <div className="min-h-screen relative">
-                                    {children}
-                                  </div>
-                                  <PersistentL2Companion />
-                                  <FloatingDock />
-                                  <Toaster />
-                                </ReadingProvider>
-                              </SoundEffectsProvider>
-                            </TTSProvider>
-                          </CoachAccessProvider>
-                        </LanguageProvider>
-                      </FilterProvider>
-                    </WalkthroughProvider>
+                    <FilterProvider>
+                      <LanguageProvider>
+                        <CoachAccessProvider>
+                          <TTSProvider>
+                            <SoundEffectsProvider>
+                              <ReadingProvider>
+                                <div className="min-h-screen relative">
+                                  {children}
+                                </div>
+                                <PersistentL2Companion />
+                                <FloatingDock />
+                                <Toaster />
+                              </ReadingProvider>
+                            </SoundEffectsProvider>
+                          </TTSProvider>
+                        </CoachAccessProvider>
+                      </LanguageProvider>
+                    </FilterProvider>
                   </OnboardingProvider>
                 </ThemeColorProvider>
               </AuthProvider>

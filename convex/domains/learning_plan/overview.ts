@@ -2,8 +2,8 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { collectLearningPlanState, type ActivityEvidenceSnapshot } from "./evidence";
 import { calculateLevelReadiness } from "./level_readiness";
-import { LEARNING_PLAN_MAX_DAILY_ACTIVITIES } from "./policy";
 import { validatedLocalDate } from "./time";
+import { liveLearningPlanActivities } from "./activities";
 
 function activityHref(activity: Doc<"masteryMissions">) {
   const route = activity.launch.kind === "practice"
@@ -34,10 +34,7 @@ function activityView(activity: Doc<"masteryMissions">) {
 
 async function learningPlanView(ctx: QueryCtx, plan: Doc<"masteryPlans"> | null) {
   if (!plan) return null;
-  const activities = await ctx.db.query("masteryMissions")
-    .withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id))
-    .take(LEARNING_PLAN_MAX_DAILY_ACTIVITIES + 4);
-  const visible = activities.filter((activity) => activity.status !== "replaced");
+  const visible = await liveLearningPlanActivities(ctx, plan._id);
   const base = visible.filter((activity) => activity.cycle === 0);
   return {
     id: plan._id,

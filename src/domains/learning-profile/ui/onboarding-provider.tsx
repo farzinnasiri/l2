@@ -30,6 +30,12 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
     const account = useQuery(api.domains.identity.interface.getCurrentProfile, user ? {} : "skip");
     const learningProfile = useQuery(api.domains.learning_profile.interface.getActive, user ? {} : "skip");
     const ensureCurrentUser = useMutation(api.domains.identity.interface.ensureCurrentUser);
+    const preparationGate = useQuery(
+        api.domains.learning_profile.preparation_interface.getGate,
+        user && learningProfile?.setupStatus === "completed"
+            ? { learningProfileId: learningProfile.learningProfileId }
+            : "skip",
+    );
     const ensureAttemptedFor = useRef<string | null>(null);
     const router = useRouter();
     const pathname = usePathname();
@@ -76,20 +82,35 @@ export const OnboardingProvider = ({ children }: { children: React.ReactNode }) 
         pathname.startsWith('/verify-email') ||
         isLandingRoute;
     const shouldRedirectToOnboarding = !loading && !!user && activeLearningProfile?.setupStatus !== 'completed' && !publicRoute;
+    const shouldRedirectToPreparation = !loading
+        && !!user
+        && activeLearningProfile?.setupStatus === "completed"
+        && preparationGate !== undefined
+        && preparationGate !== null
+        && preparationGate?.welcomeCompleted !== true
+        && pathname !== "/welcome";
 
     useEffect(() => {
         if (loading || !user) return;
 
         if (shouldRedirectToOnboarding) {
             router.push('/onboarding');
+        } else if (shouldRedirectToPreparation) {
+            router.push('/welcome');
         }
-    }, [loading, user, router, shouldRedirectToOnboarding]);
+    }, [
+        loading,
+        user,
+        router,
+        shouldRedirectToOnboarding,
+        shouldRedirectToPreparation,
+    ]);
 
     const isCompleted = activeLearningProfile?.setupStatus === 'completed';
 
     return (
         <OnboardingContext.Provider value={{ learner, learningProfile: activeLearningProfile, loading, isCompleted }}>
-            {shouldRedirectToOnboarding ? null : children}
+            {shouldRedirectToOnboarding || shouldRedirectToPreparation ? null : children}
         </OnboardingContext.Provider>
     );
 };

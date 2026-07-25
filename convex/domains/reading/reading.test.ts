@@ -87,12 +87,92 @@ describe("daily reading delivery claims", () => {
     expect(second).toEqual({ shouldGenerate: false, reason: "already_claimed" });
   });
 
+  it("uses the onboarding reading count and saved Terms as generation seeds", async () => {
+    const { t, learningProfileId } = await readingFixture(0, 6);
+    await t.run(async (ctx) => {
+      const now = Date.now();
+      for (const [index, term] of ["ciao", "avere", "forse"].entries()) {
+        await ctx.db.insert("terms", {
+          learningProfileId,
+          language: "it",
+          term,
+          termLower: term,
+          meanings: [{ translation: term }],
+          favorite: false,
+          isArchived: false,
+          status: 0,
+          reviewCount: 0,
+          lastReviewedAt: null,
+          createdAt: now + index,
+          updatedAt: now + index,
+        });
+      }
+    });
+
+    const claim = await t.mutation(
+      internal.domains.reading.interface.prepareGeneration,
+      { learningProfileId, date: DATE, requestedCount: 1 },
+    );
+
+    expect(claim.shouldGenerate).toBe(true);
+    if (claim.shouldGenerate) {
+      expect(claim.count).toBe(1);
+      expect(claim.vocabularySeeds).toEqual(["forse", "avere", "ciao"]);
+    }
+  });
+
   it("does not create a claim when the unfinished backlog is full", async () => {
     const { t, learningProfileId } = await readingFixture(5, 3);
     const result = await t.mutation(internal.domains.reading.interface.prepareGeneration, { learningProfileId, date: DATE });
     expect(result).toEqual({ shouldGenerate: false, reason: "backlog_full" });
     const logs = await t.run(async (ctx) => ctx.db.query("digestLogs").collect());
     expect(logs).toHaveLength(0);
+  });
+
+  it("lets one-time preparation create its promised Readings beyond an old backlog", async () => {
+    const { t, learningProfileId } = await readingFixture(5, 3);
+    const claim = await t.mutation(
+      internal.domains.reading.interface.prepareGeneration,
+      {
+        learningProfileId,
+        date: DATE,
+        requestedCount: 2,
+        claimKey: "learning_profile_preparation",
+      },
+    );
+    expect(claim.shouldGenerate).toBe(true);
+    if (!claim.shouldGenerate) throw new Error("Expected preparation claim");
+    expect(claim.count).toBe(2);
+    expect(claim.claimDate).toBe(`${DATE}:learning_profile_preparation`);
+
+    const saved = await t.mutation(
+      internal.domains.reading.interface.completeGeneration,
+      {
+        learningProfileId,
+        date: DATE,
+        claimDate: claim.claimDate,
+        attemptCount: claim.attemptCount,
+        allowsBacklogOverflow: claim.allowsBacklogOverflow,
+        items: [generatedInput(1), generatedInput(2)],
+      },
+    );
+    expect(saved).toHaveLength(2);
+
+    const completedClaim = await t.mutation(
+      internal.domains.reading.interface.prepareGeneration,
+      {
+        learningProfileId,
+        date: DATE,
+        requestedCount: 2,
+        claimKey: "learning_profile_preparation",
+      },
+    );
+    expect(completedClaim).toEqual({
+      shouldGenerate: false,
+      reason: "already_claimed",
+      generatedCount: 2,
+      generatedItemIds: saved.map((reading) => reading._id),
+    });
   });
 
   it("allows a failed claim to retry up to the configured limit", async () => {

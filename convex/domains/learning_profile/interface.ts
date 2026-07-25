@@ -19,6 +19,7 @@ import {
   requireOwnedLearningProfile,
 } from "./ownership";
 import { learningProfileView } from "./projection";
+import { selectLearningProfilePreparation } from "./preparation";
 
 export { requireCompletedLearningProfile, requireOwnedLearningProfile };
 
@@ -173,13 +174,16 @@ const completeSetup = mutation({
     });
     const existingSchedule = await ctx.db.query("coachSchedules").withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfile._id)).unique();
     if (!existingSchedule) await ensureScheduleForSetup(ctx, { learningProfileId: learningProfile._id, userId, draft: coachSchedule });
+    const completed = await ctx.db.get(learningProfile._id);
+    if (completed) {
+      await selectLearningProfilePreparation(ctx, completed);
+    }
     await emitSuccess(ctx, "learning_profile_setup_completed", String(userId), {
       "learning_profile.id": String(learningProfile._id),
       "learning_profile.language": learningProfile.language,
       "learning_profile.proficiency": args.proficiencyLevel,
       "commitment.completed": true,
     });
-    const completed = await ctx.db.get(learningProfile._id);
     return completed ? learningProfileView(completed) : null;
   },
 });

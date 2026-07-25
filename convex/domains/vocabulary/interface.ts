@@ -1,6 +1,9 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../../_generated/server";
-import { srsLevelValidator, termMeaningValidator } from "../../schemaValidators";
+import {
+  srsLevelValidator,
+  termMeaningValidator,
+} from "../../schemaValidators";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "../learning_profile/interface";
 import { completeLearningActivity } from "../learning_plan/evidence";
 import { sortTerms } from "./policy";

@@ -10,6 +10,7 @@
 | **Learner** | The person using L2 to develop one or more languages. | User, account, profile |
 | **User Identity** | The authenticated Clerk identity used to establish who the learner is. | Learner, user profile |
 | **Learning Profile** | One learner's language-specific learning context and preferences. | UserProfile, profile, language workspace |
+| **Learning Profile Preparation** | The one-time backend process that prepares a completed learning profile's initial Terms, Daily Delivery, and first Learning Plan. | Welcome job, initialization, seeding flow |
 | **Active Learning Profile** | The learning profile currently selected by the learner. | Active language, current user profile |
 | **Learning Language** | The language associated with a learning profile. | Target language, L2 language, profile language |
 | **Proficiency Level** | The learner's current self-reported ability in a learning language. | Level, proficiency, CEFR level |
@@ -98,6 +99,8 @@
   time.
 - A **Learning Profile** has zero or more **Interest Areas**, **Interests**,
   **Learning Goals**, and **Exposure Channels**.
+- **Learning Profile Preparation** runs after setup completes and persists
+  initial **Terms**, then **Daily Delivery**, then the first **Learning Plan**.
 - A **Term**, **Reading**, **Practice Session**, **Learning Plan**, and **Coach
   Session** belong to exactly one **Learning Profile**.
 - A **Learning Plan** contains one or more **Learning Activities**; an activity

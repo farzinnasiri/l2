@@ -6,6 +6,7 @@ import { defaultExposure, defaultRhythm } from "./policy";
 import type { LearningPlanState } from "./state";
 import { localDateAt, recentLocalDates } from "./time";
 import { emitSuccess } from "../../platform/observability/wide_events";
+import { liveLearningPlanActivities } from "./activities";
 import {
   dailyExposureCredits,
   dailyExposureTarget,
@@ -211,12 +212,10 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
 async function reconcilePlan(ctx: MutationCtx, planId: Id<"masteryPlans">, now: number) {
   const plan = await ctx.db.get(planId);
   if (!plan) return;
-  const activities = await ctx.db.query("masteryMissions")
-    .withIndex("by_planId_and_ordinal", (q) => q.eq("planId", planId))
-    .take(8);
-  const liveBase = activities.filter((activity) => activity.cycle === 0 && activity.status !== "replaced");
+  const activities = await liveLearningPlanActivities(ctx, planId);
+  const liveBase = activities.filter((activity) => activity.cycle === 0);
   const baseComplete = liveBase.length > 0 && liveBase.every((activity) => activity.status === "completed");
-  const liveAll = activities.filter((activity) => activity.status !== "replaced");
+  const liveAll = activities;
   const allComplete = liveAll.length > 0 && liveAll.every((activity) => activity.status === "completed");
   await ctx.db.patch(planId, {
     status: allComplete ? "completed" : "active",

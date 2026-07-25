@@ -164,6 +164,8 @@ const prepareGeneration = internalMutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
     date: v.optional(v.string()),
+    requestedCount: v.optional(v.number()),
+    claimKey: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const learningProfile = await ctx.db.get(args.learningProfileId);
@@ -172,13 +174,24 @@ const prepareGeneration = internalMutation({
     if (!user) return { shouldGenerate: false as const, reason: "user_missing" };
 
     const date = args.date ?? localDateString(user.timezoneOffsetMinutes);
+    const claimDate = args.claimKey ? `${date}:${args.claimKey}` : date;
     const existingLog = await ctx.db
       .query("digestLogs")
-      .withIndex("by_learningProfileId_and_date", (q) => q.eq("learningProfileId", learningProfile._id).eq("date", date))
+      .withIndex("by_learningProfileId_and_date", (q) =>
+        q.eq("learningProfileId", learningProfile._id).eq("date", claimDate),
+      )
       .unique();
     const runningClaimIsFresh = existingLog?.status === "running"
       && Date.now() - existingLog.triggeredAt < READING_CONFIG.generationLeaseMs;
-    if (existingLog?.status === "complete" || runningClaimIsFresh) {
+    if (existingLog?.status === "complete") {
+      return {
+        shouldGenerate: false as const,
+        reason: "already_claimed",
+        generatedCount: existingLog.generatedCount,
+        generatedItemIds: existingLog.generatedItemIds,
+      };
+    }
+    if (runningClaimIsFresh) {
       return { shouldGenerate: false as const, reason: "already_claimed" };
     }
     if (existingLog && !existingLog.status && existingLog.generatedCount > 0) {
@@ -194,25 +207,43 @@ const prepareGeneration = internalMutation({
       onboardingCompleted: learningProfile.setupStatus === "completed",
       hasLearningProfile: !!learningProfile.proficiency && !!learningProfile.persona,
       proficiencyLevel: learningProfile.proficiency ?? 3,
-      unfinishedCount: unfinished.length,
+      unfinishedCount: args.requestedCount === undefined ? unfinished.length : 0,
     });
     if (eligibility.requestedCount === 0) {
       return { shouldGenerate: false as const, reason: eligibility.reason };
     }
+    const requestedCount = args.requestedCount === undefined
+      ? eligibility.requestedCount
+      : Math.min(
+          Math.max(0, Math.floor(args.requestedCount)),
+          READING_CONFIG.maxUnfinishedItems,
+        );
+    if (requestedCount === 0) {
+      return { shouldGenerate: false as const, reason: "backlog_full" };
+    }
 
-    const recentItems = await ctx.db
-      .query("digestItems")
-      .withIndex("by_learningProfileId_and_isDeleted_and_createdAt", (q) =>
-        q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false),
-      )
-      .order("desc")
-      .take(12);
+    const [recentItems, terms] = await Promise.all([
+      ctx.db
+        .query("digestItems")
+        .withIndex("by_learningProfileId_and_isDeleted_and_createdAt", (q) =>
+          q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false),
+        )
+        .order("desc")
+        .take(12),
+      ctx.db
+        .query("terms")
+        .withIndex("by_learningProfileId_and_createdAt", (q) =>
+          q.eq("learningProfileId", learningProfile._id),
+        )
+        .order("desc")
+        .take(60),
+    ]);
     const now = Date.now();
     const entitlement = await resolveCoachEntitlement(ctx, user._id);
     if (existingLog) {
       await ctx.db.patch(existingLog._id, {
         status: "running",
-        requestedCount: eligibility.requestedCount,
+        requestedCount,
         attemptCount: attemptCount + 1,
         error: undefined,
         triggeredAt: now,
@@ -220,9 +251,9 @@ const prepareGeneration = internalMutation({
     } else {
       await ctx.db.insert("digestLogs", {
         learningProfileId: learningProfile._id,
-        date,
+        date: claimDate,
         generatedCount: 0,
-        requestedCount: eligibility.requestedCount,
+        requestedCount,
         attemptCount: 1,
         status: "running",
         triggeredAt: now,
@@ -233,8 +264,13 @@ const prepareGeneration = internalMutation({
       shouldGenerate: true as const,
       userId: learningProfile.userId,
       date,
+      claimDate,
       attemptCount: attemptCount + 1,
-      count: eligibility.requestedCount,
+      count: requestedCount,
+      allowsBacklogOverflow: args.requestedCount !== undefined,
+      vocabularySeeds: terms
+        .filter((term) => !term.isArchived)
+        .map((term) => term.term),
       recentTopics: recentItems.map((item) => item.topic),
       recentInterestIds: recentItems.flatMap((item) => {
         const id = item.meta?.contentFocusId ?? item.meta?.ideaDomainId;
@@ -257,17 +293,25 @@ const completeGeneration = internalMutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
     date: v.string(),
+    claimDate: v.optional(v.string()),
     attemptCount: v.number(),
+    allowsBacklogOverflow: v.optional(v.boolean()),
     items: v.array(generatedContentInputValidator),
   },
   handler: async (ctx, args) => {
     const log = await ctx.db
       .query("digestLogs")
-      .withIndex("by_learningProfileId_and_date", (q) => q.eq("learningProfileId", args.learningProfileId).eq("date", args.date))
+      .withIndex("by_learningProfileId_and_date", (q) =>
+        q
+          .eq("learningProfileId", args.learningProfileId)
+          .eq("date", args.claimDate ?? args.date),
+      )
       .unique();
     if (!log || log.status !== "running" || log.attemptCount !== args.attemptCount) return [];
     const unfinished = await unreadReadings(ctx, args.learningProfileId);
-    const availableSlots = Math.max(0, READING_CONFIG.maxUnfinishedItems - unfinished.length);
+    const availableSlots = args.allowsBacklogOverflow
+      ? args.items.length
+      : Math.max(0, READING_CONFIG.maxUnfinishedItems - unfinished.length);
     const count = Math.min(args.items.length, log.requestedCount ?? args.items.length, availableSlots);
     const saved = [];
     const learningProfile = await ctx.db.get(args.learningProfileId);
@@ -279,6 +323,7 @@ const completeGeneration = internalMutation({
     await ctx.db.patch(log._id, {
       status: "complete",
       generatedCount: saved.length,
+      generatedItemIds: saved.map((reading) => reading._id),
       completedAt: Date.now(),
       error: undefined,
     });
@@ -290,13 +335,18 @@ const failGeneration = internalMutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
     date: v.string(),
+    claimDate: v.optional(v.string()),
     attemptCount: v.number(),
     error: v.string(),
   },
   handler: async (ctx, args) => {
     const log = await ctx.db
       .query("digestLogs")
-      .withIndex("by_learningProfileId_and_date", (q) => q.eq("learningProfileId", args.learningProfileId).eq("date", args.date))
+      .withIndex("by_learningProfileId_and_date", (q) =>
+        q
+          .eq("learningProfileId", args.learningProfileId)
+          .eq("date", args.claimDate ?? args.date),
+      )
       .unique();
     if (log?.status === "running" && log.attemptCount === args.attemptCount) {
       await ctx.db.patch(log._id, {

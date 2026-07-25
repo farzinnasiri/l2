@@ -80,9 +80,20 @@ export async function generateDailyReading(input: {
     length: StoryLength;
     date: string;
     recentTopics: string[];
+    vocabularySeeds: string[];
     entropyNonce: string;
 }): Promise<GeneratedReadingInput> {
-    const { profile, interest, allInterests, itemIndex, length, date, recentTopics, entropyNonce } = input;
+    const {
+        profile,
+        interest,
+        allInterests,
+        itemIndex,
+        length,
+        date,
+        recentTopics,
+        vocabularySeeds,
+        entropyNonce,
+    } = input;
     const language = LANGUAGES[profile.learningLanguage].label;
     const level = PROFICIENCY_LEVELS.find((entry) => entry.id === profile.proficiencyLevel);
     const coachStyle = COACH_STYLES.find((entry) => entry.id === profile.coachStyle);
@@ -125,6 +136,7 @@ EDITORIAL RULES:
 - The sentence arrays must divide each paragraph exactly and in order.
 - Include 1-3 direct source URLs that support the piece.
 - Avoid these recent topics: ${recentTopics.length ? recentTopics.join("; ") : "none"}.
+- When they fit naturally, use several of these saved Terms: ${vocabularySeeds.length ? vocabularySeeds.join(", ") : "none supplied"}. Never force a Term when it would make the reading awkward or distort the source.
 
 LANGUAGE EDITING:
 ${getLanguagePolishInstructions(profile.learningLanguage)}
@@ -174,7 +186,7 @@ Return only JSON with this exact shape:
             contentFocusId: interest.id,
             contentFocusSource: interest.source,
             isExploration: interest.source === "fallback",
-            vocabularySeeds: [],
+            vocabularySeeds,
             entropyNonce,
         },
     };

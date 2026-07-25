@@ -61,6 +61,7 @@ import {
   coachRelationshipStanceValidator,
   coachScheduleSlotValidator,
   learningActivityAvailabilityValidator,
+  learningProfilePreparationStatusValidator,
 } from "./schemaValidators";
 
 export default defineSchema({
@@ -73,6 +74,7 @@ export default defineSchema({
     displayName: v.optional(v.string()),
     birthYear: v.optional(v.number()),
     timezoneOffsetMinutes: v.optional(v.number()),
+    // Compatibility-only until existing user documents are migrated.
     introWalkthroughStatus: v.optional(
       v.union(v.literal("completed"), v.literal("skipped"), v.null()),
     ),
@@ -104,6 +106,24 @@ export default defineSchema({
   })
     .index("by_userId_and_language", ["userId", "language"])
     .index("by_userId_and_updatedAt", ["userId", "updatedAt"]),
+
+  learningProfilePreparations: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    status: learningProfilePreparationStatusValidator,
+    requestedTermCount: v.number(),
+    requestedReadingCount: v.number(),
+    generatedTermCount: v.number(),
+    generatedReadingCount: v.number(),
+    readingIds: v.optional(v.array(v.id("digestItems"))),
+    learningPlanId: v.optional(v.id("masteryPlans")),
+    attemptCount: v.number(),
+    error: v.optional(v.string()),
+    startedAt: v.optional(v.number()),
+    completedAt: v.optional(v.number()),
+    welcomeCompletedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_learningProfileId", ["learningProfileId"]),
 
   coachPolicyDefinitions: defineTable({
     policyKey: v.string(),
@@ -463,6 +483,7 @@ export default defineSchema({
     learningProfileId: v.id("learningProfiles"),
     date: v.string(),
     generatedCount: v.number(),
+    generatedItemIds: v.optional(v.array(v.id("digestItems"))),
     triggeredAt: v.number(),
     status: v.optional(v.union(
       v.literal("running"),
@@ -520,6 +541,7 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_planId_and_ordinal", ["planId", "ordinal"])
+    .index("by_planId_and_status_and_ordinal", ["planId", "status", "ordinal"])
     .index("by_learningProfileId_and_status", ["learningProfileId", "status"])
     .index("by_learningProfileId_and_status_and_completedAt", ["learningProfileId", "status", "completedAt"]),
 

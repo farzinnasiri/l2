@@ -1,0 +1,66 @@
+.card {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+  border-radius: 1rem;
+  background: var(--card);
+  padding: 1rem;
+  box-shadow: 0 1px 2px color-mix(in oklch, var(--foreground) 8%, transparent);
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -2px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    0 0 0 1px color-mix(
+      in oklch,
+      var(--primary) var(--daily-activities-glow-strength),
+      transparent
+    ),
+    0 8px var(--daily-activities-glow-radius) color-mix(
+      in oklch,
+      var(--primary) var(--daily-activities-glow-strength),
+      transparent
+    );
+  transition:
+    opacity var(--duration-ui) var(--ease-out-quint),
+    box-shadow var(--duration-ui) var(--ease-out-quint);
+}
+
+.card[data-attention-active="true"]::before {
+  opacity: 1;
+}
+
+.card[data-attention-pulse="true"]::before {
+  animation: daily-activities-attention 2.6s ease-in-out infinite;
+}
+
+@media (min-width: 640px) {
+  .card {
+    padding: 1.25rem;
+  }
+}
+
+@keyframes daily-activities-attention {
+  0%,
+  100% {
+    transform: scale(0.995);
+    filter: saturate(0.9);
+  }
+
+  50% {
+    transform: scale(1.012);
+    filter: saturate(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card[data-attention-pulse="true"]::before {
+    animation: none;
+  }
+}
