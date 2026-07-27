@@ -83,6 +83,9 @@ change build tooling casually.
 - Human-editable AI prompt policy belongs in the owning domain's `prompts/`
   directory and uses `*.prompt.ts`; `docs/ai-prompts.md` is the discovery map.
   Keep provider execution and model routing in `convex/platform/ai/`.
+- For AI features or L2 companion/character behavior, consult
+  `docs/product/l2-character.md` and `docs/product/l2-intelligence.md`; do not
+  load them for unrelated work.
 
 Read `UBIQUITOUS_LANGUAGE.md` before naming business concepts. Public APIs,
 domain types, URL parameters, and product copy use its canonical terms. Older
@@ -93,7 +96,7 @@ persistence or observability adapters; see
 ## UI Expectations
 
 - Before product design, product brainstorming, UX strategy, or feature concept
-  work, read `.agent/skills/design-language-learning-products/SKILL.md` and the
+  work, read `.agents/skills/design-language-learning-products/SKILL.md` and the
   references it routes to for the task.
 - Read `DESIGN.md` before changing UI, motion, or sound. Refresh it whenever a
   change adds or alters durable design tokens, shared components, interaction

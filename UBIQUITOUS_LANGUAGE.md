@@ -15,6 +15,9 @@
 | **Learning Language** | The language associated with a learning profile. | Target language, L2 language, profile language |
 | **Proficiency Level** | The learner's current self-reported ability in a learning language. | Level, proficiency, CEFR level |
 | **Coach Style** | The learner-selected conversational tone and correction posture used by L2. | Persona, personality, tutor persona |
+| **L2 Character** | The stable AI character and teaching philosophy through which the product presents L2 across prompts, copy, notifications, and UI moments. | Persona, mascot, tutor personality |
+| **L2 Intelligence** | The cross-product system of presence, awareness, judgment, momentum, and continuity that lets L2 notice state and respond appropriately. | AI persona, chatbot memory, notification logic |
+| **Learner Momentum** | An internal L2 Intelligence estimate of whether a learner is moving, drifting, or returning, based on recent learning and relationship signals. | Streak, score, motivation level |
 | **Learning Goal** | A long-term outcome the learner wants from a learning language. | Mission, objective, use case |
 | **Training Rhythm** | The learner's preferred intensity and cadence for learning activity. | Pace, schedule, frequency |
 | **Exposure Channel** | A real-life setting in which the learner encounters the learning language. | Environment, context, source |

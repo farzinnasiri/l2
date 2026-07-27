@@ -4,6 +4,15 @@ Prompt text is owned by the domain whose product behavior it defines. Use
 `*.prompt.ts` for files whose main purpose is prompt composition. Keep model
 routing, provider calls, retries, and tracing in `convex/platform/ai/`.
 
+Use this file to find existing prompt sources and decide where new AI prompts
+belong. Direct learner conversations with L2 should reuse the shared coaching
+stack where possible: base identity, learner profile context, adaptive policy,
+and flow-specific instructions. Specialized AI flows should stay owned by their
+domain prompt builders and load only the context they actually need. For AI
+features that change L2-facing character behavior, proactive behavior,
+reminders, onboarding narration, or generated L2 copy, consult
+`docs/product/l2-character.md` and `docs/product/l2-intelligence.md`.
+
 To list the prompt sources:
 
 ```bash
