@@ -15,4 +15,6 @@ export const FEATURES = {
     WIDE_EVENTS_ENABLED: process.env.NODE_ENV === 'development',
     /** Clerk owns email verification for email/password signups */
     EMAIL_VERIFICATION_REQUIRED: false,
+    /** Let Learner State adapt appointment email tone and pause repeated reminders */
+    ADAPTIVE_COACH_EMAILS_ENABLED: true,
 } as const;

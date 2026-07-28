@@ -29,7 +29,7 @@ crons.interval(
 crons.interval(
   "send coach appointment email reminders",
   { minutes: 5 },
-  internal.domains.coach_access.reminders_interface.dispatchEmailDue,
+  internal.domains.coach_access.reminder_actions_interface.dispatchEmailDue,
   {},
 );
 

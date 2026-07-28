@@ -1,11 +1,14 @@
 import { v } from "convex/values";
-import { components, internal } from "../../_generated/api";
-import { internalAction, internalMutation, internalQuery } from "../../_generated/server";
+import { components } from "../../_generated/api";
+import { internalMutation, internalQuery } from "../../_generated/server";
 import type { Id } from "../../_generated/dataModel";
 import { COACH_POLICY_HARD_LIMITS } from "../../../src/domains/coach-access/policy";
+import { FEATURES } from "../../../src/constants/features";
 import { resolveCoachEntitlement } from "./policy";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { sendCoachAppointmentEmail } from "../../platform/notifications/email";
+import { learnerStateSnapshot } from "../learner_state/interface";
+import { COACH_EMAIL_POLICY, decideCoachEmail, type CoachEmailKind } from "./reminder_policy";
 
 const REMINDER_WINDOW_MS = 5 * 60_000;
 const ONE_WEEK_MS = 7 * 24 * 60 * 60_000;
@@ -16,6 +19,34 @@ const reminderCandidateValidator = v.object({
   startAt: v.number(),
   offsetMinutes: v.number(),
 });
+
+const emailKindValidator = v.union(
+  v.literal("steady"),
+  v.literal("in_motion"),
+  v.literal("reduced_pressure"),
+  v.literal("final_notice"),
+  v.literal("returning"),
+);
+
+const emailCopyValidator = v.object({
+  subject: v.string(),
+  preheader: v.string(),
+  opening: v.string(),
+  message: v.string(),
+  ctaLabel: v.string(),
+});
+
+const momentumLevelValidator = v.union(
+  v.literal("above_baseline"),
+  v.literal("near_baseline"),
+  v.literal("below_baseline"),
+);
+
+const momentumDirectionValidator = v.union(
+  v.literal("rising"),
+  v.literal("steady"),
+  v.literal("falling"),
+);
 
 type ReminderCandidate = {
   appointmentId: Id<"coachAppointmentOccurrences">;
@@ -68,11 +99,98 @@ const due = internalQuery({
   },
 });
 
+const prepareEmail = internalQuery({
+  args: {
+    appointmentId: v.id("coachAppointmentOccurrences"),
+    offsetMinutes: v.number(),
+    presentationNow: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const appointment = await ctx.db.get(args.appointmentId);
+    if (!appointment || appointment.status !== "scheduled") {
+      return { send: false as const, reason: "appointment_unavailable" };
+    }
+    const schedule = await ctx.db.get(appointment.scheduleId);
+    if (!schedule?.notificationsEnabled
+      || schedule.reminderOffsetMinutes !== args.offsetMinutes
+      || Math.abs(appointment.startAt - args.presentationNow - args.offsetMinutes * 60_000) > REMINDER_WINDOW_MS) {
+      return { send: false as const, reason: "appointment_not_due" };
+    }
+    const profile = await ctx.db.get(schedule.learningProfileId);
+    if (!profile) return { send: false as const, reason: "profile_unavailable" };
+    const [user, entitlement, learnerState, latestDelivery, latestFinalNotice, latestReturning] = await Promise.all([
+      ctx.db.get(profile.userId),
+      resolveCoachEntitlement(ctx, profile.userId),
+      learnerStateSnapshot(ctx, {
+        learningProfileId: profile._id,
+        presentationNow: args.presentationNow,
+        timeZone: appointment.timeZone,
+      }),
+      ctx.db.query("coachEmailReminderDeliveries")
+        .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", profile._id))
+        .order("desc")
+        .first(),
+      ctx.db.query("coachEmailReminderDeliveries")
+        .withIndex("by_learningProfileId_and_kind_and_createdAt", (q) => q
+          .eq("learningProfileId", profile._id)
+          .eq("kind", "final_notice"))
+        .order("desc")
+        .first(),
+      ctx.db.query("coachEmailReminderDeliveries")
+        .withIndex("by_learningProfileId_and_kind_and_createdAt", (q) => q
+          .eq("learningProfileId", profile._id)
+          .eq("kind", "returning"))
+        .order("desc")
+        .first(),
+    ]);
+    if (!user?.email) return { send: false as const, reason: "recipient_unavailable" };
+    const decision = decideCoachEmail({
+      enabled: FEATURES.ADAPTIVE_COACH_EMAILS_ENABLED,
+      learnerState,
+      latestDelivery: latestDelivery
+        ? { kind: latestDelivery.kind as CoachEmailKind | undefined, createdAt: latestDelivery.createdAt }
+        : null,
+      latestFinalNotice: latestFinalNotice
+        ? { kind: latestFinalNotice.kind as CoachEmailKind, createdAt: latestFinalNotice.createdAt }
+        : null,
+      latestReturning: latestReturning
+        ? { kind: latestReturning.kind as CoachEmailKind, createdAt: latestReturning.createdAt }
+        : null,
+    });
+    if (!decision.send) return decision;
+    return {
+      ...decision,
+      appointmentId: appointment._id,
+      learningProfileId: profile._id,
+      userId: profile.userId,
+      recipient: user.email,
+      displayName: user.displayName,
+      coachStyle: profile.persona ?? 1,
+      language: profile.language,
+      startAt: appointment.startAt,
+      timeZone: appointment.timeZone,
+      offsetMinutes: args.offsetMinutes,
+      durationMinutes: Math.round((appointment.endAt - appointment.startAt) / 60_000),
+      accessPlanKey: entitlement.planKey,
+      learnerState,
+    };
+  },
+});
+
 const enqueueEmail = internalMutation({
   args: {
     appointmentId: v.id("coachAppointmentOccurrences"),
     offsetMinutes: v.number(),
     presentationNow: v.number(),
+    kind: emailKindValidator,
+    copy: emailCopyValidator,
+    copySource: v.union(v.literal("deterministic"), v.literal("ai")),
+    decisionReason: v.string(),
+    momentumLevel: momentumLevelValidator,
+    momentumDirection: momentumDirectionValidator,
+    learnerStatePolicyVersion: v.number(),
+    aiFallback: v.boolean(),
+    expectedLastMeaningfulActivityAt: v.union(v.number(), v.null()),
   },
   returns: v.union(v.string(), v.null()),
   handler: async (ctx, args) => {
@@ -96,10 +214,37 @@ const enqueueEmail = internalMutation({
         .eq("offsetMinutes", offsetMinutes))
       .unique();
     if (existing) return existing.resendEmailId;
+    const [latestFinalNotice, latestReturning] = await Promise.all([
+      ctx.db.query("coachEmailReminderDeliveries")
+        .withIndex("by_learningProfileId_and_kind_and_createdAt", (q) => q
+          .eq("learningProfileId", profile._id)
+          .eq("kind", "final_notice"))
+        .order("desc")
+        .first(),
+      ctx.db.query("coachEmailReminderDeliveries")
+        .withIndex("by_learningProfileId_and_kind_and_createdAt", (q) => q
+          .eq("learningProfileId", profile._id)
+          .eq("kind", "returning"))
+        .order("desc")
+        .first(),
+    ]);
+    if (latestFinalNotice) {
+      const lastActivityAt = args.expectedLastMeaningfulActivityAt ?? 0;
+      const recoveredAfterFinal = Boolean(
+        latestReturning && latestReturning.createdAt > latestFinalNotice.createdAt,
+      );
+      if ((args.kind === "final_notice" && !recoveredAfterFinal)
+        || (args.kind === "returning" && lastActivityAt <= latestFinalNotice.createdAt)
+        || (args.kind !== "returning" && args.kind !== "final_notice"
+          && lastActivityAt <= latestFinalNotice.createdAt)) {
+        return null;
+      }
+    }
     const emailId = await sendCoachAppointmentEmail(ctx, {
       appointmentId: appointment._id,
       recipient: user.email,
-      displayName: user.displayName,
+      kind: args.kind,
+      copy: args.copy,
       language: profile.language,
       startAt: appointment.startAt,
       timeZone: appointment.timeZone,
@@ -109,45 +254,27 @@ const enqueueEmail = internalMutation({
     await ctx.db.insert("coachEmailReminderDeliveries", {
       occurrenceId: appointment._id,
       userId: profile.userId,
+      learningProfileId: profile._id,
       offsetMinutes,
       recipient: user.email,
       resendEmailId: emailId,
+      kind: args.kind,
       createdAt: Date.now(),
     });
     await emitSuccess(ctx, "coach_reminder_email_enqueue", String(profile.userId), {
       "coach_reminder.occurrence_id": String(appointment._id),
       "coach_reminder.offset_minutes": offsetMinutes,
       "coach_reminder.start_at": appointment.startAt,
+      "coach_reminder.kind": args.kind,
+      "coach_reminder.decision_reason": args.decisionReason,
+      "coach_reminder.momentum_level": args.momentumLevel,
+      "coach_reminder.momentum_direction": args.momentumDirection,
+      "coach_reminder.learner_state_policy_version": args.learnerStatePolicyVersion,
+      "coach_reminder.email_policy_version": COACH_EMAIL_POLICY.version,
+      "coach_reminder.copy_source": args.copySource,
+      "coach_reminder.ai_fallback": args.aiFallback,
     });
     return emailId;
-  },
-});
-
-const dispatchEmailDue = internalAction({
-  args: { cursor: v.optional(v.string()), presentationNow: v.optional(v.number()) },
-  returns: v.number(),
-  handler: async (ctx, args) => {
-    const presentationNow = args.presentationNow ?? Date.now();
-    const page: ReminderPage = await ctx.runQuery(internal.domains.coach_access.reminders_interface.due, {
-      cursor: args.cursor,
-      presentationNow,
-    });
-    let enqueued = 0;
-    for (const item of page.items) {
-      const emailId: string | null = await ctx.runMutation(internal.domains.coach_access.reminders_interface.enqueueEmail, {
-        appointmentId: item.appointmentId,
-        offsetMinutes: item.offsetMinutes,
-        presentationNow,
-      });
-      if (emailId) enqueued += 1;
-    }
-    if (!page.isDone) {
-      await ctx.scheduler.runAfter(0, internal.domains.coach_access.reminders_interface.dispatchEmailDue, {
-        cursor: page.continueCursor,
-        presentationNow,
-      });
-    }
-    return enqueued;
   },
 });
 
@@ -165,7 +292,7 @@ const cleanupDeliveredEmails = internalMutation({
 
 export {
   due,
+  prepareEmail,
   enqueueEmail,
-  dispatchEmailDue,
   cleanupDeliveredEmails,
 };

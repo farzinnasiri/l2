@@ -11,9 +11,11 @@ export type LearningPlanState = {
   trainingRhythm: TrainingRhythm;
   exposureChannels: ExposureChannel[];
   languageBattery: number;
+  dailyActivityCredits: number[];
   heatmap: number[];
   daysSinceActivity: number | null;
   activeDaysLast14: number;
+  lastMeaningfulActivityAt: number | null;
   totalTermCount: number;
   activeTermCount: number;
   masteredTermCount: number;

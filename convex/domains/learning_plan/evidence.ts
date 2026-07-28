@@ -1,7 +1,7 @@
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import type { ExposureChannel, TrainingRhythm } from "../../../src/domains/learning-profile/model";
-import { calculateLanguageBattery, type ActivityCredit } from "./battery";
+import { calculateLanguageBattery, type ActivityCredit } from "../learner_state/battery";
 import { defaultExposure, defaultRhythm } from "./policy";
 import type { LearningPlanState } from "./state";
 import { localDateAt, recentLocalDates } from "./time";
@@ -49,7 +49,7 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   now: number;
   evidence?: ActivityEvidenceSnapshot;
 }): Promise<LearningPlanState> {
-  const [profile, terms, deliveryReadings, readings, roleplays, sessions, actions, recentPlans, exposureEntries] = await Promise.all([
+  const [profile, terms, deliveryReadings, readings, roleplays, sessions, guidedLearning, actions, recentPlans, exposureEntries] = await Promise.all([
     ctx.db.get(input.learningProfileId),
     input.evidence?.terms ?? ctx.db.query("terms")
       .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", input.learningProfileId))
@@ -65,6 +65,11 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
       .order("desc").take(100),
     ctx.db.query("practiceSessions")
       .withIndex("by_learningProfileId_and_startedAt", (q) => q.eq("learningProfileId", input.learningProfileId))
+      .order("desc").take(100),
+    ctx.db.query("guidedLearningSessions")
+      .withIndex("by_learningProfileId_and_status_and_updatedAt", (q) => q
+        .eq("learningProfileId", input.learningProfileId)
+        .eq("status", "completed"))
       .order("desc").take(100),
     ctx.db.query("learningActions")
       .withIndex("by_learningProfileId_and_lastSeenAt", (q) => q.eq("learningProfileId", input.learningProfileId))
@@ -110,6 +115,11 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
       activities.push({ date: localDateAt(roleplay.completedAt, input.timeZone), credits: 4 });
     }
   }
+  for (const session of guidedLearning) {
+    if (session.completedAt) {
+      activities.push({ date: localDateAt(session.completedAt, input.timeZone), credits: 4 });
+    }
+  }
 
   const exposureByDate = new Map<string, ExposureDay>();
   for (const entry of exposureEntries) {
@@ -149,6 +159,16 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     ...exposureEntries.map((entry) => entry.createdAt),
   );
   const mostRecentProduction = Math.max(0, ...roleplays.filter((item) => item.review).map((item) => item.completedAt ?? 0));
+  const lastMeaningfulActivityAt = Math.max(
+    0,
+    ...activeTerms.flatMap((term) => [term.createdAt, term.lastReviewedAt ?? 0]),
+    ...sessions.filter((session) => session.status === "completed").map((session) => session.completedAt ?? 0),
+    ...deliveryReadings.filter((item) => item.status === "complete").map((item) => item.completedAt ?? item.lastReadAt ?? 0),
+    ...readings.map((item) => item.consumedAt ?? 0),
+    ...roleplays.filter((item) => item.review).map((item) => item.completedAt ?? 0),
+    ...guidedLearning.map((item) => item.completedAt ?? 0),
+    ...exposureEntries.map((entry) => entry.createdAt),
+  );
   const recentPlan = recentPlans.find((plan) => plan.localDate !== input.localDate);
   let previousDeepPulseCompleted = false;
   const recentActivityIds: string[] = [];
@@ -174,9 +194,11 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     trainingRhythm: profileConfig.trainingRhythm,
     exposureChannels: profileConfig.exposureChannels,
     languageBattery: languageBattery.languageBattery,
+    dailyActivityCredits: languageBattery.dailyCredits,
     heatmap: languageBattery.heatmap,
     daysSinceActivity: languageBattery.daysSinceActivity,
     activeDaysLast14: languageBattery.activeDays,
+    lastMeaningfulActivityAt: lastMeaningfulActivityAt || null,
     totalTermCount: activeTerms.length,
     activeTermCount: activeTerms.filter((term) => term.status >= 1 || term.reviewCount > 0).length,
     masteredTermCount: activeTerms.filter((term) => term.status >= 4).length,

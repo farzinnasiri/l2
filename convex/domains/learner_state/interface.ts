@@ -1,0 +1,62 @@
+import { v } from "convex/values";
+import { internalQuery, type QueryCtx } from "../../_generated/server";
+import type { Id } from "../../_generated/dataModel";
+import { collectLearningPlanState } from "../learning_plan/evidence";
+import { localDateAt } from "../learning_plan/time";
+import { deriveLearnerState } from "./snapshot";
+
+export async function learnerStateSnapshot(ctx: QueryCtx, input: {
+  learningProfileId: Id<"learningProfiles">;
+  presentationNow: number;
+  timeZone?: string;
+}) {
+  const profile = await ctx.db.get(input.learningProfileId);
+  if (!profile) throw new Error("Learning profile not found");
+  const schedule = await ctx.db.query("coachSchedules")
+    .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", input.learningProfileId))
+    .unique();
+  const timeZone = input.timeZone ?? schedule?.timeZone ?? "UTC";
+  const [state, appointments] = await Promise.all([
+    collectLearningPlanState(ctx, {
+      userId: profile.userId,
+      learningProfileId: profile._id,
+      localDate: localDateAt(input.presentationNow, timeZone),
+      timeZone,
+      now: input.presentationNow,
+    }),
+    ctx.db.query("coachAppointmentOccurrences")
+      .withIndex("by_learningProfileId_and_startAt", (q) => q
+        .eq("learningProfileId", input.learningProfileId)
+        .gte("startAt", input.presentationNow - 28 * 86_400_000)
+        .lte("startAt", input.presentationNow))
+      .order("desc")
+      .take(12),
+  ]);
+  return deriveLearnerState({
+    learningProfileId: String(profile._id),
+    computedAt: input.presentationNow,
+    profileCreatedAt: profile.createdAt,
+    state,
+    schedule,
+    appointments,
+  });
+}
+
+const getSnapshot = internalQuery({
+  args: {
+    learningProfileId: v.id("learningProfiles"),
+    presentationNow: v.optional(v.number()),
+    timeZone: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    return await learnerStateSnapshot(ctx, {
+      learningProfileId: args.learningProfileId,
+      presentationNow: args.presentationNow ?? Date.now(),
+      timeZone: args.timeZone,
+    });
+  },
+});
+
+export {
+  getSnapshot,
+};

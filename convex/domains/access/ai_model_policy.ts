@@ -20,6 +20,7 @@ export type AiTextWorkload =
   | "readingWriter"
   | "readingReviewer"
   | "readingStructurer"
+  | "appointmentReminderCopy"
   | "readingImport";
 
 export type AiModelRoute = {
@@ -82,6 +83,7 @@ export const STANDARD_AI_MODEL_POLICY = {
     readingWriter: LUNA_MEDIUM,
     readingReviewer: LUNA_HIGH,
     readingStructurer: LUNA_LOW,
+    appointmentReminderCopy: LUNA_LOW,
     // PDF import currently depends on OpenRouter's file-parser plugin. Keep this
     // non-OpenAI workload on OpenRouter until the import adapter moves to the
     // OpenAI Responses file-input API.

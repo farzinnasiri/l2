@@ -60,3 +60,9 @@ builder or operation.
 Term preparation is in `convex/domains/vocabulary/prompts/`:
 
 - `preparation.prompt.ts` - one-pass, profile-aware selection of the learner's initial Term set
+
+## Coach Access
+
+Appointment reminder copy is in `convex/domains/coach_access/prompts/`:
+
+- `appointment-reminder.prompt.ts` - fact-bounded phrasing after deterministic reminder eligibility and posture selection

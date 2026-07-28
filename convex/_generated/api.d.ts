@@ -25,6 +25,9 @@ import type * as domains_coach_access_interface from "../domains/coach_access/in
 import type * as domains_coach_access_policies_interface from "../domains/coach_access/policies_interface.js";
 import type * as domains_coach_access_policy from "../domains/coach_access/policy.js";
 import type * as domains_coach_access_policy_definitions from "../domains/coach_access/policy_definitions.js";
+import type * as domains_coach_access_reminder_actions_interface from "../domains/coach_access/reminder_actions_interface.js";
+import type * as domains_coach_access_reminder_copy from "../domains/coach_access/reminder_copy.js";
+import type * as domains_coach_access_reminder_policy from "../domains/coach_access/reminder_policy.js";
 import type * as domains_coach_access_reminders_interface from "../domains/coach_access/reminders_interface.js";
 import type * as domains_coach_access_schedule from "../domains/coach_access/schedule.js";
 import type * as domains_coach_access_setup from "../domains/coach_access/setup.js";
@@ -43,6 +46,10 @@ import type * as domains_guided_learning_sessions from "../domains/guided_learni
 import type * as domains_home_interface from "../domains/home/interface.js";
 import type * as domains_identity_interface from "../domains/identity/interface.js";
 import type * as domains_identity_settings_interface from "../domains/identity/settings_interface.js";
+import type * as domains_learner_state_battery from "../domains/learner_state/battery.js";
+import type * as domains_learner_state_interface from "../domains/learner_state/interface.js";
+import type * as domains_learner_state_model from "../domains/learner_state/model.js";
+import type * as domains_learner_state_snapshot from "../domains/learner_state/snapshot.js";
 import type * as domains_learning_plan_activities from "../domains/learning_plan/activities.js";
 import type * as domains_learning_plan_activity_catalog from "../domains/learning_plan/activity_catalog.js";
 import type * as domains_learning_plan_battery from "../domains/learning_plan/battery.js";
@@ -140,6 +147,9 @@ declare const fullApi: ApiFromModules<{
   "domains/coach_access/policies_interface": typeof domains_coach_access_policies_interface;
   "domains/coach_access/policy": typeof domains_coach_access_policy;
   "domains/coach_access/policy_definitions": typeof domains_coach_access_policy_definitions;
+  "domains/coach_access/reminder_actions_interface": typeof domains_coach_access_reminder_actions_interface;
+  "domains/coach_access/reminder_copy": typeof domains_coach_access_reminder_copy;
+  "domains/coach_access/reminder_policy": typeof domains_coach_access_reminder_policy;
   "domains/coach_access/reminders_interface": typeof domains_coach_access_reminders_interface;
   "domains/coach_access/schedule": typeof domains_coach_access_schedule;
   "domains/coach_access/setup": typeof domains_coach_access_setup;
@@ -158,6 +168,10 @@ declare const fullApi: ApiFromModules<{
   "domains/home/interface": typeof domains_home_interface;
   "domains/identity/interface": typeof domains_identity_interface;
   "domains/identity/settings_interface": typeof domains_identity_settings_interface;
+  "domains/learner_state/battery": typeof domains_learner_state_battery;
+  "domains/learner_state/interface": typeof domains_learner_state_interface;
+  "domains/learner_state/model": typeof domains_learner_state_model;
+  "domains/learner_state/snapshot": typeof domains_learner_state_snapshot;
   "domains/learning_plan/activities": typeof domains_learning_plan_activities;
   "domains/learning_plan/activity_catalog": typeof domains_learning_plan_activity_catalog;
   "domains/learning_plan/battery": typeof domains_learning_plan_battery;

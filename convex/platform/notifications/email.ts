@@ -3,6 +3,8 @@ import { components } from "../../_generated/api";
 import { env, type MutationCtx } from "../../_generated/server";
 import type { Id } from "../../_generated/dataModel";
 import type { LanguageCode } from "../../../src/domains/learning-profile/languages";
+import type { AppointmentEmailCopy } from "../../domains/coach_access/reminder_copy";
+import type { CoachEmailKind } from "../../domains/coach_access/reminder_policy";
 import { coachAppointmentReminderEmail } from "./coach_appointment_email";
 
 const resend = new Resend(components.resend, {
@@ -15,7 +17,8 @@ export async function sendCoachAppointmentEmail(
   input: {
     appointmentId: Id<"coachAppointmentOccurrences">;
     recipient: string;
-    displayName?: string;
+    kind: CoachEmailKind;
+    copy: AppointmentEmailCopy;
     language: LanguageCode;
     startAt: number;
     timeZone: string;
@@ -28,7 +31,8 @@ export async function sendCoachAppointmentEmail(
     from: env.COACH_REMINDER_FROM_EMAIL,
     to: input.recipient,
     subject: email.subject,
-    template: email.template,
+    html: email.html,
+    text: email.text,
     headers: [{ name: "X-Entity-Ref-ID", value: String(input.appointmentId) }],
   });
 }

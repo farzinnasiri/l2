@@ -1,9 +1,11 @@
 # Transactional email templates
 
-The files in this directory are the versioned source for templates published to
-Resend. Convex sends the published template by its stable alias.
+The files in this directory are retained as design references for the previous
+published-template implementation. The current coach appointment email is
+rendered by `convex/platform/notifications/coach_appointment_email.ts`, so
+adaptive copy deploys with the application.
 
-After editing the coach reminder, update and publish it explicitly:
+If the legacy template is edited for reference, update and publish it explicitly:
 
 ```bash
 resend templates update coach-appointment-reminder \

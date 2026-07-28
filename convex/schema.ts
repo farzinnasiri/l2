@@ -443,11 +443,22 @@ export default defineSchema({
   coachEmailReminderDeliveries: defineTable({
     occurrenceId: v.id("coachAppointmentOccurrences"),
     userId: v.id("users"),
+    learningProfileId: v.optional(v.id("learningProfiles")),
     offsetMinutes: v.number(),
     recipient: v.string(),
     resendEmailId: v.string(),
+    kind: v.optional(v.union(
+      v.literal("steady"),
+      v.literal("in_motion"),
+      v.literal("reduced_pressure"),
+      v.literal("final_notice"),
+      v.literal("returning"),
+    )),
     createdAt: v.number(),
-  }).index("by_occurrenceId_and_offsetMinutes", ["occurrenceId", "offsetMinutes"]),
+  })
+    .index("by_occurrenceId_and_offsetMinutes", ["occurrenceId", "offsetMinutes"])
+    .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"])
+    .index("by_learningProfileId_and_kind_and_createdAt", ["learningProfileId", "kind", "createdAt"]),
 
   digestItems: defineTable({
     learningProfileId: v.id("learningProfiles"),
