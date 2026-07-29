@@ -18,9 +18,10 @@
 | **L2 Character** | The stable AI character and teaching philosophy through which the product presents L2 across prompts, copy, notifications, and UI moments. | Persona, mascot, tutor personality |
 | **L2 Intelligence** | The cross-product system of presence, awareness, judgment, momentum, and continuity that lets L2 notice state and respond appropriately. | AI persona, chatbot memory, notification logic |
 | **Learner State** | The derived, inspectable L2 Intelligence snapshot used by product domains to adapt behavior without owning their decisions. | Signals, engagement state, user score |
-| **Learner Baseline** | The activity and appointment expectations derived from a learning profile's stated Training Rhythm and Coach Schedule. | Global target, average learner |
-| **Learning Consistency** | Recent learning and appointment follow-through interpreted relative to the Learner Baseline. | Streak, compliance score |
-| **Learner Momentum** | An internal L2 Intelligence estimate of whether a learner is moving, drifting, or returning, based on recent learning and relationship signals. | Streak, score, motivation level |
+| **Learner Baseline** | The separate learning-activity and appointment expectations derived from a learning profile's stated Training Rhythm and Coach Schedule. | Global target, average learner |
+| **Learning Consistency** | Recent learning-activity follow-through interpreted relative to the Training Rhythm portion of the Learner Baseline. | Streak, compliance score |
+| **Learner Momentum** | An internal L2 Intelligence estimate of whether the learner's learning activity is moving, drifting, steady, or returning. | Streak, score, motivation level |
+| **Coach Schedule Fit** | Recent Coach Appointment attendance interpreted against the recurring Coach Schedule, kept separate from general learning activity. | Attendance score, learner momentum, compliance |
 | **Learning Goal** | A long-term outcome the learner wants from a learning language. | Mission, objective, use case |
 | **Training Rhythm** | The learner's preferred intensity and cadence for learning activity. | Pace, schedule, frequency |
 | **Exposure Channel** | A real-life setting in which the learner encounters the learning language. | Environment, context, source |
@@ -106,8 +107,9 @@
 - A **Learning Profile** has zero or more **Interest Areas**, **Interests**,
   **Learning Goals**, and **Exposure Channels**.
 - **Learner State** derives **Learner Baseline**, **Language Battery**,
-  **Learning Consistency**, and **Learner Momentum** from domain-owned facts;
-  consuming domains still own the decision to speak, wait, simplify, or reset.
+  **Learning Consistency**, **Learner Momentum**, and **Coach Schedule Fit**
+  from domain-owned facts; consuming domains still own the decision to speak,
+  wait, simplify, or reset.
 - **Learning Profile Preparation** runs after setup completes and persists
   initial **Terms**, then **Daily Delivery**, then the first **Learning Plan**.
 - A **Term**, **Reading**, **Practice Session**, **Learning Plan**, and **Coach

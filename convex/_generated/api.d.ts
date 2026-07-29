@@ -30,6 +30,8 @@ import type * as domains_coach_access_reminder_copy from "../domains/coach_acces
 import type * as domains_coach_access_reminder_policy from "../domains/coach_access/reminder_policy.js";
 import type * as domains_coach_access_reminders_interface from "../domains/coach_access/reminders_interface.js";
 import type * as domains_coach_access_schedule from "../domains/coach_access/schedule.js";
+import type * as domains_coach_access_schedule_review from "../domains/coach_access/schedule_review.js";
+import type * as domains_coach_access_schedule_review_interface from "../domains/coach_access/schedule_review_interface.js";
 import type * as domains_coach_access_setup from "../domains/coach_access/setup.js";
 import type * as domains_coach_access_time from "../domains/coach_access/time.js";
 import type * as domains_coaching_actions_interface from "../domains/coaching/actions_interface.js";
@@ -152,6 +154,8 @@ declare const fullApi: ApiFromModules<{
   "domains/coach_access/reminder_policy": typeof domains_coach_access_reminder_policy;
   "domains/coach_access/reminders_interface": typeof domains_coach_access_reminders_interface;
   "domains/coach_access/schedule": typeof domains_coach_access_schedule;
+  "domains/coach_access/schedule_review": typeof domains_coach_access_schedule_review;
+  "domains/coach_access/schedule_review_interface": typeof domains_coach_access_schedule_review_interface;
   "domains/coach_access/setup": typeof domains_coach_access_setup;
   "domains/coach_access/time": typeof domains_coach_access_time;
   "domains/coaching/actions_interface": typeof domains_coaching_actions_interface;

@@ -17,4 +17,6 @@ export const FEATURES = {
     EMAIL_VERIFICATION_REQUIRED: false,
     /** Let Learner State adapt appointment email tone and pause repeated reminders */
     ADAPTIVE_COACH_EMAILS_ENABLED: true,
+    /** Let L2 recommend recurring Coach Schedule changes from attendance patterns */
+    COACH_SCHEDULE_REVIEW_ENABLED: true,
 } as const;

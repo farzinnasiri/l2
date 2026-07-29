@@ -12,6 +12,7 @@ import {
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { coachScheduleAllowance, resolveCoachEntitlement } from "./policy";
 import { materializeSchedule, validateScheduleDraft } from "./schedule";
+import { scheduleReviewKeyMatchesRevision } from "./schedule_review";
 import { ensureScheduleForSetup } from "./setup";
 import { addLocalDays, instantForLocal, localDateAt, nextLocalMidnight } from "./time";
 import type { CoachCapability, CoachPolicySettings } from "../../../src/domains/coach-access/model";
@@ -104,6 +105,47 @@ async function profileSchedule(ctx: Parameters<typeof requireCompletedLearningPr
   const owned = await requireCompletedLearningProfile(ctx, learningProfileId);
   const schedule = await ctx.db.query("coachSchedules").withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfileId)).unique();
   return { ...owned, schedule };
+}
+
+async function markScheduleReviewApplied(
+  ctx: MutationCtx,
+  input: {
+    learningProfileId: Id<"learningProfiles">;
+    scheduleId: Id<"coachSchedules">;
+    scheduleRevision: number;
+    recommendationKey: string;
+    userId: Id<"users">;
+    now: number;
+  },
+) {
+  const existing = await ctx.db.query("coachScheduleReviews")
+    .withIndex("by_learningProfileId", (q) =>
+      q.eq("learningProfileId", input.learningProfileId),
+    )
+    .unique();
+  const value = {
+    scheduleId: input.scheduleId,
+    recommendationKey: input.recommendationKey,
+    decision: "applied" as const,
+    snoozedUntil: undefined,
+    updatedAt: input.now,
+  };
+  if (existing) {
+    await ctx.db.patch(existing._id, value);
+  } else {
+    await ctx.db.insert("coachScheduleReviews", {
+      learningProfileId: input.learningProfileId,
+      ...value,
+      createdAt: input.now,
+    });
+  }
+  await emitSuccess(ctx, "coach_schedule_review", String(input.userId), {
+    "coach_schedule.learning_profile_id": String(input.learningProfileId),
+    "coach_schedule.revision": input.scheduleRevision,
+    "coach_schedule_review.action": "decision_persisted",
+    "coach_schedule_review.decision": "applied",
+    "coach_schedule_review.recommendation_key": input.recommendationKey,
+  });
 }
 
 async function setAppointmentActivitiesBlocked(
@@ -225,13 +267,21 @@ const getSchedule = query({
 });
 
 const saveRecurringSchedule = mutation({
-  args: { learningProfileId: v.id("learningProfiles"), expectedRevision: v.optional(v.number()), draft: coachScheduleDraftValidator },
+  args: {
+    learningProfileId: v.id("learningProfiles"),
+    expectedRevision: v.optional(v.number()),
+    reviewRecommendationKey: v.optional(v.string()),
+    draft: coachScheduleDraftValidator,
+  },
   returns: v.id("coachSchedules"),
   handler: async (ctx, args) => {
     const { userId, schedule } = await profileSchedule(ctx, args.learningProfileId);
     const entitlement = await resolveCoachEntitlement(ctx, userId);
     const draft = validateScheduleDraft(args.draft, entitlement.settings, entitlement.unrestricted);
     if (!schedule) {
+      if (args.reviewRecommendationKey) {
+        throw new ConvexError("Coach Schedule review no longer matches the current schedule");
+      }
       const created = await ensureScheduleForSetup(ctx, { learningProfileId: args.learningProfileId, userId, draft });
       await emitSuccess(ctx, "coach_schedule_create", String(userId), {
         "coach_schedule.learning_profile_id": String(args.learningProfileId),
@@ -248,8 +298,29 @@ const saveRecurringSchedule = mutation({
       });
     const remindersChanged = schedule.notificationsEnabled !== (entitlement.settings.notificationsEnabled && draft.notificationsEnabled)
       || schedule.reminderOffsetMinutes !== draft.reminderOffsetMinutes;
-    if (!patternChanged && !remindersChanged) return schedule._id;
     if (args.expectedRevision !== undefined && schedule.revision !== args.expectedRevision) throw new ConvexError({ code: "COACH_SCHEDULE_CONFLICT" });
+    if (
+      args.reviewRecommendationKey
+      && !scheduleReviewKeyMatchesRevision(
+        args.reviewRecommendationKey,
+        schedule.revision,
+      )
+    ) {
+      throw new ConvexError("Coach Schedule review no longer matches the current schedule");
+    }
+    if (!patternChanged && !remindersChanged) {
+      if (args.reviewRecommendationKey) {
+        await markScheduleReviewApplied(ctx, {
+          learningProfileId: args.learningProfileId,
+          scheduleId: schedule._id,
+          scheduleRevision: schedule.revision,
+          recommendationKey: args.reviewRecommendationKey,
+          userId,
+          now: Date.now(),
+        });
+      }
+      return schedule._id;
+    }
     const now = Date.now();
     const cutoff = now - 7 * 86_400_000;
     const recentPatternEdits = schedule.recentPatternEdits.filter((value) => value >= cutoff);
@@ -280,6 +351,16 @@ const saveRecurringSchedule = mutation({
     if (!updated) throw new ConvexError("Could not update coach schedule");
     if (patternChanged) {
       await materializeSchedule(ctx, updated, entitlement.settings, now, addLocalDays(localDateAt(now, draft.timeZone), 1));
+    }
+    if (args.reviewRecommendationKey) {
+      await markScheduleReviewApplied(ctx, {
+        learningProfileId: args.learningProfileId,
+        scheduleId: schedule._id,
+        scheduleRevision: revision,
+        recommendationKey: args.reviewRecommendationKey,
+        userId,
+        now,
+      });
     }
     await emitSuccess(ctx, "coach_schedule_update", String(userId), {
       "coach_schedule.learning_profile_id": String(args.learningProfileId),

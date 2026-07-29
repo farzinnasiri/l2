@@ -497,6 +497,17 @@
   min-width: 0;
 }
 
+.daySuggestionBadge {
+  display: block;
+  width: fit-content;
+  margin-top: 0.2rem;
+  color: var(--notification);
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
 .dayShort,
 .dayNarrow {
   display: none;
@@ -585,6 +596,12 @@
   border-color: var(--primary);
   background: var(--primary);
   color: var(--primary-foreground);
+}
+
+.slotButtonSuggested {
+  box-shadow:
+    0 0 0 0.1875rem var(--background),
+    0 0 0 0.3125rem var(--notification);
 }
 
 .matrixNote {
@@ -991,6 +1008,11 @@
     gap: 0.125rem;
     padding: 0;
     font-size: 0.8125rem;
+  }
+
+  .daySuggestionBadge {
+    font-size: 0.5rem;
+    white-space: normal;
   }
 
   .dayFull {

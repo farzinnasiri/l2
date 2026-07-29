@@ -121,15 +121,13 @@ It should not:
 Learner Momentum is an internal L2 Intelligence concept. It should not be shown
 as a score by default.
 
-Momentum estimates whether the learner is moving with the product, drifting, or
-returning. It can influence tone, reminder frequency, proactive messages, next
-actions, and how ambitious L2 should be.
+Momentum estimates whether the learner's learning activity is moving, drifting,
+steady, or returning. It can influence tone, reminder frequency, proactive
+messages, next actions, and how ambitious L2 should be.
 
 Early signals may include:
 
 - completed learning activities;
-- attended coach appointments;
-- missed appointments;
 - self-initiated sessions;
 - recent practice, reading, roleplay, and guided-learning activity;
 - battery or consistency state;
@@ -139,6 +137,19 @@ Early signals may include:
 Avoid over-modeling hard-to-measure signals such as effort quality until the
 product has reliable evidence. If a signal is inferred by AI, label it as an
 inference, not a fact.
+
+### Coach Schedule Fit
+
+Coach Schedule Fit is a separate Learner State measure derived from appointment
+attendance. A learner may be learning consistently while missing recurring
+appointments, or attend appointments while doing little elsewhere. Neither case
+should distort Learner Momentum.
+
+Schedule policy may combine Coach Schedule Fit with exact appointment facts,
+such as recurring misses, repeated reschedules, or repeated late arrivals, to
+recommend a smaller or better-timed Coach Schedule. Recommendations are
+deterministic, state the observed evidence, preserve unaffected slots, and let
+the learner keep, defer, or edit the proposal.
 
 ### Continuity
 

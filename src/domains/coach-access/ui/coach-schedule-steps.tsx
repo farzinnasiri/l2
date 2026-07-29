@@ -120,6 +120,8 @@ export function TimeMatrixStep({
   schedule,
   presentation,
   allowance,
+  suggestedSlots = [],
+  excludedDays = [],
   onTogglePart,
   onAllDay,
 }: {
@@ -127,10 +129,16 @@ export function TimeMatrixStep({
   schedule: ScheduleDraft;
   presentation: CoachSchedulePresentation;
   allowance: ScheduleDesignerAllowance;
+  suggestedSlots?: Array<{ weekday: number; startMinute: number }>;
+  excludedDays?: number[];
   onTogglePart: (weekday: number, partId: string) => void;
   onAllDay: (weekday: number) => void;
 }) {
   const dayParts = dayPartsForAllowance(allowance);
+  const suggestedSlotKeys = new Set(
+    suggestedSlots.map((slot) => `${slot.weekday}:${slot.startMinute}`),
+  );
+  const excludedDaySet = new Set(excludedDays);
   return (
     <div className={styles.matrixStep}>
       <div className={styles.stepHeading}>
@@ -187,6 +195,7 @@ export function TimeMatrixStep({
             const daySchedule = schedule[day.value];
             const ids = selectedSlotIds(daySchedule);
             const allDay = Boolean(daySchedule?.allDay);
+            const excluded = excludedDaySet.has(day.value);
             const dayLocked = !daySchedule && presentation.selectedDayCount >= daysPerWeek;
             const atLimit = daySchedule
               && !daySchedule.allDay
@@ -199,6 +208,9 @@ export function TimeMatrixStep({
                     <span className={styles.dayFull}>{day.label}</span>
                     <span className={styles.dayShort}>{day.short}</span>
                     <span className={styles.dayNarrow}>{day.narrow}</span>
+                    {excluded && (
+                      <span className={styles.daySuggestionBadge}>L2: leave out</span>
+                    )}
                   </span>
                   {allowance.allowAllDay && (
                     <button
@@ -215,15 +227,22 @@ export function TimeMatrixStep({
                 </span>
                 {dayParts.map((part) => {
                   const selected = allDay || ids.includes(part.id);
+                  const suggested = suggestedSlotKeys.has(
+                    `${day.value}:${part.startMinute}`,
+                  );
                   return (
                     <span key={part.id} className={styles.slotCell}>
                       <button
                         type="button"
-                        aria-label={`${day.label}, ${part.label}, ${formatRange(daySchedule?.customStarts?.[part.id] ?? part.startMinute, allowance.slotDurationMinutes)}`}
+                        aria-label={`${day.label}, ${part.label}, ${formatRange(daySchedule?.customStarts?.[part.id] ?? part.startMinute, allowance.slotDurationMinutes)}${suggested ? ", L2’s suggestion" : ""}`}
                         aria-pressed={selected}
                         disabled={dayLocked || (!selected && Boolean(atLimit) && allowance.maxSlotsPerDay > 1)}
                         onClick={() => onTogglePart(day.value, part.id)}
-                        className={cn(styles.slotButton, selected && styles.slotButtonSelected)}
+                        className={cn(
+                          styles.slotButton,
+                          selected && styles.slotButtonSelected,
+                          suggested && styles.slotButtonSuggested,
+                        )}
                       >
                         {selected && <Check />}
                       </button>

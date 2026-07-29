@@ -35,7 +35,12 @@ export function decideCoachEmail(input: {
     return { send: true, kind: "steady", reason: "adaptive_email_disabled" };
   }
 
-  const lastActivityAt = input.learnerState.lastMeaningfulActivityAt ?? 0;
+  const latestAttendedAt = input.learnerState.scheduleFit.recentAppointmentOutcomes
+    .find((outcome) => outcome.status === "attended")?.startAt ?? 0;
+  const lastActivityAt = Math.max(
+    input.learnerState.lastMeaningfulActivityAt ?? 0,
+    latestAttendedAt,
+  );
   if (input.latestFinalNotice && lastActivityAt <= input.latestFinalNotice.createdAt) {
     return { send: false, reason: "quiet_after_final_notice" };
   }
@@ -45,7 +50,7 @@ export function decideCoachEmail(input: {
     return { send: true, kind: "returning", reason: "meaningful_activity_after_final_notice" };
   }
   if (input.learnerState.baseline.observationDays < COACH_EMAIL_POLICY.insufficientHistoryDays
-    && input.learnerState.consistency.missedAppointments === 0) {
+    && input.learnerState.scheduleFit.missedAppointments === 0) {
     return { send: true, kind: "steady", reason: "insufficient_history" };
   }
 
@@ -54,7 +59,7 @@ export function decideCoachEmail(input: {
     && (!input.latestFinalNotice || input.latestReturning.createdAt > input.latestFinalNotice.createdAt)
     ? input.latestReturning.createdAt
     : 0;
-  const currentEpisodeOutcomes = input.learnerState.consistency.recentAppointmentOutcomes
+  const currentEpisodeOutcomes = input.learnerState.scheduleFit.recentAppointmentOutcomes
     .filter((outcome) => outcome.startAt > latestRecoveryAt);
   let consecutiveMisses = 0;
   for (const outcome of currentEpisodeOutcomes) {

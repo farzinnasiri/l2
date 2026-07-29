@@ -302,6 +302,22 @@ export default defineSchema({
     .index("by_learningProfileId", ["learningProfileId"])
     .index("by_status_and_updatedAt", ["status", "updatedAt"]),
 
+  coachScheduleReviews: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    scheduleId: v.id("coachSchedules"),
+    recommendationKey: v.string(),
+    decision: v.union(
+      v.literal("deferred"),
+      v.literal("temporary"),
+      v.literal("kept"),
+      v.literal("applied"),
+    ),
+    snoozedUntil: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_learningProfileId", ["learningProfileId"]),
+
   coachScheduleExceptions: defineTable({
     scheduleId: v.id("coachSchedules"),
     learningProfileId: v.id("learningProfiles"),

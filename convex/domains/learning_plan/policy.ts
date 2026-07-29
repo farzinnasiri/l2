@@ -1,5 +1,6 @@
 import type { ExposureChannel, TrainingRhythm } from "../../../src/domains/learning-profile/model";
 import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
+import type { LearningStateMeasures } from "../learner_state/model";
 
 export const LEARNING_PLAN_POLICY_VERSION = "mastery_v1";
 export const LEARNING_PLAN_MAX_DAILY_ACTIVITIES = 8;
@@ -40,13 +41,16 @@ export function defaultExposure(value?: ExposureChannel[]): ExposureChannel[] {
 
 export function baseActivityCount(input: {
   trainingRhythm: TrainingRhythm;
-  languageBattery: number;
-  daysSinceActivity: number | null;
+  learning: LearningStateMeasures;
   previousDeepPulseCompleted: boolean;
 }) {
-  const recovery = input.languageBattery < RECOVERY_BATTERY_THRESHOLD
-    || input.daysSinceActivity === null
-    || input.daysSinceActivity >= RECOVERY_INACTIVE_DAYS;
+  const recovery = input.learning.battery.score < RECOVERY_BATTERY_THRESHOLD
+    || input.learning.battery.daysSinceActivity === null
+    || input.learning.battery.daysSinceActivity >= RECOVERY_INACTIVE_DAYS
+    || (
+      input.learning.momentum.level === "below_baseline"
+      && input.learning.momentum.direction === "falling"
+    );
   if (recovery) return { count: 2, recovery: true, pulseConsolidation: false };
   if (input.trainingRhythm === "pulse" && input.previousDeepPulseCompleted) {
     return { count: 2, recovery: false, pulseConsolidation: true };

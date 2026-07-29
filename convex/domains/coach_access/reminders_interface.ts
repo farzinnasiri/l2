@@ -190,7 +190,7 @@ const enqueueEmail = internalMutation({
     momentumDirection: momentumDirectionValidator,
     learnerStatePolicyVersion: v.number(),
     aiFallback: v.boolean(),
-    expectedLastMeaningfulActivityAt: v.union(v.number(), v.null()),
+    expectedLastRelationshipActivityAt: v.union(v.number(), v.null()),
   },
   returns: v.union(v.string(), v.null()),
   handler: async (ctx, args) => {
@@ -229,7 +229,7 @@ const enqueueEmail = internalMutation({
         .first(),
     ]);
     if (latestFinalNotice) {
-      const lastActivityAt = args.expectedLastMeaningfulActivityAt ?? 0;
+      const lastActivityAt = args.expectedLastRelationshipActivityAt ?? 0;
       const recoveredAfterFinal = Boolean(
         latestReturning && latestReturning.createdAt > latestFinalNotice.createdAt,
       );

@@ -102,6 +102,8 @@ const dispatchEmailDue = internalAction({
       if (!prepared.send) continue;
       const plan: PreparedEmail = prepared;
       const { copy, source, aiFallback } = await resolvedCopy(plan);
+      const latestAttendedAt = plan.learnerState.scheduleFit.recentAppointmentOutcomes
+        .find((outcome) => outcome.status === "attended")?.startAt ?? 0;
       const emailId = await ctx.runMutation(internal.domains.coach_access.reminders_interface.enqueueEmail, {
         appointmentId: item.appointmentId,
         offsetMinutes: item.offsetMinutes,
@@ -114,7 +116,10 @@ const dispatchEmailDue = internalAction({
         momentumDirection: plan.learnerState.momentum.direction,
         learnerStatePolicyVersion: plan.learnerState.policyVersion,
         aiFallback,
-        expectedLastMeaningfulActivityAt: plan.learnerState.lastMeaningfulActivityAt,
+        expectedLastRelationshipActivityAt: Math.max(
+          plan.learnerState.lastMeaningfulActivityAt ?? 0,
+          latestAttendedAt,
+        ) || null,
       });
       if (emailId) enqueued += 1;
     }

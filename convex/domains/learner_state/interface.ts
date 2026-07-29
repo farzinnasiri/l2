@@ -16,7 +16,7 @@ export async function learnerStateSnapshot(ctx: QueryCtx, input: {
     .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", input.learningProfileId))
     .unique();
   const timeZone = input.timeZone ?? schedule?.timeZone ?? "UTC";
-  const [state, appointments] = await Promise.all([
+  const [state, attendedAppointments, missedAppointments] = await Promise.all([
     collectLearningPlanState(ctx, {
       userId: profile.userId,
       learningProfileId: profile._id,
@@ -25,13 +25,25 @@ export async function learnerStateSnapshot(ctx: QueryCtx, input: {
       now: input.presentationNow,
     }),
     ctx.db.query("coachAppointmentOccurrences")
-      .withIndex("by_learningProfileId_and_startAt", (q) => q
+      .withIndex("by_learningProfileId_and_status_and_startAt", (q) => q
         .eq("learningProfileId", input.learningProfileId)
+        .eq("status", "attended")
+        .gte("startAt", input.presentationNow - 28 * 86_400_000)
+        .lte("startAt", input.presentationNow))
+      .order("desc")
+      .take(12),
+    ctx.db.query("coachAppointmentOccurrences")
+      .withIndex("by_learningProfileId_and_status_and_startAt", (q) => q
+        .eq("learningProfileId", input.learningProfileId)
+        .eq("status", "missed")
         .gte("startAt", input.presentationNow - 28 * 86_400_000)
         .lte("startAt", input.presentationNow))
       .order("desc")
       .take(12),
   ]);
+  const appointments = [...attendedAppointments, ...missedAppointments]
+    .sort((left, right) => right.startAt - left.startAt)
+    .slice(0, 12);
   return deriveLearnerState({
     learningProfileId: String(profile._id),
     computedAt: input.presentationNow,

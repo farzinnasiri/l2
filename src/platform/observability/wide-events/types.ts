@@ -25,6 +25,7 @@ export type WideEventType =
     | 'coach_schedule_update'
     | 'coach_schedule_flow_view'
     | 'coach_schedule_step_view'
+    | 'coach_schedule_review'
     | 'coach_appointment_cancel'
     | 'coach_appointment_reschedule'
     | 'coach_appointment_restore'

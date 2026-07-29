@@ -13,9 +13,9 @@ import {
   daysInCoachDraft,
   deriveCoachSchedulePresentation,
   scheduleDraftFromCoachDraft,
-  scheduleFromSlots,
-  selectedSlotIds,
-  SUGGESTED_DAYS,
+  scheduleWithDayCount,
+  toggleScheduleAllDay,
+  toggleSchedulePart,
   type ScheduleDesignerAllowance,
   type DaySchedule,
   type ScheduleDraft,
@@ -88,61 +88,30 @@ export function CoachScheduleDesigner({
     playSound("interaction.subtle");
     setSaved(false);
     setDaysPerWeek(days);
-    setSchedule((current) => Object.fromEntries(
-      SUGGESTED_DAYS[days].map((weekday) => [weekday, current[weekday] ?? scheduleFromSlots(["eve"])]),
-    ));
+    setSchedule((current) => scheduleWithDayCount(current, days));
     reactions.reactToCommitment(days);
   };
 
   const toggleDayPart = (weekday: number, partId: string) => {
-    const existing = schedule[weekday];
-    const ids = selectedSlotIds(existing);
-    if (!existing && presentation.selectedDayCount >= daysPerWeek) return;
-
-    let nextSchedule: ScheduleDraft;
-    let removedDay = false;
-
-    if (ids.includes(partId)) {
-      const nextIds = ids.filter((id) => id !== partId);
-      if (nextIds.length === 0) {
-        nextSchedule = { ...schedule };
-        delete nextSchedule[weekday];
-        removedDay = true;
-      } else {
-        const remainingStarts = { ...existing.customStarts };
-        delete remainingStarts[partId];
-        nextSchedule = {
-          ...schedule,
-          [weekday]: { ...existing, slotIds: nextIds, customStarts: remainingStarts },
-        };
-      }
-    } else if (allowance.maxSlotsPerDay === 1) {
-      nextSchedule = { ...schedule, [weekday]: scheduleFromSlots([partId]) };
-    } else {
-      if (ids.length >= allowance.maxSlotsPerDay) return;
-      nextSchedule = {
-        ...schedule,
-        [weekday]: {
-          ...scheduleFromSlots([...ids, partId]),
-          customStarts: existing?.customStarts,
-        },
-      };
-    }
+    const result = toggleSchedulePart({
+      schedule,
+      weekday,
+      partId,
+      daysPerWeek,
+      allowance,
+    });
+    if (!result.changed) return;
 
     playSound("interaction.toggle");
     setSaved(false);
-    setSchedule(nextSchedule);
-    if (removedDay) reactions.reactToRemoval();
-    else reactions.reactToSelection(Object.keys(nextSchedule).length === daysPerWeek);
+    setSchedule(result.schedule);
+    if (result.removedDay) reactions.reactToRemoval();
+    else reactions.reactToSelection(Object.keys(result.schedule).length === daysPerWeek);
   };
 
   const toggleAllDay = (weekday: number) => {
-    const existing = schedule[weekday];
-    if (!existing && presentation.selectedDayCount >= daysPerWeek) return;
-    const nextSchedule = {
-      ...schedule,
-      [weekday]: existing?.allDay ? scheduleFromSlots(["eve"]) : scheduleFromSlots([], true),
-    };
+    const nextSchedule = toggleScheduleAllDay({ schedule, weekday, daysPerWeek });
+    if (nextSchedule === schedule) return;
 
     playSound("interaction.toggle");
     setSaved(false);

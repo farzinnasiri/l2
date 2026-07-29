@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -44,6 +44,10 @@ import { DraggableL2Companion } from "@/platform/sensory/l2-face/draggable-l2-co
 import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import { useL2ExpressionSequence } from "@/platform/sensory/l2-face/use-l2-expression-sequence";
 import { FEATURES } from "@/constants/features";
+import { createWideEvent } from "@/platform/observability/wide-events";
+import {
+    ScheduleReviewExperience,
+} from "@/domains/coach-access/ui/schedule-review-experience";
 
 type DashboardData = {
     battery: number;
@@ -70,6 +74,8 @@ type DashboardData = {
 };
 
 type LearningPlanOverview = FunctionReturnType<typeof api.domains.learning_plan.interface.getOverview>;
+type ScheduleReviewResult =
+    FunctionReturnType<typeof api.domains.coach_access.schedule_review_interface.get>;
 
 function initials(name?: string | null, email?: string | null) {
     const source = name || email || "L2";
@@ -228,10 +234,20 @@ function ConsistencyPanel({ charge, heatmap, daysSinceActivity }: { charge: numb
     );
 }
 
-function HomeL2Companion({ data, coachLimited }: { data: DashboardData; coachLimited: boolean }) {
-    const settleExpression = coachLimited
-        ? "sleepy"
-        : selectHomeCompanionExpression({
+function HomeL2Companion({
+    data,
+    coachLimited,
+    scheduleNeedsReview,
+}: {
+    data: DashboardData;
+    coachLimited: boolean;
+    scheduleNeedsReview: boolean;
+}) {
+    const settleExpression = scheduleNeedsReview
+        ? "thinking"
+        : coachLimited
+            ? "sleepy"
+            : selectHomeCompanionExpression({
             battery: data.learningPlan.languageBattery,
             todayActivity: data.todayActivity,
             daysSinceActivity: data.daysSinceActivity,
@@ -331,11 +347,85 @@ function HeaderInbox({ data }: { data: DashboardData }) {
 export function HomeDashboard() {
     const { user, loading } = useAuth();
     const data = useDashboardData();
-    const { language } = useLanguage();
+    const { language, learningProfileId } = useLanguage();
     const { learner } = useOnboarding();
     const { availability } = useCoachAccess();
     const { playSound } = useSoundEffects();
+    const [scheduleReviewNow] = useState(() => Date.now());
+    const scheduleReviewResult = useQuery(
+        api.domains.coach_access.schedule_review_interface.get,
+        FEATURES.COACH_SCHEDULE_REVIEW_ENABLED && user && learningProfileId
+            ? { learningProfileId, presentationNow: scheduleReviewNow }
+            : "skip",
+    ) as ScheduleReviewResult | undefined;
+    const scheduleReview = scheduleReviewResult?.status === "recommended"
+        ? scheduleReviewResult
+        : null;
+    const trackedScheduleReviewEvaluation = useRef<string | null>(null);
     const learnerName = firstName(learner?.displayName) ?? firstName(user?.displayName);
+
+    useEffect(() => {
+        if (!learningProfileId || !scheduleReviewResult) return;
+        const evaluationKey = [
+            learningProfileId,
+            scheduleReviewResult.status,
+            scheduleReviewResult.status === "recommended"
+                ? scheduleReviewResult.recommendation.key
+                : scheduleReviewResult.reason,
+            scheduleReviewNow,
+        ].join(":");
+        if (trackedScheduleReviewEvaluation.current === evaluationKey) return;
+        trackedScheduleReviewEvaluation.current = evaluationKey;
+
+        const diagnostics = scheduleReviewResult.diagnostics;
+        if (!diagnostics) return;
+        const event = createWideEvent("coach_schedule_review")
+            .set("coach_schedule_review.action", "evaluated")
+            .set("coach_schedule_review.eligible", scheduleReviewResult.status === "recommended")
+            .set(
+                "coach_schedule_review.reason",
+                scheduleReviewResult.status === "recommended"
+                    ? "recommended"
+                    : scheduleReviewResult.reason,
+            )
+            .set("coach_schedule_review.policy_version", diagnostics.policyVersion)
+            .set("coach_schedule.revision", diagnostics.scheduleRevision)
+            .set("coach_schedule_review.considered_outcomes", diagnostics.consideredOutcomes)
+            .set(
+                "coach_schedule_review.reused_historical_outcomes",
+                diagnostics.reusedHistoricalOutcomes,
+            )
+            .set("coach_schedule_fit.score", diagnostics.scheduleFitScore)
+            .set(
+                "coach_schedule_fit.observed_appointments",
+                diagnostics.observedAppointments,
+            )
+            .set(
+                "coach_schedule_fit.attended_appointments",
+                diagnostics.attendedAppointments,
+            )
+            .set(
+                "coach_schedule_fit.missed_appointments",
+                diagnostics.missedAppointments,
+            )
+            .set("coach_schedule_fit.consecutive_misses", diagnostics.consecutiveMisses)
+            .set("coach_schedule_fit.observed_days", diagnostics.observedDays)
+            .set("coach_schedule_fit.missed_days", diagnostics.missedDays)
+            .set("coach_schedule.learning_profile_id", String(learningProfileId));
+        if (scheduleReviewResult.status === "recommended") {
+            event
+                .set("coach_schedule_review.kind", scheduleReviewResult.recommendation.kind)
+                .set(
+                    "coach_schedule_review.recommendation_key",
+                    scheduleReviewResult.recommendation.key,
+                );
+        }
+        event.success().emit();
+    }, [
+        learningProfileId,
+        scheduleReviewNow,
+        scheduleReviewResult,
+    ]);
 
     if (loading || !user || data === undefined) {
         return (
@@ -399,6 +489,15 @@ export function HomeDashboard() {
                             </h2>
                         </section>
 
+                        {learningProfileId && scheduleReview && (
+                            <ScheduleReviewExperience
+                                key={scheduleReview.recommendation.key}
+                                learningProfileId={learningProfileId}
+                                review={scheduleReview}
+                                learnerName={learnerName}
+                            />
+                        )}
+
                         <ConsistencyPanel
                             charge={learningPlan.languageBattery}
                             heatmap={learningPlan.heatmap}
@@ -428,6 +527,7 @@ export function HomeDashboard() {
                     <HomeL2Companion
                         data={data}
                         coachLimited={availability?.state === "limited"}
+                        scheduleNeedsReview={Boolean(scheduleReview)}
                     />
                 )}
             </main>

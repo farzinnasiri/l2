@@ -8,6 +8,7 @@ import {
   requiredFamilies,
 } from "./policy";
 import type { LearningPlanState } from "./state";
+import { deriveLearningMeasures } from "../learner_state/snapshot";
 
 export type PlannedActivity = ActivityCandidate & { selectionScore: number };
 
@@ -67,10 +68,10 @@ export function planDailyActivities(input: LearningPlanState, options?: {
   coachActivityCount?: number;
 }) {
   const cycle = options?.cycle ?? 0;
+  const learning = deriveLearningMeasures(input);
   const shape = baseActivityCount({
     trainingRhythm: input.trainingRhythm,
-    languageBattery: input.languageBattery,
-    daysSinceActivity: input.daysSinceActivity,
+    learning,
     previousDeepPulseCompleted: input.previousDeepPulseCompleted,
   });
   const requested = cycle === 0 ? shape.count : Math.min(3, LEARNING_PLAN_MAX_DAILY_ACTIVITIES - (options?.existingActivityIds?.length ?? 0));

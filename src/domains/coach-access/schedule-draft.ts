@@ -93,6 +93,88 @@ export function createDefaultSchedule(daysPerWeek: number): ScheduleDraft {
   );
 }
 
+export function scheduleWithDayCount(
+  current: ScheduleDraft,
+  daysPerWeek: number,
+): ScheduleDraft {
+  return Object.fromEntries(
+    SUGGESTED_DAYS[daysPerWeek].map((weekday) => [
+      weekday,
+      current[weekday] ?? scheduleFromSlots(["eve"]),
+    ]),
+  );
+}
+
+export function toggleSchedulePart(input: {
+  schedule: ScheduleDraft;
+  weekday: number;
+  partId: string;
+  daysPerWeek: number;
+  allowance: ScheduleDesignerAllowance;
+}) {
+  const existing = input.schedule[input.weekday];
+  const ids = selectedSlotIds(existing);
+  if (!existing && Object.keys(input.schedule).length >= input.daysPerWeek) {
+    return { schedule: input.schedule, changed: false, removedDay: false };
+  }
+
+  let schedule: ScheduleDraft;
+  let removedDay = false;
+  if (ids.includes(input.partId)) {
+    const nextIds = ids.filter((id) => id !== input.partId);
+    if (nextIds.length === 0) {
+      schedule = { ...input.schedule };
+      delete schedule[input.weekday];
+      removedDay = true;
+    } else {
+      const remainingStarts = { ...existing.customStarts };
+      delete remainingStarts[input.partId];
+      schedule = {
+        ...input.schedule,
+        [input.weekday]: {
+          ...existing,
+          slotIds: nextIds,
+          customStarts: remainingStarts,
+        },
+      };
+    }
+  } else if (input.allowance.maxSlotsPerDay === 1) {
+    schedule = {
+      ...input.schedule,
+      [input.weekday]: scheduleFromSlots([input.partId]),
+    };
+  } else {
+    if (ids.length >= input.allowance.maxSlotsPerDay) {
+      return { schedule: input.schedule, changed: false, removedDay: false };
+    }
+    schedule = {
+      ...input.schedule,
+      [input.weekday]: {
+        ...scheduleFromSlots([...ids, input.partId]),
+        customStarts: existing?.customStarts,
+      },
+    };
+  }
+  return { schedule, changed: true, removedDay };
+}
+
+export function toggleScheduleAllDay(input: {
+  schedule: ScheduleDraft;
+  weekday: number;
+  daysPerWeek: number;
+}) {
+  const existing = input.schedule[input.weekday];
+  if (!existing && Object.keys(input.schedule).length >= input.daysPerWeek) {
+    return input.schedule;
+  }
+  return {
+    ...input.schedule,
+    [input.weekday]: existing?.allDay
+      ? scheduleFromSlots(["eve"])
+      : scheduleFromSlots([], true),
+  };
+}
+
 export function selectedSlotIds(schedule: DaySchedule | undefined) {
   return schedule && !schedule.allDay ? schedule.slotIds : [];
 }

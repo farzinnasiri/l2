@@ -217,6 +217,8 @@ Cards group one coherent object or task. Use the shared surface radius and moder
 
 An incomplete Today’s Activities card may use a learner-accent halo to direct the next action. It pulses only until the learner first engages with that day’s card, then remains still and fades as Activities are completed. The halo disappears when the day is complete, and reduced-motion mode never pulses it.
 
+When L2 detects a recurring Coach Schedule mismatch, Home may open one proactive adjustment dialog. The dialog pairs the thinking companion expression with exact observed evidence, one concrete schedule proposal, and the choices **Just this week**, **Resize my plan**, and **Keep my plan**. Dismissing it leaves one quiet tonal cue on Home instead of reopening repeatedly. Resizing reuses the canonical commitment and day/time controls; it does not introduce a second schedule editor. Suggested target cells retain a complementary outline while the learner edits. For a timing mismatch, L2 accepts any alternative that avoids the detected bad day or time band. For an excessive appointment load, L2 recommends a staged day count while leaving the exact weekdays to the learner. Keep the surface flat, factual, and adult: no guilt, mood inference, decorative urgency, or nested cards.
+
 ### Navigation
 
 The floating dock is a stable spatial anchor. Its current item moves with a short 200ms ease-out transition. Navigation sounds are directional or tab-like, never generic clicks. The coach face may wink on pointer discovery, but navigation remains instantly usable and the expression never blocks selection.
