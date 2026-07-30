@@ -11,7 +11,10 @@ import type { ResolvedConversationFocus } from "../../../src/domains/coaching/mo
 import { focusedOpeningInstruction } from "../../../src/domains/coaching/prompts/conversation-focus.prompt";
 import { CONVERSATION_FOCUS_LIMITS } from "../../../src/domains/coaching/policy";
 import type { Doc, Id } from "../../_generated/dataModel";
-import { boundedText } from "../../platform/ai/access";
+import {
+  boundedText,
+  MAX_CHAT_MESSAGE_CHARACTERS,
+} from "../../platform/ai/access";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
 
@@ -70,7 +73,11 @@ const sendTurn = action({
     const learningProfile = await ctx.runQuery(internal.domains.coaching.general_conversations_interface.getLearningProfile, {
       generalConversationId,
     });
-    const content = boundedText(args.content, "Message", 4000);
+    const content = boundedText(
+      args.content,
+      "Message",
+      MAX_CHAT_MESSAGE_CHARACTERS,
+    );
     const resolvedFocus = await ctx.runQuery(internal.domains.coaching.general_conversations_interface.resolveConversationFocus, {
       generalConversationId,
     });

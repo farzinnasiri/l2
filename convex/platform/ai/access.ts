@@ -4,6 +4,8 @@ import type { Id } from "../../_generated/dataModel";
 import { internal } from "../../_generated/api";
 import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
 
+export const MAX_CHAT_MESSAGE_CHARACTERS = 10_000;
+
 export function boundedText(value: string, name: string, maxLength: number) {
   const text = value.trim();
   if (!text) throw new ConvexError(`${name} is required`);

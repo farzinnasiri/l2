@@ -26,7 +26,11 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { RoleplayScenario } from "../../../src/domains/roleplay/model";
 import type { RoleplayRuntimeMessage } from "./prompts/turn.prompt";
 import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
-import { boundedText, requireAiAccess } from "../../platform/ai/access";
+import {
+  boundedText,
+  MAX_CHAT_MESSAGE_CHARACTERS,
+  requireAiAccess,
+} from "../../platform/ai/access";
 import { calculateRoleplayReviewScore } from "../../../src/domains/roleplay/policy";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
@@ -429,7 +433,11 @@ const sendCoachMessage = action({
     currentDraft: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<unknown> => {
-    const content = boundedText(args.content, "Coach message", 4000);
+    const content = boundedText(
+      args.content,
+      "Coach message",
+      MAX_CHAT_MESSAGE_CHARACTERS,
+    );
     const persisted = await ctx.runQuery(internal.domains.roleplay.interface.getCoachTurnByClientId, { roleplaySessionId: args.roleplaySessionId, clientMessageId: args.clientMessageId });
     if (persisted?.coachMessage) {
       await ctx.runMutation(internal.domains.coach_access.interface.settleByAccessKey, { accessKey: `roleplay-coach:${args.roleplaySessionId}:${args.clientMessageId}` });

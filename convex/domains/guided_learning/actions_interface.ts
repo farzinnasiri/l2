@@ -9,7 +9,10 @@ import {
   guidedLearningSessionValidator,
   learningTargetValidator,
 } from "../../schemaValidators";
-import { boundedText } from "../../platform/ai/access";
+import {
+  boundedText,
+  MAX_CHAT_MESSAGE_CHARACTERS,
+} from "../../platform/ai/access";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import { generateGuidedLearningTurn } from "../../platform/ai/guided_learning";
 import type { GuidedLearningRequest } from "../../../src/domains/guided-learning/model";
@@ -149,7 +152,11 @@ const sendTurn = action({
       return persisted;
     }
 
-    const content = boundedText(args.content, "Response", 4000);
+    const content = boundedText(
+      args.content,
+      "Response",
+      MAX_CHAT_MESSAGE_CHARACTERS,
+    );
     const runtime = await ctx.runQuery(internal.domains.guided_learning.interface.getRuntime, {
       sessionId: args.sessionId,
     }) as {
