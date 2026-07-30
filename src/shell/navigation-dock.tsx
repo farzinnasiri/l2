@@ -9,6 +9,7 @@ import { useReadingNavigation } from "@/domains/reading/ui/reading-context";
 import { READING_CONFIG } from "@/domains/reading/config";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { useAuth } from "@/domains/identity/ui/auth-context";
+import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider";
 import { shouldShowFloatingDock } from "@/shell/navigation-visibility";
 
 type NavItem = {
@@ -80,6 +81,9 @@ export function FloatingDock() {
     const router = useRouter();
     const { playSound } = useSoundEffects();
     const { user, loading: authLoading } = useAuth();
+    const { availability } = useCoachAccess();
+    const coachAvailable = availability?.accessMode === "available"
+        || availability?.accessMode === "unrestricted";
 
     // Safely try to use content context (may not be available yet)
     let unreadCount = 0;
@@ -107,6 +111,7 @@ export function FloatingDock() {
             >
                 {NAV_ITEMS.map((item) => {
                     const isActive = pathname === item.path;
+                    const isCoach = item.path === "/chat";
                     const Icon = item.icon;
 
                     return (
@@ -117,7 +122,11 @@ export function FloatingDock() {
                                 router.push(item.path);
                             }}
                             className="group relative flex size-14 items-center justify-center rounded-full transition-[color,background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                            aria-label={item.name}
+                            aria-label={
+                                isCoach
+                                    ? `${item.name}, ${coachAvailable ? "available now" : "away"}`
+                                    : item.name
+                            }
                             aria-current={isActive ? "page" : undefined}
                         >
                             {isActive && (
@@ -135,6 +144,16 @@ export function FloatingDock() {
                                     )}
                                 />
                             ) : null}
+                            {isCoach && (
+                                <span
+                                    aria-hidden="true"
+                                    className={cn(
+                                        "absolute right-2 top-2 z-20 size-2 rounded-full ring-2",
+                                        isActive ? "ring-primary" : "ring-card",
+                                        coachAvailable ? "bg-success" : "bg-muted-foreground/45",
+                                    )}
+                                />
+                            )}
                             {/* Badge for unread readings. */}
                             {item.hasBadge && (
                                 <UnreadBadge count={unreadCount} hasStale={hasStale} />

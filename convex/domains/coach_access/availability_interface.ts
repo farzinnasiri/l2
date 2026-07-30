@@ -170,6 +170,10 @@ const getStatus = query({
     state: v.union(v.literal("limited"), v.literal("available")),
     accessMode: v.union(v.literal("limited"), v.literal("available"), v.literal("unrestricted")),
     scheduleRequired: v.boolean(),
+    schedule: v.union(v.null(), v.object({
+      timeZone: v.string(),
+      weeklySlots: v.array(coachScheduleSlotValidator),
+    })),
     timeZone: v.string(),
     presentationNow: v.number(),
     nextTransitionAt: v.union(v.number(), v.null()),
@@ -207,6 +211,9 @@ const getStatus = query({
       state: active || unrestricted ? "available" as const : "limited" as const,
       accessMode: unrestricted ? "unrestricted" as const : active ? "available" as const : "limited" as const,
       scheduleRequired: !schedule && !unrestricted,
+      schedule: schedule
+        ? { timeZone: schedule.timeZone, weeklySlots: schedule.weeklySlots }
+        : null,
       timeZone,
       presentationNow: args.presentationNow,
       nextTransitionAt,
