@@ -239,7 +239,11 @@ const getGeneralConversationId = internalQuery({
   returns: v.id("chatSessions"),
   handler: async (ctx, args) => {
     const { coachSession, generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
-    if (coachSession.mode !== "general" || !generalConversation) throw new ConvexError("General conversation not found");
+    const supportsConversationTurns = coachSession.mode === "general"
+      || coachSession.mode === "reading_lab";
+    if (!supportsConversationTurns || !generalConversation) {
+      throw new ConvexError("General conversation not found");
+    }
     return generalConversation._id;
   },
 });

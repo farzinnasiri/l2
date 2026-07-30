@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query, type MutationCtx } from "../../_generated/server";
 import type { Doc } from "../../_generated/dataModel";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
-import { collectLearningPlanState, completeLearningActivity, learningActivityCompletionEvidence } from "./evidence";
+import { collectLearningPlanState } from "./evidence";
 import { learningPlanOverview } from "./overview";
 import { LEARNING_PLAN_MAX_DAILY_ACTIVITIES, LEARNING_PLAN_POLICY_VERSION } from "./policy";
 import { planDailyActivities, type PlannedActivity } from "./planner";
@@ -326,39 +326,6 @@ const openActivity = mutation({
   },
 });
 
-const checkProgress = mutation({
-  args: { learningProfileId: v.id("learningProfiles"), activityId: v.id("masteryMissions") },
-  returns: v.union(
-    v.literal("completed"),
-    v.literal("already_complete"),
-    v.literal("not_complete"),
-  ),
-  handler: async (ctx, args) => {
-    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const activity = await ctx.db.get(args.activityId);
-    if (!activity || activity.learningProfileId !== learningProfile._id || activity.status === "replaced") {
-      throw new ConvexError("Activity not found");
-    }
-    if (activity.status === "completed") return "already_complete" as const;
-    const sourceId = await learningActivityCompletionEvidence(ctx, activity);
-    const result = sourceId ? "completed" as const : "not_complete" as const;
-    if (sourceId) {
-      await completeLearningActivity(ctx, {
-        userId,
-        learningProfileId: learningProfile._id,
-        activityId: activity._id,
-        sourceId,
-      });
-    }
-    await emitSuccess(ctx, "learning_activity_progress_check", String(userId), {
-      "learning_activity.id": String(activity._id),
-      "learning_activity.kind": activity.launch.kind === "digest" ? "reading" : activity.launch.kind,
-      "learning_activity.result": result,
-    });
-    return result;
-  },
-});
-
 const swapActivity = mutation({
   args: { learningProfileId: v.id("learningProfiles"), activityId: v.id("masteryMissions") },
   handler: async (ctx, args) => {
@@ -449,7 +416,6 @@ export {
   ensureForPreparation,
   ensureForAppointment,
   openActivity,
-  checkProgress,
   swapActivity,
   addMore,
 };

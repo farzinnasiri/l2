@@ -130,38 +130,33 @@ const createPending = internalMutation({
   },
 });
 
-const recordConsumption = mutation({
-  args: {
-    id: v.id("readingLabPieces"),
-    progress: v.number(),
-  },
+const markRead = mutation({
+  args: { id: v.id("readingLabPieces") },
   handler: async (ctx, args) => {
     const { session, userId } = await requireOwnedReadingLabSession(ctx, args.id);
     if (session.status !== "ready") throw new ConvexError("Reading is not ready");
+    if (session.consumedAt) return { markedRead: false };
 
     const now = Date.now();
-    const progress = Math.max(session.readProgress ?? 0, Math.min(100, Math.round(args.progress)));
     await ctx.db.patch(args.id, {
-      readProgress: progress,
+      readProgress: 100,
       startedReadingAt: session.startedReadingAt ?? now,
-      consumedAt: progress >= 100 ? session.consumedAt ?? now : session.consumedAt,
+      consumedAt: now,
       updatedAt: now,
     });
-    if (progress >= 100 && !session.consumedAt) {
-      await completeLearningActivity(ctx, {
-        userId,
-        learningProfileId: session.learningProfileId,
-        activityId: session.masteryMissionId,
-        sourceId: String(session._id),
-      });
-      await emitSuccess(ctx, "reading_lab_consume", String(userId), {
-        "reading.id": String(session._id),
-        "reading.format": session.request.format,
-        "reading.length": session.request.length,
-        "reading.difficulty": session.request.difficulty,
-      });
-    }
-    return { progress };
+    await completeLearningActivity(ctx, {
+      userId,
+      learningProfileId: session.learningProfileId,
+      activityId: session.masteryMissionId,
+      sourceId: String(session._id),
+    });
+    await emitSuccess(ctx, "reading_lab_consume", String(userId), {
+      "reading.id": String(session._id),
+      "reading.format": session.request.format,
+      "reading.length": session.request.length,
+      "reading.difficulty": session.request.difficulty,
+    });
+    return { markedRead: true };
   },
 });
 
@@ -249,7 +244,7 @@ export {
   listRecent,
   markFailed,
   createPending,
-  recordConsumption,
+  markRead,
   updateProgress,
   complete,
   fail,

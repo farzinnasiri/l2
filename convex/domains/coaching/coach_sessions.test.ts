@@ -165,6 +165,48 @@ describe("coach sessions", () => {
     expect(resolved?.id).toBe(session.id);
   });
 
+  it("resolves the linked conversation for Reading Lab chat turns", async () => {
+    const { t, learner, learningProfileId } = await fixture();
+    const generalSession = await learner.mutation(
+      api.domains.coaching.interface.createGeneral,
+      { learningProfileId },
+    );
+    const generalConversationId = generalSession.generalConversationId!;
+    const readingLabCoachSessionId = await t.run(async (ctx) => {
+      const now = Date.now();
+      return await ctx.db.insert("coachSessions", {
+        learningProfileId,
+        mode: "reading_lab",
+        historyVisible: true,
+        generalConversationId,
+        turnCount: 0,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    await expect(learner.query(
+      internal.domains.coaching.interface.getGeneralConversationId,
+      { coachSessionId: readingLabCoachSessionId },
+    )).resolves.toBe(generalConversationId);
+
+    const brokenReadingLabSessionId = await t.run(async (ctx) => {
+      const now = Date.now();
+      return await ctx.db.insert("coachSessions", {
+        learningProfileId,
+        mode: "reading_lab",
+        historyVisible: true,
+        turnCount: 0,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+    await expect(learner.query(
+      internal.domains.coaching.interface.getGeneralConversationId,
+      { coachSessionId: brokenReadingLabSessionId },
+    )).rejects.toThrow("General conversation not found");
+  });
+
   it("accepts owned terms while rejecting empty, duplicate, and foreign focus", async () => {
     const { learner, learningProfileId, termIds, foreignTermId } = await fixture();
     const focused = await learner.mutation(api.domains.coaching.interface.createFocusedGeneral, {

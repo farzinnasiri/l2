@@ -325,13 +325,6 @@ describe("reading progress", () => {
     const automaticallyCompleted = await t.run(async (ctx) => ctx.db.get(activityId));
     expect(automaticallyCompleted?.status).toBe("completed");
 
-    await t.run(async (ctx) => ctx.db.patch(activityId, {
-      status: "pending",
-      completedAt: undefined,
-      sourceId: undefined,
-    }));
-    await expect(asUser.mutation(api.domains.learning_plan.interface.checkProgress, { learningProfileId, activityId }))
-      .resolves.toBe("completed");
     await t.run(async (ctx) => ctx.db.patch(itemId, { lastReadAt: 123 }));
 
     await asUser.mutation(api.domains.reading.interface.updateProgress, {

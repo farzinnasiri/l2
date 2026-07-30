@@ -302,7 +302,7 @@ export function ReadingLabSessionFlow({
   learningActivityId,
 }: ReadingLabSessionFlowProps) {
   const generateReading = useAction(api.domains.reading.lab_actions_interface.generate);
-  const recordConsumption = useMutation(api.domains.reading.lab_interface.recordConsumption);
+  const markRead = useMutation(api.domains.reading.lab_interface.markRead);
   const [relatedSeed, setRelatedSeed] = useState(1);
   const topicOptions = useMemo(() => makeTopicOptions(profile, relatedSeed), [profile, relatedSeed]);
   const [stage, setStage] = useState<WizardStage>(initialSession ? "ready" : preset ? "review" : "choice");
@@ -319,7 +319,9 @@ export function ReadingLabSessionFlow({
   const [selection, setSelection] = useState<ReadingSelection | null>(null);
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const readerContentRef = useRef<HTMLDivElement>(null);
-  const consumptionRecordedRef = useRef(false);
+  const [markingRead, setMarkingRead] = useState(false);
+  const [markedReadSessionId, setMarkedReadSessionId] = useState<Id<"readingLabPieces"> | null>(null);
+  const [markReadError, setMarkReadError] = useState<string | null>(null);
   const generatedSession = useQuery(api.domains.reading.lab_interface.getForConversation, generationStartedAt ? { generalConversationId } : "skip");
   const readingLabSession = completedSession ?? generatedSession ?? initialSession;
 
@@ -455,22 +457,6 @@ export function ReadingLabSessionFlow({
     };
   }, [stage]);
 
-  useEffect(() => {
-    if (stage !== "ready" || !readingLabSession || consumptionRecordedRef.current) return;
-    const container = readerContentRef.current;
-    const sentinel = container?.lastElementChild;
-    if (!sentinel) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting) || consumptionRecordedRef.current) return;
-      consumptionRecordedRef.current = true;
-      void recordConsumption({ id: readingLabSession._id, progress: 100 }).catch(() => {
-        consumptionRecordedRef.current = false;
-      });
-    }, { threshold: 0.75 });
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [readingLabSession, recordConsumption, stage]);
-
   const clearSelection = () => {
     setSelection(null);
     window.getSelection()?.removeAllRanges();
@@ -479,6 +465,20 @@ export function ReadingLabSessionFlow({
   const setReaderState = (nextState: ReaderSidebarState) => {
     clearSelection();
     setReaderSidebarState(nextState);
+  };
+
+  const handleMarkRead = async () => {
+    if (!readingLabSession || markingRead || readingLabSession.consumedAt || markedReadSessionId === readingLabSession._id) return;
+    setMarkingRead(true);
+    setMarkReadError(null);
+    try {
+      await markRead({ id: readingLabSession._id });
+      setMarkedReadSessionId(readingLabSession._id);
+    } catch (error) {
+      setMarkReadError(error instanceof Error ? error.message : "Could not mark this reading as read.");
+    } finally {
+      setMarkingRead(false);
+    }
   };
 
   const startSurprise = () => {
@@ -541,6 +541,10 @@ export function ReadingLabSessionFlow({
           state={readerSidebarState}
           readerContentRef={readerContentRef}
           onStateChange={setReaderState}
+          markedRead={Boolean(readingLabSession.consumedAt || markedReadSessionId === readingLabSession._id)}
+          markingRead={markingRead}
+          markReadError={markReadError}
+          onMarkRead={handleMarkRead}
         />
 
         <AnimatePresence>
@@ -1173,11 +1177,19 @@ function ReadingSidebar({
   state,
   readerContentRef,
   onStateChange,
+  markedRead,
+  markingRead,
+  markReadError,
+  onMarkRead,
 }: {
   session: ReadingLabSession;
   state: ReaderSidebarState;
   readerContentRef: RefObject<HTMLDivElement | null>;
   onStateChange: (state: ReaderSidebarState) => void;
+  markedRead: boolean;
+  markingRead: boolean;
+  markReadError: string | null;
+  onMarkRead: () => void;
 }) {
   const collapsed = state === "collapsed";
   const expanded = state === "expanded";
@@ -1258,6 +1270,10 @@ function ReadingSidebar({
                 showTranslations={showTranslations}
                 readerContentRef={readerContentRef}
                 segmentIds={segmentIds}
+                markedRead={markedRead}
+                markingRead={markingRead}
+                markReadError={markReadError}
+                onMarkRead={onMarkRead}
               />
             </div>
           </div>
@@ -1386,12 +1402,20 @@ function ReadingArticleContent({
   showTranslations,
   readerContentRef,
   segmentIds,
+  markedRead,
+  markingRead,
+  markReadError,
+  onMarkRead,
 }: {
   session: ReadingLabSession;
   expanded: boolean;
   showTranslations: boolean;
   readerContentRef: RefObject<HTMLDivElement | null>;
   segmentIds: string[];
+  markedRead: boolean;
+  markingRead: boolean;
+  markReadError: string | null;
+  onMarkRead: () => void;
 }) {
   const paragraphs = session.paragraphs ?? [];
   const { activeSegmentId } = useTTS();
@@ -1423,6 +1447,19 @@ function ReadingArticleContent({
             activeSegmentId={activeSegmentId}
           />
         ))}
+      </div>
+
+      <div className="mt-10 border-t border-border/60 pt-5">
+        <Button
+          type="button"
+          onClick={onMarkRead}
+          disabled={markingRead || markedRead}
+          className="w-full"
+        >
+          {markingRead ? <Loader2 className="animate-spin" /> : <Check />}
+          {markedRead ? "Marked as read" : "Mark as read"}
+        </Button>
+        {markReadError && <p className="mt-2 text-sm text-destructive">{markReadError}</p>}
       </div>
     </div>
   );
