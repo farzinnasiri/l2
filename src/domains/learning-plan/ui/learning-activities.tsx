@@ -12,6 +12,7 @@ import { LANGUAGES, useLanguage } from "@/domains/learning-profile/ui/language-c
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { OutsideL2Activity } from "./outside-l2-activity";
+import { LearningPlanCompletionCelebration } from "./learning-plan-completion-celebration";
 import styles from "./learning-activities.module.css";
 
 function todayArgs(learningProfileId: Id<"learningProfiles">) {
@@ -90,6 +91,7 @@ export function TodayActivitiesCard({
         nextCoachAt={nextCoachAt}
         className="mt-0"
       />
+      <LearningPlanCompletionCelebration plan={plan} />
     </section>
   );
 }
@@ -146,7 +148,14 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
           const completed = activity.status === "completed";
           const locked = activity.availability === "coach_window" && !coachAvailable && !completed;
           return (
-            <li key={activity.id} className={cn("group flex min-h-14 items-center gap-3 py-2", completed && "opacity-55")}>
+            <li
+              key={activity.id}
+              className={cn(
+                "group relative flex min-h-14 items-center gap-3 py-2",
+                completed && styles.activityRowCompleted,
+              )}
+              data-learning-activity-id={String(activity.id)}
+            >
               <span className={cn("grid size-7 shrink-0 place-items-center rounded-full border", completed ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground")}>
                 {completed ? <Check className="size-4" /> : activity.status === "in_progress" ? <Loader2 className="size-4" /> : <Circle className="size-3" />}
               </span>

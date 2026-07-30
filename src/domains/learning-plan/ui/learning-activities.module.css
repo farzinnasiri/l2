@@ -40,6 +40,10 @@
   animation: daily-activities-attention 2.6s ease-in-out infinite;
 }
 
+.activityRowCompleted > :not([data-learning-activity-celebration]) {
+  opacity: 0.55;
+}
+
 @media (min-width: 640px) {
   .card {
     padding: 1.25rem;

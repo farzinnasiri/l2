@@ -6,6 +6,7 @@ export type WideEventType =
     | 'application_load'
     | 'route_view'
     | 'learning_activity_progress_check'
+    | 'learning_plan_completion_celebration'
     | 'client_error'
     | 'user_created'
     | 'onboarding_completed'

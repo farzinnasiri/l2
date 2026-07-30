@@ -5,6 +5,7 @@ export type L2ExpressionEvent =
   | "chat_response"
   | "activity_started"
   | "activity_completed"
+  | "day_completed"
   | "activity_blocked";
 
 export type L2ExpressionStep = {
@@ -35,6 +36,12 @@ export const L2_EXPRESSION_SEQUENCES: Record<L2ExpressionEvent, readonly L2Expre
   activity_completed: [
     { expression: "surprised", holdMs: 450 },
     { expression: "excited", holdMs: 1_300 },
+    { expression: "happy", holdMs: 0 },
+  ],
+  day_completed: [
+    { expression: "surprised", holdMs: 320 },
+    { expression: "excited", holdMs: 1_050 },
+    { expression: "winking", holdMs: 650 },
     { expression: "happy", holdMs: 0 },
   ],
   activity_blocked: [

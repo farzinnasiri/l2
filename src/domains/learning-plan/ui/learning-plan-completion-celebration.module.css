@@ -1,0 +1,446 @@
+.effectLayer {
+  position: fixed;
+  z-index: 55;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.activityCompletion {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.activityRowWash,
+.activityRowTrace {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.activityRowWash {
+  border-radius: 0.25rem;
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--success-soft) 86%, transparent) 0%,
+      color-mix(in oklab, var(--success) 11%, transparent) 54%,
+      transparent 100%
+    );
+  opacity: 0;
+  transform: scaleX(0.12);
+  transform-origin: left center;
+  animation: activity-wash 0.72s var(--ease-out-quint) forwards;
+}
+
+.activityRowTrace {
+  top: auto;
+  height: 2px;
+}
+
+.activityRowTrace i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--success) 64%, var(--primary)) 46%,
+    color-mix(in oklab, var(--primary) 54%, transparent) 66%,
+    transparent
+  );
+  opacity: 0;
+  transform: translateX(-68%);
+  animation: activity-trace 0.72s 70ms var(--ease-in-out-quint) forwards;
+}
+
+.activityMark,
+.activityMarkHalo {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+}
+
+.activityMarkHalo {
+  border: 1.5px solid var(--success);
+  opacity: 0;
+  transform: translateY(-50%);
+  animation: activity-halo 0.58s 90ms var(--ease-out-quint) forwards;
+}
+
+.activityMark {
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in oklab, var(--success) 76%, var(--border));
+  background: var(--success);
+  box-shadow: 0 3px 10px color-mix(in oklab, var(--success) 18%, transparent);
+  color: var(--success-foreground);
+  opacity: 0;
+  transform: translateY(-50%) scale(0.9);
+  animation: activity-mark 0.86s 80ms var(--ease-out-quint) forwards;
+}
+
+.activityMark svg {
+  width: 62%;
+  height: 62%;
+  overflow: visible;
+}
+
+.activityMark path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  animation: activity-check 0.34s 210ms var(--ease-out-quint) forwards;
+}
+
+.activitySpark {
+  --angle: calc(-38deg + var(--index) * 42deg);
+  position: absolute;
+  top: 50%;
+  left: 0.875rem;
+  width: calc(3px + var(--index) * 1px);
+  height: calc(3px + var(--index) * 1px);
+  border-radius: 50%;
+  background: var(--notification);
+  opacity: 0;
+  animation: activity-spark 0.58s calc(180ms + var(--index) * 45ms) var(--ease-out-quint) forwards;
+}
+
+.dayCompletion {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  isolation: isolate;
+}
+
+.dayPaperVeil {
+  position: absolute;
+  z-index: -3;
+  inset: 0;
+  overflow: hidden;
+  background:
+    linear-gradient(
+      142deg,
+      color-mix(in oklab, var(--background) 78%, var(--primary)) 0%,
+      color-mix(in oklab, var(--background) 92%, var(--notification)) 48%,
+      color-mix(in oklab, var(--background) 82%, var(--success-soft)) 100%
+    );
+  backdrop-filter: blur(10px) saturate(0.92);
+  opacity: 0;
+  animation: day-veil 2.35s var(--ease-in-out-quint) forwards;
+}
+
+.dayPaperVeil::before,
+.dayPaperVeil::after {
+  position: absolute;
+  width: 70vmax;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  content: "";
+  filter: blur(42px);
+  opacity: 0;
+}
+
+.dayPaperVeil::before {
+  top: -44vmax;
+  left: -30vmax;
+  background: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--primary) 24%, transparent),
+    transparent 66%
+  );
+  animation: day-aurora-primary 2.2s 80ms var(--ease-in-out-quint) forwards;
+}
+
+.dayPaperVeil::after {
+  right: -35vmax;
+  bottom: -47vmax;
+  background: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--notification) 20%, transparent),
+    transparent 68%
+  );
+  animation: day-aurora-complement 2.25s 120ms var(--ease-in-out-quint) forwards;
+}
+
+.dayHalo {
+  position: absolute;
+  z-index: -2;
+  width: min(48rem, 94vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle,
+      color-mix(in oklab, var(--primary) 12%, transparent) 0 21%,
+      color-mix(in oklab, var(--notification) 7%, transparent) 42%,
+      transparent 69%
+    );
+  filter: blur(2px);
+  opacity: 0;
+  transform: scale(0.72);
+  animation: day-halo 2.2s 60ms var(--ease-in-out-quint) forwards;
+}
+
+.dayOrbit {
+  position: absolute;
+  z-index: -1;
+  width: min(31rem, 78vw);
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in oklab, var(--primary) 30%, transparent);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.84) rotate(-6deg);
+  animation: day-orbit 1.9s 160ms var(--ease-out-quint) forwards;
+}
+
+.dayOrbit::before,
+.dayOrbit::after {
+  position: absolute;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--notification);
+  box-shadow: 0 0 0 0.35rem color-mix(in oklab, var(--notification) 10%, transparent);
+  content: "";
+}
+
+.dayOrbit::before {
+  top: 13%;
+  right: 17%;
+}
+
+.dayOrbit::after {
+  bottom: 17%;
+  left: 12%;
+}
+
+.dayConstellation {
+  position: absolute;
+  width: min(39rem, 88vw);
+  height: min(35rem, 74vh);
+}
+
+.dayGlyph {
+  position: absolute;
+  top: var(--glyph-y);
+  left: var(--glyph-x);
+  color: color-mix(in oklab, var(--primary) 52%, var(--foreground));
+  font-family: "Iowan Old Style", Baskerville, "Times New Roman", serif;
+  font-size: clamp(1.2rem, 3.2vw, 2.35rem);
+  font-style: normal;
+  font-weight: 650;
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(var(--glyph-rotation)) scale(calc(var(--glyph-scale) * 0.82));
+  animation: day-glyph 1.9s calc(130ms + var(--index) * 52ms) var(--ease-out-quint) forwards;
+}
+
+.dayGlyph:nth-child(3n) {
+  color: color-mix(in oklab, var(--notification) 56%, var(--foreground));
+}
+
+.dayMote {
+  --mote-angle: calc(var(--index) * 60deg + 15deg);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(3px + (var(--index) % 2) * 2px);
+  height: calc(3px + (var(--index) % 2) * 2px);
+  border-radius: 50%;
+  background: var(--notification);
+  opacity: 0;
+  animation: day-mote 1.35s calc(360ms + var(--index) * 45ms) var(--ease-out-quint) forwards;
+}
+
+.dayCenter {
+  display: grid;
+  width: min(27rem, calc(100vw - 3rem));
+  min-height: 12rem;
+  place-items: center;
+  text-align: center;
+}
+
+.dayStatement {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.dayStatement span {
+  color: var(--muted-foreground);
+  font-size: clamp(0.9rem, 2vw, 1.05rem);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.dayStatement strong {
+  margin-top: 0.2rem;
+  color: var(--foreground);
+  font-size: clamp(2.6rem, 7vw, 4.8rem);
+  line-height: 0.96;
+  letter-spacing: -0.06em;
+  text-wrap: balance;
+}
+
+.dayRule {
+  display: block;
+  width: 4.75rem;
+  height: 0.22rem;
+  margin-top: 1rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary), var(--notification));
+  transform-origin: center;
+}
+
+.reducedMotionToast {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  box-shadow: var(--shadow-soft);
+  color: var(--success-foreground);
+  transform: translateX(-50%);
+}
+
+.reducedMotionToast svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+@keyframes activity-wash {
+  0% { opacity: 0; transform: scaleX(0.12); }
+  20% { opacity: 0.86; }
+  62% { opacity: 0.62; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+
+@keyframes activity-trace {
+  0% { opacity: 0; transform: translateX(-68%); }
+  22% { opacity: 0.82; }
+  76% { opacity: 0.66; }
+  100% { opacity: 0; transform: translateX(62%); }
+}
+
+@keyframes activity-halo {
+  0% { opacity: 0; transform: translateY(-50%) scale(0.92); }
+  22% { opacity: 0.72; }
+  100% { opacity: 0; transform: translateY(-50%) scale(1.72); }
+}
+
+@keyframes activity-mark {
+  0% { opacity: 0; transform: translateY(-50%) scale(0.9); }
+  28% { opacity: 1; transform: translateY(-50%) scale(1.06); }
+  72% { opacity: 1; transform: translateY(-50%) scale(1); }
+  100% { opacity: 0; transform: translateY(-50%) scale(1); }
+}
+
+@keyframes activity-check {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes activity-spark {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(0) scale(0.8);
+  }
+  32% { opacity: 0.95; }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--angle)) translateX(1.25rem) scale(0.3);
+  }
+}
+
+@keyframes day-veil {
+  0% { opacity: 0; }
+  14%, 72% { opacity: 0.96; }
+  100% { opacity: 0; }
+}
+
+@keyframes day-aurora-primary {
+  0% { opacity: 0; transform: translate3d(-5%, -4%, 0) scale(0.82); }
+  26%, 72% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(17%, 13%, 0) scale(1.12); }
+}
+
+@keyframes day-aurora-complement {
+  0% { opacity: 0; transform: translate3d(7%, 6%, 0) scale(0.86); }
+  30%, 72% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate3d(-15%, -12%, 0) scale(1.08); }
+}
+
+@keyframes day-halo {
+  0% { opacity: 0; transform: scale(0.72); }
+  24% { opacity: 1; }
+  72% { opacity: 0.8; }
+  100% { opacity: 0; transform: scale(1.12); }
+}
+
+@keyframes day-orbit {
+  0% { opacity: 0; transform: scale(0.84) rotate(-6deg); }
+  28% { opacity: 0.72; }
+  78% { opacity: 0.52; }
+  100% { opacity: 0; transform: scale(1.06) rotate(3deg); }
+}
+
+@keyframes day-glyph {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--glyph-rotation) - 5deg)) scale(calc(var(--glyph-scale) * 0.82));
+  }
+  24%, 72% {
+    opacity: 0.64;
+    transform: translate(-50%, -50%) rotate(var(--glyph-rotation)) scale(var(--glyph-scale));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--glyph-rotation) + 3deg)) scale(calc(var(--glyph-scale) * 1.04));
+  }
+}
+
+@keyframes day-mote {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--mote-angle)) translateX(5.5rem) scale(0.7);
+  }
+  30%, 68% { opacity: 0.9; }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--mote-angle) + 16deg)) translateX(12.5rem) scale(0.25);
+  }
+}
+
+@media (max-width: 640px) {
+  .dayConstellation {
+    width: 92vw;
+    height: 66vh;
+  }
+
+  .dayOrbit {
+    width: 82vw;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .effectLayer * {
+    animation: none !important;
+  }
+}
