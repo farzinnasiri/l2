@@ -30,6 +30,7 @@ import {
 } from "@/domains/coaching/ui/composer-parts";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { cn } from "@/lib/utils";
+import { MessageMarkdown } from "@/components/ui/message-markdown";
 import { api } from "../../../../convex/_generated/api";
 import styles from "./omnipresent-coach.module.css";
 import { useSurfaceCoachSession } from "@/domains/l2-presence/client/use-surface-coach-session";
@@ -364,7 +365,11 @@ export function OmnipresentCoach({
                           : "rounded-bl-md bg-muted text-foreground",
                       )}
                     >
-                      {message.text}
+                      {message.speaker === "l2" ? (
+                        <MessageMarkdown>{message.text}</MessageMarkdown>
+                      ) : (
+                        <span className="whitespace-pre-wrap">{message.text}</span>
+                      )}
                     </motion.div>
                   ))}
                   {responding && (

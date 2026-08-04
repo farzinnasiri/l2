@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { extractSelectionContext } from "@/domains/reading/selection";
 import { TTSPlayButton } from "@/platform/audio/tts-play-button";
 import type { ReadingSelection } from "@/domains/reading/model";
+import { MessageMarkdown } from "@/components/ui/message-markdown";
 
 // =============================================================================
 // Types
@@ -258,9 +259,13 @@ export function CoachMessageBubble({
                     <div
                         ref={contentRef}
                         onPointerUp={handleTextSelection}
-                        className="text-[15px] leading-relaxed whitespace-pre-wrap"
+                        className="text-[15px] leading-relaxed"
                     >
-                        {content}
+                        {role === "ai" ? (
+                            <MessageMarkdown>{content}</MessageMarkdown>
+                        ) : (
+                            <span className="whitespace-pre-wrap">{content}</span>
+                        )}
                     </div>
                 </motion.div>
               )}
