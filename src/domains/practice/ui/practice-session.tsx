@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import type { Term } from "@/domains/vocabulary/model";
 import type { PracticeTermResult } from "@/domains/practice/client/contracts";
 import type { PracticeTask, PracticeTaskEvidence } from "@/domains/practice/logic";
@@ -25,8 +25,15 @@ import { toast } from "sonner";
 import { termFromDoc } from "@/domains/vocabulary/client/projections";
 import { termIdToDocument } from "@/domains/vocabulary/client/identifiers";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
+import { useL2Surface } from "@/domains/l2-presence/client/presence-context";
+import type { OmnipresentCoachExperience, PracticeSurfacePhase } from "@/domains/l2-presence/model";
 
 type SessionState = 'mode-selection' | 'loading' | 'intro' | 'active' | 'summary';
+type CoachTaskState = {
+    attempt?: string;
+    revealed?: boolean;
+    outcome?: "correct" | "incorrect";
+};
 
 export function PracticeSession() {
     const { user } = useAuth();
@@ -53,6 +60,7 @@ export function PracticeSession() {
     const requestVersion = useRef(0);
 
     const [termResults, setTermResults] = useState<PracticeTermResult[]>([]);
+    const [coachTaskState, setCoachTaskState] = useState<CoachTaskState>({});
     const taskEvidenceRef = useRef(new Map<string, PracticeTaskEvidence>());
     const advancingRef = useRef(false);
 
@@ -264,6 +272,61 @@ export function PracticeSession() {
         }
     }, [currentIndex, tasks, practiceSessionId, recordPracticeResult, playSound]);
 
+    const currentTask = tasks[currentIndex] ?? null;
+    useEffect(() => {
+        setCoachTaskState({});
+    }, [currentTask?.id]);
+
+    const coachExperience = useMemo<OmnipresentCoachExperience>(() => {
+        const phase: PracticeSurfacePhase = state === "mode-selection" || state === "loading"
+            ? "setup"
+            : state;
+        const surface = {
+            kind: "practice" as const,
+            phase,
+            ...(practiceSessionId ? { practiceSessionId } : {}),
+            ...(currentTask ? {
+                taskId: currentTask.id,
+                termId: termIdToDocument(currentTask.term.id),
+                taskType: currentTask.type,
+                ...coachTaskState,
+            } : {}),
+        };
+
+        return {
+            scopeKey: `practice:${practiceSessionId ?? "setup"}`,
+            contextLabel: "Practice",
+            placeholder: "Ask about this practice…",
+            expression: state === "active" ? "thinking" : "neutral",
+            surface,
+            prompts: state === "active" && currentTask ? [
+                ...(!coachTaskState.revealed ? [{
+                    label: "Give me a smaller hint",
+                    message: "Give me a smaller hint for this Practice Task without giving away the answer.",
+                    quickAction: "practice_hint" as const,
+                }] : []),
+                {
+                    label: "Explain this task",
+                    message: "Explain what this Practice Task is asking me to do.",
+                    quickAction: "practice_explain",
+                },
+                ...(coachTaskState.outcome === "incorrect" ? [{
+                    label: "Explain my miss",
+                    message: "Explain what I missed in this Practice Task and how to notice it next time.",
+                    quickAction: "practice_miss" as const,
+                }] : []),
+            ] : [
+                {
+                    label: "Which mode should I use?",
+                    message: "Which Practice mode should I choose right now?",
+                    quickAction: "practice_mode",
+                },
+            ],
+        };
+    }, [coachTaskState, currentTask, practiceSessionId, state]);
+
+    useL2Surface(coachExperience);
+
     if (state === 'mode-selection') return <ModeSelectionCard onSelectMode={handleModeSelect} />;
 
     if (state === 'loading' && sessionSelection?.terms.length === 0) return (
@@ -305,7 +368,8 @@ export function PracticeSession() {
         />
     );
 
-    const currentTask = tasks[currentIndex];
+    if (!currentTask) return null;
+
     const progress = ((currentIndex + 1) / tasks.length) * 100;
 
     return (
@@ -333,6 +397,7 @@ export function PracticeSession() {
                             meaningIndex={currentTask.meaningIndex}
                             options={currentTask.options}
                             onComplete={handleTaskComplete}
+                            onCoachStateChange={setCoachTaskState}
                         />
                     ) : (
                         <SentenceScrambleTask
@@ -342,6 +407,7 @@ export function PracticeSession() {
                             meaningIndex={currentTask.meaningIndex}
                             prompt={currentTask.prompt}
                             onComplete={handleTaskComplete}
+                            onCoachStateChange={setCoachTaskState}
                         />
                     )}
                 </AnimatePresence>

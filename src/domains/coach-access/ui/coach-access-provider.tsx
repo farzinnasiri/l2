@@ -19,7 +19,6 @@ function nextInvalidationAt(availability: CoachAccessView) {
   const candidates = [
     availability.nextTransitionAt,
     availability.limitedChat.resetsAt,
-    availability.freeConversation.endsAt,
   ].filter((value): value is number => value !== null && value > availability.presentationNow);
   return candidates.length > 0 ? Math.min(...candidates) : null;
 }

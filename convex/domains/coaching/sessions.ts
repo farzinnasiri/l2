@@ -43,6 +43,7 @@ export async function createGeneralCoachSession(
   ctx: MutationCtx,
   learningProfileId: Id<"learningProfiles">,
   conversationFocus?: Doc<"chatSessions">["conversationFocus"],
+  origin: "chat" | "surface" = "chat",
 ) {
   const now = Date.now();
   const generalConversationId = await ctx.db.insert("chatSessions", {
@@ -55,6 +56,7 @@ export async function createGeneralCoachSession(
   const coachSessionId = await ctx.db.insert("coachSessions", {
     learningProfileId,
     mode: "general",
+    origin,
     historyVisible: false,
     generalConversationId: generalConversationId,
     status: "active",
@@ -71,6 +73,7 @@ export function coachSessionView(coachSession: Doc<"coachSessions">) {
     id: coachSession._id,
     learningProfileId: coachSession.learningProfileId,
     mode: coachSession.mode,
+    origin: coachSession.origin ?? "chat",
     status: coachSession.status ?? "active" as const,
     historyVisible: coachSession.historyVisible,
     turnCount: coachSession.turnCount,

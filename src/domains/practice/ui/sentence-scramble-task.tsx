@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useReducer } from "react";
+import { useEffect, useMemo, useReducer } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Eye } from "lucide-react";
 
@@ -22,9 +22,14 @@ interface SentenceScrambleTaskProps {
     meaningIndex: number;
     prompt: SentenceScramblePrompt;
     onComplete: (evidence: PracticeTaskEvidence) => Promise<void>;
+    onCoachStateChange?: (state: {
+        attempt?: string;
+        revealed?: boolean;
+        outcome?: "correct" | "incorrect";
+    }) => void;
 }
 
-export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, onComplete }: SentenceScrambleTaskProps) {
+export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, onComplete, onCoachStateChange }: SentenceScrambleTaskProps) {
     const { playSound } = useSoundEffects();
     const reduceMotion = useReducedMotion();
     const meaning = term.meanings[meaningIndex];
@@ -36,10 +41,18 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, onCom
         undefined,
         () => createSentenceScrambleState(answerWords, taskId),
     );
-    const feedback = scramble.success === null
+    const feedback = useMemo(() => scramble.success === null
         ? null
-        : { success: scramble.success, peeked: scramble.hintRevealed };
+        : { success: scramble.success, peeked: scramble.hintRevealed }, [scramble.hintRevealed, scramble.success]);
     const { continuePractice, isContinuing } = usePracticeContinue(feedback, onComplete);
+
+    useEffect(() => {
+        onCoachStateChange?.({
+            attempt: scramble.placedTokens.map((token) => token.text).join(" "),
+            revealed: scramble.hintRevealed || scramble.phase === "feedback",
+            ...(feedback ? { outcome: feedback.success ? "correct" as const : "incorrect" as const } : {}),
+        });
+    }, [feedback, onCoachStateChange, scramble.hintRevealed, scramble.phase, scramble.placedTokens]);
 
     useEffect(() => {
         if (scramble.phase !== "settling") return;

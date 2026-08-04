@@ -323,7 +323,9 @@ export const coachPolicySettingsValidator = v.object({
   limitedGeneralTurnsPerLocalDay: v.number(),
   limitedSessionsPerLocalDay: v.number(),
   limitedGeneralTurnsPerSession: v.number(),
-  freeConversationMinutes: v.number(),
+  // Legacy persisted policy field. Runtime access no longer uses a timed
+  // appointment conversation window.
+  freeConversationMinutes: v.optional(v.number()),
   maxGeneralTurnsPerSession: v.number(),
   structuredFlowGraceMinutes: v.number(),
   recurringEditsPerRollingWeek: v.number(),
@@ -497,6 +499,89 @@ export const coachSessionModeValidator = v.union(
   v.literal("reading_lab"),
   v.literal("roleplay"),
   v.literal("guided_learning"),
+);
+
+export const coachSessionOriginValidator = v.union(
+  v.literal("chat"),
+  v.literal("surface"),
+);
+
+export const coachQuickActionValidator = v.union(
+  v.literal("main_idea"),
+  v.literal("vocabulary"),
+  v.literal("grammar"),
+  v.literal("discuss"),
+  v.literal("simplify"),
+  v.literal("explain_more"),
+  v.literal("help_reply"),
+  v.literal("term_nuance"),
+  v.literal("term_memory"),
+  v.literal("term_use"),
+  v.literal("terms_connect"),
+  v.literal("terms_compare"),
+  v.literal("terms_use"),
+  v.literal("practice_hint"),
+  v.literal("practice_explain"),
+  v.literal("practice_miss"),
+  v.literal("home_next"),
+  v.literal("home_minimum"),
+  v.literal("reading_recommend"),
+  v.literal("reading_shortest"),
+  v.literal("terms_prioritize"),
+  v.literal("practice_mode"),
+  v.literal("reading_selection_explain"),
+);
+
+const coachReadingListFilterValidator = v.union(
+  v.literal("all"),
+  v.literal("unread"),
+  v.literal("imports"),
+  v.literal("bookmarked"),
+  v.literal("archived"),
+);
+
+export const coachSurfaceRefValidator = v.union(
+  v.object({
+    kind: v.literal("home"),
+    localDate: v.string(),
+    timeZone: v.string(),
+    now: v.number(),
+  }),
+  v.object({
+    kind: v.literal("reading_list"),
+    filter: coachReadingListFilterValidator,
+    readingIds: v.array(v.id("digestItems")),
+  }),
+  v.object({
+    kind: v.literal("reading"),
+    readingId: v.id("digestItems"),
+    selectedText: v.optional(v.string()),
+    contextSentence: v.optional(v.string()),
+  }),
+  v.object({
+    kind: v.literal("practice"),
+    phase: v.union(v.literal("setup"), v.literal("intro"), v.literal("active"), v.literal("summary")),
+    practiceSessionId: v.optional(v.id("practiceSessions")),
+    taskId: v.optional(v.string()),
+    termId: v.optional(v.id("terms")),
+    taskType: v.optional(v.union(
+      v.literal("context-inference"),
+      v.literal("meaning-recall"),
+      v.literal("sentence-scramble"),
+    )),
+    attempt: v.optional(v.string()),
+    revealed: v.optional(v.boolean()),
+    outcome: v.optional(v.union(v.literal("correct"), v.literal("incorrect"))),
+  }),
+  v.object({
+    kind: v.literal("term_library"),
+    filter: v.union(v.literal("all"), v.literal("favorites")),
+    termIds: v.array(v.id("terms")),
+  }),
+  v.object({
+    kind: v.literal("term"),
+    termId: v.id("terms"),
+  }),
 );
 
 export const guidedLearningDifficultyValidator = v.union(

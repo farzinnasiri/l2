@@ -32,8 +32,10 @@ import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { termFromDoc } from "@/domains/vocabulary/client/projections";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useStartFocusedConversation } from "@/domains/coaching/client/use-start-focused-conversation";
 import { FEATURES } from "@/constants/features";
+import { useL2Coach, useL2Surface } from "@/domains/l2-presence/client/presence-context";
+import type { OmnipresentCoachExperience } from "@/domains/l2-presence/model";
+import { termIdToDocument } from "@/domains/vocabulary/client/identifiers";
 
 const termListCache = new Map<string, Term[]>();
 
@@ -57,7 +59,7 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
     const updateTerm = useMutation(api.domains.vocabulary.interface.update);
     const removeTerm = useMutation(api.domains.vocabulary.interface.remove);
     const { playSound } = useSoundEffects();
-    const { startFocusedConversation } = useStartFocusedConversation();
+    const { open: openL2Coach } = useL2Coach();
     const queryCacheKey = useMemo(() => JSON.stringify({ learningProfileId, language, search, sortBy, sortDir, activeTab }), [learningProfileId, language, search, sortBy, sortDir, activeTab]);
     const cachedTerms = termListCache.get(queryCacheKey) ?? null;
     const fetchedTerms = useMemo(() => termDocs?.map((term: Doc<"terms">) => termFromDoc(term)), [termDocs]);
@@ -87,10 +89,27 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
 
     const ITEMS_PER_PAGE = 10;
     const totalPages = Math.ceil(terms.length / ITEMS_PER_PAGE);
-    const paginatedTerms = terms.slice(
+    const paginatedTerms = useMemo(() => terms.slice(
         (currentPage - 1) * ITEMS_PER_PAGE,
         currentPage * ITEMS_PER_PAGE,
-    );
+    ), [currentPage, terms]);
+    const coachExperience = useMemo<OmnipresentCoachExperience>(() => ({
+        scopeKey: "term-library",
+        contextLabel: "Library",
+        placeholder: "Ask about these terms…",
+        expression: "neutral",
+        surface: {
+            kind: "term_library",
+            filter: activeTab,
+            termIds: paginatedTerms.map((term) => termIdToDocument(term.id)),
+        },
+        prompts: [
+            { label: "What should I review?", message: "Which visible term should I review first, and why?", quickAction: "terms_prioritize" },
+            { label: "Connect these terms", message: "Show me a useful connection among the visible terms.", quickAction: "terms_connect" },
+        ],
+    }), [activeTab, paginatedTerms]);
+
+    useL2Surface(coachExperience);
 
     const handleFavorite = async (id: string, favorite: boolean) => {
         try {
@@ -197,7 +216,21 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
                         showStar={activeTab === "favorites"}
                         onFavorite={handleFavorite}
                         onDelete={handleDelete}
-                        onTalk={FEATURES.CONVERSATION_FOCUS_ENABLED ? (id) => void startFocusedConversation({ kind: "terms", source: "term_card", termIds: [id as Id<"terms">] }) : undefined}
+                        onTalk={FEATURES.CONVERSATION_FOCUS_ENABLED && FEATURES.OMNIPRESENT_COACH_AI_ENABLED ? (id) => {
+                            const term = paginatedTerms.find((candidate) => candidate.id === id);
+                            openL2Coach({
+                                surface: { kind: "term", termId: id as Id<"terms"> },
+                                contextLabel: term?.term ?? "Term",
+                                placeholder: "Ask about this term…",
+                                prompts: [
+                                    { label: "Explain the nuance", message: "Explain the nuance of this term.", quickAction: "term_nuance" },
+                                    { label: "Help me remember it", message: "Give me a useful way to remember this term.", quickAction: "term_memory" },
+                                    { label: "Use it naturally", message: "Show me how to use this term naturally.", quickAction: "term_use" },
+                                ],
+                                message: "Help me use this term naturally.",
+                                quickAction: "term_use",
+                            });
+                        } : undefined}
                     />
                 )}
 

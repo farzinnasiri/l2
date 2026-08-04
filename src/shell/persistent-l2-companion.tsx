@@ -3,37 +3,35 @@
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { FEATURES } from "@/constants/features";
-import { DraggableL2Companion } from "@/platform/sensory/l2-face/draggable-l2-companion";
-import { L2Face } from "@/platform/sensory/l2-face/l2-face";
-import { useL2ExpressionSequence } from "@/platform/sensory/l2-face/use-l2-expression-sequence";
-import type { L2Expression } from "@/platform/sensory/model";
+import { useActiveL2Surface } from "@/domains/l2-presence/client/presence-context";
+import { OmnipresentCoach } from "@/domains/l2-presence/ui/omnipresent-coach";
 import { shouldShowFloatingDock } from "@/shell/navigation-visibility";
-
-function restingExpression(pathname: string): L2Expression {
-  if (pathname.startsWith("/practice")) return "thinking";
-  if (pathname.startsWith("/feed")) return "wideEyed";
-  if (pathname.startsWith("/term/")) return "thinking";
-  return "happy";
-}
+import { coachSurfaceScopeKey } from "@/domains/l2-presence/model";
 
 export function PersistentL2Companion() {
   const pathname = usePathname();
   const { user, loading } = useAuth();
-  const visible = FEATURES.COACH_FACE_ENABLED && pathname !== "/chat" && pathname !== "/home" && shouldShowFloatingDock({
-    pathname,
-    authLoading: loading,
-    signedIn: Boolean(user),
-  });
-  const expression = useL2ExpressionSequence({
-    target: "global-companion",
-    settleExpression: restingExpression(pathname),
-  });
+  const { experience, surface, activation } = useActiveL2Surface();
+  const visible = FEATURES.COACH_FACE_ENABLED
+    && FEATURES.OMNIPRESENT_COACH_AI_ENABLED
+    && pathname !== "/chat"
+    && Boolean(experience && surface)
+    && shouldShowFloatingDock({
+      pathname,
+      authLoading: loading,
+      signedIn: Boolean(user),
+    });
 
-  if (!visible) return null;
+  if (!visible || !experience || !surface) return null;
+  const scopeKey = coachSurfaceScopeKey(surface);
 
   return (
-    <DraggableL2Companion>
-      <L2Face expression={expression} size="guide" />
-    </DraggableL2Companion>
+    <OmnipresentCoach
+      key={scopeKey}
+      experience={experience}
+      surface={surface}
+      scopeKey={scopeKey}
+      activation={activation}
+    />
   );
 }

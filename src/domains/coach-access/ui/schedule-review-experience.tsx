@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/select";
 import { createWideEvent } from "@/platform/observability/wide-events";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
+import { describeCoachScheduleSaveError } from "@/domains/coach-access/schedule-errors";
 import {
   L2Face,
   type L2Expression,
@@ -595,15 +596,19 @@ export function ScheduleReviewExperience({
       toast.success("Your new days with me start tomorrow.");
       playSound("notification.success");
     } catch (error) {
-      console.error("Could not apply Coach Schedule recommendation", error);
+      const failure = describeCoachScheduleSaveError(error);
       reviewEvent("apply", review, learningProfileId)
         .set("coach_schedule_review.persistence", "failed")
+        .set("coach_schedule.error_code", failure.code)
+        .set("coach_schedule.expected_rejection", failure.expected)
+        .set("coach_schedule.available_at", failure.availableAt ?? 0)
         .failure(
-          error instanceof Error ? error : "Could not update Coach Schedule",
-          "coach-schedule-review-apply-failed",
+          failure.message,
+          failure.code.toLowerCase().replaceAll("_", "-"),
         )
         .emit();
-      toast.error("I couldn’t update those times. Please try again.");
+      if (!failure.expected) console.error("Could not apply Coach Schedule recommendation", error);
+      toast.error(failure.message);
       playSound("notification.error");
     } finally {
       setPending(false);

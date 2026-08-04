@@ -55,7 +55,6 @@ export function validateCoachPolicy(settings: CoachPolicySettings) {
     normalized.limitedGeneralTurnsPerLocalDay,
     normalized.limitedSessionsPerLocalDay,
     normalized.limitedGeneralTurnsPerSession,
-    normalized.freeConversationMinutes,
     normalized.structuredFlowGraceMinutes,
     normalized.materializationHorizonDays,
   ];
@@ -101,9 +100,6 @@ export function validateCoachPolicy(settings: CoachPolicySettings) {
   }
   if (normalized.limitedGeneralTurnsPerSession > normalized.limitedGeneralTurnsPerLocalDay) {
     throw new ConvexError("Per-session limited turns cannot exceed the daily allowance");
-  }
-  if (normalized.freeConversationMinutes > COACH_POLICY_HARD_LIMITS.maxFreeConversationMinutes) {
-    throw new ConvexError("Coach policy free-conversation duration is too high");
   }
   if (normalized.structuredFlowGraceMinutes > COACH_POLICY_HARD_LIMITS.maxGraceMinutes) {
     throw new ConvexError("Coach policy flow grace is too high");

@@ -2,6 +2,7 @@ import { COACHING_CONFIG } from "@/domains/coaching/config";
 import { BASE_COACH_SYSTEM_PROMPT } from "./base.prompt";
 import { buildAdaptiveCoachPolicy } from "./adaptive-policy.prompt";
 import { buildCoachProfileBlock } from "./profile-block.prompt";
+import { GENERAL_CONVERSATION_PERSONALITY_VERSION } from "./general-conversation.prompt";
 import type { CoachProfile } from "../model-runtime";
 
 export type CoachPromptMessage = {
@@ -17,6 +18,24 @@ export type CoachPromptStackInput = {
   userMessage: string;
   extraSystemPrompts?: string[];
 };
+
+const COACH_PROMPT_STACK_VERSION = 2;
+
+export function coachPromptTelemetry(messages: CoachPromptMessage[]) {
+  const systemMessages = messages.filter((message) => message.role === "system");
+  const hasSection = (heading: string) => systemMessages.some((message) => message.content.startsWith(heading));
+  return {
+    "prompt.stack_version": COACH_PROMPT_STACK_VERSION,
+    "prompt.personality_version": GENERAL_CONVERSATION_PERSONALITY_VERSION,
+    "prompt.system_message_count": systemMessages.length,
+    "prompt.system_characters": systemMessages.reduce((total, message) => total + message.content.length, 0),
+    "prompt.base_present": systemMessages.some((message) => message.content.includes("You are L2, a language coach with personality.")),
+    "prompt.profile_present": hasSection("LEARNING PROFILE"),
+    "prompt.adaptive_policy_present": hasSection("ADAPTIVE COACHING POLICY"),
+    "prompt.personality_present": hasSection("GENERAL CONVERSATION PERSONALITY"),
+    "prompt.surface_context_present": hasSection("CURRENT PRODUCT SURFACE:"),
+  };
+}
 
 export function buildStableCoachContext(profile: CoachProfile, learningLanguage: string): CoachPromptMessage[] {
   return [

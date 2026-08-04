@@ -52,6 +52,22 @@ const createGeneral = mutation({
   },
 });
 
+const createSurfaceGeneral = mutation({
+  args: { learningProfileId: v.id("learningProfiles") },
+  handler: async (ctx, args) => {
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const { coachSessionId } = await createGeneralCoachSession(
+      ctx,
+      learningProfile._id,
+      undefined,
+      "surface",
+    );
+    const coachSession = await ctx.db.get(coachSessionId);
+    if (!coachSession) throw new ConvexError("Coach session was not created");
+    return coachSessionView(coachSession);
+  },
+});
+
 const createFocusedGeneral = mutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
@@ -290,6 +306,7 @@ const appendTurn = internalMutation({
     coachContent: v.string(),
     coachExpression: v.optional(l2ExpressionValidator),
     accessClaimId: v.optional(v.id("coachAccessClaims")),
+    showInHistory: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const { generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
@@ -301,6 +318,7 @@ const appendTurn = internalMutation({
 export {
   get,
   createGeneral,
+  createSurfaceGeneral,
   createFocusedGeneral,
   getConversationFocus,
   setConversationFocus,

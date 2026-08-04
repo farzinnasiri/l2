@@ -1,7 +1,6 @@
 # Ubiquitous Language
 
-> Accepted vocabulary for the paired-domain-roots refactor as of 2026-07-20.
-> Revisions require updating the rename ledger before applying production names.
+> Accepted vocabulary for L2's paired-domain architecture.
 
 ## People and profiles
 
@@ -72,6 +71,10 @@
 | **General Conversation** | A coach-session mode for open-ended conversation without a specialized activity. | Chat, tutor mode, general chat |
 | **Conversation Focus** | Terms or a reading deliberately attached as material for a general conversation. | Context, attachment, selected content |
 | **Coach Turn** | One learner message and L2 response recorded as an interaction unit. | Chat turn, message pair, exchange |
+| **Product Surface** | A bounded part of the product in which the learner is currently acting, such as Home, a Reading, a Practice Session, the Term Library, or a Term. | Screen, page context, feature context |
+| **Surface Context** | The backend-resolved facts, transient activity state, and bounded material that L2 may use when responding on a product surface. | Page scrape, client context, prompt dump |
+| **Contextual Coach Conversation** | A general conversation opened from a product surface and scoped to that surface's current context. | Embedded chat, page chatbot, surface thread |
+| **Production Assistance** | Context-aware support that helps the learner begin, continue, check, or express an utterance while preserving meaningful learner production. | Copilot, SOS, translator mode, answer generator |
 | **Guided Learning Session** | A coach-session mode that develops one learning target through adaptive evidence. | Lesson, tutor session, guided flow |
 | **Learning Target** | One observable language capability a guided-learning session aims to develop. | Topic, goal, objective |
 | **Roleplay Session** | A coach-session mode in which the learner participates in a simulated situation. | Scenario, simulation, roleplay flow |
@@ -133,6 +136,12 @@
   learning-plan interface.
 - A **Conversation Focus** belongs to a **General Conversation** and refers to
   terms or one reading owned by the same learning profile.
+- A **General Conversation** may begin in the primary coach workspace or as a
+  **Contextual Coach Conversation** on a **Product Surface**.
+- A **Product Surface** contributes a typed reference; its owning backend domain
+  resolves the **Surface Context** when L2 needs to respond.
+- **Production Assistance** may use the current conversation or learning target
+  to scaffold an utterance, but it does not complete a Coach Turn by itself.
 - A **Coach Schedule** materializes zero or more **Coach Appointments**.
 - A **Coach Appointment** opens one **Availability Window**; it is not a
   **Coach Session** and does not itself authorize a capability.

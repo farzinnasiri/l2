@@ -180,7 +180,7 @@ export function L2Face({
   expression?: L2Expression;
   autoPlay?: boolean;
   intervalMs?: number;
-  size?: "dock" | "guide" | "header" | "companion" | "card";
+  size?: "dock" | "guide" | "header" | "presence" | "companion" | "card";
   className?: string;
   colors?: L2FaceColors;
   onExpressionChange?: (expression: L2Expression, index: number) => void;

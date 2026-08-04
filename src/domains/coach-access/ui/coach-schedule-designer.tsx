@@ -21,6 +21,7 @@ import {
   type ScheduleDraft,
 } from "../schedule-draft";
 import { useL2ScheduleReaction } from "./use-l2-schedule-reaction";
+import { describeCoachScheduleSaveError } from "../schedule-errors";
 
 export { FRONTEND_PREVIEW_ALLOWANCE } from "../schedule-draft";
 export type { ScheduleDesignerAllowance } from "../schedule-draft";
@@ -147,8 +148,15 @@ export function CoachScheduleDesigner({
       setSaved(true);
       reactions.reactToSave();
     } catch (error) {
-      console.error("Could not save coach schedule", error);
-      toast.error(error instanceof Error ? error.message : "Couldn’t save these times. Please try again.");
+      const failure = describeCoachScheduleSaveError(error);
+      createWideEvent("coach_schedule_update")
+        .set("coach_schedule.error_code", failure.code)
+        .set("coach_schedule.expected_rejection", failure.expected)
+        .set("coach_schedule.available_at", failure.availableAt ?? 0)
+        .failure(failure.message, failure.code.toLowerCase().replaceAll("_", "-"))
+        .emit();
+      if (!failure.expected) console.error("Could not save coach schedule", error);
+      toast.error(failure.message);
     } finally {
       setIsSaving(false);
     }

@@ -81,12 +81,13 @@ function decisions(input: {
   const available = input.unrestricted || Boolean(input.active);
   const unavailable = { allowed: false, code: "COACH_CAPABILITY_UNAVAILABLE", ...(availableAt ? { availableAt } : {}) };
   const allowed = { allowed: true, ...(input.active ? { appointmentId: input.active._id, leaseExpiresAt: input.active.endAt + input.policy.structuredFlowGraceMinutes * 60_000 } : {}) };
-  const freeConversationOpen = !input.active?.freeConversationEndsAt || input.now < input.active.freeConversationEndsAt;
   result.general_conversation = input.unrestricted
     ? allowed
     : input.active
-      ? freeConversationOpen ? allowed : { allowed: false, code: "COACH_FREE_CONVERSATION_ENDED", availableAt }
-      : input.remaining > 0 ? { allowed: true } : { allowed: false, code: "COACH_DAILY_BUDGET_EXHAUSTED", availableAt };
+      ? allowed
+      : input.remaining > 0
+        ? { allowed: true }
+        : { allowed: false, code: "COACH_DAILY_BUDGET_EXHAUSTED", availableAt };
   result.conversation_focus = available ? allowed : unavailable;
   result.reading_lab_start = available && structured.has("reading_lab") ? allowed : unavailable;
   result.reading_lab_discuss = available && structured.has("reading_lab") ? allowed : unavailable;
@@ -181,7 +182,6 @@ const getStatus = query({
     nextAppointment: v.union(coachAppointmentValidator, v.null()),
     nextAvailabilityWindow: v.union(v.null(), v.object({ startAt: v.number(), endAt: v.number() })),
     limitedChat: v.object({ limit: v.number(), used: v.number(), reserved: v.number(), remaining: v.number(), sessionLimit: v.number(), sessionsUsed: v.number(), sessionsRemaining: v.number(), resetsAt: v.number() }),
-    freeConversation: v.object({ startedAt: v.union(v.number(), v.null()), endsAt: v.union(v.number(), v.null()) }),
     capabilities: capabilitiesValidator,
     policy: coachPolicySettingsValidator,
   }),
@@ -232,7 +232,6 @@ const getStatus = query({
         sessionsRemaining: unrestricted ? entitlement.settings.limitedSessionsPerLocalDay : Math.max(0, entitlement.settings.limitedSessionsPerLocalDay - sessionsUsed),
         resetsAt: nextLocalMidnight(args.presentationNow, timeZone),
       },
-      freeConversation: { startedAt: active?.freeConversationStartedAt ?? null, endsAt: active?.freeConversationEndsAt ?? null },
       capabilities: decisions({ unrestricted, active, next, remaining, policy: entitlement.settings, now: args.presentationNow }),
       policy: entitlement.settings,
     };
@@ -331,15 +330,20 @@ const saveRecurringSchedule = mutation({
     const now = Date.now();
     const cutoff = now - 7 * 86_400_000;
     const recentPatternEdits = schedule.recentPatternEdits.filter((value) => value >= cutoff);
-    if (patternChanged && !entitlement.unrestricted && recentPatternEdits.length >= entitlement.settings.recurringEditsPerRollingWeek) throw new ConvexError({ code: "COACH_SCHEDULE_CHANGE_LIMIT" });
+    if (patternChanged && !entitlement.unrestricted && recentPatternEdits.length >= entitlement.settings.recurringEditsPerRollingWeek) {
+      throw new ConvexError({
+        code: "COACH_SCHEDULE_CHANGE_LIMIT",
+        availableAt: Math.min(...recentPatternEdits) + 7 * 86_400_000,
+      });
+    }
     const revision = schedule.revision + 1;
-    const tomorrow = addLocalDays(localDateAt(now, schedule.timeZone), 1);
+    const effectiveSourceDate = localDateAt(now, schedule.timeZone);
     if (patternChanged) {
       const futureExceptions = ctx.db.query("coachScheduleExceptions")
         .withIndex("by_scheduleId_and_status_and_sourceLocalDate", (q) => q
           .eq("scheduleId", schedule._id)
           .eq("status", "active")
-          .gte("sourceLocalDate", tomorrow));
+          .gte("sourceLocalDate", effectiveSourceDate));
       for await (const exception of futureExceptions) {
         await ctx.db.patch(exception._id, { status: "superseded", supersededAt: now, updatedAt: now });
       }
@@ -357,7 +361,7 @@ const saveRecurringSchedule = mutation({
     const updated = await ctx.db.get(schedule._id);
     if (!updated) throw new ConvexError("Could not update coach schedule");
     if (patternChanged) {
-      await materializeSchedule(ctx, updated, entitlement.settings, now, addLocalDays(localDateAt(now, draft.timeZone), 1));
+      await materializeSchedule(ctx, updated, entitlement.settings, now);
     }
     if (args.reviewRecommendationKey) {
       await markScheduleReviewApplied(ctx, {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { BookOpen, Archive, Bookmark, FileText, Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -18,10 +18,11 @@ import { APP_HEADER, PAGE_CONTAINER } from "@/constants/ui";
 import { ImportReadingDialog } from "@/domains/reading/ui/import-reading-dialog";
 import { FEATURES } from "@/constants/features";
 import { Button } from "@/components/ui/button";
-import { useStartFocusedConversation } from "@/domains/coaching/client/use-start-focused-conversation";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { LanguageProfileSwitcher } from "@/domains/learning-profile/ui/language-profile-switcher";
 import { LanguageGlyphBackground } from "@/components/language-glyph-background";
+import { useL2Coach, useL2Surface } from "@/domains/l2-presence/client/presence-context";
+import type { CoachSurfaceRef, OmnipresentCoachExperience } from "@/domains/l2-presence/model";
 
 type TabId = 'today' | 'imports' | 'archive' | 'bookmarks';
 
@@ -36,7 +37,7 @@ export default function FeedPage() {
     const { user } = useAuth();
     const { refreshUnreadCount } = useReadingNavigation();
     const { learningProfileId } = useLanguage();
-    const { startFocusedConversation } = useStartFocusedConversation();
+    const { open: openL2Coach } = useL2Coach();
 
     const [activeTab, setActiveTab] = useState<TabId>('today');
     const [readings, setReadings] = useState<Reading[]>([]);
@@ -65,6 +66,44 @@ export default function FeedPage() {
         api.domains.reading.interface.list,
         user && learningProfileId ? { learningProfileId, filter } : "skip",
     );
+
+    const coachExperience = useMemo<OmnipresentCoachExperience>(() => {
+        if (selectedReading) {
+            return {
+                scopeKey: `reading:${selectedReading.id}`,
+                contextLabel: "Reading",
+                placeholder: "Ask about this reading…",
+                expression: "thinking",
+                surface: {
+                    kind: "reading",
+                    readingId: selectedReading.id as Id<"digestItems">,
+                },
+                prompts: [
+                    { label: "Main idea", message: "What is the main idea of this Reading?", quickAction: "main_idea" },
+                    { label: "Useful vocabulary", message: "Which vocabulary in this Reading is most useful for me?", quickAction: "vocabulary" },
+                    { label: "Explain the grammar", message: "Explain the most useful grammar pattern in this Reading.", quickAction: "grammar" },
+                ],
+            };
+        }
+
+        return {
+            scopeKey: `reading-list:${activeTab}`,
+            contextLabel: "Readings",
+            placeholder: "Ask about your readings…",
+            expression: "neutral",
+            surface: {
+                kind: "reading_list",
+                filter,
+                readingIds: readings.slice(0, 5).map((reading) => reading.id as Id<"digestItems">),
+            },
+            prompts: [
+                { label: "What should I read?", message: "Which of these Readings should I read now, and why?", quickAction: "reading_recommend" },
+                { label: "Pick the shortest", message: "Which visible Reading is the quickest useful one to finish?", quickAction: "reading_shortest" },
+            ],
+        };
+    }, [activeTab, filter, readings, selectedReading]);
+
+    useL2Surface(coachExperience);
 
     useEffect(() => {
         if (!readingDocs) return;
@@ -248,16 +287,31 @@ export default function FeedPage() {
                         learningActivityId={learningActivityId ?? undefined}
                         onClose={handleCloseReader}
                         onUnreadStateChange={refreshUnreadCount}
-                        onDiscuss={FEATURES.CONVERSATION_FOCUS_ENABLED ? async (source, selection) => {
+                        onDiscuss={FEATURES.CONVERSATION_FOCUS_ENABLED && FEATURES.OMNIPRESENT_COACH_AI_ENABLED ? (source, selection) => {
                             const reading = selectedReading;
                             if (!reading) return;
-                            const started = await startFocusedConversation({
+                            const surface: CoachSurfaceRef = {
                                 kind: "reading",
-                                source,
                                 readingId: reading.id as Id<"digestItems">,
                                 ...(selection ? { selectedText: selection.text, contextSentence: selection.context } : {}),
-                            });
-                            if (started) setSelectedReading(null);
+                            };
+                            if (source === "reading_selection") {
+                                openL2Coach({
+                                    surface,
+                                    message: "Explain what this selected passage means in this Reading.",
+                                    quickAction: "reading_selection_explain",
+                                });
+                                return;
+                            }
+                            if (source === "reading_complete") {
+                                openL2Coach({
+                                    surface,
+                                    message: "Help me reflect on the main idea of this Reading.",
+                                    quickAction: "main_idea",
+                                });
+                                return;
+                            }
+                            openL2Coach({ surface });
                         } : undefined}
                     />
                 )}

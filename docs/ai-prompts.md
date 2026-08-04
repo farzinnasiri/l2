@@ -31,6 +31,18 @@ The coaching prompt stack is in `src/domains/coaching/prompts/`:
 - `conversation-focus.prompt.ts` - reading and term focus context
 - `stack.ts` - prompt assembly and development logging
 
+Surface-aware General Conversations reuse this stack. Product domains resolve
+their current Surface Context under `convex/domains/*/coach_context.ts`; the
+coaching domain formats that validated context rather than scraping UI state or
+accepting client-authored facts.
+
+Production Assistance prompt operations are in
+`convex/domains/coaching/prompts/production-assistance.prompt.ts`:
+
+- next-step generation - offers a useful continuation or learner-completed frame
+- draft checking - identifies one consequential issue and an optional replacement
+- meaning expression - turns an intended meaning into level-appropriate language support
+
 ## Roleplay
 
 Roleplay prompt operations are in `convex/domains/roleplay/prompts/`:

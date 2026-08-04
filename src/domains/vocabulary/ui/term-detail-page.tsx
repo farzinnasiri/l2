@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import type { Meaning } from "@/domains/vocabulary/model";
 import { useAuth } from "@/domains/identity/ui/auth-context";
@@ -22,8 +22,9 @@ import { api } from "../../../../convex/_generated/api";
 import { Id } from "../../../../convex/_generated/dataModel";
 import { termFromDoc } from "@/domains/vocabulary/client/projections";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
-import { useStartFocusedConversation } from "@/domains/coaching/client/use-start-focused-conversation";
 import { FEATURES } from "@/constants/features";
+import { useL2Coach, useL2Surface } from "@/domains/l2-presence/client/presence-context";
+import type { OmnipresentCoachExperience } from "@/domains/l2-presence/model";
 
 type SrsLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -49,8 +50,22 @@ export default function TermDetail() {
     const removeTerm = useMutation(api.domains.vocabulary.interface.remove);
     const generateMeanings = useAction(api.platform.ai.interface.generateMeanings);
     const { playSound } = useSoundEffects();
-    const { startFocusedConversation, isStarting } = useStartFocusedConversation();
+    const { open: openL2Coach } = useL2Coach();
     const [saving, setSaving] = useState(false);
+    const coachExperience = useMemo<OmnipresentCoachExperience | null>(() => termDoc ? ({
+        scopeKey: `term:${termDoc._id}`,
+        contextLabel: termDoc.term,
+        placeholder: "Ask about this term…",
+        expression: "thinking",
+        surface: { kind: "term", termId: termDoc._id },
+        prompts: [
+            { label: "Explain the nuance", message: "Explain the nuance of this term.", quickAction: "term_nuance" },
+            { label: "Help me remember it", message: "Give me a useful way to remember this term.", quickAction: "term_memory" },
+            { label: "Use it naturally", message: "Show me how to use this term naturally.", quickAction: "term_use" },
+        ],
+    }) : null, [termDoc]);
+
+    useL2Surface(coachExperience);
 
     // Form states
     const [termText, setTermText] = useState("");
@@ -193,7 +208,7 @@ export default function TermDetail() {
     const handleTalkWithL2 = async () => {
         if (!id) return;
         if (isDirty && !(await handleSave())) return;
-        await startFocusedConversation({ kind: "terms", source: "term_detail", termIds: [id as Id<"terms">] });
+        openL2Coach({ surface: { kind: "term", termId: id as Id<"terms"> } });
     };
 
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -222,8 +237,8 @@ export default function TermDetail() {
                     <ArrowLeft className="mr-2 h-4 w-4" /> Back
                 </Button>
                 <div className="flex gap-2">
-                    {FEATURES.CONVERSATION_FOCUS_ENABLED && <Button variant="outline" onClick={() => void handleTalkWithL2()} disabled={saving || isStarting}>
-                        {isStarting ? <Loader2 className="size-4 animate-spin" /> : <MessageCircle className="size-4" />}
+                    {FEATURES.CONVERSATION_FOCUS_ENABLED && FEATURES.OMNIPRESENT_COACH_AI_ENABLED && <Button variant="outline" onClick={() => void handleTalkWithL2()} disabled={saving}>
+                        <MessageCircle className="size-4" />
                         {isDirty ? "Save & talk with L2" : "Talk with L2"}
                     </Button>}
                     <Button

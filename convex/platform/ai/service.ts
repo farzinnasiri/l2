@@ -49,7 +49,26 @@ function getOpenRouterApiKey(): string {
 }
 
 function modelSupportsTemperature(model: string) {
-    return !/^(gpt-5|o[134])(?:[.-]|$)/i.test(model);
+    return model !== "chat-latest" && !/^(gpt-5|o[134])(?:[.-]|$)/i.test(model);
+}
+
+function usesMaxCompletionTokens(model: string) {
+    return model === "chat-latest" || /^(gpt-5|o[134])(?:[.-]|$)/i.test(model);
+}
+
+function tokenLimitOptions(route: AiModelRoute, maxTokens?: number) {
+    if (maxTokens === undefined) return {};
+    if (usesMaxCompletionTokens(route.model)) {
+        return { modelKwargs: { max_completion_tokens: maxTokens } };
+    }
+    return { maxTokens };
+}
+
+function tokenLimitTelemetry(route: AiModelRoute, maxTokens?: number) {
+    if (maxTokens === undefined) return {};
+    return usesMaxCompletionTokens(route.model)
+        ? { max_completion_tokens: maxTokens }
+        : { max_tokens: maxTokens };
 }
 
 function openAiModelOptions(
@@ -63,7 +82,7 @@ function openAiModelOptions(
         apiKey: getOpenAIApiKey(),
         model: route.model,
         ...(modelSupportsTemperature(route.model) && temperature !== undefined ? { temperature } : {}),
-        ...(maxTokens !== undefined ? { maxTokens } : {}),
+        ...tokenLimitOptions(route, maxTokens),
         ...(effort ? { reasoning: { effort } } : {}),
     };
 }
@@ -142,6 +161,7 @@ export async function observeLangChainCall<T>(
         modelParameters?: Record<string, unknown>;
         tools?: unknown[];
         baseUrl?: string;
+        properties?: Record<string, string | number | boolean>;
     },
     invoke: () => Promise<ObservedLangChainCall<T>>,
 ): Promise<T> {
@@ -154,6 +174,7 @@ export async function observeLangChainCall<T>(
             modelParameters: options.modelParameters,
             tools: options.tools,
             baseUrl: options.baseUrl,
+            properties: options.properties,
         },
         async () => {
             const result = await invoke();
@@ -186,6 +207,7 @@ export async function structuredOutput<T extends z.ZodType>(
         accessPlanKey?: string;
         maxTokens?: number;
         name: string;
+        telemetryProperties?: Record<string, string | number | boolean>;
     },
 ): Promise<z.infer<T>> {
     const kind = options.model;
@@ -208,11 +230,12 @@ export async function structuredOutput<T extends z.ZodType>(
             model: modelRoute.model,
             modelParameters: {
                 temperature,
-                ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+                ...tokenLimitTelemetry(modelRoute, options.maxTokens),
                 reasoning_effort: options.reasoningEffort ?? modelRoute.reasoningEffort,
                 fallback,
             },
             ...(modelRoute.provider === "openrouter" ? { baseUrl: "https://openrouter.ai/api/v1" } : {}),
+            properties: options.telemetryProperties,
         }, async () => {
             const result = await structured.invoke(prompt);
             if (result.parsed === null) {
@@ -249,7 +272,7 @@ export async function textOutput(
             model: modelRoute.model,
             modelParameters: {
                 temperature,
-                ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+                ...tokenLimitTelemetry(modelRoute, options.maxTokens),
                 reasoning_effort: modelRoute.reasoningEffort,
                 fallback,
             },
@@ -298,7 +321,7 @@ export async function webSearchTextOutput(
             model: modelRoute.model,
             modelParameters: {
                 temperature,
-                ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+                ...tokenLimitTelemetry(modelRoute, options.maxTokens),
                 reasoning_effort: modelRoute.reasoningEffort,
                 fallback,
             },

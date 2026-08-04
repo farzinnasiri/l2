@@ -74,6 +74,7 @@ const reserve = internalMutation({
     accessKey: v.string(),
     coachSessionId: v.optional(v.id("coachSessions")),
     generalConversationId: v.optional(v.id("chatSessions")),
+    generalConversationOrigin: v.optional(v.union(v.literal("chat"), v.literal("surface"))),
   },
   returns: reservationValidator,
   handler: async (ctx, args) => {
@@ -104,21 +105,23 @@ const reserve = internalMutation({
     const unrestricted = entitlement.unrestricted;
     const timeZone = schedule?.timeZone ?? "UTC";
     const localDate = localDateAt(now, timeZone);
-    const accessMode: "limited" | "available" | "unrestricted" = unrestricted ? "unrestricted" : appointment ? "available" : "limited";
+    const accessMode: "limited" | "available" | "unrestricted" = unrestricted
+      ? "unrestricted"
+      : appointment
+        ? "available"
+        : "limited";
     let leaseExpiresAt: number | undefined;
     const capability = coachCapabilityDefinition(args.capability);
 
     if (!unrestricted) {
       const flow = capability.structuredFlow;
       if (flow && !entitlement.settings.enabledStructuredFlows.includes(flow)) throw accessError("COACH_CAPABILITY_UNAVAILABLE");
-      if (args.capability === "general_conversation") {
-        if (appointment?.freeConversationEndsAt && now >= appointment.freeConversationEndsAt) throw accessError("COACH_FREE_CONVERSATION_ENDED");
-      } else if (args.coachSessionId) {
+      if (args.capability !== "general_conversation" && args.coachSessionId) {
         const session = await ctx.db.get(args.coachSessionId);
         if (!session || session.learningProfileId !== learningProfile._id) throw new ConvexError("Coach session not found");
         if (!appointment) throw accessError("COACH_CAPABILITY_UNAVAILABLE");
         leaseExpiresAt = appointment.endAt + entitlement.settings.structuredFlowGraceMinutes * 60_000;
-      } else if (!appointment) {
+      } else if (args.capability !== "general_conversation" && !appointment) {
         throw accessError(schedule ? "COACH_CAPABILITY_UNAVAILABLE" : "COACH_SCHEDULE_REQUIRED");
       }
     }
@@ -128,9 +131,12 @@ const reserve = internalMutation({
     if (!unrestricted && args.capability === "general_conversation" && !appointment) {
       const generalConversation = args.generalConversationId ? await ctx.db.get(args.generalConversationId) : null;
       if (!generalConversation || generalConversation.learningProfileId !== learningProfile._id) throw new ConvexError("General conversation not found");
-      const startsSession = generalConversation.limitedAccessLocalDate !== localDate;
+      const countsAsLimitedSession = args.generalConversationOrigin !== "surface";
+      const startsSession = countsAsLimitedSession && generalConversation.limitedAccessLocalDate !== localDate;
       const sessionTurnsUsed = startsSession ? 0 : (generalConversation.limitedTurnsUsed ?? 0);
-      if (sessionTurnsUsed >= entitlement.settings.limitedGeneralTurnsPerSession) throw accessError("COACH_SESSION_BUDGET_EXHAUSTED");
+      if (countsAsLimitedSession && sessionTurnsUsed >= entitlement.settings.limitedGeneralTurnsPerSession) {
+        throw accessError("COACH_SESSION_BUDGET_EXHAUSTED");
+      }
       if (startsSession && (usage?.limitedSessionsUsed ?? 0) >= entitlement.settings.limitedSessionsPerLocalDay) {
         throw accessError("COACH_DAILY_SESSION_BUDGET_EXHAUSTED");
       }
@@ -151,7 +157,7 @@ const reserve = internalMutation({
           policyVersion: entitlement.policyVersion,
           limitedTurnsReserved: 1,
           limitedTurnsUsed: 0,
-          limitedSessionsUsed: 1,
+          limitedSessionsUsed: startsSession ? 1 : 0,
           updatedAt: now,
         });
         usage = (await ctx.db.get(usageId))!;
@@ -193,7 +199,9 @@ const reserve = internalMutation({
     if (appointment && !appointment.arrivedAt) {
       await ctx.db.patch(appointment._id, { status: "attended", arrivedAt: now, updatedAt: now });
     }
-    if (appointment) leaseExpiresAt ??= appointment.endAt + entitlement.settings.structuredFlowGraceMinutes * 60_000;
+    if (appointment) {
+      leaseExpiresAt ??= appointment.endAt + entitlement.settings.structuredFlowGraceMinutes * 60_000;
+    }
     const claim = {
       learningProfileId: learningProfile._id,
       capability: storedCapability(args.capability),
@@ -206,7 +214,11 @@ const reserve = internalMutation({
       status: "reserved" as const,
       reservationReleasedAt: undefined,
       leaseExpiresAt,
-      generalChatSessionId: args.generalConversationId,
+      // Surface conversations are ephemeral page scopes. They share the daily
+      // turn and AI budgets, but must not create or restore a limited Chat session.
+      generalChatSessionId: args.generalConversationOrigin === "surface"
+        ? undefined
+        : args.generalConversationId,
       expiresAt: now + 10 * 60_000,
       createdAt: now,
       updatedAt: now,

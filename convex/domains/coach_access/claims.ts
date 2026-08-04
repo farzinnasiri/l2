@@ -1,7 +1,6 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
-import { resolveCoachEntitlement } from "./policy";
 import { coachCapabilityDefinition } from "./capabilities";
 import type { CoachCapability } from "../../../src/domains/coach-access/model";
 
@@ -76,23 +75,6 @@ async function applyConsumedAccounting(
           updatedAt: now,
         });
       }
-    }
-  }
-
-  if (claim.occurrenceId && claim.capability === "general_chat") {
-    const appointment = await ctx.db.get(claim.occurrenceId);
-    if (appointment && !appointment.freeConversationStartedAt) {
-      const profile = await ctx.db.get(claim.learningProfileId);
-      if (!profile) throw new ConvexError("Learning profile not found");
-      const entitlement = await resolveCoachEntitlement(ctx, profile.userId);
-      await ctx.db.patch(appointment._id, {
-        freeConversationStartedAt: now,
-        freeConversationEndsAt: Math.min(
-          appointment.endAt,
-          now + entitlement.settings.freeConversationMinutes * 60_000,
-        ),
-        updatedAt: now,
-      });
     }
   }
 }

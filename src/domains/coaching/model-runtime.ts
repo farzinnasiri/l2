@@ -3,6 +3,7 @@ import type { CoachMessage } from "@/domains/coaching/model";
 import type { ConversationFocusSource } from "@/domains/coaching/model-focus";
 import type { LanguageCode } from "@/domains/learning-profile/languages";
 import type { ReadingLabSession } from "@/domains/reading/model";
+import type { CoachSurfaceContext } from "@/domains/l2-presence/model";
 
 export type CoachProfile = Doc<"users"> & {
     learningProfileId: Doc<"learningProfiles">["_id"];
@@ -59,7 +60,17 @@ export type CoachQuickAction =
   | "term_use"
   | "terms_connect"
   | "terms_compare"
-  | "terms_use";
+  | "terms_use"
+  | "practice_hint"
+  | "practice_explain"
+  | "practice_miss"
+  | "home_next"
+  | "home_minimum"
+  | "reading_recommend"
+  | "reading_shortest"
+  | "terms_prioritize"
+  | "practice_mode"
+  | "reading_selection_explain";
 
 export type CoachTurnContext = {
   profile: CoachProfile;
@@ -71,4 +82,5 @@ export type CoachTurnContext = {
   conversationFocus?: ResolvedConversationFocus;
   openingInstruction?: string;
   coachBrief?: string;
+  surfaceContext?: CoachSurfaceContext;
 };

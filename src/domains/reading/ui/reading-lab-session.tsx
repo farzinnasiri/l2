@@ -29,6 +29,8 @@ import { FEATURES } from "@/constants/features";
 import { INTEREST_AREA_LABELS, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
 import { TTSSegment, useTTS } from "@/platform/audio/tts-context";
+import { L2Face } from "@/platform/sensory/l2-face/l2-face";
+import type { L2Expression } from "@/platform/sensory/model";
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
 import { Button } from "@/components/ui/button";
 import { ADJACENT_TOPICS } from "@/domains/reading/lab/topics";
@@ -180,14 +182,17 @@ function seededShuffle<T>(items: T[], seed: number): T[] {
 }
 
 function ReadingLabEmptyEntry({
+  isLeaving = false,
   onStart,
   onStartRoleplay,
   onStartGuidedLearning,
 }: {
+  isLeaving?: boolean;
   onStart: () => void;
   onStartRoleplay?: () => void;
   onStartGuidedLearning?: () => void;
 }) {
+  const [coachExpression, setCoachExpression] = useState<L2Expression>("happy");
   const flows = [
     { label: "Reading Lab", description: "Write a reading", icon: BookOpen, active: true, onClick: onStart },
     { label: "Roleplay", description: "Act out a scene", icon: MessageSquareText, active: Boolean(onStartRoleplay), onClick: onStartRoleplay },
@@ -196,37 +201,56 @@ function ReadingLabEmptyEntry({
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col items-center px-1 py-6">
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
-        className="text-center"
+    <div className={cn("mx-auto flex w-full max-w-xl flex-col items-center px-1 py-2", isLeaving && "pointer-events-none")}>
+      <div
+        className={cn(
+          "relative top-4 flex flex-col items-center text-center motion-reduce:animate-none",
+          isLeaving
+            ? "animate-out fade-out-0 slide-out-to-top-2 duration-150 [animation-fill-mode:forwards]"
+            : "animate-in fade-in-0 slide-in-from-bottom-2 duration-[220ms] ease-[var(--ease-out-quint)]",
+        )}
       >
+        <div className="mb-3 grid min-h-28 place-items-center">
+          <L2Face expression={coachExpression} size="companion" />
+        </div>
         <h2 className="text-2xl font-bold tracking-tight">Practice</h2>
-      </motion.div>
+      </div>
 
-      <div className="mt-8 grid w-full grid-cols-2 gap-3">
-        {flows.map((flow) => {
+      <div className="mt-5 grid w-full grid-cols-2 gap-3">
+        {flows.map((flow, index) => {
           const Icon = flow.icon;
+          const transitionClass = isLeaving
+            ? "animate-out fade-out-0 slide-out-to-top-3 duration-150 [animation-fill-mode:forwards] motion-reduce:animate-none"
+            : "animate-in fade-in-0 slide-in-from-bottom-2 duration-[220ms] ease-[var(--ease-out-quint)] motion-reduce:animate-none";
+          const transitionStyle = { animationDelay: `${isLeaving ? (flows.length - index - 1) * 25 : index * 35}ms` };
           if (flow.active) {
             return (
               <button
                 key={flow.label}
                 type="button"
-                onClick={flow.onClick}
+                style={transitionStyle}
+                onPointerEnter={() => setCoachExpression("excited")}
+                onPointerLeave={() => setCoachExpression("happy")}
+                onPointerDown={() => setCoachExpression("excited")}
+                onFocus={() => setCoachExpression("excited")}
+                onBlur={() => setCoachExpression("happy")}
+                onClick={() => {
+                  setCoachExpression("excited");
+                  flow.onClick?.();
+                }}
                 className={cn(
                   SURFACE_CARD,
-                  "group flex min-h-44 flex-col rounded-[2rem] p-5 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]",
+                  transitionClass,
+                  "group flex min-h-36 flex-col rounded-[2rem] p-4 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]",
                 )}
               >
                 <div className="flex items-start justify-between">
-                  <div className="flex size-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+                  <div className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
                     <Icon className="size-6" strokeWidth={1.9} />
                   </div>
                   <ChevronRight className="mt-1 size-5 text-muted-foreground transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] group-hover:translate-x-0.5 group-hover:text-primary" />
                 </div>
-                <div className="mt-auto pt-7">
+                <div className="mt-auto pt-3">
                   <span className="block text-lg font-bold tracking-tight">{flow.label}</span>
                   <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground">{flow.description}</p>
                 </div>
@@ -237,15 +261,16 @@ function ReadingLabEmptyEntry({
           return (
             <div
               key={flow.label}
-              className="flex min-h-44 flex-col rounded-[2rem] border border-dashed border-border/60 bg-background/45 p-5 opacity-45"
+              style={transitionStyle}
+              className={cn("flex min-h-36 flex-col rounded-[2rem] border border-dashed border-border/60 bg-background/45 p-4 opacity-45", transitionClass)}
             >
               <div className="flex items-start justify-between">
-                <div className="flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+                <div className="flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
                   <Icon className="size-6" strokeWidth={1.75} />
                 </div>
                 <span className="pt-1 text-[0.6875rem] font-bold uppercase text-muted-foreground">Soon</span>
               </div>
-              <div className="mt-auto pt-7">
+              <div className="mt-auto pt-3">
                 <span className="block text-lg font-bold tracking-tight text-muted-foreground">{flow.label}</span>
                 <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground/80">{flow.description}</p>
               </div>

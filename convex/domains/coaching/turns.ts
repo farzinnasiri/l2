@@ -34,6 +34,7 @@ export async function appendCoachTurn(
     coachContent: string;
     coachExpression?: Doc<"chatMessages">["expression"];
     accessClaimId?: Id<"coachAccessClaims">;
+    showInHistory?: boolean;
   },
 ) {
   const existing = await getCoachTurnByClientId(ctx, generalConversation, input.clientTurnId);
@@ -75,7 +76,7 @@ export async function appendCoachTurn(
   await ctx.db.patch(generalConversation._id, { turnCount, updatedAt: now });
   if (generalConversation.coachSessionId) {
     await ctx.db.patch(generalConversation.coachSessionId, {
-      historyVisible: true,
+      historyVisible: input.showInHistory ?? true,
       turnCount,
       updatedAt: now,
     });

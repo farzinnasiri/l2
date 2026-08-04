@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import {
   generalConversationRoleValidator,
   coachSessionModeValidator,
+  coachSessionOriginValidator,
   conversationFocusValidator,
   readingMetadataValidator,
   readingOriginValidator,
@@ -354,6 +355,8 @@ export default defineSchema({
     arrivedAt: v.optional(v.number()),
     cancelledAt: v.optional(v.number()),
     missedAt: v.optional(v.number()),
+    // Legacy persisted fields retained until old appointment rows age out.
+    // Runtime access no longer reads or writes them.
     freeConversationStartedAt: v.optional(v.number()),
     freeConversationEndsAt: v.optional(v.number()),
     createdAt: v.number(),
@@ -633,6 +636,7 @@ export default defineSchema({
   coachSessions: defineTable({
     learningProfileId: v.id("learningProfiles"),
     mode: coachSessionModeValidator,
+    origin: v.optional(coachSessionOriginValidator),
     historyVisible: v.boolean(),
     generalConversationId: v.optional(v.id("chatSessions")),
     // Migration-only: remove after the production backfill has run.

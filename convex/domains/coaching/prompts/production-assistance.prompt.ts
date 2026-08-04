@@ -1,0 +1,224 @@
+import { z } from "zod";
+import { structuredOutput } from "../../../platform/ai/service";
+import { LANGUAGES } from "../../../../src/domains/learning-profile/languages";
+import {
+  extractProductionContinuation,
+  extractProductionSlotHint,
+  type DraftCheckAssistance,
+  type ExpressMeaningAssistance,
+  type NextStepAssistance,
+  type ProductionAssistanceSurface,
+} from "../../../../src/domains/coaching/production-assistance";
+import type { CoachProfile } from "../../../../src/domains/coaching/model-runtime";
+
+const suggestionBaseSchema = z.object({
+  label: z.string(),
+  text: z.string(),
+  translation: z.string(),
+  assistanceDepth: z.enum(["chunk", "frame"]),
+});
+
+const generatedSuggestionSchema = z.union([
+  suggestionBaseSchema.extend({
+    completion: z.literal("ready"),
+    slot: z.null(),
+  }),
+  suggestionBaseSchema.extend({
+    completion: z.literal("requires_input"),
+    slot: z.object({
+      prompt: z.string(),
+      instruction: z.string(),
+      hints: z.array(z.string()).min(2).max(3),
+    }),
+  }),
+]);
+
+const nextStepSchema = z.object({
+  kind: z.literal("next_step"),
+  options: z.array(generatedSuggestionSchema).min(2).max(5),
+});
+
+const checkSchema = z.object({
+  kind: z.literal("check"),
+  verdict: z.enum(["clear", "suggestion", "fix"]),
+  label: z.string(),
+  title: z.string(),
+  explanation: z.string(),
+  replacement: z.string().nullable(),
+});
+
+const expressMeaningSchema = z.object({
+  kind: z.literal("express_meaning"),
+  options: z.array(generatedSuggestionSchema).min(2).max(5),
+});
+
+const LEVEL_GUIDANCE: Record<number, string> = {
+  1: "A1: use only common words and very short sentences of about 5-8 words. Avoid idioms and complex clauses.",
+  2: "A2: use basic daily-life vocabulary and short sentences of about 6-10 words. Use only simple connectors.",
+  3: "B1: use common vocabulary and concise natural sentences. One simple subordinate clause is fine.",
+  4: "B2: use natural everyday language with moderate variety, but avoid showing off.",
+  5: "C1: natural, nuanced language is appropriate, while keeping options easy to say aloud.",
+  6: "C2: use fully natural speech, including idiomatic wording where it genuinely fits.",
+};
+
+type PromptInput = {
+  profile: CoachProfile;
+  surface: ProductionAssistanceSurface;
+  draft: string;
+  meaning?: string;
+  conversationContext?: string;
+  learningTarget?: string;
+};
+
+function sharedContext(input: PromptInput, includeConversationContext = true) {
+  const language = LANGUAGES[input.profile.learningLanguage].label;
+  const level = LEVEL_GUIDANCE[input.profile.proficiencyLevel] ?? LEVEL_GUIDANCE[1];
+  return {
+    system: `Help a learner produce one message in ${language}. ${level}\nReturn only the requested structured result. Keep labels short and useful.`,
+    context: [
+      includeConversationContext && input.conversationContext
+        ? `Message they are replying to:\n${input.conversationContext}`
+        : null,
+      input.surface === "guided_learning" && input.learningTarget
+        ? `Current learning target: ${input.learningTarget}`
+        : null,
+      `Current draft:\n${input.draft || "(empty)"}`,
+    ].filter(Boolean).join("\n\n"),
+  };
+}
+
+export async function generateNextStep(input: PromptInput): Promise<NextStepAssistance> {
+  const { system, context } = sharedContext(input);
+  const hasDraft = Boolean(input.draft.trim());
+  const suggestionInstruction = hasDraft
+    ? `The learner already has a draft. The UI inserts option.text exactly at <CURSOR>, so option.text is a SUFFIX ONLY: return only words that come after the final word of CURRENT_DRAFT. Never include CURRENT_DRAFT or reconstruct the sentence from its beginning. Translation must translate only that suffix.
+
+Structural example: if CURRENT_DRAFT is "Mi piace perché<CURSOR>", a valid text is "mi fa sorridere" and an invalid text is "Mi piace perché mi fa sorridere".`
+    : `The learner has not started. option.text begins the message and replaces the empty draft.`;
+  const result = await structuredOutput(nextStepSchema, [
+    {
+      role: "system",
+      content: `${system}\nGive 2 to 5 distinct next moves. ${suggestionInstruction}
+
+Each option has one of two completion states:
+- "ready": text is grammatically complete and safe to send unchanged. Set slot to null.
+- "requires_input": text ends immediately before one meaningful terminal detail the learner must supply. Set slot.prompt to a short visible placeholder such as "add your reason", slot.instruction to one direct English instruction such as "Add why you chose it", and slot.hints to 2 or 3 short target-language possibilities that could correctly fill the slot.
+
+Use both states when they create genuinely different useful choices. A required-input option must have exactly one terminal slot, never a missing word in the middle. Its text must not end with terminal punctuation and must connect naturally to whatever replaces the slot. A ready option may end normally. Never put blanks, underscores, brackets, ellipses, or placeholder text inside text.
+
+Write labels, slot prompts, and slot instructions in concise natural English. Write text and slot hints in the learning language. Hints are read-only retrieval support, so each hint must fit directly after text without repeating text or completing more than the requested personal detail. Translation must translate text itself, including when text is a fragment. Set assistanceDepth to "chunk" for a short continuation or starter and "frame" for a longer structure.`,
+    },
+    {
+      role: "user",
+      content: hasDraft
+        ? `${context}\n\nCURRENT_DRAFT ends here:\n${input.draft.trimEnd()}<CURSOR>`
+        : context,
+    },
+  ], {
+    model: "productionAssistance",
+    reasoningEffort: "none",
+    maxTokens: 700,
+    name: "production_assistance_next_step",
+    accessPlanKey: input.profile.accessPlanKey,
+    telemetryProperties: {
+      "assistance.intent": "next_step",
+      "assistance.category": "generation",
+      "learner.proficiency": input.profile.proficiencyLevel,
+    },
+  });
+
+  return {
+    ...result,
+    options: result.options.map((option) => {
+      const text = hasDraft
+        ? extractProductionContinuation(input.draft, option.text)
+        : option.text.trim();
+      const insertion = hasDraft ? "append" as const : "replace" as const;
+      if (option.completion === "ready") {
+        return { ...option, insertion, text, slot: null };
+      }
+      return {
+        ...option,
+        insertion,
+        text,
+        slot: {
+          ...option.slot,
+          hints: [...new Set(option.slot.hints.map((hint) => extractProductionSlotHint(text, hint)))],
+        },
+      };
+    })
+      .filter((option) => option.text.length > 0),
+  };
+}
+
+export async function checkDraft(input: PromptInput): Promise<DraftCheckAssistance> {
+  const { system, context } = sharedContext(input, false);
+  return await structuredOutput(checkSchema, [
+    {
+      role: "system",
+      content: `${system}\nCheck only the supplied draft for the most useful grammar, wording, vocabulary, spelling, or naturalness issue. Write the label, title, and explanation in English. Check partial drafts too; never refuse because a thought is unfinished. If changing it helps, replacement must contain the complete revised draft in the learning language. Otherwise, replacement must be null.`,
+    },
+    { role: "user", content: context },
+  ], {
+    model: "productionAssistance",
+    reasoningEffort: "none",
+    maxTokens: 400,
+    name: "production_assistance_check",
+    accessPlanKey: input.profile.accessPlanKey,
+    telemetryProperties: {
+      "assistance.intent": "check",
+      "assistance.category": "evaluation",
+      "learner.proficiency": input.profile.proficiencyLevel,
+    },
+  });
+}
+
+export async function expressMeaning(input: PromptInput): Promise<ExpressMeaningAssistance> {
+  const { system, context } = sharedContext(input);
+  const generated = await structuredOutput(expressMeaningSchema, [
+    {
+      role: "system",
+      content: `${system}\nTurn the learner's meaning into 2 to 5 natural target-language options that replace the current draft.
+
+Each option has one of two completion states:
+- "ready": text is a complete, grammatically correct sentence that is safe to send unchanged. Set slot to null.
+- "requires_input": text is a correct sentence starter ending immediately before one personal terminal detail. Set slot.prompt to a short visible placeholder, slot.instruction to one direct English instruction naming what the learner must add, and slot.hints to 2 or 3 short target-language possibilities that could correctly fill the slot.
+
+Required-input text must connect naturally to the learner's answer, contain no terminal punctuation, and have exactly one terminal slot. Never put blanks, underscores, brackets, ellipses, or placeholder text inside text. Write labels, slot prompts, slot instructions, and translations in concise natural English. Write slot hints in the learning language. Hints are read-only retrieval support, so each must fit directly after text without repeating it. Translation translates text itself. Use the current draft only when it improves the result; do not repeat its idea or clauses unnecessarily.`,
+    },
+    { role: "user", content: `${context}\n\nWhat the learner wants to say:\n${input.meaning}` },
+  ], {
+    model: "productionAssistance",
+    reasoningEffort: "none",
+    maxTokens: 900,
+    name: "production_assistance_express_meaning",
+    accessPlanKey: input.profile.accessPlanKey,
+    telemetryProperties: {
+      "assistance.intent": "express_meaning",
+      "assistance.category": "generation",
+      "learner.proficiency": input.profile.proficiencyLevel,
+    },
+  });
+  return {
+    kind: "express_meaning",
+    options: generated.options.map((option) => {
+      if (option.completion === "ready") {
+        return {
+          ...option,
+          insertion: "replace" as const,
+          assistanceDepth: "rescue" as const,
+          slot: null,
+        };
+      }
+      return {
+        ...option,
+        insertion: "replace" as const,
+        assistanceDepth: "rescue" as const,
+        slot: {
+          ...option.slot,
+          hints: [...new Set(option.slot.hints.map((hint) => extractProductionSlotHint(option.text, hint)))],
+        },
+      };
+    }),
+  };
+}

@@ -43,7 +43,6 @@ export type CoachPolicySettings = {
   limitedGeneralTurnsPerLocalDay: number;
   limitedSessionsPerLocalDay: number;
   limitedGeneralTurnsPerSession: number;
-  freeConversationMinutes: number;
   maxGeneralTurnsPerSession: number;
   structuredFlowGraceMinutes: number;
   recurringEditsPerRollingWeek: number;
@@ -132,7 +131,6 @@ export type CoachAccessErrorCode =
   | "COACH_SCHEDULE_REQUIRED"
   | "COACH_CAPABILITY_UNAVAILABLE"
   | "COACH_DAILY_BUDGET_EXHAUSTED"
-  | "COACH_FREE_CONVERSATION_ENDED"
   | "COACH_WINDOW_ENDED"
   | "COACH_LEASE_EXPIRED"
   | "COACH_SCHEDULE_CONFLICT"
@@ -182,10 +180,6 @@ export type CoachAccessView = {
   nextAppointment: CoachAppointment | null;
   nextAvailabilityWindow: AvailabilityWindow | null;
   limitedChat: UsageBudget;
-  freeConversation: {
-    startedAt: number | null;
-    endsAt: number | null;
-  };
   capabilities: Record<CoachCapability, CapabilityDecision>;
   policy: CoachPolicySettings;
 };

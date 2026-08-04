@@ -1,0 +1,704 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAction } from "convex/react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { CornerDownRight, Lightbulb, ScanText } from "lucide-react";
+import { toast } from "sonner";
+import type { Id } from "../../../../convex/_generated/dataModel";
+import { api } from "../../../../convex/_generated/api";
+import type { L2Expression } from "@/platform/sensory/model";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
+import { useAudioRecorder } from "@/platform/audio/use-audio-recorder";
+import { convertBlobToBase64 } from "@/platform/audio/encoding";
+import {
+  captureProductionAssistanceEvent,
+  type ProductionAssistanceClientAction,
+} from "@/domains/coaching/client/production-assistance-observability";
+import { useProductionAssistance } from "@/domains/coaching/client/use-production-assistance";
+import type {
+  ProductionAssistanceIntent,
+  ProductionAssistanceSurface,
+  ProductionDraftTemplate,
+  ProductionSuggestion,
+} from "@/domains/coaching/production-assistance";
+import {
+  appendProductionContinuation,
+  extractProductionContinuation,
+  productionAssistanceAutoCheckCandidate,
+  productionAssistanceCheckKey,
+  productionAssistanceTextKey,
+  productionTemplateIsResolved,
+} from "@/domains/coaching/production-assistance";
+import {
+  PRODUCTION_ASSISTANCE_EASE,
+  ProductionCheckPanel,
+  ProductionDockAction,
+  ProductionExpressionPanel,
+  ProductionHelpEntry,
+  ProductionSuggestionPanel,
+  productionAssistanceCheckStatus,
+  type ProductionAssistanceRequestState,
+} from "@/domains/coaching/ui/production-assistance-view";
+import { cn } from "@/lib/utils";
+
+type CachedAssistance = {
+  key: string;
+  state: ProductionAssistanceRequestState;
+};
+
+type AssistanceCache = Partial<Record<ProductionAssistanceIntent, CachedAssistance>>;
+
+type DraftSelection = {
+  start: number;
+  end: number;
+};
+
+const EMPTY_REQUEST: ProductionAssistanceRequestState = { status: "idle", draft: "" };
+function assistanceCacheKey({
+  intent,
+  contextKey,
+  draft,
+  meaning,
+}: {
+  intent: ProductionAssistanceIntent;
+  contextKey: string;
+  draft: string;
+  meaning?: string;
+}) {
+  return JSON.stringify([
+    intent,
+    contextKey,
+    intent === "check" ? productionAssistanceCheckKey(draft) : productionAssistanceTextKey(draft),
+    intent === "express_meaning" ? productionAssistanceTextKey(meaning ?? "") : "",
+  ]);
+}
+
+function errorMessage(error: unknown) {
+  if (!(error instanceof Error)) return "L2 could not help with that yet.";
+  if (error.message.includes("AI_DAILY_LIMIT")) return "That’s enough AI help for today.";
+  if (error.message.includes("Complete this language setup")) return "Finish setting up this language first.";
+  return "L2 could not help with that yet.";
+}
+
+export function AdaptiveProductionDock({
+  learningProfileId,
+  surface,
+  expression,
+  targetLabel,
+  conversationContext,
+  draft,
+  isWaiting,
+  disabled,
+  activeTemplate,
+  onReplaceDraft,
+  onActiveTemplateChange,
+  onSendBlockedChange,
+}: {
+  learningProfileId: Id<"learningProfiles">;
+  surface: ProductionAssistanceSurface;
+  expression: L2Expression;
+  targetLabel?: string;
+  conversationContext?: string;
+  draft: string;
+  isWaiting: boolean;
+  disabled: boolean;
+  activeTemplate: ProductionDraftTemplate | null;
+  onReplaceDraft: (text: string, selection?: DraftSelection) => void;
+  onActiveTemplateChange: (template: ProductionDraftTemplate | null) => void;
+  onSendBlockedChange: (blocked: boolean) => void;
+}) {
+  const reduceMotion = useReducedMotion();
+  const { playSound } = useSoundEffects();
+  const requestAssistance = useProductionAssistance({
+    learningProfileId,
+    surface,
+    conversationContext,
+    learningTarget: targetLabel,
+  });
+  const transcribeAudio = useAction(api.platform.ai.interface.transcribe);
+  const {
+    isRecording,
+    startRecording,
+    stopRecording,
+    cancelRecording,
+    error: recordingError,
+  } = useAudioRecorder();
+  const [activePanel, setActivePanel] = useState<ProductionAssistanceIntent | null>(null);
+  const [requests, setRequests] = useState<Record<ProductionAssistanceIntent, ProductionAssistanceRequestState>>({
+    next_step: EMPTY_REQUEST,
+    check: EMPTY_REQUEST,
+    express_meaning: EMPTY_REQUEST,
+  });
+  const [meaning, setMeaning] = useState("");
+  const [transcribing, setTranscribing] = useState(false);
+  const [invitationVisible, setInvitationVisible] = useState(false);
+  const [invitationIndex, setInvitationIndex] = useState(0);
+  const [engaged, setEngaged] = useState(false);
+  const activeTemplateRef = useRef<ProductionDraftTemplate | null>(null);
+  const draftRef = useRef(draft);
+  const meaningRef = useRef(meaning);
+  const previousMeaningKey = useRef(productionAssistanceTextKey(meaning));
+  const assistanceCache = useRef<AssistanceCache>({});
+  const previousDraftKey = useRef(productionAssistanceTextKey(draft));
+  const previousCheckKey = useRef(productionAssistanceCheckKey(draft));
+  const trustedGeneratedDraftKey = useRef("");
+  const assistanceContextKey = JSON.stringify([
+    learningProfileId,
+    surface,
+    conversationContext ?? "",
+    targetLabel ?? "",
+  ]);
+  const previousAssistanceContextKey = useRef(assistanceContextKey);
+  const requestVersions = useRef<Record<ProductionAssistanceIntent, number>>({
+    next_step: 0,
+    check: 0,
+    express_meaning: 0,
+  });
+  const inFlightRequestKeys = useRef<Partial<Record<ProductionAssistanceIntent, string>>>({});
+  const engagementTimerRef = useRef<number | null>(null);
+
+  const checkRequest = requests.check;
+  const currentCheckStatus = productionAssistanceCheckStatus(checkRequest);
+  const busy = disabled || isWaiting || transcribing || isRecording;
+  const currentDraftCheckKey = productionAssistanceCheckKey(draft);
+  const currentDraftAssistanceKey = productionAssistanceTextKey(draft);
+  const currentAutoCheckCandidate = productionAssistanceAutoCheckCandidate(draft);
+  const currentCheckCacheKey = assistanceCacheKey({
+    intent: "check",
+    contextKey: assistanceContextKey,
+    draft,
+  });
+  const nextStepAction = draft.trim()
+    ? { label: "Keep me going", icon: CornerDownRight }
+    : { label: "Help me start", icon: Lightbulb };
+
+  const track = useCallback((
+    action: ProductionAssistanceClientAction,
+    intent: ProductionAssistanceIntent,
+    properties: Record<string, string | number | boolean> = {},
+  ) => {
+    captureProductionAssistanceEvent({
+      action,
+      intent,
+      surface,
+      draftCharacterCount: draftRef.current.length,
+      properties,
+    });
+  }, [surface]);
+
+  const setRequest = useCallback((intent: ProductionAssistanceIntent, state: ProductionAssistanceRequestState) => {
+    setRequests((current) => ({ ...current, [intent]: state }));
+  }, []);
+
+  const clearActiveTemplate = useCallback((
+    outcome?: "completed" | "abandoned" | "replaced_by_ready" | "replaced_by_template" | "context_changed",
+  ) => {
+    const current = activeTemplateRef.current;
+    if (current && outcome) {
+      track("template_resolved", current.intent, {
+        "template.outcome": outcome,
+        "assistance.depth": current.assistanceDepth,
+      });
+    }
+    activeTemplateRef.current = null;
+    onActiveTemplateChange(null);
+    onSendBlockedChange(false);
+  }, [onActiveTemplateChange, onSendBlockedChange, track]);
+
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+
+  useEffect(() => {
+    activeTemplateRef.current = activeTemplate;
+  }, [activeTemplate]);
+
+  useEffect(() => {
+    meaningRef.current = meaning;
+    const meaningKey = productionAssistanceTextKey(meaning);
+    if (previousMeaningKey.current === meaningKey) return;
+    previousMeaningKey.current = meaningKey;
+    requestVersions.current.express_meaning += 1;
+    delete assistanceCache.current.express_meaning;
+  }, [meaning]);
+
+  const runAssistance = useCallback(async (
+    intent: ProductionAssistanceIntent,
+    source: "automatic" | "manual",
+    statedMeaning?: string,
+  ) => {
+    const requestDraft = draftRef.current;
+    const requestDraftKey = intent === "check"
+      ? productionAssistanceCheckKey(requestDraft)
+      : productionAssistanceTextKey(requestDraft);
+    const requestCacheKey = assistanceCacheKey({
+      intent,
+      contextKey: assistanceContextKey,
+      draft: requestDraft,
+      meaning: statedMeaning,
+    });
+    const cached = assistanceCache.current[intent];
+    if (cached?.key === requestCacheKey && cached.state.status === "success") {
+      setRequest(intent, { ...cached.state, draft: requestDraft });
+      track("cache_hit", intent, { "assistance.source": source });
+      return;
+    }
+    if (inFlightRequestKeys.current[intent] === requestCacheKey) {
+      track("request_deduplicated", intent, { "assistance.source": source });
+      return;
+    }
+    const requestId = crypto.randomUUID();
+    const version = ++requestVersions.current[intent];
+    inFlightRequestKeys.current[intent] = requestCacheKey;
+    setRequest(intent, { status: "loading", draft: requestDraft });
+    track("request", intent, {
+      "assistance.source": source,
+      "request.id": requestId,
+    });
+
+    try {
+      const result = await requestAssistance({
+        intent,
+        draft: requestDraft,
+        meaning: statedMeaning,
+        requestId,
+      });
+      const currentDraft = draftRef.current;
+      const currentDraftKey = intent === "check"
+        ? productionAssistanceCheckKey(currentDraft)
+        : productionAssistanceTextKey(currentDraft);
+      const draftStillMatches = currentDraftKey === requestDraftKey;
+      const meaningStillMatches = intent !== "express_meaning"
+        || productionAssistanceTextKey(meaningRef.current)
+          === productionAssistanceTextKey(statedMeaning ?? "");
+      if (requestVersions.current[intent] !== version || !draftStillMatches || !meaningStillMatches) return;
+      const completed = { status: "success", result, draft: currentDraft } as const;
+      setRequest(intent, completed);
+      assistanceCache.current[intent] = { key: requestCacheKey, state: completed };
+      track("response", intent, {
+        "assistance.source": source,
+        "request.id": requestId,
+        "result.option_count": "options" in result ? result.options.length : 0,
+        "result.verdict": result.kind === "check" ? result.verdict : "none",
+        "result.required_input_count": "options" in result
+          ? result.options.filter((option) => option.completion === "requires_input").length
+          : 0,
+        "result.slot_hint_count": "options" in result
+          ? result.options.reduce(
+            (total, option) => total + (option.completion === "requires_input" ? option.slot.hints.length : 0),
+            0,
+          )
+          : 0,
+      });
+      if (source === "manual") {
+        if (result.kind === "check" && result.verdict !== "clear") {
+          playSound("notification.warning");
+        } else if (result.kind === "check") {
+          playSound("notification.success");
+        } else {
+          playSound("notification.info");
+        }
+      }
+    } catch (error) {
+      if (requestVersions.current[intent] !== version) return;
+      setRequest(intent, {
+        status: "error",
+        error: errorMessage(error),
+        draft: requestDraft,
+      });
+      track("failure", intent, {
+        "assistance.source": source,
+        "request.id": requestId,
+        "error.type": error instanceof Error ? error.name : "UnknownError",
+      });
+    } finally {
+      if (inFlightRequestKeys.current[intent] === requestCacheKey) {
+        delete inFlightRequestKeys.current[intent];
+      }
+    }
+  }, [assistanceContextKey, playSound, requestAssistance, setRequest, track]);
+
+  useEffect(() => {
+    if (!activeTemplate) {
+      onSendBlockedChange(false);
+      return;
+    }
+    if (!draft.trim()) {
+      clearActiveTemplate("abandoned");
+      return;
+    }
+    if (!draft.startsWith(activeTemplate.fixedDraft)) {
+      clearActiveTemplate("abandoned");
+      return;
+    }
+    if (productionTemplateIsResolved(activeTemplate, draft)) {
+      onSendBlockedChange(false);
+      return;
+    }
+    onSendBlockedChange(true);
+  }, [activeTemplate, clearActiveTemplate, draft, onSendBlockedChange]);
+
+  useEffect(() => () => onSendBlockedChange(false), [onSendBlockedChange]);
+
+  useEffect(() => () => {
+    if (engagementTimerRef.current) window.clearTimeout(engagementTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    const contextChanged = previousAssistanceContextKey.current !== assistanceContextKey;
+    const draftChanged = previousDraftKey.current !== currentDraftAssistanceKey;
+    const priorKey = previousCheckKey.current;
+    const checkKeyChanged = priorKey !== currentDraftCheckKey;
+
+    if (contextChanged) {
+      clearActiveTemplate("context_changed");
+      trustedGeneratedDraftKey.current = "";
+      assistanceCache.current = {};
+      requestVersions.current.next_step += 1;
+      requestVersions.current.check += 1;
+      requestVersions.current.express_meaning += 1;
+    } else {
+      if (draftChanged) {
+        delete assistanceCache.current.next_step;
+        delete assistanceCache.current.express_meaning;
+        requestVersions.current.next_step += 1;
+        requestVersions.current.express_meaning += 1;
+      }
+      if (checkKeyChanged) {
+        delete assistanceCache.current.check;
+        requestVersions.current.check += 1;
+      }
+    }
+
+    previousAssistanceContextKey.current = assistanceContextKey;
+    previousDraftKey.current = currentDraftAssistanceKey;
+    previousCheckKey.current = currentDraftCheckKey;
+
+    setRequests((current) => {
+      const canPreserveCheck = !contextChanged
+        && priorKey === currentDraftCheckKey
+        && productionAssistanceCheckKey(current.check.draft) === currentDraftCheckKey;
+      return {
+        next_step: contextChanged || draftChanged
+          ? { ...EMPTY_REQUEST, draft }
+          : current.next_step,
+        check: canPreserveCheck
+          ? { ...current.check, draft }
+          : { ...EMPTY_REQUEST, draft },
+        express_meaning: contextChanged || draftChanged
+          ? { ...EMPTY_REQUEST, draft }
+          : current.express_meaning,
+      };
+    });
+  }, [assistanceContextKey, clearActiveTemplate, currentDraftAssistanceKey, currentDraftCheckKey, draft]);
+
+  useEffect(() => {
+    if (!currentAutoCheckCandidate
+      || disabled
+      || isWaiting
+      || activeTemplate
+      || trustedGeneratedDraftKey.current === currentDraftCheckKey
+      || assistanceCache.current.check?.key === currentCheckCacheKey) return;
+    const timer = window.setTimeout(() => {
+      if (productionAssistanceAutoCheckCandidate(draftRef.current) !== currentAutoCheckCandidate) return;
+      track("auto_check", "check");
+      void runAssistance("check", "automatic");
+    }, 2_400);
+    return () => window.clearTimeout(timer);
+  }, [activeTemplate, currentAutoCheckCandidate, currentCheckCacheKey, currentDraftCheckKey, disabled, isWaiting, runAssistance, track]);
+
+  useEffect(() => {
+    setInvitationVisible(Boolean(activeTemplate));
+    if (activeTemplate) return;
+    if (isWaiting) return;
+    const timer = window.setTimeout(() => {
+      setInvitationIndex((current) => current + 1);
+      setInvitationVisible(true);
+    }, draft.trim() ? 1_500 : 1_900);
+    return () => window.clearTimeout(timer);
+  }, [activeTemplate, draft, isWaiting]);
+
+  useEffect(() => {
+    if (recordingError) toast.error(recordingError);
+  }, [recordingError]);
+
+  useEffect(() => {
+    if (!isWaiting) return;
+    setActivePanel(null);
+    cancelRecording();
+  }, [cancelRecording, isWaiting]);
+
+  const cue = useMemo(() => {
+    if (activeTemplate) return activeTemplate.instruction;
+    if (currentCheckStatus === "issue") {
+      const options = ["I found one thing.", "Want to fix one small thing?", "There’s one bit worth a look."];
+      return options[invitationIndex % options.length];
+    }
+    if (currentCheckStatus === "clear") {
+      const options = ["This looks ready.", "That works.", "I think you’ve got it."];
+      return options[invitationIndex % options.length];
+    }
+    if (!draft.trim()) {
+      const options = targetLabel
+        ? [`Want help with ${targetLabel}?`, "Not sure how to start?", "Want some help?"]
+        : ["Want some help?", "Not sure how to start?", "Need a little help?"];
+      return options[invitationIndex % options.length];
+    }
+    const options = ["Stuck?", "Want another way to say it?", "Need a small nudge?"];
+    return options[invitationIndex % options.length];
+  }, [activeTemplate, currentCheckStatus, draft, invitationIndex, targetLabel]);
+
+  const faceExpression: L2Expression = isWaiting || transcribing
+    ? "thinking"
+    : engaged
+      ? "excited"
+      : activePanel
+        ? "happy"
+        : expression;
+
+  const togglePanel = useCallback((intent: ProductionAssistanceIntent) => {
+    if (engagementTimerRef.current) window.clearTimeout(engagementTimerRef.current);
+    setEngaged(true);
+    engagementTimerRef.current = window.setTimeout(() => {
+      engagementTimerRef.current = null;
+      setEngaged(false);
+    }, 420);
+    setActivePanel((current) => {
+      const next = current === intent ? null : intent;
+      playSound(next ? (current ? "navigation.tab" : "overlay.expand") : "overlay.collapse");
+      track(next ? "open" : "close", intent);
+      return next;
+    });
+  }, [playSound, track]);
+
+  const openNextStep = () => {
+    if (activeTemplate) return;
+    const opening = activePanel !== "next_step";
+    togglePanel("next_step");
+    if (opening && requests.next_step.status !== "loading") {
+      void runAssistance("next_step", "manual");
+    }
+  };
+
+  const openCheck = () => {
+    if (activeTemplate) return;
+    if (!draft.trim()) {
+      setRequest("check", {
+        status: "error",
+        error: "Write something first.",
+        draft,
+      });
+      if (activePanel !== "check") togglePanel("check");
+      return;
+    }
+    const opening = activePanel !== "check";
+    togglePanel("check");
+    const checkedDraftMatches = productionAssistanceCheckKey(checkRequest.draft) === currentDraftCheckKey;
+    if (opening && checkRequest.status !== "loading" && (!checkedDraftMatches || checkRequest.status !== "success")) {
+      void runAssistance("check", "manual");
+    }
+  };
+
+  const openExpressionHelp = () => {
+    togglePanel("express_meaning");
+  };
+
+  const requestExpressionHelp = () => {
+    if (!meaning.trim()) return;
+    void runAssistance("express_meaning", "manual", meaning.trim());
+  };
+
+  const handleMeaningVoice = async () => {
+    if (isRecording) {
+      setTranscribing(true);
+      track("voice_stop", "express_meaning");
+      try {
+        const audio = await stopRecording();
+        if (!audio) return;
+        const transcription = await transcribeAudio({
+          base64Audio: await convertBlobToBase64(audio),
+          mimeType: audio.type,
+        });
+        setMeaning((current) => current.trim() ? `${current.trim()} ${transcription}` : transcription);
+        track("voice_complete", "express_meaning", {
+          "transcription.character_count": transcription.length,
+        });
+      } catch (error) {
+        toast.error(errorMessage(error));
+        track("voice_failure", "express_meaning");
+      } finally {
+        setTranscribing(false);
+      }
+      return;
+    }
+
+    try {
+      await startRecording();
+      track("voice_start", "express_meaning");
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+
+  const selectSuggestion = (
+    intent: "next_step" | "express_meaning",
+    option: ProductionSuggestion,
+  ) => {
+    const normalizedContinuation = intent === "next_step"
+      ? extractProductionContinuation(draftRef.current, option.text)
+      : option.text;
+    playSound("interaction.confirm");
+    track("select", intent, {
+      "suggestion.label": option.label,
+      "assistance.depth": option.assistanceDepth,
+      "suggestion.completion": option.completion,
+      "suggestion.insertion": option.insertion,
+      "suggestion.repeated_draft_removed": normalizedContinuation !== option.text.trim(),
+    });
+    const fixedDraft = option.insertion === "append"
+      ? appendProductionContinuation(draftRef.current, normalizedContinuation)
+      : option.text.trim();
+    if (option.completion === "requires_input") {
+      clearActiveTemplate("replaced_by_template");
+      const nextTemplate: ProductionDraftTemplate = {
+        intent,
+        fixedDraft,
+        prompt: option.slot.prompt,
+        instruction: option.slot.instruction,
+        hints: option.slot.hints ?? [],
+        assistanceDepth: option.assistanceDepth,
+      };
+      activeTemplateRef.current = nextTemplate;
+      onActiveTemplateChange(nextTemplate);
+      onSendBlockedChange(true);
+      onReplaceDraft(fixedDraft);
+      track("template_started", intent, {
+        "assistance.depth": option.assistanceDepth,
+      });
+    } else {
+      clearActiveTemplate("replaced_by_ready");
+      trustedGeneratedDraftKey.current = productionAssistanceCheckKey(fixedDraft);
+      onReplaceDraft(fixedDraft);
+    }
+    if (intent === "express_meaning") {
+      setMeaning("");
+      setRequest("express_meaning", { ...EMPTY_REQUEST, draft: fixedDraft });
+    }
+    setActivePanel(null);
+  };
+
+  return (
+    <section aria-label="Production help" className="relative z-10 grid">
+      <div className={cn(
+        "order-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-border/55 px-3 sm:gap-3 sm:px-4",
+        activeTemplate ? "min-h-[3.5rem] py-2" : "min-h-[4.35rem] gap-y-2 py-2.5",
+      )}>
+        <ProductionHelpEntry
+          expression={faceExpression}
+          status={currentCheckStatus}
+          active={activePanel === "express_meaning"}
+          disabled={busy}
+          label={cue}
+          labelVisible={invitationVisible && !isWaiting}
+          templateActive={Boolean(activeTemplate)}
+          onClick={openExpressionHelp}
+          onEngaged={setEngaged}
+        />
+
+        {!activeTemplate && (
+          <div className="col-span-2 ml-auto flex shrink-0 items-center gap-1 sm:col-auto sm:gap-1.5">
+            <ProductionDockAction
+              label={nextStepAction.label}
+              icon={nextStepAction.icon}
+              active={activePanel === "next_step"}
+              recommended={!draft.trim()}
+              loading={requests.next_step.status === "loading"}
+              disabled={busy}
+              onClick={openNextStep}
+            />
+            <ProductionDockAction
+              label="Check my words"
+              icon={ScanText}
+              active={activePanel === "check"}
+              recommended={currentCheckStatus === "issue"}
+              loading={currentCheckStatus === "checking"}
+              issue={currentCheckStatus === "issue"}
+              disabled={busy}
+              onClick={openCheck}
+            />
+          </div>
+        )}
+      </div>
+
+      <div
+        aria-hidden={!activePanel || isWaiting}
+        inert={!activePanel || isWaiting}
+        className={cn(
+          "order-1 grid transition-[grid-template-rows] ease-[var(--ease-out-quint)]",
+          reduceMotion ? "duration-0" : "duration-200",
+          activePanel && !isWaiting
+            ? "grid-rows-[1fr]"
+            : "pointer-events-none grid-rows-[0fr]",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="px-3 pb-2.5 pt-3 sm:px-4">
+            <AnimatePresence initial={false} mode="wait">
+              {activePanel && (
+                <motion.div
+                  key={activePanel}
+                  initial={reduceMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, transform: "translateY(4px)" }}
+                  animate={{ opacity: 1, transform: "translateY(0px)" }}
+                  exit={reduceMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, transform: "translateY(-3px)" }}
+                  transition={{ duration: reduceMotion ? 0.08 : 0.16, ease: PRODUCTION_ASSISTANCE_EASE }}
+                >
+                  {activePanel === "next_step" && (
+                    <ProductionSuggestionPanel
+                      state={requests.next_step}
+                      onRetry={() => void runAssistance("next_step", "manual")}
+                      onSelect={(option) => selectSuggestion("next_step", option)}
+                      onEngaged={setEngaged}
+                    />
+                  )}
+                  {activePanel === "check" && (
+                    <ProductionCheckPanel
+                      state={requests.check}
+                      onRetry={() => void runAssistance("check", "manual")}
+                      onUse={(replacement) => {
+                        playSound("interaction.confirm");
+                        track("select_replacement", "check");
+                        trustedGeneratedDraftKey.current = productionAssistanceCheckKey(replacement);
+                        onReplaceDraft(replacement);
+                        setActivePanel(null);
+                      }}
+                    />
+                  )}
+                  {activePanel === "express_meaning" && (
+                    <ProductionExpressionPanel
+                      meaning={meaning}
+                      state={requests.express_meaning}
+                      recording={isRecording}
+                      transcribing={transcribing}
+                      onMeaningChange={setMeaning}
+                      onVoice={() => void handleMeaningVoice()}
+                      onRequest={requestExpressionHelp}
+                      onBack={() => setRequest("express_meaning", { ...EMPTY_REQUEST, draft })}
+                      onRetry={requestExpressionHelp}
+                      onSelect={(option) => selectSuggestion("express_meaning", option)}
+                      onEngaged={setEngaged}
+                    />
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

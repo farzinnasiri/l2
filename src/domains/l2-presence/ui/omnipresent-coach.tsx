@@ -1,0 +1,484 @@
+"use client";
+
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowDown, ArrowUp, Loader2, Mic, Square, X } from "lucide-react";
+import { useAction } from "convex/react";
+import { toast } from "sonner";
+import type {
+  CoachSurfaceRef,
+  OmnipresentCoachExperience,
+  OmnipresentCoachPrompt,
+  OpenL2CoachRequest,
+} from "@/domains/l2-presence/model";
+import {
+  DraggableL2Companion,
+  type L2CompanionAnchor,
+} from "@/platform/sensory/l2-face/draggable-l2-companion";
+import { L2Face } from "@/platform/sensory/l2-face/l2-face";
+import type { L2Expression } from "@/platform/sensory/model";
+import { convertBlobToBase64 } from "@/platform/audio/encoding";
+import { LiveWaveform } from "@/platform/audio/live-waveform";
+import { useAudioRecorder } from "@/platform/audio/use-audio-recorder";
+import { Button } from "@/components/ui/button";
+import {
+  COMPOSER_MIC_CLASS,
+  COMPOSER_SEND_CLASS,
+  COMPOSER_SURFACE_CLASS,
+  ComposerLanguageCharacters,
+  ComposerSendReveal,
+} from "@/domains/coaching/ui/composer-parts";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
+import { cn } from "@/lib/utils";
+import { api } from "../../../../convex/_generated/api";
+import styles from "./omnipresent-coach.module.css";
+import { useSurfaceCoachSession } from "@/domains/l2-presence/client/use-surface-coach-session";
+import { createWideEvent } from "@/platform/observability/wide-events";
+
+export function OmnipresentCoach({
+  experience,
+  surface = experience.surface,
+  scopeKey = experience.scopeKey,
+  activation,
+  expression = experience.expression,
+}: {
+  experience: OmnipresentCoachExperience;
+  surface?: CoachSurfaceRef;
+  scopeKey?: string;
+  activation?: (OpenL2CoachRequest & { id: number }) | null;
+  expression?: L2Expression;
+}) {
+  const panelId = useId();
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const scrollCompletionTimerRef = useRef<number | null>(null);
+  const handledActivationRef = useRef(0);
+  const atLatestRef = useRef(true);
+  const previousMessageCountRef = useRef(0);
+  const openedAtRef = useRef<number | null>(null);
+  const reduceMotion = useReducedMotion();
+  const { language } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<L2CompanionAnchor>({ edge: "right", left: 0, top: 160, size: 82 });
+  const [dragging, setDragging] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [transcribing, setTranscribing] = useState(false);
+  const [atLatest, setAtLatest] = useState(true);
+  const [newMessageCount, setNewMessageCount] = useState(0);
+  const { messages, responding, send } = useSurfaceCoachSession({
+    scopeKey,
+    surface,
+  });
+  const transcribeAudio = useAction(api.platform.ai.interface.transcribe);
+  const {
+    isRecording,
+    startRecording,
+    stopRecording,
+    cancelRecording,
+    audioStream,
+    error: recordingError,
+    duration,
+  } = useAudioRecorder();
+  const showPrompts = messages.length === 0 && !draft.trim() && !isRecording && !transcribing;
+  const contextLabel = activation?.contextLabel ?? experience.contextLabel;
+  const placeholder = activation?.placeholder ?? experience.placeholder;
+  const prompts = activation?.prompts ?? experience.prompts;
+
+  const trackPanelInteraction = useCallback((action: "open" | "close", source: string) => {
+    const event = createWideEvent("omnipresent_coach_interaction")
+      .set("coach.action", action)
+      .set("coach.source", source)
+      .set("surface.kind", surface.kind)
+      .set("conversation.message_count", messages.length);
+    if (action === "close" && openedAtRef.current !== null) {
+      event.setTiming("panel_open", Date.now() - openedAtRef.current);
+      openedAtRef.current = null;
+    }
+    if (action === "open") openedAtRef.current = Date.now();
+    event.success().emit();
+  }, [messages.length, surface.kind]);
+
+  useEffect(() => {
+    if (open && window.matchMedia("(min-width: 640px)").matches) {
+      window.setTimeout(() => inputRef.current?.focus(), reduceMotion ? 0 : 180);
+    }
+  }, [open, reduceMotion]);
+
+  const resizeInput = useCallback(() => {
+    const element = inputRef.current;
+    if (!element) return;
+    element.style.height = "0px";
+    const nextHeight = Math.min(element.scrollHeight, 200);
+    element.style.height = `${nextHeight}px`;
+    element.style.overflowY = element.scrollHeight > 200 ? "auto" : "hidden";
+  }, []);
+
+  useLayoutEffect(() => {
+    resizeInput();
+  }, [draft, resizeInput]);
+
+  useEffect(() => {
+    const element = inputRef.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(resizeInput);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [open, resizeInput]);
+
+  useEffect(() => {
+    if (recordingError) toast.error(recordingError);
+  }, [recordingError]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollCompletionTimerRef.current !== null) window.clearTimeout(scrollCompletionTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!activation || handledActivationRef.current === activation.id) return;
+    handledActivationRef.current = activation.id;
+    if (!open) trackPanelInteraction("open", activation.message ? "page_action" : "page_control");
+    setOpen(true);
+    if (activation.message) void send(activation.message, activation.quickAction);
+  }, [activation, open, send, trackPanelInteraction]);
+
+  const setLatestState = useCallback((latest: boolean) => {
+    atLatestRef.current = latest;
+    setAtLatest(latest);
+    if (latest) setNewMessageCount(0);
+  }, []);
+
+  const handleMessagesScroll = useCallback(() => {
+    const element = messagesRef.current;
+    if (!element) return;
+    const distanceFromLatest = element.scrollHeight - element.scrollTop - element.clientHeight;
+    setLatestState(distanceFromLatest <= 24);
+  }, [setLatestState]);
+
+  const scrollToLatest = useCallback((behavior: ScrollBehavior = "smooth") => {
+    const element = messagesRef.current;
+    if (!element) return;
+    if (scrollCompletionTimerRef.current !== null) window.clearTimeout(scrollCompletionTimerRef.current);
+    atLatestRef.current = true;
+    setAtLatest(true);
+    setNewMessageCount(0);
+    element.scrollTo({ top: element.scrollHeight, behavior: reduceMotion ? "auto" : behavior });
+    scrollCompletionTimerRef.current = window.setTimeout(() => {
+      const current = messagesRef.current;
+      if (!current) return;
+      setLatestState(current.scrollHeight - current.scrollTop - current.clientHeight <= 24);
+    }, reduceMotion || behavior === "auto" ? 0 : 320);
+  }, [reduceMotion, setLatestState]);
+
+  useLayoutEffect(() => {
+    const addedMessages = Math.max(0, messages.length - previousMessageCountRef.current);
+    previousMessageCountRef.current = messages.length;
+    if (!messagesRef.current) return;
+
+    if (atLatestRef.current) {
+      scrollToLatest("auto");
+    } else if (addedMessages > 0) {
+      setNewMessageCount((count) => count + addedMessages);
+    }
+  }, [messages.length, responding, scrollToLatest]);
+
+  const submitDraft = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const text = draft.trim();
+    if (!text || responding) return;
+    setDraft("");
+    const sent = await send(text);
+    if (!sent) setDraft(text);
+  };
+
+  const selectPrompt = async (prompt: OmnipresentCoachPrompt) => {
+    await send(prompt.message, prompt.quickAction);
+  };
+
+  const closeCoach = (source = "close_button") => {
+    if (isRecording) cancelRecording();
+    trackPanelInteraction("close", source);
+    setOpen(false);
+  };
+
+  const handleDraggingChange = (nextDragging: boolean) => {
+    setDragging(nextDragging);
+    if (!nextDragging) return;
+    if (isRecording) cancelRecording();
+    if (open) trackPanelInteraction("close", "drag_start");
+    setOpen(false);
+  };
+
+  const toggleCoach = () => {
+    if (open) closeCoach("mascot");
+    else {
+      trackPanelInteraction("open", "mascot");
+      setOpen(true);
+    }
+  };
+
+  const handleVoice = async () => {
+    if (!isRecording) {
+      await startRecording();
+      return;
+    }
+
+    setTranscribing(true);
+    try {
+      const audioBlob = await stopRecording();
+      if (!audioBlob) return;
+      const transcription = await transcribeAudio({
+        base64Audio: await convertBlobToBase64(audioBlob),
+        mimeType: audioBlob.type,
+      });
+      setDraft((current) => {
+        const trimmed = current.trim();
+        if (!trimmed) return transcription;
+        return `${trimmed}${/[\s\.,!?;:]$/.test(trimmed) ? "" : " "}${transcription}`;
+      });
+    } catch {
+      toast.error("Could not transcribe that recording.");
+    } finally {
+      setTranscribing(false);
+    }
+  };
+
+  const handleInsertCharacter = useCallback((character: string) => {
+    const textarea = inputRef.current;
+    const selectionStart = textarea?.selectionStart ?? draft.length;
+    const selectionEnd = textarea?.selectionEnd ?? selectionStart;
+    const nextValue = `${draft.slice(0, selectionStart)}${character}${draft.slice(selectionEnd)}`;
+    const nextCaret = selectionStart + character.length;
+    setDraft(nextValue);
+    window.setTimeout(() => {
+      inputRef.current?.focus();
+      inputRef.current?.setSelectionRange(nextCaret, nextCaret);
+    }, 0);
+  }, [draft]);
+
+  return (
+    <>
+      <DraggableL2Companion
+        onActivate={toggleCoach}
+        onAnchorChange={setAnchor}
+        onDraggingChange={handleDraggingChange}
+        expanded={open}
+        controls={panelId}
+        label={open ? "Close L2 coach" : `Ask L2 about ${contextLabel.toLowerCase()}`}
+      >
+        <L2Face
+          expression={responding
+            ? "thinking"
+            : [...messages].reverse().find((message) => message.speaker === "l2" && message.expression)?.expression ?? expression}
+          size="presence"
+        />
+      </DraggableL2Companion>
+
+      <AnimatePresence>
+        {open && (
+          <motion.section
+            id={panelId}
+            role="dialog"
+            aria-label={`L2 coach for ${contextLabel}`}
+            aria-modal="false"
+            data-edge={anchor.edge}
+            data-dragging={dragging}
+            className={styles.panel}
+            layout="size"
+            style={{
+              "--anchor-left": `${anchor.left}px`,
+              "--anchor-top": `${anchor.top}px`,
+              "--anchor-size": `${anchor.size}px`,
+            } as React.CSSProperties}
+            initial={reduceMotion
+              ? { opacity: 0 }
+              : anchor.edge === "top"
+                ? { opacity: 0, y: -10, scale: 0.98 }
+                : { opacity: 0, x: anchor.edge === "right" ? 14 : -14, scale: 0.98 }}
+            animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
+            transition={{
+              duration: reduceMotion ? 0 : 0.22,
+              ease: [0.22, 1, 0.36, 1],
+              layout: { duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] },
+            }}
+          >
+            <header className="flex items-center gap-3 border-b border-border/70 px-4 py-3">
+              <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{contextLabel}</h2>
+              <button
+                type="button"
+                onClick={() => closeCoach()}
+                className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,transform] duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Close L2 coach"
+              >
+                <X className="size-4" />
+              </button>
+            </header>
+
+            <AnimatePresence initial={false}>
+              {showPrompts && (
+                <motion.div
+                  key="prompts"
+                  initial={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  className="overflow-hidden"
+                >
+                  <div className="flex flex-wrap gap-2 px-3 pt-3">
+                    {prompts.map((prompt) => (
+                      <button
+                        key={prompt.label}
+                        type="button"
+                        disabled={responding}
+                        onClick={() => void selectPrompt(prompt)}
+                        className="rounded-full border border-border bg-background px-3 py-2 text-left text-xs font-medium leading-4 transition-[color,background-color,border-color,transform] duration-[var(--duration-fast)] hover:border-primary/45 hover:bg-primary-surface active:scale-[0.98] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {prompt.label}
+                      </button>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {messages.length > 0 && (
+              <div
+                ref={messagesRef}
+                onScroll={handleMessagesScroll}
+                className={cn(styles.messages, "min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-3")}
+              >
+                <div className="space-y-3" aria-live="polite">
+                  {messages.filter((message) => !message.pending).map((message) => (
+                    <motion.div
+                      key={message.id}
+                      layout="position"
+                      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+                      className={cn(
+                        "w-fit max-w-[86%] rounded-2xl px-3.5 py-2.5 text-sm leading-5",
+                        message.speaker === "learner"
+                          ? "ml-auto rounded-br-md bg-primary text-primary-foreground"
+                          : "rounded-bl-md bg-muted text-foreground",
+                      )}
+                    >
+                      {message.text}
+                    </motion.div>
+                  ))}
+                  {responding && (
+                    <div className="flex w-fit items-center gap-1 rounded-2xl rounded-bl-md bg-muted px-3.5 py-3" aria-label="L2 is thinking">
+                      {[0, 1, 2].map((dot) => (
+                        <motion.span
+                          key={dot}
+                          className="size-1.5 rounded-full bg-muted-foreground/65"
+                          animate={reduceMotion ? undefined : { y: [0, -3, 0] }}
+                          transition={{ duration: 0.8, repeat: Infinity, delay: dot * 0.12 }}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={submitDraft} className={styles.composerDock}>
+              <AnimatePresence initial={false}>
+                {messages.length > 0 && !atLatest && (
+                  <motion.div
+                    className={styles.latestButtonWrap}
+                    initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => scrollToLatest("smooth")}
+                      className="relative size-9 rounded-full bg-background/95 shadow-md backdrop-blur-xl"
+                      aria-label={newMessageCount > 0
+                        ? `${newMessageCount} new ${newMessageCount === 1 ? "message" : "messages"}. Jump to latest.`
+                        : "Jump to latest message"}
+                    >
+                      <ArrowDown className="size-4" />
+                      {newMessageCount > 0 && (
+                        <span className="absolute -right-1 -top-1 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground">
+                          {newMessageCount > 9 ? "9+" : newMessageCount}
+                        </span>
+                      )}
+                    </Button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              <div className={COMPOSER_SURFACE_CLASS}>
+                {isRecording && audioStream ? (
+                  <div className="flex h-[54px] min-w-0 flex-1 items-center self-center px-4">
+                    <LiveWaveform
+                      audioStream={audioStream}
+                      onStop={() => void handleVoice()}
+                      onCancel={cancelRecording}
+                      duration={duration}
+                    />
+                  </div>
+                ) : (
+                  <textarea
+                    ref={inputRef}
+                    value={draft}
+                    rows={1}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    placeholder={placeholder}
+                    disabled={transcribing}
+                    className="min-h-[54px] max-h-[200px] min-w-0 flex-1 resize-none self-center overflow-y-hidden border-0 bg-transparent px-5 py-[15px] text-[16px] outline-none shadow-none appearance-none placeholder:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-0 disabled:opacity-50"
+                    aria-label={placeholder}
+                  />
+                )}
+                <motion.div
+                  layout
+                  transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  className="mb-[3px] flex h-12 shrink-0 items-center gap-2 pr-2"
+                >
+                  <ComposerLanguageCharacters
+                    language={language}
+                    disabled={transcribing || responding || isRecording}
+                    onInsert={handleInsertCharacter}
+                  />
+                  <Button
+                    type="button"
+                    onClick={() => void handleVoice()}
+                    size="icon"
+                    variant={isRecording ? "default" : "ghost"}
+                    disabled={transcribing || responding}
+                    className={cn(COMPOSER_MIC_CLASS, !isRecording && "hover:bg-muted")}
+                    aria-label={transcribing ? "Transcribing recording" : isRecording ? "Stop recording" : "Record voice"}
+                  >
+                    {transcribing ? <Loader2 className="size-5 animate-spin" /> : isRecording ? <Square className="size-4 fill-current" /> : <Mic className="size-5 text-muted-foreground" />}
+                  </Button>
+                  <ComposerSendReveal visible={Boolean(draft.trim())} removeFromLayoutOnExit>
+                    <Button
+                      type="submit"
+                      size="icon"
+                      disabled={responding || transcribing || isRecording}
+                      className={COMPOSER_SEND_CLASS}
+                      aria-label="Send to L2"
+                    >
+                      <ArrowUp className="size-6 stroke-[2.5px]" />
+                    </Button>
+                  </ComposerSendReveal>
+                </motion.div>
+              </div>
+            </form>
+          </motion.section>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}

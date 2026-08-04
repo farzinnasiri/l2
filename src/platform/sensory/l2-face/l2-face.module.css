@@ -10,6 +10,7 @@
 .dock { width: 38px; }
 .guide { width: clamp(68px, 17vw, 82px); }
 .header { width: clamp(54px, 8vw, 72px); }
+.presence { width: clamp(58px, 14vw, 82px); }
 .companion { width: clamp(96px, 20vw, 124px); }
 .card { width: clamp(174px, 31vw, 232px); }
 

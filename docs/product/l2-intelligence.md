@@ -59,6 +59,25 @@ Awareness should be explicit and inspectable. Future features should expose
 their relevant facts through domain-owned summaries instead of making prompt
 builders scrape implementation details.
 
+### Product Surface Awareness
+
+When L2 is opened from a Product Surface, the client contributes only a compact,
+typed reference to the learner's current context. The backend domain that owns
+that surface validates the reference and resolves current facts, transient
+activity state, and bounded material into Surface Context when a turn is sent.
+
+Surface-aware coaching must not scrape rendered page content or trust
+client-authored descriptions of durable product state. Context limits and
+omissions should remain explicit so L2 does not imply it saw material that was
+not supplied. A Contextual Coach Conversation is scoped to its Product Surface;
+it complements the primary coach workspace rather than turning every feature
+into a separate chat product.
+
+Production Assistance is a narrower use of awareness. It may use the current
+conversation, draft, or Learning Target to help the learner begin, continue,
+check, or express an utterance. It should preserve learner production by
+preferring useful chunks and incomplete frames before full rescue.
+
 ### Judgment
 
 Judgment decides what L2 should do with awareness.

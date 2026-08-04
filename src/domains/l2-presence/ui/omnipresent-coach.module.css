@@ -1,0 +1,86 @@
+.panel {
+  --anchor-left: calc(100vw - 98px);
+  --anchor-top: 16px;
+  --anchor-size: 82px;
+  --panel-bottom-clearance: 7rem;
+  --panel-top: clamp(16px, var(--anchor-top), max(16px, calc(100dvh - 18.5rem - var(--panel-bottom-clearance))));
+  position: fixed;
+  z-index: 65;
+  top: var(--panel-top);
+  display: flex;
+  width: min(22.5rem, calc(100vw - 8.5rem));
+  max-height: min(31.5rem, calc(100dvh - var(--panel-top) - var(--panel-bottom-clearance)));
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklch, var(--border) 88%, var(--foreground) 12%);
+  border-radius: 18px;
+  background: color-mix(in oklch, var(--card) 96%, transparent);
+  box-shadow:
+    0 20px 50px color-mix(in oklch, var(--foreground) 18%, transparent),
+    0 2px 8px color-mix(in oklch, var(--foreground) 8%, transparent);
+  backdrop-filter: blur(18px);
+  transition:
+    inset 160ms var(--ease-out-quint),
+    max-height 160ms var(--ease-out-quint);
+}
+
+.panel[data-dragging="true"] {
+  transition: none;
+}
+
+.panel[data-edge="left"] {
+  right: auto;
+  left: calc(var(--anchor-left) + var(--anchor-size) + 18px);
+}
+
+.panel[data-edge="right"] {
+  right: calc(100vw - var(--anchor-left) + 18px);
+  left: auto;
+}
+
+.panel[data-edge="top"] {
+  top: calc(var(--anchor-top) + var(--anchor-size) + 18px);
+  right: auto;
+  left: clamp(16px, calc(var(--anchor-left) + var(--anchor-size) / 2 - 11.25rem), calc(100vw - 22.5rem - 16px));
+  max-height: min(31.5rem, calc(100dvh - var(--anchor-top) - var(--anchor-size) - 18px - var(--panel-bottom-clearance)));
+}
+
+.messages {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--muted-foreground) 30%, transparent) transparent;
+}
+
+.composerDock {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  padding: 20px 12px 12px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in oklch, var(--card) 78%, transparent) 12px,
+    color-mix(in oklch, var(--card) 97%, transparent) 20px
+  );
+  backdrop-filter: blur(12px);
+}
+
+.latestButtonWrap {
+  position: absolute;
+  top: -25px;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+}
+
+@media (max-width: 639px) {
+  .panel[data-edge] {
+    top: auto;
+    right: 12px;
+    bottom: calc(6.9rem + env(safe-area-inset-bottom));
+    left: 12px;
+    width: auto;
+    max-height: min(30rem, calc(100dvh - 9rem - env(safe-area-inset-bottom)));
+    border-radius: 18px;
+  }
+}

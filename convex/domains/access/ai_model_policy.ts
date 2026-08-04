@@ -1,8 +1,9 @@
 export type AiProvider = "openai" | "openrouter";
-export type AiReasoningEffort = "low" | "medium" | "high";
+export type AiReasoningEffort = "none" | "low" | "medium" | "high";
 
 export type AiTextWorkload =
   | "generalConversation"
+  | "productionAssistance"
   | "guidedLearning"
   | "readingCoach"
   | "roleplayLive"
@@ -42,6 +43,12 @@ const LUNA_LOW = {
   reasoningEffort: "low",
 } as const satisfies AiModelRoute;
 
+const LUNA_INSTANT = {
+  provider: "openai",
+  model: "gpt-5.6-luna",
+  reasoningEffort: "none",
+} as const satisfies AiModelRoute;
+
 const LUNA_MEDIUM = {
   provider: "openai",
   model: "gpt-5.6-luna",
@@ -66,6 +73,7 @@ export const STANDARD_AI_MODEL_POLICY = {
       provider: "openrouter",
       model: "x-ai/grok-4.5",
     },
+    productionAssistance: LUNA_INSTANT,
     guidedLearning: LUNA_MEDIUM,
     readingCoach: LUNA_LOW,
     roleplayLive: LUNA_LOW,

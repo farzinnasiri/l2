@@ -23,8 +23,10 @@ import {
   COMPOSER_MIC_CLASS,
   COMPOSER_SEND_CLASS,
   COMPOSER_SURFACE_CLASS,
+  ComposerLanguageCharacters,
   ComposerSendReveal,
 } from "@/domains/coaching/ui/composer-parts";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { cn } from "@/lib/utils";
 
 type RoleplayCoachSidebarProps = {
@@ -111,6 +113,7 @@ export function RoleplayCoachSidebar({
 }: RoleplayCoachSidebarProps) {
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const { language } = useLanguage();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const transcribeAudio = useAction(api.platform.ai.interface.transcribe);
@@ -225,6 +228,19 @@ export function RoleplayCoachSidebar({
       await handleStartRecording();
     }
   };
+
+  const handleInsertCharacter = useCallback((character: string) => {
+    const textarea = inputRef.current;
+    const selectionStart = textarea?.selectionStart ?? input.length;
+    const selectionEnd = textarea?.selectionEnd ?? selectionStart;
+    const nextValue = `${input.slice(0, selectionStart)}${character}${input.slice(selectionEnd)}`;
+    const nextCaret = selectionStart + character.length;
+    setInput(nextValue);
+    window.setTimeout(() => {
+      inputRef.current?.focus();
+      inputRef.current?.setSelectionRange(nextCaret, nextCaret);
+    }, 0);
+  }, [input, setInput]);
 
   if (!portalContainer || !roleplaySessionId) return null;
 
@@ -369,6 +385,11 @@ export function RoleplayCoachSidebar({
                 />
               )}
               <div className="mb-[3px] flex h-12 shrink-0 items-center gap-2 pr-2">
+                <ComposerLanguageCharacters
+                  language={language}
+                  disabled={isProcessing || isSending || isRecording}
+                  onInsert={handleInsertCharacter}
+                />
                 <Button
                   type="button"
                   onClick={handleVoiceClick}

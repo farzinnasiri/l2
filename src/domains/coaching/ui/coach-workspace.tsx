@@ -26,6 +26,14 @@ import type { CoachMessage, CoachSession } from "@/domains/coaching/model";
 import type { RoleplayReview, RoleplayReviewTermCandidate } from "@/domains/roleplay/model";
 import { COACHING_CONFIG } from "@/domains/coaching/config";
 import { CoachMessageBubble } from "@/domains/coaching/ui/coach-message";
+import { AdaptiveProductionDock } from "@/domains/coaching/ui/adaptive-production-dock";
+import { captureProductionAssistanceEvent } from "@/domains/coaching/client/production-assistance-observability";
+import { ProductionTemplateField } from "@/domains/coaching/ui/production-template-field";
+import {
+    composeProductionTemplateDraft,
+    productionTemplateSlotValue,
+    type ProductionDraftTemplate,
+} from "@/domains/coaching/production-assistance";
 import { ReadingLabEmptyEntry, ReadingLabSessionFlow } from "@/domains/reading/ui/reading-lab-session";
 import { RoleplayFlow } from "@/domains/roleplay/ui/roleplay-flow";
 import { GuidedLearningFlow, GuidedLearningSessionBanner } from "@/domains/guided-learning/ui/guided-learning-flow";
@@ -49,14 +57,13 @@ import {
     COMPOSER_ATTACH_CLASS,
     COMPOSER_SEND_CLASS,
     COMPOSER_SURFACE_CLASS,
+    ComposerLanguageCharacters,
     ComposerSendReveal,
 } from "@/domains/coaching/ui/composer-parts";
 import { cn } from "@/lib/utils";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { calculateRoleplayPaceTargetMs } from "@/domains/roleplay/pace";
 import type { LearningActivityLaunch } from "@/domains/learning-plan/model";
-import { CoachAvailabilityCompanion } from "@/domains/coach-access/ui/availability-companion";
-import { DraggableL2Companion } from "@/platform/sensory/l2-face/draggable-l2-companion";
 import { useL2ExpressionSequence } from "@/platform/sensory/l2-face/use-l2-expression-sequence";
 import { triggerL2Expression } from "@/platform/sensory/expression-events";
 import type { L2Expression } from "@/platform/sensory/model";
@@ -111,6 +118,9 @@ type RoleplayCanvasMessage = {
     isError?: boolean;
 };
 
+const COMPOSER_BOTTOM_OFFSET_PX = 128;
+const MESSAGE_COMPOSER_GAP_PX = 32;
+
 // =============================================================================
 // Component
 // =============================================================================
@@ -160,10 +170,13 @@ export function CoachWorkspace() {
 
     // Messages
     const [messages, setMessages] = useState<DisplayMessage[]>([]);
+    const [isChooserHandoffActive, setIsChooserHandoffActive] = useState(false);
     const [chatSettledExpression, setChatSettledExpression] = useState<L2Expression>("happy");
     const [optimisticRoleplayMessages, setOptimisticRoleplayMessages] = useState<RoleplayCanvasMessage[]>([]);
     const [optimisticGuidedLearningMessages, setOptimisticGuidedLearningMessages] = useState<DisplayMessage[]>([]);
     const [input, setInput] = useState("");
+    const [productionSendBlocked, setProductionSendBlocked] = useState(false);
+    const [productionTemplate, setProductionTemplate] = useState<ProductionDraftTemplate | null>(null);
     const [isReadingLabActive, setIsReadingLabActive] = useState(false);
     const [isRoleplayActive, setIsRoleplayActive] = useState(false);
     const [isGuidedLearningActive, setIsGuidedLearningActive] = useState(false);
@@ -183,10 +196,17 @@ export function CoachWorkspace() {
     const [quickActionsOpen, setQuickActionsOpen] = useState(true);
     const [roleplayActionsOpen, setRoleplayActionsOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
+    const [composerClearance, setComposerClearance] = useState(320);
     const [shouldResumeSessionArtifact, setShouldResumeSessionArtifact] = useState(false);
     const [openedReadingLabSession, setOpenedReadingLabSession] = useState<Doc<"readingLabPieces"> | null>(null);
     const sessionProfileRef = useRef<string | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const productionSlotRef = useRef<HTMLInputElement>(null);
+    const previousProductionTemplateRef = useRef<ProductionDraftTemplate | null>(null);
+    const composerAreaRef = useRef<HTMLDivElement>(null);
+    const composerClearanceTimerRef = useRef<number | null>(null);
+    const messageViewportRef = useRef<HTMLDivElement>(null);
+    const followLatestMessagesRef = useRef(true);
 
     useEffect(() => {
         if (!learningProfileId) return;
@@ -229,6 +249,7 @@ export function CoachWorkspace() {
 
     // Abort controller for cancelling requests
     const abortControllerRef = useRef<AbortController | null>(null);
+    const chooserHandoffTimerRef = useRef<number | null>(null);
     const isMountedRef = useRef(true);
     const syncedMessageSessionIdRef = useRef<string | null>(null);
     const reviewGenerationSessionRef = useRef<string | null>(null);
@@ -390,6 +411,7 @@ export function CoachWorkspace() {
             isMountedRef.current = false;
             // Cancel any pending request on unmount
             abortControllerRef.current?.abort();
+            if (chooserHandoffTimerRef.current) window.clearTimeout(chooserHandoffTimerRef.current);
         };
     }, []);
 
@@ -398,6 +420,7 @@ export function CoachWorkspace() {
             setSelectedSessionId(null);
             setSession(null);
             setMessages([]);
+            setIsChooserHandoffActive(false);
             setChatSettledExpression("happy");
             setTurnCount(0);
             clearStoredCoachMode();
@@ -601,6 +624,9 @@ export function CoachWorkspace() {
             setSelectedSessionId(newSession.id);
             setSession(newSession);
             setMessages([]);
+            if (chooserHandoffTimerRef.current) window.clearTimeout(chooserHandoffTimerRef.current);
+            chooserHandoffTimerRef.current = null;
+            setIsChooserHandoffActive(false);
             setChatSettledExpression("happy");
             setTurnCount(0);
             setIsReadingLabActive(false);
@@ -644,16 +670,23 @@ export function CoachWorkspace() {
         const hasReachedLimit = turnCount >= COACHING_CONFIG.maxTurnsPerSession;
         const trimmedMessage = messageText.trim();
         if (!trimmedMessage || !user?.uid || !learningProfile || isSending || hasReachedLimit) return;
-        const activeSession = await ensureSession();
-        if (!activeSession) return;
+
+        // Acknowledge the turn before session creation or model work. The optimistic
+        // pair is also the single UI signal that hands the chooser into chat.
+        const tempUserId = `temp-user-${Date.now()}`;
+        const tempAiId = `temp-ai-${Date.now()}`;
+        const isFirstGeneralTurn = messages.length === 0;
 
         setIsSending(true);
         playSound("interaction.confirm");
-
-        // Create temporary user message
-        const tempUserId = `temp-user-${Date.now()}`;
-        const tempAiId = `temp-ai-${Date.now()}`;
-
+        if (isFirstGeneralTurn) {
+            setIsChooserHandoffActive(true);
+            if (chooserHandoffTimerRef.current) window.clearTimeout(chooserHandoffTimerRef.current);
+            chooserHandoffTimerRef.current = window.setTimeout(() => {
+                setIsChooserHandoffActive(false);
+                chooserHandoffTimerRef.current = null;
+            }, 260);
+        }
         setMessages(prev => [
             ...prev,
             { id: tempUserId, renderKey: tempUserId, role: 'user', content: trimmedMessage },
@@ -664,6 +697,9 @@ export function CoachWorkspace() {
         abortControllerRef.current = new AbortController();
 
         try {
+            const activeSession = await ensureSession();
+            if (!activeSession) throw new Error("Failed to create coach session");
+
             const completedTurn = await sendCoachTurn({
                 coachSessionId: activeSession.id,
                 clientTurnId: crypto.randomUUID(),
@@ -720,11 +756,38 @@ export function CoachWorkspace() {
                 setIsSending(false);
             }
         }
-    }, [ensureSession, user?.uid, learningProfile, isSending, turnCount, sendCoachTurn, playSound]);
+    }, [ensureSession, user?.uid, learningProfile, isSending, messages.length, turnCount, sendCoachTurn, playSound]);
+
+    const trackProductionTemplateInteraction = useCallback((
+        action: "slot_hints_reveal" | "template_resolved",
+        outcome?: "completed" | "sent" | "abandoned",
+    ) => {
+        if (!productionTemplate) return;
+        captureProductionAssistanceEvent({
+            action,
+            intent: productionTemplate.intent,
+            surface: isGuidedLearningConversationActive ? "guided_learning" : "general_chat",
+            draftCharacterCount: input.length,
+            properties: {
+                "assistance.depth": productionTemplate.assistanceDepth,
+                "template.hint_count": productionTemplate.hints.length,
+                ...(outcome ? { "template.outcome": outcome } : {}),
+            },
+        });
+    }, [input.length, isGuidedLearningConversationActive, productionTemplate]);
 
     const handleSend = useCallback(async () => {
         const messageText = input.trim();
         if (!messageText) return;
+        if (productionSendBlocked) {
+            playSound("interaction.tap");
+            return;
+        }
+        if (productionTemplate) {
+            trackProductionTemplateInteraction("template_resolved", "sent");
+            setProductionTemplate(null);
+            setProductionSendBlocked(false);
+        }
         if (isGuidedLearningActive) {
             if (!activeGuidedLearningSessionId || !guidedLearningSession || guidedLearningSession.status !== "active" || isSending) return;
             const tempUserId = `temp-guided-user-${Date.now()}`;
@@ -813,8 +876,8 @@ export function CoachWorkspace() {
             return;
         }
         setInput("");
-        await sendGeneralTurn(messageText);
-    }, [input, isGuidedLearningActive, activeGuidedLearningSessionId, guidedLearningSession, isSending, playSound, sendGuidedLearningTurn, isRoleplayActive, activeRoleplaySessionId, sessionRoleplay, sendRoleplayTurn, sendGeneralTurn, captureRoleplayPace, resumeRoleplayPace]);
+        void sendGeneralTurn(messageText);
+    }, [input, productionSendBlocked, productionTemplate, trackProductionTemplateInteraction, isGuidedLearningActive, activeGuidedLearningSessionId, guidedLearningSession, isSending, playSound, sendGuidedLearningTurn, isRoleplayActive, activeRoleplaySessionId, sessionRoleplay, sendRoleplayTurn, sendGeneralTurn, captureRoleplayPace, resumeRoleplayPace]);
 
     const handleReadingQuickAction = useCallback((action: ReadingQuickAction) => {
         void sendGeneralTurn(READING_QUICK_ACTION_MESSAGES[action], action);
@@ -1225,6 +1288,88 @@ export function CoachWorkspace() {
         handleStartFocusedGuidedLearning(customLearningTarget(focus));
     }, [handleStartFocusedGuidedLearning, sessionRoleplayReview]);
 
+    const handleInsertProductionText = useCallback((text: string) => {
+        const editor = productionTemplate ? productionSlotRef.current : textareaRef.current;
+        const templateOffset = productionTemplate
+            ? input.length - productionTemplateSlotValue(productionTemplate, input).length
+            : 0;
+        const renderedSelectionStart = editor?.selectionStart
+            ?? (productionTemplate ? input.length - templateOffset : input.length);
+        const renderedSelectionEnd = editor?.selectionEnd ?? renderedSelectionStart;
+        const selectionStart = renderedSelectionStart + templateOffset;
+        const selectionEnd = renderedSelectionEnd + templateOffset;
+        const leadingSpace = selectionStart > 0
+            && !/\s$/.test(input.slice(0, selectionStart))
+            && !/^\s/.test(text)
+            ? " "
+            : "";
+        const insertedText = `${leadingSpace}${text}`;
+        const nextValue = `${input.slice(0, selectionStart)}${insertedText}${input.slice(selectionEnd)}`;
+        const nextCaret = selectionStart + insertedText.length;
+
+        setInput(nextValue);
+        window.setTimeout(() => {
+            const nextEditor = productionTemplate ? productionSlotRef.current : textareaRef.current;
+            if (!nextEditor) return;
+            nextEditor.focus();
+            const renderedCaret = productionTemplate
+                ? Math.max(0, nextCaret - productionTemplate.fixedDraft.length)
+                : nextCaret;
+            nextEditor.setSelectionRange(renderedCaret, renderedCaret);
+        }, 0);
+    }, [input, productionTemplate]);
+
+    const handleProductionSlotChange = useCallback((slotValue: string) => {
+        if (!productionTemplate) return;
+        setInput(composeProductionTemplateDraft(productionTemplate.fixedDraft, slotValue));
+    }, [productionTemplate]);
+
+    const handleProductionTemplateTakeOver = useCallback(() => {
+        trackProductionTemplateInteraction("template_resolved", "abandoned");
+        setProductionTemplate(null);
+        setProductionSendBlocked(false);
+        window.setTimeout(() => {
+            const textarea = textareaRef.current;
+            if (!textarea) return;
+            textarea.focus();
+            textarea.setSelectionRange(input.length, input.length);
+        }, 0);
+    }, [input.length, trackProductionTemplateInteraction]);
+
+    const handleProductionTemplateComplete = useCallback(() => {
+        if (!productionTemplate
+            || !/[\p{L}\p{N}]/u.test(productionTemplateSlotValue(productionTemplate, input))) return;
+        trackProductionTemplateInteraction("template_resolved", "completed");
+        setProductionTemplate(null);
+        setProductionSendBlocked(false);
+        window.setTimeout(() => {
+            const textarea = textareaRef.current;
+            if (!textarea) return;
+            textarea.focus();
+            textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+        }, 0);
+    }, [input, productionTemplate, trackProductionTemplateInteraction]);
+
+    const handleProductionTemplateHintsShown = useCallback(() => {
+        trackProductionTemplateInteraction("slot_hints_reveal");
+    }, [trackProductionTemplateInteraction]);
+
+    const handleReplaceProductionDraft = useCallback((
+        draft: string,
+        selection?: { start: number; end: number },
+    ) => {
+        setInput(draft);
+        window.setTimeout(() => {
+            const textarea = textareaRef.current;
+            if (!textarea) return;
+            textarea.focus();
+            textarea.setSelectionRange(
+                selection?.start ?? draft.length,
+                selection?.end ?? draft.length,
+            );
+        }, 0);
+    }, []);
+
     // Keep textarea height stable across input/value/layout changes
     const resizeTextarea = useCallback(() => {
         const el = textareaRef.current;
@@ -1239,7 +1384,22 @@ export function CoachWorkspace() {
 
     useLayoutEffect(() => {
         resizeTextarea();
-    }, [input, resizeTextarea]);
+    }, [input, productionTemplate, resizeTextarea]);
+
+    useEffect(() => {
+        const previousTemplate = previousProductionTemplateRef.current;
+        previousProductionTemplateRef.current = productionTemplate;
+        if (previousTemplate === productionTemplate) return;
+
+        const timer = window.setTimeout(() => {
+            const editor = productionTemplate ? productionSlotRef.current : textareaRef.current;
+            if (!editor) return;
+            const caret = editor.value.length;
+            editor.focus();
+            editor.setSelectionRange(caret, caret);
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, [productionTemplate]);
 
     useEffect(() => {
         const el = textareaRef.current;
@@ -1267,11 +1427,109 @@ export function CoachWorkspace() {
         : hasRoleplayTurnLimit
         ? sessionRoleplay.status === "completed"
         : !isRoleplayActive && turnCount >= maxTurns;
+    const hasStartedGeneralConversation = messages.length > 0;
+    const hasStartedGuidedLearningConversation = guidedLearningMessages.length > 0;
+    const isProductionDockWaiting = isSending && (
+        (isGuidedLearningConversationActive && guidedLearningMessages.some((message) => message.isLoading))
+        || (!isGuidedLearningActive && messages.some((message) => message.isLoading))
+    );
+    const productionAssistanceContext = [...(
+        isGuidedLearningConversationActive ? guidedLearningMessages : messages
+    )].reverse().find((message) => message.role === "ai" && !message.isLoading && !message.isError)?.content;
+    const showAdaptiveProductionDock = FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED
+        && Boolean(learningProfileId)
+        && !hasReachedLimit
+        && !isReadingLabSurfaceActive
+        && !isRoleplayActive
+        && !activeConversationFocus
+        && (
+            (isGuidedLearningConversationActive && hasStartedGuidedLearningConversation)
+            || (!isGuidedLearningActive && hasStartedGeneralConversation)
+        );
+    useEffect(() => {
+        if (showAdaptiveProductionDock || !productionTemplate) return;
+        setProductionTemplate(null);
+        setProductionSendBlocked(false);
+    }, [productionTemplate, showAdaptiveProductionDock]);
+    const showPracticeChooser = !isLoadingSession
+        && (messages.length === 0 || isChooserHandoffActive)
+        && !activeConversationFocus
+        && !isReadingLabSurfaceActive
+        && !isRoleplayActive
+        && !isGuidedLearningActive
+        && fullCoachAccess;
     const shouldShowChatMessages = !isRoleplayConversationActive && !isGuidedLearningActive;
     const isRoleplayLanding = isRoleplayConversationActive
         && sessionRoleplay?.status === "active"
         && typeof sessionRoleplay.maxTurns === "number"
         && sessionRoleplay.turnCount >= sessionRoleplay.maxTurns;
+
+    const measureComposerClearance = useCallback(() => {
+        const composerArea = composerAreaRef.current;
+        if (!composerArea) return;
+        const nextClearance = Math.ceil(
+            composerArea.getBoundingClientRect().height
+            + COMPOSER_BOTTOM_OFFSET_PX
+            + MESSAGE_COMPOSER_GAP_PX,
+        );
+        setComposerClearance((current) => current === nextClearance ? current : nextClearance);
+    }, []);
+
+    const scrollMessagesToLatest = useCallback(() => {
+        const viewport = messageViewportRef.current;
+        if (!viewport) return;
+        viewport.scrollTop = viewport.scrollHeight;
+    }, []);
+
+    const handleMessageScroll = useCallback(() => {
+        const viewport = messageViewportRef.current;
+        if (!viewport) return;
+        const distanceFromLatest = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
+        followLatestMessagesRef.current = distanceFromLatest <= 32;
+    }, []);
+
+    useLayoutEffect(() => {
+        measureComposerClearance();
+    }, [measureComposerClearance, showAdaptiveProductionDock]);
+
+    useEffect(() => {
+        const composerArea = composerAreaRef.current;
+        if (!composerArea || typeof ResizeObserver === "undefined") return;
+        const observer = new ResizeObserver(() => {
+            if (composerClearanceTimerRef.current) {
+                window.clearTimeout(composerClearanceTimerRef.current);
+            }
+            composerClearanceTimerRef.current = window.setTimeout(() => {
+                composerClearanceTimerRef.current = null;
+                measureComposerClearance();
+            }, 48);
+        });
+        observer.observe(composerArea);
+        return () => {
+            observer.disconnect();
+            if (composerClearanceTimerRef.current) {
+                window.clearTimeout(composerClearanceTimerRef.current);
+                composerClearanceTimerRef.current = null;
+            }
+        };
+    }, [measureComposerClearance]);
+
+    const latestRenderedMessage = isRoleplayConversationActive
+        ? roleplayCanvasMessages.at(-1)
+        : isGuidedLearningConversationActive
+          ? guidedLearningMessages.at(-1)
+          : messages.at(-1);
+
+    useLayoutEffect(() => {
+        if (!followLatestMessagesRef.current) return;
+        const frame = window.requestAnimationFrame(scrollMessagesToLatest);
+        return () => window.cancelAnimationFrame(frame);
+    }, [
+        composerClearance,
+        latestRenderedMessage?.content,
+        latestRenderedMessage?.id,
+        scrollMessagesToLatest,
+    ]);
 
     return (
         <div className="relative isolate flex h-screen flex-col overflow-hidden bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background)_34rem)]">
@@ -1345,18 +1603,6 @@ export function CoachWorkspace() {
               </div>
             </header>
 
-            {FEATURES.COACH_FACE_ENABLED && (
-                <DraggableL2Companion>
-                    <CoachAvailabilityCompanion
-                        availability={coachAvailability}
-                        expression={chatFaceExpression}
-                        size="guide"
-                        placement="chat"
-                        showSpeech={restingBetweenAppointments}
-                    />
-                </DraggableL2Companion>
-            )}
-
             <AnimatePresence>
                 {historyOpen && (
                     <SessionHistoryDialog
@@ -1371,18 +1617,21 @@ export function CoachWorkspace() {
             </AnimatePresence>
 
             {/* Chat Area */}
-            <MessageScrollerProvider autoScroll defaultScrollPosition="end">
+            <MessageScrollerProvider autoScroll defaultScrollPosition="end" scrollEdgeThreshold={32}>
                 <MessageScroller className="relative z-10 h-full w-full flex-1">
                     <MessageScrollerViewport
+                        ref={messageViewportRef}
+                        onScroll={handleMessageScroll}
                         style={{
                             WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 120px, black calc(100% - 250px), transparent calc(100% - 140px))',
                             maskImage: 'linear-gradient(to bottom, transparent, black 120px, black calc(100% - 250px), transparent calc(100% - 140px))'
                         }}
                     >
                         <MessageScrollerContent
+                            style={{ paddingBottom: composerClearance }}
                             className={cn(
                                 "gap-6 px-4 sm:px-6 min-h-full mx-auto pt-28 justify-end",
-                                "max-w-2xl pb-64",
+                                "max-w-2xl",
                             )}
                         >
                             {/* Loading Session */}
@@ -1395,9 +1644,10 @@ export function CoachWorkspace() {
                             )}
 
                             {/* Empty State / Local Flow Entry */}
-                            {!isLoadingSession && messages.length === 0 && !activeConversationFocus && !isReadingLabSurfaceActive && !isRoleplayActive && !isGuidedLearningActive && fullCoachAccess && (
-                                <MessageScrollerItem>
+                            {showPracticeChooser && (
+                                <MessageScrollerItem key="practice-chooser">
                                     <ReadingLabEmptyEntry
+                                        isLeaving={messages.length > 0}
                                         onStart={handleStartReadingLab}
                                         onStartRoleplay={handleStartRoleplay}
                                         onStartGuidedLearning={handleStartGuidedLearning}
@@ -1577,7 +1827,7 @@ export function CoachWorkspace() {
                                             className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                                         >
                                             <div className={`flex max-w-[85%] gap-3 ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
-                                                {msg.role === "ai" && (
+                                                {msg.role === "ai" && !FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED && (
                                                     <div className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-full border border-border/50 bg-card shadow-sm">
                                                         <span className="font-serif text-base font-black tracking-tighter text-foreground">L<span className="align-top text-[8px]">2</span></span>
                                                     </div>
@@ -1602,17 +1852,13 @@ export function CoachWorkspace() {
                                         key={msg.renderKey ?? msg.id}
                                         messageId={msg.id}
                                     >
-                                        <motion.div
-                                            layout="position"
-                                            initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                                            transition={{ duration: 0.3, ease: "easeOut" }}
-                                            className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                                        <div
+                                            className={`flex animate-in fade-in-0 slide-in-from-bottom-2 zoom-in-95 duration-200 ease-[var(--ease-out-quint)] motion-reduce:animate-none ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                                         >
                                             <div className={`flex gap-3 max-w-[85%] ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
 
                                                 {/* Avatar (AI Only) */}
-                                                {msg.role === "ai" && (
+                                                {msg.role === "ai" && !(FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED && !activeConversationFocus) && (
                                                     <div className="shrink-0 mt-1">
                                                         <div className="h-8 w-8 rounded-full bg-card shadow-sm border border-border/50 flex items-center justify-center">
                                                             <span className="font-serif font-black text-base tracking-tighter text-foreground">L<span className="text-[8px] align-top">2</span></span>
@@ -1633,19 +1879,25 @@ export function CoachWorkspace() {
                                                     onTextSelection={!msg.isLoading && !msg.isError ? setChatTextSelection : undefined}
                                                 />
                                             </div>
-                                        </motion.div>
+                                        </div>
                                     </MessageScrollerItem>
                                 ))}
                             </AnimatePresence>
                         </MessageScrollerContent>
                     </MessageScrollerViewport>
-                    <MessageScrollerButton />
+                    <MessageScrollerButton
+                        style={{ bottom: Math.max(144, composerClearance - 16) }}
+                        onClick={() => {
+                            followLatestMessagesRef.current = true;
+                            window.requestAnimationFrame(scrollMessagesToLatest);
+                        }}
+                    />
                 </MessageScroller>
             </MessageScrollerProvider>
 
             {/* Input Area */}
             <div className="fixed bottom-32 left-0 right-0 px-4 z-[60] pointer-events-none">
-                <div className="max-w-2xl mx-auto relative pointer-events-auto">
+                <div ref={composerAreaRef} className="max-w-2xl mx-auto relative pointer-events-auto">
                     {/* Limit Reached Notification */}
                     {hasReachedLimit && !isRoleplayConversationActive && (
                         <motion.div
@@ -1695,7 +1947,7 @@ export function CoachWorkspace() {
                             onAction={handleFocusQuickAction}
                         />
                     )}
-                    {!isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !activeConversationFocus && !hasReachedLimit && messages.some((message) => message.role === "ai" && !message.isLoading) && (
+                    {!FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !activeConversationFocus && !hasReachedLimit && messages.some((message) => message.role === "ai" && !message.isLoading) && (
                         <GeneralConversationQuickActionDock
                             open={quickActionsOpen}
                             disabled={isSending || isProcessing || isLoadingSession}
@@ -1703,6 +1955,26 @@ export function CoachWorkspace() {
                             onAction={handleGeneralConversationQuickAction}
                         />
                     )}
+                    <div className={cn(
+                        showAdaptiveProductionDock
+                            && "relative rounded-[30px] border border-primary/20 bg-background/95 shadow-[0_14px_42px_-30px_rgba(0,0,0,0.65)] backdrop-blur-2xl transition-[border-color,box-shadow] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] focus-within:border-primary/30",
+                    )}>
+                        {showAdaptiveProductionDock && (
+                            <AdaptiveProductionDock
+                                learningProfileId={learningProfileId!}
+                                surface={isGuidedLearningConversationActive ? "guided_learning" : "general_chat"}
+                                expression={chatFaceExpression}
+                                targetLabel={guidedLearningSession?.request.target.label}
+                                conversationContext={productionAssistanceContext}
+                                draft={input}
+                                isWaiting={isProductionDockWaiting}
+                                disabled={isSending || isProcessing || isLoadingSession || isRecording}
+                                activeTemplate={productionTemplate}
+                                onReplaceDraft={handleReplaceProductionDraft}
+                                onActiveTemplateChange={setProductionTemplate}
+                                onSendBlockedChange={setProductionSendBlocked}
+                            />
+                        )}
                     {isRoleplayConversationActive && !hasReachedLimit && (
                         <div className="mb-2 flex items-end justify-between gap-3">
                             <RoleplayQuickActionDock
@@ -1774,7 +2046,11 @@ export function CoachWorkspace() {
                             )}
                         </>
                     )}
-                    <div className={cn(COMPOSER_SURFACE_CLASS, hasReachedLimit && "pointer-events-none opacity-50")}>
+                        <div className={cn(
+                            COMPOSER_SURFACE_CLASS,
+                            showAdaptiveProductionDock && "!rounded-none !border-0 !bg-transparent !shadow-none !backdrop-blur-none hover:!shadow-none focus-within:!ring-0",
+                            hasReachedLimit && "pointer-events-none opacity-50",
+                        )}>
                         {isRecording && audioStream ? (
                             <div className="flex-1 px-4 h-[54px] flex items-center self-center">
                                 <LiveWaveform
@@ -1800,27 +2076,46 @@ export function CoachWorkspace() {
                                     <span className="sr-only">Bring something into the conversation</span>
                                 </Button>
                             )}
-                            <textarea
-                                ref={textareaRef}
-                                placeholder={isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : isReadingLabSurfaceActive ? `Reply in ${langConfig.label}...` : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Type in ${effectiveLangConfig.label}...`}
-                                value={input}
-                                onChange={(e) => {
-                                    setInput(e.target.value);
-                                }}
-                                onKeyDown={(e) => {
-                                    if (e.key === "Enter" && !e.shiftKey) {
-                                        e.preventDefault();
-                                        handleSend();
-                                    }
-                                }}
-                                disabled={isProcessing || isSending || isLoadingSession}
-                                className="flex-1 bg-transparent dark:bg-transparent border-0 shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 appearance-none min-h-[54px] max-h-[200px] py-[15px] px-6 text-[16px] placeholder:text-muted-foreground/60 resize-none overflow-y-hidden w-full self-center"
-                            />
+                            {productionTemplate ? (
+                                <ProductionTemplateField
+                                    template={productionTemplate}
+                                    draft={input}
+                                    inputRef={productionSlotRef}
+                                    disabled={isProcessing || isSending || isLoadingSession}
+                                    onSlotChange={handleProductionSlotChange}
+                                    onTakeOver={handleProductionTemplateTakeOver}
+                                    onComplete={handleProductionTemplateComplete}
+                                    onHintsShown={handleProductionTemplateHintsShown}
+                                    onSend={handleSend}
+                                />
+                            ) : (
+                                <textarea
+                                    ref={textareaRef}
+                                    placeholder={isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : isReadingLabSurfaceActive ? `Reply in ${langConfig.label}...` : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Type in ${effectiveLangConfig.label}...`}
+                                    value={input}
+                                    onChange={(e) => {
+                                        setInput(e.target.value);
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                                            e.preventDefault();
+                                            handleSend();
+                                        }
+                                    }}
+                                    disabled={isProcessing || isSending || isLoadingSession}
+                                    className="flex-1 bg-transparent dark:bg-transparent border-0 shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 appearance-none min-h-[54px] max-h-[200px] py-[15px] px-6 text-[16px] placeholder:text-muted-foreground/60 resize-none overflow-y-hidden w-full self-center"
+                                />
+                            )}
                             </>
                         )}
 
                         {/* Actions Group */}
                         <div className="flex items-center gap-2 h-12 mb-[3px] pr-2 shrink-0">
+                            <ComposerLanguageCharacters
+                                language={effectiveLanguage}
+                                disabled={isProcessing || isSending || isLoadingSession || isRecording}
+                                onInsert={handleInsertProductionText}
+                            />
                             {/* Mic button */}
                             <Button
                                 onClick={handleVoiceClick}
@@ -1849,7 +2144,7 @@ export function CoachWorkspace() {
                                         <Button
                                             onClick={handleSend}
                                             size="icon"
-                                            disabled={isProcessing || isRecording || isSending}
+                                            disabled={isProcessing || isRecording || isSending || productionSendBlocked}
                                             className={`${COMPOSER_SEND_CLASS} ${langConfig.primaryColor}`}
                                         >
                                             {isSending ? (
@@ -1860,6 +2155,7 @@ export function CoachWorkspace() {
                                             <span className="sr-only">Send</span>
                                         </Button>
                             </ComposerSendReveal>
+                        </div>
                         </div>
                     </div>
                 </div>

@@ -40,8 +40,8 @@ import { TodayActivitiesCard } from "@/domains/learning-plan/ui/learning-activit
 import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider";
 import { AvailabilityShortcut } from "@/domains/coach-access/ui/availability-shortcut";
 import { selectConsistencyMessage, selectHomeCompanionExpression, selectHomeGreeting } from "@/domains/home/model";
-import { DraggableL2Companion } from "@/platform/sensory/l2-face/draggable-l2-companion";
-import { L2Face } from "@/platform/sensory/l2-face/l2-face";
+import { useL2Surface } from "@/domains/l2-presence/client/presence-context";
+import type { OmnipresentCoachExperience } from "@/domains/l2-presence/model";
 import { useL2ExpressionSequence } from "@/platform/sensory/l2-face/use-l2-expression-sequence";
 import { FEATURES } from "@/constants/features";
 import { createWideEvent } from "@/platform/observability/wide-events";
@@ -243,6 +243,22 @@ function HomeL2Companion({
     coachLimited: boolean;
     scheduleNeedsReview: boolean;
 }) {
+    const [timeContext] = useState(() => {
+        const now = new Date();
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        const parts = new Intl.DateTimeFormat("en-CA", {
+            timeZone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+        }).formatToParts(now);
+        const date = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+        return {
+            timeZone,
+            localDate: `${date.year}-${date.month}-${date.day}`,
+            now: Math.floor(now.getTime() / 3_600_000) * 3_600_000,
+        };
+    });
     const settleExpression = scheduleNeedsReview
         ? "thinking"
         : coachLimited
@@ -261,12 +277,28 @@ function HomeL2Companion({
         initialEvent: "home_arrival",
         settleExpression,
     });
+    const experience = useMemo<OmnipresentCoachExperience>(() => ({
+        scopeKey: "home",
+        contextLabel: "Home",
+        placeholder: "Ask about your next move…",
+        expression,
+        surface: { kind: "home", ...timeContext },
+        prompts: [
+            {
+                label: "Plan my next 10 minutes",
+                message: "Based on my current Home plan, what should I do in the next 10 minutes?",
+                quickAction: "home_next",
+            },
+            {
+                label: "Give me the small version",
+                message: "Give me the smallest useful version of today's plan.",
+                quickAction: "home_minimum",
+            },
+        ],
+    }), [expression, timeContext]);
 
-    return (
-        <DraggableL2Companion>
-            <L2Face expression={expression} size="guide" />
-        </DraggableL2Companion>
-    );
+    useL2Surface(experience);
+    return null;
 }
 
 function HeaderInbox({ data }: { data: DashboardData }) {

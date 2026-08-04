@@ -17,6 +17,8 @@ import {
 } from "../../platform/ai/access";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
+import { coachQuickActionValidator, coachSurfaceRefValidator } from "../../schemaValidators";
+import type { CoachSurfaceContext } from "../../../src/domains/l2-presence/model";
 
 type CoachReservation = {
   claimId: Id<"coachAccessClaims">;
@@ -40,54 +42,74 @@ const sendTurn = action({
     clientTurnId: v.string(),
     expectedTurnCount: v.number(),
     content: v.string(),
-    quickAction: v.optional(v.union(
-      v.literal("main_idea"),
-      v.literal("vocabulary"),
-      v.literal("grammar"),
-      v.literal("discuss"),
-      v.literal("simplify"),
-      v.literal("explain_more"),
-      v.literal("help_reply"),
-      v.literal("term_nuance"),
-      v.literal("term_memory"),
-      v.literal("term_use"),
-      v.literal("terms_connect"),
-      v.literal("terms_compare"),
-      v.literal("terms_use"),
-    )),
+    quickAction: v.optional(coachQuickActionValidator),
+    surface: v.optional(coachSurfaceRefValidator),
   },
   handler: async (ctx, args): Promise<CoachTurnResult> => {
-    const generalConversationId = await ctx.runQuery(internal.domains.coaching.interface.getGeneralConversationId, {
-      coachSessionId: args.coachSessionId,
-    });
-    const persisted = await ctx.runQuery(internal.domains.coaching.interface.getTurnByClientId, {
-      coachSessionId: args.coachSessionId,
-      clientTurnId: args.clientTurnId,
-    });
+    const surfacePreparationStartedAt = Date.now();
+    let surfacePreparation = null;
+    try {
+      surfacePreparation = args.surface
+        ? await ctx.runQuery(internal.domains.coaching.surface_turn_prep_interface.prepare, {
+            coachSessionId: args.coachSessionId,
+            clientTurnId: args.clientTurnId,
+            surface: args.surface,
+          })
+        : null;
+    } catch (error) {
+      const failedEvent = createConvexWideEvent("chat_message_send")
+        .set("chat.session_id", String(args.coachSessionId))
+        .set("chat.expected_turn", args.expectedTurnCount)
+        .set("chat.quick_action", args.quickAction ?? "none")
+        .set("message.length", args.content.length)
+        .set("surface.kind", args.surface?.kind ?? "none")
+        .set("surface.context_status", "failed")
+        .setTiming("surface_preparation", Date.now() - surfacePreparationStartedAt)
+        .failure(error instanceof Error ? error : "Unknown context preparation error", "coach-surface-context-prepare-failed");
+      await scheduleWideEvent(ctx, failedEvent);
+      throw error;
+    }
+    const surfacePreparationMs = args.surface ? Date.now() - surfacePreparationStartedAt : 0;
+    const generalConversationId = surfacePreparation?.generalConversationId
+      ?? await ctx.runQuery(internal.domains.coaching.interface.getGeneralConversationId, {
+        coachSessionId: args.coachSessionId,
+      });
+    const persisted = surfacePreparation?.persisted
+      ?? await ctx.runQuery(internal.domains.coaching.interface.getTurnByClientId, {
+        coachSessionId: args.coachSessionId,
+        clientTurnId: args.clientTurnId,
+      });
     if (persisted?.assistantMessage) {
       await ctx.runMutation(internal.domains.coach_access.interface.settleByAccessKey, {
         accessKey: `chat:${generalConversationId}:${args.clientTurnId}`,
       });
       return persisted as CoachTurnResult;
     }
-    const learningProfile = await ctx.runQuery(internal.domains.coaching.general_conversations_interface.getLearningProfile, {
-      generalConversationId,
-    });
+    const learningProfile = surfacePreparation?.learningProfile
+      ?? await ctx.runQuery(internal.domains.coaching.general_conversations_interface.getLearningProfile, {
+        generalConversationId,
+      });
     const content = boundedText(
       args.content,
       "Message",
       MAX_CHAT_MESSAGE_CHARACTERS,
     );
-    const resolvedFocus = await ctx.runQuery(internal.domains.coaching.general_conversations_interface.resolveConversationFocus, {
-      generalConversationId,
-    });
+    const resolvedFocus = args.surface
+      ? null
+      : await ctx.runQuery(internal.domains.coaching.general_conversations_interface.resolveConversationFocus, {
+        generalConversationId,
+      });
     if (resolvedFocus && !resolvedFocus.available) {
       throw new Error("The conversation focus is no longer available. Remove or replace it to continue.");
     }
     const conversationFocus = resolvedFocus as ResolvedConversationFocus | null;
-    const readingLabSession = await ctx.runQuery(api.domains.reading.lab_interface.getForConversation, {
-      generalConversationId,
-    }) as Doc<"readingLabPieces"> | null;
+    const readingLabSession = args.surface
+      ? null
+      : await ctx.runQuery(api.domains.reading.lab_interface.getForConversation, {
+        generalConversationId,
+      }) as Doc<"readingLabPieces"> | null;
+    const surfaceContext = surfacePreparation?.surfaceContext as CoachSurfaceContext | undefined;
+    const surfaceContextCharacters = surfaceContext?.diagnostics.characters ?? 0;
     const capability = readingLabSession?.status === "ready"
       ? "reading_lab_discuss" as const
       : conversationFocus
@@ -103,6 +125,7 @@ const sendTurn = action({
       accessKey: `chat:${generalConversationId}:${args.clientTurnId}`,
       coachSessionId: readingLabSession?.coachSessionId,
       generalConversationId: capability === "general_conversation" ? generalConversationId : undefined,
+      generalConversationOrigin: args.surface ? "surface" : "chat",
     });
     const profile = reservation.profile;
     const proficiencyLevel = profile.proficiencyLevel ?? 1;
@@ -123,12 +146,21 @@ const sendTurn = action({
       .set("focus.has_passage", conversationFocus?.kind === "reading" && Boolean(conversationFocus.selectedText))
       .set("focus.prompt_truncated", readingPromptTruncated)
       .set("focus.turn", conversationFocus ? resolvedFocus!.focusedTurnCount + 1 : 0)
+      .set("surface.kind", surfaceContext?.kind ?? "none")
+      .set("surface.context_characters", surfaceContextCharacters)
+      .set("surface.omission_count", surfaceContext?.omissions.length ?? 0)
+      .set("surface.omission_codes", surfaceContext?.diagnostics.omissionCodes.join(",") || "none")
+      .set("surface.truncated", surfaceContext?.diagnostics.truncated ?? false)
+      .set("surface.context_version", surfaceContext?.version ?? 0)
+      .set("surface.context_status", surfaceContext ? "resolved" : "none")
+      .set("surface.preparation_ms", surfacePreparationMs)
       .startTiming("total");
 
     try {
-      const historyDocs = await ctx.runQuery(internal.domains.coaching.general_conversations_interface.listMessages, {
-        generalConversationId,
-      }) as Doc<"chatMessages">[];
+      const historyDocs = surfacePreparation?.history
+        ?? await ctx.runQuery(internal.domains.coaching.general_conversations_interface.listMessages, {
+          generalConversationId,
+        }) as Doc<"chatMessages">[];
 
       const history: CoachMessage[] = historyDocs
         .map((message: Doc<"chatMessages">) => ({
@@ -141,16 +173,27 @@ const sendTurn = action({
       event.set("history.count", history.length).startTiming("ai_call");
       const aiResponse = await withL2AiTrace({
         actorId: String(profile._id),
-        feature: readingLabSession?.status === "ready" ? "reading_lab_chat" : "general_chat",
+        feature: surfaceContext
+          ? "omnipresent_coach"
+          : readingLabSession?.status === "ready" ? "reading_lab_chat" : "general_chat",
         sessionId: String(generalConversationId),
         correlationId: args.clientTurnId,
-        contentPolicy: conversationFocus ? "metadata_only" : "full",
+        contentPolicy: conversationFocus || surfaceContext ? "metadata_only" : "full",
         properties: {
           "chat.quick_action": args.quickAction ?? "none",
           "focus.kind": conversationFocus?.kind ?? "none",
           "focus.source": conversationFocus?.source ?? "none",
           "focus.prompt_truncated": readingPromptTruncated,
           "focus.turn": conversationFocus ? resolvedFocus!.focusedTurnCount + 1 : 0,
+          "surface.kind": surfaceContext?.kind ?? "none",
+          "surface.context_characters": surfaceContextCharacters,
+          "surface.omission_count": surfaceContext?.omissions.length ?? 0,
+          "surface.omission_codes": surfaceContext?.diagnostics.omissionCodes.join(",") || "none",
+          "surface.truncated": surfaceContext?.diagnostics.truncated ?? false,
+          "surface.context_version": surfaceContext?.version ?? 0,
+          "surface.context_status": surfaceContext ? "resolved" : "none",
+          "surface.preparation_ms": surfacePreparationMs,
+          "coach.session_origin": args.surface ? "surface" : "chat",
           "coach.access_mode": reservation.accessMode,
           "coach.policy_version": reservation.policyVersion,
         },
@@ -166,6 +209,7 @@ const sendTurn = action({
             ? { kind: "reading_lab", session: readingLabSession }
             : { kind: "general" },
           conversationFocus: readingLabSession?.status === "ready" ? undefined : conversationFocus ?? undefined,
+          surfaceContext,
           coachBrief: coachBrief ? [
             "COACH CONTINUITY BRIEF (system-derived; never claim facts beyond it):",
             `Appointment pattern: ${coachBrief.recentAppointments.map((item) => item.status).join(", ") || "no recent appointments"}.`,
@@ -187,6 +231,7 @@ const sendTurn = action({
         coachContent: aiResponse.content,
         coachExpression: aiResponse.expression,
         accessClaimId: reservation.claimId,
+        showInHistory: args.surface ? false : undefined,
       }) as {
         userMessage: Doc<"chatMessages"> | null;
         assistantMessage: Doc<"chatMessages"> | null;

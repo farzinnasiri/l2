@@ -9,8 +9,6 @@
 
 ## 🛠️ Feature Backlog
 - [] we should have a badge or something for the dialy digest reading, trophy room
-- [] Implement AI experience [PRD](./L2%20AI%20Experience.md)
-- [] Implement Flirt Mode [PRD](./Flirt%20Mode%20PRD.md)
 - [] Implement  Gamification [PRD](./Gamification.md)
 - [] Improve Content Geneartion Pipeline with: 
     - [] weekly trending topics

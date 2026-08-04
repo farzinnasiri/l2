@@ -57,20 +57,22 @@ export async function materializeSchedule(
 ) {
   const startLocalDate = startLocalDateOverride ?? localDateAt(now, schedule.timeZone);
   const endLocalDate = addLocalDays(startLocalDate, policy.materializationHorizonDays - 1);
-  const scheduledByDate = new Map<string, Doc<"coachAppointmentOccurrences">[]>();
-  const scheduledBySource = new Map<string, Doc<"coachAppointmentOccurrences">>();
-  const scheduledQuery = ctx.db.query("coachAppointmentOccurrences")
-    .withIndex("by_scheduleId_and_source_and_status_and_sourceLocalDate", (q) => q
-      .eq("scheduleId", schedule._id)
-      .eq("source", "recurring")
-      .eq("status", "scheduled")
-      .gte("sourceLocalDate", startLocalDate)
-      .lte("sourceLocalDate", endLocalDate));
-  for await (const item of scheduledQuery) {
-    const items = scheduledByDate.get(item.sourceLocalDate) ?? [];
-    items.push(item);
-    scheduledByDate.set(item.sourceLocalDate, items);
-    scheduledBySource.set(recurrenceKey(item.sourceLocalDate, item.sourceStartMinute), item);
+  const activeByDate = new Map<string, Doc<"coachAppointmentOccurrences">[]>();
+  const activeBySource = new Map<string, Doc<"coachAppointmentOccurrences">>();
+  for (const status of ["scheduled", "attended"] as const) {
+    const activeQuery = ctx.db.query("coachAppointmentOccurrences")
+      .withIndex("by_scheduleId_and_source_and_status_and_sourceLocalDate", (q) => q
+        .eq("scheduleId", schedule._id)
+        .eq("source", "recurring")
+        .eq("status", status)
+        .gte("sourceLocalDate", startLocalDate)
+        .lte("sourceLocalDate", endLocalDate));
+    for await (const item of activeQuery) {
+      const items = activeByDate.get(item.sourceLocalDate) ?? [];
+      items.push(item);
+      activeByDate.set(item.sourceLocalDate, items);
+      activeBySource.set(recurrenceKey(item.sourceLocalDate, item.sourceStartMinute), item);
+    }
   }
   const exceptionBySource = new Map<string, Doc<"coachScheduleExceptions">>();
   const exceptionQuery = ctx.db.query("coachScheduleExceptions")
@@ -94,9 +96,9 @@ export async function materializeSchedule(
   for (const localDate of localDateRange(startLocalDate, policy.materializationHorizonDays)) {
     const daySlots = slotsByWeekday.get(isoWeekday(localDate)) ?? [];
     const desiredKeys = new Set(daySlots.map((slot) => recurrenceKey(localDate, slot.startMinute)));
-    for (const current of scheduledByDate.get(localDate) ?? []) {
+    for (const current of activeByDate.get(localDate) ?? []) {
       const currentKey = recurrenceKey(current.sourceLocalDate, current.sourceStartMinute);
-      if (!desiredKeys.has(currentKey) && current.status === "scheduled") {
+      if (!desiredKeys.has(currentKey)) {
         await ctx.db.patch(current._id, { status: "superseded", updatedAt: now });
         updated += 1;
       }
@@ -104,18 +106,21 @@ export async function materializeSchedule(
 
     for (const slot of daySlots) {
       const key = recurrenceKey(localDate, slot.startMinute);
-      const scheduled = scheduledBySource.get(key);
+      const active = activeBySource.get(key);
       const exception = exceptionBySource.get(key);
       const startAt = instantForLocal(localDate, slot.startMinute, schedule.timeZone);
       const endAt = startAt + policy.slotMinutes * 60_000;
+      // A recurring edit is effective immediately. A window already in progress
+      // is useful, but an elapsed window must never be backfilled as a new miss.
+      if (endAt <= now) continue;
       if (exception) {
-        if (scheduled) {
-          await ctx.db.patch(scheduled._id, { status: exception.kind === "cancel" ? "cancelled" : "superseded", exceptionId: exception._id, cancelledAt: exception.kind === "cancel" ? exception.updatedAt : undefined, updatedAt: now });
+        if (active) {
+          await ctx.db.patch(active._id, { status: exception.kind === "cancel" ? "cancelled" : "superseded", exceptionId: exception._id, cancelledAt: exception.kind === "cancel" ? exception.updatedAt : undefined, updatedAt: now });
           updated += 1;
         }
         continue;
       }
-      const current = scheduled ?? await ctx.db.query("coachAppointmentOccurrences")
+      const current = active ?? await ctx.db.query("coachAppointmentOccurrences")
         .withIndex("by_schedule_sourceDate_sourceStart_source", (q) => q
           .eq("scheduleId", schedule._id)
           .eq("sourceLocalDate", localDate)
@@ -140,13 +145,14 @@ export async function materializeSchedule(
           updatedAt: now,
         });
         inserted += 1;
-      } else if (current.status === "scheduled" || startAt > now) {
+      } else {
+        const status = current.arrivedAt ? "attended" as const : "scheduled" as const;
         const changed = current.startAt !== startAt
           || current.endAt !== endAt
           || current.localDate !== localDate
           || current.timeZone !== schedule.timeZone
           || current.scheduleRevision !== schedule.revision
-          || current.status !== "scheduled"
+          || current.status !== status
           || current.exceptionId !== undefined;
         if (changed) {
           await ctx.db.patch(current._id, {
@@ -156,7 +162,7 @@ export async function materializeSchedule(
             localDate,
             timeZone: schedule.timeZone,
             scheduleRevision: schedule.revision,
-            status: "scheduled",
+            status,
             exceptionId: undefined,
             cancelledAt: undefined,
             missedAt: undefined,

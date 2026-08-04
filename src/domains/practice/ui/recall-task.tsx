@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Eye, LayoutGrid } from "lucide-react";
 
@@ -18,9 +18,13 @@ interface RecallTaskProps {
     meaningIndex: number;
     options?: string[];
     onComplete: (evidence: PracticeTaskEvidence) => Promise<void>;
+    onCoachStateChange?: (state: {
+        revealed?: boolean;
+        outcome?: "correct" | "incorrect";
+    }) => void;
 }
 
-export function RecallTask({ taskType, term, meaningIndex, options = [], onComplete }: RecallTaskProps) {
+export function RecallTask({ taskType, term, meaningIndex, options = [], onComplete, onCoachStateChange }: RecallTaskProps) {
     const { playSound } = useSoundEffects();
     const reduceMotion = useReducedMotion();
     const [revealed, setRevealed] = useState(false);
@@ -37,6 +41,13 @@ export function RecallTask({ taskType, term, meaningIndex, options = [], onCompl
         [meaning.contextPhrase, meaning.translation, taskType, term.term],
     );
     const { continuePractice, isContinuing } = usePracticeContinue(feedback, onComplete);
+
+    useEffect(() => {
+        onCoachStateChange?.({
+            revealed: revealed || showingOptions || feedback?.peeked === true,
+            ...(feedback ? { outcome: feedback.success ? "correct" as const : "incorrect" as const } : {}),
+        });
+    }, [feedback, onCoachStateChange, revealed, showingOptions]);
 
     const handleOptionSelect = (option: string) => {
         if (feedback) return;
