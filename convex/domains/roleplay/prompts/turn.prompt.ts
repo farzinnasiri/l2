@@ -89,8 +89,8 @@ function participantRole(scenario: RoleplayScenario) {
 function runtimeDifficultyInstruction(difficulty: RoleplayDifficulty | undefined) {
   if (difficulty === "simple") {
     return [
-      "SIMPLE runtime:",
-      "- Keep each NPC message short, usually one or two simple sentences.",
+      "SIMPLE DIFFICULTY:",
+      "- Keep each in-scene character message short, usually one or two simple sentences.",
       "- Prefer clear, high-frequency language and concrete questions.",
       "- If the participant is unclear, repair generously with simpler wording.",
       "- Avoid idioms, stacked follow-up questions, and abrupt topic shifts.",
@@ -98,7 +98,7 @@ function runtimeDifficultyInstruction(difficulty: RoleplayDifficulty | undefined
   }
   if (difficulty === "challenge") {
     return [
-      "CHALLENGE runtime:",
+      "CHALLENGE DIFFICULTY:",
       "- Use realistic interruptions, incomplete thoughts, idioms, register shifts, and personality pressure when plausible.",
       "- Characters may misunderstand, redirect, or press for specifics.",
       "- If the participant delays, the character may naturally prompt or continue, but never as a system timeout.",
@@ -106,10 +106,10 @@ function runtimeDifficultyInstruction(difficulty: RoleplayDifficulty | undefined
     ].join("\n");
   }
   return [
-    "ADAPTIVE runtime:",
+    "ADAPTIVE DIFFICULTY:",
     "- Use normal conversational rhythm with mild ambiguity and natural follow-up questions.",
     "- Repair unclear participant messages without teaching grammar in-scene.",
-    "- Keep the scene moving, but do not overprotect the learner from real conversational friction.",
+    "- Keep the scene moving, but allow the participant to encounter ordinary conversational friction.",
   ].join("\n");
 }
 
@@ -121,9 +121,8 @@ export async function generateRoleplayTurn(context: RoleplayTurnContext): Promis
   const prompt = `
 ${simulationPrompt}
 
-APP OUTPUT CONTRACT:
-You must return structured output only. The in-scene text must stay fully inside the character prompt above.
-The structure may include NPC message(s), a rare scene event, English translations, progress state, and completion state.
+PRIVATE OUTPUT REQUIREMENTS
+Return structured output only. These fields are for the app and must never leak into what a character says. The output may include character messages, a rare external scene event, English translations, progress notes, and whether the situation has ended.
 
 CONVERSATION CONTEXT:
 Title: ${context.scenario.title}
@@ -146,8 +145,8 @@ ${activeScene.successCriteria.map((criterion) => `- ${criterion}`).join("\n")}
 
 MECHANICS:
 - The character prompt above is the authority for behavior, register, cadence, and texture.
-- NPC message content must be in the learning language unless a tiny clarification in another language is realistically necessary.
-- Include an English translation for every NPC message and scene event.
+- In-scene character messages must be in the learning language unless a tiny clarification in another language would be realistic for that person and situation.
+- Include an English translation for every character message and scene event.
 - Target turns: ${context.scenario.maxTurns}. Grace turns: ${context.graceTurns}. Hard cap: ${hardCap}. Current completed participant turns before this one: ${context.turnCount}.
 - ${isLandingPhase ? "The conversation is now in its landing phase. Do not abruptly stop; make the in-scene character naturally close, confirm, say goodbye, or resolve the situation." : "Do not rush the ending before the objective is naturally satisfied."}
 - Response timing signal: ${context.responseMs ? `${Math.round(context.responseMs / 1000)} seconds against an expected ${Math.round((context.responseTargetMs ?? context.responseMs) / 1000)} seconds.` : "not available"} If the response exceeded its expected pace and this character would notice, let it affect the character subtly.

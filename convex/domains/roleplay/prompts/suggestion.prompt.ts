@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { structuredOutput } from "../../../platform/ai/service";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
+import { INTEREST_AREA_LABELS, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 
 const situationSuggestionSchema = z.object({ situation: z.string() });
 
@@ -33,11 +34,26 @@ export async function generateRoleplaySuggestion(input: {
   variation?: { timing: string; socialContext: string; friction: string };
 }) {
   const domains = input.profile.interestAreas?.length
-    ? input.profile.interestAreas.join(", ")
+    ? input.profile.interestAreas.map((id) => INTEREST_AREA_LABELS[id]?.label ?? id).join(", ")
     : "daily life, work, food, travel";
+  const proficiency = PROFICIENCY_LEVELS.find((level) => level.id === input.profile.proficiencyLevel);
+  const speechRange = proficiency
+    ? `${proficiency.level.split(" - ")[0]}. The participant described their ability as: “${proficiency.desc}”`
+    : "Unknown. Keep the situation easy to repair without making it childish.";
   const parsed = await structuredOutput(
     situationSuggestionSchema,
-    `Write one concrete roleplay situation for a live ${input.language} conversation.\n\nParticipant interests/domains: ${domains}\nTarget speech complexity: ${input.profile.proficiencyLevel ?? "unknown"}\n\n${suggestionInstructions(input)}\n\nRules:\n- Make it specific, real-world, and survivability-oriented.\n- Include place, social context, participant goal, and one likely complication.\n- Do not write a title. Write one sentence, 18-35 words.\n- Avoid generic textbook situations.`,
+    `Write one concrete roleplay situation for a live conversation in ${input.language}.
+
+Participant interests: ${domains}
+Current language range: ${speechRange}
+
+${suggestionInstructions(input)}
+
+Requirements:
+- Create a specific adult incident, not a textbook category.
+- Include the place, social relationship, participant's real-world goal, and one likely complication.
+- Make the situation possible to navigate with imperfect language: the participant can understand enough, ask, clarify, repair, and continue.
+- Do not write a title. Write one sentence of 18-35 words.`,
     { model: "roleplaySuggestion", name: "roleplay_situation_suggestion", accessPlanKey: input.profile.accessPlanKey },
   );
   return parsed.situation;

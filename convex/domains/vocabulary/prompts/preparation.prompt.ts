@@ -3,7 +3,6 @@ import type { CoachProfile } from "../../../../src/domains/coaching/model-runtim
 import { interestById } from "../../../../src/domains/learning-profile/interests";
 import { LANGUAGES } from "../../../../src/domains/learning-profile/languages";
 import {
-  COACH_STYLES,
   INTEREST_AREA_LABELS,
   LEARNING_GOALS,
   PROFICIENCY_LEVELS,
@@ -52,12 +51,14 @@ function buildPrompt(profile: TermPreparationProfile, count: number, excludedTer
     return area ? [area.label] : [];
   });
   const goals = labels(profile.learningGoals, LEARNING_GOALS);
-  const coachStyle = COACH_STYLES.find((style) => style.id === profile.coachStyle);
+  const proficiencyDescription = proficiency
+    ? `${proficiency.level.split(" - ")[0]} — ${proficiency.desc}`
+    : `level ${profile.proficiencyLevel}`;
 
   return [
     {
       role: "system" as const,
-      content: `You curate the learner's first personal Terms in L2. A Term can be a word, expression, or short reusable chunk.`,
+      content: `Choose a personal starter vocabulary set for an adult learning ${language.label}. A “Term” in the structured result means one useful word, expression, or short reusable chunk—not a grammar topic or a thematic category.`,
     },
     {
       role: "user" as const,
@@ -65,11 +66,10 @@ function buildPrompt(profile: TermPreparationProfile, count: number, excludedTer
 
 Use an 80/20 principle: choose the smallest core with the greatest practical communicative coverage. Prefer language people constantly reach for in real speech—not merely the most frequent tokens in a corpus. In English, the selection intuition would include things such as "hi/hello", "have", "don't", "I need…", "can you…?", "I don't understand", "because", "still", and "maybe". These are examples of usefulness, not a list to translate mechanically.
 
-The learner profile should shape the selection without turning it into niche vocabulary:
-- Proficiency: ${proficiency?.level ?? profile.proficiencyLevel}
+The learner information should shape the selection without turning it into niche vocabulary:
+- Current ability estimate: ${proficiencyDescription}
 - Interests: ${[...interests, ...interestAreas].join(", ") || "general everyday life"}
 - Goals: ${goals.join(", ") || "practical communication"}
-- Preferred coaching style: ${coachStyle?.title ?? "adaptive"}
 
 For a beginner, build the essential core. For an experienced learner, apply the same 80/20 principle at their current frontier and avoid elementary language they should already know.
 

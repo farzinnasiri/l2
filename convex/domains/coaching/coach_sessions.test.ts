@@ -291,6 +291,23 @@ describe("coach sessions", () => {
     })).resolves.toMatchObject({ status: "completed", turnCount: 1, historyVisible: true });
   });
 
+  it("continues an existing conversation beyond thirty lifetime turns", async () => {
+    const { t, learner, learningProfileId } = await fixture();
+    const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
+    await t.run(async (ctx) => {
+      await ctx.db.patch(session.generalConversationId!, { turnCount: 30 });
+      await ctx.db.patch(session.id, { turnCount: 30 });
+    });
+
+    await expect(learner.mutation(internal.domains.coaching.interface.appendTurn, {
+      coachSessionId: session.id,
+      clientTurnId: "next-day-turn",
+      expectedTurnCount: 30,
+      learnerContent: "Continuiamo",
+      coachContent: "Certo!",
+    })).resolves.toMatchObject({ turnCount: 31 });
+  });
+
   it("does not expose or mutate another learner's coach session", async () => {
     const { learner, other, learningProfileId, termIds } = await fixture();
     const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });

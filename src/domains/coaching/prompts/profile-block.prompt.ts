@@ -1,15 +1,7 @@
-import { getCoachStyleById, getProficiencyLevelById } from "@/domains/coaching/config";
+import { getProficiencyLevelById } from "@/domains/coaching/config";
 import { INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
 import { LANGUAGES } from "@/domains/learning-profile/languages";
 import type { CoachProfile } from "../model-runtime";
-
-const LEARNING_GOAL_LABELS: Record<number, string> = {
-  1: "Social connections",
-  2: "Professional advancement",
-  3: "Travel and exploration",
-  4: "Intellectual growth",
-  5: "Relocation/residency",
-};
 
 function compactList(values: string[]) {
   return values.length ? values.join(", ") : "not specified";
@@ -24,22 +16,17 @@ function ageFromBirthYear(birthYear?: number) {
 
 export function buildCoachProfileBlock(profile: CoachProfile, learningLanguage: string) {
   const language = LANGUAGES[learningLanguage as keyof typeof LANGUAGES]?.label ?? learningLanguage;
-  const coachStyle = getCoachStyleById(profile.coachStyle ?? 1);
   const proficiencyLevel = getProficiencyLevelById(profile.proficiencyLevel ?? 1);
   const interestAreas = (profile.interestAreas ?? []).map((interestArea) => INTEREST_AREA_LABELS[interestArea]?.label ?? interestArea);
-  const learningGoals = (profile.learningGoals ?? []).map((goal) => LEARNING_GOAL_LABELS[goal] ?? `Goal ${goal}`);
+  const proficiencyBand = proficiencyLevel.level.split(" - ")[0];
 
-  return `LEARNING PROFILE
+  return `ABOUT THE LEARNER
+Use these facts quietly to personalize the conversation. Do not recite them as a dossier, announce them to the learner, or infer a mood, history, or ability that is not listed.
+
 Name: ${profile.displayName ?? "Learner"}
 Age: ${ageFromBirthYear(profile.birthYear)}
-Learning language: ${language}
-Proficiency: ${proficiencyLevel.level}
-Vocabulary range: ${proficiencyLevel.vocabulary}
-Sentence range: ${proficiencyLevel.sentenceLength}
-Allowed features: ${proficiencyLevel.features}
-Interest areas: ${compactList(interestAreas)}
-Goals: ${compactList(learningGoals)}
-Preferred coach style: ${coachStyle.title}
-Preferred tone: ${coachStyle.tone}
-Correction style: ${coachStyle.correctionLevel}`;
+Language they are learning: ${language}
+Starting level estimate: ${proficiencyBand}
+How they described their current ability: ${proficiencyLevel.desc}
+Topics they care about: ${compactList(interestAreas)}`;
 }

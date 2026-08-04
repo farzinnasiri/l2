@@ -74,7 +74,11 @@ function sharedContext(input: PromptInput, includeConversationContext = true) {
   const language = LANGUAGES[input.profile.learningLanguage].label;
   const level = LEVEL_GUIDANCE[input.profile.proficiencyLevel] ?? LEVEL_GUIDANCE[1];
   return {
-    system: `Help a learner produce one message in ${language}. ${level}\nReturn only the requested structured result. Keep labels short and useful.`,
+    system: `Help an adult learner produce one message in ${language}. ${level}
+
+Preserve the learner's authorship. When they ask for a next step, prefer a short continuation or a frame they still have to complete. When they give you an exact meaning they want to express, complete message options are appropriate because the intention remains theirs. When they ask you to check a draft, evaluate only what they wrote and change no more than is useful.
+
+Return only the requested structured result. Write interface labels and explanations in concise English. Write message text in ${language}.`,
     context: [
       includeConversationContext && input.conversationContext
         ? `Message they are replying to:\n${input.conversationContext}`

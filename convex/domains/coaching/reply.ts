@@ -2,7 +2,7 @@ import { COACHING_CONFIG } from "../../../src/domains/coaching/config";
 import type { CoachMessage } from "../../../src/domains/coaching/model";
 import { buildFlowPrompt } from "../../../src/domains/coaching/prompts/flow.prompt";
 import { buildCoachPromptStack, logCoachPromptStack } from "../../../src/domains/coaching/prompts/stack";
-import { buildGeneralConversationPersonality } from "../../../src/domains/coaching/prompts/general-conversation.prompt";
+import { buildGeneralConversationModePrompt } from "../../../src/domains/coaching/prompts/general-conversation.prompt";
 import type { CoachQuickAction, CoachTurnContext } from "../../../src/domains/coaching/model-runtime";
 import { buildConversationFocusPrompt } from "../../../src/domains/coaching/prompts/conversation-focus.prompt";
 import { runCoachTurn } from "../../platform/ai/coach_turn";
@@ -79,7 +79,7 @@ export async function generateCoachReply(context: CoachTurnContext): Promise<Gen
       learningLanguage: context.learningLanguage,
       flowPrompt: buildFlowPrompt(context.flow),
       extraSystemPrompts: [
-        buildGeneralConversationPersonality(context.profile, context.learningLanguage),
+        buildGeneralConversationModePrompt(),
         ...(context.coachBrief ? [context.coachBrief] : []),
         ...(context.surfaceContext ? [buildCoachSurfacePrompt(context.surfaceContext)] : []),
         ...(context.conversationFocus ? [buildConversationFocusPrompt(context.conversationFocus)] : []),

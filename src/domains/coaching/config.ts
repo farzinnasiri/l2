@@ -15,15 +15,6 @@ export const COACHING_CONFIG = {
     debugMode: process.env.NODE_ENV === 'development',
 
     // =========================================================================
-    // Session Limits
-    // =========================================================================
-    /** 
-     * Maximum number of user turns per session before requiring a new session.
-     * This is the single source of truth for the turn limit.
-     */
-    maxTurnsPerSession: 30,
-
-    // =========================================================================
     // Language Rules
     // =========================================================================
     languageRules: {

@@ -21,7 +21,7 @@ import {
   normalizeRoleplayResponseTiming,
   summarizeRoleplayPace,
 } from "../../../src/domains/roleplay/pace";
-import { buildCoachPromptStack } from "../../../src/domains/coaching/prompts/stack";
+import { buildStableCoachContext } from "../../../src/domains/coaching/prompts/stack";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { RoleplayScenario } from "../../../src/domains/roleplay/model";
 import type { RoleplayRuntimeMessage } from "./prompts/turn.prompt";
@@ -76,10 +76,6 @@ function toRuntimeMessages(messages: Doc<"roleplayMessages">[]): RoleplayRuntime
     sceneIndex: message.sceneIndex,
     turnIndex: message.turnIndex,
   }));
-}
-
-function promptStackText(messages: Array<{ role: "system" | "user" | "assistant"; content: string }>) {
-  return messages.map((message) => `[${message.role.toUpperCase()}]\n${message.content}`).join("\n\n");
 }
 
 const generateScenario = action({
@@ -549,22 +545,20 @@ async function generateReviewForSession(
       storedLearningFocuses[index].id,
     ]));
     const learningLanguageName = session.request.language;
-    const l2PromptFoundation = promptStackText(buildCoachPromptStack({
-      profile,
-      learningLanguage: session.request.language,
-      flowPrompt: `
-FLOW: ROLEPLAY REVIEWER
+    const l2PromptFoundation = [
+      ...buildStableCoachContext(profile, session.request.language),
+      { role: "system", content: `
+CURRENT ACTIVITY: REVIEW A COMPLETED ROLEPLAY
 
-You are L2 reviewing a completed roleplay. Use the same base identity, profile awareness, adaptive language policy, tone, and correction judgment you use in normal coaching.
+The roleplay is over. Review what the learner actually understood, expressed, repaired, and accomplished in the transcript.
 
-Review stance:
+HOW TO REVIEW IT
 - Be honest, specific, and not humiliating.
-- Evaluate evidence from the completed roleplay transcript, not from hopes or generic level assumptions.
+- Judge only from the completed transcript and reliable pace information. Do not raise or lower a score merely because of the learner's starting level estimate.
 - Write learner-facing review text in ${learningLanguageName}, with English translations included in the structured fields where requested.
-- Keep the review useful for a retry: one clear diagnosis, one clear next move.
-`.trim(),
-      userMessage: "Review the completed roleplay transcript using the required schema.",
-    }));
+- Make the review useful for a retry: identify the most important thing that worked, the most important breakdown, and the clearest next move.
+`.trim() },
+    ] as const;
 
     const generatedReview = await generateRoleplayReview({
       promptFoundation: l2PromptFoundation,

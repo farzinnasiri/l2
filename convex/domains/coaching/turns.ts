@@ -3,8 +3,6 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { markCoachResultPersisted } from "../coach_access/claims";
 
-const MAX_TURNS_PER_COACH_SESSION = 30;
-
 export async function getCoachTurnByClientId(
   ctx: QueryCtx | MutationCtx,
   generalConversation: Doc<"chatSessions">,
@@ -47,9 +45,6 @@ export async function appendCoachTurn(
     return existing;
   }
   if (generalConversation.turnCount !== input.expectedTurnCount) throw new ConvexError("COACH_TURN_CONFLICT");
-  if (generalConversation.turnCount >= MAX_TURNS_PER_COACH_SESSION) {
-    throw new ConvexError("Coach session limit reached");
-  }
   const now = Date.now();
   const latestMessage = await ctx.db.query("chatMessages")
     .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", generalConversation._id))

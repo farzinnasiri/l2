@@ -75,8 +75,11 @@ function languageName(profile: CoachProfile, input: RoleplayGenerationInput) {
   throw new Error("Learning profile language is missing");
 }
 
-function levelName(level: number | undefined) {
-  return PROFICIENCY_LEVELS.find((entry) => entry.id === level)?.level ?? "Beginner";
+function levelGuidance(level: number | undefined) {
+  const proficiency = PROFICIENCY_LEVELS.find((entry) => entry.id === level);
+  if (!proficiency) return "Beginner estimate. Keep speech clear, concrete, and easy to repair without making the characters sound like teachers.";
+  const band = proficiency.level.split(" - ")[0];
+  return `${band}. The participant described their ability as: “${proficiency.desc}” Keep the characters believable while making their speech possible to follow and repair at this range.`;
 }
 
 function pressureInstruction(pressure: RoleplayPressure) {
@@ -86,14 +89,14 @@ function pressureInstruction(pressure: RoleplayPressure) {
 }
 
 function castInstruction(castMode: RoleplayCastMode) {
-  if (castMode === "one") return "Use one NPC only.";
-  if (castMode === "multi") return "Use two or three NPCs who can naturally interrupt or redirect the interaction.";
+  if (castMode === "one") return "Use one in-scene character only.";
+  if (castMode === "multi") return "Use two or three in-scene characters who can naturally interrupt or redirect the interaction.";
   return "Create a moving sequence of mini-scenes, such as arrive, ask, clarify, pay, leave.";
 }
 
 function difficultyInstruction(difficulty: RoleplayDifficulty | undefined) {
   if (difficulty === "simple") {
-    return "Difficulty mode: SIMPLE. Use shorter NPC turns, clearer high-frequency language, slower conversational escalation, and generous repair tolerance. Ambiguity should be small and recoverable.";
+    return "Difficulty: SIMPLE. Use shorter character turns, clearer high-frequency language, slower conversational escalation, and generous repair tolerance. Ambiguity should be small and recoverable.";
   }
   if (difficulty === "challenge") {
     return "Difficulty mode: CHALLENGE. Use natural interruptions, idioms where context supports them, register shifts, personality pressure, and less perfectly shaped grammar. Still keep the task survivable.";
@@ -106,16 +109,16 @@ export async function generateRoleplayScenario(
   input: RoleplayGenerationInput,
 ): Promise<RoleplayScenario> {
   const language = languageName(profile, input);
-  const level = levelName(profile.proficiencyLevel);
+  const level = levelGuidance(profile.proficiencyLevel);
 
   const prompt = `
 Design a concrete human situation for a live ${language} conversation.
 
 This is not a language-class scenario. Build a small believable world with people, stakes, roles, and prior context. The conversation must feel like the participant entered a real moment already in progress.
 
-LEARNING LANGUAGE: ${language}
-TARGET SPEECH COMPLEXITY: ${level}
-USER SITUATION REQUEST:
+LANGUAGE SPOKEN IN THE SCENE: ${language}
+PARTICIPANT'S CURRENT LANGUAGE RANGE: ${level}
+SITUATION THE PARTICIPANT REQUESTED:
 ${input.situation}
 
 ${input.learningFocus ? `LEARNING FOCUS:
@@ -134,7 +137,7 @@ ${difficultyInstruction(input.difficulty)}
 CAST:
 ${castInstruction(input.castMode)}
 
-PRODUCT RULES:
+REQUIREMENTS FOR THE SITUATION:
 - Make the scenario specific enough to feel like a real incident, not a category label.
 - If the user request is generic, invent plausible proper context: named company, neighborhood, venue, account, event, object, deadline, social relationship, errand, weather, queue, prior message, or shared obligation.
 - Do not use generic titles like "Task Delay in a Fast Work Chat" or "Restaurant Conversation". Use specific titles like "Intel CRM Notes Slipping Before the 16:00 Review".
@@ -154,7 +157,7 @@ PRODUCT RULES:
 - The in-scene characters are regular people inside their own world. They must not know about any product, practice mode, or outside framing.
 - The coach is separate and not part of this scenario object.
 - The scenario should train survivability: understand, ask, repair, continue.
-- Keep the opening NPC message natural and in the learning language.
+- Keep the opening character message natural and in ${language}.
 - The opener must sound like this specific character in this specific situation. Avoid neutral textbook openings.
 - Include English translations for every scene setup and the opener.
 - Key phrases must be target-language phrases useful in the scenario.

@@ -19,7 +19,7 @@ export type CoachPromptStackInput = {
   extraSystemPrompts?: string[];
 };
 
-const COACH_PROMPT_STACK_VERSION = 2;
+const COACH_PROMPT_STACK_VERSION = 5;
 
 export function coachPromptTelemetry(messages: CoachPromptMessage[]) {
   const systemMessages = messages.filter((message) => message.role === "system");
@@ -29,11 +29,11 @@ export function coachPromptTelemetry(messages: CoachPromptMessage[]) {
     "prompt.personality_version": GENERAL_CONVERSATION_PERSONALITY_VERSION,
     "prompt.system_message_count": systemMessages.length,
     "prompt.system_characters": systemMessages.reduce((total, message) => total + message.content.length, 0),
-    "prompt.base_present": systemMessages.some((message) => message.content.includes("You are L2, a language coach with personality.")),
-    "prompt.profile_present": hasSection("LEARNING PROFILE"),
-    "prompt.adaptive_policy_present": hasSection("ADAPTIVE COACHING POLICY"),
-    "prompt.personality_present": hasSection("GENERAL CONVERSATION PERSONALITY"),
-    "prompt.surface_context_present": hasSection("CURRENT PRODUCT SURFACE:"),
+    "prompt.base_present": systemMessages.some((message) => message.content === BASE_COACH_SYSTEM_PROMPT),
+    "prompt.profile_present": hasSection("ABOUT THE LEARNER"),
+    "prompt.adaptive_policy_present": hasSection("HOW TO COACH THIS LEARNER"),
+    "prompt.personality_present": hasSection("OPEN CONVERSATION"),
+    "prompt.surface_context_present": hasSection("WHAT THE LEARNER IS DOING IN L2:"),
   };
 }
 

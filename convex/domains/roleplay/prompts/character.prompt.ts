@@ -110,7 +110,7 @@ MEMORIES OF HOW THIS CONVERSATION CAN UNFOLD:
 ${sceneBrief(scenario)}
 
 WHAT TO CREATE:
-Create a reusable identity prompt that makes the runtime become ${primaryName}.
+Create a reusable private identity prompt that another language model can inhabit to speak and act as ${primaryName}.
 The result should feel like a role an actor can inhabit, not a workflow a bot follows.
 
 The final prompt must:

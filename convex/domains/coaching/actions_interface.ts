@@ -36,6 +36,19 @@ type CoachTurnResult = {
   turnCount: number;
 };
 
+function relationshipCueGuidance(stance: string) {
+  if (stance === "gentle_check_in") {
+    return "A light check-in about the current appointment rhythm may help. Mention it only if it fits naturally, and move quickly to a useful next step.";
+  }
+  if (stance === "schedule_mismatch") {
+    return "Recent appointments suggest that the current schedule may not fit the learner well. If the moment is appropriate, name that possibility briefly and offer an easier way to restart or reconsider the rhythm.";
+  }
+  if (stance === "direct_reset") {
+    return "The recent appointment pattern strongly suggests that the current schedule is not working. If it would help this turn, be warm but direct about resetting the schedule or beginning again with a smaller commitment.";
+  }
+  return "There is no appointment pattern worth raising proactively.";
+}
+
 const sendTurn = action({
   args: {
     coachSessionId: v.id("coachSessions"),
@@ -211,13 +224,14 @@ const sendTurn = action({
           conversationFocus: readingLabSession?.status === "ready" ? undefined : conversationFocus ?? undefined,
           surfaceContext,
           coachBrief: coachBrief ? [
-            "COACH CONTINUITY BRIEF (system-derived; never claim facts beyond it):",
-            `Appointment pattern: ${coachBrief.recentAppointments.map((item) => item.status).join(", ") || "no recent appointments"}.`,
-            `Practice progress: ${coachBrief.currentWeekAnytimeCompleted} anytime and ${coachBrief.currentWeekCoachCompleted} coach-window activities completed recently.`,
-            `Current learning focuses: ${recentLearningFocuses.map((item) => `${item.title} (${item.count})`).join("; ") || "none"}.`,
+            "NOTES FROM THE LEARNER'S RECENT HISTORY",
+            "These are the only recent-history facts you may rely on. Use them quietly when they help; do not recite this list or imply that you know anything beyond it.",
+            `Recent appointment outcomes, newest first: ${coachBrief.recentAppointments.map((item) => item.status).join(", ") || "no recent appointments"}.`,
+            `Learning activity completed this week: ${coachBrief.currentWeekAnytimeCompleted} flexible activities and ${coachBrief.currentWeekCoachCompleted} scheduled coach activities.`,
+            `Recurring learning priorities: ${recentLearningFocuses.map((item) => `${item.title} (seen ${item.count} times)`).join("; ") || "none recorded"}.`,
             coachBrief.cueKey && coachBrief.cueKey !== coachBrief.consumedCueKey
-              ? `Relationship cue: ${coachBrief.relationshipStance}. Acknowledge the pattern once with curiosity and care. Do not guilt, punish, moralize, or fabricate disappointment.`
-              : "Do not raise attendance proactively on this turn.",
+              ? `Optional once-only appointment note: ${relationshipCueGuidance(coachBrief.relationshipStance)} Never interrupt a social or substantive turn to force this note. Never use guilt, punishment, moral judgment, or fabricated disappointment.`
+              : "Do not bring up attendance or appointments unless the learner asks about them.",
           ].join("\n") : undefined,
         });
       });

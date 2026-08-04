@@ -24,7 +24,6 @@ import { LiveWaveform } from "@/platform/audio/live-waveform";
 import { convertBlobToBase64 } from "@/platform/audio/encoding";
 import type { CoachMessage, CoachSession } from "@/domains/coaching/model";
 import type { RoleplayReview, RoleplayReviewTermCandidate } from "@/domains/roleplay/model";
-import { COACHING_CONFIG } from "@/domains/coaching/config";
 import { CoachMessageBubble } from "@/domains/coaching/ui/coach-message";
 import { AdaptiveProductionDock } from "@/domains/coaching/ui/adaptive-production-dock";
 import { captureProductionAssistanceEvent } from "@/domains/coaching/client/production-assistance-observability";
@@ -667,7 +666,7 @@ export function CoachWorkspace() {
     // ==========================================================================
 
     const sendGeneralTurn = useCallback(async (messageText: string, quickAction?: ReadingQuickAction | GeneralConversationQuickAction | FocusQuickAction) => {
-        const hasReachedLimit = turnCount >= COACHING_CONFIG.maxTurnsPerSession;
+        const hasReachedLimit = coachAvailability?.capabilities.general_conversation.allowed === false;
         const trimmedMessage = messageText.trim();
         if (!trimmedMessage || !user?.uid || !learningProfile || isSending || hasReachedLimit) return;
 
@@ -756,7 +755,7 @@ export function CoachWorkspace() {
                 setIsSending(false);
             }
         }
-    }, [ensureSession, user?.uid, learningProfile, isSending, messages.length, turnCount, sendCoachTurn, playSound]);
+    }, [coachAvailability?.capabilities.general_conversation.allowed, ensureSession, user?.uid, learningProfile, isSending, messages.length, turnCount, sendCoachTurn, playSound]);
 
     const trackProductionTemplateInteraction = useCallback((
         action: "slot_hints_reveal" | "template_resolved",
@@ -1419,14 +1418,19 @@ export function CoachWorkspace() {
     const hasRoleplayTurnLimit = isRoleplayConversationActive && typeof sessionRoleplay?.maxTurns === "number";
     const maxTurns = hasRoleplayTurnLimit
         ? sessionRoleplay.maxTurns
-        : coachAvailability?.policy.maxGeneralTurnsPerSession ?? COACHING_CONFIG.maxTurnsPerSession;
-    const displayedTurnCount = hasRoleplayTurnLimit ? sessionRoleplay.turnCount : turnCount;
-    const showTurnCounter = !isGuidedLearningActive && (!isRoleplayActive || hasRoleplayTurnLimit);
+        : coachAvailability?.limitedChat.limit ?? 0;
+    const displayedTurnCount = hasRoleplayTurnLimit
+        ? sessionRoleplay.turnCount
+        : coachAvailability?.limitedChat.used ?? 0;
+    const showTurnCounter = !isGuidedLearningActive && (
+        hasRoleplayTurnLimit
+        || (!isRoleplayActive && coachAvailability?.accessMode === "limited")
+    );
     const hasReachedLimit = isGuidedLearningActive
         ? guidedLearningSession?.status === "completed"
         : hasRoleplayTurnLimit
         ? sessionRoleplay.status === "completed"
-        : !isRoleplayActive && turnCount >= maxTurns;
+        : !isRoleplayActive && coachAvailability?.capabilities.general_conversation.allowed === false;
     const hasStartedGeneralConversation = messages.length > 0;
     const hasStartedGuidedLearningConversation = guidedLearningMessages.length > 0;
     const isProductionDockWaiting = isSending && (
