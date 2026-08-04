@@ -43,12 +43,27 @@ change build tooling casually.
 ## Ground Rules
 
 - Read the relevant code first. Do not rely on this file as an exhaustive map.
-- Keep changes narrow. Do not clean up adjacent code, formatting, or old comments
-  unless that cleanup is needed for the task.
+- Keep changes narrow and choose the simplest implementation that fully meets
+  current requirements. Avoid speculative abstractions, configuration,
+  indirection, and stopgaps intended to be replaced later. Do not clean up
+  adjacent code, formatting, or old comments unless needed for the task.
+- Grow the system in working end-to-end layers. Add each capability on top of a
+  product that already works; do not trade working behavior for unfinished
+  complexity.
 - Never create a Git commit unless the user explicitly asks for a commit in the
   current conversation. Leave completed changes uncommitted by default.
 - Prefer existing constants, helpers, components, and Convex functions over new
-  one-off logic.
+  one-off logic. Check installed dependencies' documentation and types before
+  reimplementing common functionality or adding a package; prefer established,
+  well-maintained libraries when they reduce total complexity or improve
+  reliability.
+- Keep components modular and concerns within the established domain and
+  platform boundaries.
+- Do not preserve obsolete application paths with compatibility layers or
+  fallbacks; remove them. Use explicit migrations only where durable stored data
+  or deployed integrations require a safe transition.
+- Before designing a solution, study how established products solve the same
+  problem and prefer proven patterns and conventions over novel ones.
 - Let Convex derive identity from Clerk auth. Client code should not pass user
   identity manually unless the existing API already requires it.
 - Do not add auth bypasses for local testing.
@@ -60,26 +75,19 @@ change build tooling casually.
 - Instrument new features so product usage, outcomes, and failures are observable.
 - Trace AI interactions when a feature calls an LLM, with the relevant user and session context.
 - Use the existing observability infrastructure; inspect the code before extending it.
+- After implementing a sufficiently large feature with multiple touch points,
+  briefly report assumptions made where requirements were ambiguous and any
+  material design tradeoffs. Examples include (not exhaustive or exlusive) abstraction versus a concrete
+  implementation, reuse versus single responsibility, a custom implementation
+  versus a library, consistency versus local optimization, and simplicity
+  versus extensibility. Treat either choice as potentially valid; state what was
+  chosen, why it fit this change, and the main consequence rather than framing
+  the alternative as inherently wrong.
 
 ## Source-of-Truth Boundaries
 
-- Convex schema and indexes: `convex/schema.ts`
-- Convex stored-data validators: `convex/schemaValidators.ts`
 - Backend work with secrets or external APIs belongs in Convex actions, not
   Next Server Actions.
-- Learner identity and learning profiles: `convex/domains/identity/`,
-  `convex/domains/learning_profile/`, `src/domains/identity/`, and
-  `src/domains/learning-profile/`
-- Terms and SRS writes: `convex/domains/vocabulary/interface.ts`
-- Practice term selection/cooldowns: `convex/domains/practice/interface.ts`
-- Reading delivery and persistence: `convex/domains/reading/` and
-  `src/domains/reading/`
-- Reading Lab: `src/domains/reading/lab/` and the `lab_*_interface.ts` modules
-  under `convex/domains/reading/`
-- Coach turns: use the interfaces under `convex/domains/coaching/`.
-- TTS playback/cache: `src/platform/audio/`
-- Provider AI work and model routing: `convex/platform/ai/`; Access Plan model
-  policy: `convex/domains/access/ai_model_policy.ts`
 - Human-editable AI prompt policy belongs in the owning domain's `prompts/`
   directory and uses `*.prompt.ts`; `docs/ai-prompts.md` is the discovery map.
   Keep provider execution and model routing in `convex/platform/ai/`.
@@ -87,11 +95,10 @@ change build tooling casually.
   `docs/product/l2-character.md` and `docs/product/l2-intelligence.md`; do not
   load them for unrelated work.
 
-Read `UBIQUITOUS_LANGUAGE.md` before naming business concepts. Public APIs,
-domain types, URL parameters, and product copy use its canonical terms. Older
-Convex table/field names and analytics keys may survive only inside explicit
-persistence or observability adapters; see
-`docs/architecture/paired-domain-roots.md`.
+- Read `UBIQUITOUS_LANGUAGE.md` before naming business concepts. Public APIs,
+  domain types, URL parameters, and product copy use its canonical terms.
+  Persistence and observability adapters may retain legacy names; see
+  `docs/architecture/paired-domain-roots.md`.
 
 ## UI Expectations
 
