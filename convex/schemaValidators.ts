@@ -508,6 +508,7 @@ export const coachSessionOriginValidator = v.union(
 
 export const coachQuickActionValidator = v.union(
   v.literal("main_idea"),
+  v.literal("reading_reflect"),
   v.literal("vocabulary"),
   v.literal("grammar"),
   v.literal("discuss"),

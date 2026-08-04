@@ -307,7 +307,7 @@ export default function FeedPage() {
                                 openL2Coach({
                                     surface,
                                     message: "Help me reflect on the main idea of this Reading.",
-                                    quickAction: "main_idea",
+                                    quickAction: "reading_reflect",
                                 });
                                 return;
                             }

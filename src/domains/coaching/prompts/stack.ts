@@ -19,7 +19,7 @@ export type CoachPromptStackInput = {
   extraSystemPrompts?: string[];
 };
 
-const COACH_PROMPT_STACK_VERSION = 5;
+const COACH_PROMPT_STACK_VERSION = 6;
 
 export function coachPromptTelemetry(messages: CoachPromptMessage[]) {
   const systemMessages = messages.filter((message) => message.role === "system");

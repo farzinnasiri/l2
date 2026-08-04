@@ -28,13 +28,16 @@ The coaching prompt stack is in `src/domains/coaching/prompts/`:
 - `adaptive-policy.prompt.ts` - proficiency and learner-specific policy
 - `flow.prompt.ts` - feature and session-specific coaching instructions
 - `general-conversation.prompt.ts` - general chat personality adjustments
+- `quick-action.prompt.ts` - focused instructions for learner-invoked coach actions
 - `conversation-focus.prompt.ts` - reading and term focus context
 - `stack.ts` - prompt assembly and development logging
 
-Surface-aware General Conversations reuse this stack. Product domains resolve
-their current Surface Context under `convex/domains/*/coach_context.ts`; the
-coaching domain formats that validated context rather than scraping UI state or
-accepting client-authored facts.
+Surface-aware General Conversations reuse the shared identity, profile, and
+adaptive policy, then use
+`src/domains/l2-presence/prompts/surface-context.prompt.ts` as their activity
+layer. Product domains resolve their current Surface Context under
+`convex/domains/*/coach_context.ts`; the coaching domain formats that validated
+context rather than scraping UI state or accepting client-authored facts.
 
 Production Assistance prompt operations are in
 `convex/domains/coaching/prompts/production-assistance.prompt.ts`:

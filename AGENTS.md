@@ -37,6 +37,13 @@ npm run build
 npx convex dev
 ```
 
+## Deployment
+
+- L2 currently has no active production backend. The active backend is the Convex development deployment `dev:impressive-jay-592`, including for `myl2.app`.
+- In this repository, "deploy" or "sync the backend" means deploy to that development environment with `npx convex dev --once`.
+- Do not run `npx convex deploy` or target the unused `prod:aware-salamander-508` deployment unless the user explicitly authorizes a production deployment in the current conversation.
+- Treat `main` as the code source of truth for the deployed frontend and development backend. If development is intentionally deployed from uncommitted code, report that divergence explicitly.
+
 `npm run build` intentionally uses webpack through the package script. Do not
 change build tooling casually.
 

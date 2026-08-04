@@ -49,6 +49,7 @@ export type CoachFlowContext =
 
 export type CoachQuickAction =
   | "main_idea"
+  | "reading_reflect"
   | "vocabulary"
   | "grammar"
   | "discuss"

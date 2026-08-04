@@ -5,7 +5,10 @@ import { buildAdaptiveCoachPolicy } from "./adaptive-policy.prompt";
 import { BASE_COACH_SYSTEM_PROMPT } from "./base.prompt";
 import { buildGeneralConversationModePrompt } from "./general-conversation.prompt";
 import { buildCoachProfileBlock } from "./profile-block.prompt";
+import { buildQuickActionPrompt } from "./quick-action.prompt";
 import { buildCoachPromptStack, coachPromptTelemetry } from "./stack";
+import { buildCoachSurfacePrompt } from "@/domains/l2-presence/prompts/surface-context.prompt";
+import type { CoachSurfaceContext } from "@/domains/l2-presence/model";
 
 function profile(overrides: Partial<CoachProfile> = {}) {
   return {
@@ -111,6 +114,31 @@ describe("coach prompt stack", () => {
     expect(prompt).not.toContain("OVERRIDE");
   });
 
+  it("grounds Reading explanations and reflections in the actual text", () => {
+    expect(buildQuickActionPrompt("main_idea")).toContain("exact sentences or phrases from the Reading");
+    expect(buildQuickActionPrompt("main_idea")).not.toContain("ask for a short response");
+    expect(buildQuickActionPrompt("reading_reflect")).toContain("beyond a summary");
+    expect(buildQuickActionPrompt("reading_reflect")).toContain("one concrete sentence");
+  });
+
+  it("keeps contextual Reading help focused on the open activity", () => {
+    const prompt = buildCoachSurfacePrompt({
+      version: 2,
+      kind: "reading",
+      label: "Reading",
+      facts: ["Title: Caos"],
+      transientState: [],
+      material: [{ kind: "product_content", label: "Reading", text: "Il caos apre strade nuove." }],
+      omissions: [],
+      diagnostics: { characters: 31, truncated: false, omissionCodes: [] },
+      resolvedAt: 1,
+    } satisfies CoachSurfaceContext);
+    expect(prompt).toContain("CURRENT ACTIVITY: HELP WITH READING");
+    expect(prompt).toContain("point to the relevant sentence or short phrase");
+    expect(prompt).toContain("Do not bring up attendance, appointments, inactivity");
+    expect(prompt).not.toContain("open conversation");
+  });
+
   it("reports the revised stack and mode prompt in telemetry", () => {
     const messages = buildCoachPromptStack({
       profile: profile(),
@@ -120,7 +148,7 @@ describe("coach prompt stack", () => {
       userMessage: "Ciao",
     });
     expect(coachPromptTelemetry(messages)).toMatchObject({
-      "prompt.stack_version": 5,
+      "prompt.stack_version": 6,
       "prompt.personality_version": 5,
       "prompt.base_present": true,
       "prompt.profile_present": true,

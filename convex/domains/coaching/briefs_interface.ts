@@ -5,7 +5,7 @@ import { resolveCoachEntitlement } from "../coach_access/policy";
 import { addLocalDays, isoWeekday, localDateAt } from "../coach_access/time";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 
-const BRIEF_SCHEMA_VERSION = 1;
+const BRIEF_SCHEMA_VERSION = 2;
 const FRESH_FOR_MS = 5 * 60_000;
 
 const getFresh = internalMutation({
@@ -30,11 +30,13 @@ const getFresh = internalMutation({
     ]);
     const timeZone = schedule?.timeZone ?? "UTC";
     const today = localDateAt(now, timeZone);
-    const recentAppointments = recentAppointmentDocs.map((item) => ({
-      startAt: item.startAt,
-      status: item.status,
-      lateChange: item.status === "cancelled" && Boolean(item.cancelledAt && item.startAt - item.cancelledAt < entitlement.settings.relationshipThresholds.lateChangeMinutes * 60_000),
-    }));
+    const recentAppointments = recentAppointmentDocs
+      .filter((item) => item.status !== "superseded")
+      .map((item) => ({
+        startAt: item.startAt,
+        status: item.status,
+        lateChange: item.status === "cancelled" && Boolean(item.cancelledAt && item.startAt - item.cancelledAt < entitlement.settings.relationshipThresholds.lateChangeMinutes * 60_000),
+      }));
     const recentMisses = recentAppointments.filter((item) => item.status === "missed").length;
     const recentLateChanges = recentAppointments.filter((item) => item.lateChange).length;
     const thresholds = entitlement.settings.relationshipThresholds;

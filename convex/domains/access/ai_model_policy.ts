@@ -3,6 +3,7 @@ export type AiReasoningEffort = "none" | "low" | "medium" | "high";
 
 export type AiTextWorkload =
   | "generalConversation"
+  | "contextualCoach"
   | "productionAssistance"
   | "guidedLearning"
   | "readingCoach"
@@ -63,7 +64,7 @@ const LUNA_HIGH = {
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 1,
+  version: 2,
   textFallback: {
     provider: "openai",
     model: "chat-latest",
@@ -73,6 +74,7 @@ export const STANDARD_AI_MODEL_POLICY = {
       provider: "openrouter",
       model: "x-ai/grok-4.5",
     },
+    contextualCoach: LUNA_LOW,
     productionAssistance: LUNA_INSTANT,
     guidedLearning: LUNA_MEDIUM,
     readingCoach: LUNA_LOW,

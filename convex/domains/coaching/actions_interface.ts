@@ -128,7 +128,8 @@ const sendTurn = action({
       : conversationFocus
         ? "conversation_focus" as const
         : "general_conversation" as const;
-    const coachBrief = capability === "general_conversation"
+    const relationshipContextAllowed = !surfaceContext || surfaceContext.kind === "home";
+    const coachBrief = capability === "general_conversation" && relationshipContextAllowed
       ? await ctx.runMutation(internal.domains.coaching.briefs_interface.getFresh, { learningProfileId: learningProfile._id })
       : null;
     const recentLearningFocuses = coachBrief?.recentLearningActions ?? [];
