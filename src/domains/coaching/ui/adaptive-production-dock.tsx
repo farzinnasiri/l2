@@ -386,9 +386,11 @@ export function AdaptiveProductionDock({
         check: canPreserveCheck
           ? { ...current.check, draft }
           : { ...EMPTY_REQUEST, draft },
-        express_meaning: contextChanged || draftChanged
+        express_meaning: contextChanged
           ? { ...EMPTY_REQUEST, draft }
-          : current.express_meaning,
+          : draftChanged && current.express_meaning.status !== "success"
+            ? { ...EMPTY_REQUEST, draft }
+            : { ...current.express_meaning, draft },
       };
     });
   }, [assistanceContextKey, clearActiveTemplate, currentDraftAssistanceKey, currentDraftCheckKey, draft]);
@@ -545,7 +547,7 @@ export function AdaptiveProductionDock({
     intent: "next_step" | "express_meaning",
     option: ProductionSuggestion,
   ) => {
-    const normalizedContinuation = intent === "next_step"
+    const normalizedContinuation = option.insertion === "append"
       ? extractProductionContinuation(draftRef.current, option.text)
       : option.text;
     playSound("interaction.confirm");
@@ -680,6 +682,7 @@ export function AdaptiveProductionDock({
                   )}
                   {activePanel === "express_meaning" && (
                     <ProductionExpressionPanel
+                      hasDraft={Boolean(draft.trim())}
                       meaning={meaning}
                       state={requests.express_meaning}
                       recording={isRecording}

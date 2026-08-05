@@ -318,6 +318,7 @@ export function ProductionCheckPanel({
 }
 
 export function ProductionExpressionPanel({
+  hasDraft,
   meaning,
   state,
   recording,
@@ -330,6 +331,7 @@ export function ProductionExpressionPanel({
   onSelect,
   onEngaged,
 }: {
+  hasDraft: boolean;
   meaning: string;
   state: ProductionAssistanceRequestState;
   recording: boolean;
@@ -391,8 +393,14 @@ export function ProductionExpressionPanel({
             event.preventDefault();
             if (meaning.trim() && !recording && !transcribing) onRequest();
           }}
-          aria-label="What do you want to say?"
-          placeholder={recording ? "Listening…" : transcribing ? "Writing that down…" : "What do you want to say?"}
+          aria-label={hasDraft ? "What do you want to say next?" : "What do you want to say?"}
+          placeholder={recording
+            ? "Listening…"
+            : transcribing
+              ? "Writing that down…"
+              : hasDraft
+                ? "What do you want to say next?"
+                : "What do you want to say?"}
           className="min-h-10 max-h-24 min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground/60"
         />
         <button

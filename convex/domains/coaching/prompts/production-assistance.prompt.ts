@@ -49,6 +49,7 @@ const checkSchema = z.object({
 
 const expressMeaningSchema = z.object({
   kind: z.literal("express_meaning"),
+  insertion: z.enum(["append", "replace"]),
   options: z.array(generatedSuggestionSchema).min(2).max(5),
 });
 
@@ -76,7 +77,7 @@ function sharedContext(input: PromptInput, includeConversationContext = true) {
   return {
     system: `Help an adult learner produce one message in ${language}. ${level}
 
-Preserve the learner's authorship. When they ask for a next step, prefer a short continuation or a frame they still have to complete. When they give you an exact meaning they want to express, complete message options are appropriate because the intention remains theirs. When they ask you to check a draft, evaluate only what they wrote and change no more than is useful.
+Preserve the learner's authorship. When they ask for a next step, prefer a short continuation or a frame they still have to complete. When they state a meaning they want help expressing, preserve any existing draft and supply only the missing language unless they explicitly ask for a whole-message rewrite. When they ask you to check a draft, evaluate only what they wrote and change no more than is useful.
 
 Return only the requested structured result. Write interface labels and explanations in concise English. Write message text in ${language}.`,
     context: [
@@ -179,16 +180,24 @@ export async function checkDraft(input: PromptInput): Promise<DraftCheckAssistan
 
 export async function expressMeaning(input: PromptInput): Promise<ExpressMeaningAssistance> {
   const { system, context } = sharedContext(input);
+  const hasDraft = Boolean(input.draft.trim());
   const generated = await structuredOutput(expressMeaningSchema, [
     {
       role: "system",
-      content: `${system}\nTurn the learner's meaning into 2 to 5 natural target-language options that replace the current draft.
+      content: `${system}\nHelp the learner express the meaning they supplied without taking over language they have already written.
+
+Choose one insertion behavior for every option:
+- When CURRENT_DRAFT is empty, set insertion to "replace" and give complete message options.
+- When CURRENT_DRAFT has text, normally treat the supplied meaning as the next word, phrase, or idea the learner wants to add. Set insertion to "append" and return only the target-language words that belong after CURRENT_DRAFT.
+- Set insertion to "replace" for a non-empty draft only when the learner explicitly asks to rewrite, replace, correct, or restate the whole draft. Ambiguous fragments such as "lunch and dinner" are additions, not requests to reconstruct the message.
+
+For append options, text must be a suffix only. Do not repeat, translate, correct, or reconstruct CURRENT_DRAFT. The English translation must translate option.text alone and must not include any meaning from CURRENT_DRAFT. For replace options, text contains the complete revised message and translation translates that complete message.
 
 Each option has one of two completion states:
-- "ready": text is a complete, grammatically correct sentence that is safe to send unchanged. Set slot to null.
+- "ready": applying text with the chosen insertion behavior produces a complete, grammatically correct message that is safe to send unchanged. Set slot to null.
 - "requires_input": text is a correct sentence starter ending immediately before one personal terminal detail. Set slot.prompt to a short visible placeholder, slot.instruction to one direct English instruction naming what the learner must add, and slot.hints to 2 or 3 short target-language possibilities that could correctly fill the slot.
 
-Required-input text must connect naturally to the learner's answer, contain no terminal punctuation, and have exactly one terminal slot. Never put blanks, underscores, brackets, ellipses, or placeholder text inside text. Write labels, slot prompts, slot instructions, and translations in concise natural English. Write slot hints in the learning language. Hints are read-only retrieval support, so each must fit directly after text without repeating it. Translation translates text itself. Use the current draft only when it improves the result; do not repeat its idea or clauses unnecessarily.`,
+Required-input text must connect naturally to the learner's answer, contain no terminal punctuation, and have exactly one terminal slot. Never put blanks, underscores, brackets, ellipses, or placeholder text inside text. Write labels, slot prompts, slot instructions, and translations in concise natural English. Write slot hints in the learning language. Hints are read-only retrieval support, so each must fit directly after text without repeating it. Translation translates text itself.`,
     },
     { role: "user", content: `${context}\n\nWhat the learner wants to say:\n${input.meaning}` },
   ], {
@@ -203,26 +212,32 @@ Required-input text must connect naturally to the learner's answer, contain no t
       "learner.proficiency": input.profile.proficiencyLevel,
     },
   });
+  const insertion = hasDraft ? generated.insertion : "replace" as const;
   return {
     kind: "express_meaning",
     options: generated.options.map((option) => {
+      const text = insertion === "append"
+        ? extractProductionContinuation(input.draft, option.text)
+        : option.text.trim();
       if (option.completion === "ready") {
         return {
           ...option,
-          insertion: "replace" as const,
+          insertion,
+          text,
           assistanceDepth: "rescue" as const,
           slot: null,
         };
       }
       return {
         ...option,
-        insertion: "replace" as const,
+        insertion,
+        text,
         assistanceDepth: "rescue" as const,
         slot: {
           ...option.slot,
-          hints: [...new Set(option.slot.hints.map((hint) => extractProductionSlotHint(option.text, hint)))],
+          hints: [...new Set(option.slot.hints.map((hint) => extractProductionSlotHint(text, hint)))],
         },
       };
-    }),
+    }).filter((option) => option.text.length > 0),
   };
 }
