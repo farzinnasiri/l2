@@ -204,7 +204,7 @@ function ReadingLabEmptyEntry({
     <div className={cn("mx-auto flex w-full max-w-xl flex-col items-center px-1 py-2", isLeaving && "pointer-events-none")}>
       <div
         className={cn(
-          "relative top-4 flex flex-col items-center text-center motion-reduce:animate-none",
+          "flex flex-col items-center text-center motion-reduce:animate-none",
           isLeaving
             ? "animate-out fade-out-0 slide-out-to-top-2 duration-150 [animation-fill-mode:forwards]"
             : "animate-in fade-in-0 slide-in-from-bottom-2 duration-[220ms] ease-[var(--ease-out-quint)]",

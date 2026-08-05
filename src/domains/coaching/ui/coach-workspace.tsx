@@ -1634,7 +1634,7 @@ export function CoachWorkspace() {
                         <MessageScrollerContent
                             style={{ paddingBottom: composerClearance }}
                             className={cn(
-                                "gap-6 px-4 sm:px-6 min-h-full mx-auto pt-28 justify-end",
+                                "gap-6 px-4 sm:px-6 min-h-full mx-auto pt-28 before:block before:min-h-0 before:flex-1 before:content-['']",
                                 "max-w-2xl",
                             )}
                         >
@@ -1742,11 +1742,10 @@ export function CoachWorkspace() {
 
                             {/* Messages */}
                             <AnimatePresence initial={false}>
-                                {isRoleplayConversationActive && roleplayCanvasMessages.map((msg, index) => (
+                                {isRoleplayConversationActive && roleplayCanvasMessages.map((msg) => (
                                     <MessageScrollerItem
                                         key={msg.id}
                                         messageId={msg.id}
-                                        scrollAnchor={index === roleplayCanvasMessages.length - 1}
                                     >
                                         {msg.role === "scene" ? (
                                             <motion.div
@@ -1817,11 +1816,10 @@ export function CoachWorkspace() {
                                     </MessageScrollerItem>
                                 )}
 
-                                {isGuidedLearningConversationActive && guidedLearningMessages.map((msg, index) => (
+                                {isGuidedLearningConversationActive && guidedLearningMessages.map((msg) => (
                                     <MessageScrollerItem
                                         key={msg.renderKey ?? msg.id}
                                         messageId={msg.id}
-                                        scrollAnchor={index === guidedLearningMessages.length - 1}
                                     >
                                         <motion.div
                                             layout="position"
