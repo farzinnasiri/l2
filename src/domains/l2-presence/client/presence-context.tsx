@@ -54,7 +54,7 @@ export function L2PresenceProvider({ children }: { children: ReactNode }) {
     setActivation(null);
   }, []);
 
-  const register = useCallback((nextExperience: OmnipresentCoachExperience) => {
+  const register = useCallback((nextExperience: OmnipresentCoachExperience): RegistrationHandle => {
     const token = Symbol(nextExperience.scopeKey);
     nextOrder.current += 1;
     registrations.current.set(token, { order: nextOrder.current, experience: nextExperience });
