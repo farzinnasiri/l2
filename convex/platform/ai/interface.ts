@@ -135,14 +135,15 @@ const generateSpeech = action({
     text: v.string(),
     speed: v.union(v.literal("slow"), v.literal("normal"), v.literal("fast")),
     voiceId: v.string(),
-    language: v.string(),
+    language: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireAiAccess(ctx, "speech", 300);
+    const profile = await requireAiAccess(ctx, "speech", 300);
     if (!args.text.trim()) {
       throw new Error("Text cannot be empty");
     }
-    return await generateSpeechAudio(args.text, args.speed as Speed, args.voiceId, args.language);
+    const language = args.language?.trim() || LANGUAGES[profile.learningLanguage].label;
+    return await generateSpeechAudio(args.text, args.speed as Speed, args.voiceId, language);
   },
 });
 

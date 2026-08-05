@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useId } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowUp, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Flag, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
@@ -78,6 +79,7 @@ import { ReadingReader } from "@/domains/reading/ui/reader";
 import { readingFromDoc } from "@/domains/reading/client/projections";
 import { LanguageGlyphBackground } from "@/components/language-glyph-background";
 import { useConversationFocus } from "@/domains/coaching/client/use-conversation-focus";
+import { runWithOneTransientRetry } from "@/domains/coaching/client/transient-action-retry";
 import {
     FOCUS_QUICK_ACTION_MESSAGES,
     GENERAL_CONVERSATION_QUICK_ACTION_MESSAGES,
@@ -125,6 +127,7 @@ const MESSAGE_COMPOSER_GAP_PX = 32;
 // =============================================================================
 
 export function CoachWorkspace() {
+    const router = useRouter();
     const { language, learningProfileId } = useLanguage();
     const langConfig = LANGUAGES[language];
     const { user } = useAuth();
@@ -181,6 +184,7 @@ export function CoachWorkspace() {
     const [isGuidedLearningActive, setIsGuidedLearningActive] = useState(false);
     const [learningActivityId, setLearningActivityId] = useState<Id<"masteryMissions"> | null>(null);
     const [learningActivityLaunch, setLearningActivityLaunch] = useState<LearningActivityLaunch | null>(null);
+    const [activityEntryChecked, setActivityEntryChecked] = useState(false);
     const activityResolvedRef = useRef(false);
     const [isFinishingRoleplay, setIsFinishingRoleplay] = useState(false);
     const [activeRoleplaySessionId, setActiveRoleplaySessionId] = useState<Id<"roleplaySessions"> | null>(null);
@@ -197,6 +201,7 @@ export function CoachWorkspace() {
     const [historyOpen, setHistoryOpen] = useState(false);
     const [composerClearance, setComposerClearance] = useState(320);
     const [shouldResumeSessionArtifact, setShouldResumeSessionArtifact] = useState(false);
+    const shouldResumeSessionArtifactRef = useRef(false);
     const [openedReadingLabSession, setOpenedReadingLabSession] = useState<Doc<"readingLabPieces"> | null>(null);
     const sessionProfileRef = useRef<string | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -206,6 +211,10 @@ export function CoachWorkspace() {
     const composerClearanceTimerRef = useRef<number | null>(null);
     const messageViewportRef = useRef<HTMLDivElement>(null);
     const followLatestMessagesRef = useRef(true);
+
+    useEffect(() => {
+        shouldResumeSessionArtifactRef.current = shouldResumeSessionArtifact;
+    }, [shouldResumeSessionArtifact]);
 
     useEffect(() => {
         if (!learningProfileId) return;
@@ -226,6 +235,8 @@ export function CoachWorkspace() {
             setOpenedReadingLabSession(null);
             setLearningActivityId(null);
             setLearningActivityLaunch(null);
+            activityResolvedRef.current = false;
+            setActivityEntryChecked(false);
             setHistoryOpen(false);
             setShouldResumeSessionArtifact(false);
             setIsLoadingSession(false);
@@ -367,8 +378,8 @@ export function CoachWorkspace() {
         ...(roleplayMessageDocs ?? []).map(roleplayMessageFromDoc),
         ...optimisticRoleplayMessages,
     ];
-    const isRoleplayConversationActive = isRoleplayActive && Boolean(activeRoleplaySessionId);
-    const isGuidedLearningConversationActive = isGuidedLearningActive && Boolean(activeGuidedLearningSessionId);
+    const isRoleplayConversationActive = activityEntryChecked && isRoleplayActive && Boolean(activeRoleplaySessionId);
+    const isGuidedLearningConversationActive = activityEntryChecked && isGuidedLearningActive && Boolean(activeGuidedLearningSessionId);
     const lastStableRoleplayPrompt = [...roleplayCanvasMessages]
         .reverse()
         .find((message) => (message.role === "npc" || message.role === "scene") && !message.isLoading && !message.isError);
@@ -411,6 +422,7 @@ export function CoachWorkspace() {
             // Cancel any pending request on unmount
             abortControllerRef.current?.abort();
             if (chooserHandoffTimerRef.current) window.clearTimeout(chooserHandoffTimerRef.current);
+            if (!shouldResumeSessionArtifactRef.current) clearStoredCoachMode();
         };
     }, []);
 
@@ -477,7 +489,7 @@ export function CoachWorkspace() {
         }
         setShouldResumeSessionArtifact(storedMode !== "general");
         setIsLoadingSession(false);
-    }, [activeRoleplaySessionId, selectedSessionDoc, selectedSessionId, user?.uid]);
+    }, [selectedSessionDoc, selectedSessionId, user?.uid]);
 
     const ensureSession = useCallback(async () => {
         if (session && sessionBelongsToActiveProfile) return session;
@@ -493,6 +505,18 @@ export function CoachWorkspace() {
         setTurnCount(nextSession.turnCount);
         return nextSession;
     }, [createSession, learningProfileId, session, sessionBelongsToActiveProfile]);
+
+    const clearLearningActivityEntry = useCallback(() => {
+        setLearningActivityId(null);
+        setLearningActivityLaunch(null);
+        activityResolvedRef.current = true;
+        setActivityEntryChecked(true);
+
+        const url = new URL(window.location.href);
+        if (!url.searchParams.has("activity")) return;
+        url.searchParams.delete("activity");
+        router.replace(`${url.pathname}${url.search}${url.hash}`, { scroll: false });
+    }, [router]);
 
     useEffect(() => {
         if (!messageDocs || !session) return;
@@ -674,6 +698,7 @@ export function CoachWorkspace() {
         // pair is also the single UI signal that hands the chooser into chat.
         const tempUserId = `temp-user-${Date.now()}`;
         const tempAiId = `temp-ai-${Date.now()}`;
+        const clientTurnId = crypto.randomUUID();
         const isFirstGeneralTurn = messages.length === 0;
 
         setIsSending(true);
@@ -699,13 +724,13 @@ export function CoachWorkspace() {
             const activeSession = await ensureSession();
             if (!activeSession) throw new Error("Failed to create coach session");
 
-            const completedTurn = await sendCoachTurn({
+            const completedTurn = await runWithOneTransientRetry(() => sendCoachTurn({
                 coachSessionId: activeSession.id,
-                clientTurnId: crypto.randomUUID(),
+                clientTurnId,
                 expectedTurnCount: turnCount,
                 content: trimmedMessage,
                 ...(quickAction ? { quickAction } : {}),
-            });
+            }));
             const userMessageDoc = completedTurn.userMessage;
             const aiMessageDoc = completedTurn.assistantMessage;
             if (!userMessageDoc) throw new Error("Failed to save user message");
@@ -1004,44 +1029,55 @@ export function CoachWorkspace() {
     }, [recordingError]);
 
     const handleStartReadingLab = useCallback(() => {
+        clearLearningActivityEntry();
+        setStoredCoachMode("reading_lab");
+        setOpenedReadingLabSession(null);
+        setIsReadingLabActive(true);
+        setIsRoleplayActive(false);
+        setIsGuidedLearningActive(false);
+        setActiveRoleplaySessionId(null);
+        setActiveGuidedLearningSessionId(null);
+        setCoachOpen(false);
+        setHistoryOpen(false);
         void (async () => {
             const activeSession = await ensureSession();
-            if (!activeSession) return;
-            setStoredCoachMode("reading_lab");
+            if (!activeSession) {
+                setStoredCoachMode("general");
+                setIsReadingLabActive(false);
+                return;
+            }
             setShouldResumeSessionArtifact(false);
-            setOpenedReadingLabSession(null);
-            setIsReadingLabActive(true);
-            setIsRoleplayActive(false);
-            setIsGuidedLearningActive(false);
-            setActiveRoleplaySessionId(null);
-            setActiveGuidedLearningSessionId(null);
-            setCoachOpen(false);
-            setHistoryOpen(false);
         })();
-    }, [ensureSession]);
+    }, [clearLearningActivityEntry, ensureSession]);
 
     const handleStartRoleplay = useCallback(() => {
+        clearLearningActivityEntry();
+        setStoredCoachMode("roleplay");
+        abortControllerRef.current?.abort();
+        stopTTS();
+        playSound("navigation.forward");
+        setShouldResumeSessionArtifact(false);
+        setIsRoleplayActive(true);
+        setPendingRoleplayLearningFocus(null);
+        setActiveRoleplaySessionId(null);
+        setCoachOpen(false);
+        setIsReadingLabActive(false);
+        setIsGuidedLearningActive(false);
+        setActiveGuidedLearningSessionId(null);
+        setOpenedReadingLabSession(null);
+        setHistoryOpen(false);
         void (async () => {
             const activeSession = await ensureSession();
-            if (!activeSession) return;
-            abortControllerRef.current?.abort();
-            stopTTS();
-            playSound("navigation.forward");
-            setStoredCoachMode("roleplay");
-            setShouldResumeSessionArtifact(false);
-            setIsRoleplayActive(true);
-            setPendingRoleplayLearningFocus(null);
-            setActiveRoleplaySessionId(null);
-            setCoachOpen(false);
-            setIsReadingLabActive(false);
-            setIsGuidedLearningActive(false);
-            setActiveGuidedLearningSessionId(null);
-            setOpenedReadingLabSession(null);
-            setHistoryOpen(false);
+            if (!activeSession) {
+                setStoredCoachMode("general");
+                setIsRoleplayActive(false);
+                return;
+            }
         })();
-    }, [ensureSession, playSound, stopTTS]);
+    }, [clearLearningActivityEntry, ensureSession, playSound, stopTTS]);
 
     const handleStartFocusedRoleplay = useCallback((learningFocus: LearningTarget) => {
+        clearLearningActivityEntry();
         void (async () => {
             const activeSession = await ensureSession();
             if (!activeSession) return;
@@ -1059,30 +1095,36 @@ export function CoachWorkspace() {
             setCoachOpen(false);
             setHistoryOpen(false);
         })();
-    }, [ensureSession, playSound, stopTTS]);
+    }, [clearLearningActivityEntry, ensureSession, playSound, stopTTS]);
 
     const handleStartGuidedLearning = useCallback(() => {
+        clearLearningActivityEntry();
+        setStoredCoachMode("guided_learning");
+        abortControllerRef.current?.abort();
+        stopTTS();
+        playSound("navigation.forward");
+        setShouldResumeSessionArtifact(false);
+        setIsGuidedLearningActive(true);
+        setPendingGuidedLearningTarget(null);
+        setActiveGuidedLearningSessionId(null);
+        setIsReadingLabActive(false);
+        setOpenedReadingLabSession(null);
+        setIsRoleplayActive(false);
+        setActiveRoleplaySessionId(null);
+        setCoachOpen(false);
+        setHistoryOpen(false);
         void (async () => {
             const activeSession = await ensureSession();
-            if (!activeSession) return;
-            abortControllerRef.current?.abort();
-            stopTTS();
-            playSound("navigation.forward");
-            setStoredCoachMode("guided_learning");
-            setShouldResumeSessionArtifact(false);
-            setIsGuidedLearningActive(true);
-            setPendingGuidedLearningTarget(null);
-            setActiveGuidedLearningSessionId(null);
-            setIsReadingLabActive(false);
-            setOpenedReadingLabSession(null);
-            setIsRoleplayActive(false);
-            setActiveRoleplaySessionId(null);
-            setCoachOpen(false);
-            setHistoryOpen(false);
+            if (!activeSession) {
+                setStoredCoachMode("general");
+                setIsGuidedLearningActive(false);
+                return;
+            }
         })();
-    }, [ensureSession, playSound, stopTTS]);
+    }, [clearLearningActivityEntry, ensureSession, playSound, stopTTS]);
 
     const handleStartFocusedGuidedLearning = useCallback((learningTarget: LearningTarget) => {
+        clearLearningActivityEntry();
         void (async () => {
             const activeSession = await ensureSession();
             if (!activeSession) return;
@@ -1100,7 +1142,7 @@ export function CoachWorkspace() {
             setCoachOpen(false);
             setHistoryOpen(false);
         })();
-    }, [ensureSession, playSound, stopTTS]);
+    }, [clearLearningActivityEntry, ensureSession, playSound, stopTTS]);
 
     const handleExitGuidedLearning = useCallback(() => {
         abortControllerRef.current?.abort();
@@ -1118,12 +1160,17 @@ export function CoachWorkspace() {
         setActiveGuidedLearningSessionId(null);
         setOptimisticGuidedLearningMessages([]);
         setIsLoadingSession(false);
-    }, [playSound, stopTTS]);
+        clearLearningActivityEntry();
+    }, [clearLearningActivityEntry, playSound, stopTTS]);
 
     useEffect(() => {
         if (activityResolvedRef.current || isLoadingSession) return;
         const activityId = new URLSearchParams(window.location.search).get("activity") as Id<"masteryMissions"> | null;
-        if (!activityId) return;
+        if (!activityId) {
+            activityResolvedRef.current = true;
+            setActivityEntryChecked(true);
+            return;
+        }
         activityResolvedRef.current = true;
         void (async () => {
             try {
@@ -1144,9 +1191,12 @@ export function CoachWorkspace() {
                 setStoredCoachMode(launch.kind);
             } catch (error) {
                 toast.error(error instanceof Error ? error.message : "Could not open this Activity.");
+                clearLearningActivityEntry();
+            } finally {
+                setActivityEntryChecked(true);
             }
         })();
-    }, [ensureSession, isLoadingSession, learningProfileId, openLearningActivity, session]);
+    }, [clearLearningActivityEntry, ensureSession, isLoadingSession, learningProfileId, openLearningActivity, session]);
 
     const handleExitRoleplay = useCallback(() => {
         playSound("navigation.backward");
@@ -1162,7 +1212,8 @@ export function CoachWorkspace() {
         setActiveRoleplaySessionId(null);
         setCoachOpen(false);
         setIsLoadingSession(false);
-    }, [playSound]);
+        clearLearningActivityEntry();
+    }, [clearLearningActivityEntry, playSound]);
 
     const handleFinishRoleplay = useCallback(async () => {
         if (!activeRoleplaySessionId || isFinishingRoleplay || isSending) return;
@@ -1226,7 +1277,8 @@ export function CoachWorkspace() {
         setOpenedReadingLabSession(null);
         setHistoryOpen(false);
         setIsLoadingSession(false);
-    }, [playSound, stopTTS]);
+        clearLearningActivityEntry();
+    }, [clearLearningActivityEntry, playSound, stopTTS]);
 
     const handleRetryWeakMoment = useCallback(async () => {
         if (!session || !sessionRoleplay || !sessionRoleplayReview || isSending) return;
@@ -1414,7 +1466,7 @@ export function CoachWorkspace() {
     // ==========================================================================
 
     const activeReadingLabSession = openedReadingLabSession ?? (shouldResumeSessionArtifact && isReadingLabActive && sessionReadingPiece?.status === "ready" ? sessionReadingPiece : null);
-    const isReadingLabSurfaceActive = isReadingLabActive || Boolean(activeReadingLabSession);
+    const isReadingLabSurfaceActive = activityEntryChecked && (isReadingLabActive || Boolean(activeReadingLabSession));
     const hasRoleplayTurnLimit = isRoleplayConversationActive && typeof sessionRoleplay?.maxTurns === "number";
     const maxTurns = hasRoleplayTurnLimit
         ? sessionRoleplay.maxTurns
@@ -1441,6 +1493,7 @@ export function CoachWorkspace() {
         isGuidedLearningConversationActive ? guidedLearningMessages : messages
     )].reverse().find((message) => message.role === "ai" && !message.isLoading && !message.isError)?.content;
     const showAdaptiveProductionDock = FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED
+        && activityEntryChecked
         && Boolean(learningProfileId)
         && !hasReachedLimit
         && !isReadingLabSurfaceActive
@@ -1456,17 +1509,24 @@ export function CoachWorkspace() {
         setProductionSendBlocked(false);
     }, [productionTemplate, showAdaptiveProductionDock]);
     const showPracticeChooser = !isLoadingSession
+        && activityEntryChecked
         && (messages.length === 0 || isChooserHandoffActive)
         && !activeConversationFocus
         && !isReadingLabSurfaceActive
         && !isRoleplayActive
         && !isGuidedLearningActive
         && fullCoachAccess;
-    const shouldShowChatMessages = !isRoleplayConversationActive && !isGuidedLearningActive;
+    const shouldShowChatMessages = activityEntryChecked
+        && !isReadingLabSurfaceActive
+        && !isRoleplayActive
+        && !isGuidedLearningActive;
     const isRoleplayLanding = isRoleplayConversationActive
         && sessionRoleplay?.status === "active"
         && typeof sessionRoleplay.maxTurns === "number"
         && sessionRoleplay.turnCount >= sessionRoleplay.maxTurns;
+    const isStructuredSetupSurface = isReadingLabSurfaceActive
+        || (isRoleplayActive && !activeRoleplaySessionId)
+        || (isGuidedLearningActive && !activeGuidedLearningSessionId);
 
     const measureComposerClearance = useCallback(() => {
         const composerArea = composerAreaRef.current;
@@ -1525,13 +1585,36 @@ export function CoachWorkspace() {
           : messages.at(-1);
 
     useLayoutEffect(() => {
-        if (!followLatestMessagesRef.current) return;
+        if (isStructuredSetupSurface || !followLatestMessagesRef.current) return;
         const frame = window.requestAnimationFrame(scrollMessagesToLatest);
         return () => window.cancelAnimationFrame(frame);
     }, [
         composerClearance,
         latestRenderedMessage?.content,
         latestRenderedMessage?.id,
+        isStructuredSetupSurface,
+        scrollMessagesToLatest,
+    ]);
+
+    useLayoutEffect(() => {
+        const frame = window.requestAnimationFrame(() => {
+            const viewport = messageViewportRef.current;
+            if (!viewport) return;
+            followLatestMessagesRef.current = true;
+            if (isStructuredSetupSurface) {
+                viewport.scrollTop = 0;
+                return;
+            }
+            scrollMessagesToLatest();
+        });
+        return () => window.cancelAnimationFrame(frame);
+    }, [
+        activeGuidedLearningSessionId,
+        activeRoleplaySessionId,
+        isGuidedLearningActive,
+        isReadingLabSurfaceActive,
+        isRoleplayActive,
+        isStructuredSetupSurface,
         scrollMessagesToLatest,
     ]);
 
@@ -1553,19 +1636,19 @@ export function CoachWorkspace() {
                 {/* Turn Counter */}
                 {!isLoadingSession && session && (
                     <div className="flex items-center gap-2">
-                        {isReadingLabSurfaceActive && (
+                        {activityEntryChecked && isReadingLabSurfaceActive && (
                             <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
                                 <BookOpen className="size-3.5" />
                                 <span className="hidden sm:inline">Reading Lab</span>
                             </div>
                         )}
-                        {isRoleplayActive && (
+                        {activityEntryChecked && isRoleplayActive && (
                             <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
                                 <MessageCircle className="size-3.5" />
                                 <span className="hidden sm:inline">Roleplay</span>
                             </div>
                         )}
-                            {isGuidedLearningActive && (
+                            {activityEntryChecked && isGuidedLearningActive && (
                             <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
                                 <BrainCircuit className="size-3.5" />
                                 <span className="hidden sm:inline">Learn with L2</span>
@@ -1647,6 +1730,14 @@ export function CoachWorkspace() {
                                 </MessageScrollerItem>
                             )}
 
+                            {!isLoadingSession && !activityEntryChecked && (
+                                <MessageScrollerItem>
+                                    <div className="flex justify-center py-8">
+                                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                                    </div>
+                                </MessageScrollerItem>
+                            )}
+
                             {/* Empty State / Local Flow Entry */}
                             {showPracticeChooser && (
                                 <MessageScrollerItem key="practice-chooser">
@@ -1659,7 +1750,7 @@ export function CoachWorkspace() {
                                 </MessageScrollerItem>
                             )}
 
-                            {!isLoadingSession && messages.length === 0 && activeConversationFocus && !isReadingLabSurfaceActive && !isRoleplayActive && !isGuidedLearningActive && (
+                            {!isLoadingSession && activityEntryChecked && messages.length === 0 && activeConversationFocus && !isReadingLabSurfaceActive && !isRoleplayActive && !isGuidedLearningActive && (
                                 <MessageScrollerItem>
                                     <div className="mx-auto w-full max-w-md py-10 text-center">
                                         <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full border bg-card shadow-sm">
@@ -1675,8 +1766,8 @@ export function CoachWorkspace() {
                                 </MessageScrollerItem>
                             )}
 
-                            {isGuidedLearningActive && !activeGuidedLearningSessionId && (
-                                <MessageScrollerItem scrollAnchor>
+                            {activityEntryChecked && isGuidedLearningActive && !activeGuidedLearningSessionId && (
+                                <MessageScrollerItem>
                                     {session ? (
                                         <GuidedLearningFlow
                                             coachSessionId={session.id}
@@ -1694,8 +1785,8 @@ export function CoachWorkspace() {
                                 </MessageScrollerItem>
                             )}
 
-                            {isRoleplayActive && !activeRoleplaySessionId && (
-                                <MessageScrollerItem scrollAnchor>
+                            {activityEntryChecked && isRoleplayActive && !activeRoleplaySessionId && (
+                                <MessageScrollerItem>
                                     {session ? (
                                         <RoleplayFlow
                                             coachSessionId={session.id}
@@ -1716,7 +1807,7 @@ export function CoachWorkspace() {
                             )}
 
                             {!isLoadingSession && session?.generalConversationId && isReadingLabSurfaceActive && (
-                                <MessageScrollerItem scrollAnchor>
+                                <MessageScrollerItem>
                                     <ReadingLabSessionFlow
                                         generalConversationId={session.generalConversationId}
                                         profile={learningProfile}
