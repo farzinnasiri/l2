@@ -77,7 +77,10 @@ export function planDailyActivities(input: LearningPlanState, options?: {
   const requested = cycle === 0 ? shape.count : Math.min(3, LEARNING_PLAN_MAX_DAILY_ACTIVITIES - (options?.existingActivityIds?.length ?? 0));
   const existing = new Set(options?.existingActivityIds ?? []);
   const seed = `${input.userId}:${input.learningLanguage}:${input.localDate}:${cycle}:${LEARNING_PLAN_POLICY_VERSION}`;
-  const candidates = buildCandidates(input, { recovery: shape.recovery })
+  const candidates = buildCandidates(input, {
+    recovery: shape.recovery,
+    excludedActivityIds: options?.existingActivityIds,
+  })
     .filter((candidate) => !existing.has(candidate.activityId))
     .filter((candidate) => options?.coachWindow !== false || candidate.availability === "anytime")
     .map((candidate) => ({ ...candidate, selectionScore: score(candidate, seed) }))

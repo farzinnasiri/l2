@@ -138,6 +138,7 @@ CAST:
 ${castInstruction(input.castMode)}
 
 REQUIREMENTS FOR THE SITUATION:
+- Treat the requested situation as the scenario's core incident. Preserve its real-world task and complication instead of replacing it with a more familiar booking, reservation, restaurant, or service problem.
 - Make the scenario specific enough to feel like a real incident, not a category label.
 - If the user request is generic, invent plausible proper context: named company, neighborhood, venue, account, event, object, deadline, social relationship, errand, weather, queue, prior message, or shared obligation.
 - Do not use generic titles like "Task Delay in a Fast Work Chat" or "Restaurant Conversation". Use specific titles like "Intel CRM Notes Slipping Before the 16:00 Review".

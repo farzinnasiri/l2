@@ -1,3 +1,5 @@
+import type { RoleplayLaunchSpec } from "@/domains/roleplay/model";
+
 export type ActivityFamily = "retrieval" | "input" | "production" | "repair" | "capture";
 export type LearningActivityStatus = "pending" | "in_progress" | "completed" | "replaced" | "blocked";
 export type LearningActivityAvailability = "anytime" | "coach_window";
@@ -24,12 +26,8 @@ export type ReadingActivityLaunch = {
   difficulty: "simple" | "adaptive" | "challenge";
 };
 
-export type RoleplayActivityLaunch = {
+export type RoleplayActivityLaunch = RoleplayLaunchSpec & {
   kind: "roleplay";
-  situation: string;
-  difficulty: "simple" | "adaptive" | "challenge";
-  pressure: "gentle" | "realistic" | "chaotic";
-  castMode: "one" | "multi" | "moving";
 };
 
 export type GuidedLearningActivityLaunch = {

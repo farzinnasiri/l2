@@ -82,6 +82,28 @@ describe("learning plan", () => {
     );
   });
 
+  it("gives planned roleplays concrete, varied situations", () => {
+    const roleplays = Array.from({ length: 8 }, (_, index) => {
+      const result = planDailyActivities(learningPlanState({
+        localDate: `2026-07-${String(11 + index).padStart(2, "0")}`,
+        recentActivityIds: [],
+      }));
+      const activity = result.activities.find((candidate) => candidate.family === "production");
+      expect(activity?.launch.kind).toBe("roleplay");
+      if (!activity || activity.launch.kind !== "roleplay") {
+        throw new Error("Expected a planned roleplay activity.");
+      }
+      return activity;
+    });
+
+    expect(new Set(roleplays.map((activity) => activity.activityId)).size).toBeGreaterThan(1);
+    expect(new Set(roleplays.map((activity) => activity.launch.kind === "roleplay" && activity.launch.situation)).size)
+      .toBeGreaterThan(1);
+    expect(roleplays.every((activity) => activity.launch.kind === "roleplay"
+      && activity.launch.situation !== "A realistic daily life situation involving social life. The learner must reach a clear practical outcome."
+      && activity.launch.situation.split(". ").length >= 4)).toBe(true);
+  });
+
   it("uses a small recovery plan and prescribes capture for an empty library", () => {
     const result = planDailyActivities(learningPlanState({
       daysSinceActivity: null,
@@ -96,10 +118,13 @@ describe("learning plan", () => {
   });
 
   it("does not repeat existing activities or exceed the daily limit", () => {
+    const plannedRoleplayId = planDailyActivities(learningPlanState()).activities
+      .find((activity) => activity.family === "production")?.activityId;
+    expect(plannedRoleplayId).toBeDefined();
     const existing = [
       "practice_overdue",
       "digest_unread",
-      "roleplay_goal_domain",
+      plannedRoleplayId!,
       "practice_hardest",
       "reading_goal_domain",
       "practice_newest",
@@ -110,5 +135,6 @@ describe("learning plan", () => {
 
     expect(existing.length + extra.length).toBeLessThanOrEqual(8);
     expect(extra.every((activity) => !existing.includes(activity.activityId))).toBe(true);
+    expect(extra.some((activity) => activity.family === "production")).toBe(true);
   });
 });

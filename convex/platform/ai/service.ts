@@ -52,6 +52,12 @@ function modelSupportsTemperature(model: string) {
     return model !== "chat-latest" && !/^(gpt-5|o[134])(?:[.-]|$)/i.test(model);
 }
 
+function temperatureTelemetry(route: AiModelRoute, temperature: number) {
+    return route.provider === "openrouter" || modelSupportsTemperature(route.model)
+        ? { temperature }
+        : {};
+}
+
 function usesMaxCompletionTokens(model: string) {
     return model === "chat-latest" || /^(gpt-5|o[134])(?:[.-]|$)/i.test(model);
 }
@@ -229,7 +235,7 @@ export async function structuredOutput<T extends z.ZodType>(
             provider: modelRoute.provider,
             model: modelRoute.model,
             modelParameters: {
-                temperature,
+                ...temperatureTelemetry(modelRoute, temperature),
                 ...tokenLimitTelemetry(modelRoute, options.maxTokens),
                 reasoning_effort: options.reasoningEffort ?? modelRoute.reasoningEffort,
                 fallback,
@@ -271,7 +277,7 @@ export async function textOutput(
             provider: modelRoute.provider,
             model: modelRoute.model,
             modelParameters: {
-                temperature,
+                ...temperatureTelemetry(modelRoute, temperature),
                 ...tokenLimitTelemetry(modelRoute, options.maxTokens),
                 reasoning_effort: modelRoute.reasoningEffort,
                 fallback,
@@ -320,7 +326,7 @@ export async function webSearchTextOutput(
             provider: modelRoute.provider,
             model: modelRoute.model,
             modelParameters: {
-                temperature,
+                ...temperatureTelemetry(modelRoute, temperature),
                 ...tokenLimitTelemetry(modelRoute, options.maxTokens),
                 reasoning_effort: modelRoute.reasoningEffort,
                 fallback,

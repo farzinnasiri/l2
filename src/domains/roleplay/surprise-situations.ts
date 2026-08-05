@@ -22,7 +22,7 @@ export type SurpriseSituation = {
   variation: SituationVariation;
 };
 
-const surpriseOnlyBuckets: SituationBucketSeed[] = [
+export const ROLEPLAY_PLANNING_BUCKETS: SituationBucketSeed[] = [
   {
     id: "money",
     label: "Money",
@@ -166,25 +166,79 @@ const frictionVariations = [
   "A small interruption or competing request makes the conversation less straightforward.",
 ];
 
-function pickOne<T>(items: readonly T[]): T {
-  const item = items[Math.floor(Math.random() * items.length)];
+const planningBucketIdsByInterestArea: Record<string, readonly string[]> = {
+  food_dining: ["services", "events", "daily_life"],
+  work_office: ["technology", "logistics", "education", "services"],
+  tech_software: ["technology", "logistics"],
+  social_life: ["family", "events", "daily_life", "culture"],
+  travel_nav: ["logistics", "outdoors", "services", "events"],
+  news_events: ["culture", "education", "events"],
+  psychology: ["family", "education", "daily_life"],
+  history: ["culture", "education", "events"],
+  philosophy: ["culture", "education", "family"],
+  science: ["technology", "education", "outdoors", "culture"],
+};
+
+function stableIndex(seed: string, length: number) {
+  let hash = 2166136261;
+  for (const character of seed) {
+    hash ^= character.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % length;
+}
+
+function pickOne<T>(items: readonly T[], seed?: string): T {
+  const index = seed === undefined
+    ? Math.floor(Math.random() * items.length)
+    : stableIndex(seed, items.length);
+  const item = items[index];
   if (item === undefined) throw new Error("Cannot choose from an empty roleplay catalog.");
   return item;
 }
 
-export function pickSituationVariation(): SituationVariation {
+export function pickSituationVariation(seed?: string): SituationVariation {
   return {
-    timing: pickOne(timingVariations),
-    socialContext: pickOne(socialVariations),
-    friction: pickOne(frictionVariations),
+    timing: pickOne(timingVariations, seed === undefined ? undefined : `${seed}:timing`),
+    socialContext: pickOne(socialVariations, seed === undefined ? undefined : `${seed}:social`),
+    friction: pickOne(frictionVariations, seed === undefined ? undefined : `${seed}:friction`),
   };
 }
 
 export function pickSurpriseSituation(visibleBuckets: readonly SituationBucketSeed[]): SurpriseSituation {
-  const bucket = pickOne([...visibleBuckets, ...surpriseOnlyBuckets]);
+  const bucket = pickOne([...visibleBuckets, ...ROLEPLAY_PLANNING_BUCKETS]);
   return {
     bucket,
     scene: pickOne(bucket.scenes),
     variation: pickSituationVariation(),
+  };
+}
+
+export function planRoleplaySituation(input: {
+  seed: string;
+  interestAreaIds: readonly string[];
+  excludedKeys?: readonly string[];
+}) {
+  const preferredBucketIds = new Set(
+    input.interestAreaIds.flatMap((interestAreaId) => planningBucketIdsByInterestArea[interestAreaId] ?? []),
+  );
+  const preferredBuckets = ROLEPLAY_PLANNING_BUCKETS.filter((bucket) => preferredBucketIds.has(bucket.id));
+  const eligibleBuckets = preferredBuckets.length > 0 ? preferredBuckets : ROLEPLAY_PLANNING_BUCKETS;
+  const situations = eligibleBuckets.flatMap((bucket) =>
+    bucket.scenes.map((scene) => ({ bucket, scene, key: `${bucket.id}_${scene.id}` })),
+  );
+  const excludedKeys = new Set(input.excludedKeys ?? []);
+  const freshSituations = situations.filter((situation) => !excludedKeys.has(situation.key));
+  const { bucket, scene, key } = pickOne(
+    freshSituations.length > 0 ? freshSituations : situations,
+    `${input.seed}:situation`,
+  );
+  const variation = pickSituationVariation(`${input.seed}:${bucket.id}:${scene.id}`);
+
+  return {
+    key,
+    title: scene.title,
+    detail: scene.seed,
+    situation: [scene.seed, variation.timing, variation.socialContext, variation.friction].join(" "),
   };
 }

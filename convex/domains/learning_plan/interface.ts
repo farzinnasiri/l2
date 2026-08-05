@@ -96,6 +96,7 @@ async function ensureLearningPlan(ctx: MutationCtx, input: {
     .unique();
   if (
     existing
+    && existing.policyVersion === LEARNING_PLAN_POLICY_VERSION
     && (
       refreshExistingBefore === undefined
       || existing.createdAt >= refreshExistingBefore

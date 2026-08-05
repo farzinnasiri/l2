@@ -8,6 +8,13 @@ export type RoleplayDifficulty = "simple" | "adaptive" | "challenge";
 export type RoleplayCastMode = "one" | "multi" | "moving";
 export type RoleplayStatus = "draft" | "ready" | "active" | "completed" | "failed";
 
+export type RoleplayLaunchSpec = {
+  situation: string;
+  difficulty: RoleplayDifficulty;
+  pressure: RoleplayPressure;
+  castMode: RoleplayCastMode;
+};
+
 export type RoleplayCharacter = {
   id: string;
   name: string;

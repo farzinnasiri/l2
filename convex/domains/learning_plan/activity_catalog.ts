@@ -1,5 +1,6 @@
 import type { ActivityFamily, LearningActivityLaunch } from "../../../src/domains/learning-plan/model";
 import type { LearningPlanState } from "./state";
+import { buildPlannedRoleplayLaunch } from "../roleplay/planning";
 
 export type ActivityCandidate = {
   activityId: string;
@@ -15,14 +16,6 @@ export type ActivityCandidate = {
   levelFit: number;
   variety: number;
   continuity: number;
-};
-
-const GOAL_NAMES: Record<number, string> = {
-  1: "social situations",
-  2: "professional communication",
-  3: "travel and navigation",
-  4: "complex ideas",
-  5: "daily life",
 };
 
 const DOMAIN_NAMES: Record<string, string> = {
@@ -56,20 +49,29 @@ function common(input: LearningPlanState, activityId: string, family: ActivityFa
 
 function focus(input: LearningPlanState) {
   const interestAreaId = input.interestAreas[0];
-  const goal = GOAL_NAMES[input.learningGoals[0] ?? 5] ?? "daily life";
   return {
     interestAreaId,
-    topic: interestAreaId ? DOMAIN_NAMES[interestAreaId] ?? interestAreaId.replaceAll("_", " ") : goal,
-    goal,
+    topic: interestAreaId ? DOMAIN_NAMES[interestAreaId] ?? interestAreaId.replaceAll("_", " ") : "daily life",
   };
 }
 
-export function buildCandidates(input: LearningPlanState, options: { recovery: boolean }): ActivityCandidate[] {
+export function buildCandidates(input: LearningPlanState, options: {
+  recovery: boolean;
+  excludedActivityIds?: readonly string[];
+}): ActivityCandidate[] {
   const candidates: ActivityCandidate[] = [];
   const selectedFocus = focus(input);
   const practiceSize = input.trainingRhythm === "immersion" && !options.recovery ? 10 : 5;
   const readingLength = options.recovery ? "short" : input.trainingRhythm === "immersion" ? "long" : "medium";
   const difficulty = options.recovery ? "simple" : input.languageBattery >= 70 ? "challenge" : "adaptive";
+  const plannedRoleplay = buildPlannedRoleplayLaunch({
+    seed: `${input.userId}:${input.learningLanguage}:${input.localDate}:planned-roleplay-v1`,
+    interestAreaIds: input.interestAreas,
+    excludedActivityIds: [...input.recentActivityIds, ...(options.excludedActivityIds ?? [])],
+    difficulty,
+    pressure: difficulty === "simple" ? "gentle" : difficulty === "challenge" ? "chaotic" : "realistic",
+    castMode: options.recovery ? "one" : input.trainingRhythm === "immersion" ? "moving" : "multi",
+  });
 
   if (input.totalTermCount === 0) {
     candidates.push({
@@ -169,22 +171,19 @@ export function buildCandidates(input: LearningPlanState, options: { recovery: b
   });
 
   candidates.push({
-    activityId: "roleplay_goal_domain",
+    activityId: plannedRoleplay.activityId,
     family: "production",
-    title: `Handle a ${selectedFocus.goal} conversation`,
-      detail: `Practice producing language in ${selectedFocus.topic}.`,
+    title: plannedRoleplay.title,
+    detail: plannedRoleplay.detail,
     reasonCode: "production_gap",
     launch: {
       kind: "roleplay",
-      situation: `A realistic ${selectedFocus.goal} situation involving ${selectedFocus.topic}. The learner must reach a clear practical outcome.`,
-      difficulty,
-      pressure: difficulty === "simple" ? "gentle" : difficulty === "challenge" ? "chaotic" : "realistic",
-      castMode: options.recovery ? "one" : input.trainingRhythm === "immersion" ? "moving" : "multi",
+      ...plannedRoleplay.launch,
     },
     availability: "coach_window",
     need: bounded((input.daysSinceProduction ?? 7) / 7),
     urgency: 0.7,
-    ...common(input, "roleplay_goal_domain", "production"),
+    ...common(input, plannedRoleplay.activityId, "production"),
   });
 
   const recurring = input.learningFocuses.find((action) => action.count >= 2);
