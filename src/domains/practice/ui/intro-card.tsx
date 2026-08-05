@@ -3,6 +3,7 @@
 import type { Term } from "@/domains/vocabulary/model";
 import { motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { PRACTICE_MOTION } from "./practice-motion";
 
 interface IntroCardProps {
     terms: Term[];
@@ -16,13 +17,13 @@ export function IntroCard({ terms, onStart }: IntroCardProps) {
         <motion.div
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(12px)" }}
             animate={{ opacity: 1, transform: "translateY(0px)" }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="flex flex-col items-center justify-center space-y-8 p-6 text-center w-full"
+            transition={{ duration: PRACTICE_MOTION.ui, ease: PRACTICE_MOTION.easeOut }}
+            className="flex min-h-[calc(100dvh-7rem)] w-full flex-col items-center justify-center space-y-8 p-6 text-center"
         >
             <div className="space-y-4">
-                <h1 className="text-4xl font-bold tracking-tight">Today&apos;s Focus</h1>
+                <h1 className="text-4xl font-bold tracking-tight">Today&apos;s practice</h1>
                 <p className="text-muted-foreground text-lg">
-                    Ready to master <span className="text-primary font-semibold">{terms.length} terms</span>?
+                    This session includes <span className="text-primary font-semibold">{terms.length} terms</span>. You&apos;ll answer recall, listening, and sentence questions.
                 </p>
             </div>
 
@@ -32,7 +33,7 @@ export function IntroCard({ terms, onStart }: IntroCardProps) {
                         key={t.id}
                         initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "scale(0.96)" }}
                         animate={{ opacity: 1, transform: "scale(1)" }}
-                        transition={{ duration: 0.16, delay: reduceMotion ? 0 : i * 0.03, ease: [0.22, 1, 0.36, 1] }}
+                        transition={{ duration: PRACTICE_MOTION.fast, delay: reduceMotion ? 0 : i * 0.03, ease: PRACTICE_MOTION.easeOut }}
                         className="px-3 py-1 bg-secondary rounded-full text-sm font-medium"
                     >
                         {t.term}
@@ -45,7 +46,7 @@ export function IntroCard({ terms, onStart }: IntroCardProps) {
                 onClick={onStart}
                 className="h-14 w-full max-w-sm rounded-2xl text-xl font-bold shadow-lg shadow-primary/20"
             >
-                Start Practice
+                Start practice
             </Button>
         </motion.div>
     );

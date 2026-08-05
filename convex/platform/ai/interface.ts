@@ -135,13 +135,14 @@ const generateSpeech = action({
     text: v.string(),
     speed: v.union(v.literal("slow"), v.literal("normal"), v.literal("fast")),
     voiceId: v.string(),
+    language: v.string(),
   },
   handler: async (ctx, args) => {
     await requireAiAccess(ctx, "speech", 300);
     if (!args.text.trim()) {
       throw new Error("Text cannot be empty");
     }
-    return await generateSpeechAudio(args.text, args.speed as Speed, args.voiceId);
+    return await generateSpeechAudio(args.text, args.speed as Speed, args.voiceId, args.language);
   },
 });
 

@@ -19,7 +19,7 @@ import {
 } from "@/platform/audio/tts-context";
 
 function getCacheKey(text: string, voice: string, speed: Speed, language: string): string {
-    return `${text}|${voice}|${speed}|${language}`;
+    return `language-aware-v2|${text}|${voice}|${speed}|${language}`;
 }
 
 type AudioContextWindow = Window & typeof globalThis & {
@@ -112,7 +112,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
         let base64Audio = await ttsCache.get(cacheKey);
 
         if (!base64Audio) {
-            base64Audio = await generateSpeech({ text, speed: playbackSpeed, voiceId: voice });
+            base64Audio = await generateSpeech({ text, speed: playbackSpeed, voiceId: voice, language: languageName });
             if (!base64Audio) {
                 throw new Error("TTS action returned no audio");
             }
@@ -129,6 +129,11 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             console.warn("TTS prefetch failed:", error);
         }
     }, [loadAudio]);
+
+    const prefetch = useCallback(async (text: string, options?: TTSPlayOptions) => {
+        if (!text.trim()) return;
+        await prefetchAudio(text, options?.speedOverride ?? speed, options?.languageOverride);
+    }, [prefetchAudio, speed]);
 
     const startSource = useCallback((
         audioBuffer: AudioBuffer,
@@ -371,7 +376,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
     }, [stop]);
 
     return (
-        <TTSContextProvider value={{ voice, speed, setVoice, setSpeed, play, playSequence, stop, clearCache, getCacheStats, isPlaying, isLoading, currentText, currentSpeed, activeSegmentId, sequenceIndex, sequenceTotal }}>
+        <TTSContextProvider value={{ voice, speed, setVoice, setSpeed, play, playSequence, prefetch, stop, clearCache, getCacheStats, isPlaying, isLoading, currentText, currentSpeed, activeSegmentId, sequenceIndex, sequenceTotal }}>
             {children}
         </TTSContextProvider>
     );

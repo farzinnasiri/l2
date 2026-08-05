@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import { ConvexError } from "convex/values";
 import { internalQuery, mutation, query } from "../../_generated/server";
-import type { Doc } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { practiceModeValidator, practiceSizeValidator, srsLevelValidator } from "../../schemaValidators";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "../learning_profile/interface";
 import { completeLearningActivity } from "../learning_plan/evidence";
@@ -17,6 +18,41 @@ import { applyPracticeReview } from "../vocabulary/review";
 import { emitSuccess } from "../../platform/observability/wide_events";
 type TermDoc = Doc<"terms">;
 
+async function readPracticeCandidates(
+  ctx: Pick<QueryCtx, "db"> | Pick<MutationCtx, "db">,
+  learningProfileId: Id<"learningProfiles">,
+) {
+  const byId = new Map<Id<"terms">, TermDoc>();
+  const fairnessQuery = ctx.db
+    .query("terms")
+    .withIndex("by_learningProfileId_and_lastReviewedAt", (q) =>
+      q.eq("learningProfileId", learningProfileId),
+    )
+    .order("asc");
+
+  for await (const term of fairnessQuery) {
+    if (!term.isArchived) byId.set(term._id, term);
+    if (byId.size >= PRACTICE_SELECTION_LIMITS.fairnessCandidates) break;
+  }
+
+  const newestQuery = ctx.db
+    .query("terms")
+    .withIndex("by_learningProfileId_and_createdAt", (q) =>
+      q.eq("learningProfileId", learningProfileId),
+    )
+    .order("desc");
+  let activeNewest = 0;
+  for await (const term of newestQuery) {
+    if (!term.isArchived) {
+      byId.set(term._id, term);
+      activeNewest += 1;
+    }
+    if (activeNewest >= PRACTICE_SELECTION_LIMITS.newestCandidates) break;
+  }
+
+  return [...byId.values()];
+}
+
 const selectSessionTerms = query({
   args: {
     learningProfileId: v.id("learningProfiles"),
@@ -25,17 +61,11 @@ const selectSessionTerms = query({
   },
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const candidates = await ctx.db
-      .query("terms")
-      .withIndex("by_learningProfileId_and_createdAt", (q) =>
-        q.eq("learningProfileId", learningProfile._id),
-      )
-      .order("desc")
-      .take(PRACTICE_SELECTION_LIMITS.candidateTerms);
+    const candidates = await readPracticeCandidates(ctx, learningProfile._id);
 
     return {
-      terms: selectPracticeTerms(candidates.filter((term) => !term.isArchived), args.sessionSize, args.mode, Date.now()),
-      hasTerms: candidates.some((term) => !term.isArchived),
+      terms: selectPracticeTerms(candidates, args.sessionSize, args.mode, Date.now()),
+      hasTerms: candidates.length > 0,
     };
   },
 });
@@ -64,12 +94,10 @@ const startSession = mutation({
         await ctx.db.patch(activity._id, { status: "in_progress", startedAt: Date.now(), updatedAt: Date.now() });
       }
     }
-    const candidates = await ctx.db.query("terms")
-      .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id))
-      .order("desc").take(PRACTICE_SELECTION_LIMITS.candidateTerms);
-    const terms = selectPracticeTerms(candidates.filter((term) => !term.isArchived), sessionSize, mode, Date.now());
+    const candidates = await readPracticeCandidates(ctx, learningProfile._id);
+    const terms = selectPracticeTerms(candidates, sessionSize, mode, Date.now());
     if (!terms.length) {
-      const hasTerms = candidates.some((term) => !term.isArchived);
+      const hasTerms = candidates.length > 0;
       await emitSuccess(ctx, "practice_session_unavailable", String(userId), {
         "practice.language": learningProfile.language,
         "practice.mode": mode,

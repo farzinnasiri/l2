@@ -16,6 +16,7 @@ export async function applyPracticeReview(
     status: nextLevel,
     reviewCount: args.term.reviewCount + 1,
     lastReviewedAt: args.reviewedAt,
+    lastReviewOutcome: args.outcome,
     lastPracticeSessionId: args.practiceSessionId,
     updatedAt: args.reviewedAt,
   });

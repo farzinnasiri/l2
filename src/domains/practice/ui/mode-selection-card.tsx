@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { SURFACE_CARD } from "@/constants/ui";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { PRACTICE_MODE_OPTIONS } from "@/domains/practice/ui/practice-mode-options";
+import { PRACTICE_MOTION } from "./practice-motion";
 
 interface ModeSelectionCardProps {
     onSelectMode: (termCount: number, mode: PracticeMode) => void;
@@ -50,7 +51,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                 <motion.h1
                     initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(-8px)" }}
                     animate={{ opacity: 1, transform: "translateY(0px)" }}
-                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    transition={{ duration: PRACTICE_MOTION.fast, ease: PRACTICE_MOTION.easeOut }}
                     className="mb-2 text-3xl font-bold tracking-tight"
                 >
                     Practice
@@ -90,7 +91,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                                 initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "scale(0.96)" }}
                                 animate={{ opacity: 1, transform: "scale(1)" }}
                                 exit={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "scale(0.96)" }}
-                                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                                transition={{ duration: PRACTICE_MOTION.fast, ease: PRACTICE_MOTION.easeOut }}
                                 className={cn(
                                     SURFACE_CARD,
                                     "absolute z-20 flex h-[320px] w-[min(260px,calc(100vw-7rem))] flex-col items-center justify-center p-6 text-center"
@@ -175,7 +176,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                                 <motion.div
                                     layoutId="duration-pill"
                                     className="absolute inset-0 rounded-full bg-primary shadow-sm"
-                                    transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                                    transition={reduceMotion ? { duration: 0 } : PRACTICE_MOTION.layoutSpring}
                                 />
                             )}
                             <span className={cn("relative z-10", duration === d.key ? "text-primary-foreground" : "text-muted-foreground")}>

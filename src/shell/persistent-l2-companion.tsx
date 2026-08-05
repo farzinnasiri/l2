@@ -27,7 +27,7 @@ export function PersistentL2Companion() {
 
   return (
     <OmnipresentCoach
-      key={scopeKey}
+      key={experience.scopeKey}
       experience={experience}
       surface={surface}
       scopeKey={scopeKey}

@@ -52,6 +52,7 @@ export type WideEventType =
     | 'practice_preparation'
     | 'practice_session_complete'
     | 'practice_session_unavailable'
+    | 'practice_task_complete'
     // Term Management
     | 'term_add'
     | 'term_meaning_add'

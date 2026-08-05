@@ -23,11 +23,16 @@ type Registration = {
 
 type Activation = OpenL2CoachRequest & { id: number };
 
+type RegistrationHandle = {
+  update: (experience: OmnipresentCoachExperience) => void;
+  unregister: () => void;
+};
+
 type L2PresenceValue = {
   experience: OmnipresentCoachExperience | null;
   surface: CoachSurfaceRef | null;
   activation: Activation | null;
-  register: (experience: OmnipresentCoachExperience) => () => void;
+  register: (experience: OmnipresentCoachExperience) => RegistrationHandle;
   open: (request?: OpenL2CoachRequest) => void;
 };
 
@@ -54,9 +59,17 @@ export function L2PresenceProvider({ children }: { children: ReactNode }) {
     nextOrder.current += 1;
     registrations.current.set(token, { order: nextOrder.current, experience: nextExperience });
     selectActive();
-    return () => {
-      registrations.current.delete(token);
-      selectActive();
+    return {
+      update(updatedExperience) {
+        const registration = registrations.current.get(token);
+        if (!registration) return;
+        registration.experience = updatedExperience;
+        selectActive();
+      },
+      unregister() {
+        if (!registrations.current.delete(token)) return;
+        selectActive();
+      },
     };
   }, [selectActive]);
 
@@ -85,11 +98,26 @@ function usePresenceContext() {
 
 export function useL2Surface(experience: OmnipresentCoachExperience | null) {
   const { register } = usePresenceContext();
+  const registrationRef = useRef<RegistrationHandle | null>(null);
 
   useEffect(() => {
-    if (!experience) return;
-    return register(experience);
+    if (!experience) {
+      registrationRef.current?.unregister();
+      registrationRef.current = null;
+      return;
+    }
+
+    if (registrationRef.current) {
+      registrationRef.current.update(experience);
+    } else {
+      registrationRef.current = register(experience);
+    }
   }, [experience, register]);
+
+  useEffect(() => () => {
+    registrationRef.current?.unregister();
+    registrationRef.current = null;
+  }, []);
 }
 
 export function useL2Coach() {

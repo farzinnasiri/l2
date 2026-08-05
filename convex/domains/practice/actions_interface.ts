@@ -9,8 +9,25 @@ import { termId, type Term } from "../../../src/domains/vocabulary/model";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
+import { shuffleRandomly } from "../../platform/random/shuffle";
 
 const DISTRACTOR_TIMEOUT_MS = 5000;
+
+function buildRecallOptions(correctTerm: string, generated: string[], sessionTerms: Term[]): string[] {
+  const candidates = [
+    correctTerm,
+    ...generated,
+    ...sessionTerms.map((term) => term.term),
+  ];
+  const unique = new Map<string, string>();
+  for (const candidate of candidates) {
+    const value = candidate.trim();
+    if (!value || /^[-–—]+$/.test(value)) continue;
+    const key = value.toLocaleLowerCase();
+    if (!unique.has(key)) unique.set(key, value);
+  }
+  return shuffleRandomly([...unique.values()].slice(0, 4));
+}
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return await Promise.race([
@@ -77,24 +94,40 @@ const generatePracticeTasks = action({
       "practice.tasks.meaning_recall",
       tasks.filter(t => t.type === "meaning-recall").length,
     );
+    wideEvent.set(
+      "practice.tasks.sentence_scramble",
+      tasks.filter(t => t.type === "sentence-scramble").length,
+    );
+    wideEvent.set(
+      "practice.tasks.audio_recall",
+      tasks.filter(t => t.type === "audio-recall").length,
+    );
+    wideEvent.set(
+      "practice.tasks.free_reconstruction",
+      tasks.filter(t => t.type === "sentence-scramble" && t.variation === "free").length,
+    );
+    wideEvent.set(
+      "practice.tasks.guided_reconstruction",
+      tasks.filter(t => t.type === "sentence-scramble" && t.variation === "guided").length,
+    );
 
     wideEvent.startTiming("distractor_generation");
 
     const generateTaskOptions = async () => await Promise.all(tasks.map(async (task) => {
-      if (task.type === "sentence-scramble") return task;
+      if (task.type !== "context-inference" && task.type !== "meaning-recall") return task;
 
       const meaning = task.term.meanings[task.meaningIndex];
       const recallPrompt = meaning.contextPhrase || meaning.translation;
 
       try {
-        const options = await withTimeout(
+        const generatedOptions = await withTimeout(
           generateDistractors(task.term.term, recallPrompt, language, accessPlanKey),
           DISTRACTOR_TIMEOUT_MS,
         );
-        return { ...task, options };
+        return { ...task, options: buildRecallOptions(task.term.term, generatedOptions, terms) };
       } catch (error) {
         wideEvent.set("practice.distractor_generation_error", error instanceof Error ? error.message : String(error));
-        return task;
+        return { ...task, options: buildRecallOptions(task.term.term, [], terms) };
       }
     }));
 

@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Eye, LayoutGrid } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,10 +9,11 @@ import type { PracticeTaskEvidence, TaskType } from "@/domains/practice/logic";
 import { createRecallPrompt } from "@/domains/practice/recall";
 import type { Term } from "@/domains/vocabulary/model";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
+import { PRACTICE_MOTION, PRACTICE_RESULT_HOLD_MS } from "./practice-motion";
 import { usePracticeContinue } from "./use-practice-continue";
 
 interface RecallTaskProps {
-    taskType: Exclude<TaskType, "sentence-scramble">;
+    taskType: Exclude<TaskType, "sentence-scramble" | "audio-recall">;
     term: Term;
     meaningIndex: number;
     options?: string[];
@@ -27,8 +27,7 @@ interface RecallTaskProps {
 export function RecallTask({ taskType, term, meaningIndex, options = [], onComplete, onCoachStateChange }: RecallTaskProps) {
     const { playSound } = useSoundEffects();
     const reduceMotion = useReducedMotion();
-    const [revealed, setRevealed] = useState(false);
-    const [showingOptions, setShowingOptions] = useState(false);
+    const [resolution, setResolution] = useState<{ option: string; evidence: PracticeTaskEvidence } | null>(null);
     const [feedback, setFeedback] = useState<PracticeTaskEvidence | null>(null);
     const meaning = term.meanings[meaningIndex];
     const sentence = meaning.contextPhrase?.trim() || term.term;
@@ -43,29 +42,32 @@ export function RecallTask({ taskType, term, meaningIndex, options = [], onCompl
     const { continuePractice, isContinuing } = usePracticeContinue(feedback, onComplete);
 
     useEffect(() => {
+        const evidence = resolution?.evidence ?? feedback;
         onCoachStateChange?.({
-            revealed: revealed || showingOptions || feedback?.peeked === true,
-            ...(feedback ? { outcome: feedback.success ? "correct" as const : "incorrect" as const } : {}),
+            revealed: evidence !== null,
+            ...(evidence ? { outcome: evidence.success ? "correct" as const : "incorrect" as const } : {}),
         });
-    }, [feedback, onCoachStateChange, revealed, showingOptions]);
+    }, [feedback, onCoachStateChange, resolution]);
+
+    useEffect(() => {
+        if (!resolution) return;
+        const timeoutId = window.setTimeout(
+            () => setFeedback(resolution.evidence),
+            PRACTICE_RESULT_HOLD_MS,
+        );
+        return () => window.clearTimeout(timeoutId);
+    }, [resolution]);
 
     const handleOptionSelect = (option: string) => {
-        if (feedback) return;
+        if (feedback || resolution) return;
         const isCorrect = option.toLocaleLowerCase() === term.term.toLocaleLowerCase();
+        const evidence = {
+            success: isCorrect,
+            peeked: false,
+            usedOptions: true,
+        };
         playSound(isCorrect ? "notification.success" : "notification.warning");
-        setFeedback({ success: isCorrect, peeked: true });
-    };
-
-    const handleGrade = (success: boolean) => {
-        if (feedback) return;
-        playSound(success ? "notification.success" : "notification.warning");
-        setFeedback({ success, peeked: showingOptions });
-    };
-
-    const revealTerm = () => {
-        if (revealed) return;
-        playSound("overlay.expand");
-        setRevealed(true);
+        setResolution({ option, evidence });
     };
 
     if (feedback) {
@@ -73,12 +75,12 @@ export function RecallTask({ taskType, term, meaningIndex, options = [], onCompl
             <motion.div
                 initial={reduceMotion ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: reduceMotion ? 0 : PRACTICE_MOTION.fast, ease: PRACTICE_MOTION.easeOut }}
                 className="flex h-full w-full flex-col items-center justify-center space-y-6 p-6 text-center"
             >
                 <div className="flex w-full flex-1 flex-col items-center justify-center space-y-6">
                     <div className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-[0.2em] ${feedback.success ? "bg-success-soft text-success-foreground" : "bg-learning-warning-soft text-learning-warning-foreground"}`}>
-                        {feedback.success ? "Nicely done" : "Reviewing soon"}
+                        {feedback.success ? "You had it" : "We’ll keep this one close"}
                     </div>
 
                     <div className="space-y-2">
@@ -117,13 +119,13 @@ export function RecallTask({ taskType, term, meaningIndex, options = [], onCompl
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateX(16px)" }}
             animate={{ opacity: 1, transform: "translateX(0px)" }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateX(-12px)" }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="flex min-h-full w-full flex-col space-y-6 py-6"
+            transition={{ duration: PRACTICE_MOTION.ui, ease: PRACTICE_MOTION.easeOut }}
+            className="flex min-h-full w-full flex-col justify-center space-y-6 py-6"
         >
             <div className="flex flex-col">
                 <div className="pb-4 text-center">
                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground/40">
-                        {taskType === "context-inference" ? "Infer meaning from context" : "Recall the term"}
+                        {taskType === "context-inference" ? "Choose the word that completes the sentence" : "Choose the correct term"}
                     </p>
                 </div>
                 <Card className="relative overflow-hidden border-2 bg-card p-5 shadow-sm sm:p-8">
@@ -135,18 +137,15 @@ export function RecallTask({ taskType, term, meaningIndex, options = [], onCompl
 
                     <div className="text-center text-2xl font-medium leading-relaxed">
                         {prompt.parts.map((part, index) => part.isHidden ? (
-                            <Button
+                            <span
                                 key={`hidden-${index}`}
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={revealTerm}
-                                disabled={revealed}
-                                aria-label={revealed ? `Revealed term: ${part.text}` : "Reveal hidden term"}
-                                className={`relative inline-flex h-auto min-h-10 rounded-lg px-4 py-1 align-middle disabled:opacity-100 ${revealed ? "bg-primary/10 font-bold text-primary" : "cursor-pointer bg-foreground/85 text-transparent shadow-inner hover:bg-foreground"}`}
+                                role="img"
+                                aria-label="Missing word"
+                                className="relative inline-flex min-h-10 rounded-lg bg-foreground/85 px-4 py-1 align-middle shadow-inner"
+                                style={{ minWidth: `${Math.max(3, Array.from(part.text).length)}ch` }}
                             >
-                                {part.text}
-                            </Button>
+                                <span aria-hidden="true" className="select-none text-transparent">•</span>
+                            </span>
                         ) : (
                             <span key={`context-${index}`}>{part.text}</span>
                         ))}
@@ -156,7 +155,7 @@ export function RecallTask({ taskType, term, meaningIndex, options = [], onCompl
                         <motion.div
                             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(8px)" }}
                             animate={{ opacity: 1, transform: "translateY(0px)" }}
-                            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                            transition={{ duration: PRACTICE_MOTION.fast, ease: PRACTICE_MOTION.easeOut }}
                             className="mt-6 rounded-xl border border-dashed bg-secondary/30 p-4 text-center"
                         >
                             <div className="text-sm italic text-muted-foreground">
@@ -165,84 +164,45 @@ export function RecallTask({ taskType, term, meaningIndex, options = [], onCompl
                         </motion.div>
                     )}
 
-                    <AnimatePresence initial={false}>
-                        {showingOptions && !revealed && options.length > 0 && (
-                            <motion.div
-                                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(12px)" }}
-                                animate={{ opacity: 1, transform: "translateY(0px)" }}
-                                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(-8px)" }}
-                                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                                className="mt-6 grid grid-cols-1 gap-3"
-                            >
-                                {options.map((option) => (
+                    <motion.div
+                        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(12px)" }}
+                        animate={{ opacity: 1, transform: "translateY(0px)" }}
+                        transition={{ duration: PRACTICE_MOTION.fast, ease: PRACTICE_MOTION.easeOut }}
+                        className="mt-6 grid grid-cols-1 gap-3"
+                    >
+                        {options.map((option) => {
+                            const selectedEvidence = resolution?.option === option ? resolution.evidence : null;
+                            const selected = selectedEvidence !== null;
+                            const correct = selectedEvidence?.success === true;
+                            const incorrect = selectedEvidence?.success === false;
+
+                            return (
+                                <motion.div
+                                    key={option}
+                                    animate={reduceMotion || !selected
+                                        ? { opacity: resolution && !selected ? 0.55 : 1 }
+                                        : { opacity: 1, transform: "translateY(-2px)" }}
+                                    transition={{ duration: PRACTICE_MOTION.ui, ease: PRACTICE_MOTION.easeOut }}
+                                >
                                     <Button
-                                        key={option}
                                         variant="outline"
                                         size="lg"
-                                        className="h-auto min-h-14 min-w-0 whitespace-normal break-words rounded-xl px-4 py-3 text-center text-base font-medium leading-snug hover:border-primary hover:bg-primary/10 sm:text-lg"
+                                        disabled={resolution !== null}
+                                        className={`h-auto min-h-14 w-full min-w-0 whitespace-normal break-words rounded-xl px-4 py-3 text-center text-base font-medium leading-snug disabled:opacity-100 sm:text-lg ${correct ? "border-success/60 bg-success-soft text-success-foreground" : incorrect ? "border-learning-warning/60 bg-learning-warning-soft text-learning-warning-foreground" : "hover:border-primary hover:bg-primary/10"}`}
                                         onClick={() => handleOptionSelect(option)}
                                     >
                                         {option}
                                     </Button>
-                                ))}
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
+                                </motion.div>
+                            );
+                        })}
+                    </motion.div>
+                    {resolution && (
+                        <span role="status" aria-live="polite" className="sr-only">
+                            {resolution.evidence.success ? "Correct" : `Incorrect. The answer is ${term.term}`}
+                        </span>
+                    )}
                 </Card>
-            </div>
-
-            <div className="space-y-4">
-                {!revealed ? (
-                    <div className="flex flex-col gap-3">
-                        {!showingOptions && options.length > 0 && (
-                            <div className="flex flex-col gap-1.5">
-                                <Button
-                                    variant="ghost"
-                                    size="lg"
-                                    className="h-14 rounded-2xl text-base font-medium text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
-                                    onClick={() => {
-                                        playSound("overlay.expand");
-                                        setShowingOptions(true);
-                                    }}
-                                >
-                                    <LayoutGrid className="mr-2 h-4 w-4" />
-                                    Show Options
-                                </Button>
-                                <p className="px-4 text-center text-xs text-muted-foreground/40">
-                                    Revealing options blocks promotion for this term in this session.
-                                </p>
-                            </div>
-                        )}
-                        <Button
-                            variant="default"
-                            size="lg"
-                            className="h-16 rounded-2xl text-lg font-bold shadow-lg"
-                            onClick={revealTerm}
-                        >
-                            <Eye className="mr-2 h-5 w-5" />
-                            Reveal Term
-                        </Button>
-                    </div>
-                ) : (
-                    <div className="grid grid-cols-2 gap-4">
-                        <Button
-                            variant="outline"
-                            size="lg"
-                            className="h-20 rounded-2xl border-learning-warning/30 bg-learning-warning-soft/50 text-lg font-bold text-learning-warning-foreground hover:bg-learning-warning-soft"
-                            onClick={() => handleGrade(false)}
-                        >
-                            Did not know
-                        </Button>
-                        <Button
-                            variant="default"
-                            size="lg"
-                            className="h-20 rounded-2xl bg-success text-lg font-bold text-background hover:bg-success/90"
-                            onClick={() => handleGrade(true)}
-                        >
-                            I knew it
-                        </Button>
-                    </div>
-                )}
             </div>
         </motion.div>
     );

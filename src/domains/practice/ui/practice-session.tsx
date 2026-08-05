@@ -3,19 +3,20 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import type { Term } from "@/domains/vocabulary/model";
 import type { PracticeTermResult } from "@/domains/practice/client/contracts";
-import type { PracticeTask, PracticeTaskEvidence } from "@/domains/practice/logic";
+import { practiceTaskVariation, type PracticeTask, type PracticeTaskEvidence } from "@/domains/practice/logic";
 import { PRACTICE_MODES, PracticeMode } from "@/domains/practice/config";
 import { ModeSelectionCard } from "./mode-selection-card";
 import { IntroCard } from "./intro-card";
 import { RecallTask } from "./recall-task";
 import { SentenceScrambleTask } from "./sentence-scramble-task";
+import { AudioRecallTask } from "./audio-recall-task";
 import { SummaryCard } from "./summary-card";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/domains/identity/ui/auth-context";
-import { useLanguage } from "@/domains/learning-profile/ui/language-context";
+import { LANGUAGES, useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { AnimatePresence } from "framer-motion";
 import { useAction, useMutation } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
@@ -27,6 +28,9 @@ import { termIdToDocument } from "@/domains/vocabulary/client/identifiers";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { useL2Surface } from "@/domains/l2-presence/client/presence-context";
 import type { OmnipresentCoachExperience, PracticeSurfacePhase } from "@/domains/l2-presence/model";
+import { useTTS } from "@/platform/audio/tts-context";
+import { createWideEvent } from "@/platform/observability/wide-events";
+import { toPracticeSpeechText } from "@/domains/practice/speech";
 
 type SessionState = 'mode-selection' | 'loading' | 'intro' | 'active' | 'summary';
 type CoachTaskState = {
@@ -37,13 +41,14 @@ type CoachTaskState = {
 
 export function PracticeSession() {
     const { user } = useAuth();
-    const { learningProfileId } = useLanguage();
+    const { learningProfileId, language } = useLanguage();
     const router = useRouter();
     const startPracticeSession = useMutation(api.domains.practice.interface.startSession);
     const recordPracticeResult = useMutation(api.domains.practice.interface.recordResult);
     const openLearningActivity = useMutation(api.domains.learning_plan.interface.openActivity);
     const generatePracticeTasks = useAction(api.domains.practice.actions_interface.generatePracticeTasks);
     const { playSound } = useSoundEffects();
+    const { prefetch: prefetchTTS } = useTTS();
 
     const [state, setState] = useState<SessionState>('mode-selection');
     const [sessionSize, setSessionSize] = useState<number>(10); // Default to 10
@@ -63,6 +68,7 @@ export function PracticeSession() {
     const [coachTaskState, setCoachTaskState] = useState<CoachTaskState>({});
     const taskEvidenceRef = useRef(new Map<string, PracticeTaskEvidence>());
     const advancingRef = useRef(false);
+    const taskStartedAtRef = useRef(0);
 
     useEffect(() => {
         if (!learningProfileId) return;
@@ -227,6 +233,20 @@ export function PracticeSession() {
         }
 
         taskEvidenceRef.current.set(completedTask.id, evidence);
+        createWideEvent("practice_task_complete")
+            .setUser(user?.id ?? "unknown")
+            .set("practice.session_id", String(practiceSessionId))
+            .set("practice.task_id", completedTask.id)
+            .set("practice.task_type", completedTask.type)
+            .set("practice.task_variation", practiceTaskVariation(completedTask))
+            .set("practice.task_success", evidence.success)
+            .set("practice.task_peeked", evidence.peeked)
+            .set("practice.task_options_used", evidence.usedOptions === true)
+            .set("practice.task_skipped", evidence.skipped === true)
+            .set("practice.task_mistakes", evidence.mistakeCount ?? 0)
+            .setTiming("task", taskStartedAtRef.current > 0 ? Date.now() - taskStartedAtRef.current : 0)
+            .success()
+            .emit();
 
         try {
             let recordedResult: PracticeTermResult | null = null;
@@ -238,10 +258,12 @@ export function PracticeSession() {
             const isLastTaskForTerm = completedTermTaskCount === termTasks.length;
 
             if (isLastTaskForTerm) {
-                const cleanOutcome = termTasks.every((task) => {
-                    const evidence = taskEvidenceRef.current.get(task.id);
-                    return evidence?.success === true && evidence.peeked === false;
-                });
+                const assessedEvidence = termTasks
+                    .map((task) => taskEvidenceRef.current.get(task.id))
+                    .filter((taskEvidence): taskEvidence is PracticeTaskEvidence => Boolean(taskEvidence && !taskEvidence.skipped));
+                const cleanOutcome = assessedEvidence.length > 0 && assessedEvidence.every((taskEvidence) => (
+                    taskEvidence.success === true && taskEvidence.peeked === false
+                ));
                 const result = await recordPracticeResult({
                     sessionId: practiceSessionId,
                     termId: termIdToDocument(completedTask.term.id),
@@ -270,12 +292,23 @@ export function PracticeSession() {
         } finally {
             advancingRef.current = false;
         }
-    }, [currentIndex, tasks, practiceSessionId, recordPracticeResult, playSound]);
+    }, [currentIndex, tasks, practiceSessionId, recordPracticeResult, playSound, user?.id]);
 
     const currentTask = tasks[currentIndex] ?? null;
     useEffect(() => {
         setCoachTaskState({});
+        taskStartedAtRef.current = Date.now();
     }, [currentTask?.id]);
+
+    useEffect(() => {
+        for (const task of tasks.slice(currentIndex, currentIndex + 2)) {
+            const text = task.type === "audio-recall"
+                ? task.audioText
+                : task.term.meanings[task.meaningIndex]?.contextPhrase?.trim() || task.term.term;
+            const spokenText = toPracticeSpeechText(text);
+            if (spokenText) void prefetchTTS(spokenText, { languageOverride: LANGUAGES[language].label });
+        }
+    }, [currentIndex, language, prefetchTTS, tasks]);
 
     const coachExperience = useMemo<OmnipresentCoachExperience>(() => {
         const phase: PracticeSurfacePhase = state === "mode-selection" || state === "loading"
@@ -297,7 +330,15 @@ export function PracticeSession() {
             scopeKey: `practice:${practiceSessionId ?? "setup"}`,
             contextLabel: "Practice",
             placeholder: "Ask about this practice…",
-            expression: state === "active" ? "thinking" : "neutral",
+            expression: state === "summary"
+                ? "excited"
+                : coachTaskState.outcome === "correct"
+                ? "happy"
+                : coachTaskState.outcome === "incorrect"
+                    ? "confused"
+                    : state === "active"
+                            ? "thinking"
+                            : "neutral",
             surface,
             prompts: state === "active" && currentTask ? [
                 ...(!coachTaskState.revealed ? [{
@@ -373,7 +414,7 @@ export function PracticeSession() {
     const progress = ((currentIndex + 1) / tasks.length) * 100;
 
     return (
-        <div className="flex flex-col h-full w-full max-w-lg mx-auto overflow-hidden">
+        <div className="mx-auto flex h-full w-full max-w-2xl flex-col overflow-hidden">
             <header className="flex items-center gap-4 py-4 px-2">
                 <Button variant="ghost" size="icon" onClick={() => router.push("/home")} className="shrink-0" aria-label="Back to Home">
                     <ArrowLeft className="h-5 w-5" />
@@ -387,9 +428,9 @@ export function PracticeSession() {
                 </div>
             </header>
 
-            <main className="relative flex min-h-[calc(100dvh-9rem)] flex-1 items-start overflow-y-auto px-2 pb-24">
+            <main className="relative flex min-h-[calc(100dvh-9rem)] flex-1 items-center justify-center overflow-y-auto px-2 pb-24">
                 <AnimatePresence mode="wait">
-                    {currentTask.type !== 'sentence-scramble' ? (
+                    {currentTask.type === 'context-inference' || currentTask.type === 'meaning-recall' ? (
                         <RecallTask
                             key={currentTask.id}
                             taskType={currentTask.type}
@@ -399,17 +440,39 @@ export function PracticeSession() {
                             onComplete={handleTaskComplete}
                             onCoachStateChange={setCoachTaskState}
                         />
-                    ) : (
+                    ) : currentTask.type === 'sentence-scramble' ? (
                         <SentenceScrambleTask
                             key={currentTask.id}
                             taskId={currentTask.id}
                             term={currentTask.term}
                             meaningIndex={currentTask.meaningIndex}
                             prompt={currentTask.prompt}
+                            variation={currentTask.variation}
                             onComplete={handleTaskComplete}
                             onCoachStateChange={setCoachTaskState}
                         />
-                    )}
+                    ) : currentTask.type === 'audio-recall' && currentTask.response === 'typing' ? (
+                        <AudioRecallTask
+                            key={currentTask.id}
+                            audioText={currentTask.audioText}
+                            term={currentTask.term}
+                            meaningIndex={currentTask.meaningIndex}
+                            onComplete={handleTaskComplete}
+                            onCoachStateChange={setCoachTaskState}
+                        />
+                    ) : currentTask.type === 'audio-recall' && currentTask.prompt ? (
+                        <SentenceScrambleTask
+                            key={currentTask.id}
+                            taskId={currentTask.id}
+                            term={currentTask.term}
+                            meaningIndex={currentTask.meaningIndex}
+                            prompt={currentTask.prompt}
+                            variation="free"
+                            audioMode
+                            onComplete={handleTaskComplete}
+                            onCoachStateChange={setCoachTaskState}
+                        />
+                    ) : null}
                 </AnimatePresence>
             </main>
         </div>

@@ -254,11 +254,13 @@ export default defineSchema({
     status: srsLevelValidator,
     reviewCount: v.number(),
     lastReviewedAt: v.union(v.number(), v.null()),
+    lastReviewOutcome: v.optional(v.union(v.literal("promote"), v.literal("review"))),
     lastPracticeSessionId: v.optional(v.id("practiceSessions")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"])
+    .index("by_learningProfileId_and_lastReviewedAt", ["learningProfileId", "lastReviewedAt"])
     .index("by_learningProfileId_and_status", ["learningProfileId", "status"])
     .index("by_learningProfileId_and_reviewCount", ["learningProfileId", "reviewCount"])
     .index("by_learningProfileId_and_termLower", ["learningProfileId", "termLower"])

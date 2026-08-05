@@ -26,6 +26,7 @@ export type TTSControls = {
   setSpeed: (speed: Speed) => void;
   play: (text: string, options?: TTSPlayOptions) => Promise<void>;
   playSequence: (segments: TTSSegment[], options?: TTSSequenceOptions) => Promise<void>;
+  prefetch: (text: string, options?: TTSPlayOptions) => Promise<void>;
   stop: () => void;
   clearCache: () => Promise<void>;
   getCacheStats: () => Promise<{ count: number; estimatedSize: number }>;

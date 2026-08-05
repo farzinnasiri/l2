@@ -17,7 +17,7 @@ export const L2_SURFACE_LIMITS = {
 
 export type ReadingListFilter = "all" | "unread" | "imports" | "bookmarked" | "archived";
 export type PracticeSurfacePhase = "setup" | "intro" | "active" | "summary";
-export type PracticeSurfaceTaskType = "context-inference" | "meaning-recall" | "sentence-scramble";
+export type PracticeSurfaceTaskType = "context-inference" | "meaning-recall" | "sentence-scramble" | "audio-recall";
 
 export type CoachSurfaceRef =
   | {

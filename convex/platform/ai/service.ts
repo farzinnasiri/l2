@@ -569,10 +569,12 @@ export const generateSpeechAudio = async (
     text: string,
     speed: Speed,
     voiceId: string,
+    language: string,
 ): Promise<string> => {
     const bytes = await generateSpeechFile(text, {
         voiceId,
         speed,
+        instructions: `Speak in natural, native ${language}. Pronounce the text as ${language}, not as another language. Do not name punctuation marks aloud.`,
         responseFormat: TTS_AUDIO_FORMAT,
     });
     return Buffer.from(bytes).toString("base64");

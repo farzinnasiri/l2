@@ -569,6 +569,7 @@ export const coachSurfaceRefValidator = v.union(
       v.literal("context-inference"),
       v.literal("meaning-recall"),
       v.literal("sentence-scramble"),
+      v.literal("audio-recall"),
     )),
     attempt: v.optional(v.string()),
     revealed: v.optional(v.boolean()),

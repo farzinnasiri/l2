@@ -33,6 +33,11 @@ function taskPrompt(task: ReturnType<typeof generateTasks>[number]) {
   if (task.type === "sentence-scramble") {
     return `Reconstruct this sentence from word tiles: ${task.prompt.answerWords.join(" ")}`;
   }
+  if (task.type === "audio-recall") {
+    return task.response === "typing"
+      ? "Listen to an unrevealed sentence and type what was heard."
+      : "Listen to an unrevealed sentence and reconstruct it from word tiles.";
+  }
   const prompt = createRecallPrompt({
     context: task.type === "context-inference" ? meaning.contextPhrase : undefined,
     term: task.term.term,

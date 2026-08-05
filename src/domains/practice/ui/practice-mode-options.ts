@@ -6,7 +6,7 @@ export const PRACTICE_MODE_OPTIONS = [
     key: PRACTICE_MODES.SMART,
     label: "Smart",
     icon: Brain,
-    description: "Balanced SRS algorithm optimized for retention",
+    description: "Balances due, new, and neglected terms so your whole library keeps moving",
   },
   {
     key: PRACTICE_MODES.NEWEST,
