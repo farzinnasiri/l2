@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CoachProfile } from "../../../../src/domains/coaching/model-runtime";
 import { structuredOutput } from "../../../platform/ai/service";
-import { expressMeaning } from "./production-assistance.prompt";
+import { expressMeaning, generateNextStep } from "./production-assistance.prompt";
 
 vi.mock("../../../platform/ai/service", () => ({
   structuredOutput: vi.fn(),
@@ -71,5 +71,31 @@ describe("expressMeaning", () => {
     });
 
     expect(result.options[0]?.insertion).toBe("replace");
+  });
+
+  it("grounds roleplay suggestions in the active scene and transcript", async () => {
+    mockedStructuredOutput.mockResolvedValue({
+      kind: "next_step",
+      options: [{
+        label: "Polite choice",
+        text: "Prendo il panino vegetariano, grazie.",
+        translation: "I’ll take the vegetarian sandwich, thank you.",
+        assistanceDepth: "chunk",
+        completion: "ready",
+        slot: null,
+      }],
+    });
+
+    await generateNextStep({
+      profile: profile(),
+      surface: "roleplay",
+      draft: "",
+      conversationContext: "Scenario: Lunch order\n[Luca] Cosa preferisce?",
+    });
+
+    const messages = mockedStructuredOutput.mock.calls[0]?.[1];
+    expect(messages?.[0]?.content).toContain("This is a live roleplay");
+    expect(messages?.[1]?.content).toContain("Active roleplay context");
+    expect(messages?.[1]?.content).toContain("[Luca] Cosa preferisce?");
   });
 });

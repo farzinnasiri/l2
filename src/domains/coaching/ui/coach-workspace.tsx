@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useId } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Flag, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
+import { ArrowUp, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Flag, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -36,11 +36,13 @@ import {
 } from "@/domains/coaching/production-assistance";
 import { ReadingLabEmptyEntry, ReadingLabSessionFlow } from "@/domains/reading/ui/reading-lab-session";
 import { RoleplayFlow } from "@/domains/roleplay/ui/roleplay-flow";
+import { RoleplayTurnDock } from "@/domains/roleplay/ui/roleplay-turn-dock";
+import { roleplayProductionAssistanceContext } from "@/domains/roleplay/production-assistance-context";
 import { GuidedLearningFlow, GuidedLearningSessionBanner } from "@/domains/guided-learning/ui/guided-learning-flow";
 import { RoleplaySceneCard } from "@/domains/roleplay/ui/roleplay-conversation";
 import { RoleplayPaceIndicator } from "@/domains/roleplay/ui/roleplay-pace-indicator";
 import { CoachActionDock } from "@/domains/coaching/ui/coach-action-dock";
-import { ROLEPLAY_COACH_ACTIONS, ROLEPLAY_DRAFT_ACTION, RoleplayCoachSidebar, type RoleplayCoachQuickAction } from "@/domains/roleplay/ui/roleplay-coach-sidebar";
+import { ConversationDockSurface } from "@/domains/coaching/ui/conversation-dock";
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -191,13 +193,10 @@ export function CoachWorkspace() {
     const [pendingRoleplayLearningFocus, setPendingRoleplayLearningFocus] = useState<LearningTarget | null>(null);
     const [activeGuidedLearningSessionId, setActiveGuidedLearningSessionId] = useState<Id<"guidedLearningSessions"> | null>(null);
     const [pendingGuidedLearningTarget, setPendingGuidedLearningTarget] = useState<LearningTarget | null>(null);
-    const [coachOpen, setCoachOpen] = useState(false);
-    const [pendingCoachAction, setPendingCoachAction] = useState<RoleplayCoachQuickAction | null>(null);
     const [pendingCoachPrompt, setPendingCoachPrompt] = useState<string | null>(null);
     const [roleplayTextSelection, setRoleplayTextSelection] = useState<ReadingSelection | null>(null);
     const [chatTextSelection, setChatTextSelection] = useState<ReadingSelection | null>(null);
     const [quickActionsOpen, setQuickActionsOpen] = useState(true);
-    const [roleplayActionsOpen, setRoleplayActionsOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [composerClearance, setComposerClearance] = useState(320);
     const [shouldResumeSessionArtifact, setShouldResumeSessionArtifact] = useState(false);
@@ -470,7 +469,6 @@ export function CoachWorkspace() {
             setIsGuidedLearningActive(false);
             setActiveRoleplaySessionId(null);
             setActiveGuidedLearningSessionId(null);
-            setCoachOpen(false);
             setOpenedReadingLabSession(null);
             setShouldResumeSessionArtifact(false);
             setIsLoadingSession(false);
@@ -551,8 +549,6 @@ export function CoachWorkspace() {
 
     useEffect(() => {
         setOptimisticRoleplayMessages([]);
-        setCoachOpen(false);
-        setPendingCoachAction(null);
         setPendingCoachPrompt(null);
         setRoleplayTextSelection(null);
     }, [activeRoleplaySessionId]);
@@ -572,7 +568,6 @@ export function CoachWorkspace() {
         if (!roleplayResumeState) {
             setIsRoleplayActive(false);
             setActiveRoleplaySessionId(null);
-            setCoachOpen(false);
             setStoredCoachMode("general");
             setShouldResumeSessionArtifact(false);
             return;
@@ -583,7 +578,6 @@ export function CoachWorkspace() {
         setActiveGuidedLearningSessionId(null);
         setOpenedReadingLabSession(null);
         setActiveRoleplaySessionId(roleplayResumeState);
-        setCoachOpen(false);
     }, [roleplayResumeState, session?.id, shouldResumeSessionArtifact]);
 
     useEffect(() => {
@@ -601,7 +595,6 @@ export function CoachWorkspace() {
         setIsRoleplayActive(false);
         setActiveRoleplaySessionId(null);
         setActiveGuidedLearningSessionId(resumableGuidedLearningSession._id);
-        setCoachOpen(false);
     }, [resumableGuidedLearningSession, session?.id, shouldResumeSessionArtifact]);
 
     useEffect(() => {
@@ -657,7 +650,6 @@ export function CoachWorkspace() {
             setIsGuidedLearningActive(false);
             setActiveRoleplaySessionId(null);
             setActiveGuidedLearningSessionId(null);
-            setCoachOpen(false);
             setOpenedReadingLabSession(null);
             setHistoryOpen(false);
         } catch (error) {
@@ -917,25 +909,12 @@ export function CoachWorkspace() {
 
     const handleRemoveFocus = removeConversationFocus;
 
-    const handleRoleplayCoachAction = useCallback((action: RoleplayCoachQuickAction) => {
-        setRoleplayActionsOpen(false);
-        setPendingCoachPrompt(null);
-        setPendingCoachAction(action);
-        setCoachOpen(true);
-    }, []);
-
-    const handleCoachActionHandled = useCallback(() => {
-        setPendingCoachAction(null);
-    }, []);
-
     const handleExplainRoleplayResponse = useCallback((text: string) => {
-        setPendingCoachAction(null);
         setPendingCoachPrompt([
             "Teach me what I should take away from this response as my L2 teacher:",
             "",
             `\"${text}\"`,
         ].join("\n"));
-        setCoachOpen(true);
     }, []);
 
     const handleCoachPromptHandled = useCallback(() => {
@@ -1037,7 +1016,6 @@ export function CoachWorkspace() {
         setIsGuidedLearningActive(false);
         setActiveRoleplaySessionId(null);
         setActiveGuidedLearningSessionId(null);
-        setCoachOpen(false);
         setHistoryOpen(false);
         void (async () => {
             const activeSession = await ensureSession();
@@ -1060,7 +1038,6 @@ export function CoachWorkspace() {
         setIsRoleplayActive(true);
         setPendingRoleplayLearningFocus(null);
         setActiveRoleplaySessionId(null);
-        setCoachOpen(false);
         setIsReadingLabActive(false);
         setIsGuidedLearningActive(false);
         setActiveGuidedLearningSessionId(null);
@@ -1092,7 +1069,6 @@ export function CoachWorkspace() {
             setIsReadingLabActive(false);
             setIsGuidedLearningActive(false);
             setActiveGuidedLearningSessionId(null);
-            setCoachOpen(false);
             setHistoryOpen(false);
         })();
     }, [clearLearningActivityEntry, ensureSession, playSound, stopTTS]);
@@ -1111,7 +1087,6 @@ export function CoachWorkspace() {
         setOpenedReadingLabSession(null);
         setIsRoleplayActive(false);
         setActiveRoleplaySessionId(null);
-        setCoachOpen(false);
         setHistoryOpen(false);
         void (async () => {
             const activeSession = await ensureSession();
@@ -1139,7 +1114,6 @@ export function CoachWorkspace() {
             setIsReadingLabActive(false);
             setIsRoleplayActive(false);
             setActiveRoleplaySessionId(null);
-            setCoachOpen(false);
             setHistoryOpen(false);
         })();
     }, [clearLearningActivityEntry, ensureSession, playSound, stopTTS]);
@@ -1210,7 +1184,6 @@ export function CoachWorkspace() {
         setTurnCount(0);
         setIsRoleplayActive(false);
         setActiveRoleplaySessionId(null);
-        setCoachOpen(false);
         setIsLoadingSession(false);
         clearLearningActivityEntry();
     }, [clearLearningActivityEntry, playSound]);
@@ -1218,7 +1191,6 @@ export function CoachWorkspace() {
     const handleFinishRoleplay = useCallback(async () => {
         if (!activeRoleplaySessionId || isFinishingRoleplay || isSending) return;
         setIsFinishingRoleplay(true);
-        setRoleplayActionsOpen(false);
         stopTTS();
         try {
             await finishRoleplay({ roleplaySessionId: activeRoleplaySessionId });
@@ -1251,7 +1223,6 @@ export function CoachWorkspace() {
         setIsGuidedLearningActive(Boolean(item.guidedLearningSession));
         setActiveRoleplaySessionId(item.roleplaySession?._id ?? null);
         setActiveGuidedLearningSessionId(item.guidedLearningSession?._id ?? null);
-        setCoachOpen(false);
         setHistoryOpen(false);
     }, [playSound, stopTTS]);
 
@@ -1273,7 +1244,6 @@ export function CoachWorkspace() {
         setIsGuidedLearningActive(false);
         setActiveRoleplaySessionId(null);
         setActiveGuidedLearningSessionId(null);
-        setCoachOpen(false);
         setOpenedReadingLabSession(null);
         setHistoryOpen(false);
         setIsLoadingSession(false);
@@ -1318,7 +1288,6 @@ export function CoachWorkspace() {
             setActiveGuidedLearningSessionId(null);
             setOpenedReadingLabSession(null);
             setActiveRoleplaySessionId(generated._id);
-            setCoachOpen(false);
             setInput("");
             setOptimisticRoleplayMessages([]);
         } catch (error) {
@@ -1492,6 +1461,11 @@ export function CoachWorkspace() {
     const productionAssistanceContext = [...(
         isGuidedLearningConversationActive ? guidedLearningMessages : messages
     )].reverse().find((message) => message.role === "ai" && !message.isLoading && !message.isError)?.content;
+    const roleplayAssistanceContext = roleplayProductionAssistanceContext({
+        scenario: sessionRoleplay?.scenario,
+        currentSceneIndex: sessionRoleplay?.currentSceneIndex ?? 0,
+        messages: roleplayCanvasMessages,
+    });
     const showAdaptiveProductionDock = FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED
         && activityEntryChecked
         && Boolean(learningProfileId)
@@ -1503,11 +1477,13 @@ export function CoachWorkspace() {
             (isGuidedLearningConversationActive && hasStartedGuidedLearningConversation)
             || (!isGuidedLearningActive && hasStartedGeneralConversation)
         );
+    const roleplayProductionDockActive = isRoleplayConversationActive
+        && sessionRoleplay?.status !== "completed";
     useEffect(() => {
-        if (showAdaptiveProductionDock || !productionTemplate) return;
+        if (showAdaptiveProductionDock || roleplayProductionDockActive || !productionTemplate) return;
         setProductionTemplate(null);
         setProductionSendBlocked(false);
-    }, [productionTemplate, showAdaptiveProductionDock]);
+    }, [productionTemplate, roleplayProductionDockActive, showAdaptiveProductionDock]);
     const showPracticeChooser = !isLoadingSession
         && activityEntryChecked
         && (messages.length === 0 || isChooserHandoffActive)
@@ -1554,7 +1530,7 @@ export function CoachWorkspace() {
 
     useLayoutEffect(() => {
         measureComposerClearance();
-    }, [measureComposerClearance, showAdaptiveProductionDock]);
+    }, [isRoleplayConversationActive, measureComposerClearance, showAdaptiveProductionDock]);
 
     useEffect(() => {
         const composerArea = composerAreaRef.current;
@@ -1799,7 +1775,6 @@ export function CoachWorkspace() {
                                                 setSelectedSessionId(coachSessionId);
                                                 setShouldResumeSessionArtifact(true);
                                                 setActiveRoleplaySessionId(roleplaySessionId);
-                                                setCoachOpen(false);
                                             }}
                                         />
                                     ) : null}
@@ -2048,35 +2023,8 @@ export function CoachWorkspace() {
                             onAction={handleGeneralConversationQuickAction}
                         />
                     )}
-                    <div className={cn(
-                        showAdaptiveProductionDock
-                            && "relative rounded-[30px] border border-primary/20 bg-background/95 shadow-[0_14px_42px_-30px_rgba(0,0,0,0.65)] backdrop-blur-2xl transition-[border-color,box-shadow] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] focus-within:border-primary/30",
-                    )}>
-                        {showAdaptiveProductionDock && (
-                            <AdaptiveProductionDock
-                                learningProfileId={learningProfileId!}
-                                surface={isGuidedLearningConversationActive ? "guided_learning" : "general_chat"}
-                                expression={chatFaceExpression}
-                                targetLabel={guidedLearningSession?.request.target.label}
-                                conversationContext={productionAssistanceContext}
-                                draft={input}
-                                isWaiting={isProductionDockWaiting}
-                                disabled={isSending || isProcessing || isLoadingSession || isRecording}
-                                activeTemplate={productionTemplate}
-                                onReplaceDraft={handleReplaceProductionDraft}
-                                onActiveTemplateChange={setProductionTemplate}
-                                onSendBlockedChange={setProductionSendBlocked}
-                            />
-                        )}
                     {isRoleplayConversationActive && !hasReachedLimit && (
-                        <div className="mb-2 flex items-end justify-between gap-3">
-                            <RoleplayQuickActionDock
-                                open={roleplayActionsOpen}
-                                disabled={isSending || isProcessing || isLoadingSession}
-                                hasDraft={Boolean(input.trim())}
-                                onToggle={() => setRoleplayActionsOpen((open) => !open)}
-                                onAction={handleRoleplayCoachAction}
-                            />
+                        <div className="mb-2 flex items-end justify-end gap-3">
                             <div className="flex shrink-0 items-center gap-2">
                                 {roleplayPaceView && (
                                     <RoleplayPaceIndicator
@@ -2139,9 +2087,48 @@ export function CoachWorkspace() {
                             )}
                         </>
                     )}
+                    <ConversationDockSurface
+                        active={showAdaptiveProductionDock || isRoleplayConversationActive}
+                        ariaLabel={isRoleplayConversationActive ? "Roleplay conversation" : "Production help"}
+                    >
+                        {showAdaptiveProductionDock && (
+                            <AdaptiveProductionDock
+                                learningProfileId={learningProfileId!}
+                                surface={isGuidedLearningConversationActive ? "guided_learning" : "general_chat"}
+                                expression={chatFaceExpression}
+                                targetLabel={guidedLearningSession?.request.target.label}
+                                conversationContext={productionAssistanceContext}
+                                draft={input}
+                                isWaiting={isProductionDockWaiting}
+                                disabled={isSending || isProcessing || isLoadingSession || isRecording}
+                                activeTemplate={productionTemplate}
+                                onReplaceDraft={handleReplaceProductionDraft}
+                                onActiveTemplateChange={setProductionTemplate}
+                                onSendBlockedChange={setProductionSendBlocked}
+                            />
+                        )}
+                        {isRoleplayConversationActive && (
+                            <RoleplayTurnDock
+                                learningProfileId={learningProfileId!}
+                                roleplaySessionId={activeRoleplaySessionId!}
+                                currentDraft={input}
+                                roleplayContext={roleplayAssistanceContext}
+                                scenarioObjective={sessionRoleplay?.scenario?.objective}
+                                phase={sessionRoleplay?.status === "completed" ? "review" : "live"}
+                                disabled={isSending || isProcessing || isLoadingSession || isRecording}
+                                requestedPrompt={pendingCoachPrompt}
+                                onRequestedPromptHandled={handleCoachPromptHandled}
+                                onBusyChange={setRoleplaySystemWaiting}
+                                expression={chatFaceExpression}
+                                activeTemplate={productionTemplate}
+                                onReplaceDraft={handleReplaceProductionDraft}
+                                onActiveTemplateChange={setProductionTemplate}
+                                onSendBlockedChange={setProductionSendBlocked}
+                            />
+                        )}
                         <div className={cn(
                             COMPOSER_SURFACE_CLASS,
-                            showAdaptiveProductionDock && "!rounded-none !border-0 !bg-transparent !shadow-none !backdrop-blur-none hover:!shadow-none focus-within:!ring-0",
+                            (showAdaptiveProductionDock || isRoleplayConversationActive) && "!rounded-none !border-0 !bg-transparent !shadow-none !backdrop-blur-none hover:!shadow-none focus-within:!ring-0",
                             hasReachedLimit && "pointer-events-none opacity-50",
                         )}>
                         {isRecording && audioStream ? (
@@ -2250,7 +2237,7 @@ export function CoachWorkspace() {
                             </ComposerSendReveal>
                         </div>
                         </div>
-                    </div>
+                    </ConversationDockSurface>
                 </div>
             </div>
             <AnimatePresence>
@@ -2273,18 +2260,6 @@ export function CoachWorkspace() {
                     />
                 )}
             </AnimatePresence>
-            <RoleplayCoachSidebar
-                roleplaySessionId={activeRoleplaySessionId}
-                currentDraft={input}
-                phase={sessionRoleplay?.status === "completed" ? "review" : "live"}
-                open={coachOpen}
-                onOpenChange={setCoachOpen}
-                requestedAction={pendingCoachAction}
-                onRequestedActionHandled={handleCoachActionHandled}
-                requestedPrompt={pendingCoachPrompt}
-                onRequestedPromptHandled={handleCoachPromptHandled}
-                onBusyChange={setRoleplaySystemWaiting}
-            />
             {session && user && learningProfileId && (
                 <ConversationFocusPicker
                     open={focusPickerOpen}
@@ -3394,37 +3369,6 @@ function GeneralConversationQuickActionDock({
             closedIcon={Wrench}
             openLabel="Hide quick actions"
             closedLabel="Show quick actions"
-            onToggle={onToggle}
-            onAction={onAction}
-        />
-    );
-}
-
-function RoleplayQuickActionDock({
-    open,
-    disabled,
-    hasDraft,
-    onToggle,
-    onAction,
-}: {
-    open: boolean;
-    disabled: boolean;
-    hasDraft: boolean;
-    onToggle: () => void;
-    onAction: (action: RoleplayCoachQuickAction) => void;
-}) {
-    const actions = hasDraft
-        ? [...ROLEPLAY_COACH_ACTIONS, ROLEPLAY_DRAFT_ACTION]
-        : ROLEPLAY_COACH_ACTIONS;
-
-    return (
-        <CoachActionDock
-            open={open}
-            disabled={disabled}
-            actions={actions.map((action) => ({ id: action.type, label: action.label, icon: action.icon }))}
-            closedIcon={Sparkles}
-            openLabel="Hide roleplay actions"
-            closedLabel="Show roleplay actions"
             onToggle={onToggle}
             onAction={onAction}
         />

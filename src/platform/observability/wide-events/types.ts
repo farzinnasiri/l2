@@ -80,6 +80,7 @@ export type WideEventType =
     | 'roleplay_session_complete'
     | 'roleplay_turn_generate'
     | 'roleplay_coach_turn'
+    | 'roleplay_situation_read'
     | 'roleplay_review_generate'
     | 'roleplay_situation_suggest'
     // Reading Lab

@@ -1,4 +1,4 @@
-export type ProductionAssistanceSurface = "general_chat" | "guided_learning";
+export type ProductionAssistanceSurface = "general_chat" | "guided_learning" | "roleplay";
 
 export type ProductionAssistanceIntent =
   | "next_step"
@@ -94,8 +94,7 @@ export function productionAssistanceAutoCheckCandidate(draft: string) {
   const key = productionAssistanceCheckKey(draft);
   if (!key) return "";
   const wordCount = key.split(" ").length;
-  const looksComplete = /[.!?…][\s"'’”»)]*$/.test(draft);
-  return (looksComplete && wordCount >= 3) || wordCount >= 12 ? key : "";
+  return wordCount >= 3 ? key : "";
 }
 
 export function productionTemplateSlotValue(

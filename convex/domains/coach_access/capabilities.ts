@@ -53,6 +53,11 @@ export const COACH_CAPABILITIES = {
     resultPersistence: "required",
     ai: { kind: "roleplay_coach", fallbackDailyLimit: 150 },
   },
+  roleplay_situation_read: {
+    structuredFlow: "roleplay",
+    resultPersistence: "ephemeral",
+    ai: { kind: "roleplay_situation_read", fallbackDailyLimit: 150 },
+  },
   guided_learning_start: {
     structuredFlow: "guided_learning",
     resultPersistence: "required",

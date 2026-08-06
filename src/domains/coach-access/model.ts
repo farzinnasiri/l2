@@ -27,6 +27,7 @@ export type CoachCapability =
   | "roleplay_suggestion"
   | "roleplay_turn"
   | "roleplay_coach_help"
+  | "roleplay_situation_read"
   | "guided_learning_start"
   | "guided_learning_turn"
   | "structured_resume"

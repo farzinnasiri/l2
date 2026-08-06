@@ -26,6 +26,7 @@ const intentValidator = v.union(
 const surfaceValidator = v.union(
   v.literal("general_chat"),
   v.literal("guided_learning"),
+  v.literal("roleplay"),
 );
 
 const suggestionBase = {

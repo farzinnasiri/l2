@@ -99,6 +99,7 @@ import type * as domains_reading_repository from "../domains/reading/repository.
 import type * as domains_reading_scheduler_interface from "../domains/reading/scheduler_interface.js";
 import type * as domains_roleplay_actions_interface from "../domains/roleplay/actions_interface.js";
 import type * as domains_roleplay_interface from "../domains/roleplay/interface.js";
+import type * as domains_roleplay_planning from "../domains/roleplay/planning.js";
 import type * as domains_roleplay_sessions from "../domains/roleplay/sessions.js";
 import type * as domains_vocabulary_coach_context from "../domains/vocabulary/coach_context.js";
 import type * as domains_vocabulary_interface from "../domains/vocabulary/interface.js";
@@ -230,6 +231,7 @@ declare const fullApi: ApiFromModules<{
   "domains/reading/scheduler_interface": typeof domains_reading_scheduler_interface;
   "domains/roleplay/actions_interface": typeof domains_roleplay_actions_interface;
   "domains/roleplay/interface": typeof domains_roleplay_interface;
+  "domains/roleplay/planning": typeof domains_roleplay_planning;
   "domains/roleplay/sessions": typeof domains_roleplay_sessions;
   "domains/vocabulary/coach_context": typeof domains_vocabulary_coach_context;
   "domains/vocabulary/interface": typeof domains_vocabulary_interface;

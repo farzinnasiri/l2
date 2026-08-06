@@ -5,7 +5,6 @@ import { action, type ActionCtx } from "../../_generated/server";
 import { api, internal } from "../../_generated/api";
 import {
   learningTargetValidator,
-  roleplayCoachToolTypeValidator,
   roleplayDifficultyValidator,
   roleplayCastModeValidator,
   roleplayPressureValidator,
@@ -13,7 +12,11 @@ import {
 import { generateRoleplayScenario } from "./prompts/scenario.prompt";
 import { compileRoleplaySimulationPrompt } from "./prompts/character.prompt";
 import { generateRoleplayTurn } from "./prompts/turn.prompt";
-import { generateRoleplayCoachReply, type RoleplayCoachToolType } from "./prompts/coach.prompt";
+import {
+  generateRoleplayCoachReply,
+  generateRoleplaySituationReading,
+  type RoleplayCoachToolType,
+} from "./prompts/coach.prompt";
 import { generateRoleplaySuggestion } from "./prompts/suggestion.prompt";
 import { generateRoleplayReview } from "./prompts/review.prompt";
 import {
@@ -49,6 +52,11 @@ const situationSuggestionModeValidator = v.union(
   v.literal("surprise"),
   v.literal("remix"),
   v.literal("shape"),
+);
+
+const activeRoleplayCoachToolTypeValidator = v.union(
+  v.literal("review_summary"),
+  v.literal("retry_plan"),
 );
 
 function latestRoleplayPromptText(messages: Doc<"roleplayMessages">[]) {
@@ -425,7 +433,7 @@ const sendCoachMessage = action({
     roleplaySessionId: v.id("roleplaySessions"),
     content: v.string(),
     clientMessageId: v.string(),
-    toolType: v.optional(roleplayCoachToolTypeValidator),
+    toolType: v.optional(activeRoleplayCoachToolTypeValidator),
     currentDraft: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<unknown> => {
@@ -473,21 +481,26 @@ const sendCoachMessage = action({
         },
       }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
-        return await generateRoleplayCoachReply({
+        const coachContext = {
           profile,
           learningLanguage: session.request.language,
           scenario,
           roleplayHistory: toRuntimeMessages(roleplayMessages),
-          coachHistory: coachMessages.map((message) => ({
-            role: message.role,
-            content: message.content,
-          })),
+          coachHistory: coachMessages
+            .filter((message) => !message.toolType
+              || message.toolType === "review_summary"
+              || message.toolType === "retry_plan")
+            .map((message) => ({
+              role: message.role,
+              content: message.content,
+            })),
           userMessage: content,
           toolType: args.toolType as RoleplayCoachToolType | undefined,
           currentDraft: args.currentDraft,
           sessionStatus: session.status,
           review: session.review,
-        });
+        };
+        return await generateRoleplayCoachReply(coachContext);
       });
 
       const result = await ctx.runMutation(internal.domains.roleplay.interface.appendCoachTurn, {
@@ -505,6 +518,66 @@ const sendCoachMessage = action({
       return result;
     } catch (error) {
       event.endTiming("total").failure(error instanceof Error ? error : "Coach message failed");
+      await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
+      await scheduleWideEvent(ctx, event);
+      throw error;
+    }
+  },
+});
+
+const readSituation = action({
+  args: {
+    roleplaySessionId: v.id("roleplaySessions"),
+    clientRequestId: v.string(),
+    currentDraft: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<string> => {
+    const session = await ctx.runQuery(api.domains.roleplay.interface.get, {
+      roleplaySessionId: args.roleplaySessionId,
+    }) as Doc<"roleplaySessions"> | null;
+    if (!session) throw new ConvexError("Roleplay not found");
+    const reservation = await ctx.runMutation(internal.domains.coach_access.interface.reserve, {
+      learningProfileId: session.learningProfileId,
+      capability: "roleplay_situation_read",
+      accessKey: `roleplay-situation:${args.roleplaySessionId}:${args.clientRequestId}`,
+      coachSessionId: session.coachSessionId,
+    });
+    const profile = reservation.profile;
+    const event = createConvexWideEvent("roleplay_situation_read")
+      .setUser(String(profile._id), { proficiencyLevel: profile.proficiencyLevel })
+      .set("roleplay.id", String(args.roleplaySessionId))
+      .startTiming("total");
+
+    try {
+      const scenario = requireScenario(session);
+      const roleplayMessages = await ctx.runQuery(api.domains.roleplay.interface.listMessages, {
+        roleplaySessionId: args.roleplaySessionId,
+      }) as Doc<"roleplayMessages">[];
+      const content = await withL2AiTrace({
+        actorId: String(profile._id),
+        feature: "roleplay_situation_read",
+        sessionId: String(args.roleplaySessionId),
+        correlationId: args.clientRequestId,
+      }, async (trace) => {
+        event.set("ai.trace_id", trace.traceId);
+        return await generateRoleplaySituationReading({
+          profile,
+          learningLanguage: session.request.language,
+          scenario,
+          roleplayHistory: toRuntimeMessages(roleplayMessages),
+          coachHistory: [],
+          userMessage: "",
+          currentDraft: args.currentDraft,
+          sessionStatus: session.status,
+          review: session.review,
+        });
+      });
+      event.endTiming("total").success();
+      await ctx.runMutation(internal.domains.coach_access.interface.consume, { claimId: reservation.claimId });
+      await scheduleWideEvent(ctx, event);
+      return content;
+    } catch (error) {
+      event.endTiming("total").failure(error instanceof Error ? error : "Situation reading failed");
       await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       throw error;
@@ -651,5 +724,6 @@ export {
   suggestSituation,
   sendRoleplayTurn,
   sendCoachMessage,
+  readSituation,
   generateReview,
 };

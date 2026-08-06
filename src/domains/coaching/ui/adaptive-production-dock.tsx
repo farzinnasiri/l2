@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useAction } from "convex/react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CornerDownRight, Lightbulb, ScanText } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { api } from "../../../../convex/_generated/api";
@@ -31,7 +32,6 @@ import {
   productionTemplateIsResolved,
 } from "@/domains/coaching/production-assistance";
 import {
-  PRODUCTION_ASSISTANCE_EASE,
   ProductionCheckPanel,
   ProductionDockAction,
   ProductionExpressionPanel,
@@ -40,6 +40,7 @@ import {
   productionAssistanceCheckStatus,
   type ProductionAssistanceRequestState,
 } from "@/domains/coaching/ui/production-assistance-view";
+import { ConversationDockPanel } from "@/domains/coaching/ui/conversation-dock";
 import { cn } from "@/lib/utils";
 
 type CachedAssistance = {
@@ -53,6 +54,22 @@ type DraftSelection = {
   start: number;
   end: number;
 };
+
+export type ProductionDockAdditionalAction = {
+  label: string;
+  icon: LucideIcon;
+  loading: boolean;
+  disabled?: boolean;
+  panel: ReactNode;
+  onOpen: () => void;
+};
+
+export type ProductionDockConversationAction = {
+  panel: ReactNode;
+  openRequestKey?: string | null;
+};
+
+type ProductionDockPanel = ProductionAssistanceIntent | "secondary";
 
 const EMPTY_REQUEST: ProductionAssistanceRequestState = { status: "idle", draft: "" };
 function assistanceCacheKey({
@@ -94,6 +111,8 @@ export function AdaptiveProductionDock({
   onReplaceDraft,
   onActiveTemplateChange,
   onSendBlockedChange,
+  additionalAction,
+  conversationAction,
 }: {
   learningProfileId: Id<"learningProfiles">;
   surface: ProductionAssistanceSurface;
@@ -107,8 +126,9 @@ export function AdaptiveProductionDock({
   onReplaceDraft: (text: string, selection?: DraftSelection) => void;
   onActiveTemplateChange: (template: ProductionDraftTemplate | null) => void;
   onSendBlockedChange: (blocked: boolean) => void;
+  additionalAction?: ProductionDockAdditionalAction;
+  conversationAction?: ProductionDockConversationAction;
 }) {
-  const reduceMotion = useReducedMotion();
   const { playSound } = useSoundEffects();
   const requestAssistance = useProductionAssistance({
     learningProfileId,
@@ -124,7 +144,7 @@ export function AdaptiveProductionDock({
     cancelRecording,
     error: recordingError,
   } = useAudioRecorder();
-  const [activePanel, setActivePanel] = useState<ProductionAssistanceIntent | null>(null);
+  const [activePanel, setActivePanel] = useState<ProductionDockPanel | null>(null);
   const [requests, setRequests] = useState<Record<ProductionAssistanceIntent, ProductionAssistanceRequestState>>({
     next_step: EMPTY_REQUEST,
     check: EMPTY_REQUEST,
@@ -160,7 +180,7 @@ export function AdaptiveProductionDock({
 
   const checkRequest = requests.check;
   const currentCheckStatus = productionAssistanceCheckStatus(checkRequest);
-  const busy = disabled || isWaiting || transcribing || isRecording;
+  const busy = disabled || isWaiting || transcribing || isRecording || Boolean(additionalAction?.loading);
   const currentDraftCheckKey = productionAssistanceCheckKey(draft);
   const currentDraftAssistanceKey = productionAssistanceTextKey(draft);
   const currentAutoCheckCandidate = productionAssistanceAutoCheckCandidate(draft);
@@ -431,6 +451,11 @@ export function AdaptiveProductionDock({
     cancelRecording();
   }, [cancelRecording, isWaiting]);
 
+  useEffect(() => {
+    if (!conversationAction?.openRequestKey) return;
+    setActivePanel("express_meaning");
+  }, [conversationAction?.openRequestKey]);
+
   const cue = useMemo(() => {
     if (activeTemplate) return activeTemplate.instruction;
     if (currentCheckStatus === "issue") {
@@ -504,6 +529,14 @@ export function AdaptiveProductionDock({
 
   const openExpressionHelp = () => {
     togglePanel("express_meaning");
+  };
+
+  const openSecondary = () => {
+    if (!additionalAction) return;
+    const opening = activePanel !== "secondary";
+    setActivePanel(opening ? "secondary" : null);
+    playSound(opening ? (activePanel ? "navigation.tab" : "overlay.expand") : "overlay.collapse");
+    if (opening) additionalAction.onOpen();
   };
 
   const requestExpressionHelp = () => {
@@ -587,6 +620,7 @@ export function AdaptiveProductionDock({
       setMeaning("");
       setRequest("express_meaning", { ...EMPTY_REQUEST, draft: fixedDraft });
     }
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setActivePanel(null);
   };
 
@@ -629,79 +663,66 @@ export function AdaptiveProductionDock({
               disabled={busy}
               onClick={openCheck}
             />
+            {additionalAction && (
+              <ProductionDockAction
+                label={additionalAction.label}
+                icon={additionalAction.icon}
+                active={activePanel === "secondary"}
+                recommended={false}
+                loading={additionalAction.loading}
+                disabled={busy || additionalAction.disabled === true}
+                onClick={openSecondary}
+              />
+            )}
           </div>
         )}
       </div>
 
-      <div
-        aria-hidden={!activePanel || isWaiting}
-        inert={!activePanel || isWaiting}
-        className={cn(
-          "order-1 grid transition-[grid-template-rows] ease-[var(--ease-out-quint)]",
-          reduceMotion ? "duration-0" : "duration-200",
-          activePanel && !isWaiting
-            ? "grid-rows-[1fr]"
-            : "pointer-events-none grid-rows-[0fr]",
-        )}
+      <ConversationDockPanel
+        open={Boolean(activePanel && !isWaiting)}
+        contentKey={activePanel ?? undefined}
+        rootClassName="order-1"
+        className="pb-2.5"
       >
-        <div className="min-h-0 overflow-hidden">
-          <div className="px-3 pb-2.5 pt-3 sm:px-4">
-            <AnimatePresence initial={false} mode="wait">
-              {activePanel && (
-                <motion.div
-                  key={activePanel}
-                  initial={reduceMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, transform: "translateY(4px)" }}
-                  animate={{ opacity: 1, transform: "translateY(0px)" }}
-                  exit={reduceMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, transform: "translateY(-3px)" }}
-                  transition={{ duration: reduceMotion ? 0.08 : 0.16, ease: PRODUCTION_ASSISTANCE_EASE }}
-                >
-                  {activePanel === "next_step" && (
-                    <ProductionSuggestionPanel
-                      state={requests.next_step}
-                      onRetry={() => void runAssistance("next_step", "manual")}
-                      onSelect={(option) => selectSuggestion("next_step", option)}
-                      onEngaged={setEngaged}
-                    />
-                  )}
-                  {activePanel === "check" && (
-                    <ProductionCheckPanel
-                      state={requests.check}
-                      onRetry={() => void runAssistance("check", "manual")}
-                      onUse={(replacement) => {
-                        playSound("interaction.confirm");
-                        track("select_replacement", "check");
-                        trustedGeneratedDraftKey.current = productionAssistanceCheckKey(replacement);
-                        onReplaceDraft(replacement);
-                        setActivePanel(null);
-                      }}
-                    />
-                  )}
-                  {activePanel === "express_meaning" && (
-                    <ProductionExpressionPanel
-                      hasDraft={Boolean(draft.trim())}
-                      meaning={meaning}
-                      state={requests.express_meaning}
-                      recording={isRecording}
-                      transcribing={transcribing}
-                      onMeaningChange={setMeaning}
-                      onVoice={() => void handleMeaningVoice()}
-                      onRequest={requestExpressionHelp}
-                      onBack={() => setRequest("express_meaning", { ...EMPTY_REQUEST, draft })}
-                      onRetry={requestExpressionHelp}
-                      onSelect={(option) => selectSuggestion("express_meaning", option)}
-                      onEngaged={setEngaged}
-                    />
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-      </div>
+        {activePanel === "next_step" && (
+          <ProductionSuggestionPanel
+            state={requests.next_step}
+            onRetry={() => void runAssistance("next_step", "manual")}
+            onSelect={(option) => selectSuggestion("next_step", option)}
+            onEngaged={setEngaged}
+          />
+        )}
+        {activePanel === "check" && (
+          <ProductionCheckPanel
+            state={requests.check}
+            onRetry={() => void runAssistance("check", "manual")}
+            onUse={(replacement) => {
+              playSound("interaction.confirm");
+              track("select_replacement", "check");
+              trustedGeneratedDraftKey.current = productionAssistanceCheckKey(replacement);
+              onReplaceDraft(replacement);
+              setActivePanel(null);
+            }}
+          />
+        )}
+        {activePanel === "express_meaning" && (conversationAction?.panel ?? (
+          <ProductionExpressionPanel
+            hasDraft={Boolean(draft.trim())}
+            meaning={meaning}
+            state={requests.express_meaning}
+            recording={isRecording}
+            transcribing={transcribing}
+            onMeaningChange={setMeaning}
+            onVoice={() => void handleMeaningVoice()}
+            onRequest={requestExpressionHelp}
+            onBack={() => setRequest("express_meaning", { ...EMPTY_REQUEST, draft })}
+            onRetry={requestExpressionHelp}
+            onSelect={(option) => selectSuggestion("express_meaning", option)}
+            onEngaged={setEngaged}
+          />
+        ))}
+        {activePanel === "secondary" && additionalAction?.panel}
+      </ConversationDockPanel>
     </section>
   );
 }
