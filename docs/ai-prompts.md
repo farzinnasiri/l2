@@ -59,12 +59,15 @@ Roleplay prompt operations are in `convex/domains/roleplay/prompts/`:
 
 ## Reading
 
-Reading prompt operations currently live in the following platform files and
-should move into `convex/domains/reading/prompts/` when each operation is next
-changed:
+- `convex/domains/reading/prompts/reading-lab.prompt.ts` owns every human-editable Reading Lab generation prompt: planning, drafting, review, finalization, proficiency audit, repair, optional natural Markdown, and the separately generated before-you-read orientation.
+- `convex/domains/reading/reading_level_policy.ts` owns the shared proficiency contract and deterministic sentence-shape checks used by those stages.
+- `convex/platform/ai/reading_lab.ts` owns schemas and orchestration for the multi-stage generation pipeline. Model routing remains in `convex/domains/access/ai_model_policy.ts`.
+
+Other reading prompt operations currently live in the following platform files
+and should move into `convex/domains/reading/prompts/` when each operation is
+next changed:
 
 - `convex/platform/ai/reading_generation.ts`
-- `convex/platform/ai/reading_lab.ts`
 - `convex/platform/ai/reading_import.ts`
 
 Do not duplicate prompt text in this map. It is only a route to the authoritative

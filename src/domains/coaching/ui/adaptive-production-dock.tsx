@@ -62,6 +62,8 @@ export type ProductionDockAdditionalAction = {
   disabled?: boolean;
   panel: ReactNode;
   onOpen: () => void;
+  openRequestKey?: string | null;
+  closeRequestKey?: string | null;
 };
 
 export type ProductionDockConversationAction = {
@@ -113,6 +115,10 @@ export function AdaptiveProductionDock({
   onSendBlockedChange,
   additionalAction,
   conversationAction,
+  conversationCue,
+  showNextStepAction = true,
+  showCheckAction = true,
+  panelClassName,
 }: {
   learningProfileId: Id<"learningProfiles">;
   surface: ProductionAssistanceSurface;
@@ -128,6 +134,10 @@ export function AdaptiveProductionDock({
   onSendBlockedChange: (blocked: boolean) => void;
   additionalAction?: ProductionDockAdditionalAction;
   conversationAction?: ProductionDockConversationAction;
+  conversationCue?: string;
+  showNextStepAction?: boolean;
+  showCheckAction?: boolean;
+  panelClassName?: string;
 }) {
   const { playSound } = useSoundEffects();
   const requestAssistance = useProductionAssistance({
@@ -456,8 +466,24 @@ export function AdaptiveProductionDock({
     setActivePanel("express_meaning");
   }, [conversationAction?.openRequestKey]);
 
+  useEffect(() => {
+    if (!additionalAction?.openRequestKey) return;
+    setActivePanel("secondary");
+  }, [additionalAction?.openRequestKey]);
+
+  useEffect(() => {
+    if (!additionalAction?.closeRequestKey) return;
+    setActivePanel((current) => current === "secondary" ? null : current);
+  }, [additionalAction?.closeRequestKey]);
+
+  useEffect(() => {
+    if (activePanel === "next_step" && !showNextStepAction) setActivePanel(null);
+    if (activePanel === "check" && !showCheckAction) setActivePanel(null);
+  }, [activePanel, showCheckAction, showNextStepAction]);
+
   const cue = useMemo(() => {
     if (activeTemplate) return activeTemplate.instruction;
+    if (conversationCue) return conversationCue;
     if (currentCheckStatus === "issue") {
       const options = ["I found one thing.", "Want to fix one small thing?", "There’s one bit worth a look."];
       return options[invitationIndex % options.length];
@@ -474,7 +500,7 @@ export function AdaptiveProductionDock({
     }
     const options = ["Stuck?", "Want another way to say it?", "Need a small nudge?"];
     return options[invitationIndex % options.length];
-  }, [activeTemplate, currentCheckStatus, draft, invitationIndex, targetLabel]);
+  }, [activeTemplate, conversationCue, currentCheckStatus, draft, invitationIndex, targetLabel]);
 
   const faceExpression: L2Expression = isWaiting || transcribing
     ? "thinking"
@@ -642,27 +668,31 @@ export function AdaptiveProductionDock({
           onEngaged={setEngaged}
         />
 
-        {!activeTemplate && (
+        {!activeTemplate && (showNextStepAction || showCheckAction || additionalAction) && (
           <div className="col-span-2 ml-auto flex shrink-0 items-center gap-1 sm:col-auto sm:gap-1.5">
-            <ProductionDockAction
-              label={nextStepAction.label}
-              icon={nextStepAction.icon}
-              active={activePanel === "next_step"}
-              recommended={!draft.trim()}
-              loading={requests.next_step.status === "loading"}
-              disabled={busy}
-              onClick={openNextStep}
-            />
-            <ProductionDockAction
-              label="Check my words"
-              icon={ScanText}
-              active={activePanel === "check"}
-              recommended={currentCheckStatus === "issue"}
-              loading={currentCheckStatus === "checking"}
-              issue={currentCheckStatus === "issue"}
-              disabled={busy}
-              onClick={openCheck}
-            />
+            {showNextStepAction && (
+              <ProductionDockAction
+                label={nextStepAction.label}
+                icon={nextStepAction.icon}
+                active={activePanel === "next_step"}
+                recommended={!draft.trim()}
+                loading={requests.next_step.status === "loading"}
+                disabled={busy}
+                onClick={openNextStep}
+              />
+            )}
+            {showCheckAction && (
+              <ProductionDockAction
+                label="Check my words"
+                icon={ScanText}
+                active={activePanel === "check"}
+                recommended={currentCheckStatus === "issue"}
+                loading={currentCheckStatus === "checking"}
+                issue={currentCheckStatus === "issue"}
+                disabled={busy}
+                onClick={openCheck}
+              />
+            )}
             {additionalAction && (
               <ProductionDockAction
                 label={additionalAction.label}
@@ -682,7 +712,7 @@ export function AdaptiveProductionDock({
         open={Boolean(activePanel && !isWaiting)}
         contentKey={activePanel ?? undefined}
         rootClassName="order-1"
-        className="pb-2.5"
+        className={cn("pb-2.5", panelClassName)}
       >
         {activePanel === "next_step" && (
           <ProductionSuggestionPanel

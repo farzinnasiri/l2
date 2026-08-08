@@ -12,6 +12,7 @@ import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { cn } from "@/lib/utils";
 import type { ContextAwareMeaning } from "@/domains/reading/model";
+import type { Id } from "../../../../convex/_generated/dataModel";
 
 interface ReadingSelectionPopoverProps {
   selectedText: string;
@@ -21,6 +22,7 @@ interface ReadingSelectionPopoverProps {
   onTermSaved?: () => void;
   onAskAI?: (selection: { text: string; context: string }) => void;
   showAskAI?: boolean;
+  readingLabSessionId?: Id<"readingLabPieces">;
 }
 
 type PopoverMode = "actions" | "explain";
@@ -53,11 +55,13 @@ export function ReadingSelectionPopover({
   onTermSaved,
   onAskAI,
   showAskAI = true,
+  readingLabSessionId,
 }: ReadingSelectionPopoverProps) {
   const { user } = useAuth();
   const { learningProfileId } = useLanguage();
   const { playSound } = useSoundEffects();
   const getTermMeaning = useAction(api.platform.ai.interface.getTermMeaning);
+  const getQuickGloss = useAction(api.domains.reading.gloss_actions_interface.getQuickGloss);
   const addOrAppendMeaning = useMutation(api.domains.vocabulary.interface.addOrAppendMeaning);
 
   const [mode, setMode] = useState<PopoverMode>("actions");
@@ -74,17 +78,16 @@ export function ReadingSelectionPopover({
   const resolvedTerm = meaning?.term ?? selectedText;
   const selectionKey = `${selectedText}\n${contextSentence}`;
 
-  const fetchMeaning = useCallback(async () => {
-    if (meaning || loading) return;
+  const fetchMeaning = useCallback(async (force = false) => {
+    if (!force && (meaning || loading)) return;
     const requestKey = selectionKey;
     latestMeaningRequestRef.current = requestKey;
     try {
       setLoading(true);
       setError(null);
-      const result = await getTermMeaning({
-        term: selectedText,
-        contextSentence,
-      });
+      const result = readingLabSessionId
+        ? await getQuickGloss({ readingLabSessionId, selectedText, contextSentence })
+        : await getTermMeaning({ term: selectedText, contextSentence });
       if (latestMeaningRequestRef.current !== requestKey) return;
       setMeaning(result);
     } catch (err) {
@@ -96,7 +99,7 @@ export function ReadingSelectionPopover({
         setLoading(false);
       }
     }
-  }, [contextSentence, getTermMeaning, loading, meaning, selectedText, selectionKey]);
+  }, [contextSentence, getQuickGloss, getTermMeaning, loading, meaning, readingLabSessionId, selectedText, selectionKey]);
 
   useEffect(() => {
     latestMeaningRequestRef.current = "";
@@ -217,7 +220,7 @@ export function ReadingSelectionPopover({
                   className="flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-muted/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.98]"
                 >
                   <MessageCircle className="size-4 text-primary" />
-                  Ask AI
+                  Ask L2
                 </button>
               </>
             )}
@@ -303,10 +306,9 @@ export function ReadingSelectionPopover({
                       <button
                         type="button"
                         onClick={handleAskAI}
-                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border/70 text-primary transition-colors hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                        aria-label="Ask AI about this selection"
+                        className="flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-border/70 px-3.5 text-sm font-semibold text-primary transition-colors hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                       >
-                        <MessageCircle className="size-4" />
+                        Ask L2 more <span aria-hidden="true">→</span>
                       </button>
                     )}
                   </div>

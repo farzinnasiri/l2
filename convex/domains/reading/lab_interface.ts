@@ -1,7 +1,9 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "../../_generated/server";
 import {
+  readingLabOrientationValidator,
   readingLabRequestValidator,
+  readingComprehensionEstimateValidator,
   readingLabScenarioValidator,
   readingLabStatusValidator,
   readingParagraphValidator,
@@ -160,6 +162,46 @@ const markRead = mutation({
   },
 });
 
+const startReading = mutation({
+  args: { id: v.id("readingLabPieces") },
+  handler: async (ctx, args) => {
+    const { session, userId } = await requireOwnedReadingLabSession(ctx, args.id);
+    if (session.status !== "ready") throw new ConvexError("Reading is not ready");
+    if (session.startedReadingAt) return { started: false };
+
+    const now = Date.now();
+    await ctx.db.patch(args.id, { startedReadingAt: now, updatedAt: now });
+    await emitSuccess(ctx, "reading_lab_start_reading", String(userId), {
+      "reading.id": String(session._id),
+    });
+    return { started: true };
+  },
+});
+
+const recordComprehension = mutation({
+  args: {
+    id: v.id("readingLabPieces"),
+    estimate: readingComprehensionEstimateValidator,
+  },
+  handler: async (ctx, args) => {
+    const { session, userId } = await requireOwnedReadingLabSession(ctx, args.id);
+    if (session.status !== "ready" || !session.consumedAt) {
+      throw new ConvexError("Finish the reading before reflecting on comprehension");
+    }
+    const now = Date.now();
+    await ctx.db.patch(args.id, {
+      comprehensionEstimate: args.estimate,
+      comprehensionRecordedAt: now,
+      updatedAt: now,
+    });
+    await emitSuccess(ctx, "reading_lab_comprehension_reflect", String(userId), {
+      "reading.id": String(session._id),
+      "reading.comprehension_estimate": args.estimate,
+    });
+    return { estimate: args.estimate };
+  },
+});
+
 const updateProgress = internalMutation({
   args: {
     id: v.id("readingLabPieces"),
@@ -186,6 +228,7 @@ const complete = internalMutation({
     topic: v.string(),
     hook: v.string(),
     paragraphs: v.array(readingParagraphValidator),
+    orientation: readingLabOrientationValidator,
     coachPrompt: v.string(),
     scenario: readingLabScenarioValidator,
     coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
@@ -202,6 +245,7 @@ const complete = internalMutation({
       topic: args.topic,
       hook: args.hook,
       paragraphs: args.paragraphs,
+      orientation: args.orientation,
       coachPrompt: args.coachPrompt,
       scenario: args.scenario,
       wordCount: stats.wordCount,
@@ -245,6 +289,8 @@ export {
   markFailed,
   createPending,
   markRead,
+  startReading,
+  recordComprehension,
   updateProgress,
   complete,
   fail,

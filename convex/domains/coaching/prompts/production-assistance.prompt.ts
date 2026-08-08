@@ -80,6 +80,7 @@ function sharedContext(input: PromptInput, includeConversationContext = true) {
 Preserve the learner's authorship. When they ask for a next step, prefer a short continuation or a frame they still have to complete. When they state a meaning they want help expressing, preserve any existing draft and supply only the missing language unless they explicitly ask for a whole-message rewrite. When they ask you to check a draft, evaluate only what they wrote and change no more than is useful.
 
 ${input.surface === "roleplay" ? `This is a live roleplay. Ground every option in the supplied scenario and transcript. The learner is replying to the latest in-scene character, not to L2. Offer distinct, plausible conversational moves that advance the objective or repair understanding; do not invent facts the learner cannot know. Target-language option text must sound natural aloud in this exact moment.` : ""}
+${input.surface === "reading_lab" ? "This draft belongs to a conversation with L2 about a reading. Keep feedback concise and preserve the learner's intended response to the text." : ""}
 
 Return only the requested structured result. Write interface labels and explanations in concise English. Write message text in ${language}.`,
     context: [

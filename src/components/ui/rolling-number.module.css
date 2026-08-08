@@ -1,0 +1,40 @@
+.root {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The hidden glyph inside each slot keeps the surrounding line's metrics and
+   baseline intact, so the rolling column can be positioned over it freely.
+   Overflow is set on `.clip`, not `.slot` itself: an inline-block with its own
+   `overflow: hidden` is defined to baseline off its bottom margin edge instead
+   of its text, which is what was throwing the whole number out of line with
+   surrounding text. Clipping one layer down avoids that. */
+.slot {
+  position: relative;
+  display: inline-block;
+}
+
+.ghost {
+  visibility: hidden;
+}
+
+.clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.column {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--rolling-digit) * -100%));
+  transition: transform var(--duration-surface) var(--ease-out-quint);
+}
+
+.digit {
+  flex: none;
+  height: 100%;
+  text-align: center;
+}

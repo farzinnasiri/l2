@@ -1,13 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CoachProfile } from "../../../../src/domains/coaching/model-runtime";
 import { structuredOutput } from "../../../platform/ai/service";
-import { expressMeaning, generateNextStep } from "./production-assistance.prompt";
+import { checkDraft, expressMeaning, generateNextStep } from "./production-assistance.prompt";
 
 vi.mock("../../../platform/ai/service", () => ({
   structuredOutput: vi.fn(),
 }));
 
 const mockedStructuredOutput = vi.mocked(structuredOutput);
+
+function messageContent(messages: unknown, index: number) {
+  if (!Array.isArray(messages)) return "";
+  const message = messages[index];
+  if (typeof message === "string") return message;
+  if (message && typeof message === "object" && "content" in message && typeof message.content === "string") {
+    return message.content;
+  }
+  return "";
+}
 
 function profile() {
   return {
@@ -94,8 +104,30 @@ describe("expressMeaning", () => {
     });
 
     const messages = mockedStructuredOutput.mock.calls[0]?.[1];
-    expect(messages?.[0]?.content).toContain("This is a live roleplay");
-    expect(messages?.[1]?.content).toContain("Active roleplay context");
-    expect(messages?.[1]?.content).toContain("[Luca] Cosa preferisce?");
+    expect(messageContent(messages, 0)).toContain("This is a live roleplay");
+    expect(messageContent(messages, 1)).toContain("Active roleplay context");
+    expect(messageContent(messages, 1)).toContain("[Luca] Cosa preferisce?");
+  });
+
+  it("identifies Reading Lab checks without importing the full reading into evaluation", async () => {
+    mockedStructuredOutput.mockResolvedValue({
+      kind: "check",
+      verdict: "clear",
+      label: "Looks good",
+      title: "Natural response",
+      explanation: "This is clear and natural.",
+      replacement: null,
+    });
+
+    await checkDraft({
+      profile: profile(),
+      surface: "reading_lab",
+      draft: "Mi è piaciuta la storia.",
+      conversationContext: "A long generated reading that should not be sent for a draft check.",
+    });
+
+    const messages = mockedStructuredOutput.mock.calls[0]?.[1];
+    expect(messageContent(messages, 0)).toContain("conversation with L2 about a reading");
+    expect(messageContent(messages, 1)).not.toContain("A long generated reading");
   });
 });

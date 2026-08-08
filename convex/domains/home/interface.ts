@@ -84,7 +84,6 @@ const get = query({
       nextReadingTitle: nextReading?.title ?? "A short reading from L2 is ready",
       nextReadingPreview: readingPreview(nextReading),
       inboxItems,
-      recentTerms: terms.slice(0, 4),
       learningPlan,
     };
   },

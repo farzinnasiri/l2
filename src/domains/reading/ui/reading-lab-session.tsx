@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
-import { createPortal } from "react-dom";
+import type { ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
@@ -11,27 +10,19 @@ import {
   Check,
   ChevronRight,
   FileText,
-  Languages,
   Loader2,
-  Maximize2,
   MessageSquareText,
-  Minimize2,
   Newspaper,
-  PanelRightClose,
   PenLine,
   Sparkles,
   Type,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
-import { Speed } from "@/platform/audio/model";
-import { FEATURES } from "@/constants/features";
 import { INTEREST_AREA_LABELS, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
-import { TTSSegment, useTTS } from "@/platform/audio/tts-context";
 import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import type { L2Expression } from "@/platform/sensory/model";
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
+import { ReadingLabReader } from "@/domains/reading/ui/reading-lab-reader";
 import { Button } from "@/components/ui/button";
 import { ADJACENT_TOPICS } from "@/domains/reading/lab/topics";
 import { cn } from "@/lib/utils";
@@ -42,6 +33,7 @@ import type { ReadingActivityLaunch } from "@/domains/learning-plan/model";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 
 type ReadingFormat = "essay" | "article" | "dialogue" | "letter";
 type ReadingLength = "short" | "medium" | "long";
@@ -56,20 +48,15 @@ type TopicOption = {
   interestAreaId: string;
 };
 
-type ReaderSidebarState = "collapsed" | "open" | "expanded";
-
 type ReadingLabSessionFlowProps = {
   generalConversationId: Id<"chatSessions">;
   profile: LearningProfile | null;
-  languageLabel: string;
   onExit: () => void;
   onAskAI?: (selection: { text: string; context: string }) => void;
   initialSession?: ReadingLabSession | null;
   preset?: ReadingActivityLaunch;
   learningActivityId?: Id<"masteryMissions">;
 };
-
-export type ReadingQuickAction = "main_idea" | "vocabulary" | "grammar" | "discuss";
 
 const formatOptions: Array<{ id: ReadingFormat; label: string; icon: typeof FileText; description: string }> = [
   { id: "essay", label: "Essay", icon: PenLine, description: "Reflective argument" },
@@ -82,12 +69,6 @@ const lengthOptions: Array<{ id: ReadingLength; label: string; detail: string }>
   { id: "short", label: "Short", detail: "2 min read" },
   { id: "medium", label: "Medium", detail: "4 min read" },
   { id: "long", label: "Long", detail: "7 min read" },
-];
-
-const playbackSpeeds: Array<{ value: Speed; label: string }> = [
-  { value: Speed.Slow, label: "Slow" },
-  { value: Speed.Normal, label: "Normal" },
-  { value: Speed.Fast, label: "Fast" },
 ];
 
 const difficultyOptions: Array<{
@@ -126,7 +107,6 @@ const generationSteps: Array<{ status: NonNullable<ReadingLabSession["status"]>;
 
 const MAX_SELECTION_WORDS = 8;
 const CUSTOM_TOPIC_ID = "custom-topic";
-
 const WIZARD_STEPS: WizardStage[] = ["choice", "customize", "review", "generating", "ready"];
 const CUSTOMIZE_STEPS: CustomizeStep[] = ["format", "topic", "length", "difficulty"];
 const FLOW_STEPS: Array<{ id: CustomizeStep | "review" | "create"; label: string }> = [
@@ -194,10 +174,10 @@ function ReadingLabEmptyEntry({
 }) {
   const [coachExpression, setCoachExpression] = useState<L2Expression>("happy");
   const flows = [
-    { label: "Reading Lab", description: "Write a reading", icon: BookOpen, active: true, onClick: onStart },
-    { label: "Roleplay", description: "Act out a scene", icon: MessageSquareText, active: Boolean(onStartRoleplay), onClick: onStartRoleplay },
-    { label: "Learn with L2", description: "Build one useful skill", icon: BrainCircuit, active: Boolean(onStartGuidedLearning), onClick: onStartGuidedLearning },
-    { label: "Practice Terms", description: "Use your words", icon: Check },
+    { label: "Reading Lab", descriptionId: "practice.writeReading" as const, icon: BookOpen, active: true, onClick: onStart },
+    { label: "Roleplay", descriptionId: "practice.actOutScene" as const, icon: MessageSquareText, active: Boolean(onStartRoleplay), onClick: onStartRoleplay },
+    { label: "Learn with L2", descriptionId: "practice.buildSkill" as const, icon: BrainCircuit, active: Boolean(onStartGuidedLearning), onClick: onStartGuidedLearning },
+    { label: "Practice Terms", descriptionId: "practice.useWords" as const, icon: Check },
   ];
 
   return (
@@ -252,7 +232,9 @@ function ReadingLabEmptyEntry({
                 </div>
                 <div className="mt-auto pt-3">
                   <span className="block text-lg font-bold tracking-tight">{flow.label}</span>
-                  <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground">{flow.description}</p>
+                  <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground">
+                    <AdaptiveText id={flow.descriptionId} interactive={false} />
+                  </p>
                 </div>
               </button>
             );
@@ -272,7 +254,9 @@ function ReadingLabEmptyEntry({
               </div>
               <div className="mt-auto pt-3">
                 <span className="block text-lg font-bold tracking-tight text-muted-foreground">{flow.label}</span>
-                <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground/80">{flow.description}</p>
+                <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground/80">
+                  <AdaptiveText id={flow.descriptionId} interactive={false} />
+                </p>
               </div>
             </div>
           );
@@ -282,44 +266,9 @@ function ReadingLabEmptyEntry({
   );
 }
 
-const coachOpeners: Record<string, string[]> = {
-  Italian: [
-    "Pronto quando vuoi. Leggi, poi ne parliamo.",
-    "Vai pure. Io sono qui quando hai finito.",
-    "Leggi con calma. Dopo mi dici cosa ti resta.",
-  ],
-  German: [
-    "Bereit, wenn du es bist. Lies erst, dann sprechen wir.",
-    "Nimm dir Zeit. Danach reden wir darüber.",
-    "Lies in Ruhe. Ich bin hier, wenn du fertig bist.",
-  ],
-  Spanish: [
-    "Listo cuando tú quieras. Lee y luego hablamos.",
-    "Tómate tu tiempo. Después lo comentamos.",
-    "Lee con calma. Cuando termines, seguimos.",
-  ],
-  French: [
-    "Prends ton temps. On en parle quand tu as fini.",
-    "Lis tranquillement. Je suis là quand tu es prêt.",
-    "Vas-y à ton rythme. Ensuite, dis-moi ce qui t'a marqué.",
-  ],
-};
-
-function coachOpener(languageLabel: string, session?: ReadingLabSession | null) {
-  const phrases = coachOpeners[languageLabel] ?? [
-    "Ready when you are. Read first, then we will talk.",
-    "Take your time. I am here when you finish.",
-    "Read calmly. Then tell me what stands out.",
-  ];
-  const seed = session?._id ?? session?.title ?? languageLabel;
-  const index = Array.from(seed).reduce((total, char) => total + char.charCodeAt(0), 0) % phrases.length;
-  return phrases[index];
-}
-
 export function ReadingLabSessionFlow({
   generalConversationId,
   profile,
-  languageLabel,
   onExit,
   onAskAI,
   initialSession = null,
@@ -340,9 +289,7 @@ export function ReadingLabSessionFlow({
   const [generationStartedAt, setGenerationStartedAt] = useState<number | null>(null);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [completedSession, setCompletedPiece] = useState<ReadingLabSession | null>(initialSession);
-  const [readerSidebarState, setReaderSidebarState] = useState<ReaderSidebarState>(initialSession ? "collapsed" : "open");
   const [selection, setSelection] = useState<ReadingSelection | null>(null);
-  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const readerContentRef = useRef<HTMLDivElement>(null);
   const [markingRead, setMarkingRead] = useState(false);
   const [markedReadSessionId, setMarkedReadSessionId] = useState<Id<"readingLabPieces"> | null>(null);
@@ -393,7 +340,6 @@ export function ReadingLabSessionFlow({
     if (generatedSession.status === "ready") {
       setGenerationError(null);
       setCompletedPiece(generatedSession);
-      setReaderSidebarState("open");
       setStage("ready");
     } else if (generatedSession.status === "failed") {
       setGenerationError(generatedSession.error ?? "Reading generation failed.");
@@ -409,12 +355,7 @@ export function ReadingLabSessionFlow({
     setGenerationStartedAt(null);
     setGenerationError(null);
     setSelection(null);
-    setReaderSidebarState(initialSession ? "collapsed" : "open");
   }, [initialSession, generalConversationId]);
-
-  useEffect(() => {
-    setPortalContainer(document.body);
-  }, []);
 
   useEffect(() => {
     if (stage !== "ready") return;
@@ -432,7 +373,6 @@ export function ReadingLabSessionFlow({
           setSelection(null);
           return;
         }
-
         const selectedText = browserSelection.toString().trim().replace(/\s+/g, " ");
         if (!selectedText) {
           setSelection(null);
@@ -487,20 +427,18 @@ export function ReadingLabSessionFlow({
     window.getSelection()?.removeAllRanges();
   };
 
-  const setReaderState = (nextState: ReaderSidebarState) => {
-    clearSelection();
-    setReaderSidebarState(nextState);
-  };
-
   const handleMarkRead = async () => {
-    if (!readingLabSession || markingRead || readingLabSession.consumedAt || markedReadSessionId === readingLabSession._id) return;
+    if (!readingLabSession || markingRead) return false;
+    if (readingLabSession.consumedAt || markedReadSessionId === readingLabSession._id) return true;
     setMarkingRead(true);
     setMarkReadError(null);
     try {
       await markRead({ id: readingLabSession._id });
       setMarkedReadSessionId(readingLabSession._id);
+      return true;
     } catch (error) {
       setMarkReadError(error instanceof Error ? error.message : "Could not mark this reading as read.");
+      return false;
     } finally {
       setMarkingRead(false);
     }
@@ -558,39 +496,11 @@ export function ReadingLabSessionFlow({
     }
   };
 
-  const readerLayer =
-    stage === "ready" && readingLabSession?.status === "ready" ? (
-      <>
-        <ReadingSidebar
-          session={readingLabSession}
-          state={readerSidebarState}
-          readerContentRef={readerContentRef}
-          onStateChange={setReaderState}
-          markedRead={Boolean(readingLabSession.consumedAt || markedReadSessionId === readingLabSession._id)}
-          markingRead={markingRead}
-          markReadError={markReadError}
-          onMarkRead={handleMarkRead}
-        />
-
-        <AnimatePresence>
-          {selection && (
-            <ReadingSelectionPopover
-              selectedText={selection.text}
-              contextSentence={selection.context}
-              position={selection.position}
-              onClose={clearSelection}
-              onAskAI={onAskAI}
-            />
-          )}
-        </AnimatePresence>
-      </>
-    ) : null;
-
   return (
-    <>
-      {portalContainer && readerLayer ? createPortal(readerLayer, portalContainer) : null}
-
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+    <div className={cn(
+      "mx-auto flex w-full flex-col gap-5",
+      stage === "ready" ? "max-w-3xl" : "max-w-2xl",
+    )}>
       <div className="flex items-center justify-between px-1">
         <button
           type="button"
@@ -903,7 +813,7 @@ export function ReadingLabSessionFlow({
 
             {generationError && (
               <p className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {generationError}
+                We couldn&apos;t finish this reading. Your choices are still here, so you can try again.
               </p>
             )}
 
@@ -916,7 +826,7 @@ export function ReadingLabSessionFlow({
                     key={step.status}
                     className={cn(
                       "flex items-center gap-3 text-sm transition-colors",
-                      isDone || isCurrent ? "text-foreground" : "text-muted-foreground/40",
+                      isDone || isCurrent ? "text-foreground" : "text-muted-foreground",
                     )}
                   >
                     <span className="grid size-5 shrink-0 place-items-center">
@@ -956,24 +866,33 @@ export function ReadingLabSessionFlow({
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="space-y-4"
           >
-            <div className="flex gap-3">
-              <div className="mt-1 flex size-8 shrink-0 items-center justify-center rounded-full border border-border/50 bg-card shadow-sm">
-                <span className="font-serif text-sm font-black tracking-tighter">
-                  L<span className="align-top text-[7px]">2</span>
-                </span>
-              </div>
-              <div className="max-w-[88%] rounded-[20px] rounded-tl-[4px] border border-black/5 bg-card px-4 py-3.5 shadow-sm dark:border-white/10">
-                <p className="text-[15px] leading-relaxed">
-                  {coachOpener(languageLabel, readingLabSession)}
-                </p>
-              </div>
-            </div>
-
+            {readingLabSession?.status === "ready" && (
+              <ReadingLabReader
+                session={readingLabSession}
+                readerContentRef={readerContentRef}
+                markedRead={Boolean(readingLabSession.consumedAt || markedReadSessionId === readingLabSession._id)}
+                markingRead={markingRead}
+                markReadError={markReadError}
+                onMarkRead={handleMarkRead}
+                onExit={onExit}
+              />
+            )}
+            <AnimatePresence>
+              {selection && (
+                <ReadingSelectionPopover
+                  selectedText={selection.text}
+                  contextSentence={selection.context}
+                  position={selection.position}
+                  onClose={clearSelection}
+                  onAskAI={onAskAI}
+                  readingLabSessionId={readingLabSession?._id}
+                />
+              )}
+            </AnimatePresence>
           </motion.section>
         )}
       </AnimatePresence>
-      </div>
-    </>
+    </div>
   );
 }
 
@@ -1163,392 +1082,5 @@ function ReviewItem({ label, value }: { label: string; value: string }) {
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="text-right font-medium">{value}</dd>
     </>
-  );
-}
-
-function readingSourceSegmentId(paragraphIndex: number, sentenceIndex: number) {
-  return `reading-lab-p-${paragraphIndex}-s-${sentenceIndex}-source`;
-}
-
-function readingTranslationSegmentId(paragraphIndex: number, sentenceIndex: number) {
-  return `reading-lab-p-${paragraphIndex}-s-${sentenceIndex}-translation`;
-}
-
-function readingSegmentGroupId(paragraphIndex: number, sentenceIndex: number) {
-  return `reading-lab-p-${paragraphIndex}-s-${sentenceIndex}`;
-}
-
-function getReadingSegments(session: ReadingLabSession, includeTranslations: boolean): TTSSegment[] {
-  return (session.paragraphs ?? []).flatMap((paragraph) =>
-    paragraph.sentences.flatMap((sentence) => {
-      const sourceSegment = {
-        id: readingSourceSegmentId(paragraph.index, sentence.index),
-        text: sentence.text,
-      };
-      if (!includeTranslations) return [sourceSegment];
-      return [
-        sourceSegment,
-        {
-          id: readingTranslationSegmentId(paragraph.index, sentence.index),
-          text: sentence.translation,
-        },
-      ];
-    }),
-  );
-}
-
-function ReadingSidebar({
-  session,
-  state,
-  readerContentRef,
-  onStateChange,
-  markedRead,
-  markingRead,
-  markReadError,
-  onMarkRead,
-}: {
-  session: ReadingLabSession;
-  state: ReaderSidebarState;
-  readerContentRef: RefObject<HTMLDivElement | null>;
-  onStateChange: (state: ReaderSidebarState) => void;
-  markedRead: boolean;
-  markingRead: boolean;
-  markReadError: string | null;
-  onMarkRead: () => void;
-}) {
-  const collapsed = state === "collapsed";
-  const expanded = state === "expanded";
-  const [showTranslations, setShowTranslations] = useState(false);
-  const segments = useMemo(() => getReadingSegments(session, showTranslations), [session, showTranslations]);
-  const segmentIds = useMemo(() => segments.map((segment) => segment.id), [segments]);
-
-  return (
-    <AnimatePresence mode="wait" initial={false}>
-      {collapsed ? (
-        <motion.button
-          key="reader-handle"
-          type="button"
-          initial={{ opacity: 0, x: 24, scale: 0.96 }}
-          animate={{ opacity: 1, x: 0, scale: 1 }}
-          exit={{ opacity: 0, x: 20, scale: 0.96 }}
-          transition={{ type: "spring", stiffness: 420, damping: 34 }}
-          onClick={() => onStateChange("open")}
-          aria-label="Open reading"
-          className="fixed right-3 top-[calc(50%+36px)] z-[80] flex -translate-y-1/2 flex-col items-center gap-2 rounded-full border border-border/70 bg-card/95 px-2.5 py-3 text-muted-foreground shadow-xl backdrop-blur transition-colors hover:bg-background hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          <BookOpen className="size-5 text-primary" />
-          <span className="h-8 w-px bg-border" />
-          <span className="[writing-mode:vertical-rl] text-[10px] font-bold uppercase tracking-wide">
-            Reader
-          </span>
-        </motion.button>
-      ) : (
-        <motion.aside
-          key="reader-panel"
-          layout
-          initial={{ x: "100%", opacity: 0.98 }}
-          animate={{ x: 0, opacity: 1 }}
-          exit={{ x: "100%", opacity: 0.98 }}
-          transition={{ type: "spring", stiffness: 280, damping: 34, mass: 0.9 }}
-          className={cn(
-            "fixed z-[250] bg-background shadow-2xl",
-            expanded
-              ? "bottom-0 left-0 right-0 top-[72px]"
-              : "bottom-0 right-0 top-[72px] w-[min(39rem,calc(100vw-5rem))] border-l border-border/70",
-          )}
-        >
-          <div className="relative flex h-full flex-col">
-            {!expanded && (
-              <motion.button
-                type="button"
-                initial={{ opacity: 0, x: 8 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.08, duration: 0.16 }}
-                onClick={() => onStateChange("collapsed")}
-                aria-label="Collapse reading"
-                className="absolute left-0 top-1/2 z-30 flex h-24 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground shadow-xl transition-colors hover:bg-background hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-              >
-                <PanelRightClose className="size-4" />
-              </motion.button>
-            )}
-
-            <div className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border/60 bg-background/95 px-4 backdrop-blur">
-              <div className="flex items-center gap-1">
-                {FEATURES.TTS_ENABLED && <ReadingListenControl segments={segments} />}
-                <ReaderToolbarButton label={showTranslations ? "Hide translations" : "Show translations"} onClick={() => setShowTranslations((value) => !value)}>
-                  <Languages className="size-5" />
-                </ReaderToolbarButton>
-              </div>
-
-              <ReaderToolbarButton
-                label={expanded ? "Shrink reading" : "Expand reading"}
-                onClick={() => onStateChange(expanded ? "open" : "expanded")}
-              >
-                {expanded ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
-              </ReaderToolbarButton>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto scroll-pb-64">
-              <ReadingArticleContent
-                session={session}
-                expanded={expanded}
-                showTranslations={showTranslations}
-                readerContentRef={readerContentRef}
-                segmentIds={segmentIds}
-                markedRead={markedRead}
-                markingRead={markingRead}
-                markReadError={markReadError}
-                onMarkRead={onMarkRead}
-              />
-            </div>
-          </div>
-        </motion.aside>
-      )}
-    </AnimatePresence>
-  );
-}
-
-function ReadingListenControl({ segments }: { segments: TTSSegment[] }) {
-  const {
-    playSequence,
-    stop,
-    speed,
-    isPlaying,
-    isLoading,
-    currentSpeed,
-    activeSegmentId,
-    sequenceIndex,
-  } = useTTS();
-  const segmentIds = useMemo(() => new Set(segments.map((segment) => segment.id)), [segments]);
-  const isActive = activeSegmentId !== null && segmentIds.has(activeSegmentId);
-  const isThisPlaying = isPlaying && isActive;
-  const isThisLoading = isLoading && isActive;
-  const selectedSpeed = isActive ? currentSpeed ?? speed : speed;
-  const startIndex = isActive && sequenceIndex !== null ? sequenceIndex : 0;
-
-  const toggle = () => {
-    if (isThisPlaying) {
-      stop();
-      return;
-    }
-    if (isThisLoading) return;
-    void playSequence(segments, { speedOverride: selectedSpeed, startIndex });
-  };
-
-  const playAtSpeed = (nextSpeed: Speed) => {
-    void playSequence(segments, { speedOverride: nextSpeed, startIndex });
-  };
-
-  return (
-    <div
-      className={cn(
-        "flex items-center gap-1 rounded-full p-1 transition-colors",
-        isActive ? "bg-background/95 shadow-sm ring-1 ring-border" : "ring-1 ring-transparent",
-      )}
-    >
-      <AnimatePresence initial={false}>
-        {isActive && (
-          <motion.div
-            initial={{ opacity: 0, width: 0, x: 8 }}
-            animate={{ opacity: 1, width: "auto", x: 0 }}
-            exit={{ opacity: 0, width: 0, x: 8 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="origin-left overflow-hidden"
-          >
-            <div className="flex items-center gap-1 whitespace-nowrap">
-              {playbackSpeeds.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => playAtSpeed(option.value)}
-                  className={cn(
-                    "h-7 rounded-full px-2.5 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                    selectedSpeed === option.value
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={isThisPlaying ? "Stop reading audio" : "Play reading audio"}
-        disabled={isLoading && !isActive}
-        className={cn(
-          "grid size-9 shrink-0 place-items-center rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-          isActive
-            ? "bg-primary/10 text-primary"
-            : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-        )}
-      >
-        {isThisLoading ? (
-          <Loader2 className="size-5 animate-spin" />
-        ) : isThisPlaying ? (
-          <VolumeX className="size-5" />
-        ) : (
-          <Volume2 className="size-5" />
-        )}
-      </button>
-    </div>
-  );
-}
-
-function ReaderToolbarButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string;
-  onClick?: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      className="flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-    >
-      {children}
-    </button>
-  );
-}
-
-function ReadingArticleContent({
-  session,
-  expanded,
-  showTranslations,
-  readerContentRef,
-  segmentIds,
-  markedRead,
-  markingRead,
-  markReadError,
-  onMarkRead,
-}: {
-  session: ReadingLabSession;
-  expanded: boolean;
-  showTranslations: boolean;
-  readerContentRef: RefObject<HTMLDivElement | null>;
-  segmentIds: string[];
-  markedRead: boolean;
-  markingRead: boolean;
-  markReadError: string | null;
-  onMarkRead: () => void;
-}) {
-  const paragraphs = session.paragraphs ?? [];
-  const { activeSegmentId } = useTTS();
-
-  useEffect(() => {
-    if (!activeSegmentId || !segmentIds.includes(activeSegmentId)) return;
-    const activeElement = readerContentRef.current?.querySelector(`[data-segment-id="${activeSegmentId}"]`);
-    activeElement?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [activeSegmentId, readerContentRef, segmentIds]);
-
-  return (
-    <div
-      className={cn(
-        "mx-auto px-5 pb-64 pt-7",
-        expanded ? "max-w-3xl pt-12" : "max-w-[34rem]",
-      )}
-      ref={readerContentRef}
-    >
-      <h1 className={cn("font-serif font-bold leading-tight tracking-tight text-foreground", expanded ? "text-[2.35rem]" : "text-[1.9rem]")}>
-        {session.title}
-      </h1>
-
-      <div className={cn("mt-6 space-y-5 font-serif leading-[1.85] text-foreground", expanded ? "text-[1.18rem]" : "text-[1.05rem]")}>
-        {paragraphs.map((paragraph) => (
-          <ReadingLabParagraph
-            key={`${paragraph.index}-${paragraph.text}`}
-            paragraph={paragraph}
-            showTranslations={showTranslations}
-            activeSegmentId={activeSegmentId}
-          />
-        ))}
-      </div>
-
-      <div className="mt-10 border-t border-border/60 pt-5">
-        <Button
-          type="button"
-          onClick={onMarkRead}
-          disabled={markingRead || markedRead}
-          className="w-full"
-        >
-          {markingRead ? <Loader2 className="animate-spin" /> : <Check />}
-          {markedRead ? "Marked as read" : "Mark as read"}
-        </Button>
-        {markReadError && <p className="mt-2 text-sm text-destructive">{markReadError}</p>}
-      </div>
-    </div>
-  );
-}
-
-function ReadingLabParagraph({
-  paragraph,
-  showTranslations,
-  activeSegmentId,
-}: {
-  paragraph: NonNullable<ReadingLabSession["paragraphs"]>[number];
-  showTranslations: boolean;
-  activeSegmentId: string | null;
-}) {
-  return (
-    <div className="space-y-2">
-      <p>
-        {paragraph.sentences.map((sentence, sentenceIndex) => {
-          const sourceId = readingSourceSegmentId(paragraph.index, sentence.index);
-          const translationId = readingTranslationSegmentId(paragraph.index, sentence.index);
-          const sourceActive = activeSegmentId === sourceId;
-          const translationActive = activeSegmentId === translationId;
-          return (
-            <span
-              key={readingSegmentGroupId(paragraph.index, sentence.index)}
-              data-segment-id={sourceId}
-              className={cn(
-                "rounded-md transition-colors duration-200",
-                (sourceActive || translationActive) && "bg-primary/10 px-1 text-foreground",
-              )}
-            >
-              {sentence.text}
-              {sentenceIndex < paragraph.sentences.length - 1 ? " " : ""}
-            </span>
-          );
-        })}
-      </p>
-      <AnimatePresence initial={false}>
-        {showTranslations && (
-          <motion.div
-            initial={{ opacity: 0, height: 0, y: -4 }}
-            animate={{ opacity: 1, height: "auto", y: 0 }}
-            exit={{ opacity: 0, height: 0, y: -4 }}
-            transition={{ duration: 0.18 }}
-            className="overflow-hidden"
-          >
-            <div className="space-y-1 border-l border-border pl-3 font-sans text-sm leading-relaxed text-muted-foreground">
-              {paragraph.sentences.map((sentence) => {
-                const translationId = readingTranslationSegmentId(paragraph.index, sentence.index);
-                const translationActive = activeSegmentId === translationId;
-                return (
-                  <p
-                    key={translationId}
-                    data-segment-id={translationId}
-                    className={cn("transition-colors duration-200", translationActive && "text-foreground")}
-                  >
-                    {sentence.translation}
-                  </p>
-                );
-              })}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
   );
 }

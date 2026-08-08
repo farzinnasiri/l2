@@ -3,7 +3,6 @@
 import {
   useMemo,
   useState,
-  type CSSProperties,
   type FormEvent,
   type ReactNode,
 } from "react";
@@ -40,8 +39,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { SemanticReflectionSlider } from "@/components/ui/semantic-reflection-slider";
 import { cn } from "@/lib/utils";
+import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import {
   COMPREHENSION_LEVELS,
@@ -85,6 +85,15 @@ const COMPREHENSION_COLORS = [
   "oklch(0.59 0.13 187)",
   "oklch(0.54 0.15 151)",
 ] as const;
+
+const comprehensionReflectionOptions = COMPREHENSION_LEVELS.map((level, index) => ({
+  value: level.value,
+  label: level.label,
+  shortLabel: SHORT_LEVEL_LABELS[index]!,
+  detail: level.detail,
+  color: COMPREHENSION_COLORS[index]!,
+  meta: `≈ ${level.percentage}%`,
+}));
 
 const SOURCE_ICONS: Record<ExposureSource, LucideIcon> = {
   youtube: SquarePlay,
@@ -190,10 +199,6 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
       ? topics[0]
       : `${topics.length} topics selected`;
   const noteSummary = note.trim() ? "Note added" : "Anything worth remembering";
-  const sliderStyle = {
-    "--comprehension-color": COMPREHENSION_COLORS[comprehensionLevel],
-  } as CSSProperties;
-
   const chooseComprehension = (level: ComprehensionLevel) => {
     if (level === comprehensionLevel) return;
     setComprehensionLevel(level);
@@ -274,7 +279,7 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
       <section className="mt-4" aria-labelledby="outside-l2-heading">
         <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
           <span id="outside-l2-heading">{context.languageLabel} in your day</span>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-[0.08em]">Optional</span>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-[0.08em]"><AdaptiveText id="plan.optional" /></span>
         </div>
         <DialogTrigger asChild>
           <button
@@ -305,7 +310,7 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
       </section>
 
       <DialogContent className="max-h-[min(92dvh,52rem)] gap-0 overflow-y-auto p-0 sm:max-w-xl">
-        <form onSubmit={submit} style={sliderStyle}>
+        <form onSubmit={submit}>
           <DialogHeader className="border-b border-border/70 px-5 pb-5 pt-6 text-left sm:px-7">
             <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
               <AudioLines className="size-4" /> {context.languageLabel} in your day
@@ -327,46 +332,12 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
 
             <fieldset className="space-y-4 pb-8">
               <legend className="text-sm font-semibold">How much could you follow?</legend>
-              <div className={styles.comprehensionCard}>
-                <div className="flex items-center justify-between gap-3">
-                  <strong className="text-base">{comprehension.label}</strong>
-                  <span className={styles.comprehensionValue}>≈ {comprehension.percentage}%</span>
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">{comprehension.detail}</p>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={4}
-                step={1}
+              <SemanticReflectionSlider
                 value={comprehensionLevel}
-                onChange={(event) => chooseComprehension(Number(event.target.value) as ComprehensionLevel)}
-                aria-label="Comprehension level"
-                aria-valuetext={`${comprehension.label}, about ${comprehension.percentage} percent understood`}
-                className={cn(styles.range, styles.comprehensionRange)}
+                options={comprehensionReflectionOptions}
+                onChange={chooseComprehension}
+                ariaLabel="Comprehension level"
               />
-              <TooltipProvider delayDuration={300}>
-                <div className={styles.comprehensionLabels}>
-                  {COMPREHENSION_LEVELS.map((level, index) => (
-                    <Tooltip key={level.value}>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          onClick={() => chooseComprehension(level.value)}
-                          className={cn(styles.comprehensionLabel, comprehensionLevel === level.value && styles.comprehensionLabelActive)}
-                          style={{ "--tick-position": `${(index / 4) * 100}%` } as CSSProperties}
-                        >
-                          {SHORT_LEVEL_LABELS[index]}
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent side="bottom">
-                        <strong className="block">{level.label} · about {level.percentage}%</strong>
-                        <span className="text-muted-foreground">{level.detail}</span>
-                      </TooltipContent>
-                    </Tooltip>
-                  ))}
-                </div>
-              </TooltipProvider>
             </fieldset>
 
             <OptionalSection

@@ -63,10 +63,23 @@ export const readingSentenceValidator = v.object({
 
 export const readingParagraphValidator = v.object({
   text: v.string(),
+  markdown: v.optional(v.string()),
   translation: v.string(),
   sentences: v.array(readingSentenceValidator),
   index: v.number(),
 });
+
+export const readingLabOrientationValidator = v.object({
+  targetLanguage: v.string(),
+  english: v.string(),
+});
+
+export const readingComprehensionEstimateValidator = v.union(
+  v.literal("main_idea"),
+  v.literal("few_gaps"),
+  v.literal("partial"),
+  v.literal("mostly_lost"),
+);
 
 export const readingSourceValidator = v.object({
   title: v.string(),

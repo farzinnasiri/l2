@@ -123,6 +123,7 @@ const generate = action({
         topic: generated.topic,
         hook: generated.hook,
         paragraphs: generated.paragraphs,
+        orientation: generated.orientation,
         coachPrompt: generated.coachPrompt,
         scenario: storedScenario(generated.scenario)!,
         coachAccessClaimId: reservation.claimId,

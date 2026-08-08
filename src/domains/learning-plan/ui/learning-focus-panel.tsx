@@ -27,6 +27,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 
 type LearningFocus = {
   id: string;
@@ -39,7 +40,7 @@ type LearningFocus = {
 function focusTone(count: number) {
   if (count >= 4) {
     return {
-      label: "Needs attention",
+      copyId: "focus.needsAttention" as const,
       icon: AlertTriangle,
       rail: "bg-destructive",
       count: "text-destructive",
@@ -48,7 +49,7 @@ function focusTone(count: number) {
   }
   if (count >= 2) {
     return {
-      label: "Recurring",
+      copyId: "focus.recurring" as const,
       icon: Focus,
       rail: "bg-amber-500",
       count: "text-amber-600 dark:text-amber-400",
@@ -56,7 +57,7 @@ function focusTone(count: number) {
     };
   }
   return {
-    label: "In focus",
+    copyId: "focus.inFocus" as const,
     icon: CircleDot,
     rail: "bg-primary",
     count: "text-primary",
@@ -95,7 +96,7 @@ function LearningFocusRow({
             <span className="mt-2 block text-sm leading-5 text-muted-foreground">{learningFocus.detail}</span>
             <span className="mt-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
               <Icon className={cn("size-3.5", tone.count)} />
-              {tone.label} · {relativeLastSeen(learningFocus.lastSeenAt)}
+              <AdaptiveText id={tone.copyId} interactive={false} /> · {relativeLastSeen(learningFocus.lastSeenAt)}
             </span>
           </>
         ) : null}
@@ -147,7 +148,7 @@ export function LearningFocusPanel({ embedded = false }: { embedded?: boolean })
       embedded ? "mt-5 border-t border-border/60 pt-4" : "rounded-2xl border border-border/60 bg-transparent p-4 sm:p-5",
     )}>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">Learning focus</h2>
+        <h2 className="text-sm font-semibold"><AdaptiveText id="focus.title" /></h2>
         <button
           type="button"
           onClick={() => {
@@ -168,7 +169,7 @@ export function LearningFocusPanel({ embedded = false }: { embedded?: boolean })
         </div>
       ) : learningFocuses.length === 0 ? (
         <div className={cn("flex flex-col justify-end", embedded ? "min-h-16" : "min-h-44")}>
-          <p className="text-sm font-medium text-foreground">Nothing recurring yet.</p>
+          <p className="text-sm font-medium text-foreground"><AdaptiveText id="focus.emptyTitle" /></p>
           <p className="mt-1 max-w-[24rem] text-sm leading-5 text-muted-foreground">
             Patterns from your roleplay reviews will collect here when they are worth revisiting.
           </p>

@@ -31,6 +31,7 @@ import type { OmnipresentCoachExperience, PracticeSurfacePhase } from "@/domains
 import { useTTS } from "@/platform/audio/tts-context";
 import { createWideEvent } from "@/platform/observability/wide-events";
 import { toPracticeSpeechText } from "@/domains/practice/speech";
+import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 
 type SessionState = 'mode-selection' | 'loading' | 'intro' | 'active' | 'summary';
 type CoachTaskState = {
@@ -54,6 +55,7 @@ export function PracticeSession() {
     const [sessionSize, setSessionSize] = useState<number>(10); // Default to 10
     const [practiceMode, setPracticeMode] = useState<PracticeMode>(PRACTICE_MODES.SMART);
     const [selectedTerms, setSelectedTerms] = useState<Term[]>([]);
+    const [explicitTermIds, setExplicitTermIds] = useState<Array<Id<"terms">>>([]);
     const [tasks, setTasks] = useState<PracticeTask[]>([]);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [practiceSessionId, setPracticeSessionId] = useState<Id<"practiceSessions"> | null>(null);
@@ -83,6 +85,7 @@ export function PracticeSession() {
             setCurrentIndex(0);
             setPracticeSessionId(null);
             setLearningActivityId(null);
+            setExplicitTermIds([]);
             setSessionSelection(undefined);
             setTermResults([]);
             taskEvidenceRef.current.clear();
@@ -96,7 +99,8 @@ export function PracticeSession() {
         if (!user || !learningProfileId || state !== 'loading') return;
         const profileId = String(learningProfileId);
         const version = requestVersion.current;
-        const key = `${profileId}:${practiceMode}:${sessionSize}:${learningActivityId ?? "normal"}`;
+        const explicitTermsKey = explicitTermIds.join(":");
+        const key = `${profileId}:${practiceMode}:${sessionSize}:${learningActivityId ?? "normal"}:${explicitTermsKey}`;
         if (preparingSelectionKey.current === key) return;
         preparingSelectionKey.current = key;
         setSessionSelection(undefined);
@@ -105,6 +109,7 @@ export function PracticeSession() {
             sessionSize: sessionSize === 5 ? 5 : 10,
             mode: practiceMode,
             learningActivityId: learningActivityId ?? undefined,
+            termIds: explicitTermIds.length ? explicitTermIds : undefined,
         }).then((selection) => {
             if (version !== requestVersion.current || practiceProfileRef.current !== profileId) return;
             setPracticeSessionId(selection.sessionId);
@@ -115,7 +120,7 @@ export function PracticeSession() {
             preparingSelectionKey.current = null;
             setState('mode-selection');
         });
-    }, [learningProfileId, learningActivityId, practiceMode, sessionSize, startPracticeSession, state, user]);
+    }, [explicitTermIds, learningProfileId, learningActivityId, practiceMode, sessionSize, startPracticeSession, state, user]);
 
     useEffect(() => {
         if (state !== 'loading' || sessionSelection === undefined) return;
@@ -177,7 +182,20 @@ export function PracticeSession() {
         const activityId = params.get("activity") as Id<"masteryMissions"> | null;
         const mode = params.get("mode") as PracticeMode | null;
         const size = Number(params.get("size"));
+        const termIds = (params.get("terms") ?? "")
+            .split(",")
+            .map((value) => value.trim())
+            .filter(Boolean) as Array<Id<"terms">>;
         const validModes = Object.values(PRACTICE_MODES);
+
+        if (termIds.length > 0) {
+            const reviewKey = `reading-review:${termIds.join(":")}`;
+            if (autoStartedMode.current === reviewKey) return;
+            autoStartedMode.current = reviewKey;
+            setExplicitTermIds(termIds);
+            handleModeSelect(5, PRACTICE_MODES.SMART);
+            return;
+        }
 
         if (activityId && autoStartedMode.current !== activityId) {
             autoStartedMode.current = activityId;
@@ -218,6 +236,8 @@ export function PracticeSession() {
         setPracticeSessionId(null);
         setLearningActivityId(null);
         setPracticeMode(PRACTICE_MODES.SMART);
+        setExplicitTermIds([]);
+        router.replace("/practice");
     };
 
     const handleTaskComplete = useCallback(async (evidence: PracticeTaskEvidence) => {
@@ -374,7 +394,7 @@ export function PracticeSession() {
         <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-6">
             <div className="text-center space-y-2">
                 <h1 className="text-2xl font-bold">
-                    {sessionSelection.hasTerms ? "No terms ready" : "Library is empty"}
+                    <AdaptiveText id={sessionSelection.hasTerms ? "practice.noTermsReady" : "practice.libraryEmpty"} />
                 </h1>
                 <p className="text-muted-foreground">
                     {sessionSelection.hasTerms
@@ -395,7 +415,7 @@ export function PracticeSession() {
     if (state === 'loading') return (
         <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
             <Spinner className="size-10 text-primary" />
-            <p className="font-medium text-muted-foreground motion-safe:animate-pulse">Preparing your session...</p>
+            <p className="font-medium text-muted-foreground motion-safe:animate-pulse"><AdaptiveText id="practice.preparingSession" /></p>
         </div>
     );
 

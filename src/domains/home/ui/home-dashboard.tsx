@@ -35,6 +35,10 @@ import { LanguageGlyphBackground } from "@/components/language-glyph-background"
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
 import { LanguageLevelCard } from "@/domains/home/ui/language-level-card";
+import { HomeGreeting } from "@/domains/home/ui/home-greeting";
+import { AdaptivePluralText, AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
+import { RollingNumber } from "@/components/ui/rolling-number";
+import { CardSheen, cardSurface, daylightShadow, usePointerSheen } from "@/components/ui/card-surface";
 import { LanguageBatteryBar, LanguageBatteryIndicator } from "@/domains/learning-plan/ui/language-battery";
 import { TodayActivitiesCard } from "@/domains/learning-plan/ui/learning-activities";
 import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider";
@@ -169,16 +173,43 @@ function Heatmap({ data }: { data: number[] }) {
 
 function ConsistencyPanel({ charge, heatmap, daysSinceActivity }: { charge: number; heatmap: number[]; daysSinceActivity: number | null }) {
     const [expanded, setExpanded] = useState(false);
+    const { language } = useLanguage();
+    const sheen = usePointerSheen();
     const currentWeek = heatmap.slice(-7);
     const activeDays = currentWeek.filter((level) => level > 0).length;
     const message = selectConsistencyMessage({ activeDaysThisWeek: activeDays, battery: charge, daysSinceActivity });
-    const colors = ["bg-muted", "bg-primary/15", "bg-primary/30", "bg-primary/55", "bg-primary"];
+    const batteryKey = `l2:battery-last-seen:${language}`;
+
+    // Charge lost to inactivity is worth showing rather than presenting the
+    // lower number as if it had always been there.
+    const [displayCharge, setDisplayCharge] = useState(() => {
+        if (typeof window === "undefined") return charge;
+        try {
+            const stored = window.localStorage.getItem(batteryKey);
+            const previous = stored === null ? Number.NaN : Number(stored);
+            return Number.isFinite(previous) && previous > charge ? previous : charge;
+        } catch {
+            return charge;
+        }
+    });
+
+    useEffect(() => {
+        try {
+            window.localStorage.setItem(batteryKey, String(Math.round(charge)));
+        } catch {
+            // Showing the drop is a nicety; losing it is not worth handling.
+        }
+        if (displayCharge === charge) return;
+        const timer = window.setTimeout(() => setDisplayCharge(charge), 480);
+        return () => window.clearTimeout(timer);
+    }, [batteryKey, charge, displayCharge]);
 
     return (
-        <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm">
+        <section className={cn("overflow-hidden rounded-2xl border border-border/70 bg-card", cardSurface, daylightShadow)} {...sheen}>
+            <CardSheen />
             <button
                 type="button"
-                className="w-full p-4 text-left transition-colors duration-[var(--duration-fast)] hover:bg-primary-surface/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-5"
+                className="group/consistency w-full p-4 text-left transition-colors duration-[var(--duration-fast)] hover:bg-primary-surface/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-5"
                 aria-expanded={expanded}
                 aria-controls="consistency-history"
                 aria-label={`${expanded ? "Hide" : "Show"} 16-week consistency history. ${activeDays} active ${activeDays === 1 ? "day" : "days"} this week. Language battery ${Math.round(charge)} percent.`}
@@ -188,29 +219,44 @@ function ConsistencyPanel({ charge, heatmap, daysSinceActivity }: { charge: numb
                     <div className="min-w-0">
                         <div className="flex items-center gap-2 text-sm font-semibold">
                             <BatteryCharging className="size-4 text-primary" />
-                            Consistency
+                            <AdaptiveText id="consistency.title" interactive={false} />
                         </div>
                         <p className="mt-2 text-sm leading-5 text-muted-foreground">{message}</p>
                     </div>
                     <div className="shrink-0 text-right">
-                        <div className="text-xl font-bold tabular-nums">{Math.round(charge)}%</div>
-                        <div className="text-[11px] font-medium text-muted-foreground">battery</div>
+                        <div className="text-xl font-bold tabular-nums">
+                            <RollingNumber value={Math.round(displayCharge)} suffix="%" />
+                        </div>
+                        <div className="text-[11px] font-medium text-muted-foreground"><AdaptiveText id="consistency.battery" interactive={false} /></div>
                     </div>
                 </div>
-                <LanguageBatteryBar value={charge} className="mt-4 h-2" />
+                <LanguageBatteryBar value={displayCharge} className="mt-4 h-2" />
                 <div className="mt-3 flex items-center justify-between gap-4 border-t border-border/60 pt-3">
                     <div className="flex gap-1.5" aria-label={`${activeDays} active ${activeDays === 1 ? "day" : "days"} this week`}>
                         {currentWeek.map((level, index) => (
                             <span
                                 key={index}
-                                className={cn("size-4 rounded-[4px]", colors[level])}
+                                className={cn(
+                                    "relative size-4 overflow-hidden rounded-[4px] bg-muted",
+                                    index === currentWeek.length - 1 && "ring-1 ring-primary/55 ring-offset-1 ring-offset-card",
+                                )}
                                 title={`${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][index]} activity level ${level}`}
-                            />
+                            >
+                                <span
+                                    className="absolute inset-x-0 bottom-0 bg-primary transition-[height] duration-[var(--duration-surface)] ease-[var(--ease-out-quint)]"
+                                    style={{ height: `${(Math.min(level, 4) / 4) * 100}%` }}
+                                />
+                            </span>
                         ))}
                     </div>
                     <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
-                        {activeDays} active {activeDays === 1 ? "day" : "days"}
-                        <ArrowRight className={cn("size-3.5 transition-transform", expanded && "rotate-90")} />
+                        {activeDays} <AdaptivePluralText id="consistency.activeDays" count={activeDays} />
+                        <ArrowRight
+                            className={cn(
+                                "size-3.5 transition-transform duration-[var(--duration-ui)] ease-[var(--ease-out-quint)]",
+                                expanded ? "rotate-90" : "group-hover/consistency:translate-x-0.5",
+                            )}
+                        />
                     </span>
                 </div>
             </button>
@@ -218,9 +264,9 @@ function ConsistencyPanel({ charge, heatmap, daysSinceActivity }: { charge: numb
             {expanded && (
                 <div id="consistency-history" className="border-t border-border/60 px-4 pb-5 pt-4 sm:px-5">
                     <div className="mb-4">
-                        <h3 className="text-sm font-semibold">16 weeks of consistency</h3>
+                        <h3 className="text-sm font-semibold"><AdaptiveText id="consistency.historyTitle" /></h3>
                         <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                            Each square reflects meaningful reading, capture, or retrieval activity.
+                            <AdaptiveText id="consistency.historyCaption" />
                         </p>
                     </div>
                     <div className="overflow-x-auto pb-1">
@@ -330,7 +376,7 @@ function HeaderInbox({ data }: { data: DashboardData }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={8} className="w-[min(22rem,calc(100vw-2rem))] p-2">
                 <DropdownMenuLabel className="flex items-center justify-between px-2 py-2">
-                    <span>Inbox</span>
+                    <AdaptiveText id="home.inboxTitle" interactive={false} />
                     <span className="text-xs font-normal text-muted-foreground">
                         {data.unreadDelivered} unread
                     </span>
@@ -357,7 +403,7 @@ function HeaderInbox({ data }: { data: DashboardData }) {
                     ))
                 ) : (
                     <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-                        You&apos;re all caught up.
+                        <AdaptiveText id="home.inboxCaughtUp" interactive={false} />
                     </div>
                 )}
                 <DropdownMenuSeparator />
@@ -516,9 +562,10 @@ export function HomeDashboard() {
 
                     <div className="space-y-5">
                         <section className="px-1 pt-1">
-                            <h2 className="max-w-2xl text-[clamp(1.5rem,5vw,2.15rem)] font-bold leading-[1.05] tracking-[-0.035em]">
-                                {greeting}
-                            </h2>
+                            <HomeGreeting
+                                greeting={greeting}
+                                className="max-w-2xl text-[clamp(1.5rem,5vw,2.15rem)] font-bold leading-[1.05] tracking-[-0.035em]"
+                            />
                         </section>
 
                         {learningProfileId && scheduleReview && (

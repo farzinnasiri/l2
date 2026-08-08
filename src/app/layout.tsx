@@ -13,6 +13,7 @@ import { ReadingProvider } from "@/domains/reading/ui/reading-context";
 import { FloatingDock } from "@/shell/navigation-dock";
 import { ThemeColorProvider } from "@/shell/theme-color-provider";
 import { SoundEffectsProvider } from "@/shell/sound-effects-provider";
+import { DaylightProvider } from "@/shell/daylight-provider";
 import { buildThemeColorBootstrapScript } from "@/platform/browser/theme-color-bootstrap";
 import { PostHogObservability } from "@/platform/observability/posthog-observability";
 import { CoachAccessProvider } from "@/domains/coach-access/ui/coach-access-provider";
@@ -74,6 +75,7 @@ export default function RootLayout({
           <ConvexClientProvider>
             <PostHogObservability />
             <DevServiceWorkerCleanup />
+            <DaylightProvider />
             <ThemeProvider
               attribute="class"
               defaultTheme="system"

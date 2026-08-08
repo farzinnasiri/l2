@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Term } from "@/domains/vocabulary/model";
 import { TermCard } from "./term-card";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/pagination";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { Empty, EmptyDescription, EmptyHeader, EmptyIcon, EmptyTitle } from "@/components/ui/empty";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { toast } from "sonner";
@@ -211,8 +212,8 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
                 ) : (
                     <TermListBody
                         terms={paginatedTerms}
-                        emptyTitle={activeTab === "favorites" ? "No favorites yet" : "No terms found"}
-                        emptyDescription={activeTab === "favorites" ? "Swipe right on a term to add it to favorites." : undefined}
+                        emptyTitle={<AdaptiveText id={activeTab === "favorites" ? "library.emptyFavoritesTitle" : "library.emptyTermsTitle"} />}
+                        emptyDescription={activeTab === "favorites" ? <AdaptiveText id="library.emptyFavoritesBody" /> : undefined}
                         showStar={activeTab === "favorites"}
                         onFavorite={handleFavorite}
                         onDelete={handleDelete}
@@ -286,8 +287,8 @@ function TermListBody({
     onTalk,
 }: {
     terms: Term[];
-    emptyTitle: string;
-    emptyDescription?: string;
+    emptyTitle: ReactNode;
+    emptyDescription?: ReactNode;
     showStar?: boolean;
     onFavorite: (id: string, favorite: boolean) => void;
     onDelete: (id: string) => void;

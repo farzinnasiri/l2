@@ -15,6 +15,7 @@ import { LanguageProfileSwitcher } from "@/domains/learning-profile/ui/language-
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { L2Mark } from "@/components/l2-mark";
 import { LanguageGlyphBackground } from "@/components/language-glyph-background";
+import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 
 export default function LibraryPage() {
   const { user, loading } = useAuth();
@@ -60,7 +61,7 @@ export default function LibraryPage() {
               <L2Mark className="size-10" priority />
               <div>
                 <h1 className="text-2xl font-bold tracking-tight">L2</h1>
-                <p className="text-xs font-medium text-muted-foreground">Phrase bank</p>
+                <p className="text-xs font-medium text-muted-foreground"><AdaptiveText id="library.subtitle" /></p>
               </div>
             </div>
             <LanguageProfileSwitcher />

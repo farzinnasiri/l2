@@ -86,6 +86,9 @@ export type WideEventType =
     // Reading Lab
     | 'reading_lab_generate'
     | 'reading_lab_consume'
+    | 'reading_lab_start_reading'
+    | 'reading_lab_comprehension_reflect'
+    | 'reading_lab_interaction'
     // Guided Learning
     | 'guided_learning_start'
     | 'guided_learning_turn'

@@ -50,7 +50,7 @@ export function ConversationDockPanel({
       inert={!open}
       className={cn(
         "grid transition-[grid-template-rows] ease-[var(--ease-out-quint)]",
-        reduceMotion ? "duration-0" : "duration-200",
+        reduceMotion ? "duration-0" : open ? "duration-[280ms]" : "duration-200",
         open ? "grid-rows-[1fr]" : "pointer-events-none grid-rows-[0fr]",
         rootClassName,
       )}
@@ -60,10 +60,10 @@ export function ConversationDockPanel({
           {open && (
             <motion.div
               key={contentKey}
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(4px)" }}
-              animate={{ opacity: 1, transform: "translateY(0px)" }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(-3px)" }}
-              transition={{ duration: reduceMotion ? 0.08 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(5px)", filter: "blur(2px)" }}
+              animate={{ opacity: 1, transform: "translateY(0px)", filter: "blur(0px)" }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(-3px)", filter: "blur(1px)" }}
+              transition={{ duration: reduceMotion ? 0.08 : 0.18, ease: [0.22, 1, 0.36, 1] }}
             >
               <ConversationDockViewport className={className}>
                 {children}

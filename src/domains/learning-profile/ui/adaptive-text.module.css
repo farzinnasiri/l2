@@ -1,0 +1,35 @@
+/* Marked as revealable without shouting: a hairline the colour of the text at
+   low alpha, so it reads as an affordance only once you look for it. */
+.revealable {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: help;
+  text-decoration: underline dotted
+    color-mix(in oklch, currentColor 45%, transparent);
+  text-underline-offset: 0.25em;
+}
+
+.revealable:hover,
+.revealable:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+.revealable:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Used where the label can't be its own tap target (already nested inside a
+   button or link). No underline: there's nothing to tap, so hinting otherwise
+   would be a lie, and the added line-height was throwing off the rows around
+   the consistency battery label. Hover/focus still surface the English via
+   `title`. */
+.static {
+  cursor: help;
+}

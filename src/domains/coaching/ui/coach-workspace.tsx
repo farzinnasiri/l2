@@ -27,6 +27,7 @@ import type { CoachMessage, CoachSession } from "@/domains/coaching/model";
 import type { RoleplayReview, RoleplayReviewTermCandidate } from "@/domains/roleplay/model";
 import { CoachMessageBubble } from "@/domains/coaching/ui/coach-message";
 import { AdaptiveProductionDock } from "@/domains/coaching/ui/adaptive-production-dock";
+import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { captureProductionAssistanceEvent } from "@/domains/coaching/client/production-assistance-observability";
 import { ProductionTemplateField } from "@/domains/coaching/ui/production-template-field";
 import {
@@ -35,6 +36,7 @@ import {
     type ProductionDraftTemplate,
 } from "@/domains/coaching/production-assistance";
 import { ReadingLabEmptyEntry, ReadingLabSessionFlow } from "@/domains/reading/ui/reading-lab-session";
+import { ReadingLabDock } from "@/domains/reading/ui/reading-lab-dock";
 import { RoleplayFlow } from "@/domains/roleplay/ui/roleplay-flow";
 import { RoleplayTurnDock } from "@/domains/roleplay/ui/roleplay-turn-dock";
 import { roleplayProductionAssistanceContext } from "@/domains/roleplay/production-assistance-context";
@@ -81,16 +83,18 @@ import { ReadingReader } from "@/domains/reading/ui/reader";
 import { readingFromDoc } from "@/domains/reading/client/projections";
 import { LanguageGlyphBackground } from "@/components/language-glyph-background";
 import { useConversationFocus } from "@/domains/coaching/client/use-conversation-focus";
-import { runWithOneTransientRetry } from "@/domains/coaching/client/transient-action-retry";
+import {
+    finishActionFlight,
+    runWithOneTransientRetry,
+    tryStartActionFlight,
+} from "@/domains/coaching/client/transient-action-retry";
 import {
     FOCUS_QUICK_ACTION_MESSAGES,
     GENERAL_CONVERSATION_QUICK_ACTION_MESSAGES,
     GENERAL_CONVERSATION_QUICK_ACTIONS,
-    READING_QUICK_ACTION_MESSAGES,
     READING_QUICK_ACTIONS,
     type FocusQuickAction,
     type GeneralConversationQuickAction,
-    type ReadingQuickAction,
 } from "@/domains/coaching/quick-actions";
 
 // =============================================================================
@@ -171,6 +175,7 @@ export function CoachWorkspace() {
 
     const [isProcessing, setIsProcessing] = useState(false);
     const [isSending, setIsSending] = useState(false);
+    const generalTurnFlightRef = useRef(false);
 
     // Messages
     const [messages, setMessages] = useState<DisplayMessage[]>([]);
@@ -196,6 +201,7 @@ export function CoachWorkspace() {
     const [pendingCoachPrompt, setPendingCoachPrompt] = useState<string | null>(null);
     const [roleplayTextSelection, setRoleplayTextSelection] = useState<ReadingSelection | null>(null);
     const [chatTextSelection, setChatTextSelection] = useState<ReadingSelection | null>(null);
+    const [readingDockPassage, setReadingDockPassage] = useState<ReadingSelection | null>(null);
     const [quickActionsOpen, setQuickActionsOpen] = useState(true);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [composerClearance, setComposerClearance] = useState(320);
@@ -681,10 +687,11 @@ export function CoachWorkspace() {
     // Send Message
     // ==========================================================================
 
-    const sendGeneralTurn = useCallback(async (messageText: string, quickAction?: ReadingQuickAction | GeneralConversationQuickAction | FocusQuickAction) => {
+    const sendGeneralTurn = useCallback(async (messageText: string, quickAction?: GeneralConversationQuickAction | FocusQuickAction) => {
         const hasReachedLimit = coachAvailability?.capabilities.general_conversation.allowed === false;
         const trimmedMessage = messageText.trim();
         if (!trimmedMessage || !user?.uid || !learningProfile || isSending || hasReachedLimit) return;
+        if (!tryStartActionFlight(generalTurnFlightRef)) return;
 
         // Acknowledge the turn before session creation or model work. The optimistic
         // pair is also the single UI signal that hands the chooser into chat.
@@ -716,13 +723,15 @@ export function CoachWorkspace() {
             const activeSession = await ensureSession();
             if (!activeSession) throw new Error("Failed to create coach session");
 
-            const completedTurn = await runWithOneTransientRetry(() => sendCoachTurn({
-                coachSessionId: activeSession.id,
-                clientTurnId,
-                expectedTurnCount: turnCount,
-                content: trimmedMessage,
-                ...(quickAction ? { quickAction } : {}),
-            }));
+            const completedTurn = await runWithOneTransientRetry(
+                () => sendCoachTurn({
+                    coachSessionId: activeSession.id,
+                    clientTurnId,
+                    expectedTurnCount: turnCount,
+                    content: trimmedMessage,
+                    ...(quickAction ? { quickAction } : {}),
+                }),
+            );
             const userMessageDoc = completedTurn.userMessage;
             const aiMessageDoc = completedTurn.assistantMessage;
             if (!userMessageDoc) throw new Error("Failed to save user message");
@@ -768,6 +777,7 @@ export function CoachWorkspace() {
             playSound("notification.error");
             toast.error("Your message was not sent. It has been restored so you can retry.");
         } finally {
+            finishActionFlight(generalTurnFlightRef);
             if (isMountedRef.current) {
                 setIsSending(false);
             }
@@ -782,7 +792,7 @@ export function CoachWorkspace() {
         captureProductionAssistanceEvent({
             action,
             intent: productionTemplate.intent,
-            surface: isGuidedLearningConversationActive ? "guided_learning" : "general_chat",
+            surface: isGuidedLearningConversationActive ? "guided_learning" : isReadingLabActive ? "reading_lab" : "general_chat",
             draftCharacterCount: input.length,
             properties: {
                 "assistance.depth": productionTemplate.assistanceDepth,
@@ -790,7 +800,7 @@ export function CoachWorkspace() {
                 ...(outcome ? { "template.outcome": outcome } : {}),
             },
         });
-    }, [input.length, isGuidedLearningConversationActive, productionTemplate]);
+    }, [input.length, isGuidedLearningConversationActive, isReadingLabActive, productionTemplate]);
 
     const handleSend = useCallback(async () => {
         const messageText = input.trim();
@@ -895,10 +905,6 @@ export function CoachWorkspace() {
         void sendGeneralTurn(messageText);
     }, [input, productionSendBlocked, productionTemplate, trackProductionTemplateInteraction, isGuidedLearningActive, activeGuidedLearningSessionId, guidedLearningSession, isSending, playSound, sendGuidedLearningTurn, isRoleplayActive, activeRoleplaySessionId, sessionRoleplay, sendRoleplayTurn, sendGeneralTurn, captureRoleplayPace, resumeRoleplayPace]);
 
-    const handleReadingQuickAction = useCallback((action: ReadingQuickAction) => {
-        void sendGeneralTurn(READING_QUICK_ACTION_MESSAGES[action], action);
-    }, [sendGeneralTurn]);
-
     const handleGeneralConversationQuickAction = useCallback((action: GeneralConversationQuickAction) => {
         void sendGeneralTurn(GENERAL_CONVERSATION_QUICK_ACTION_MESSAGES[action], action);
     }, [sendGeneralTurn]);
@@ -936,6 +942,11 @@ export function CoachWorkspace() {
     }, [isReadingLabActive, isRoleplayActive, session?.id]);
 
     const handleSelectionAskAI = useCallback((selection: { text: string; context: string }) => {
+        setReadingDockPassage({
+            text: selection.text,
+            context: selection.context,
+            position: { x: 0, y: 0 },
+        });
         const quotedMessage = [
             `> ${selection.text}`,
             "",
@@ -943,6 +954,10 @@ export function CoachWorkspace() {
         ].join("\n");
         void sendGeneralTurn(quotedMessage);
     }, [sendGeneralTurn]);
+
+    useEffect(() => {
+        setReadingDockPassage(null);
+    }, [isReadingLabActive, session?.id]);
 
     // ==========================================================================
     // Voice Recording
@@ -1479,11 +1494,14 @@ export function CoachWorkspace() {
         );
     const roleplayProductionDockActive = isRoleplayConversationActive
         && sessionRoleplay?.status !== "completed";
+    const readingLabDockActive = isReadingLabSurfaceActive
+        && activeReadingLabSession?.status === "ready"
+        && Boolean(learningProfileId);
     useEffect(() => {
-        if (showAdaptiveProductionDock || roleplayProductionDockActive || !productionTemplate) return;
+        if (showAdaptiveProductionDock || roleplayProductionDockActive || readingLabDockActive || !productionTemplate) return;
         setProductionTemplate(null);
         setProductionSendBlocked(false);
-    }, [productionTemplate, roleplayProductionDockActive, showAdaptiveProductionDock]);
+    }, [productionTemplate, readingLabDockActive, roleplayProductionDockActive, showAdaptiveProductionDock]);
     const showPracticeChooser = !isLoadingSession
         && activityEntryChecked
         && (messages.length === 0 || isChooserHandoffActive)
@@ -1530,7 +1548,7 @@ export function CoachWorkspace() {
 
     useLayoutEffect(() => {
         measureComposerClearance();
-    }, [isRoleplayConversationActive, measureComposerClearance, showAdaptiveProductionDock]);
+    }, [isRoleplayConversationActive, measureComposerClearance, readingLabDockActive, showAdaptiveProductionDock]);
 
     useEffect(() => {
         const composerArea = composerAreaRef.current;
@@ -1598,7 +1616,7 @@ export function CoachWorkspace() {
         <div className="relative isolate flex h-screen flex-col overflow-hidden bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background)_34rem)]">
             <LanguageGlyphBackground />
             {/* Header */}
-            <header className={`fixed left-0 right-0 top-0 z-[100] px-4 py-4 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] ${APP_HEADER}`}>
+            <header data-app-header className={`fixed left-0 right-0 top-0 z-[100] px-4 py-4 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] ${APP_HEADER}`}>
               <div className="relative mx-auto flex min-h-18 w-full max-w-2xl items-center gap-3">
                 <div className="flex flex-col flex-1">
                     <h1 className="text-base font-bold leading-none text-foreground">L2</h1>
@@ -1685,16 +1703,17 @@ export function CoachWorkspace() {
                     <MessageScrollerViewport
                         ref={messageViewportRef}
                         onScroll={handleMessageScroll}
-                        style={{
+                        style={isReadingLabSurfaceActive ? undefined : {
                             WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 120px, black calc(100% - 250px), transparent calc(100% - 140px))',
                             maskImage: 'linear-gradient(to bottom, transparent, black 120px, black calc(100% - 250px), transparent calc(100% - 140px))'
                         }}
                     >
                         <MessageScrollerContent
+                            data-reading-workspace-content={readingLabDockActive ? "true" : undefined}
                             style={{ paddingBottom: composerClearance }}
                             className={cn(
                                 "gap-6 px-4 sm:px-6 min-h-full mx-auto pt-28 before:block before:min-h-0 before:flex-1 before:content-['']",
-                                "max-w-2xl",
+                                readingLabDockActive ? "max-w-3xl before:hidden" : "max-w-2xl",
                             )}
                         >
                             {/* Loading Session */}
@@ -1786,7 +1805,6 @@ export function CoachWorkspace() {
                                     <ReadingLabSessionFlow
                                         generalConversationId={session.generalConversationId}
                                         profile={learningProfile}
-                                        languageLabel={langConfig.label}
                                         onExit={handleExitReadingLab}
                                         onAskAI={handleSelectionAskAI}
                                         initialSession={activeReadingLabSession}
@@ -1953,18 +1971,23 @@ export function CoachWorkspace() {
                             </AnimatePresence>
                         </MessageScrollerContent>
                     </MessageScrollerViewport>
-                    <MessageScrollerButton
-                        style={{ bottom: Math.max(144, composerClearance - 16) }}
-                        onClick={() => {
-                            followLatestMessagesRef.current = true;
-                            window.requestAnimationFrame(scrollMessagesToLatest);
-                        }}
-                    />
+                    {!isReadingLabSurfaceActive && (
+                        <MessageScrollerButton
+                            style={{ bottom: Math.max(144, composerClearance - 16) }}
+                            onClick={() => {
+                                followLatestMessagesRef.current = true;
+                                window.requestAnimationFrame(scrollMessagesToLatest);
+                            }}
+                        />
+                    )}
                 </MessageScroller>
             </MessageScrollerProvider>
 
             {/* Input Area */}
-            <div className="fixed bottom-32 left-0 right-0 px-4 z-[60] pointer-events-none">
+            <div className={cn(
+                "fixed bottom-32 left-0 right-0 z-[60] px-4 pointer-events-none",
+                isReadingLabSurfaceActive && !readingLabDockActive && "hidden",
+            )}>
                 <div ref={composerAreaRef} className="max-w-2xl mx-auto relative pointer-events-auto">
                     {/* Limit Reached Notification */}
                     {hasReachedLimit && !isRoleplayConversationActive && (
@@ -1997,14 +2020,6 @@ export function CoachWorkspace() {
                                 </>
                             )}
                         </motion.div>
-                    )}
-                    {isReadingLabSurfaceActive && !hasReachedLimit && (
-                        <ReadingQuickActionDock
-                            open={quickActionsOpen}
-                            disabled={isSending || isProcessing || isLoadingSession}
-                            onToggle={() => setQuickActionsOpen((open) => !open)}
-                            onAction={handleReadingQuickAction}
-                        />
                     )}
                     {!isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !hasReachedLimit && activeConversationFocus && (
                         <FocusQuickActionDock
@@ -2088,8 +2103,8 @@ export function CoachWorkspace() {
                         </>
                     )}
                     <ConversationDockSurface
-                        active={showAdaptiveProductionDock || isRoleplayConversationActive}
-                        ariaLabel={isRoleplayConversationActive ? "Roleplay conversation" : "Production help"}
+                        active={showAdaptiveProductionDock || isRoleplayConversationActive || readingLabDockActive}
+                        ariaLabel={isRoleplayConversationActive ? "Roleplay conversation" : readingLabDockActive ? "Reading Lab conversation" : "Production help"}
                     >
                         {showAdaptiveProductionDock && (
                             <AdaptiveProductionDock
@@ -2126,9 +2141,31 @@ export function CoachWorkspace() {
                                 onSendBlockedChange={setProductionSendBlocked}
                             />
                         )}
+                        {readingLabDockActive && activeReadingLabSession && (
+                            <ReadingLabDock
+                                learningProfileId={learningProfileId!}
+                                session={activeReadingLabSession}
+                                messages={messages}
+                                selectedPassage={readingDockPassage}
+                                currentDraft={input}
+                                disabled={isSending || isProcessing || isLoadingSession || isRecording || hasReachedLimit}
+                                expression={chatFaceExpression}
+                                activeTemplate={productionTemplate}
+                                speakingText={currentTTSText}
+                                isSpeaking={isTTSPlaying}
+                                onSpeak={handleSpeak}
+                                onStopSpeak={handleStopSpeak}
+                                onTranslate={handleTranslate}
+                                onClearSelectedPassage={() => setReadingDockPassage(null)}
+                                onReplaceDraft={handleReplaceProductionDraft}
+                                onQuickAction={(prompt) => void sendGeneralTurn(prompt)}
+                                onActiveTemplateChange={setProductionTemplate}
+                                onSendBlockedChange={setProductionSendBlocked}
+                            />
+                        )}
                         <div className={cn(
                             COMPOSER_SURFACE_CLASS,
-                            (showAdaptiveProductionDock || isRoleplayConversationActive) && "!rounded-none !border-0 !bg-transparent !shadow-none !backdrop-blur-none hover:!shadow-none focus-within:!ring-0",
+                            (showAdaptiveProductionDock || isRoleplayConversationActive || readingLabDockActive) && "!rounded-none !border-0 !bg-transparent !shadow-none !backdrop-blur-none hover:!shadow-none focus-within:!ring-0",
                             hasReachedLimit && "pointer-events-none opacity-50",
                         )}>
                         {isRecording && audioStream ? (
@@ -2171,7 +2208,7 @@ export function CoachWorkspace() {
                             ) : (
                                 <textarea
                                     ref={textareaRef}
-                                    placeholder={isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : isReadingLabSurfaceActive ? `Reply in ${langConfig.label}...` : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Type in ${effectiveLangConfig.label}...`}
+                                    placeholder={isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : isReadingLabSurfaceActive ? "Talk with L2 about this reading…" : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Type in ${effectiveLangConfig.label}...`}
                                     value={input}
                                     onChange={(e) => {
                                         setInput(e.target.value);
@@ -2577,7 +2614,7 @@ function ReviewPaceSection({
             >
                 <Clock3 className="mt-0.5 size-5 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
-                    <h4 className="text-[12px] font-black uppercase tracking-[0.18em] text-primary">Conversation pace</h4>
+                    <h4 className="text-[12px] font-black uppercase tracking-[0.18em] text-primary"><AdaptiveText id="chat.conversationPace" interactive={false} /></h4>
                     <p className="mt-1 text-sm text-muted-foreground/85">
                         Typical response {formatPaceTime(pace.medianActiveMs)} · expected {formatPaceTime(pace.medianTargetMs)}
                     </p>
@@ -2654,7 +2691,7 @@ function ReviewTermCandidatesSection({
         <section className="px-5 py-5 sm:px-6">
             <div className="flex items-center gap-3 text-primary">
                 <BookOpen className="size-5 shrink-0" />
-                <h4 className="text-[12px] font-black uppercase tracking-[0.18em]">From the conversation</h4>
+                <h4 className="text-[12px] font-black uppercase tracking-[0.18em]"><AdaptiveText id="chat.fromConversation" /></h4>
             </div>
             <div className="mt-5 grid gap-5">
                 {terms.map((candidate) => {
@@ -2708,7 +2745,7 @@ function ReviewNextActionsSection({ actions }: { actions: NonNullable<RoleplayRe
         <section className="px-5 py-5 sm:px-6">
             <div className="flex items-center gap-3 text-primary">
                 <Clock3 className="size-5 shrink-0" />
-                <h4 className="text-[12px] font-black uppercase tracking-[0.18em]">Next actions</h4>
+                <h4 className="text-[12px] font-black uppercase tracking-[0.18em]"><AdaptiveText id="chat.nextActions" /></h4>
             </div>
             <div className="mt-5 grid gap-5">
                 {actions.map((action, index) => (
@@ -3323,31 +3360,6 @@ function groupSessionHistory(items: CoachSessionHistoryItem[]) {
 
 function sessionHistoryTimestamp(item: CoachSessionHistoryItem) {
     return item.coachSession.updatedAt;
-}
-
-function ReadingQuickActionDock({
-    open,
-    disabled,
-    onToggle,
-    onAction,
-}: {
-    open: boolean;
-    disabled: boolean;
-    onToggle: () => void;
-    onAction: (action: ReadingQuickAction) => void;
-}) {
-    return (
-        <CoachActionDock
-            open={open}
-            disabled={disabled}
-            actions={READING_QUICK_ACTIONS}
-            closedIcon={Wrench}
-            openLabel="Hide reading actions"
-            closedLabel="Show reading actions"
-            onToggle={onToggle}
-            onAction={onAction}
-        />
-    );
 }
 
 function GeneralConversationQuickActionDock({

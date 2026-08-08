@@ -18,3 +18,13 @@ export async function runWithOneTransientRetry<T>(
     return await action();
   }
 }
+
+export function tryStartActionFlight(flight: { current: boolean }) {
+  if (flight.current) return false;
+  flight.current = true;
+  return true;
+}
+
+export function finishActionFlight(flight: { current: boolean }) {
+  flight.current = false;
+}

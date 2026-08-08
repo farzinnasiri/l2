@@ -207,6 +207,49 @@ describe("coach sessions", () => {
     )).rejects.toThrow("General conversation not found");
   });
 
+  it("continues a shared conversation from the Reading Lab session", async () => {
+    const { learner, learningProfileId } = await fixture();
+    const generalSession = await learner.mutation(
+      api.domains.coaching.interface.createGeneral,
+      { learningProfileId },
+    );
+    await learner.mutation(internal.domains.coaching.interface.appendTurn, {
+      coachSessionId: generalSession.id,
+      clientTurnId: "general-turn",
+      expectedTurnCount: 0,
+      learnerContent: "Prima domanda",
+      coachContent: "Prima risposta",
+    });
+    const readingLab = await learner.mutation(
+      internal.domains.reading.lab_interface.createPending,
+      {
+        generalConversationId: generalSession.generalConversationId!,
+        clientRequestId: "reading-lab-request",
+        request: {
+          format: "article",
+          topic: "La citta",
+          topicSource: "custom",
+          length: "short",
+          difficulty: "adaptive",
+          language: "Italian",
+        },
+      },
+    );
+    const readingLabSession = await learner.query(api.domains.coaching.interface.get, {
+      coachSessionId: readingLab.session!.coachSessionId!,
+      learningProfileId,
+    });
+
+    expect(readingLabSession?.turnCount).toBe(1);
+    await expect(learner.mutation(internal.domains.coaching.interface.appendTurn, {
+      coachSessionId: readingLabSession!.id,
+      clientTurnId: "reading-lab-turn",
+      expectedTurnCount: readingLabSession!.turnCount,
+      learnerContent: "Seconda domanda",
+      coachContent: "Seconda risposta",
+    })).resolves.toMatchObject({ turnCount: 2 });
+  });
+
   it("accepts owned terms while rejecting empty, duplicate, and foreign focus", async () => {
     const { learner, learningProfileId, termIds, foreignTermId } = await fixture();
     const focused = await learner.mutation(api.domains.coaching.interface.createFocusedGeneral, {

@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { LanguageProfileSwitcher } from "@/domains/learning-profile/ui/language-profile-switcher";
 import { LanguageGlyphBackground } from "@/components/language-glyph-background";
+import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { useL2Coach, useL2Surface } from "@/domains/l2-presence/client/presence-context";
 import type { CoachSurfaceRef, OmnipresentCoachExperience } from "@/domains/l2-presence/model";
 
@@ -159,7 +160,7 @@ export default function FeedPage() {
                         <div className="mb-4 flex items-start justify-between gap-4">
                             <div>
                                 <h1 className="text-2xl font-bold tracking-tight">{READING_CONFIG.featureName}</h1>
-                                <p className="text-xs font-medium text-muted-foreground">Your daily and imported readings</p>
+                                <p className="text-xs font-medium text-muted-foreground"><AdaptiveText id="feed.subtitle" /></p>
                             </div>
                             <div className="flex items-center gap-2">
                             <LanguageProfileSwitcher />
@@ -216,19 +217,20 @@ export default function FeedPage() {
                                     <BookOpen className="w-10 h-10 text-muted-foreground" />
                                 </div>
                                 <h2 className="text-xl font-semibold mb-2">
-                                    {activeTab === 'today' ? 'No readings yet' :
-                                        activeTab === 'imports' ? 'No imported readings' :
-                                        activeTab === 'archive' ? 'No archived readings' :
-                                            'No bookmarks'}
+                                    <AdaptiveText id={
+                                        activeTab === 'today' ? 'feed.emptyTodayTitle' :
+                                        activeTab === 'imports' ? 'feed.emptyImportsTitle' :
+                                        activeTab === 'archive' ? 'feed.emptyArchiveTitle' :
+                                        'feed.emptyBookmarksTitle'
+                                    } />
                                 </h2>
                                 <p className="text-muted-foreground mb-6 max-w-sm">
-                                    {activeTab === 'today'
-                                        ? 'New reading assignments will appear here when they are available.'
-                                        : activeTab === 'imports'
-                                            ? 'Add photos, paste text, or choose a PDF to create your first reading.'
-                                        : activeTab === 'archive'
-                                            ? 'Completed content will appear here.'
-                                            : 'Bookmark readings you want to revisit later.'}
+                                    <AdaptiveText id={
+                                        activeTab === 'today' ? 'feed.emptyTodayBody' :
+                                        activeTab === 'imports' ? 'feed.emptyImportsBody' :
+                                        activeTab === 'archive' ? 'feed.emptyArchiveBody' :
+                                        'feed.emptyBookmarksBody'
+                                    } />
                                 </p>
                             </motion.div>
                         ) : (

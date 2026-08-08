@@ -1,0 +1,46 @@
+.surface {
+  position: relative;
+}
+
+/* The 1px catch of light along the top edge. This is what separates a bordered
+   box from an object sitting under a light source, so it brightens with the sun. */
+.surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0
+    oklch(1 0 0 / calc(0.05 + var(--daylight-elevation) * 0.06));
+  transition: box-shadow var(--duration-surface) var(--ease-out-quint);
+}
+
+/* Cast shadow that follows the sun: offset opposite the light, longer and
+   cooler at the ends of the day, tighter and warmer at noon. */
+.daylightShadow {
+  box-shadow:
+    calc(var(--daylight-x) * -7px)
+    calc(2px + var(--daylight-elevation) * 5px)
+    calc(12px + (1 - var(--daylight-elevation)) * 10px)
+    color-mix(in oklch, var(--daylight-tint) 20%, transparent);
+  transition: box-shadow var(--duration-surface) var(--ease-out-quint);
+}
+
+.sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    16rem 16rem at var(--sheen-x, 50%) var(--sheen-y, 50%),
+    oklch(1 0 0 / 0.06),
+    transparent 70%
+  );
+  transition: opacity var(--duration-surface) var(--ease-out-quint);
+}
+
+.surface[data-sheen="true"] .sheen {
+  opacity: 1;
+}

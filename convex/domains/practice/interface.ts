@@ -76,6 +76,7 @@ const startSession = mutation({
     sessionSize: practiceSizeValidator,
     mode: practiceModeValidator,
     learningActivityId: v.optional(v.id("masteryMissions")),
+    termIds: v.optional(v.array(v.id("terms"))),
   },
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(
@@ -95,7 +96,17 @@ const startSession = mutation({
       }
     }
     const candidates = await readPracticeCandidates(ctx, learningProfile._id);
-    const terms = selectPracticeTerms(candidates, sessionSize, mode, Date.now());
+    let terms: TermDoc[];
+    if (args.termIds?.length) {
+      const requestedIds = [...new Set(args.termIds)].slice(0, 10);
+      const requestedTerms = await Promise.all(requestedIds.map((termId) => ctx.db.get(termId)));
+      if (requestedTerms.some((term) => !term || term.learningProfileId !== learningProfile._id || term.isArchived)) {
+        throw new ConvexError("Practice terms are unavailable");
+      }
+      terms = requestedTerms as TermDoc[];
+    } else {
+      terms = selectPracticeTerms(candidates, sessionSize, mode, Date.now());
+    }
     if (!terms.length) {
       const hasTerms = candidates.length > 0;
       await emitSuccess(ctx, "practice_session_unavailable", String(userId), {
@@ -126,6 +137,7 @@ const startSession = mutation({
       "practice.requested_size": sessionSize,
       "practice.term_count": terms.length,
       "practice.from_mastery_mission": args.learningActivityId !== undefined,
+      "practice.from_reading_review": Boolean(args.termIds?.length),
     });
     return { sessionId, terms, hasTerms: true };
   },

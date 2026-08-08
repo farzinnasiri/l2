@@ -5,6 +5,10 @@ import { requireUserId } from "../identity/interface";
 
 type ReadCtx = QueryCtx | MutationCtx;
 
+function usesGeneralConversationTurns(mode: Doc<"coachSessions">["mode"]) {
+  return mode === "general" || mode === "reading_lab";
+}
+
 export async function requireOwnedGeneralConversation(
   ctx: ReadCtx,
   generalConversationId: Id<"chatSessions">,
@@ -33,7 +37,8 @@ export async function requireOwnedCoachSession(
   const generalConversation = coachSession.generalConversationId
     ? await ctx.db.get(coachSession.generalConversationId)
     : null;
-  if (coachSession.mode === "general" && (!generalConversation || generalConversation.learningProfileId !== learningProfile._id)) {
+  if (usesGeneralConversationTurns(coachSession.mode)
+    && (!generalConversation || generalConversation.learningProfileId !== learningProfile._id)) {
     throw new ConvexError("General conversation not found");
   }
   return { userId, learningProfile, coachSession, generalConversation };
@@ -68,7 +73,14 @@ export async function createGeneralCoachSession(
   return { coachSessionId, generalConversationId };
 }
 
-export function coachSessionView(coachSession: Doc<"coachSessions">) {
+export function coachSessionView(
+  coachSession: Doc<"coachSessions">,
+  generalConversation?: Doc<"chatSessions"> | null,
+) {
+  if (usesGeneralConversationTurns(coachSession.mode)
+    && (!generalConversation || generalConversation._id !== coachSession.generalConversationId)) {
+    throw new ConvexError("General conversation not found");
+  }
   return {
     id: coachSession._id,
     learningProfileId: coachSession.learningProfileId,
@@ -76,7 +88,11 @@ export function coachSessionView(coachSession: Doc<"coachSessions">) {
     origin: coachSession.origin ?? "chat",
     status: coachSession.status ?? "active" as const,
     historyVisible: coachSession.historyVisible,
-    turnCount: coachSession.turnCount,
+    // Conversation-capable modes share one message stream. Its counter is the
+    // concurrency token; a mode-specific session counter cannot represent it.
+    turnCount: usesGeneralConversationTurns(coachSession.mode)
+      ? generalConversation!.turnCount
+      : coachSession.turnCount,
     generalConversationId: coachSession.generalConversationId,
     readingLabSessionId: coachSession.readingLabSessionId,
     roleplaySessionId: coachSession.roleplaySessionId,

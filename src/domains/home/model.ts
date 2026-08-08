@@ -1,3 +1,5 @@
+import type { AdaptiveCopyId } from "@/domains/learning-profile/adaptive-copy";
+
 export type ConsistencyMessageInput = {
   activeDaysThisWeek: number;
   battery: number;
@@ -29,8 +31,8 @@ export type HomeCompanionStateInput = {
   localHour: number;
 };
 
-function named(firstName: string | null, withName: (name: string) => string, withoutName: string) {
-  return firstName ? withName(firstName) : withoutName;
+function named(firstName: string | null, withNameId: AdaptiveCopyId, withoutNameId: AdaptiveCopyId) {
+  return firstName ? withNameId : withoutNameId;
 }
 
 function stableIndex(seed: string, length: number) {
@@ -39,8 +41,21 @@ function stableIndex(seed: string, length: number) {
   return Math.abs(hash) % length;
 }
 
-export function selectHomeGreeting(input: HomeGreetingInput) {
-  const greetings: string[] = [];
+export type HomeGreetingSelection = {
+  copyId: AdaptiveCopyId;
+  name: string | null;
+  lang: string;
+};
+
+/**
+ * Picks a greeting variant deterministically from the day's context. Returns
+ * a phrase id plus its substitution values rather than a rendered string —
+ * the caller resolves the id through the adaptive-copy registry (English or
+ * the learner's target language, depending on level) and fills `{name}`/
+ * `{lang}` in afterward, so the same variant pool works in every language.
+ */
+export function selectHomeGreeting(input: HomeGreetingInput): HomeGreetingSelection {
+  const greetings: AdaptiveCopyId[] = [];
   const { firstName, localHour } = input;
   const timeOfDay = localHour < 12 ? "morning" : localHour < 18 ? "afternoon" : localHour < 21 ? "evening" : "night";
   const activeToday = input.todayActivity.reviewedTerms > 0
@@ -49,50 +64,50 @@ export function selectHomeGreeting(input: HomeGreetingInput) {
 
   if (timeOfDay === "morning") {
     greetings.push(
-      named(firstName, (name) => `Heyyy, ${name}. Good morning ☀️`, "Heyyy. Good morning ☀️"),
-      "Look at you, up with the verbs.",
-      `Coffee and ${input.languageLabel} time? ☕`,
-      named(firstName, (name) => `Morning, ${name}. You’re becoming a regular around here.`, "Morning. You’re becoming a regular around here."),
+      named(firstName, "greeting.morning.heyyyNamed", "greeting.morning.heyyyAnon"),
+      "greeting.morning.upWithVerbs",
+      "greeting.morning.coffeeTime",
+      named(firstName, "greeting.morning.regularNamed", "greeting.morning.regularAnon"),
     );
   } else if (timeOfDay === "afternoon") {
     greetings.push(
-      named(firstName, (name) => `Oh hey, ${name}. How’s the day treating you?`, "Oh hey. How’s the day treating you?"),
-      "Look who dropped by.",
-      `A little afternoon ${input.languageLabel}, huh?`,
+      named(firstName, "greeting.afternoon.ohHeyNamed", "greeting.afternoon.ohHeyAnon"),
+      "greeting.afternoon.droppedBy",
+      "greeting.afternoon.littleLang",
     );
   } else if (timeOfDay === "evening") {
-    greetings.push(named(firstName, (name) => `Evening, ${name} 🌙`, "Evening 🌙"));
+    greetings.push(named(firstName, "greeting.evening.named", "greeting.evening.anon"));
   } else {
     greetings.push(
-      "Hey, night owl 🦉",
-      named(firstName, (name) => `Heyyy. ${name} the night owl returns.`, "Heyyy. The night owl returns."),
-      "Welcome to the late-night language club.",
-      "You again, night owl? I like it.",
+      "greeting.night.owl",
+      named(firstName, "greeting.night.returnsNamed", "greeting.night.returnsAnon"),
+      "greeting.night.lateNightClub",
+      "greeting.night.likeIt",
     );
   }
 
   if (input.daysSinceActivity !== null && input.daysSinceActivity >= 14) {
     greetings.push(
-      "Well, well, well… look who’s back.",
-      "Hey, stranger. It’s genuinely good to see you.",
+      "greeting.return.wellWellWell",
+      "greeting.return.stranger",
     );
   } else if (input.daysSinceActivity !== null && input.daysSinceActivity >= 3) {
     greetings.push(
-      named(firstName, (name) => `Back at it, ${name}.`, "Back at it!"),
-      named(firstName, (name) => `${name} returns!`, "Look who returns!"),
+      named(firstName, "greeting.return.backAtItNamed", "greeting.return.backAtItAnon"),
+      named(firstName, "greeting.return.returnsNamed", "greeting.return.returnsAnon"),
     );
   }
 
-  if (activeToday) greetings.push("Back for more? I had a feeling.");
+  if (activeToday) greetings.push("greeting.activeToday.backForMore");
 
   if (input.battery >= 80) {
-    greetings.push(named(firstName, (name) => `Fully charged and looking dangerous, ${name} ⚡`, "Fully charged and looking dangerous ⚡"));
+    greetings.push(named(firstName, "greeting.battery.chargedNamed", "greeting.battery.chargedAnon"));
   } else if (input.battery < 35) {
-    greetings.push("Your language battery looks a little sleepy today. Relatable.");
+    greetings.push("greeting.battery.sleepy");
   }
 
   if (input.localDay === 0 || input.localDay === 6) {
-    greetings.push(named(firstName, (name) => `Weekend ${name} has entered the chat ✨`, "Weekend mode has entered the chat ✨"));
+    greetings.push(named(firstName, "greeting.weekend.namedMode", "greeting.weekend.anonMode"));
   }
 
   const contextSeed = [
@@ -104,7 +119,11 @@ export function selectHomeGreeting(input: HomeGreetingInput) {
     input.daysSinceActivity ?? "new",
     activeToday ? "active" : "resting",
   ].join("|");
-  return greetings[stableIndex(contextSeed, greetings.length)];
+  return {
+    copyId: greetings[stableIndex(contextSeed, greetings.length)],
+    name: firstName,
+    lang: input.languageLabel,
+  };
 }
 
 export function selectHomeCompanionExpression(input: HomeCompanionStateInput) {

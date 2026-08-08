@@ -1,5 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "../../_generated/server";
+import type { MutationCtx } from "../../_generated/server";
+import type { Id } from "../../_generated/dataModel";
 import {
   srsLevelValidator,
   termMeaningValidator,
@@ -126,13 +128,19 @@ const create = mutation({
   },
 });
 
-const addOrAppendMeaning = mutation({
+export async function addOrAppendTermMeaning(
+  ctx: MutationCtx,
   args: {
-    learningProfileId: v.id("learningProfiles"),
-    term: v.string(),
-    meaning: termMeaningValidator,
+    learningProfileId: Id<"learningProfiles">;
+    term: string;
+    meaning: {
+      translation: string;
+      grammaticalContext?: string;
+      contextPhrase?: string;
+      contextTranslation?: string;
+    };
   },
-  handler: async (ctx, args) => {
+) {
     const { userId, learningProfile } = await requireCompletedLearningProfile(
       ctx,
       args.learningProfileId,
@@ -192,7 +200,15 @@ const addOrAppendMeaning = mutation({
       "term.restored": false,
     });
     return { id, created: true, duplicate: false, restored: false };
+}
+
+const addOrAppendMeaning = mutation({
+  args: {
+    learningProfileId: v.id("learningProfiles"),
+    term: v.string(),
+    meaning: termMeaningValidator,
   },
+  handler: addOrAppendTermMeaning,
 });
 
 const update = mutation({

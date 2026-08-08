@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { SURFACE_CARD } from "@/constants/ui";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { PRACTICE_MODE_OPTIONS } from "@/domains/practice/ui/practice-mode-options";
+import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { PRACTICE_MOTION } from "./practice-motion";
 
 interface ModeSelectionCardProps {
@@ -62,7 +63,7 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                     transition={{ delay: 0.1 }}
                     className="mb-8 text-sm font-medium text-muted-foreground"
                 >
-                    Choose the review style for this session
+                    <AdaptiveText id="practice.chooseReviewStyle" />
                 </motion.p>
 
                 {/* Carousel with Navigation */}

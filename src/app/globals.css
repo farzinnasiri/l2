@@ -5,6 +5,19 @@ html[data-theme-color-pending="true"] body {
   visibility: hidden;
 }
 
+@layer utilities {
+  html[data-reading-focus="true"] [data-app-header],
+  html[data-reading-focus="true"] [data-navigation-dock] {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+
+  html[data-reading-focus="true"] [data-reading-workspace-content="true"] {
+    padding-top: 1rem;
+  }
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -66,6 +79,12 @@ html[data-theme-color-pending="true"] body {
   --duration-fast: 160ms;
   --duration-ui: 220ms;
   --duration-surface: 280ms;
+  /* Overwritten by DaylightProvider from the learner's local hour. These
+     defaults are night, so a no-JS render still looks deliberate. */
+  --daylight-elevation: 0;
+  --daylight-warmth: 0.08;
+  --daylight-x: 0;
+  --daylight-tint: oklch(0.45 0.06 258);
   --background: oklch(0.995 0.004 252);
   --foreground: oklch(0.17 0.008 252);
   --card: oklch(0.999 0.003 252);

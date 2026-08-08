@@ -1,0 +1,58 @@
+.path {
+  position: relative;
+}
+
+.particle {
+  position: absolute;
+  height: 4px;
+  width: 4px;
+  border-radius: 9999px;
+  background: var(--primary);
+  box-shadow: 0 0 10px color-mix(in oklch, var(--primary) 60%, transparent);
+  transform: translateX(-50%);
+}
+
+.pathHorizontal .particle {
+  top: 50%;
+  margin-top: -2px;
+  animation: level-particle-x 1100ms var(--ease-in-out-quint) forwards;
+}
+
+@keyframes level-particle-x {
+  from {
+    left: 0;
+    opacity: 0;
+  }
+
+  18%,
+  82% {
+    opacity: 1;
+  }
+
+  to {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+.pathVertical .particle {
+  left: 0;
+  animation: level-particle-y 1100ms var(--ease-in-out-quint) forwards;
+}
+
+@keyframes level-particle-y {
+  from {
+    top: 0;
+    opacity: 0;
+  }
+
+  18%,
+  82% {
+    opacity: 1;
+  }
+
+  to {
+    top: 100%;
+    opacity: 0;
+  }
+}

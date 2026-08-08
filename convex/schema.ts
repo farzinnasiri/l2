@@ -23,6 +23,8 @@ import {
   practiceSizeValidator,
   proficiencyLevelValidator,
   readingLabRequestValidator,
+  readingLabOrientationValidator,
+  readingComprehensionEstimateValidator,
   readingLabScenarioValidator,
   readingLabStatusValidator,
   readingImportKindValidator,
@@ -725,6 +727,7 @@ export default defineSchema({
     topic: v.optional(v.string()),
     hook: v.optional(v.string()),
     paragraphs: v.optional(v.array(readingParagraphValidator)),
+    orientation: v.optional(readingLabOrientationValidator),
     coachPrompt: v.optional(v.string()),
     wordCount: v.optional(v.number()),
     estimatedReadTime: v.optional(v.number()),
@@ -735,11 +738,26 @@ export default defineSchema({
     readProgress: v.optional(v.number()),
     startedReadingAt: v.optional(v.number()),
     consumedAt: v.optional(v.number()),
+    comprehensionEstimate: v.optional(readingComprehensionEstimateValidator),
+    comprehensionRecordedAt: v.optional(v.number()),
     masteryMissionId: v.optional(v.id("masteryMissions")),
   })
     .index("by_learningProfileId_and_status_and_createdAt", ["learningProfileId", "status", "createdAt"])
     .index("by_sessionId_and_createdAt", ["sessionId", "createdAt"])
     .index("by_sessionId_and_clientRequestId", ["sessionId", "clientRequestId"]),
+
+  readingLabGlosses: defineTable({
+    readingLabSessionId: v.id("readingLabPieces"),
+    learningProfileId: v.id("learningProfiles"),
+    selectionKey: v.string(),
+    selectedText: v.string(),
+    contextSentence: v.string(),
+    term: v.string(),
+    translation: v.string(),
+    grammaticalContext: v.string(),
+    contextTranslation: v.string(),
+    createdAt: v.number(),
+  }).index("by_readingLabSessionId_and_selectionKey", ["readingLabSessionId", "selectionKey"]),
 
   roleplaySessions: defineTable({
     learningProfileId: v.id("learningProfiles"),

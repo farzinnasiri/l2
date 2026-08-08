@@ -86,6 +86,8 @@ import type * as domains_practice_results from "../domains/practice/results.js";
 import type * as domains_practice_selection from "../domains/practice/selection.js";
 import type * as domains_reading_actions_interface from "../domains/reading/actions_interface.js";
 import type * as domains_reading_coach_context from "../domains/reading/coach_context.js";
+import type * as domains_reading_gloss_actions_interface from "../domains/reading/gloss_actions_interface.js";
+import type * as domains_reading_gloss_interface from "../domains/reading/gloss_interface.js";
 import type * as domains_reading_import_actions_interface from "../domains/reading/import_actions_interface.js";
 import type * as domains_reading_import_http_interface from "../domains/reading/import_http_interface.js";
 import type * as domains_reading_import_interface from "../domains/reading/import_interface.js";
@@ -218,6 +220,8 @@ declare const fullApi: ApiFromModules<{
   "domains/practice/selection": typeof domains_practice_selection;
   "domains/reading/actions_interface": typeof domains_reading_actions_interface;
   "domains/reading/coach_context": typeof domains_reading_coach_context;
+  "domains/reading/gloss_actions_interface": typeof domains_reading_gloss_actions_interface;
+  "domains/reading/gloss_interface": typeof domains_reading_gloss_interface;
   "domains/reading/import_actions_interface": typeof domains_reading_import_actions_interface;
   "domains/reading/import_http_interface": typeof domains_reading_import_http_interface;
   "domains/reading/import_interface": typeof domains_reading_import_interface;
