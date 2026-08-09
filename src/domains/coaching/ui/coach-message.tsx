@@ -204,7 +204,11 @@ export function CoachMessageBubble({
             onTextSelection({
                 text: selectedText,
                 context: extractSelectionContext(content, selectedText),
-                position: { x: rect.left + rect.width / 2, y: rect.top },
+                position: {
+                    x: rect.left + rect.width / 2,
+                    top: rect.top,
+                    bottom: rect.bottom,
+                },
             });
         }, 0);
     }, [content, onTextSelection]);

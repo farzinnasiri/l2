@@ -2,6 +2,10 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
+import {
+  resolveReadingLabCoachContext,
+  resolveReadingLabListCoachContext,
+} from "./coach_context";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 
@@ -71,6 +75,96 @@ async function readyReadingFixture() {
 }
 
 describe("Reading Lab completion state", () => {
+  it("provides verified Reading Lab list and text context to the omnipresent coach", async () => {
+    const { t, learningProfileId, readingLabSessionId } = await readyReadingFixture();
+
+    const result = await t.run(async (ctx) => {
+      const profile = await ctx.db.get(learningProfileId);
+      if (!profile) throw new Error("Missing test profile");
+      const list = await resolveReadingLabListCoachContext(ctx, profile, {
+        kind: "reading_lab_list",
+        readingLabSessionIds: [readingLabSessionId],
+      });
+      const reading = await resolveReadingLabCoachContext(ctx, profile, {
+        kind: "reading_lab",
+        readingLabSessionId,
+        selectedText: "legami forti",
+        contextSentence: "L'orto crea legami forti.",
+      });
+      return { list, reading };
+    });
+
+    expect(result.list).toMatchObject({
+      kind: "reading_lab_list",
+      facts: [expect.stringContaining("Un orto")],
+    });
+    expect(result.reading).toMatchObject({
+      kind: "reading_lab",
+      label: "Un orto",
+      facts: expect.arrayContaining([expect.stringContaining("legami forti")]),
+      material: expect.arrayContaining([
+        expect.objectContaining({ label: "Reading Lab text", text: "L'orto crea legami forti." }),
+      ]),
+    });
+  });
+
+  it("lists ready historical readings newest first and excludes unfinished work", async () => {
+    const { asUser, t, learningProfileId } = await readyReadingFixture();
+    await t.run(async (ctx) => {
+      const sessionId = await ctx.db.insert("chatSessions", {
+        learningProfileId,
+        turnCount: 0,
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      const request = {
+        format: "essay" as const,
+        topic: "History",
+        topicSource: "custom" as const,
+        length: "short" as const,
+        difficulty: "adaptive" as const,
+        language: "Italian",
+      };
+      await ctx.db.insert("readingLabPieces", {
+        learningProfileId,
+        sessionId,
+        status: "ready",
+        request,
+        title: "An older reading",
+        paragraphs: [{
+          text: "Una lettura storica.",
+          markdown: "Una lettura storica.",
+          translation: "A historical reading.",
+          sentences: [{
+            text: "Una lettura storica.",
+            translation: "A historical reading.",
+            index: 0,
+          }],
+          index: 0,
+        }],
+        createdAt: 1,
+        updatedAt: 1,
+        completedAt: 1,
+      });
+      await ctx.db.insert("readingLabPieces", {
+        learningProfileId,
+        sessionId,
+        status: "drafting",
+        request,
+        createdAt: 2,
+        updatedAt: 2,
+        completedAt: null,
+      });
+    });
+
+    const result = await asUser.query(api.domains.reading.lab_interface.listReadySessions, {
+      learningProfileId,
+      paginationOpts: { cursor: null, numItems: 20 },
+    });
+
+    expect(result.page.map((reading) => reading.title)).toEqual(["Un orto", "An older reading"]);
+  });
+
   it("persists the transition from orientation into the reading", async () => {
     const { asUser, t, readingLabSessionId } = await readyReadingFixture();
 
@@ -122,6 +216,49 @@ describe("Reading Lab completion state", () => {
       selectedText: "testo inventato",
       contextSentence: "Questo e testo inventato.",
     })).rejects.toThrow("Select text from the original reading");
+  });
+
+  it("validates visible sentence selections when the legacy paragraph aggregate is stale", async () => {
+    const { asUser, t, learningProfileId, readingLabSessionId } = await readyReadingFixture();
+    await t.run(async (ctx) => ctx.db.patch(readingLabSessionId, {
+      paragraphs: [{
+        text: "Legacy aggregate text.",
+        markdown: "Legacy aggregate text.",
+        translation: "Legacy aggregate text.",
+        sentences: [{
+          text: "L'orto crea legami forti.",
+          translation: "The garden creates strong bonds.",
+          index: 0,
+        }],
+        index: 0,
+      }],
+    }));
+
+    await expect(asUser.query(internal.domains.reading.gloss_interface.getContext, {
+      readingLabSessionId,
+      selectedText: "legami forti",
+      contextSentence: "L'orto crea legami forti.",
+    })).resolves.toBeTruthy();
+
+    await expect(t.run(async (ctx) => {
+      const profile = await ctx.db.get(learningProfileId);
+      if (!profile) throw new Error("Missing test profile");
+      return await resolveReadingLabCoachContext(ctx, profile, {
+        kind: "reading_lab",
+        readingLabSessionId,
+        selectedText: "legami forti",
+        contextSentence: "L'orto crea legami forti.",
+      });
+    })).resolves.toMatchObject({
+      kind: "reading_lab",
+      label: "Un orto",
+      material: expect.arrayContaining([
+        expect.objectContaining({
+          label: "Reading Lab text",
+          text: "L'orto crea legami forti.",
+        }),
+      ]),
+    });
   });
 
   it("keeps saved-term practice links durable and filters archived terms", async () => {

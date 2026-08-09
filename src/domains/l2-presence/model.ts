@@ -38,6 +38,16 @@ export type CoachSurfaceRef =
       contextSentence?: string;
     }
   | {
+      kind: "reading_lab_list";
+      readingLabSessionIds: Id<"readingLabPieces">[];
+    }
+  | {
+      kind: "reading_lab";
+      readingLabSessionId: Id<"readingLabPieces">;
+      selectedText?: string;
+      contextSentence?: string;
+    }
+  | {
       kind: "practice";
       phase: PracticeSurfacePhase;
       practiceSessionId?: Id<"practiceSessions">;
@@ -116,6 +126,8 @@ export function coachSurfaceScopeKey(surface: CoachSurfaceRef) {
     case "home": return "home";
     case "reading_list": return `reading-list:${surface.filter}`;
     case "reading": return `reading:${surface.readingId}`;
+    case "reading_lab_list": return "reading-lab-list";
+    case "reading_lab": return `reading-lab:${surface.readingLabSessionId}`;
     case "practice": return surface.taskId
       ? `practice:${surface.practiceSessionId ?? "setup"}:task:${surface.taskId}`
       : `practice:${surface.practiceSessionId ?? "setup"}:${surface.phase}`;

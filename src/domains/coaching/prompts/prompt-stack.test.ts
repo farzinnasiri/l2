@@ -141,6 +141,24 @@ describe("coach prompt stack", () => {
     expect(prompt).not.toContain("open conversation");
   });
 
+  it("grounds Reading Lab surface help in the verified generated text", () => {
+    const prompt = buildCoachSurfacePrompt({
+      version: 2,
+      kind: "reading_lab",
+      label: "Un orto",
+      facts: ["The learner selected ‘legami forti’."],
+      transientState: [],
+      material: [{ kind: "product_content", label: "Reading Lab text", text: "L'orto crea legami forti." }],
+      omissions: [],
+      diagnostics: { characters: 28, truncated: false, omissionCodes: [] },
+      resolvedAt: 1,
+    } satisfies CoachSurfaceContext);
+
+    expect(prompt).toContain("CURRENT ACTIVITY: HELP WITH UN ORTO");
+    expect(prompt).toContain("prioritize any selected passage");
+    expect(prompt).toContain("L'orto crea legami forti.");
+  });
+
   it("reports the revised stack and mode prompt in telemetry", () => {
     const messages = buildCoachPromptStack({
       profile: profile(),

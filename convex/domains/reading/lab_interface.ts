@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { paginationOptsValidator } from "convex/server";
 import { internalMutation, mutation, query } from "../../_generated/server";
 import type { MutationCtx } from "../../_generated/server";
 import type { Doc } from "../../_generated/dataModel";
@@ -85,6 +86,14 @@ const getForConversation = query({
   },
 });
 
+const getSession = query({
+  args: { id: v.id("readingLabPieces") },
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedReadingLabSession(ctx, args.id);
+    return session;
+  },
+});
+
 const listRecent = query({
   args: { learningProfileId: v.id("learningProfiles") },
   handler: async (ctx, args) => {
@@ -94,6 +103,21 @@ const listRecent = query({
       .withIndex("by_learningProfileId_and_status_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", "ready"))
       .order("desc")
       .take(READING_LAB_LIMITS.listLimit);
+  },
+});
+
+const listReadySessions = query({
+  args: {
+    learningProfileId: v.id("learningProfiles"),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (ctx, args) => {
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    return await ctx.db
+      .query("readingLabPieces")
+      .withIndex("by_learningProfileId_and_status_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", "ready"))
+      .order("desc")
+      .paginate(args.paginationOpts);
   },
 });
 
@@ -347,7 +371,9 @@ const fail = internalMutation({
 
 export {
   getForConversation,
+  getSession,
   listRecent,
+  listReadySessions,
   markFailed,
   createPending,
   markRead,

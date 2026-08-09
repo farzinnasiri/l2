@@ -2,10 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { ReadingParagraph } from "./model";
 import {
     readingLabPlaybackSegments,
-    parseReadingLabPlaybackSegmentId,
-  paragraphPlaybackSegments,
-  playbackPosition,
-  sentencePlaybackSegments,
+    playbackNavigationPosition,
+    playbackPosition,
+    sentencePlaybackSegments,
 } from "./playback";
 import type { ReadingLabSession } from "./model";
 
@@ -39,38 +38,50 @@ describe("reading playback", () => {
 
         expect(readingLabPlaybackSegments(session, true)).toEqual([
             { id: "reading-lab-p-0-s-0-source", text: "Buongiorno.", language: "Italian" },
-            { id: "reading-lab-p-0-s-0-translation", text: "Good morning.", language: "English" },
+            {
+                id: "reading-lab-p-0-s-0-translation",
+                text: "Good morning.",
+                language: "English",
+                sourceSegmentId: "reading-lab-p-0-s-0-source",
+            },
         ]);
     });
 
-    it("parses Reading Lab segment IDs through the shared contract", () => {
-        expect(parseReadingLabPlaybackSegmentId("reading-lab-p-2-s-4-translation")).toEqual({
-            paragraphIndex: 2,
-            sentenceIndex: 4,
-            kind: "translation",
-        });
-        expect(parseReadingLabPlaybackSegmentId("p-2-s-4")).toBeNull();
-    });
     it("keeps target and translation adjacent in both reading modes", () => {
         expect(sentencePlaybackSegments(paragraphs, true)).toEqual([
             { id: "p-0-s-0", text: "Uno." },
-            { id: "p-0-s-0-translation", text: "One.", language: "English" },
+            { id: "p-0-s-0-translation", text: "One.", language: "English", sourceSegmentId: "p-0-s-0" },
             { id: "p-0-s-1", text: "Due." },
-            { id: "p-0-s-1-translation", text: "Two.", language: "English" },
+            { id: "p-0-s-1-translation", text: "Two.", language: "English", sourceSegmentId: "p-0-s-1" },
             { id: "p-1-s-0", text: "Tre." },
-            { id: "p-1-s-0-translation", text: "Three.", language: "English" },
-        ]);
-        expect(paragraphPlaybackSegments(paragraphs, true)).toEqual([
-            { id: "p-0-paragraph", text: "Uno. Due." },
-            { id: "p-0-paragraph-translation", text: "One. Two.", language: "English" },
-            { id: "p-1-paragraph", text: "Tre." },
-            { id: "p-1-paragraph-translation", text: "Three.", language: "English" },
+            { id: "p-1-s-0-translation", text: "Three.", language: "English", sourceSegmentId: "p-1-s-0" },
         ]);
     });
 
     it("maps a spoken segment back to one visible reading position", () => {
         expect(playbackPosition("p-2-s-4")).toEqual({ paragraphIndex: 2, sentenceIndex: 4 });
         expect(playbackPosition("p-2-s-4-translation")).toEqual({ paragraphIndex: 2, sentenceIndex: 4 });
-        expect(playbackPosition("p-2-paragraph-translation")).toEqual({ paragraphIndex: 2, sentenceIndex: 0 });
+        expect(playbackPosition("unrelated-segment")).toBeNull();
     });
+
+    it("navigates visible source sentences while translations stay adjacent", () => {
+        const segments = sentencePlaybackSegments(paragraphs, true);
+
+        expect(playbackNavigationPosition(segments, "p-0-s-0")).toMatchObject({
+            currentPosition: 0,
+            previousIndex: null,
+            nextIndex: 2,
+        });
+        expect(playbackNavigationPosition(segments, "p-0-s-1")).toMatchObject({
+            currentPosition: 1,
+            previousIndex: 0,
+            nextIndex: 4,
+        });
+        expect(playbackNavigationPosition(segments, null, 4)).toMatchObject({
+            currentPosition: 2,
+            previousIndex: 2,
+            nextIndex: null,
+        });
+    });
+
 });

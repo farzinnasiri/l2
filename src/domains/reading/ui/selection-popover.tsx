@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bookmark, Check, Loader2, MessageCircle, Search, X } from "lucide-react";
+import { Bookmark, Check, Loader2, MessageCircle, Search, Volume2, VolumeX, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAction, useMutation } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
@@ -11,17 +11,17 @@ import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { cn } from "@/lib/utils";
-import type { ContextAwareMeaning } from "@/domains/reading/model";
+import type { ContextAwareMeaning, ReadingSelection } from "@/domains/reading/model";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { captureReadingLabInteraction } from "@/domains/reading/client/reading-lab-observability";
+import { useTTS } from "@/platform/audio/tts-context";
 
 interface ReadingSelectionPopoverProps {
   selectedText: string;
   contextSentence: string;
-  position: { x: number; y: number };
+  position: ReadingSelection["position"];
   onClose: () => void;
   onAskAI?: (selection: { text: string; context: string }) => void;
-  showAskAI?: boolean;
   readingLabSessionId?: Id<"readingLabPieces">;
 }
 
@@ -29,22 +29,31 @@ type PopoverMode = "actions" | "explain";
 
 const CARD_WIDTH = 390;
 const EDGE_GUTTER = 18;
+const SELECTION_GAP = 12;
+const COMPACT_HEIGHT = 60;
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
 
-function getAnchorPosition(position: { x: number; y: number }, expanded: boolean) {
-  if (typeof window === "undefined") return { left: position.x, top: position.y };
+function getAnchorPosition(position: ReadingSelection["position"], expanded: boolean, canAskL2: boolean) {
+  if (typeof window === "undefined") return { left: position.x, top: position.bottom + SELECTION_GAP };
 
-  const width = expanded ? Math.min(CARD_WIDTH, window.innerWidth - EDGE_GUTTER * 2) : 260;
+  const collapsedWidth = canAskL2 ? 330 : 220;
+  const width = expanded
+    ? Math.min(CARD_WIDTH, window.innerWidth - EDGE_GUTTER * 2)
+    : Math.min(collapsedWidth, window.innerWidth - EDGE_GUTTER * 2);
   const left = clamp(position.x, EDGE_GUTTER + width / 2, window.innerWidth - EDGE_GUTTER - width / 2);
-  const desiredTop = expanded ? position.y + 18 : position.y - 18;
-  const top = expanded
-    ? clamp(desiredTop, 88, window.innerHeight - 440)
-    : clamp(desiredTop, 88, window.innerHeight - 150);
+  const availableAbove = Math.max(0, position.top - SELECTION_GAP - EDGE_GUTTER);
+  const availableBelow = Math.max(0, window.innerHeight - position.bottom - SELECTION_GAP - EDGE_GUTTER);
+  const placeAbove = expanded
+    ? availableAbove > availableBelow
+    : availableAbove >= COMPACT_HEIGHT;
+  const maxHeight = placeAbove ? availableAbove : availableBelow;
 
-  return { left, top };
+  return placeAbove
+    ? { left, bottom: window.innerHeight - position.top + SELECTION_GAP, maxHeight }
+    : { left, top: position.bottom + SELECTION_GAP, maxHeight };
 }
 
 export function ReadingSelectionPopover({
@@ -53,12 +62,18 @@ export function ReadingSelectionPopover({
   position,
   onClose,
   onAskAI,
-  showAskAI = true,
   readingLabSessionId,
 }: ReadingSelectionPopoverProps) {
   const { user } = useAuth();
   const { learningProfileId } = useLanguage();
   const { playSound } = useSoundEffects();
+  const {
+    play: playSelectedText,
+    stop: stopSelectedText,
+    isPlaying: isTTSPlaying,
+    isLoading: isTTSLoading,
+    currentText: currentTTSText,
+  } = useTTS();
   const getTermMeaning = useAction(api.platform.ai.interface.getTermMeaning);
   const getQuickGloss = useAction(api.domains.reading.gloss_actions_interface.getQuickGloss);
   const addOrAppendMeaning = useMutation(api.domains.vocabulary.interface.addOrAppendMeaning);
@@ -73,10 +88,19 @@ export function ReadingSelectionPopover({
   const latestMeaningRequestRef = useRef("");
 
   const expanded = mode === "explain";
-  const anchor = useMemo(() => getAnchorPosition(position, expanded), [position, expanded]);
+  const anchor = useMemo(() => getAnchorPosition(position, expanded, Boolean(onAskAI)), [position, expanded, onAskAI]);
   const explanatoryText = meaning?.grammaticalContext?.trim() ?? "";
   const resolvedTerm = meaning?.term ?? selectedText;
   const selectionKey = `${selectedText}\n${contextSentence}`;
+  const isSelectedTextActive = currentTTSText === selectedText;
+  const isSelectedTextPlaying = isSelectedTextActive && isTTSPlaying;
+  const isSelectedTextLoading = isSelectedTextActive && isTTSLoading;
+  const explanationAudioText = meaning
+    ? [meaning.translation, explanatoryText, meaning.contextTranslation].filter(Boolean).join("\n")
+    : "";
+  const isExplanationActive = Boolean(explanationAudioText) && currentTTSText === explanationAudioText;
+  const isExplanationPlaying = isExplanationActive && isTTSPlaying;
+  const isExplanationLoading = isExplanationActive && isTTSLoading;
 
   const fetchMeaning = useCallback(async () => {
     if (meaning || loading) return;
@@ -118,13 +142,33 @@ export function ReadingSelectionPopover({
   };
 
   const handleAskAI = () => {
-    if (onAskAI) {
-      if (readingLabSessionId) captureReadingLabInteraction(readingLabSessionId, "ask_l2");
-      onAskAI({ text: selectedText, context: contextSentence });
-      onClose();
+    if (!onAskAI) return;
+    if (readingLabSessionId) captureReadingLabInteraction(readingLabSessionId, "ask_l2");
+    onAskAI({ text: selectedText, context: contextSentence });
+    onClose();
+  };
+
+  const handleExplanationListen = () => {
+    if (!explanationAudioText || isExplanationLoading) return;
+    if (isExplanationPlaying) {
+      stopSelectedText();
+      playSound("interaction.toggle");
       return;
     }
-    toast.info("Ask AI is coming next.");
+    playSound("interaction.confirm");
+    void playSelectedText(explanationAudioText, { languageOverride: "English" });
+  };
+
+  const handleListen = () => {
+    if (isSelectedTextPlaying) {
+      stopSelectedText();
+      playSound("interaction.toggle");
+      return;
+    }
+    if (isSelectedTextLoading) return;
+    playSound("interaction.confirm");
+    void playSelectedText(selectedText);
+    if (readingLabSessionId) captureReadingLabInteraction(readingLabSessionId, "selection_listen");
   };
 
   const handleSave = useCallback(async () => {
@@ -208,6 +252,7 @@ export function ReadingSelectionPopover({
         style={{
           left: anchor.left,
           top: anchor.top,
+          bottom: anchor.bottom,
           width: expanded ? Math.min(CARD_WIDTH, window.innerWidth - EDGE_GUTTER * 2) : "auto",
         }}
         className={cn(
@@ -216,7 +261,7 @@ export function ReadingSelectionPopover({
         )}
       >
         {mode === "actions" ? (
-          <motion.div layout className="flex items-center gap-1.5 p-1.5">
+          <motion.div layout className="flex max-w-[calc(100vw-2.25rem)] items-center gap-1.5 overflow-x-auto p-1.5">
             <button
               type="button"
               onClick={openExplain}
@@ -225,7 +270,22 @@ export function ReadingSelectionPopover({
               <Search className="size-4 text-primary" />
               Explain
             </button>
-            {showAskAI && (
+            <span className="h-7 w-px bg-border" />
+            <button
+              type="button"
+              onClick={handleListen}
+              disabled={isTTSLoading && !isSelectedTextActive}
+              aria-label={isSelectedTextPlaying ? "Stop selected text" : "Listen to selected text"}
+              className="flex items-center gap-2 rounded-full px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-muted/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.98] disabled:opacity-50"
+            >
+              {isSelectedTextLoading
+                ? <Loader2 className="size-4 animate-spin text-primary" />
+                : isSelectedTextPlaying
+                  ? <VolumeX className="size-4 text-primary" />
+                  : <Volume2 className="size-4 text-primary" />}
+              {isSelectedTextPlaying ? "Stop" : "Listen"}
+            </button>
+            {onAskAI && (
               <>
                 <span className="h-7 w-px bg-border" />
                 <button
@@ -240,20 +300,38 @@ export function ReadingSelectionPopover({
             )}
           </motion.div>
         ) : (
-          <motion.div layout className="max-h-[min(28rem,calc(100vh-8rem))] overflow-y-auto">
+          <motion.div layout style={{ maxHeight: anchor.maxHeight }} className="overflow-y-auto">
             <div className="flex items-center justify-between gap-3 border-b border-border/50 px-4 py-3">
               <div className="flex min-w-0 items-center gap-2">
                 <Search className="size-4 shrink-0 text-primary" />
                 <span className="truncate text-sm font-bold">{resolvedTerm}</span>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close explanation"
-                className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-              >
-                <X className="size-4" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                {meaning && (
+                  <button
+                    type="button"
+                    onClick={handleExplanationListen}
+                    disabled={isTTSLoading && !isExplanationActive}
+                    aria-label={isExplanationPlaying ? "Stop explanation" : "Listen to explanation"}
+                    className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
+                  >
+                    {isExplanationLoading
+                      ? <Loader2 className="size-3.5 animate-spin" />
+                      : isExplanationPlaying
+                        ? <VolumeX className="size-3.5" />
+                        : <Volume2 className="size-3.5" />}
+                    {isExplanationPlaying ? "Stop" : "Listen"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close explanation"
+                  className="grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
             </div>
 
             <div className="space-y-4 px-4 py-4">
@@ -316,7 +394,7 @@ export function ReadingSelectionPopover({
                       )}
                       {saving ? "Saving" : saved ? "Saved" : "Save"}
                     </button>
-                    {showAskAI && (
+                    {onAskAI && (
                       <button
                         type="button"
                         onClick={handleAskAI}

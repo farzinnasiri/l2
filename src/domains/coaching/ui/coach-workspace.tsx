@@ -2283,7 +2283,6 @@ export function CoachWorkspace() {
                         contextSentence={chatTextSelection.context}
                         position={chatTextSelection.position}
                         onClose={clearChatTextSelection}
-                        showAskAI={false}
                     />
                 )}
                 {isRoleplayConversationActive && roleplayTextSelection && (
@@ -2292,7 +2291,6 @@ export function CoachWorkspace() {
                         contextSentence={roleplayTextSelection.context}
                         position={roleplayTextSelection.position}
                         onClose={clearRoleplayTextSelection}
-                        showAskAI={false}
                     />
                 )}
             </AnimatePresence>

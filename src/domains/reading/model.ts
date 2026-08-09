@@ -111,16 +111,10 @@ export type ReadingLabSession = Doc<"readingLabPieces">;
 export type ReadingSelection = {
   text: string;
   context: string;
-  position: { x: number; y: number };
+  position: { x: number; top: number; bottom: number };
 };
 
 export type SelectedReadingPassage = Pick<ReadingSelection, "text" | "context">;
-
-export type ReadingPlaybackSegment = {
-  id: string;
-  text: string;
-  language?: string;
-};
 
 export type ReadingPosition = {
   paragraphIndex: number;

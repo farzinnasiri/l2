@@ -299,7 +299,11 @@ export function ReadingLabSessionFlow({
   const [markedReadSessionId, setMarkedReadSessionId] = useState<Id<"readingLabPieces"> | null>(null);
   const [markReadError, setMarkReadError] = useState<string | null>(null);
   const generatedSession = useQuery(api.domains.reading.lab_interface.getForConversation, generationStartedAt ? { generalConversationId } : "skip");
-  const readingLabSession = completedSession ?? generatedSession ?? initialSession;
+  const persistedSession = useQuery(
+    api.domains.reading.lab_interface.getSession,
+    completedSession ? { id: completedSession._id } : "skip",
+  );
+  const readingLabSession = persistedSession ?? completedSession ?? generatedSession ?? initialSession;
   const savedTermIds = useQuery(
     api.domains.reading.gloss_interface.listSavedTermIds,
     readingLabSession?.status === "ready" ? { readingLabSessionId: readingLabSession._id } : "skip",
@@ -420,7 +424,8 @@ export function ReadingLabSessionFlow({
           context: extractSentenceSelectionContext(fullText, selectionStart, range.toString().length),
           position: {
             x: rect.left + rect.width / 2,
-            y: rect.top,
+            top: rect.top,
+            bottom: rect.bottom,
           },
         });
       }, 250);

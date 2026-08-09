@@ -34,7 +34,7 @@ export function useReaderSession({
   onDiscuss,
 }: ReaderSessionInput) {
   const { user } = useAuth();
-  const { stop: stopTTS, activeSegmentId } = useTTS();
+  const { stop: stopTTS, activeSourceSegmentId } = useTTS();
   const updateReadProgress = useMutation(api.domains.reading.interface.updateProgress);
   const toggleBookmark = useMutation(api.domains.reading.interface.toggleBookmark);
   const { playSound } = useSoundEffects();
@@ -81,7 +81,11 @@ export function useReaderSession({
           context: selectionStart === -1
             ? text
             : extractSentenceSelectionContext(fullText, selectionStart, text.length),
-          position: { x: rect.left + rect.width / 2, y: rect.top },
+          position: {
+            x: rect.left + rect.width / 2,
+            top: rect.top,
+            bottom: rect.bottom,
+          },
         });
       }, 400);
     };
@@ -104,8 +108,8 @@ export function useReaderSession({
   const totalParagraphs = reading.paragraphs.length;
 
   useEffect(() => {
-    if (phase !== "reading" || !activeSegmentId) return;
-    const position = playbackPosition(activeSegmentId);
+    if (phase !== "reading" || !activeSourceSegmentId) return;
+    const position = playbackPosition(activeSourceSegmentId);
     if (!position) return;
     if (mode === "sentence") {
       const nextIndex = allSentences.findIndex(({ paragraphIndex: candidateParagraph, sentence }) =>
@@ -114,7 +118,7 @@ export function useReaderSession({
     } else if (mode === "paragraph") {
       setParagraphIndex(position.paragraphIndex);
     }
-  }, [activeSegmentId, allSentences, mode, phase]);
+  }, [activeSourceSegmentId, allSentences, mode, phase]);
 
   const calculateProgress = useCallback(() => {
     if (phase === "start") return 0;
@@ -169,6 +173,11 @@ export function useReaderSession({
     await toggleBookmark({ id: reading.id as Id<"digestItems"> });
     playSound(reading.isBookmarked ? "interaction.toggle" : "interaction.confirm");
   };
+
+  const toggleTranslation = useCallback(() => {
+    playSound("interaction.toggle");
+    setShowTranslation((visible) => !visible);
+  }, [playSound]);
 
   const handleStart = () => {
     playSound("navigation.forward");
@@ -233,9 +242,9 @@ export function useReaderSession({
     selection,
     sentenceIndex,
     setMode,
-    setShowTranslation,
     showTranslation,
     totalParagraphs,
     totalSentences,
+    toggleTranslation,
   };
 }

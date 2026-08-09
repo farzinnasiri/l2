@@ -7,6 +7,7 @@ export interface TTSSegment {
   id: string;
   text: string;
   language?: string;
+  sourceSegmentId?: string;
 }
 
 export type TTSPlayOptions = {
@@ -34,16 +35,19 @@ export type TTSControls = {
   play: (text: string, options?: TTSPlayOptions) => Promise<void>;
   playSequence: (segments: TTSSegment[], options?: TTSSequenceOptions) => Promise<void>;
   prefetch: (text: string, options?: TTSPlayOptions) => Promise<void>;
+  pause: () => Promise<void>;
+  resume: () => Promise<void>;
   stop: () => void;
   clearCache: () => Promise<void>;
   getCacheStats: () => Promise<{ count: number; estimatedSize: number }>;
   isPlaying: boolean;
+  isPaused: boolean;
   isLoading: boolean;
   currentText: string | null;
   currentSpeed: Speed | null;
   activeSegmentId: string | null;
+  activeSourceSegmentId: string | null;
   sequenceIndex: number | null;
-  sequenceTotal: number | null;
 };
 
 const TTSContext = createContext<TTSControls | undefined>(undefined);

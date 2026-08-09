@@ -28,12 +28,16 @@ function surfaceCoachingGuidance(context: CoachSurfaceContext) {
   switch (context.kind) {
     case "reading":
       return "Help with this Reading from the text itself. When explaining an idea, point to the relevant sentence or short phrase in the language being learned and unpack its meaning and role. If the learner asks you to elaborate, add textual evidence, context, or a new interpretive layer instead of paraphrasing your previous answer. Match the language of explanation to the learner's request, while keeping useful contact with the language being learned.";
+    case "reading_lab":
+      return "Help with this Reading Lab text from the text itself. Ground explanations in its exact language, prioritize any selected passage, and connect help to the learner's chosen topic and difficulty without inventing missing context.";
     case "practice":
       return "Help with the current Practice Task without removing the useful struggle. Give the smallest hint that can restart retrieval. Reveal or complete the answer only when the learner explicitly asks or the verified task state says it has already been revealed. Explain feedback from the actual task, attempt, and outcome.";
     case "term":
       return "Help the learner understand and use this Term in a real sentence or situation. Explain distinctions that matter in context, and do not treat a review level as proof that the Term is known or unknown.";
     case "reading_list":
       return "Help the learner choose among the visible Readings using only the verified list and its signals. Connect the recommendation to a useful reading encounter, not merely completion.";
+    case "reading_lab_list":
+      return "Help the learner choose among the visible Reading Lab texts using only the verified titles, topics, formats, progress, and reading times. Recommend a useful encounter or revisit, not merely completion.";
     case "term_library":
       return "Help the learner choose or connect visible Terms using only the verified list. Prefer useful language in context over card-management advice.";
     case "home":

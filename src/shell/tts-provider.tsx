@@ -33,12 +33,13 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
     const [voice, setVoice] = useState<string>(DEFAULT_VOICE);
     const [speed, setSpeed] = useState<Speed>(Speed.Normal);
     const [isPlaying, setIsPlaying] = useState(false);
+    const [isPaused, setIsPaused] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [currentText, setCurrentText] = useState<string | null>(null);
     const [currentSpeed, setCurrentSpeed] = useState<Speed | null>(null);
     const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
+    const [activeSourceSegmentId, setActiveSourceSegmentId] = useState<string | null>(null);
     const [sequenceIndex, setSequenceIndex] = useState<number | null>(null);
-    const [sequenceTotal, setSequenceTotal] = useState<number | null>(null);
 
     // Audio Context Ref - created lazily
     const audioContextRef = useRef<AudioContext | null>(null);
@@ -91,12 +92,13 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
 
     const resetPlaybackState = useCallback(() => {
         setIsPlaying(false);
+        setIsPaused(false);
         setIsLoading(false);
         setCurrentText(null);
         setCurrentSpeed(null);
         setActiveSegmentId(null);
+        setActiveSourceSegmentId(null);
         setSequenceIndex(null);
-        setSequenceTotal(null);
     }, []);
 
     const stop = useCallback(() => {
@@ -105,6 +107,40 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
         stopActiveSource();
         resetPlaybackState();
     }, [resetPlaybackState, stopActiveSource]);
+
+    const pause = useCallback(async () => {
+        const ctx = audioContextRef.current;
+        const source = sourceNodeRef.current;
+        if (!ctx || !source || ctx.state !== "running") return;
+
+        try {
+            await ctx.suspend();
+            setIsPlaying(false);
+            setIsPaused(true);
+        } catch (error) {
+            console.error("TTS Pause Error:", error);
+            toast.error("Could not pause audio");
+        }
+    }, []);
+
+    const resume = useCallback(async () => {
+        const ctx = audioContextRef.current;
+        const source = sourceNodeRef.current;
+        if (!ctx || !source || ctx.state !== "suspended") return;
+
+        try {
+            await ctx.resume();
+            if (!sourceNodeRef.current) {
+                setIsPaused(false);
+                return;
+            }
+            setIsPaused(false);
+            setIsPlaying(true);
+        } catch (error) {
+            console.error("TTS Resume Error:", error);
+            toast.error("Could not resume audio");
+        }
+    }, []);
 
     const loadAudio = useCallback(async (text: string, playbackSpeed: Speed, languageOverride?: string) => {
         const languageName = languageOverride ?? LANGUAGES[language].label;
@@ -170,10 +206,12 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             source.onended = () => {
                 if (sourceNodeRef.current === source) {
                     setIsPlaying(false);
+                    setIsPaused(false);
                     if (segmentId === null) {
                         setCurrentText(null);
                         setCurrentSpeed(null);
                         setActiveSegmentId(null);
+                        setActiveSourceSegmentId(null);
                     }
                     sourceNodeRef.current = null;
                 }
@@ -185,6 +223,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
 
             setIsLoading(false);
             setIsPlaying(true);
+            setIsPaused(false);
             setCurrentText(text);
             setCurrentSpeed(playbackSpeed);
             setActiveSegmentId(segmentId);
@@ -235,15 +274,15 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
         // Increment request ID for this new play request
         const thisRequestId = ++requestIdRef.current;
         sequenceIdRef.current++;
-
         stopActiveSource(); // Stop any currently playing audio
 
         setIsLoading(true);
+        setIsPaused(false);
         setCurrentText(text);
         setCurrentSpeed(playbackSpeed);
         setActiveSegmentId(null);
+        setActiveSourceSegmentId(null);
         setSequenceIndex(null);
-        setSequenceTotal(null);
         const event = createWideEvent("tts_playback")
             .set("tts.sequence", false)
             .set("tts.speed", playbackSpeed)
@@ -314,10 +353,8 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
 
         const thisRequestId = ++requestIdRef.current;
         const thisSequenceId = ++sequenceIdRef.current;
-
         stopActiveSource();
 
-        setSequenceTotal(playableSegments.length);
         setSequenceIndex(startIndex);
         const event = createWideEvent("tts_playback")
             .set("tts.sequence", true)
@@ -349,9 +386,11 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
                 const segment = playableSegments[index];
                 setIsLoading(true);
                 setIsPlaying(false);
+                setIsPaused(false);
                 setCurrentText(segment.text);
                 setCurrentSpeed(playbackSpeed);
                 setActiveSegmentId(segment.id);
+                setActiveSourceSegmentId(segment.sourceSegmentId ?? segment.id);
                 setSequenceIndex(index);
 
                 const base64Audio = await loadAudio(segment.text, playbackSpeed, segment.language);
@@ -407,7 +446,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
     }, [stop]);
 
     return (
-        <TTSContextProvider value={{ voice, speed, setVoice, setSpeed, play, playSequence, prefetch, stop, clearCache, getCacheStats, isPlaying, isLoading, currentText, currentSpeed, activeSegmentId, sequenceIndex, sequenceTotal }}>
+        <TTSContextProvider value={{ voice, speed, setVoice, setSpeed, play, playSequence, prefetch, pause, resume, stop, clearCache, getCacheStats, isPlaying, isPaused, isLoading, currentText, currentSpeed, activeSegmentId, activeSourceSegmentId, sequenceIndex }}>
             {children}
         </TTSContextProvider>
     );

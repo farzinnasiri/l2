@@ -65,6 +65,7 @@ export type WideEventType =
     | 'translation_request'
     | 'transcription_request'
     | 'tts_playback'
+    | 'tts_playback_control'
     // Chat
     | 'chat_session_create'
     | 'chat_message_send'

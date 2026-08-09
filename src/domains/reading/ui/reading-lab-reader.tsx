@@ -15,7 +15,6 @@ import {
   Minimize2,
   Puzzle,
   Volume2,
-  VolumeX,
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -30,24 +29,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SemanticReflectionSlider } from "@/components/ui/semantic-reflection-slider";
-import { Speed } from "@/platform/audio/model";
-import { TTSSegment, useTTS } from "@/platform/audio/tts-context";
+import { useTTS, type TTSSequenceOptions } from "@/platform/audio/tts-context";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import type { ReadingLabSession } from "@/domains/reading/model";
 import { cn } from "@/lib/utils";
 import { captureReadingLabInteraction } from "@/domains/reading/client/reading-lab-observability";
-import {
-  parseReadingLabPlaybackSegmentId,
-  readingLabPlaybackSegments,
-} from "@/domains/reading/playback";
+import { readingLabPlaybackSegments } from "@/domains/reading/playback";
+import { SequenceListeningControls } from "@/domains/reading/ui/sequence-listening-controls";
+import { SentencePlaybackText } from "@/domains/reading/ui/sentence-playback-text";
 
 type ComprehensionEstimate = "main_idea" | "few_gaps" | "partial" | "mostly_lost";
-
-const playbackSpeeds: Array<{ value: Speed; label: string }> = [
-  { value: Speed.Slow, label: "Slow" },
-  { value: Speed.Normal, label: "Normal" },
-  { value: Speed.Fast, label: "Fast" },
-];
 
 const comprehensionOptions = [
   {
@@ -91,11 +82,6 @@ const comprehensionOptions = [
   icon: typeof Lightbulb;
 }>;
 
-function paragraphIndexForSegment(segmentId: string | null) {
-  if (!segmentId) return null;
-  return parseReadingLabPlaybackSegmentId(segmentId)?.paragraphIndex ?? null;
-}
-
 export function ReadingLabReader({
   session,
   readerContentRef,
@@ -137,7 +123,13 @@ export function ReadingLabReader({
     () => readingLabPlaybackSegments(session, showTranslations),
     [session, showTranslations],
   );
-  const segmentIds = useMemo(() => segments.map((segment) => segment.id), [segments]);
+  const telemetryContext = useMemo(() => ({
+    surface: "reading_lab",
+    sessionId: String(session._id),
+    proficiencyLevel,
+    targetLevel: session.scenario?.targetLevel,
+    difficulty: session.request.difficulty,
+  }), [proficiencyLevel, session._id, session.request.difficulty, session.scenario?.targetLevel]);
 
   useEffect(() => {
     document.documentElement.dataset.readingFocus = focusMode ? "true" : "false";
@@ -241,11 +233,15 @@ export function ReadingLabReader({
           <span>Reading</span>
         </div>
         <div className="ml-auto flex items-center gap-1">
-          <ReadingListenControl segments={segments} session={session} proficiencyLevel={proficiencyLevel} />
+          <SequenceListeningControls
+            segments={segments}
+            label="reading"
+            telemetryContext={telemetryContext}
+            showLabel
+          />
           <button
             type="button"
             onClick={() => {
-              stopReadingAudio();
               playSound("interaction.toggle");
               setShowTranslations((value) => !value);
             }}
@@ -282,10 +278,11 @@ export function ReadingLabReader({
         session={session}
         showTranslations={showTranslations}
         readerContentRef={readerContentRef}
-        segmentIds={segmentIds}
+        segments={segments}
+        telemetryContext={telemetryContext}
       />
 
-      <div className="mx-auto max-w-[46rem] px-5 pb-12 sm:px-10 sm:pb-14">
+      <div className="mx-auto max-w-[46rem] px-5 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-10 sm:pb-32">
         {reflectionError && <p className="mt-4 text-sm text-destructive">{reflectionError}</p>}
         {supportNeeded && (
           <div className="mt-6 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm">
@@ -380,101 +377,20 @@ export function ReadingLabReader({
   );
 }
 
-function ReadingListenControl({
-  segments,
-  session,
-  proficiencyLevel,
-}: {
-  segments: TTSSegment[];
-  session: ReadingLabSession;
-  proficiencyLevel?: number;
-}) {
-  const { playSequence, stop, speed, isPlaying, isLoading, currentSpeed, activeSegmentId, sequenceIndex } = useTTS();
-  const segmentIds = useMemo(() => new Set(segments.map((segment) => segment.id)), [segments]);
-  const isActive = activeSegmentId !== null && segmentIds.has(activeSegmentId);
-  const isThisPlaying = isPlaying && isActive;
-  const isThisLoading = isLoading && isActive;
-  const selectedSpeed = isActive ? currentSpeed ?? speed : speed;
-  const startIndex = isActive && sequenceIndex !== null ? sequenceIndex : 0;
-  const telemetryContext = {
-    surface: "reading_lab",
-    sessionId: String(session._id),
-    proficiencyLevel,
-    targetLevel: session.scenario?.targetLevel,
-    difficulty: session.request.difficulty,
-  };
-
-  const toggle = () => {
-    if (isThisPlaying) return stop();
-    if (!isThisLoading) void playSequence(segments, { speedOverride: selectedSpeed, startIndex, telemetryContext });
-  };
-
-  return (
-    <div className={cn("flex items-center rounded-full p-0.5 transition-colors", isActive && "bg-primary/8")}>
-      <AnimatePresence initial={false}>
-        {isActive && (
-          <motion.div
-            initial={{ opacity: 0, width: 0 }}
-            animate={{ opacity: 1, width: "auto" }}
-            exit={{ opacity: 0, width: 0 }}
-            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden"
-          >
-            <div className="flex items-center gap-0.5 whitespace-nowrap pl-1">
-              {playbackSpeeds.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => void playSequence(segments, { speedOverride: option.value, startIndex, telemetryContext })}
-                  className={cn(
-                    "h-7 rounded-full px-2 text-[10px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                    selectedSpeed === option.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
-                  )}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={isThisPlaying ? "Stop reading audio" : "Listen to reading"}
-        disabled={isLoading && !isActive}
-        className={cn(
-          "flex h-9 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-          isActive ? "text-primary" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-        )}
-      >
-        {isThisLoading ? <Loader2 className="size-4 animate-spin" /> : isThisPlaying ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-        <span>{isThisPlaying ? "Stop" : "Listen"}</span>
-      </button>
-    </div>
-  );
-}
-
 function ReadingContent({
   session,
   showTranslations,
   readerContentRef,
-  segmentIds,
+  segments,
+  telemetryContext,
 }: {
   session: ReadingLabSession;
   showTranslations: boolean;
   readerContentRef: RefObject<HTMLDivElement | null>;
-  segmentIds: string[];
+  segments: ReturnType<typeof readingLabPlaybackSegments>;
+  telemetryContext: TTSSequenceOptions["telemetryContext"];
 }) {
-  const paragraphs = session.paragraphs ?? [];
-  const { activeSegmentId } = useTTS();
-  const activeParagraphIndex = paragraphIndexForSegment(activeSegmentId);
-
-  useEffect(() => {
-    if (!activeSegmentId || !segmentIds.includes(activeSegmentId)) return;
-    const activeElement = readerContentRef.current?.querySelector(`[data-paragraph-index="${activeParagraphIndex}"]`);
-    activeElement?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [activeParagraphIndex, activeSegmentId, readerContentRef, segmentIds]);
+  const paragraphs = useMemo(() => session.paragraphs ?? [], [session.paragraphs]);
 
   return (
     <div
@@ -486,16 +402,17 @@ function ReadingContent({
         {session.title}
       </h1>
 
-      <div className="mt-8 space-y-7 text-[1.05rem] leading-[1.82] text-foreground sm:text-[1.125rem]">
+      <SentencePlaybackText
+        segments={segments}
+        telemetryContext={telemetryContext}
+        className="mt-8 space-y-7 text-[1.05rem] leading-[1.82] text-foreground sm:text-[1.125rem]"
+      >
         {paragraphs.map((paragraph) => {
           return (
             <div
               key={`${paragraph.index}-${paragraph.text}`}
               data-paragraph-index={paragraph.index}
-              className={cn(
-                "rounded-xl transition-colors duration-200",
-                activeParagraphIndex === paragraph.index && "bg-primary/8 px-2 py-1 -mx-2",
-              )}
+              className="rounded-xl"
             >
               <div data-reading-source>
                 <ReadingMarkdownBlock markdown={paragraph.markdown ?? paragraph.text} />
@@ -521,7 +438,7 @@ function ReadingContent({
             </div>
           );
         })}
-      </div>
+      </SentencePlaybackText>
 
     </div>
   );

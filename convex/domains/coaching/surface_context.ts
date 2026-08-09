@@ -7,6 +7,8 @@ import { resolveHomeCoachContext } from "../home/coach_context";
 import { resolvePracticeCoachContext } from "../practice/coach_context";
 import {
   resolveReadingCoachContext,
+  resolveReadingLabCoachContext,
+  resolveReadingLabListCoachContext,
   resolveReadingListCoachContext,
 } from "../reading/coach_context";
 import {
@@ -29,6 +31,12 @@ export async function resolveCoachSurfaceContext(
       break;
     case "reading":
       draft = await resolveReadingCoachContext(ctx, learningProfile, surface);
+      break;
+    case "reading_lab_list":
+      draft = await resolveReadingLabListCoachContext(ctx, learningProfile, surface);
+      break;
+    case "reading_lab":
+      draft = await resolveReadingLabCoachContext(ctx, learningProfile, surface);
       break;
     case "practice":
       draft = await resolvePracticeCoachContext(ctx, learningProfile, surface);

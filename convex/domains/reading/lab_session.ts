@@ -33,10 +33,10 @@ export function verifiedReadingLabSelection(
   const foldedContext = contextSentence.toLocaleLowerCase();
   const belongsToSource = Boolean(foldedSelection)
     && foldedContext.includes(foldedSelection)
-    && (session.paragraphs ?? []).some((paragraph) => {
-      const sourceText = normalizedReadingText(paragraph.text).toLocaleLowerCase();
+    && (session.paragraphs ?? []).some((paragraph) => paragraph.sentences.some((sentence) => {
+      const sourceText = normalizedReadingText(sentence.text).toLocaleLowerCase();
       return sourceText.includes(foldedSelection) && sourceText.includes(foldedContext);
-    });
+    }));
   if (!belongsToSource) {
     throw new ConvexError("Select text from the original reading");
   }

@@ -10,6 +10,7 @@ type ReadingLabInteraction =
   | "gloss_open"
   | "term_saved"
   | "ask_l2"
+  | "selection_listen"
   | "reflection_support"
   | "practice_saved_terms";
 

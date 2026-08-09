@@ -12,28 +12,27 @@ import {
     LayoutList,
     AlignLeft,
     FileText,
-    Volume2,
-    VolumeX,
-    Loader2,
     ExternalLink,
     MessageCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Reading, ReadingMode, ReadingParagraph, ReadingSentence as ReadingSentenceModel } from "@/domains/reading/model";
-import { Speed } from "@/platform/audio/model";
 import { READING_CONFIG } from "@/domains/reading/config";
 import { Button } from "@/components/ui/button";
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
-import { TTSSegment, useTTS } from "@/platform/audio/tts-context";
+import type { TTSSegment } from "@/platform/audio/tts-context";
 import { FEATURES } from "@/constants/features";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { APP_HEADER, CONTROL_PILL, ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
 import {
-    paragraphPlaybackSegments,
     sentencePlaybackSegments,
     sentenceSegmentId,
 } from "@/domains/reading/playback";
 import { useReaderSession } from "./use-reader-session";
+import {
+    SequenceListeningControls,
+} from "./sequence-listening-controls";
+import { SentencePlaybackText } from "./sentence-playback-text";
 
 interface ReadingReaderProps {
     reading: Reading;
@@ -49,22 +48,6 @@ const MODE_ICONS: Record<ReadingMode, typeof LayoutList> = {
     paragraph: AlignLeft,
     article: FileText,
 };
-
-const PLAYBACK_SPEEDS: Array<{ value: Speed; label: string }> = [
-    { value: Speed.Slow, label: "Slow" },
-    { value: Speed.Normal, label: "Normal" },
-    { value: Speed.Fast, label: "Fast" },
-];
-
-const PLAYBACK_SPEED_SHORT_LABELS: Record<Speed, string> = {
-    [Speed.Slow]: "0.8×",
-    [Speed.Normal]: "1×",
-    [Speed.Fast]: "1.2×",
-};
-
-function getSentenceSegmentId(paragraphIndex: number, sentenceIndex: number): string {
-    return sentenceSegmentId(paragraphIndex, sentenceIndex);
-}
 
 export function ReadingReader({ reading, onClose, onUnreadStateChange, learningActivityId, onDiscuss }: ReadingReaderProps) {
     const {
@@ -88,16 +71,21 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
         selection,
         sentenceIndex,
         setMode,
-        setShowTranslation,
         showTranslation,
         totalParagraphs,
         totalSentences,
+        toggleTranslation,
     } = useReaderSession({
         reading: reading,
         learningActivityId,
         onUnreadStateChange,
         onDiscuss,
     });
+    const sentencePlayback = sentencePlaybackSegments(reading.paragraphs, showTranslation);
+    const paragraphSentenceStartIndex = reading.paragraphs
+        .slice(0, paragraphIndex)
+        .reduce((total, paragraph) => total + paragraph.sentences.length, 0)
+        * (showTranslation ? 2 : 1);
 
     return (
         <motion.div
@@ -257,10 +245,10 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                                 index={sentenceIndex}
                                 total={totalSentences}
                                 showTranslation={showTranslation}
-                                onToggleTranslation={() => setShowTranslation(!showTranslation)}
+                                onToggleTranslation={toggleTranslation}
                                 onNext={goNextSentence}
                                 onPrev={goPrevSentence}
-                                playbackSegments={sentencePlaybackSegments(reading.paragraphs, showTranslation)}
+                                playbackSegments={sentencePlayback}
                                 playbackStartIndex={sentenceIndex * (showTranslation ? 2 : 1)}
                                 onPlaybackComplete={handleFinish}
                             />
@@ -274,11 +262,11 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                                 index={paragraphIndex}
                                 total={totalParagraphs}
                                 showTranslation={showTranslation}
-                                onToggleTranslation={() => setShowTranslation(!showTranslation)}
+                                onToggleTranslation={toggleTranslation}
                                 onNext={goNextParagraph}
                                 onPrev={goPrevParagraph}
-                                playbackSegments={paragraphPlaybackSegments(reading.paragraphs, showTranslation)}
-                                playbackStartIndex={paragraphIndex * (showTranslation ? 2 : 1)}
+                                playbackSegments={sentencePlayback}
+                                playbackStartIndex={paragraphSentenceStartIndex}
                                 onPlaybackComplete={handleFinish}
                             />
                         )}
@@ -286,26 +274,29 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                         {/* Reading: Article Mode */}
                         {phase === 'reading' && mode === 'article' && (
                             <div key="article" className="relative">
+                                <div className="sticky top-2 z-10 -mx-2 mb-5 flex justify-end pointer-events-none">
+                                    <div className="pointer-events-auto">
+                                        <ReaderActions
+                                            showTranslation={showTranslation}
+                                            onToggleTranslation={toggleTranslation}
+                                        >
+                                            {FEATURES.TTS_ENABLED && (
+                                                <SequenceListeningControls
+                                                    segments={sentencePlayback}
+                                                    label="article"
+                                                    onComplete={handleFinish}
+                                                />
+                                            )}
+                                        </ReaderActions>
+                                    </div>
+                                </div>
+
                                 <ArticleView
                                     paragraphs={reading.paragraphs}
                                     showTranslation={showTranslation}
+                                    playbackSegments={sentencePlayback}
+                                    onPlaybackComplete={handleFinish}
                                 />
-
-                                {/* Action buttons - positioned at bottom right of content */}
-                                <div className="mt-6 flex justify-end">
-                                    <ReaderActions
-                                        showTranslation={showTranslation}
-                                        onToggleTranslation={() => setShowTranslation(!showTranslation)}
-                                    >
-                                    {FEATURES.TTS_ENABLED && (
-                                        <SequenceListeningControls
-            segments={sentencePlaybackSegments(reading.paragraphs, showTranslation)}
-                                            label="article"
-                                            onComplete={handleFinish}
-                                        />
-                                    )}
-                                    </ReaderActions>
-                                </div>
 
                                 {/* Finish button for article mode */}
                                 <div className="flex justify-center mt-8 mb-8">
@@ -351,120 +342,10 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                         position={selection.position}
                         onClose={clearSelection}
                         onAskAI={onDiscuss ? ({ text, context }) => void discuss("reading_selection", { text, context }) : undefined}
-                        showAskAI={Boolean(onDiscuss)}
                     />
                 )}
             </AnimatePresence>
         </motion.div>
-    );
-}
-
-// =============================================================================
-// Listening Controls
-// =============================================================================
-
-function SequenceListeningControls({
-    segments,
-    label,
-    startIndex = 0,
-    onComplete,
-}: {
-    segments: TTSSegment[];
-    label: string;
-    startIndex?: number;
-    onComplete?: () => void;
-}) {
-    const {
-        playSequence,
-        stop,
-        speed,
-        isPlaying,
-        isLoading,
-        currentSpeed,
-        activeSegmentId,
-        sequenceIndex,
-        sequenceTotal,
-    } = useTTS();
-
-    const segmentIds = new Set(segments.map(segment => segment.id));
-    const isActive = activeSegmentId !== null && segmentIds.has(activeSegmentId);
-    const isThisPlaying = isPlaying && isActive;
-    const isThisLoading = isLoading && isActive;
-    const selectedSpeed = isActive ? currentSpeed ?? speed : speed;
-    const currentIndex = isActive && sequenceIndex !== null ? sequenceIndex : 0;
-    const total = isActive && sequenceTotal !== null ? sequenceTotal : segments.length;
-
-    const start = () => {
-        if (isThisPlaying) {
-            stop();
-            return;
-        }
-        if (isThisLoading) return;
-        void playSequence(segments, {
-            speedOverride: selectedSpeed,
-            startIndex: isActive ? currentIndex : startIndex,
-            onComplete,
-        });
-    };
-
-    const playAtSpeed = (nextSpeed: Speed) => {
-        void playSequence(segments, {
-            speedOverride: nextSpeed,
-            startIndex: isActive ? currentIndex : 0,
-            onComplete,
-        });
-    };
-
-    const selectedSpeedIndex = PLAYBACK_SPEEDS.findIndex((option) => option.value === selectedSpeed);
-    const nextSpeed = PLAYBACK_SPEEDS[(selectedSpeedIndex + 1) % PLAYBACK_SPEEDS.length].value;
-
-    return (
-        <div className="flex min-w-0 items-center gap-1">
-            <button
-                onClick={start}
-                className={cn(
-                    "grid size-10 shrink-0 place-items-center rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-                    (isThisPlaying || isThisLoading)
-                        ? "bg-primary/10 text-primary"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                )}
-                title={isThisPlaying ? "Stop playback" : `Play ${label}`}
-                aria-label={isThisPlaying ? `Stop ${label} audio` : `Play ${label} audio`}
-            >
-                {isThisLoading ? (
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                ) : isThisPlaying ? (
-                    <VolumeX className="w-5 h-5" />
-                ) : (
-                    <Volume2 className="w-5 h-5" />
-                )}
-            </button>
-
-            <AnimatePresence>
-                {isActive && (
-                    <motion.div
-                        initial={{ opacity: 0, width: 0, x: -4 }}
-                        animate={{ opacity: 1, width: "auto", x: 0 }}
-                        exit={{ opacity: 0, width: 0, x: -4 }}
-                        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                        className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap"
-                    >
-                        <span className="px-1.5 text-xs font-semibold tabular-nums text-muted-foreground" aria-label={`Sentence ${Math.min(currentIndex + 1, total)} of ${total}`}>
-                            {Math.min(currentIndex + 1, total)}/{total}
-                        </span>
-                        <button
-                            type="button"
-                            onClick={() => playAtSpeed(nextSpeed)}
-                            className="h-9 min-w-11 rounded-full px-2 text-xs font-semibold text-foreground transition-colors hover:bg-muted active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                            title={`Playback speed: ${PLAYBACK_SPEEDS[selectedSpeedIndex].label}. Tap to change.`}
-                            aria-label={`Playback speed ${PLAYBACK_SPEEDS[selectedSpeedIndex].label}. Tap to change.`}
-                        >
-                            {PLAYBACK_SPEED_SHORT_LABELS[selectedSpeed]}
-                        </button>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-        </div>
     );
 }
 
@@ -500,19 +381,6 @@ function ReaderActions({
                 </span>
             )}
         </div>
-    );
-}
-
-function ReadingSentence({ text, isActive }: { text: string; isActive: boolean }) {
-    return (
-        <span
-            className={cn(
-                "rounded-md px-1 py-0.5 transition-colors duration-200",
-                isActive && "bg-primary/10 text-foreground ring-1 ring-primary/20"
-            )}
-        >
-            {text}{" "}
-        </span>
     );
 }
 
@@ -646,9 +514,6 @@ function ParagraphView({
     playbackStartIndex,
     onPlaybackComplete,
 }: ParagraphViewProps) {
-    const { activeSegmentId } = useTTS();
-    const isParagraphAudioActive = activeSegmentId?.startsWith(`p-${index}-paragraph`) ?? false;
-
     return (
         <motion.div
             initial={{ opacity: 0, x: 20 }}
@@ -657,17 +522,17 @@ function ParagraphView({
             className="flex flex-col items-center justify-center min-h-[50vh]"
         >
             <div className={cn(SURFACE_CARD, "w-full max-w-lg p-8")}>
-                <p
-                    className="text-lg leading-relaxed select-text cursor-text"
-                >
-                    {current.sentences.map((sentence, sentenceIndex) => (
-                        <ReadingSentence
-                            key={sentenceIndex}
-                            text={sentence.text}
-                            isActive={isParagraphAudioActive || activeSegmentId === getSentenceSegmentId(index, sentenceIndex)}
-                        />
+                <SentencePlaybackText
+                    segments={playbackSegments}
+                    visibleSegmentIds={current.sentences.map((sentence, sentenceIndex) => (
+                        sentenceSegmentId(index, sentenceIndex)
                     ))}
-                </p>
+                    onComplete={onPlaybackComplete}
+                >
+                    <p className="text-lg leading-relaxed select-text cursor-text">
+                        {current.sentences.map((sentence) => sentence.text).join(" ")}
+                    </p>
+                </SentencePlaybackText>
 
                 <AnimatePresence>
                     {showTranslation && (
@@ -734,11 +599,11 @@ function ParagraphView({
 interface ArticleViewProps {
     paragraphs: ReadingParagraph[];
     showTranslation: boolean;
+    playbackSegments: TTSSegment[];
+    onPlaybackComplete: () => void;
 }
 
-function ArticleView({ paragraphs, showTranslation }: ArticleViewProps) {
-    const { activeSegmentId } = useTTS();
-
+function ArticleView({ paragraphs, showTranslation, playbackSegments, onPlaybackComplete }: ArticleViewProps) {
     return (
         <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -746,17 +611,15 @@ function ArticleView({ paragraphs, showTranslation }: ArticleViewProps) {
             exit={{ opacity: 0, y: -20 }}
             className="prose prose-lg dark:prose-invert max-w-none relative"
         >
-            <div className="space-y-7">
+            <SentencePlaybackText
+                segments={playbackSegments}
+                onComplete={onPlaybackComplete}
+                className="space-y-7"
+            >
                 {paragraphs.map((p, idx) => (
                     <div key={idx}>
-                        <p className="m-0 cursor-text select-text text-lg leading-relaxed">
-                            {p.sentences.map((sentence, sentenceIndex) => (
-                                <ReadingSentence
-                                    key={sentenceIndex}
-                                    text={sentence.text}
-                                    isActive={activeSegmentId === getSentenceSegmentId(idx, sentenceIndex)}
-                                />
-                            ))}
+                        <p className="relative m-0 cursor-text select-text text-lg leading-relaxed">
+                            {p.sentences.map((sentence) => sentence.text).join(" ")}
                         </p>
 
                         <AnimatePresence initial={false}>
@@ -776,7 +639,7 @@ function ArticleView({ paragraphs, showTranslation }: ArticleViewProps) {
                         </AnimatePresence>
                     </div>
                 ))}
-            </div>
+            </SentencePlaybackText>
         </motion.div>
     );
 }

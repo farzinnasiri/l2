@@ -1,18 +1,11 @@
 import type {
   ReadingLabSession,
   ReadingParagraph,
-  ReadingPlaybackSegment,
   ReadingPosition,
 } from "./model";
 import type { TTSSegment } from "@/platform/audio/tts-context";
 
 export type ReadingLabPlaybackSegmentKind = "source" | "translation";
-
-export type ReadingLabPlaybackSegmentId = {
-    paragraphIndex: number;
-    sentenceIndex: number;
-    kind: ReadingLabPlaybackSegmentKind;
-};
 
 export function readingLabPlaybackSegmentId(
     paragraphIndex: number,
@@ -20,16 +13,6 @@ export function readingLabPlaybackSegmentId(
     kind: ReadingLabPlaybackSegmentKind,
 ) {
     return `reading-lab-p-${paragraphIndex}-s-${sentenceIndex}-${kind}`;
-}
-
-export function parseReadingLabPlaybackSegmentId(segmentId: string): ReadingLabPlaybackSegmentId | null {
-    const match = /^reading-lab-p-(\d+)-s-(\d+)-(source|translation)$/.exec(segmentId);
-    if (!match) return null;
-    return {
-        paragraphIndex: Number(match[1]),
-        sentenceIndex: Number(match[2]),
-        kind: match[3] as ReadingLabPlaybackSegmentKind,
-    };
 }
 
 export function readingLabPlaybackSegments(
@@ -48,6 +31,7 @@ export function readingLabPlaybackSegments(
                 id: readingLabPlaybackSegmentId(paragraph.index, sentence.index, "translation"),
                 text: sentence.translation,
                 language: "English",
+                sourceSegmentId: source.id,
             }];
         }),
     );
@@ -57,33 +41,60 @@ export function sentenceSegmentId(paragraphIndex: number, sentenceIndex: number)
     return `p-${paragraphIndex}-s-${sentenceIndex}`;
 }
 
-export function playbackPosition(segmentId: string): ReadingPosition | null {
-    const match = /^p-(\d+)-s-(\d+)(?:-translation)?$/.exec(segmentId);
-    if (match) return { paragraphIndex: Number(match[1]), sentenceIndex: Number(match[2]) };
-    const paragraphMatch = /^p-(\d+)-paragraph(?:-translation)?$/.exec(segmentId);
-    if (!paragraphMatch) return null;
-    return { paragraphIndex: Number(paragraphMatch[1]), sentenceIndex: 0 };
+export function playbackNavigationIndexes(segments: TTSSegment[]): number[] {
+    return segments.flatMap((segment, index) =>
+        segment.sourceSegmentId ? [] : [index],
+    );
 }
 
-export function paragraphPlaybackSegments(
-    paragraphs: ReadingParagraph[],
-    includeTranslation: boolean,
-): ReadingPlaybackSegment[] {
-    return paragraphs.flatMap((paragraph, paragraphIndex) => {
-        const id = `p-${paragraphIndex}-paragraph`;
-        const segments: ReadingPlaybackSegment[] = [{ id, text: paragraph.text }];
-        if (includeTranslation) {
-            segments.push({ id: `${id}-translation`, text: paragraph.translation, language: "English" });
-        }
-        return segments;
-    });
+export function playbackNavigationPosition(
+    segments: TTSSegment[],
+    activeSourceSegmentId: string | null,
+    fallbackIndex = 0,
+) {
+    const navigationIndexes = playbackNavigationIndexes(segments);
+    if (navigationIndexes.length === 0) {
+        return {
+            navigationIndexes,
+            currentIndex: 0,
+            currentPosition: 0,
+            previousIndex: null,
+            nextIndex: null,
+        };
+    }
+
+    const activeIndex = activeSourceSegmentId === null
+        ? -1
+        : segments.findIndex((segment) => segment.id === activeSourceSegmentId);
+    const currentIndex = activeIndex >= 0
+        ? activeIndex
+        : Math.min(Math.max(fallbackIndex, 0), segments.length - 1);
+    const sourcePosition = navigationIndexes.findLastIndex((index) => index <= currentIndex);
+    const currentPosition = sourcePosition >= 0 ? sourcePosition : 0;
+
+    return {
+        navigationIndexes,
+        currentIndex,
+        currentPosition,
+        previousIndex: currentPosition > 0 ? navigationIndexes[currentPosition - 1] : null,
+        nextIndex: currentPosition < navigationIndexes.length - 1
+            ? navigationIndexes[currentPosition + 1]
+            : null,
+    };
+}
+
+export function playbackPosition(segmentId: string): ReadingPosition | null {
+    const match = /^p-(\d+)-s-(\d+)(?:-translation)?$/.exec(segmentId);
+    return match
+        ? { paragraphIndex: Number(match[1]), sentenceIndex: Number(match[2]) }
+        : null;
 }
 
 export function sentencePlaybackSegments(
     paragraphs: ReadingParagraph[],
     includeTranslation: boolean,
-): ReadingPlaybackSegment[] {
-    const segments: ReadingPlaybackSegment[] = [];
+): TTSSegment[] {
+    const segments: TTSSegment[] = [];
     for (let paragraphIndex = 0; paragraphIndex < paragraphs.length; paragraphIndex += 1) {
         const paragraph = paragraphs[paragraphIndex];
         for (let sentenceIndex = 0; sentenceIndex < paragraph.sentences.length; sentenceIndex += 1) {
@@ -91,7 +102,12 @@ export function sentencePlaybackSegments(
             const id = sentenceSegmentId(paragraphIndex, sentenceIndex);
             segments.push({ id, text: sentence.text });
             if (includeTranslation) {
-                segments.push({ id: `${id}-translation`, text: sentence.translation, language: "English" });
+                segments.push({
+                    id: `${id}-translation`,
+                    text: sentence.translation,
+                    language: "English",
+                    sourceSegmentId: id,
+                });
             }
         }
     }

@@ -2,15 +2,15 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, Archive, Bookmark, FileText, Loader2, Plus } from "lucide-react";
+import { BookOpen, Archive, Bookmark, FileText, FlaskConical, Loader2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useReadingNavigation } from "@/domains/reading/ui/reading-context";
 import { ReadingCard } from "@/domains/reading/ui/reading-card";
 import { ReadingReader } from "@/domains/reading/ui/reader";
-import type { Reading } from "@/domains/reading/model";
+import type { Reading, ReadingLabSession } from "@/domains/reading/model";
 import { READING_CONFIG } from "@/domains/reading/config";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { readingFromDoc } from "@/domains/reading/client/projections";
@@ -24,12 +24,15 @@ import { LanguageGlyphBackground } from "@/components/language-glyph-background"
 import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { useL2Coach, useL2Surface } from "@/domains/l2-presence/client/presence-context";
 import type { CoachSurfaceRef, OmnipresentCoachExperience } from "@/domains/l2-presence/model";
+import { ReadingLabSessionCard } from "@/domains/reading/ui/reading-lab-session-card";
+import { ReadingLabSessionFlow } from "@/domains/reading/ui/reading-lab-session";
 
-type TabId = 'today' | 'imports' | 'archive' | 'bookmarks';
+type TabId = 'today' | 'imports' | 'reading_lab' | 'archive' | 'bookmarks';
 
 const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
-    { id: 'today', label: 'Today', icon: BookOpen },
-    { id: 'imports', label: 'My Reads', icon: FileText },
+    { id: 'today', label: 'For You', icon: BookOpen },
+    { id: 'imports', label: 'My Imports', icon: FileText },
+    { id: 'reading_lab', label: 'Reading Lab', icon: FlaskConical },
     { id: 'archive', label: 'Archive', icon: Archive },
     { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark },
 ];
@@ -37,12 +40,13 @@ const TABS: { id: TabId; label: string; icon: typeof BookOpen }[] = [
 export default function FeedPage() {
     const { user } = useAuth();
     const { refreshUnreadCount } = useReadingNavigation();
-    const { learningProfileId } = useLanguage();
+    const { learningProfileId, profile } = useLanguage();
     const { open: openL2Coach } = useL2Coach();
 
     const [activeTab, setActiveTab] = useState<TabId>('today');
     const [readings, setReadings] = useState<Reading[]>([]);
     const [selectedReading, setSelectedReading] = useState<Reading | null>(null);
+    const [selectedReadingLabSession, setSelectedReadingLabSession] = useState<ReadingLabSession | null>(null);
     const [learningActivityId, setLearningActivityId] = useState<Id<"masteryMissions"> | null>(null);
     const [targetReadingId, setTargetReadingId] = useState<string | null>(null);
     const [addReadingOpen, setAddReadingOpen] = useState(false);
@@ -52,6 +56,7 @@ export default function FeedPage() {
     useEffect(() => {
         setReadings([]);
         setSelectedReading(null);
+        setSelectedReadingLabSession(null);
         setLearningActivityId(null);
         setTargetReadingId(null);
         setAddReadingOpen(false);
@@ -65,10 +70,55 @@ export default function FeedPage() {
                     'all';
     const readingDocs = useQuery(
         api.domains.reading.interface.list,
-        user && learningProfileId ? { learningProfileId, filter } : "skip",
+        user && learningProfileId && activeTab !== 'reading_lab' ? { learningProfileId, filter } : "skip",
     );
+    const readingLabSessions = usePaginatedQuery(
+        api.domains.reading.lab_interface.listReadySessions,
+        user && learningProfileId && activeTab === 'reading_lab' ? { learningProfileId } : "skip",
+        { initialNumItems: 20 },
+    );
+    const isReadingLabTab = activeTab === 'reading_lab';
+    const isLoading = isReadingLabTab
+        ? readingLabSessions.status === "LoadingFirstPage"
+        : readingDocs === undefined;
+    const isEmpty = isReadingLabTab ? readingLabSessions.results.length === 0 : readings.length === 0;
 
     const coachExperience = useMemo<OmnipresentCoachExperience>(() => {
+        if (selectedReadingLabSession) {
+            return {
+                scopeKey: `reading-lab:${selectedReadingLabSession._id}`,
+                contextLabel: "Reading Lab",
+                placeholder: "Ask about this reading…",
+                expression: "thinking",
+                surface: {
+                    kind: "reading_lab",
+                    readingLabSessionId: selectedReadingLabSession._id,
+                },
+                prompts: [
+                    { label: "Main idea", message: "What is the main idea of this Reading Lab text?", quickAction: "main_idea" },
+                    { label: "Useful vocabulary", message: "Which vocabulary in this text is most useful for me?", quickAction: "vocabulary" },
+                    { label: "Explain the grammar", message: "Explain the most useful grammar pattern in this text.", quickAction: "grammar" },
+                ],
+            };
+        }
+
+        if (isReadingLabTab) {
+            return {
+                scopeKey: "reading-lab-list",
+                contextLabel: "Reading Lab",
+                placeholder: "Ask about your Reading Lab texts…",
+                expression: "neutral",
+                surface: {
+                    kind: "reading_lab_list",
+                    readingLabSessionIds: readingLabSessions.results.slice(0, 5).map((session) => session._id),
+                },
+                prompts: [
+                    { label: "What should I read?", message: "Which of these Reading Lab texts should I read or revisit now, and why?", quickAction: "reading_recommend" },
+                    { label: "Pick the shortest", message: "Which visible Reading Lab text is the quickest useful one to finish?", quickAction: "reading_shortest" },
+                ],
+            };
+        }
+
         if (selectedReading) {
             return {
                 scopeKey: `reading:${selectedReading.id}`,
@@ -102,7 +152,7 @@ export default function FeedPage() {
                 { label: "Pick the shortest", message: "Which visible Reading is the quickest useful one to finish?", quickAction: "reading_shortest" },
             ],
         };
-    }, [activeTab, filter, readings, selectedReading]);
+    }, [activeTab, filter, isReadingLabTab, readingLabSessions.results, readings, selectedReadingLabSession, selectedReading]);
 
     useL2Surface(coachExperience);
 
@@ -202,11 +252,11 @@ export default function FeedPage() {
                 <div className="relative z-10 flex-1 overflow-y-auto pb-32">
                     <div className={`${PAGE_CONTAINER} py-6`}>
                         {/* Loading state */}
-                        {readingDocs === undefined ? (
+                        {isLoading ? (
                             <div className="flex items-center justify-center py-20">
                                 <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
                             </div>
-                        ) : readings.length === 0 ? (
+                        ) : isEmpty ? (
                             /* Empty state */
                             <motion.div
                                 initial={{ opacity: 0, y: 20 }}
@@ -220,6 +270,7 @@ export default function FeedPage() {
                                     <AdaptiveText id={
                                         activeTab === 'today' ? 'feed.emptyTodayTitle' :
                                         activeTab === 'imports' ? 'feed.emptyImportsTitle' :
+                                        activeTab === 'reading_lab' ? 'feed.emptyReadingLabTitle' :
                                         activeTab === 'archive' ? 'feed.emptyArchiveTitle' :
                                         'feed.emptyBookmarksTitle'
                                     } />
@@ -228,6 +279,7 @@ export default function FeedPage() {
                                     <AdaptiveText id={
                                         activeTab === 'today' ? 'feed.emptyTodayBody' :
                                         activeTab === 'imports' ? 'feed.emptyImportsBody' :
+                                        activeTab === 'reading_lab' ? 'feed.emptyReadingLabBody' :
                                         activeTab === 'archive' ? 'feed.emptyArchiveBody' :
                                         'feed.emptyBookmarksBody'
                                     } />
@@ -241,15 +293,37 @@ export default function FeedPage() {
                                 className="space-y-4"
                             >
                                 <AnimatePresence>
-                                    {readings.map((reading) => (
-                                        <ReadingCard
-                                            key={reading.id}
-                                            reading={reading}
-                                            onClick={() => handleReadingClick(reading)}
-                                            onUnreadStateChange={refreshUnreadCount}
-                                        />
-                                    ))}
+                                    {isReadingLabTab
+                                        ? readingLabSessions.results.map((session) => (
+                                            <ReadingLabSessionCard
+                                                key={session._id}
+                                                session={session}
+                                                onClick={() => setSelectedReadingLabSession(session)}
+                                            />
+                                        ))
+                                        : readings.map((reading) => (
+                                            <ReadingCard
+                                                key={reading.id}
+                                                reading={reading}
+                                                onClick={() => handleReadingClick(reading)}
+                                                onUnreadStateChange={refreshUnreadCount}
+                                            />
+                                        ))}
                                 </AnimatePresence>
+                                {isReadingLabTab && (readingLabSessions.status === "CanLoadMore" || readingLabSessions.status === "LoadingMore") && (
+                                    <div className="flex justify-center pt-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            className="rounded-full"
+                                            disabled={readingLabSessions.status === "LoadingMore"}
+                                            onClick={() => readingLabSessions.loadMore(20)}
+                                        >
+                                            {readingLabSessions.status === "LoadingMore" && <Loader2 className="animate-spin" />}
+                                            Load more
+                                        </Button>
+                                    </div>
+                                )}
                             </motion.div>
                         )}
                     </div>
@@ -316,6 +390,42 @@ export default function FeedPage() {
                             openL2Coach({ surface });
                         } : undefined}
                     />
+                )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+                {selectedReadingLabSession && (
+                    <motion.div
+                        key={selectedReadingLabSession._id}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-50 overflow-y-auto bg-background"
+                    >
+                        <div className={`${PAGE_CONTAINER} py-4 sm:py-6`}>
+                            <ReadingLabSessionFlow
+                                generalConversationId={selectedReadingLabSession.sessionId}
+                                profile={profile}
+                                initialSession={selectedReadingLabSession}
+                                onExit={() => setSelectedReadingLabSession(null)}
+                                onAskAI={({ text, context }) => {
+                                    const surface: CoachSurfaceRef = {
+                                        kind: "reading_lab",
+                                        readingLabSessionId: selectedReadingLabSession._id,
+                                        selectedText: text,
+                                        contextSentence: context,
+                                    };
+                                    openL2Coach({
+                                        surface,
+                                        contextLabel: "Reading Lab",
+                                        placeholder: "Ask about this passage…",
+                                        message: "Explain what this selected passage means in this Reading Lab text.",
+                                        quickAction: "reading_selection_explain",
+                                    });
+                                }}
+                            />
+                        </div>
+                    </motion.div>
                 )}
             </AnimatePresence>
         </>

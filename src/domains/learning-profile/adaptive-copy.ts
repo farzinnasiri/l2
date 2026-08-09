@@ -24,7 +24,7 @@ import type { LanguageCode } from "@/domains/learning-profile/languages";
  *    tooltips — can't attach language assistance cleanly, and legibility while
  *    typing matters most.
  * 4. Navigation/tab/filter controls used to scan and pick — bottom dock, page
- *    tabs (Today/My Reads/Archive/Bookmarks), mode toggles — high-frequency
+ *    tabs (For You/My Imports/Reading Lab/Archive/Bookmarks), mode toggles — high-frequency
  *    wayfinding; a misread costs functionality, not just a beat. Feature
  *    names used as entry-point titles (e.g. "Reading Lab", "Roleplay") fall
  *    in this bucket too, even where they double as a card title rather than
@@ -389,13 +389,13 @@ export const ADAPTIVE_COPY = {
 
   // --- Feed / Read ---
   "feed.subtitle": {
-    en: "Your daily and imported readings",
+    en: "Your personalized, imported, and Reading Lab readings",
     minLevel: 4,
     translations: {
-      it: "Le tue letture quotidiane e importate",
-      de: "Deine täglichen und importierten Lektüren",
-      es: "Tus lecturas diarias e importadas",
-      fr: "Tes lectures quotidiennes et importées",
+      it: "Le tue letture personalizzate, importate e di Reading Lab",
+      de: "Deine personalisierten, importierten und Reading-Lab-Lektüren",
+      es: "Tus lecturas personalizadas, importadas y de Reading Lab",
+      fr: "Tes lectures personnalisées, importées et de Reading Lab",
     },
   },
   "feed.emptyTodayTitle": {
@@ -436,6 +436,26 @@ export const ADAPTIVE_COPY = {
       de: "Füge Fotos hinzu, füge Text ein oder wähle ein PDF, um deine erste Lektüre zu erstellen.",
       es: "Añade fotos, pega texto o elige un PDF para crear tu primera lectura.",
       fr: "Ajoute des photos, colle du texte ou choisis un PDF pour créer ta première lecture.",
+    },
+  },
+  "feed.emptyReadingLabTitle": {
+    en: "No Reading Lab readings",
+    minLevel: 3,
+    translations: {
+      it: "Nessuna lettura di Reading Lab",
+      de: "Keine Reading-Lab-Lektüren",
+      es: "No hay lecturas de Reading Lab",
+      fr: "Aucune lecture de Reading Lab",
+    },
+  },
+  "feed.emptyReadingLabBody": {
+    en: "Create a personalized reading in Reading Lab and it will appear here.",
+    minLevel: 5,
+    translations: {
+      it: "Crea una lettura personalizzata in Reading Lab e apparirà qui.",
+      de: "Erstelle eine personalisierte Lektüre in Reading Lab. Sie erscheint dann hier.",
+      es: "Crea una lectura personalizada en Reading Lab y aparecerá aquí.",
+      fr: "Crée une lecture personnalisée dans Reading Lab et elle apparaîtra ici.",
     },
   },
   "feed.emptyArchiveTitle": {

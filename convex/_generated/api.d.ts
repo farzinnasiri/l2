@@ -97,6 +97,7 @@ import type * as domains_reading_lab_interface from "../domains/reading/lab_inte
 import type * as domains_reading_lab_seeds_interface from "../domains/reading/lab_seeds_interface.js";
 import type * as domains_reading_lab_session from "../domains/reading/lab_session.js";
 import type * as domains_reading_progress from "../domains/reading/progress.js";
+import type * as domains_reading_reading_level_policy from "../domains/reading/reading_level_policy.js";
 import type * as domains_reading_repository from "../domains/reading/repository.js";
 import type * as domains_reading_scheduler_interface from "../domains/reading/scheduler_interface.js";
 import type * as domains_roleplay_actions_interface from "../domains/roleplay/actions_interface.js";
@@ -231,6 +232,7 @@ declare const fullApi: ApiFromModules<{
   "domains/reading/lab_seeds_interface": typeof domains_reading_lab_seeds_interface;
   "domains/reading/lab_session": typeof domains_reading_lab_session;
   "domains/reading/progress": typeof domains_reading_progress;
+  "domains/reading/reading_level_policy": typeof domains_reading_reading_level_policy;
   "domains/reading/repository": typeof domains_reading_repository;
   "domains/reading/scheduler_interface": typeof domains_reading_scheduler_interface;
   "domains/roleplay/actions_interface": typeof domains_roleplay_actions_interface;

@@ -575,6 +575,16 @@ export const coachSurfaceRefValidator = v.union(
     contextSentence: v.optional(v.string()),
   }),
   v.object({
+    kind: v.literal("reading_lab_list"),
+    readingLabSessionIds: v.array(v.id("readingLabPieces")),
+  }),
+  v.object({
+    kind: v.literal("reading_lab"),
+    readingLabSessionId: v.id("readingLabPieces"),
+    selectedText: v.optional(v.string()),
+    contextSentence: v.optional(v.string()),
+  }),
+  v.object({
     kind: v.literal("practice"),
     phase: v.union(v.literal("setup"), v.literal("intro"), v.literal("active"), v.literal("summary")),
     practiceSessionId: v.optional(v.id("practiceSessions")),
