@@ -33,6 +33,7 @@ export const SAFE_COACH_POLICY: CoachPolicySettings = {
     roleplay_coach: 150,
     roleplay_review: 30,
     guided_learning: 80,
+    scene_description: 30,
   },
   relationshipThresholds: {
     lateChangeMinutes: 120,

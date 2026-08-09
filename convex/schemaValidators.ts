@@ -252,6 +252,12 @@ export const learningActivityLaunchValidator = v.union(
     difficulty: v.union(v.literal("simple"), v.literal("adaptive"), v.literal("challenge")),
   }),
   v.object({
+    kind: v.literal("scene_description"),
+    topic: v.string(),
+    difficulty: v.union(v.literal("simple"), v.literal("adaptive"), v.literal("challenge")),
+    complexity: v.union(v.literal("focused"), v.literal("layered"), v.literal("bustling")),
+  }),
+  v.object({
     kind: v.literal("capture"),
     targetCount: v.number(),
     domainId: v.optional(v.string()),
@@ -299,6 +305,8 @@ export const coachCapabilityValidator = v.union(
   v.literal("roleplay_situation_read"),
   v.literal("guided_learning_start"),
   v.literal("guided_learning_turn"),
+  v.literal("scene_description_start"),
+  v.literal("scene_description_turn"),
   v.literal("structured_resume"),
   v.literal("structured_finalize"),
 );
@@ -317,6 +325,8 @@ export const storedCoachCapabilityValidator = v.union(
   v.literal("roleplay_situation_read"),
   v.literal("guided_learning_start"),
   v.literal("guided_learning_turn"),
+  v.literal("scene_description_start"),
+  v.literal("scene_description_turn"),
   v.literal("structured_resume"),
   v.literal("structured_finalize"),
 );
@@ -514,6 +524,7 @@ export const coachSessionModeValidator = v.union(
   v.literal("reading_lab"),
   v.literal("roleplay"),
   v.literal("guided_learning"),
+  v.literal("scene_description"),
 );
 
 export const coachSessionOriginValidator = v.union(
@@ -546,6 +557,11 @@ export const coachQuickActionValidator = v.union(
   v.literal("terms_prioritize"),
   v.literal("practice_mode"),
   v.literal("reading_selection_explain"),
+  v.literal("scene_observe"),
+  v.literal("scene_spatial"),
+  v.literal("scene_infer"),
+  v.literal("scene_vocabulary"),
+  v.literal("scene_check"),
 );
 
 const coachReadingListFilterValidator = v.union(
@@ -984,4 +1000,49 @@ export const readingLabScenarioValidator = v.object({
   targetWordCount: v.number(),
   targetLevel: v.number(),
   entropyNonce: v.string(),
+});
+
+export const sceneDescriptionDifficultyValidator = v.union(
+  v.literal("simple"),
+  v.literal("adaptive"),
+  v.literal("challenge"),
+);
+
+export const sceneDescriptionComplexityValidator = v.union(
+  v.literal("focused"),
+  v.literal("layered"),
+  v.literal("bustling"),
+);
+
+export const sceneDescriptionStyleValidator = v.union(
+  v.literal("documentary"),
+  v.literal("cinematic"),
+  v.literal("gouache"),
+  v.literal("cut_paper"),
+  v.literal("clay"),
+);
+
+export const sceneDescriptionStatusValidator = v.union(
+  v.literal("queued"),
+  v.literal("planning"),
+  v.literal("generating"),
+  v.literal("ready"),
+  v.literal("failed"),
+);
+
+export const sceneDescriptionRequestValidator = v.object({
+  topic: v.optional(v.string()),
+  difficulty: sceneDescriptionDifficultyValidator,
+  complexity: sceneDescriptionComplexityValidator,
+  language: v.string(),
+});
+
+export const sceneDescriptionPlanValidator = v.object({
+  title: v.string(),
+  sceneSummary: v.string(),
+  imagePrompt: v.string(),
+  altText: v.string(),
+  visibleElements: v.array(v.string()),
+  languageOpportunities: v.array(v.string()),
+  openingQuestion: v.string(),
 });

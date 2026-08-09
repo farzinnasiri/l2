@@ -121,6 +121,11 @@ const sendTurn = action({
       throw new Error("The conversation focus is no longer available. Remove or replace it to continue.");
     }
     const conversationFocus = resolvedFocus as ResolvedConversationFocus | null;
+    const sceneDescriptionSession = args.surface
+      ? null
+      : await ctx.runQuery(api.domains.scene_description.interface.getForConversation, {
+        generalConversationId,
+      }) as (Doc<"sceneDescriptionSessions"> & { imageUrl: string | null }) | null;
     const readingLabSession = args.surface
       ? null
       : await ctx.runQuery(api.domains.reading.lab_interface.getForConversation, {
@@ -143,8 +148,10 @@ const sendTurn = action({
     }
     const surfaceContext = surfacePreparation?.surfaceContext as CoachSurfaceContext | undefined;
     const surfaceContextCharacters = surfaceContext?.diagnostics.characters ?? 0;
-    const capability = readingLabSession?.status === "ready"
-      ? "reading_lab_discuss" as const
+    const capability = sceneDescriptionSession?.status === "ready"
+      ? "scene_description_turn" as const
+      : readingLabSession?.status === "ready"
+        ? "reading_lab_discuss" as const
       : conversationFocus
         ? "conversation_focus" as const
         : "general_conversation" as const;
@@ -157,7 +164,9 @@ const sendTurn = action({
       learningProfileId: learningProfile._id,
       capability,
       accessKey: `chat:${generalConversationId}:${args.clientTurnId}`,
-      coachSessionId: readingLabSession?.coachSessionId,
+      coachSessionId: sceneDescriptionSession?.status === "ready"
+        ? sceneDescriptionSession.coachSessionId
+        : readingLabSession?.coachSessionId,
       generalConversationId: capability === "general_conversation" ? generalConversationId : undefined,
       generalConversationOrigin: args.surface ? "surface" : "chat",
     });
@@ -188,6 +197,10 @@ const sendTurn = action({
       .set("surface.context_version", surfaceContext?.version ?? 0)
       .set("surface.context_status", surfaceContext ? "resolved" : "none")
       .set("reading.selection_status", readingLabSelectionStatus)
+      .set("scene.id", sceneDescriptionSession?._id ? String(sceneDescriptionSession._id) : "none")
+      .set("scene.style", sceneDescriptionSession?.style ?? "none")
+      .set("scene.difficulty", sceneDescriptionSession?.request.difficulty ?? "none")
+      .set("scene.complexity", sceneDescriptionSession?.request.complexity ?? "none")
       .set("surface.preparation_ms", surfacePreparationMs)
       .startTiming("total");
 
@@ -210,6 +223,7 @@ const sendTurn = action({
         actorId: String(profile._id),
         feature: surfaceContext
           ? "omnipresent_coach"
+          : sceneDescriptionSession?.status === "ready" ? "scene_description_chat"
           : readingLabSession?.status === "ready" ? "reading_lab_chat" : "general_chat",
         sessionId: String(generalConversationId),
         correlationId: args.clientTurnId,
@@ -231,6 +245,10 @@ const sendTurn = action({
           "coach.session_origin": args.surface ? "surface" : "chat",
           "coach.access_mode": reservation.accessMode,
           "coach.policy_version": reservation.policyVersion,
+          "scene.id": sceneDescriptionSession?._id ? String(sceneDescriptionSession._id) : "none",
+          "scene.style": sceneDescriptionSession?.style ?? "none",
+          "scene.difficulty": sceneDescriptionSession?.request.difficulty ?? "none",
+          "scene.complexity": sceneDescriptionSession?.request.complexity ?? "none",
         },
       }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
@@ -240,10 +258,14 @@ const sendTurn = action({
           userMessage: content,
           history,
           quickAction: args.quickAction as CoachQuickAction | undefined,
-          flow: readingLabSession?.status === "ready"
-            ? { kind: "reading_lab", session: readingLabSession, selection: readingLabSelection }
-            : { kind: "general" },
-          conversationFocus: readingLabSession?.status === "ready" ? undefined : conversationFocus ?? undefined,
+          flow: sceneDescriptionSession?.status === "ready"
+            ? { kind: "scene_description", session: sceneDescriptionSession }
+            : readingLabSession?.status === "ready"
+              ? { kind: "reading_lab", session: readingLabSession, selection: readingLabSelection }
+              : { kind: "general" },
+          conversationFocus: sceneDescriptionSession?.status === "ready" || readingLabSession?.status === "ready"
+            ? undefined
+            : conversationFocus ?? undefined,
           surfaceContext,
           coachBrief: coachBrief ? [
             "NOTES FROM THE LEARNER'S RECENT HISTORY",

@@ -4,12 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowLeft,
   BrainCircuit,
   BookOpen,
   Check,
   ChevronRight,
   FileText,
+  Images,
   Loader2,
   MessageSquareText,
   Newspaper,
@@ -37,6 +37,7 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { useRouter } from "next/navigation";
 import { captureReadingLabInteraction } from "@/domains/reading/client/reading-lab-observability";
+import { SessionSetupChoice, SessionSetupShell } from "@/domains/coaching/ui/session-setup";
 
 type ReadingFormat = "essay" | "article" | "dialogue" | "letter";
 type ReadingLength = "short" | "medium" | "long";
@@ -169,17 +170,20 @@ function ReadingLabEmptyEntry({
   onStart,
   onStartRoleplay,
   onStartGuidedLearning,
+  onStartSceneDescription,
 }: {
   isLeaving?: boolean;
   onStart: () => void;
   onStartRoleplay?: () => void;
   onStartGuidedLearning?: () => void;
+  onStartSceneDescription?: () => void;
 }) {
   const [coachExpression, setCoachExpression] = useState<L2Expression>("happy");
   const flows = [
     { label: "Reading Lab", descriptionId: "practice.writeReading" as const, icon: BookOpen, active: true, onClick: onStart },
     { label: "Roleplay", descriptionId: "practice.actOutScene" as const, icon: MessageSquareText, active: Boolean(onStartRoleplay), onClick: onStartRoleplay },
     { label: "Learn with L2", descriptionId: "practice.buildSkill" as const, icon: BrainCircuit, active: Boolean(onStartGuidedLearning), onClick: onStartGuidedLearning },
+    { label: "Describe a Scene", description: "Turn what you notice into language.", icon: Images, active: Boolean(onStartSceneDescription), onClick: onStartSceneDescription },
     { label: "Practice Terms", descriptionId: "practice.useWords" as const, icon: Check },
   ];
 
@@ -188,9 +192,7 @@ function ReadingLabEmptyEntry({
       <div
         className={cn(
           "flex flex-col items-center text-center motion-reduce:animate-none",
-          isLeaving
-            ? "animate-out fade-out-0 slide-out-to-top-2 duration-150 [animation-fill-mode:forwards]"
-            : "animate-in fade-in-0 slide-in-from-bottom-2 duration-[220ms] ease-[var(--ease-out-quint)]",
+          isLeaving && "animate-out fade-out-0 slide-out-to-top-2 duration-150 [animation-fill-mode:forwards]",
         )}
       >
         <div className="mb-3 grid min-h-28 place-items-center">
@@ -204,8 +206,10 @@ function ReadingLabEmptyEntry({
           const Icon = flow.icon;
           const transitionClass = isLeaving
             ? "animate-out fade-out-0 slide-out-to-top-3 duration-150 [animation-fill-mode:forwards] motion-reduce:animate-none"
-            : "animate-in fade-in-0 slide-in-from-bottom-2 duration-[220ms] ease-[var(--ease-out-quint)] motion-reduce:animate-none";
-          const transitionStyle = { animationDelay: `${isLeaving ? (flows.length - index - 1) * 25 : index * 35}ms` };
+            : undefined;
+          const transitionStyle = isLeaving
+            ? { animationDelay: `${(flows.length - index - 1) * 25}ms` }
+            : undefined;
           if (flow.active) {
             return (
               <button
@@ -236,7 +240,7 @@ function ReadingLabEmptyEntry({
                 <div className="mt-auto pt-3">
                   <span className="block text-lg font-bold tracking-tight">{flow.label}</span>
                   <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground">
-                    <AdaptiveText id={flow.descriptionId} />
+                    {"description" in flow ? flow.description : <AdaptiveText id={flow.descriptionId} />}
                   </p>
                 </div>
               </button>
@@ -258,7 +262,7 @@ function ReadingLabEmptyEntry({
               <div className="mt-auto pt-3">
                 <span className="block text-lg font-bold tracking-tight text-muted-foreground">{flow.label}</span>
                 <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground/80">
-                  <AdaptiveText id={flow.descriptionId} />
+                  {"description" in flow ? flow.description : <AdaptiveText id={flow.descriptionId} />}
                 </p>
               </div>
             </div>
@@ -524,20 +528,7 @@ export function ReadingLabSessionFlow({
   };
 
   return (
-    <div className={cn(
-      "mx-auto flex w-full flex-col gap-5",
-      stage === "ready" ? "max-w-3xl" : "max-w-2xl",
-    )}>
-      <div className="flex items-center justify-between px-1">
-        <button
-          type="button"
-          onClick={onExit}
-          className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          <ArrowLeft className="size-4" />
-          Back
-        </button>
-      </div>
+    <SessionSetupShell onBack={onExit} className={stage === "ready" ? "max-w-3xl" : "max-w-2xl"}>
 
       {wizardIndex >= 1 && wizardIndex <= 3 && (
         <div className="flex items-center justify-center gap-1.5 overflow-x-auto px-1 pb-1">
@@ -574,38 +565,23 @@ export function ReadingLabSessionFlow({
             <h2 className="text-xl font-bold tracking-tight">New reading</h2>
 
             <div className="mt-5 space-y-2">
-              <button
-                type="button"
+              <SessionSetupChoice
                 onClick={startSurprise}
-                className="group flex w-full items-center gap-4 rounded-xl border border-primary/20 bg-primary-soft/50 p-4 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:border-primary/30 hover:bg-primary-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]"
-              >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Sparkles className="size-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <span className="font-semibold">Surprise me</span>
-                </div>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
-              </button>
+                emphasis="primary"
+                icon={<Sparkles className="size-4" />}
+                title="Surprise me"
+              />
 
-              <button
-                type="button"
+              <SessionSetupChoice
                 onClick={() => {
                   setRelatedSeed(Math.floor(Math.random() * 4294967296));
                   setCustomizeStep("format");
                   setStage("customize");
                 }}
-                className="group flex w-full items-center gap-4 rounded-xl border border-border/70 bg-background p-4 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:border-border hover:bg-muted/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]"
-              >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-card text-foreground">
-                  <PenLine className="size-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <span className="font-semibold">I&apos;ll choose</span>
-                  <p className="mt-0.5 text-sm text-muted-foreground">You pick everything</p>
-                </div>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-              </button>
+                icon={<PenLine className="size-4" />}
+                title="I'll choose"
+                description="You pick everything"
+              />
             </div>
           </motion.section>
         )}
@@ -931,7 +907,7 @@ export function ReadingLabSessionFlow({
           </motion.section>
         )}
       </AnimatePresence>
-    </div>
+    </SessionSetupShell>
   );
 }
 

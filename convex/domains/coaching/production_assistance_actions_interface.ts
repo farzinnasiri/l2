@@ -28,6 +28,7 @@ const surfaceValidator = v.union(
   v.literal("guided_learning"),
   v.literal("reading_lab"),
   v.literal("roleplay"),
+  v.literal("scene_description"),
 );
 
 const suggestionBase = {

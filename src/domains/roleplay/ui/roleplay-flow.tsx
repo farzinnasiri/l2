@@ -1,8 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowLeft,
   BriefcaseBusiness,
   Building2,
   Check,
@@ -14,16 +14,15 @@ import {
   Home,
   Loader2,
   Plane,
-  Settings2,
   Shuffle,
   Stethoscope,
   Store,
+  Target,
   Type,
   Wand2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
+import { SURFACE_CARD } from "@/constants/ui";
 import { cn } from "@/lib/utils";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { RoleplayCastMode, RoleplayDifficulty, RoleplayPressure } from "@/domains/roleplay/model";
@@ -32,6 +31,16 @@ import { LEARNING_TARGET_CATEGORIES } from "@/domains/guided-learning/learning-t
 import type { LearningTarget } from "@/domains/guided-learning/learning-target";
 import type { SituationBucketSeed } from "@/domains/roleplay/surprise-situations";
 import { useRoleplaySetup } from "@/domains/roleplay/client/use-roleplay-setup";
+import {
+  SESSION_SETUP_STAGE_TRANSITION,
+  SESSION_SETUP_STAGE_VARIANTS,
+  SessionSetupActions,
+  SessionSetupChoice,
+  SessionSetupProgress,
+  SessionSetupSegmentedControl,
+  SessionSetupShell,
+  useSessionSetupDirection,
+} from "@/domains/coaching/ui/session-setup";
 
 type RoleplayFlowProps = {
   coachSessionId: Id<"coachSessions">;
@@ -480,8 +489,6 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
     setDifficulty,
     explicitCast,
     setExplicitCast,
-    showAdjust,
-    setShowAdjust,
     suggestionAction,
     error,
     sceneBuildingStep,
@@ -506,87 +513,190 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
     difficultyOptions,
     castOptions,
   });
+  const [setupStep, setSetupStep] = useState<RoleplayProgressStep>(
+    initialLearningFocus ? "skill" : "path",
+  );
+  const stepOrder = roleplayStepOrder(entryPath);
+  const direction = useSessionSetupDirection(setupStep, stepOrder);
+  const progressSteps = entryPath === "skill"
+    ? ["Family", "Skill", "Difficulty", "People", "Review"]
+    : ["Setting", "Moment", "Difficulty", "People", "Review"];
+  const progressIndex = Math.max(0, stepOrder.indexOf(setupStep) - 1);
+
+  const handleSetupBack = () => {
+    if (stage === "generating") return;
+    if (preset || setupStep === "path") return onExit();
+    const index = stepOrder.indexOf(setupStep);
+    setSetupStep(stepOrder[Math.max(0, index - 1)] ?? "path");
+  };
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-      <div className="flex items-center justify-between px-1">
-        <button
-          type="button"
-          onClick={onExit}
-          className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          <ArrowLeft className="size-4" />
-          Back
-        </button>
-      </div>
+    <SessionSetupShell onBack={handleSetupBack} backDisabled={stage === "generating"}>
+      {!preset && setupStep !== "path" && stage !== "generating" && (
+        <SessionSetupProgress steps={progressSteps} activeStep={progressIndex} />
+      )}
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" custom={direction}>
         {stage === "choose" && preset && (
-          <motion.section key="prescribed" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className={cn(SURFACE_CARD, "p-5")}>
+          <motion.section
+            key="prescribed"
+            custom={direction}
+            variants={SESSION_SETUP_STAGE_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={SESSION_SETUP_STAGE_TRANSITION}
+            className={cn(SURFACE_CARD, "p-5")}
+          >
             <h2 className="text-xl font-bold tracking-tight">Your prescribed roleplay</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">{preset.situation}</p>
-            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-              <dt className="text-muted-foreground">Difficulty</dt><dd className="font-medium capitalize">{preset.difficulty}</dd>
-              <dt className="text-muted-foreground">Pressure</dt><dd className="font-medium capitalize">{preset.pressure}</dd>
-              <dt className="text-muted-foreground">Cast</dt><dd className="font-medium capitalize">{preset.castMode}</dd>
+            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-sm">
+              <dt className="text-muted-foreground">Difficulty</dt><dd className="text-right font-medium capitalize">{preset.difficulty}</dd>
+              <dt className="text-muted-foreground">Pressure</dt><dd className="text-right font-medium capitalize">{preset.pressure}</dd>
+              <dt className="text-muted-foreground">People</dt><dd className="text-right font-medium capitalize">{preset.castMode}</dd>
             </dl>
             {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
-            <div className="mt-6 flex gap-2"><Button type="button" variant="outline" className="h-11 flex-1 rounded-full" onClick={onExit}>Back</Button><Button type="button" className="h-11 flex-1 rounded-full" onClick={handleGenerateAndStart}>Start</Button></div>
+            <SessionSetupActions onBack={onExit} onContinue={handleGenerateAndStart} continueLabel="Start roleplay" />
           </motion.section>
         )}
 
-        {stage === "choose" && !preset && (
+        {stage === "choose" && !preset && setupStep === "path" && (
           <motion.section
-            key="choose"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            key="path"
+            custom={direction}
+            variants={SESSION_SETUP_STAGE_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={SESSION_SETUP_STAGE_TRANSITION}
             className={cn(SURFACE_CARD, "p-5")}
           >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-bold tracking-tight">
-                  {entryPath === "skill" ? "Choose a skill" : "Choose a moment"}
-                </h2>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  {entryPath === "skill"
-                    ? "Pick what you want to handle. L2 will turn it into a real scene."
-                    : "Pick a real-world challenge. L2 will build the scene."}
-                </p>
-              </div>
-              {entryPath === "situation" && <button
-                type="button"
-                onClick={handleSurpriseSituation}
+            <h2 className="text-xl font-bold tracking-tight">New roleplay</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">Start from a real moment or a skill you want to use.</p>
+            <div className="mt-5 space-y-2">
+              <SessionSetupChoice
+                emphasis="primary"
+                icon={suggestionAction === "surprise" ? <Loader2 className="size-4 animate-spin" /> : <Dices className="size-4" />}
+                title={suggestionAction === "surprise" ? "Finding a moment…" : "Surprise me"}
+                description="L2 chooses a useful situation"
                 disabled={isSuggesting}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors enabled:hover:bg-primary enabled:hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                onClick={() => {
+                  setEntryPath("situation");
+                  void handleSurpriseSituation().then(() => setSetupStep("situation"));
+                }}
+              />
+              <SessionSetupChoice
+                icon={<Store className="size-4" />}
+                title="Choose a situation"
+                description="Pick a setting, then a challenge"
+                onClick={() => {
+                  setEntryPath("situation");
+                  setSetupStep("situation_family");
+                }}
+              />
+              <SessionSetupChoice
+                icon={<Target className="size-4" />}
+                title="Train a skill"
+                description="Choose what you want to handle"
+                onClick={() => {
+                  setEntryPath("skill");
+                  setSetupStep("skill_family");
+                }}
+              />
+            </div>
+            {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
+          </motion.section>
+        )}
+
+        {stage === "choose" && !preset && setupStep === "situation_family" && (
+          <motion.section
+            key="situation-family"
+            custom={direction}
+            variants={SESSION_SETUP_STAGE_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={SESSION_SETUP_STAGE_TRANSITION}
+            className={cn(SURFACE_CARD, "p-5")}
+          >
+            <h2 className="text-xl font-bold tracking-tight">Where are you?</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">Choose the kind of real-life setting.</p>
+            <div className="mt-5 grid gap-2 sm:grid-cols-2">
+              {situationBuckets.map((bucket) => {
+                const Icon = bucket.icon;
+                const selected = bucket.id === bucketId;
+                return (
+                  <button
+                    key={bucket.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => handleSelectBucket(bucket.id)}
+                    className={cn(
+                      "flex min-h-16 items-center gap-3 rounded-2xl border p-3 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]",
+                      selected ? "border-primary bg-primary-soft shadow-sm ring-1 ring-primary/20" : "border-border/60 bg-muted/25 hover:bg-muted/40",
+                    )}
+                  >
+                    <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", selected ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground")}>
+                      <Icon className="size-4" />
+                    </span>
+                    <span className="text-sm font-semibold">{bucket.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <SessionSetupActions onBack={() => setSetupStep("path")} onContinue={() => setSetupStep("situation")} />
+          </motion.section>
+        )}
+
+        {stage === "choose" && !preset && setupStep === "situation" && (
+          <motion.section
+            key="situation"
+            custom={direction}
+            variants={SESSION_SETUP_STAGE_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={SESSION_SETUP_STAGE_TRANSITION}
+            className={cn(SURFACE_CARD, "p-5")}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold tracking-tight">What happens?</h2>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">Pick one challenge in {selectedBucket.label.toLowerCase()}, or describe your own.</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleRemixChallenge}
+                disabled={isSuggesting}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors enabled:hover:bg-muted enabled:hover:text-foreground disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
-                {suggestionAction === "surprise" ? <Loader2 className="size-3.5 animate-spin" /> : <Dices className="size-3.5" />}
-                Surprise me
-              </button>}
+                {suggestionAction === "remix" ? <Loader2 className="size-3.5 animate-spin" /> : <Shuffle className="size-3.5" />}
+                Remix
+              </button>
             </div>
-
-            <div className="mt-5 grid grid-cols-2 rounded-full bg-muted/60 p-1">
-              {([
-                { id: "situation", label: "Choose a situation" },
-                { id: "skill", label: "Train a skill" },
-              ] as const).map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  onClick={() => setEntryPath(option.id)}
-                  className={cn(
-                    "rounded-full px-3 py-2 text-sm font-semibold transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                    entryPath === option.id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {option.label}
-                </button>
-              ))}
+            <div className="mt-5 grid gap-2 sm:grid-cols-3">
+              {selectedBucket.scenes.map((scene) => {
+                const selected = !trimmedCustomSituation && scene.id === selectedSceneId;
+                return (
+                  <button
+                    key={scene.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSceneId(scene.id);
+                      setCustomSituation("");
+                    }}
+                    className={cn(
+                      "flex min-h-24 flex-col rounded-2xl border p-3 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99] sm:min-h-32",
+                      selected ? "border-primary bg-primary-soft shadow-sm ring-1 ring-primary/20" : "border-border/60 bg-muted/25 hover:bg-muted/40",
+                    )}
+                  >
+                    <span className="text-sm font-semibold leading-5">{scene.title}</span>
+                    <span className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground sm:line-clamp-3">{scene.seed}</span>
+                  </button>
+                );
+              })}
             </div>
-
-            {entryPath === "situation" ? <>
-            <div className="mt-5">
+            <div className="mt-4">
               <CustomSituationField
                 value={customSituation}
                 selected={trimmedCustomSituation.length > 0}
@@ -597,213 +707,195 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
                 disabled={isSuggesting}
               />
             </div>
+            {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
+            <SessionSetupActions onBack={() => setSetupStep("situation_family")} onContinue={() => setSetupStep("difficulty")} />
+          </motion.section>
+        )}
 
-            <div className="mt-5">
-              <p className="mb-2 text-xs font-medium text-muted-foreground">Real Life</p>
-              <div className="flex flex-wrap gap-1.5">
-                {situationBuckets.map((bucket) => {
-                  const Icon = bucket.icon;
-                  const selected = bucket.id === bucketId && !trimmedCustomSituation;
-                  return (
-                    <button
-                      key={bucket.id}
-                      type="button"
-                      onClick={() => handleSelectBucket(bucket.id)}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                        selected ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted/60 text-foreground hover:bg-muted",
-                      )}
-                    >
-                      <Icon className="size-3.5" />
-                      {bucket.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="mt-5">
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <p className="text-xs font-medium text-muted-foreground">Challenges</p>
-                <button
-                  type="button"
-                  onClick={handleRemixChallenge}
-                  disabled={isSuggesting}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                >
-                  {suggestionAction === "remix" ? <Loader2 className="size-3.5 animate-spin" /> : <Shuffle className="size-3.5" />}
-                  Remix this challenge
-                </button>
-              </div>
-              <div className="grid auto-rows-fr gap-2 sm:grid-cols-3">
-                {selectedBucket.scenes.map((scene) => {
-                  const selected = !trimmedCustomSituation && scene.id === selectedSceneId;
-                  return (
-                    <button
-                      key={scene.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedSceneId(scene.id);
-                        setCustomSituation("");
-                      }}
-                      className={cn(
-                        "flex min-h-40 flex-col rounded-2xl border p-3 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                        selected
-                          ? "border-primary bg-primary-soft shadow-sm ring-1 ring-primary/20"
-                          : "border-border/60 bg-muted/25 hover:border-border hover:bg-muted/40",
-                      )}
-                    >
-                      <span className="block min-h-10 text-sm font-semibold leading-5">{scene.title}</span>
-                      <span className="mt-1 line-clamp-4 block text-xs leading-5 text-muted-foreground">{scene.seed}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            </> : (
-              <div className="mt-5 space-y-5">
-                <div>
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">Skill family</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {LEARNING_TARGET_CATEGORIES.map((category) => {
-                      const Icon = skillCategoryIcons[category.id] ?? Wand2;
-                      return (
-                        <button
-                          key={category.id}
-                          type="button"
-                          onClick={() => {
-                            setSkillCategoryId(category.id);
-                            setSkillId(category.targets[0]?.id ?? "");
-                            setCustomSkill("");
-                          }}
-                          className={cn(
-                            "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                            category.id === skillCategoryId && !customSkill.trim()
-                              ? "bg-primary text-primary-foreground shadow-sm"
-                              : "bg-muted/60 text-foreground hover:bg-muted",
-                          )}
-                        >
-                          <Icon className="size-3.5" />
-                          {category.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <p className="mb-2 text-xs font-medium text-muted-foreground">What do you want to handle?</p>
-                  <div className="grid gap-2 sm:grid-cols-3">
-                    {selectedSkillCategory.targets.map((skill) => {
-                      const selected = skill.id === skillId && !customSkill.trim();
-                      return (
-                        <button
-                          key={skill.id}
-                          type="button"
-                          onClick={() => {
-                            setSkillId(skill.id);
-                            setCustomSkill("");
-                          }}
-                          className={cn(
-                            "flex min-h-32 flex-col rounded-2xl border p-3 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                            selected
-                              ? "border-primary bg-primary-soft shadow-sm ring-1 ring-primary/20"
-                              : "border-border/60 bg-muted/25 hover:border-border hover:bg-muted/40",
-                          )}
-                        >
-                          <span className="text-sm font-semibold leading-5">{skill.label}</span>
-                          <span className="mt-1 text-xs leading-5 text-muted-foreground">{skill.outcome}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <label className="block rounded-2xl border border-border/60 bg-muted/25 p-3 focus-within:border-primary/40 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/15">
-                  <span className="text-sm font-semibold">Something specific</span>
-                  <textarea
-                    value={customSkill}
-                    onChange={(event) => setCustomSkill(event.target.value)}
-                    rows={2}
-                    placeholder="e.g. understand football scores or explain a medical symptom"
-                    className="mt-1 block min-h-12 w-full resize-none bg-transparent text-sm font-medium leading-5 text-foreground outline-none placeholder:text-muted-foreground/55"
-                  />
-                </label>
-              </div>
-            )}
-
-            <div className="mt-4">
-              <button
-                type="button"
-                onClick={() => setShowAdjust((value) => !value)}
-                className="mx-auto flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground/70 transition-colors hover:bg-muted/40 hover:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-              >
-                <Settings2 className="size-3.5" />
-                Advanced settings
-                <span className="text-muted-foreground/45">·</span>
-                <span>{setupSummary}</span>
-              </button>
-
-              <AnimatePresence initial={false}>
-                {showAdjust && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.18 }}
-                    className="overflow-hidden"
+        {stage === "choose" && !preset && setupStep === "skill_family" && (
+          <motion.section
+            key="skill-family"
+            custom={direction}
+            variants={SESSION_SETUP_STAGE_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={SESSION_SETUP_STAGE_TRANSITION}
+            className={cn(SURFACE_CARD, "p-5")}
+          >
+            <h2 className="text-xl font-bold tracking-tight">What kind of skill?</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">Choose one family. You’ll pick the exact outcome next.</p>
+            <div className="mt-5 grid gap-2 sm:grid-cols-2">
+              {LEARNING_TARGET_CATEGORIES.map((category) => {
+                const Icon = skillCategoryIcons[category.id] ?? Wand2;
+                const selected = category.id === skillCategoryId;
+                return (
+                  <button
+                    key={category.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setSkillCategoryId(category.id);
+                      setSkillId(category.targets[0]?.id ?? "");
+                      setCustomSkill("");
+                    }}
+                    className={cn(
+                      "flex min-h-16 items-center gap-3 rounded-2xl border p-3 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]",
+                      selected ? "border-primary bg-primary-soft shadow-sm ring-1 ring-primary/20" : "border-border/60 bg-muted/25 hover:bg-muted/40",
+                    )}
                   >
-                    <div className="mt-3 rounded-2xl border border-border/60 bg-muted/20 p-3">
-                      <div className="space-y-4">
-                        <div>
-                          <p className="mb-2 text-xs font-medium text-muted-foreground">Difficulty</p>
-                          <SegmentedControl
-                            layoutId="roleplay-difficulty"
-                            options={difficultyOptions}
-                            value={difficulty}
-                            onChange={(value) => setDifficulty(value as RoleplayDifficulty)}
-                          />
-                        </div>
-                        <div>
-                          <p className="mb-2 text-xs font-medium text-muted-foreground">Scene shape</p>
-                          <SegmentedControl
-                            layoutId="roleplay-cast"
-                            options={[{ id: "auto", label: "Auto", detail: "random" }, ...castOptions]}
-                            value={explicitCast ?? "auto"}
-                            onChange={(value) => setExplicitCast(value === "auto" ? null : (value as RoleplayCastMode))}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                    <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", selected ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground")}>
+                      <Icon className="size-4" />
+                    </span>
+                    <span className="text-sm font-semibold">{category.label}</span>
+                  </button>
+                );
+              })}
             </div>
+            <SessionSetupActions onBack={() => setSetupStep("path")} onContinue={() => setSetupStep("skill")} />
+          </motion.section>
+        )}
 
-            {error && (
-              <p className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {error}
-              </p>
-            )}
-
-            <div className="mt-5 flex gap-2">
-              <Button type="button" variant="outline" className="h-11 flex-1 rounded-full" onClick={onExit}>
-                Back
-              </Button>
-              <Button type="button" className="h-11 flex-1 rounded-full" onClick={handleGenerateAndStart}>
-                Start roleplay
-              </Button>
+        {stage === "choose" && !preset && setupStep === "skill" && (
+          <motion.section
+            key="skill"
+            custom={direction}
+            variants={SESSION_SETUP_STAGE_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={SESSION_SETUP_STAGE_TRANSITION}
+            className={cn(SURFACE_CARD, "p-5")}
+          >
+            <h2 className="text-xl font-bold tracking-tight">What do you want to handle?</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">Choose one useful outcome from {selectedSkillCategory.label.toLowerCase()}.</p>
+            <div className="mt-5 grid gap-2 sm:grid-cols-2">
+              {selectedSkillCategory.targets.map((skill) => {
+                const selected = skill.id === skillId && !customSkill.trim();
+                return (
+                  <button
+                    key={skill.id}
+                    type="button"
+                    onClick={() => {
+                      setSkillId(skill.id);
+                      setCustomSkill("");
+                    }}
+                    className={cn(
+                      "flex min-h-28 flex-col rounded-2xl border p-3 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]",
+                      selected ? "border-primary bg-primary-soft shadow-sm ring-1 ring-primary/20" : "border-border/60 bg-muted/25 hover:bg-muted/40",
+                    )}
+                  >
+                    <span className="text-sm font-semibold leading-5">{skill.label}</span>
+                    <span className="mt-1 text-xs leading-5 text-muted-foreground">{skill.outcome}</span>
+                  </button>
+                );
+              })}
             </div>
+            <label className="mt-4 block rounded-2xl border border-border/60 bg-muted/25 p-3 focus-within:border-primary/40 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/15">
+              <span className="text-sm font-semibold">Something specific</span>
+              <textarea
+                value={customSkill}
+                onChange={(event) => setCustomSkill(event.target.value)}
+                rows={2}
+                placeholder="e.g. explain a medical symptom"
+                className="mt-1 block min-h-12 w-full resize-none bg-transparent text-sm font-medium leading-5 text-foreground outline-none placeholder:text-muted-foreground/55"
+              />
+            </label>
+            <SessionSetupActions onBack={() => setSetupStep("skill_family")} onContinue={() => setSetupStep("difficulty")} />
+          </motion.section>
+        )}
+
+        {stage === "choose" && !preset && setupStep === "difficulty" && (
+          <motion.section
+            key="difficulty"
+            custom={direction}
+            variants={SESSION_SETUP_STAGE_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={SESSION_SETUP_STAGE_TRANSITION}
+            className={cn(SURFACE_CARD, "p-5")}
+          >
+            <h2 className="text-xl font-bold tracking-tight">How demanding?</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">This changes the language, pace, and amount of pressure.</p>
+            <div className="mt-6">
+              <SessionSetupSegmentedControl
+                layoutId="roleplay-difficulty"
+                options={difficultyOptions}
+                value={difficulty}
+                onChange={setDifficulty}
+              />
+            </div>
+            <SessionSetupActions
+              onBack={() => setSetupStep(entryPath === "skill" ? "skill" : "situation")}
+              onContinue={() => setSetupStep("cast")}
+            />
+          </motion.section>
+        )}
+
+        {stage === "choose" && !preset && setupStep === "cast" && (
+          <motion.section
+            key="cast"
+            custom={direction}
+            variants={SESSION_SETUP_STAGE_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={SESSION_SETUP_STAGE_TRANSITION}
+            className={cn(SURFACE_CARD, "p-5")}
+          >
+            <h2 className="text-xl font-bold tracking-tight">Who is in the scene?</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">Let L2 decide, or choose the social shape yourself.</p>
+            <div className="mt-6">
+              <SessionSetupSegmentedControl
+                layoutId="roleplay-cast"
+                options={[
+                  { id: "auto", label: "Auto", detail: "L2 chooses" },
+                  ...castOptions,
+                ]}
+                value={explicitCast ?? "auto"}
+                onChange={(value) => setExplicitCast(value === "auto" ? null : value as RoleplayCastMode)}
+              />
+            </div>
+            <SessionSetupActions onBack={() => setSetupStep("difficulty")} onContinue={() => setSetupStep("review")} continueLabel="Review" />
+          </motion.section>
+        )}
+
+        {stage === "choose" && !preset && setupStep === "review" && (
+          <motion.section
+            key="review"
+            custom={direction}
+            variants={SESSION_SETUP_STAGE_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={SESSION_SETUP_STAGE_TRANSITION}
+            className={cn(SURFACE_CARD, "p-5")}
+          >
+            <h2 className="text-xl font-bold tracking-tight">{situationLabel}</h2>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">L2 will build a real exchange around this moment.</p>
+            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-sm">
+              <dt className="text-muted-foreground">Starting point</dt>
+              <dd className="truncate text-right font-medium">{entryPath === "skill" ? "Skill" : selectedBucket.label}</dd>
+              <dt className="text-muted-foreground">Difficulty</dt>
+              <dd className="text-right font-medium capitalize">{difficulty}</dd>
+              <dt className="text-muted-foreground">People</dt>
+              <dd className="text-right font-medium">{explicitCast ? castOptions.find((option) => option.id === explicitCast)?.label : "L2 chooses"}</dd>
+            </dl>
+            {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
+            <SessionSetupActions onBack={() => setSetupStep("cast")} onContinue={handleGenerateAndStart} continueLabel="Start roleplay" />
           </motion.section>
         )}
 
         {stage === "generating" && (
           <motion.section
             key="generating"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            custom={direction}
+            variants={SESSION_SETUP_STAGE_VARIANTS}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={SESSION_SETUP_STAGE_TRANSITION}
             className={cn(SURFACE_CARD, "p-5")}
           >
             <div className="flex items-start gap-3">
@@ -815,12 +907,10 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
                 <p className="mt-0.5 truncate text-sm text-muted-foreground">{situationLabel} · {setupSummary}</p>
               </div>
             </div>
-
             <ul className="mt-6 space-y-4">
               {sceneBuildingSteps.map((step, index) => {
                 const isDone = index < sceneBuildingStep;
                 const isCurrent = index === sceneBuildingStep;
-
                 return (
                   <li
                     key={step.title}
@@ -830,13 +920,7 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
                     )}
                   >
                     <span className="mt-0.5 grid size-5 place-items-center">
-                      {isDone ? (
-                        <Check className="size-3.5 text-primary" strokeWidth={2.5} />
-                      ) : isCurrent ? (
-                        <span className="size-2 rounded-full bg-primary animate-pulse" />
-                      ) : (
-                        <span className="size-1.5 rounded-full bg-border" />
-                      )}
+                      {isDone ? <Check className="size-3.5 text-primary" strokeWidth={2.5} /> : isCurrent ? <span className="size-2 animate-pulse rounded-full bg-primary" /> : <span className="size-1.5 rounded-full bg-border" />}
                     </span>
                     <span className="min-w-0">
                       <span className="block text-sm font-medium leading-5">{step.title}</span>
@@ -849,8 +933,16 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
           </motion.section>
         )}
       </AnimatePresence>
-    </div>
+    </SessionSetupShell>
   );
+}
+
+type RoleplayProgressStep = "path" | "situation_family" | "situation" | "skill_family" | "skill" | "difficulty" | "cast" | "review";
+
+function roleplayStepOrder(entryPath: "situation" | "skill"): readonly RoleplayProgressStep[] {
+  return entryPath === "skill"
+    ? ["path", "skill_family", "skill", "difficulty", "cast", "review"]
+    : ["path", "situation_family", "situation", "difficulty", "cast", "review"];
 }
 
 function CustomSituationField({
@@ -921,55 +1013,6 @@ function CustomSituationField({
           Clear
         </button>
       </div>
-    </div>
-  );
-}
-
-function SegmentedControl({
-  layoutId,
-  options,
-  value,
-  onChange,
-}: {
-  layoutId: string;
-  options: Array<{ id: string; label: string; detail: string }>;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const gridClass = options.length === 4 ? "grid-cols-4" : "grid-cols-3";
-
-  return (
-    <div className={cn(CONTROL_PILL, "grid w-full", gridClass)}>
-      {options.map((option) => {
-        const selected = value === option.id;
-        return (
-          <button
-            key={option.id}
-            type="button"
-            onClick={() => onChange(option.id)}
-            className="relative rounded-full px-2 py-2 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-          >
-            {selected && (
-              <motion.div
-                layoutId={layoutId}
-                className="absolute inset-0 rounded-full bg-primary shadow-sm"
-                transition={{ type: "spring", stiffness: 400, damping: 30 }}
-              />
-            )}
-            <span className={cn("relative z-10 block text-sm font-medium", selected ? "text-primary-foreground" : "text-muted-foreground")}>
-              {option.label}
-            </span>
-            <span
-              className={cn(
-                "relative z-10 mt-0.5 block text-[10px] font-medium uppercase tracking-wide",
-                selected ? "text-primary-foreground/70" : "text-muted-foreground/70",
-              )}
-            >
-              {option.detail}
-            </span>
-          </button>
-        );
-      })}
     </div>
   );
 }

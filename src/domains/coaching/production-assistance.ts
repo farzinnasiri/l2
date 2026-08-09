@@ -1,4 +1,4 @@
-export type ProductionAssistanceSurface = "general_chat" | "guided_learning" | "reading_lab" | "roleplay";
+export type ProductionAssistanceSurface = "general_chat" | "guided_learning" | "reading_lab" | "roleplay" | "scene_description";
 
 export type ProductionAssistanceIntent =
   | "next_step"
@@ -90,11 +90,11 @@ export function productionAssistanceCheckKey(value: string) {
     .trim();
 }
 
-export function productionAssistanceAutoCheckCandidate(draft: string) {
+export function productionAssistanceAutoCheckCandidate(draft: string, minimumWordCount = 3) {
   const key = productionAssistanceCheckKey(draft);
   if (!key) return "";
   const wordCount = key.split(" ").length;
-  return wordCount >= 3 ? key : "";
+  return wordCount >= minimumWordCount ? key : "";
 }
 
 export function productionTemplateSlotValue(

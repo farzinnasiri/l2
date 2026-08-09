@@ -46,6 +46,15 @@ Production Assistance prompt operations are in
 - draft checking - identifies one consequential issue and an optional replacement
 - meaning expression - turns an intended meaning into level-appropriate language support
 
+## Scene Description
+
+Scene Description prompt operations are owned by `convex/domains/scene_description/prompts/`:
+
+- `scene.prompt.ts` - turns server-derived learner context and bounded setup choices into the exact image prompt, intended visual facts, language opportunities, alt text, and opening question
+- `coach.prompt.ts` - adds scene-grounded supported-production policy to the shared Coach prompt stack while keeping the rendered-image trust boundary explicit
+
+`convex/platform/ai/image_generation.ts` owns the OpenRouter image request and response parsing. Model routing remains in `convex/domains/access/ai_model_policy.ts`.
+
 ## Roleplay
 
 Roleplay prompt operations are in `convex/domains/roleplay/prompts/`:

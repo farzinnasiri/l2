@@ -1,4 +1,8 @@
 import type { RoleplayLaunchSpec } from "@/domains/roleplay/model";
+import type {
+  SceneDescriptionComplexity,
+  SceneDescriptionDifficulty,
+} from "@/domains/scene-description/model";
 
 export type ActivityFamily = "retrieval" | "input" | "production" | "repair" | "capture";
 export type LearningActivityStatus = "pending" | "in_progress" | "completed" | "replaced" | "blocked";
@@ -42,6 +46,13 @@ export type GuidedLearningActivityLaunch = {
   difficulty: "simple" | "adaptive" | "challenge";
 };
 
+export type SceneDescriptionActivityLaunch = {
+  kind: "scene_description";
+  topic: string;
+  difficulty: SceneDescriptionDifficulty;
+  complexity: SceneDescriptionComplexity;
+};
+
 export type CaptureActivityLaunch = {
   kind: "capture";
   targetCount: number;
@@ -54,6 +65,7 @@ export type LearningActivityLaunch =
   | ReadingActivityLaunch
   | RoleplayActivityLaunch
   | GuidedLearningActivityLaunch
+  | SceneDescriptionActivityLaunch
   | CaptureActivityLaunch;
 
 export type LevelReadinessCriterion = {

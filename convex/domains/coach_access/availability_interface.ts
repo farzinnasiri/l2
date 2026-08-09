@@ -51,6 +51,8 @@ const capabilitiesValidator = v.object({
   roleplay_situation_read: capabilityDecisionValidator,
   guided_learning_start: capabilityDecisionValidator,
   guided_learning_turn: capabilityDecisionValidator,
+  scene_description_start: capabilityDecisionValidator,
+  scene_description_turn: capabilityDecisionValidator,
   structured_resume: capabilityDecisionValidator,
   structured_finalize: capabilityDecisionValidator,
 });
@@ -99,6 +101,8 @@ function decisions(input: {
   result.roleplay_situation_read = available && structured.has("roleplay") ? allowed : unavailable;
   result.guided_learning_start = available && structured.has("guided_learning") ? allowed : unavailable;
   result.guided_learning_turn = available && structured.has("guided_learning") ? allowed : unavailable;
+  result.scene_description_start = available ? allowed : unavailable;
+  result.scene_description_turn = available ? allowed : unavailable;
   result.structured_resume = available ? allowed : unavailable;
   result.structured_finalize = available ? allowed : unavailable;
   return result;

@@ -12,7 +12,7 @@ import {
   LEARNING_TARGET_CATEGORIES,
 } from "@/domains/guided-learning/learning-target-catalog";
 
-export type GuidedLearningSetupStage = "choose" | "review" | "starting";
+export type GuidedLearningSetupStage = "category" | "target" | "difficulty" | "review" | "starting";
 
 export function useGuidedLearningSetup({
   coachSessionId,
@@ -26,7 +26,7 @@ export function useGuidedLearningSetup({
   onStarted: (sessionId: Id<"guidedLearningSessions">, coachSessionId: Id<"coachSessions">) => void;
 }) {
   const startSession = useAction(api.domains.guided_learning.actions_interface.start);
-  const [stage, setStage] = useState<GuidedLearningSetupStage>(initialTarget ? "review" : "choose");
+  const [stage, setStage] = useState<GuidedLearningSetupStage>(initialTarget ? "review" : "category");
   const [categoryId, setCategoryId] = useState(initialTarget?.categoryId ?? LEARNING_TARGET_CATEGORIES[0].id);
   const [selectedTarget, setSelectedTarget] = useState<LearningTarget | null>(
     initialTarget?.id === "custom" ? null : initialTarget ?? DEFAULT_LEARNING_TARGET,

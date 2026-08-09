@@ -30,6 +30,8 @@ export type CoachCapability =
   | "roleplay_situation_read"
   | "guided_learning_start"
   | "guided_learning_turn"
+  | "scene_description_start"
+  | "scene_description_turn"
   | "structured_resume"
   | "structured_finalize";
 
@@ -145,6 +147,18 @@ export type CapabilityDecision = {
   appointmentId?: Id<"coachAppointmentOccurrences">;
   leaseExpiresAt?: number;
 };
+
+/**
+ * Capability maps cross a frontend/backend rollout boundary. A newly deployed
+ * frontend must treat an absent capability as unavailable until the backend
+ * that owns the decision is present.
+ */
+export function capabilityDecisionAllowed(
+  capabilities: Partial<Record<CoachCapability, CapabilityDecision>> | undefined,
+  capability: CoachCapability,
+) {
+  return capabilities?.[capability]?.allowed ?? false;
+}
 
 export type AvailabilityWindow = {
   startAt: number;

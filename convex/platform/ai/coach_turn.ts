@@ -1,8 +1,10 @@
-import { textOutput } from "./service";
+import { z } from "zod";
+import { L2_EXPRESSIONS, type L2Expression } from "../../../src/platform/sensory/model";
+import { structuredOutput, textOutput } from "./service";
 import { buildCoachPromptStack, logCoachPromptStack, type CoachPromptMessage } from "../../../src/domains/coaching/prompts/stack";
 import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
 
-export type CoachRuntimeMode = "general" | "reading_lab" | "roleplay_live" | "roleplay_review";
+export type CoachRuntimeMode = "general" | "reading_lab" | "scene_description" | "roleplay_live" | "roleplay_review";
 
 export type CoachRuntimeRequest = {
   mode: CoachRuntimeMode;
@@ -16,7 +18,17 @@ export type CoachRuntimeRequest = {
   maxTokens: number;
 };
 
-export async function runCoachTurn(request: CoachRuntimeRequest) {
+export type ExpressiveCoachReply = {
+  content: string;
+  expression?: L2Expression;
+};
+
+const expressiveCoachReplySchema = z.object({
+  message: z.string().min(1).describe("The conversational reply shown to the learner. Never include timestamps, JSON, or expression metadata in this text."),
+  expression: z.enum(L2_EXPRESSIONS).nullable().describe("The visible L2 face expression that best matches this reply, or null to retain the current expression."),
+});
+
+function coachTurnInput(request: CoachRuntimeRequest) {
   const messages = buildCoachPromptStack({
     profile: request.profile,
     learningLanguage: request.learningLanguage,
@@ -27,11 +39,18 @@ export async function runCoachTurn(request: CoachRuntimeRequest) {
   });
   logCoachPromptStack(request.mode, messages);
   const model = request.mode === "reading_lab"
-    ? "readingCoach"
-    : request.mode === "roleplay_live" || request.mode === "roleplay_review"
-      ? "roleplayCoach"
-      : null;
+    ? "readingCoach" as const
+    : request.mode === "scene_description"
+      ? "sceneDescriptionCoach" as const
+      : request.mode === "roleplay_live" || request.mode === "roleplay_review"
+        ? "roleplayCoach" as const
+        : null;
   if (!model) throw new Error("General conversation must use the OpenRouter runtime");
+  return { messages, model };
+}
+
+export async function runCoachTurn(request: CoachRuntimeRequest) {
+  const { messages, model } = coachTurnInput(request);
   const response = await textOutput(messages, {
     name: `${request.mode}_coach_turn`,
     model,
@@ -41,4 +60,19 @@ export async function runCoachTurn(request: CoachRuntimeRequest) {
   });
   if (!response?.trim()) throw new Error("Coach returned an empty response");
   return response.trim();
+}
+
+export async function runExpressiveCoachTurn(request: CoachRuntimeRequest): Promise<ExpressiveCoachReply> {
+  const { messages, model } = coachTurnInput(request);
+  const response = await structuredOutput(expressiveCoachReplySchema, messages, {
+    name: `${request.mode}_coach_turn`,
+    model,
+    temperature: request.temperature,
+    maxTokens: request.maxTokens,
+    accessPlanKey: request.profile.accessPlanKey,
+  });
+  return {
+    content: response.message.trim(),
+    expression: response.expression ?? undefined,
+  };
 }

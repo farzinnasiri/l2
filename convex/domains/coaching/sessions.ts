@@ -6,7 +6,7 @@ import { requireUserId } from "../identity/interface";
 type ReadCtx = QueryCtx | MutationCtx;
 
 function usesGeneralConversationTurns(mode: Doc<"coachSessions">["mode"]) {
-  return mode === "general" || mode === "reading_lab";
+  return mode === "general" || mode === "reading_lab" || mode === "scene_description";
 }
 
 export async function requireOwnedGeneralConversation(
@@ -97,6 +97,7 @@ export function coachSessionView(
     readingLabSessionId: coachSession.readingLabSessionId,
     roleplaySessionId: coachSession.roleplaySessionId,
     guidedLearningSessionId: coachSession.guidedLearningSessionId,
+    sceneDescriptionSessionId: coachSession.sceneDescriptionSessionId,
     appointmentId: coachSession.appointmentOccurrenceId,
     accessLeaseExpiresAt: coachSession.accessLeaseExpiresAt,
     createdAt: coachSession.createdAt,

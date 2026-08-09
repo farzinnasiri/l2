@@ -80,6 +80,8 @@
 | **Roleplay Session** | A coach-session mode in which the learner participates in a simulated situation. | Scenario, simulation, roleplay flow |
 | **Roleplay Scenario** | The setting, roles, stakes, objectives, and scene structure for a roleplay session. | Situation, prompt, simulation |
 | **Roleplay Review** | The evidence-based assessment produced after a roleplay session. | Score, feedback, summary |
+| **Scene Description Session** | A coach-session mode in which the learner describes one generated visual with L2's support. | Image mode, picture exercise, visual chat |
+| **Generated Scene** | The persisted image and generation plan owned by a scene-description session. | AI image, picture prompt, scene card |
 
 ## Coach access and time
 
@@ -127,13 +129,16 @@
   Estimate**; it can influence the **Language Battery** and later plan
   selection but does not establish **Level Readiness**.
 - A **Coach Session** has exactly one mode: **General Conversation**, **Reading
-  Lab Session**, **Guided Learning Session**, or **Roleplay Session**.
+  Lab Session**, **Guided Learning Session**, **Roleplay Session**, or **Scene
+  Description Session**.
 - A **Guided Learning Session** develops exactly one **Learning Target** and
   emits **Activity Evidence** through the learning-plan interface; it does not
   own a learning activity.
 - A **Roleplay Session** owns one generated **Roleplay Scenario** and may
   produce one **Roleplay Review** plus **Activity Evidence** through the
   learning-plan interface.
+- A **Scene Description Session** owns exactly one **Generated Scene** and uses
+  the Coach Session's shared conversation stream for learner and L2 turns.
 - A **Conversation Focus** belongs to a **General Conversation** and refers to
   terms or one reading owned by the same learning profile.
 - A **General Conversation** may begin in the primary coach workspace or as a

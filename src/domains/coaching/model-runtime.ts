@@ -42,6 +42,7 @@ export type ResolvedConversationFocus =
 
 export type CoachFlowContext =
   | { kind: "general" }
+  | { kind: "scene_description"; session: Doc<"sceneDescriptionSessions"> }
   | {
       kind: "reading_lab";
       session: ReadingLabSession;
@@ -72,7 +73,12 @@ export type CoachQuickAction =
   | "reading_shortest"
   | "terms_prioritize"
   | "practice_mode"
-  | "reading_selection_explain";
+  | "reading_selection_explain"
+  | "scene_observe"
+  | "scene_spatial"
+  | "scene_infer"
+  | "scene_vocabulary"
+  | "scene_check";
 
 export type CoachTurnContext = {
   profile: CoachProfile;

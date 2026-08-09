@@ -6,19 +6,24 @@ import { buildGeneralConversationModePrompt } from "../../../src/domains/coachin
 import { buildQuickActionPrompt } from "../../../src/domains/coaching/prompts/quick-action.prompt";
 import type { CoachTurnContext } from "../../../src/domains/coaching/model-runtime";
 import { buildConversationFocusPrompt } from "../../../src/domains/coaching/prompts/conversation-focus.prompt";
-import { runCoachTurn } from "../../platform/ai/coach_turn";
+import { runCoachTurn, runExpressiveCoachTurn } from "../../platform/ai/coach_turn";
 import { runGeneralConversationTurn, type GeneralConversationReply } from "../../platform/ai/general_conversation";
 import { buildCoachSurfacePrompt } from "../../../src/domains/l2-presence/prompts/surface-context.prompt";
+import { buildSceneDescriptionCoachPrompt } from "../scene_description/prompts/coach.prompt";
 
 function historyMessages(history: CoachMessage[]) {
   return history.map((message) => ({
     role: message.role === "assistant" ? ("assistant" as const) : ("user" as const),
-    content: `[${promptTimestamp(message.createdAt)}] ${message.content}`,
+    content: message.content,
   }));
 }
 
 export function promptTimestamp(date: Date) {
   return `${date.toISOString().slice(0, 19).replace("T", " ")} UTC`;
+}
+
+function currentMomentPrompt(date: Date) {
+  return `CURRENT MOMENT\nThe current UTC time is ${promptTimestamp(date)}. Use this only when time is genuinely relevant. Never expose or reproduce this timestamp in a reply.`;
 }
 
 export async function generateCoachReply(context: CoachTurnContext): Promise<GeneralConversationReply> {
@@ -36,9 +41,10 @@ export async function generateCoachReply(context: CoachTurnContext): Promise<Gen
         ...(context.conversationFocus ? [buildConversationFocusPrompt(context.conversationFocus)] : []),
         ...(context.quickAction ? [buildQuickActionPrompt(context.quickAction)] : []),
         ...(context.openingInstruction ? [context.openingInstruction] : []),
+        currentMomentPrompt(new Date()),
       ],
       history: historyMessages(context.history),
-      userMessage: `[${promptTimestamp(new Date())}] ${context.userMessage}`,
+      userMessage: context.userMessage,
     });
     logCoachPromptStack("general", messages);
     return await runGeneralConversationTurn(
@@ -48,16 +54,22 @@ export async function generateCoachReply(context: CoachTurnContext): Promise<Gen
     );
   }
 
-  const content = await runCoachTurn({
-    mode: context.flow.kind === "reading_lab" ? "reading_lab" : "general",
+  const request = {
+    mode: context.flow.kind,
     profile: context.profile,
     learningLanguage: context.learningLanguage,
-    flowPrompt: buildFlowPrompt(context.flow),
+    flowPrompt: context.flow.kind === "scene_description"
+      ? buildSceneDescriptionCoachPrompt(context.flow.session)
+      : buildFlowPrompt(context.flow),
     extraSystemPrompts: context.quickAction ? [buildQuickActionPrompt(context.quickAction)] : undefined,
     history: historyMessages(context.history),
     userMessage: context.userMessage,
     temperature: 0.75,
     maxTokens: COACHING_CONFIG.maxResponseTokens,
-  });
+  };
+  if (context.flow.kind === "scene_description") {
+    return await runExpressiveCoachTurn(request);
+  }
+  const content = await runCoachTurn(request);
   return { content };
 }

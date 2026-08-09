@@ -68,6 +68,14 @@ export const COACH_CAPABILITIES = {
     resultPersistence: "required",
     ai: { kind: "guided_learning", fallbackDailyLimit: 80 },
   },
+  scene_description_start: {
+    resultPersistence: "required",
+    ai: { kind: "scene_description", fallbackDailyLimit: 30 },
+  },
+  scene_description_turn: {
+    resultPersistence: "required",
+    ai: { kind: "coach_chat", fallbackDailyLimit: 200 },
+  },
   structured_resume: { resultPersistence: "none" },
   structured_finalize: { resultPersistence: "none" },
 } satisfies Record<CoachCapability, CapabilityDefinition>;

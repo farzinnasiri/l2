@@ -27,6 +27,10 @@ import {
   readingComprehensionEstimateValidator,
   readingLabScenarioValidator,
   readingLabStatusValidator,
+  sceneDescriptionPlanValidator,
+  sceneDescriptionRequestValidator,
+  sceneDescriptionStatusValidator,
+  sceneDescriptionStyleValidator,
   readingImportKindValidator,
   roleplayCoachMessageRoleValidator,
   roleplayCoachToolTypeValidator,
@@ -648,6 +652,7 @@ export default defineSchema({
     readingLabSessionId: v.optional(v.id("readingLabPieces")),
     roleplaySessionId: v.optional(v.id("roleplaySessions")),
     guidedLearningSessionId: v.optional(v.id("guidedLearningSessions")),
+    sceneDescriptionSessionId: v.optional(v.id("sceneDescriptionSessions")),
     appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
     accessLeaseExpiresAt: v.optional(v.number()),
     status: v.optional(v.union(v.literal("active"), v.literal("completed"))),
@@ -660,7 +665,8 @@ export default defineSchema({
     .index("by_generalConversationId_and_mode", ["generalConversationId", "mode"])
     .index("by_readingLabSessionId", ["readingLabSessionId"])
     .index("by_roleplaySessionId", ["roleplaySessionId"])
-    .index("by_guidedLearningSessionId", ["guidedLearningSessionId"]),
+    .index("by_guidedLearningSessionId", ["guidedLearningSessionId"])
+    .index("by_sceneDescriptionSessionId", ["sceneDescriptionSessionId"]),
 
   chatMessages: defineTable({
     sessionId: v.id("chatSessions"),
@@ -768,6 +774,30 @@ export default defineSchema({
     ])
     .index("by_readingLabSessionId_and_savedTermId", ["readingLabSessionId", "savedTermId"])
     .index("by_readingLabSessionId_and_savedAt", ["readingLabSessionId", "savedAt"]),
+
+  sceneDescriptionSessions: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    chatSessionId: v.id("chatSessions"),
+    coachSessionId: v.id("coachSessions"),
+    clientRequestId: v.string(),
+    masteryMissionId: v.optional(v.id("masteryMissions")),
+    status: sceneDescriptionStatusValidator,
+    request: sceneDescriptionRequestValidator,
+    style: sceneDescriptionStyleValidator,
+    plan: v.optional(sceneDescriptionPlanValidator),
+    imageStorageId: v.optional(v.id("_storage")),
+    imageMediaType: v.optional(v.string()),
+    imageModel: v.optional(v.string()),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    readyAt: v.optional(v.number()),
+  })
+    .index("by_learningProfileId_and_status_and_createdAt", ["learningProfileId", "status", "createdAt"])
+    .index("by_chatSessionId_and_createdAt", ["chatSessionId", "createdAt"])
+    .index("by_chatSessionId_and_clientRequestId", ["chatSessionId", "clientRequestId"])
+    .index("by_coachSessionId", ["coachSessionId"])
+    .index("by_masteryMissionId", ["masteryMissionId"]),
 
   roleplaySessions: defineTable({
     learningProfileId: v.id("learningProfiles"),

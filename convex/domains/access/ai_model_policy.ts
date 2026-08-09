@@ -24,7 +24,11 @@ export type AiTextWorkload =
   | "readingStructurer"
   | "readingOrientation"
   | "appointmentReminderCopy"
-  | "readingImport";
+  | "readingImport"
+  | "sceneDescriptionPlanner"
+  | "sceneDescriptionCoach";
+
+export type AiImageWorkload = "sceneDescriptionImage";
 
 export type AiModelRoute = {
   provider: AiProvider;
@@ -37,6 +41,7 @@ export type AiModelPolicy = {
   version: number;
   textFallback: AiModelRoute;
   workloads: Record<AiTextWorkload, AiModelRoute>;
+  imageWorkloads: Record<AiImageWorkload, AiModelRoute>;
 };
 
 const LUNA_LOW = {
@@ -65,7 +70,7 @@ const LUNA_HIGH = {
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 3,
+  version: 4,
   textFallback: {
     provider: "openai",
     model: "chat-latest",
@@ -103,6 +108,14 @@ export const STANDARD_AI_MODEL_POLICY = {
       provider: "openrouter",
       model: "google/gemini-3.1-flash-lite",
     },
+    sceneDescriptionPlanner: LUNA_MEDIUM,
+    sceneDescriptionCoach: LUNA_LOW,
+  },
+  imageWorkloads: {
+    sceneDescriptionImage: {
+      provider: "openrouter",
+      model: "google/gemini-3.1-flash-lite-image",
+    },
   },
 } as const satisfies AiModelPolicy;
 
@@ -134,4 +147,11 @@ export function aiModelRoute(
     primary: policy.workloads[workload],
     fallback: policy.textFallback,
   };
+}
+
+export function aiImageModelRoute(
+  workload: AiImageWorkload,
+  accessPlanKey?: string,
+): AiModelRoute {
+  return aiModelPolicyForAccessPlan(accessPlanKey).imageWorkloads[workload];
 }

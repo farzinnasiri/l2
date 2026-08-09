@@ -130,4 +130,24 @@ describe("expressMeaning", () => {
     expect(messageContent(messages, 0)).toContain("conversation with L2 about a reading");
     expect(messageContent(messages, 1)).not.toContain("A long generated reading");
   });
+
+  it("limits Scene Description checks to the learner's language", async () => {
+    mockedStructuredOutput.mockResolvedValue({
+      kind: "check",
+      verdict: "clear",
+      label: "Looks good",
+      title: "Natural description",
+      explanation: "This is clear and natural.",
+      replacement: null,
+    });
+
+    await checkDraft({
+      profile: profile(),
+      surface: "scene_description",
+      draft: "La donna prepara il pranzo.",
+    });
+
+    const messages = mockedStructuredOutput.mock.calls[0]?.[1];
+    expect(messageContent(messages, 0)).toContain("Evaluate the learner's language only");
+  });
 });

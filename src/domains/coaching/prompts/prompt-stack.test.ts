@@ -168,7 +168,7 @@ describe("coach prompt stack", () => {
       userMessage: "Ciao",
     });
     expect(coachPromptTelemetry(messages)).toMatchObject({
-      "prompt.stack_version": 6,
+      "prompt.stack_version": 7,
       "prompt.personality_version": 5,
       "prompt.base_present": true,
       "prompt.profile_present": true,

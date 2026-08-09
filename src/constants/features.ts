@@ -15,6 +15,8 @@ export const FEATURES = {
     CONVERSATION_FOCUS_ENABLED: true,
     /** Add L2's adaptive production assistance to supported chat composers */
     ADAPTIVE_PRODUCTION_DOCK_ENABLED: true,
+    /** Generate a bounded visual prompt for supported scene-description practice */
+    SCENE_DESCRIPTION_ENABLED: true,
     /** Wide event logging - only active in development */
     WIDE_EVENTS_ENABLED: process.env.NODE_ENV === 'development',
     /** Clerk owns email verification for email/password signups */

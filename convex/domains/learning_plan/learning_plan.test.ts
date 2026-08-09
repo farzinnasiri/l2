@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateLanguageBattery } from "./battery";
+import { buildCandidates } from "./activity_catalog";
 import { planDailyActivities } from "./planner";
 import type { LearningPlanState } from "./state";
 
@@ -84,11 +85,11 @@ describe("learning plan", () => {
 
   it("gives planned roleplays concrete, varied situations", () => {
     const roleplays = Array.from({ length: 8 }, (_, index) => {
-      const result = planDailyActivities(learningPlanState({
+      const candidates = buildCandidates(learningPlanState({
         localDate: `2026-07-${String(11 + index).padStart(2, "0")}`,
         recentActivityIds: [],
-      }));
-      const activity = result.activities.find((candidate) => candidate.family === "production");
+      }), { recovery: false });
+      const activity = candidates.find((candidate) => candidate.launch.kind === "roleplay");
       expect(activity?.launch.kind).toBe("roleplay");
       if (!activity || activity.launch.kind !== "roleplay") {
         throw new Error("Expected a planned roleplay activity.");
@@ -102,6 +103,18 @@ describe("learning plan", () => {
     expect(roleplays.every((activity) => activity.launch.kind === "roleplay"
       && activity.launch.situation !== "A realistic daily life situation involving social life. The learner must reach a clear practical outcome."
       && activity.launch.situation.split(". ").length >= 4)).toBe(true);
+  });
+
+  it("can choose scene description or roleplay for production practice", () => {
+    const productionKinds = new Set(
+      Array.from({ length: 24 }, (_, index) => planDailyActivities(learningPlanState({
+        localDate: `2026-08-${String(index + 1).padStart(2, "0")}`,
+        recentActivityIds: [],
+      })).activities.find((activity) => activity.family === "production")?.launch.kind),
+    );
+
+    expect(productionKinds).toContain("roleplay");
+    expect(productionKinds).toContain("scene_description");
   });
 
   it("uses a small recovery plan and prescribes capture for an empty library", () => {

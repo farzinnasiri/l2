@@ -71,6 +71,19 @@ export type ProductionDockConversationAction = {
   openRequestKey?: string | null;
 };
 
+export type ProductionDockInlineAction = {
+  label: string;
+  compactLabel?: string;
+  icon: LucideIcon;
+  disabled?: boolean;
+  onClick: () => void;
+};
+
+export type ProductionDockEntryAction = {
+  ariaLabel: string;
+  onClick: () => void;
+};
+
 type ProductionDockPanel = ProductionAssistanceIntent | "secondary";
 
 const EMPTY_REQUEST: ProductionAssistanceRequestState = { status: "idle", draft: "" };
@@ -116,6 +129,10 @@ export function AdaptiveProductionDock({
   additionalAction,
   conversationAction,
   conversationCue,
+  entryAction,
+  mascotMode = "assistance",
+  showEntryLabel = true,
+  inlineActions = [],
   showNextStepAction = true,
   showCheckAction = true,
   panelClassName,
@@ -135,6 +152,10 @@ export function AdaptiveProductionDock({
   additionalAction?: ProductionDockAdditionalAction;
   conversationAction?: ProductionDockConversationAction;
   conversationCue?: string;
+  entryAction?: ProductionDockEntryAction;
+  mascotMode?: "assistance" | "display";
+  showEntryLabel?: boolean;
+  inlineActions?: readonly ProductionDockInlineAction[];
   showNextStepAction?: boolean;
   showCheckAction?: boolean;
   panelClassName?: string;
@@ -194,7 +215,8 @@ export function AdaptiveProductionDock({
   const busy = disabled || isWaiting || transcribing || isRecording || Boolean(additionalAction?.loading);
   const currentDraftCheckKey = productionAssistanceCheckKey(draft);
   const currentDraftAssistanceKey = productionAssistanceTextKey(draft);
-  const currentAutoCheckCandidate = productionAssistanceAutoCheckCandidate(draft);
+  const autoCheckMinimumWordCount = surface === "scene_description" ? 2 : 3;
+  const currentAutoCheckCandidate = productionAssistanceAutoCheckCandidate(draft, autoCheckMinimumWordCount);
   const currentCheckCacheKey = assistanceCacheKey({
     intent: "check",
     contextKey: assistanceContextKey,
@@ -434,12 +456,12 @@ export function AdaptiveProductionDock({
       || trustedGeneratedDraftKey.current === currentDraftCheckKey
       || assistanceCache.current.check?.key === currentCheckCacheKey) return;
     const timer = window.setTimeout(() => {
-      if (productionAssistanceAutoCheckCandidate(draftRef.current) !== currentAutoCheckCandidate) return;
+      if (productionAssistanceAutoCheckCandidate(draftRef.current, autoCheckMinimumWordCount) !== currentAutoCheckCandidate) return;
       track("auto_check", "check");
       void runAssistance("check", "automatic");
     }, 2_400);
     return () => window.clearTimeout(timer);
-  }, [activeTemplate, currentAutoCheckCandidate, currentCheckCacheKey, currentDraftCheckKey, disabled, isWaiting, runAssistance, track]);
+  }, [activeTemplate, autoCheckMinimumWordCount, currentAutoCheckCandidate, currentCheckCacheKey, currentDraftCheckKey, disabled, isWaiting, runAssistance, track]);
 
   useEffect(() => {
     setInvitationVisible(Boolean(activeTemplate));
@@ -463,9 +485,9 @@ export function AdaptiveProductionDock({
   }, [cancelRecording, isWaiting]);
 
   useEffect(() => {
-    if (!conversationAction?.openRequestKey) return;
+    if (mascotMode !== "assistance" || !conversationAction?.openRequestKey) return;
     setActivePanel("express_meaning");
-  }, [conversationAction?.openRequestKey]);
+  }, [conversationAction?.openRequestKey, mascotMode]);
 
   useEffect(() => {
     const requestKey = additionalAction?.openRequestKey;
@@ -483,7 +505,8 @@ export function AdaptiveProductionDock({
   useEffect(() => {
     if (activePanel === "next_step" && !showNextStepAction) setActivePanel(null);
     if (activePanel === "check" && !showCheckAction) setActivePanel(null);
-  }, [activePanel, showCheckAction, showNextStepAction]);
+    if (activePanel === "express_meaning" && mascotMode !== "assistance") setActivePanel(null);
+  }, [activePanel, mascotMode, showCheckAction, showNextStepAction]);
 
   const cue = useMemo(() => {
     if (activeTemplate) return activeTemplate.instruction;
@@ -558,6 +581,11 @@ export function AdaptiveProductionDock({
   };
 
   const openExpressionHelp = () => {
+    if (mascotMode !== "assistance") return;
+    if (entryAction) {
+      entryAction.onClick();
+      return;
+    }
     togglePanel("express_meaning");
   };
 
@@ -654,6 +682,10 @@ export function AdaptiveProductionDock({
     setActivePanel(null);
   };
 
+  const visiblePanel = mascotMode !== "assistance" && activePanel === "express_meaning"
+    ? null
+    : activePanel;
+
   return (
     <section aria-label="Production help" className="relative z-10 grid">
       <div className={cn(
@@ -663,17 +695,32 @@ export function AdaptiveProductionDock({
         <ProductionHelpEntry
           expression={faceExpression}
           status={currentCheckStatus}
-          active={activePanel === "express_meaning"}
+          active={!entryAction && visiblePanel === "express_meaning"}
           disabled={busy}
+          interactive={mascotMode === "assistance"}
           label={cue}
-          labelVisible={invitationVisible && !isWaiting}
+          ariaLabel={entryAction?.ariaLabel}
+          ariaExpanded={entryAction ? undefined : visiblePanel === "express_meaning"}
+          labelVisible={mascotMode === "assistance" && showEntryLabel && !entryAction && invitationVisible && !isWaiting}
           templateActive={Boolean(activeTemplate)}
           onClick={openExpressionHelp}
           onEngaged={setEngaged}
         />
 
-        {!activeTemplate && (showNextStepAction || showCheckAction || additionalAction) && (
+        {!activeTemplate && (inlineActions.length > 0 || showNextStepAction || showCheckAction || additionalAction) && (
           <div className="col-span-2 ml-auto flex shrink-0 items-center gap-1 sm:col-auto sm:gap-1.5">
+            {inlineActions.map((action) => (
+              <ProductionDockAction
+                key={action.label}
+                label={action.label}
+                compactLabel={action.compactLabel}
+                icon={action.icon}
+                recommended={false}
+                loading={false}
+                disabled={busy || action.disabled === true}
+                onClick={action.onClick}
+              />
+            ))}
             {showNextStepAction && (
               <ProductionDockAction
                 label={nextStepAction.label}
@@ -713,8 +760,8 @@ export function AdaptiveProductionDock({
       </div>
 
       <ConversationDockPanel
-        open={Boolean(activePanel && !isWaiting)}
-        contentKey={activePanel ?? undefined}
+        open={Boolean(visiblePanel && !isWaiting)}
+        contentKey={visiblePanel ?? undefined}
         rootClassName="order-1"
         className={cn("pb-2.5", panelClassName)}
       >
@@ -739,7 +786,7 @@ export function AdaptiveProductionDock({
             }}
           />
         )}
-        {activePanel === "express_meaning" && (conversationAction?.panel ?? (
+        {visiblePanel === "express_meaning" && (conversationAction?.panel ?? (
           <ProductionExpressionPanel
             hasDraft={Boolean(draft.trim())}
             meaning={meaning}

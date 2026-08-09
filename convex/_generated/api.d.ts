@@ -104,6 +104,9 @@ import type * as domains_roleplay_actions_interface from "../domains/roleplay/ac
 import type * as domains_roleplay_interface from "../domains/roleplay/interface.js";
 import type * as domains_roleplay_planning from "../domains/roleplay/planning.js";
 import type * as domains_roleplay_sessions from "../domains/roleplay/sessions.js";
+import type * as domains_scene_description_actions_interface from "../domains/scene_description/actions_interface.js";
+import type * as domains_scene_description_interface from "../domains/scene_description/interface.js";
+import type * as domains_scene_description_sessions from "../domains/scene_description/sessions.js";
 import type * as domains_vocabulary_coach_context from "../domains/vocabulary/coach_context.js";
 import type * as domains_vocabulary_interface from "../domains/vocabulary/interface.js";
 import type * as domains_vocabulary_policy from "../domains/vocabulary/policy.js";
@@ -115,6 +118,7 @@ import type * as platform_ai_access from "../platform/ai/access.js";
 import type * as platform_ai_coach_turn from "../platform/ai/coach_turn.js";
 import type * as platform_ai_general_conversation from "../platform/ai/general_conversation.js";
 import type * as platform_ai_guided_learning from "../platform/ai/guided_learning.js";
+import type * as platform_ai_image_generation from "../platform/ai/image_generation.js";
 import type * as platform_ai_interface from "../platform/ai/interface.js";
 import type * as platform_ai_models from "../platform/ai/models.js";
 import type * as platform_ai_reading_generation from "../platform/ai/reading_generation.js";
@@ -239,6 +243,9 @@ declare const fullApi: ApiFromModules<{
   "domains/roleplay/interface": typeof domains_roleplay_interface;
   "domains/roleplay/planning": typeof domains_roleplay_planning;
   "domains/roleplay/sessions": typeof domains_roleplay_sessions;
+  "domains/scene_description/actions_interface": typeof domains_scene_description_actions_interface;
+  "domains/scene_description/interface": typeof domains_scene_description_interface;
+  "domains/scene_description/sessions": typeof domains_scene_description_sessions;
   "domains/vocabulary/coach_context": typeof domains_vocabulary_coach_context;
   "domains/vocabulary/interface": typeof domains_vocabulary_interface;
   "domains/vocabulary/policy": typeof domains_vocabulary_policy;
@@ -250,6 +257,7 @@ declare const fullApi: ApiFromModules<{
   "platform/ai/coach_turn": typeof platform_ai_coach_turn;
   "platform/ai/general_conversation": typeof platform_ai_general_conversation;
   "platform/ai/guided_learning": typeof platform_ai_guided_learning;
+  "platform/ai/image_generation": typeof platform_ai_image_generation;
   "platform/ai/interface": typeof platform_ai_interface;
   "platform/ai/models": typeof platform_ai_models;
   "platform/ai/reading_generation": typeof platform_ai_reading_generation;

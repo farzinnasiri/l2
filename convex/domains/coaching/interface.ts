@@ -20,6 +20,7 @@ import {
 } from "./sessions";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { appendCoachTurn, getCoachTurnByClientId } from "./turns";
+import { completeLearningActivity } from "../learning_plan/evidence";
 
 const DEFAULT_TURN_MESSAGE_LIMIT = 60;
 
@@ -209,10 +210,11 @@ const listHistory = query({
           ? await ctx.db.get(coachSession.generalConversationId)
           : null;
         if (!generalConversation || generalConversation.learningProfileId !== learningProfile._id) return null;
-        const [reading, roleplay, guidedLearning] = await Promise.all([
+        const [reading, roleplay, guidedLearning, sceneDescription] = await Promise.all([
           coachSession.readingLabSessionId ? ctx.db.get(coachSession.readingLabSessionId) : null,
           coachSession.roleplaySessionId ? ctx.db.get(coachSession.roleplaySessionId) : null,
           coachSession.guidedLearningSessionId ? ctx.db.get(coachSession.guidedLearningSessionId) : null,
+          coachSession.sceneDescriptionSessionId ? ctx.db.get(coachSession.sceneDescriptionSessionId) : null,
         ]);
         const view = coachSessionView(coachSession, generalConversation);
         if (!view) return null;
@@ -241,6 +243,14 @@ const listHistory = query({
             status: guidedLearning.status,
             createdAt: guidedLearning.createdAt,
           } : null,
+          sceneDescriptionSession: sceneDescription ? {
+            _id: sceneDescription._id,
+            title: sceneDescription.plan?.title,
+            style: sceneDescription.style,
+            difficulty: sceneDescription.request.difficulty,
+            complexity: sceneDescription.request.complexity,
+            createdAt: sceneDescription.createdAt,
+          } : null,
         };
       })).then((items) => items.filter((item) => item !== null)),
     };
@@ -265,7 +275,8 @@ const getGeneralConversationId = internalQuery({
   handler: async (ctx, args) => {
     const { coachSession, generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
     const supportsConversationTurns = coachSession.mode === "general"
-      || coachSession.mode === "reading_lab";
+      || coachSession.mode === "reading_lab"
+      || coachSession.mode === "scene_description";
     if (!supportsConversationTurns || !generalConversation) {
       throw new ConvexError("General conversation not found");
     }
@@ -318,9 +329,21 @@ const appendTurn = internalMutation({
     showInHistory: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const { generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
+    const { userId, learningProfile, coachSession, generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
     if (!generalConversation) throw new ConvexError("General conversation not found");
-    return await appendCoachTurn(ctx, generalConversation, args);
+    const turn = await appendCoachTurn(ctx, generalConversation, args);
+    if (coachSession.mode === "scene_description" && coachSession.sceneDescriptionSessionId) {
+      const sceneDescriptionSession = await ctx.db.get(coachSession.sceneDescriptionSessionId);
+      if (sceneDescriptionSession?.status === "ready") {
+        await completeLearningActivity(ctx, {
+          userId,
+          learningProfileId: learningProfile._id,
+          activityId: sceneDescriptionSession.masteryMissionId,
+          sourceId: String(sceneDescriptionSession._id),
+        });
+      }
+    }
+    return turn;
   },
 });
 

@@ -11,4 +11,9 @@ describe("production assistance auto-check", () => {
     expect(productionAssistanceAutoCheckCandidate("Sì grazie"))
       .toBe("");
   });
+
+  it("supports a lower minimum for short production surfaces", () => {
+    expect(productionAssistanceAutoCheckCandidate("Donna mangiare", 2))
+      .toBe("donna mangiare");
+  });
 });

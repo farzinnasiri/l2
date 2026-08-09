@@ -53,6 +53,9 @@ Answer the learner's current question about this passage first. Treat the passag
 }
 
 export function buildFlowPrompt(flow: CoachFlowContext) {
+  if (flow.kind === "scene_description") {
+    throw new Error("Scene Description uses its domain-owned Coach prompt");
+  }
   if (flow.kind === "reading_lab") {
     return buildReadingLabPrompt(flow.session, flow.selection);
   }

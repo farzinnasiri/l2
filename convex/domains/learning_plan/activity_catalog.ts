@@ -186,6 +186,25 @@ export function buildCandidates(input: LearningPlanState, options: {
     ...common(input, plannedRoleplay.activityId, "production"),
   });
 
+  const sceneDescriptionActivityId = `describe_scene_${selectedFocus.interestAreaId ?? "daily_life"}`;
+  candidates.push({
+    activityId: sceneDescriptionActivityId,
+    family: "production",
+    title: `Describe a scene about ${selectedFocus.topic}`,
+    detail: "Turn visible details and relationships into natural sentences with L2.",
+    reasonCode: "production_gap",
+    launch: {
+      kind: "scene_description",
+      topic: selectedFocus.topic,
+      difficulty,
+      complexity: options.recovery ? "focused" : input.trainingRhythm === "immersion" ? "bustling" : "layered",
+    },
+    availability: "coach_window",
+    need: bounded((input.daysSinceProduction ?? 7) / 7),
+    urgency: 0.7,
+    ...common(input, sceneDescriptionActivityId, "production"),
+  });
+
   const recurring = input.learningFocuses.find((action) => action.count >= 2);
   if (recurring) {
     candidates.push({

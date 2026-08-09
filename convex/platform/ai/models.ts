@@ -1,6 +1,7 @@
 export {
   aiModelPolicyForAccessPlan,
   aiModelRoute,
+  aiImageModelRoute,
   STANDARD_AI_MODEL_POLICY,
 } from "../../domains/access/ai_model_policy";
 
@@ -8,6 +9,7 @@ export type {
   AiModelPolicy,
   AiModelPolicyKey,
   AiModelRoute,
+  AiImageWorkload,
   AiProvider,
   AiReasoningEffort,
   AiTextWorkload,

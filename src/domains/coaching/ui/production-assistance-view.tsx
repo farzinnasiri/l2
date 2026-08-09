@@ -52,7 +52,10 @@ export function ProductionHelpEntry({
   status,
   active,
   disabled,
+  interactive = true,
   label,
+  ariaLabel = "Ask L2 for help saying something",
+  ariaExpanded,
   labelVisible,
   templateActive,
   onClick,
@@ -62,30 +65,19 @@ export function ProductionHelpEntry({
   status: ProductionCheckStatus;
   active: boolean;
   disabled: boolean;
+  interactive?: boolean;
   label: string;
+  ariaLabel?: string;
+  ariaExpanded?: boolean;
   labelVisible: boolean;
   templateActive: boolean;
   onClick: () => void;
   onEngaged: (engaged: boolean) => void;
 }) {
   const reduceMotion = useReducedMotion();
-  const showLabel = labelVisible || active;
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      aria-label="Ask L2 for help saying something"
-      aria-expanded={active}
-      onClick={onClick}
-      onPointerEnter={() => onEngaged(true)}
-      onPointerLeave={() => onEngaged(false)}
-      onFocus={() => onEngaged(true)}
-      onBlur={() => onEngaged(false)}
-      className={cn(
-        "group col-span-2 flex min-h-12 min-w-0 items-center gap-2 rounded-full text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-not-allowed disabled:opacity-50 sm:col-span-1",
-        showLabel && "hover:bg-primary-soft/35",
-      )}
-    >
+  const showLabel = interactive && (labelVisible || active);
+  const content = (
+    <>
       <motion.span
         animate={status === "issue" && !reduceMotion
           ? {
@@ -169,11 +161,39 @@ export function ProductionHelpEntry({
           </motion.span>
         )}
       </AnimatePresence>
+    </>
+  );
+
+  const className = cn(
+    "group col-span-2 flex min-h-12 min-w-0 items-center gap-2 rounded-full text-left sm:col-span-1",
+    interactive && "outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/35 disabled:cursor-not-allowed disabled:opacity-50",
+    showLabel && "hover:bg-primary-soft/35",
+  );
+
+  if (!interactive) {
+    return <div className={className}>{content}</div>;
+  }
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-label={ariaLabel}
+      aria-expanded={ariaExpanded}
+      onClick={onClick}
+      onPointerEnter={() => onEngaged(true)}
+      onPointerLeave={() => onEngaged(false)}
+      onFocus={() => onEngaged(true)}
+      onBlur={() => onEngaged(false)}
+      className={className}
+    >
+      {content}
     </button>
   );
 }
 export function ProductionDockAction({
   label,
+  compactLabel,
   icon: Icon,
   active,
   recommended,
@@ -183,8 +203,9 @@ export function ProductionDockAction({
   onClick,
 }: {
   label: string;
+  compactLabel?: string;
   icon: LucideIcon;
-  active: boolean;
+  active?: boolean;
   recommended: boolean;
   loading: boolean;
   issue?: boolean;
@@ -227,7 +248,12 @@ export function ProductionDockAction({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0.08 : 0.16, ease: PRODUCTION_ASSISTANCE_EASE }}
       >
-        {label}
+        {compactLabel ? (
+          <>
+            <span className="sm:hidden">{compactLabel}</span>
+            <span className="hidden sm:inline">{label}</span>
+          </>
+        ) : label}
       </motion.span>
     </motion.button>
   );

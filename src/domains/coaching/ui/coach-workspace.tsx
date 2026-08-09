@@ -2,8 +2,8 @@
 
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useId } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Flag, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { ArrowUp, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Eye, Flag, Image as ImageIcon, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,6 +41,8 @@ import { RoleplayFlow } from "@/domains/roleplay/ui/roleplay-flow";
 import { RoleplayTurnDock } from "@/domains/roleplay/ui/roleplay-turn-dock";
 import { roleplayProductionAssistanceContext } from "@/domains/roleplay/production-assistance-context";
 import { GuidedLearningFlow, GuidedLearningSessionBanner } from "@/domains/guided-learning/ui/guided-learning-flow";
+import { SceneDescriptionFlow } from "@/domains/scene-description/ui/scene-description-flow";
+import { SceneDescriptionCanvas } from "@/domains/scene-description/ui/scene-description-canvas";
 import { RoleplaySceneCard } from "@/domains/roleplay/ui/roleplay-conversation";
 import { RoleplayPaceIndicator } from "@/domains/roleplay/ui/roleplay-pace-indicator";
 import { CoachActionDock } from "@/domains/coaching/ui/coach-action-dock";
@@ -74,7 +76,7 @@ import type { L2Expression } from "@/platform/sensory/model";
 import type { ReadingSelection, SelectedReadingPassage } from "@/domains/reading/model";
 import type { LearningTarget } from "@/domains/guided-learning/learning-target";
 import { customLearningTarget } from "@/domains/guided-learning/learning-target-catalog";
-import { clearStoredCoachMode, clearStoredCoachSession, getStoredCoachMode, getStoredCoachSession, setStoredCoachMode, setStoredCoachSession } from "@/domains/coaching/client/session-storage";
+import { clearStoredCoachMode, clearStoredCoachSession, getStoredCoachMode, getStoredCoachSession, setStoredCoachMode, setStoredCoachSession, shouldHydrateCoachSessionMode } from "@/domains/coaching/client/session-storage";
 import { FEATURES } from "@/constants/features";
 import type { ConversationFocusPreview } from "@/domains/coaching/model-focus";
 import { ConversationFocusBar } from "@/domains/coaching/ui/conversation-focus-bar";
@@ -93,9 +95,13 @@ import {
     GENERAL_CONVERSATION_QUICK_ACTION_MESSAGES,
     GENERAL_CONVERSATION_QUICK_ACTIONS,
     READING_QUICK_ACTIONS,
+    SCENE_DESCRIPTION_QUICK_ACTION_MESSAGES,
     type FocusQuickAction,
     type GeneralConversationQuickAction,
+    type SceneDescriptionQuickAction,
 } from "@/domains/coaching/quick-actions";
+import type { CoachQuickAction } from "@/domains/coaching/model-runtime";
+import { capabilityDecisionAllowed } from "@/domains/coach-access/model";
 
 // =============================================================================
 // Types
@@ -133,6 +139,7 @@ const MESSAGE_COMPOSER_GAP_PX = 32;
 // =============================================================================
 
 export function CoachWorkspace() {
+    const reduceMotion = useReducedMotion();
     const router = useRouter();
     const { language, learningProfileId } = useLanguage();
     const langConfig = LANGUAGES[language];
@@ -143,6 +150,14 @@ export function CoachWorkspace() {
     const fullCoachAccess = coachAvailability === undefined
         || coachAvailability.accessMode === "unrestricted"
         || coachAvailability.state === "available";
+    const sceneDescriptionStartAllowed = capabilityDecisionAllowed(
+        coachAvailability?.capabilities,
+        "scene_description_start",
+    );
+    const sceneDescriptionTurnAllowed = capabilityDecisionAllowed(
+        coachAvailability?.capabilities,
+        "scene_description_turn",
+    );
     const sendCoachTurn = useAction(api.domains.coaching.actions_interface.sendTurn);
     const sendRoleplayTurn = useAction(api.domains.roleplay.actions_interface.sendRoleplayTurn);
     const sendGuidedLearningTurn = useAction(api.domains.guided_learning.actions_interface.sendTurn);
@@ -189,6 +204,7 @@ export function CoachWorkspace() {
     const [isReadingLabActive, setIsReadingLabActive] = useState(false);
     const [isRoleplayActive, setIsRoleplayActive] = useState(false);
     const [isGuidedLearningActive, setIsGuidedLearningActive] = useState(false);
+    const [isSceneDescriptionActive, setIsSceneDescriptionActive] = useState(false);
     const [learningActivityId, setLearningActivityId] = useState<Id<"masteryMissions"> | null>(null);
     const [learningActivityLaunch, setLearningActivityLaunch] = useState<LearningActivityLaunch | null>(null);
     const [activityEntryChecked, setActivityEntryChecked] = useState(false);
@@ -197,6 +213,7 @@ export function CoachWorkspace() {
     const [activeRoleplaySessionId, setActiveRoleplaySessionId] = useState<Id<"roleplaySessions"> | null>(null);
     const [pendingRoleplayLearningFocus, setPendingRoleplayLearningFocus] = useState<LearningTarget | null>(null);
     const [activeGuidedLearningSessionId, setActiveGuidedLearningSessionId] = useState<Id<"guidedLearningSessions"> | null>(null);
+    const [activeSceneDescriptionSessionId, setActiveSceneDescriptionSessionId] = useState<Id<"sceneDescriptionSessions"> | null>(null);
     const [pendingGuidedLearningTarget, setPendingGuidedLearningTarget] = useState<LearningTarget | null>(null);
     const [pendingCoachPrompt, setPendingCoachPrompt] = useState<string | null>(null);
     const [roleplayTextSelection, setRoleplayTextSelection] = useState<ReadingSelection | null>(null);
@@ -206,6 +223,7 @@ export function CoachWorkspace() {
     const [historyOpen, setHistoryOpen] = useState(false);
     const [composerClearance, setComposerClearance] = useState(320);
     const [shouldResumeSessionArtifact, setShouldResumeSessionArtifact] = useState(false);
+    const [hydratedModeSessionId, setHydratedModeSessionId] = useState<string | null>(null);
     const shouldResumeSessionArtifactRef = useRef(false);
     const [openedReadingLabSession, setOpenedReadingLabSession] = useState<Doc<"readingLabPieces"> | null>(null);
     const sessionProfileRef = useRef<string | null>(null);
@@ -227,6 +245,7 @@ export function CoachWorkspace() {
         if (sessionProfileRef.current && sessionProfileRef.current !== nextProfileId) {
             clearStoredCoachSession();
             clearStoredCoachMode();
+            setHydratedModeSessionId(null);
             setSelectedSessionId(null);
             setSession(null);
             setMessages([]);
@@ -234,8 +253,10 @@ export function CoachWorkspace() {
             setIsReadingLabActive(false);
             setIsRoleplayActive(false);
             setIsGuidedLearningActive(false);
+            setIsSceneDescriptionActive(false);
             setActiveRoleplaySessionId(null);
             setActiveGuidedLearningSessionId(null);
+            setActiveSceneDescriptionSessionId(null);
             setOpenedFocusReadingId(null);
             setOpenedReadingLabSession(null);
             setLearningActivityId(null);
@@ -253,7 +274,8 @@ export function CoachWorkspace() {
         && messages.length === 0
         && !isReadingLabActive
         && !isRoleplayActive
-        && !isGuidedLearningActive;
+        && !isGuidedLearningActive
+        && !isSceneDescriptionActive;
     const chatFaceExpression = useL2ExpressionSequence({
         target: "main-chat",
         settleExpression: restingBetweenAppointments ? "sleepy" : chatSettledExpression,
@@ -277,12 +299,13 @@ export function CoachWorkspace() {
 
     useEffect(() => {
         if (!coachAvailability || fullCoachAccess) return;
-        if (!isReadingLabActive && !isRoleplayActive && !isGuidedLearningActive) return;
+        if (!isReadingLabActive && !isRoleplayActive && !isGuidedLearningActive && !isSceneDescriptionActive) return;
 
         abortControllerRef.current?.abort();
         stopTTS();
         clearStoredCoachMode();
         clearStoredCoachSession();
+        setHydratedModeSessionId(null);
         setSelectedSessionId(null);
         setSession(null);
         setMessages([]);
@@ -290,8 +313,10 @@ export function CoachWorkspace() {
         setIsReadingLabActive(false);
         setIsRoleplayActive(false);
         setIsGuidedLearningActive(false);
+        setIsSceneDescriptionActive(false);
         setActiveRoleplaySessionId(null);
         setActiveGuidedLearningSessionId(null);
+        setActiveSceneDescriptionSessionId(null);
         setOpenedReadingLabSession(null);
         setShouldResumeSessionArtifact(false);
         setIsLoadingSession(false);
@@ -301,8 +326,16 @@ export function CoachWorkspace() {
         isGuidedLearningActive,
         isReadingLabActive,
         isRoleplayActive,
+        isSceneDescriptionActive,
         stopTTS,
     ]);
+    useEffect(() => {
+        if (!coachAvailability || !isSceneDescriptionActive || sceneDescriptionStartAllowed) return;
+        setStoredCoachMode("general");
+        setShouldResumeSessionArtifact(false);
+        setIsSceneDescriptionActive(false);
+        setActiveSceneDescriptionSessionId(null);
+    }, [coachAvailability, isSceneDescriptionActive, sceneDescriptionStartAllowed]);
     const sessionBelongsToActiveProfile = Boolean(
         learningProfileId && session?.learningProfileId === learningProfileId,
     );
@@ -370,6 +403,12 @@ export function CoachWorkspace() {
             ? { sessionId: activeGuidedLearningSessionId }
             : "skip",
     );
+    const sceneDescriptionSession = useQuery(
+        api.domains.scene_description.interface.get,
+        activeSceneDescriptionSessionId && sessionBelongsToActiveProfile
+            ? { sceneDescriptionSessionId: activeSceneDescriptionSessionId }
+            : "skip",
+    );
     const guidedLearningMessages: DisplayMessage[] = [
         ...(guidedLearningMessageDocs ?? []).map((message) => ({
             id: message._id,
@@ -433,6 +472,7 @@ export function CoachWorkspace() {
 
     useEffect(() => {
         if (!user?.uid) {
+            setHydratedModeSessionId(null);
             setSelectedSessionId(null);
             setSession(null);
             setMessages([]);
@@ -465,6 +505,7 @@ export function CoachWorkspace() {
 
         if (!selectedSessionDoc) {
             clearStoredCoachSession();
+            setHydratedModeSessionId(null);
             setSelectedSessionId(null);
             setSession(null);
             setMessages([]);
@@ -473,8 +514,10 @@ export function CoachWorkspace() {
             setIsReadingLabActive(false);
             setIsRoleplayActive(false);
             setIsGuidedLearningActive(false);
+            setIsSceneDescriptionActive(false);
             setActiveRoleplaySessionId(null);
             setActiveGuidedLearningSessionId(null);
+            setActiveSceneDescriptionSessionId(null);
             setOpenedReadingLabSession(null);
             setShouldResumeSessionArtifact(false);
             setIsLoadingSession(false);
@@ -484,16 +527,23 @@ export function CoachWorkspace() {
         const nextSession = coachSessionFromView(selectedSessionDoc);
         setSession(nextSession);
         setTurnCount(nextSession.turnCount);
-        const storedMode = nextSession.mode === "general" ? getStoredCoachMode() : nextSession.mode;
-        setIsReadingLabActive(storedMode === "reading_lab");
-        setIsRoleplayActive(storedMode === "roleplay");
-        setIsGuidedLearningActive(storedMode === "guided_learning");
-        if (storedMode === "roleplay" && nextSession.roleplaySessionId) {
-            setActiveRoleplaySessionId(nextSession.roleplaySessionId);
+        if (shouldHydrateCoachSessionMode(hydratedModeSessionId, nextSession.id)) {
+            const storedMode = nextSession.mode === "general" ? getStoredCoachMode() : nextSession.mode;
+            setIsReadingLabActive(storedMode === "reading_lab");
+            setIsRoleplayActive(storedMode === "roleplay");
+            setIsGuidedLearningActive(storedMode === "guided_learning");
+            setIsSceneDescriptionActive(storedMode === "scene_description");
+            if (storedMode === "roleplay" && nextSession.roleplaySessionId) {
+                setActiveRoleplaySessionId(nextSession.roleplaySessionId);
+            }
+            if (storedMode === "scene_description" && nextSession.sceneDescriptionSessionId) {
+                setActiveSceneDescriptionSessionId(nextSession.sceneDescriptionSessionId);
+            }
+            setShouldResumeSessionArtifact(storedMode !== "general");
+            setHydratedModeSessionId(nextSession.id);
         }
-        setShouldResumeSessionArtifact(storedMode !== "general");
         setIsLoadingSession(false);
-    }, [selectedSessionDoc, selectedSessionId, user?.uid]);
+    }, [hydratedModeSessionId, selectedSessionDoc, selectedSessionId, user?.uid]);
 
     const ensureSession = useCallback(async () => {
         if (session && sessionBelongsToActiveProfile) return session;
@@ -504,11 +554,12 @@ export function CoachWorkspace() {
         if (!baseSessionDoc) return null;
         const nextSession = coachSessionFromView(baseSessionDoc);
         setStoredCoachSession(nextSession.id);
+        setHydratedModeSessionId(nextSession.id);
         setSelectedSessionId(nextSession.id);
         setSession(nextSession);
         setTurnCount(nextSession.turnCount);
         return nextSession;
-    }, [createSession, learningProfileId, session, sessionBelongsToActiveProfile]);
+    }, [createSession, learningProfileId, session, sessionBelongsToActiveProfile, setHydratedModeSessionId]);
 
     const clearLearningActivityEntry = useCallback(() => {
         setLearningActivityId(null);
@@ -640,6 +691,7 @@ export function CoachWorkspace() {
             if (!isMountedRef.current) return;
 
             syncedMessageSessionIdRef.current = null;
+            setHydratedModeSessionId(newSession.id);
             setStoredCoachSession(newSession.id);
             setStoredCoachMode("general");
             setShouldResumeSessionArtifact(false);
@@ -654,8 +706,10 @@ export function CoachWorkspace() {
             setIsReadingLabActive(false);
             setIsRoleplayActive(false);
             setIsGuidedLearningActive(false);
+            setIsSceneDescriptionActive(false);
             setActiveRoleplaySessionId(null);
             setActiveGuidedLearningSessionId(null);
+            setActiveSceneDescriptionSessionId(null);
             setOpenedReadingLabSession(null);
             setHistoryOpen(false);
         } catch (error) {
@@ -687,11 +741,17 @@ export function CoachWorkspace() {
     // Send Message
     // ==========================================================================
 
-    const sendGeneralTurn = useCallback(async (messageText: string, quickAction?: GeneralConversationQuickAction | FocusQuickAction) => {
-        const hasReachedLimit = coachAvailability?.capabilities.general_conversation.allowed === false;
+    const sendGeneralTurn = useCallback(async (messageText: string, quickAction?: CoachQuickAction) => {
+        const hasReachedLimit = isSceneDescriptionActive
+            ? !sceneDescriptionTurnAllowed
+            : coachAvailability?.capabilities.general_conversation.allowed === false;
         const trimmedMessage = messageText.trim();
         if (!trimmedMessage || !user?.uid || !learningProfile || isSending || hasReachedLimit) return;
         if (!tryStartActionFlight(generalTurnFlightRef)) return;
+
+        // Sending a turn is an explicit request to follow its reply, even when
+        // the learner triggered it from the fixed dock while reading above.
+        followLatestMessagesRef.current = true;
 
         // Acknowledge the turn before session creation or model work. The optimistic
         // pair is also the single UI signal that hands the chooser into chat.
@@ -788,7 +848,7 @@ export function CoachWorkspace() {
                 setIsSending(false);
             }
         }
-    }, [coachAvailability?.capabilities.general_conversation.allowed, ensureSession, user?.uid, learningProfile, isSending, messages.length, turnCount, sendCoachTurn, playSound, readingDockPassage]);
+    }, [coachAvailability?.capabilities.general_conversation.allowed, ensureSession, isSceneDescriptionActive, sceneDescriptionTurnAllowed, user?.uid, learningProfile, isSending, messages.length, turnCount, sendCoachTurn, playSound, readingDockPassage]);
 
     const trackProductionTemplateInteraction = useCallback((
         action: "slot_hints_reveal" | "template_resolved",
@@ -820,6 +880,7 @@ export function CoachWorkspace() {
             setProductionTemplate(null);
             setProductionSendBlocked(false);
         }
+        followLatestMessagesRef.current = true;
         if (isGuidedLearningActive) {
             if (!activeGuidedLearningSessionId || !guidedLearningSession || guidedLearningSession.status !== "active" || isSending) return;
             const tempUserId = `temp-guided-user-${Date.now()}`;
@@ -917,6 +978,10 @@ export function CoachWorkspace() {
 
     const handleFocusQuickAction = useCallback((action: FocusQuickAction) => {
         void sendGeneralTurn(FOCUS_QUICK_ACTION_MESSAGES[action], action);
+    }, [sendGeneralTurn]);
+
+    const handleSceneQuickAction = useCallback((action: SceneDescriptionQuickAction) => {
+        void sendGeneralTurn(SCENE_DESCRIPTION_QUICK_ACTION_MESSAGES[action], action);
     }, [sendGeneralTurn]);
 
     const handleRemoveFocus = removeConversationFocus;
@@ -1112,6 +1177,52 @@ export function CoachWorkspace() {
         })();
     }, [clearLearningActivityEntry, ensureSession, playSound, stopTTS]);
 
+    const handleStartSceneDescription = useCallback(() => {
+        clearLearningActivityEntry();
+        setStoredCoachMode("scene_description");
+        abortControllerRef.current?.abort();
+        stopTTS();
+        playSound("navigation.forward");
+        setShouldResumeSessionArtifact(false);
+        setIsSceneDescriptionActive(true);
+        setActiveSceneDescriptionSessionId(null);
+        setIsReadingLabActive(false);
+        setOpenedReadingLabSession(null);
+        setIsRoleplayActive(false);
+        setActiveRoleplaySessionId(null);
+        setIsGuidedLearningActive(false);
+        setActiveGuidedLearningSessionId(null);
+        setHistoryOpen(false);
+        void (async () => {
+            const activeSession = await ensureSession();
+            if (!activeSession) {
+                setStoredCoachMode("general");
+                setIsSceneDescriptionActive(false);
+            }
+        })();
+    }, [clearLearningActivityEntry, ensureSession, playSound, stopTTS]);
+
+    const handleExitSceneDescription = useCallback(() => {
+        abortControllerRef.current?.abort();
+        stopTTS();
+        playSound("navigation.backward");
+        clearStoredCoachSession();
+        setHydratedModeSessionId(null);
+        setStoredCoachMode("general");
+        setShouldResumeSessionArtifact(false);
+        syncedMessageSessionIdRef.current = null;
+        setSelectedSessionId(null);
+        setSession(null);
+        setMessages([]);
+        setTurnCount(0);
+        setInput("");
+        setIsSceneDescriptionActive(false);
+        setActiveSceneDescriptionSessionId(null);
+        setHistoryOpen(false);
+        setIsLoadingSession(false);
+        clearLearningActivityEntry();
+    }, [clearLearningActivityEntry, playSound, setHydratedModeSessionId, stopTTS]);
+
     const handleStartFocusedGuidedLearning = useCallback((learningTarget: LearningTarget) => {
         clearLearningActivityEntry();
         void (async () => {
@@ -1137,6 +1248,7 @@ export function CoachWorkspace() {
         stopTTS();
         playSound("navigation.backward");
         clearStoredCoachSession();
+        setHydratedModeSessionId(null);
         setStoredCoachMode("general");
         setShouldResumeSessionArtifact(false);
         syncedMessageSessionIdRef.current = null;
@@ -1149,7 +1261,7 @@ export function CoachWorkspace() {
         setOptimisticGuidedLearningMessages([]);
         setIsLoadingSession(false);
         clearLearningActivityEntry();
-    }, [clearLearningActivityEntry, playSound, stopTTS]);
+    }, [clearLearningActivityEntry, playSound, setHydratedModeSessionId, stopTTS]);
 
     useEffect(() => {
         if (activityResolvedRef.current || isLoadingSession) return;
@@ -1166,7 +1278,7 @@ export function CoachWorkspace() {
                 if (!activeSession) throw new Error("Could not open this Activity.");
                 if (!learningProfileId) throw new Error("No active learning profile");
                 const launch = await openLearningActivity({ learningProfileId, activityId }) as LearningActivityLaunch;
-                if (launch.kind !== "reading_lab" && launch.kind !== "roleplay") throw new Error("This Activity opens elsewhere.");
+                if (launch.kind !== "reading_lab" && launch.kind !== "roleplay" && launch.kind !== "scene_description") throw new Error("This Activity opens elsewhere.");
                 setLearningActivityId(activityId);
                 setLearningActivityLaunch(launch);
                 setShouldResumeSessionArtifact(false);
@@ -1175,6 +1287,7 @@ export function CoachWorkspace() {
                 setActiveGuidedLearningSessionId(null);
                 setIsReadingLabActive(launch.kind === "reading_lab");
                 setIsRoleplayActive(launch.kind === "roleplay");
+                setIsSceneDescriptionActive(launch.kind === "scene_description");
                 setIsGuidedLearningActive(false);
                 setStoredCoachMode(launch.kind);
             } catch (error) {
@@ -1189,6 +1302,7 @@ export function CoachWorkspace() {
     const handleExitRoleplay = useCallback(() => {
         playSound("navigation.backward");
         clearStoredCoachSession();
+        setHydratedModeSessionId(null);
         setStoredCoachMode("general");
         setShouldResumeSessionArtifact(false);
         syncedMessageSessionIdRef.current = null;
@@ -1200,7 +1314,7 @@ export function CoachWorkspace() {
         setActiveRoleplaySessionId(null);
         setIsLoadingSession(false);
         clearLearningActivityEntry();
-    }, [clearLearningActivityEntry, playSound]);
+    }, [clearLearningActivityEntry, playSound, setHydratedModeSessionId]);
 
     const handleFinishRoleplay = useCallback(async () => {
         if (!activeRoleplaySessionId || isFinishingRoleplay || isSending) return;
@@ -1223,9 +1337,10 @@ export function CoachWorkspace() {
         playSound("navigation.forward");
         const nextSession = coachSessionFromView(item.coachSession);
         syncedMessageSessionIdRef.current = null;
+        setHydratedModeSessionId(nextSession.id);
         setStoredCoachSession(nextSession.id);
-        setStoredCoachMode(item.readingLabSession ? "reading_lab" : item.roleplaySession ? "roleplay" : item.guidedLearningSession ? "guided_learning" : "general");
-        setShouldResumeSessionArtifact(Boolean(item.readingLabSession || item.roleplaySession || item.guidedLearningSession));
+        setStoredCoachMode(item.readingLabSession ? "reading_lab" : item.roleplaySession ? "roleplay" : item.guidedLearningSession ? "guided_learning" : item.sceneDescriptionSession ? "scene_description" : "general");
+        setShouldResumeSessionArtifact(Boolean(item.readingLabSession || item.roleplaySession || item.guidedLearningSession || item.sceneDescriptionSession));
         setSelectedSessionId(nextSession.id);
         setSession(nextSession);
         setTurnCount(nextSession.turnCount);
@@ -1235,16 +1350,19 @@ export function CoachWorkspace() {
         setIsReadingLabActive(Boolean(item.readingLabSession));
         setIsRoleplayActive(Boolean(item.roleplaySession));
         setIsGuidedLearningActive(Boolean(item.guidedLearningSession));
+        setIsSceneDescriptionActive(Boolean(item.sceneDescriptionSession));
         setActiveRoleplaySessionId(item.roleplaySession?._id ?? null);
         setActiveGuidedLearningSessionId(item.guidedLearningSession?._id ?? null);
+        setActiveSceneDescriptionSessionId(item.sceneDescriptionSession?._id ?? null);
         setHistoryOpen(false);
-    }, [playSound, stopTTS]);
+    }, [playSound, setHydratedModeSessionId, stopTTS]);
 
     const handleExitReadingLab = useCallback(() => {
         abortControllerRef.current?.abort();
         stopTTS();
         playSound("navigation.backward");
         clearStoredCoachSession();
+        setHydratedModeSessionId(null);
         setStoredCoachMode("general");
         setShouldResumeSessionArtifact(false);
         syncedMessageSessionIdRef.current = null;
@@ -1262,7 +1380,7 @@ export function CoachWorkspace() {
         setHistoryOpen(false);
         setIsLoadingSession(false);
         clearLearningActivityEntry();
-    }, [clearLearningActivityEntry, playSound, stopTTS]);
+    }, [clearLearningActivityEntry, playSound, setHydratedModeSessionId, stopTTS]);
 
     const handleRetryWeakMoment = useCallback(async () => {
         if (!session || !sessionRoleplay || !sessionRoleplayReview || isSending) return;
@@ -1465,6 +1583,8 @@ export function CoachWorkspace() {
         ? guidedLearningSession?.status === "completed"
         : hasRoleplayTurnLimit
         ? sessionRoleplay.status === "completed"
+        : isSceneDescriptionActive
+        ? !sceneDescriptionTurnAllowed
         : !isRoleplayActive && coachAvailability?.capabilities.general_conversation.allowed === false;
     const hasStartedGeneralConversation = messages.length > 0;
     const hasStartedGuidedLearningConversation = guidedLearningMessages.length > 0;
@@ -1486,6 +1606,7 @@ export function CoachWorkspace() {
         && !hasReachedLimit
         && !isReadingLabSurfaceActive
         && !isRoleplayActive
+        && !isSceneDescriptionActive
         && !activeConversationFocus
         && (
             (isGuidedLearningConversationActive && hasStartedGuidedLearningConversation)
@@ -1496,11 +1617,13 @@ export function CoachWorkspace() {
     const readingLabDockActive = isReadingLabSurfaceActive
         && activeReadingLabSession?.status === "ready"
         && Boolean(learningProfileId);
+    const sceneDescriptionDockActive = isSceneDescriptionActive
+        && sceneDescriptionSession?.status === "ready";
     useEffect(() => {
-        if (showAdaptiveProductionDock || roleplayProductionDockActive || readingLabDockActive || !productionTemplate) return;
+        if (showAdaptiveProductionDock || roleplayProductionDockActive || readingLabDockActive || sceneDescriptionDockActive || !productionTemplate) return;
         setProductionTemplate(null);
         setProductionSendBlocked(false);
-    }, [productionTemplate, readingLabDockActive, roleplayProductionDockActive, showAdaptiveProductionDock]);
+    }, [productionTemplate, readingLabDockActive, roleplayProductionDockActive, sceneDescriptionDockActive, showAdaptiveProductionDock]);
     const showPracticeChooser = !isLoadingSession
         && activityEntryChecked
         && (messages.length === 0 || isChooserHandoffActive)
@@ -1508,6 +1631,7 @@ export function CoachWorkspace() {
         && !isReadingLabSurfaceActive
         && !isRoleplayActive
         && !isGuidedLearningActive
+        && !isSceneDescriptionActive
         && fullCoachAccess;
     const shouldShowChatMessages = activityEntryChecked
         && !isReadingLabSurfaceActive
@@ -1519,7 +1643,12 @@ export function CoachWorkspace() {
         && sessionRoleplay.turnCount >= sessionRoleplay.maxTurns;
     const isStructuredSetupSurface = isReadingLabSurfaceActive
         || (isRoleplayActive && !activeRoleplaySessionId)
-        || (isGuidedLearningActive && !activeGuidedLearningSessionId);
+        || (isGuidedLearningActive && !activeGuidedLearningSessionId)
+        || (isSceneDescriptionActive && !activeSceneDescriptionSessionId);
+    const suppressComposerForSetup = (isReadingLabSurfaceActive && !readingLabDockActive)
+        || (isRoleplayActive && !activeRoleplaySessionId)
+        || (isGuidedLearningActive && !activeGuidedLearningSessionId)
+        || (isSceneDescriptionActive && !sceneDescriptionDockActive);
 
     const measureComposerClearance = useCallback(() => {
         const composerArea = composerAreaRef.current;
@@ -1702,7 +1831,7 @@ export function CoachWorkspace() {
                     <MessageScrollerViewport
                         ref={messageViewportRef}
                         onScroll={handleMessageScroll}
-                        style={isReadingLabSurfaceActive ? undefined : {
+                        style={isReadingLabSurfaceActive || isSceneDescriptionActive ? undefined : {
                             WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 120px, black calc(100% - 250px), transparent calc(100% - 140px))',
                             maskImage: 'linear-gradient(to bottom, transparent, black 120px, black calc(100% - 250px), transparent calc(100% - 140px))'
                         }}
@@ -1712,7 +1841,7 @@ export function CoachWorkspace() {
                             style={{ paddingBottom: composerClearance }}
                             className={cn(
                                 "gap-6 px-4 sm:px-6 min-h-full mx-auto pt-28 before:block before:min-h-0 before:flex-1 before:content-['']",
-                                readingLabDockActive ? "max-w-3xl before:hidden" : "max-w-2xl",
+                                readingLabDockActive || sceneDescriptionDockActive ? "max-w-3xl before:hidden" : "max-w-2xl",
                             )}
                         >
                             {/* Loading Session */}
@@ -1740,6 +1869,7 @@ export function CoachWorkspace() {
                                         onStart={handleStartReadingLab}
                                         onStartRoleplay={handleStartRoleplay}
                                         onStartGuidedLearning={handleStartGuidedLearning}
+                                        onStartSceneDescription={FEATURES.SCENE_DESCRIPTION_ENABLED && sceneDescriptionStartAllowed ? handleStartSceneDescription : undefined}
                                     />
                                 </MessageScrollerItem>
                             )}
@@ -1757,6 +1887,52 @@ export function CoachWorkspace() {
                                             {activeConversationFocus.openingStatus === "pending" ? "L2 is finding a useful place to begin…" : "Choose a prompt below or start in your own words."}
                                         </p>
                                     </div>
+                                </MessageScrollerItem>
+                            )}
+
+                            {activityEntryChecked && isSceneDescriptionActive && !activeSceneDescriptionSessionId && session && (
+                                <MessageScrollerItem>
+                                        <SceneDescriptionFlow
+                                            coachSessionId={session.id}
+                                            preset={learningActivityLaunch?.kind === "scene_description" ? learningActivityLaunch : undefined}
+                                            learningActivityId={learningActivityId ?? undefined}
+                                            onExit={handleExitSceneDescription}
+                                        onStarted={(sceneDescriptionSessionId) => {
+                                            setStoredCoachMode("scene_description");
+                                            setShouldResumeSessionArtifact(true);
+                                            setActiveSceneDescriptionSessionId(sceneDescriptionSessionId);
+                                        }}
+                                    />
+                                </MessageScrollerItem>
+                            )}
+
+                            {activityEntryChecked && isSceneDescriptionActive && activeSceneDescriptionSessionId && (!sceneDescriptionSession || sceneDescriptionSession.status !== "ready") && (
+                                <MessageScrollerItem>
+                                    <div className={cn(SURFACE_CARD, "mx-auto w-full max-w-md rounded-[1.75rem] px-5 py-8 text-center")}>
+                                        {sceneDescriptionSession?.status === "failed" ? (
+                                            <>
+                                                <ImageIcon className="mx-auto size-7 text-muted-foreground" />
+                                                <h2 className="mt-3 text-lg font-semibold">The scene could not be created</h2>
+                                                <p className="mt-1 text-sm text-muted-foreground">Try a new scene setup. You won&apos;t be charged for this failed attempt.</p>
+                                                <div className="mt-5 flex justify-center gap-2">
+                                                    <Button variant="ghost" className="rounded-full" onClick={handleExitSceneDescription}>Back</Button>
+                                                    <Button className="rounded-full" onClick={() => setActiveSceneDescriptionSessionId(null)}>Try again</Button>
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Loader2 className="mx-auto size-7 animate-spin text-primary" />
+                                                <h2 className="mt-3 text-lg font-semibold">Creating your scene…</h2>
+                                                <p className="mt-1 text-sm text-muted-foreground">L2 is composing one useful moment to explore.</p>
+                                            </>
+                                        )}
+                                    </div>
+                                </MessageScrollerItem>
+                            )}
+
+                            {sceneDescriptionDockActive && sceneDescriptionSession && (
+                                <MessageScrollerItem>
+                                    <SceneDescriptionCanvas session={sceneDescriptionSession} />
                                 </MessageScrollerItem>
                             )}
 
@@ -1936,6 +2112,7 @@ export function CoachWorkspace() {
                                     <MessageScrollerItem
                                         key={msg.renderKey ?? msg.id}
                                         messageId={msg.id}
+                                        className={sceneDescriptionDockActive ? "mx-auto w-full max-w-2xl px-4 sm:px-6" : undefined}
                                     >
                                         <div
                                             className={`flex animate-in fade-in-0 slide-in-from-bottom-2 zoom-in-95 duration-200 ease-[var(--ease-out-quint)] motion-reduce:animate-none ${msg.role === "user" ? "justify-end" : "justify-start"}`}
@@ -1983,11 +2160,18 @@ export function CoachWorkspace() {
             </MessageScrollerProvider>
 
             {/* Input Area */}
-            <div className={cn(
+            <motion.div
+                aria-hidden={suppressComposerForSetup}
+                inert={suppressComposerForSetup}
+                animate={suppressComposerForSetup
+                    ? { opacity: 0, transform: reduceMotion ? "translateY(0px)" : "translateY(12px)" }
+                    : { opacity: 1, transform: "translateY(0px)" }}
+                transition={{ duration: suppressComposerForSetup ? 0.14 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                className={cn(
                 "fixed bottom-32 left-0 right-0 z-[60] px-4 pointer-events-none",
-                isReadingLabSurfaceActive && !readingLabDockActive && "hidden",
+                suppressComposerForSetup && "pointer-events-none",
             )}>
-                <div ref={composerAreaRef} className="max-w-2xl mx-auto relative pointer-events-auto">
+                <div ref={composerAreaRef} className={cn("max-w-2xl mx-auto relative pointer-events-auto", suppressComposerForSetup && "pointer-events-none")}>
                     {/* Limit Reached Notification */}
                     {hasReachedLimit && !isRoleplayConversationActive && (
                         <motion.div
@@ -2102,8 +2286,8 @@ export function CoachWorkspace() {
                         </>
                     )}
                     <ConversationDockSurface
-                        active={showAdaptiveProductionDock || isRoleplayConversationActive || readingLabDockActive}
-                        ariaLabel={isRoleplayConversationActive ? "Roleplay conversation" : readingLabDockActive ? "Reading Lab conversation" : "Production help"}
+                        active={showAdaptiveProductionDock || isRoleplayConversationActive || readingLabDockActive || sceneDescriptionDockActive}
+                        ariaLabel={isRoleplayConversationActive ? "Roleplay conversation" : readingLabDockActive ? "Reading Lab conversation" : sceneDescriptionDockActive ? "Scene Description conversation" : "Production help"}
                     >
                         {showAdaptiveProductionDock && (
                             <AdaptiveProductionDock
@@ -2162,9 +2346,40 @@ export function CoachWorkspace() {
                                 onSendBlockedChange={setProductionSendBlocked}
                             />
                         )}
+                        {sceneDescriptionDockActive && learningProfileId && (
+                            <AdaptiveProductionDock
+                                learningProfileId={learningProfileId}
+                                surface="scene_description"
+                                expression={chatFaceExpression}
+                                conversationContext={productionAssistanceContext}
+                                draft={input}
+                                isWaiting={isProductionDockWaiting}
+                                disabled={isSending || isProcessing || isLoadingSession || isRecording || hasReachedLimit}
+                                activeTemplate={productionTemplate}
+                                onReplaceDraft={handleReplaceProductionDraft}
+                                onActiveTemplateChange={setProductionTemplate}
+                                onSendBlockedChange={setProductionSendBlocked}
+                                mascotMode="display"
+                                inlineActions={[
+                                    {
+                                        label: "Help me begin",
+                                        compactLabel: "Begin",
+                                        icon: Eye,
+                                        onClick: () => handleSceneQuickAction("scene_observe"),
+                                    },
+                                    {
+                                        label: "Useful words",
+                                        compactLabel: "Words",
+                                        icon: Sparkles,
+                                        onClick: () => handleSceneQuickAction("scene_vocabulary"),
+                                    },
+                                ]}
+                                showNextStepAction={false}
+                            />
+                        )}
                         <div className={cn(
                             COMPOSER_SURFACE_CLASS,
-                            (showAdaptiveProductionDock || isRoleplayConversationActive || readingLabDockActive) && "!rounded-none !border-0 !bg-transparent !shadow-none !backdrop-blur-none hover:!shadow-none focus-within:!ring-0",
+                            (showAdaptiveProductionDock || isRoleplayConversationActive || readingLabDockActive || sceneDescriptionDockActive) && "!rounded-none !border-0 !bg-transparent !shadow-none !backdrop-blur-none hover:!shadow-none focus-within:!ring-0",
                             hasReachedLimit && "pointer-events-none opacity-50",
                         )}>
                         {isRecording && audioStream ? (
@@ -2178,7 +2393,7 @@ export function CoachWorkspace() {
                             </div>
                         ) : (
                             <>
-                            {FEATURES.CONVERSATION_FOCUS_ENABLED && fullCoachAccess && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && (
+                            {FEATURES.CONVERSATION_FOCUS_ENABLED && fullCoachAccess && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !isSceneDescriptionActive && (
                                 <Button
                                     ref={focusTriggerRef}
                                     type="button"
@@ -2207,7 +2422,7 @@ export function CoachWorkspace() {
                             ) : (
                                 <textarea
                                     ref={textareaRef}
-                                    placeholder={isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : isReadingLabSurfaceActive ? "Talk with L2 about this reading…" : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Type in ${effectiveLangConfig.label}...`}
+                                    placeholder={isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : sceneDescriptionDockActive ? `Describe what you notice in ${langConfig.label}…` : isReadingLabSurfaceActive ? "Talk with L2 about this reading…" : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Type in ${effectiveLangConfig.label}...`}
                                     value={input}
                                     onChange={(e) => {
                                         setInput(e.target.value);
@@ -2275,7 +2490,7 @@ export function CoachWorkspace() {
                         </div>
                     </ConversationDockSurface>
                 </div>
-            </div>
+            </motion.div>
             <AnimatePresence>
                 {!isRoleplayActive && !isReadingLabSurfaceActive && chatTextSelection && (
                     <ReadingSelectionPopover
@@ -2353,6 +2568,14 @@ type CoachSessionHistoryItem = {
         targetOutcome: string;
         difficulty: string;
         status: string;
+        createdAt: number;
+    } | null;
+    sceneDescriptionSession: {
+        _id: Id<"sceneDescriptionSessions">;
+        title?: string;
+        style: string;
+        difficulty: string;
+        complexity: string;
         createdAt: number;
     } | null;
 };
@@ -3264,12 +3487,12 @@ function SessionHistoryDialog({
                                             className="group flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                         >
                                             <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-                                                {item.readingLabSession || item.conversationFocusPreview?.kind === "reading" ? <BookOpen className="size-4" /> : item.guidedLearningSession ? <BrainCircuit className="size-4" /> : item.conversationFocusPreview?.kind === "terms" ? <Bookmark className="size-4" /> : <MessageCircle className="size-4" />}
+                                                {item.readingLabSession || item.conversationFocusPreview?.kind === "reading" ? <BookOpen className="size-4" /> : item.sceneDescriptionSession ? <ImageIcon className="size-4" /> : item.guidedLearningSession ? <BrainCircuit className="size-4" /> : item.conversationFocusPreview?.kind === "terms" ? <Bookmark className="size-4" /> : <MessageCircle className="size-4" />}
                                             </div>
                                             <div className="min-w-0 flex-1 overflow-hidden">
                                                 <div className="flex items-center gap-2">
                                                     <span className="truncate text-sm font-semibold">
-                                                        {item.readingLabSession ? "Reading Lab" : item.roleplaySession ? "Roleplay" : item.guidedLearningSession ? "Guided Learning" : item.conversationFocusPreview?.kind === "terms" ? "General Conversation · Terms" : item.conversationFocusPreview?.kind === "reading" ? "General Conversation · Reading" : "General Conversation"}
+                                                        {item.readingLabSession ? "Reading Lab" : item.roleplaySession ? "Roleplay" : item.guidedLearningSession ? "Guided Learning" : item.sceneDescriptionSession ? "Describe a Scene" : item.conversationFocusPreview?.kind === "terms" ? "General Conversation · Terms" : item.conversationFocusPreview?.kind === "reading" ? "General Conversation · Reading" : "General Conversation"}
                                                     </span>
                                                     <span className="shrink-0 text-xs text-muted-foreground">
                                                         {formatClock(sessionHistoryTimestamp(item))}
@@ -3306,6 +3529,9 @@ function SessionHistoryDialog({
 
 function sessionHistorySubtitle(item: CoachSessionHistoryItem, currentLanguage: LanguageCode) {
     const readingLabSession = item.readingLabSession;
+    if (!readingLabSession && item.sceneDescriptionSession) {
+        return [item.sceneDescriptionSession.title, item.sceneDescriptionSession.difficulty, item.sceneDescriptionSession.complexity].filter(Boolean).join(" · ");
+    }
     if (!readingLabSession && item.guidedLearningSession) {
         return [item.guidedLearningSession.targetLabel, item.guidedLearningSession.difficulty].filter(Boolean).join(" · ");
     }

@@ -1,5 +1,6 @@
 export type ReadingQuickAction = "main_idea" | "vocabulary" | "grammar" | "discuss";
 export type GeneralConversationQuickAction = "simplify" | "explain_more" | "help_reply";
+export type SceneDescriptionQuickAction = "scene_observe" | "scene_spatial" | "scene_infer" | "scene_vocabulary";
 export type FocusQuickAction =
   | "term_nuance"
   | "term_memory"
@@ -34,6 +35,13 @@ export const GENERAL_CONVERSATION_QUICK_ACTIONS: Array<{ id: GeneralConversation
   { id: "explain_more", label: "Explain more" },
   { id: "help_reply", label: "Help me reply" },
 ];
+
+export const SCENE_DESCRIPTION_QUICK_ACTION_MESSAGES: Record<SceneDescriptionQuickAction, string> = {
+  scene_observe: "Help me begin with one thing I can see.",
+  scene_spatial: "Help me connect two details using spatial language.",
+  scene_infer: "Ask me what might be happening in the scene.",
+  scene_vocabulary: "Give me a few useful words for this scene.",
+};
 
 export const FOCUS_QUICK_ACTION_MESSAGES: Record<FocusQuickAction, string> = {
   term_nuance: "Help me understand the nuance of this term.",
