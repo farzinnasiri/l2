@@ -1,12 +1,15 @@
 import { ConvexError, v } from "convex/values";
-import { internalMutation, internalQuery, query } from "../../_generated/server";
+import { internalMutation, internalQuery, mutation, query } from "../../_generated/server";
 import { maybeUserId } from "../identity/interface";
 import {
   guidedLearningEvidenceValidator,
   guidedLearningCompletedTurnValidator,
   guidedLearningMessageValidator,
+  guidedLearningMemoryUpdateValidator,
+  guidedLearningMemoryValidator,
   guidedLearningPhaseValidator,
   guidedLearningRequestValidator,
+  guidedLearningReviewCoreValidator,
   guidedLearningSessionValidator,
   guidedLearningSupportValidator,
   learningContextFamilyValidator,
@@ -21,10 +24,11 @@ import {
   shouldCompleteGuidedLearning,
   supportForEvidence,
 } from "../../../src/domains/guided-learning/policy";
-import { completeLearningActivity } from "../learning_plan/evidence";
 import { markCoachResultPersisted } from "../coach_access/claims";
+import { completeLearningActivity } from "../learning_plan/evidence";
 import { requireOwnedGuidedLearningSession } from "./sessions";
 import { requireOwnedCoachSession } from "../coaching/sessions";
+import { applyGuidedLearningReview, guidedLearningTargetKey } from "./memory";
 
 const sessionResult = v.union(guidedLearningSessionValidator, v.null());
 const messagesResult = v.array(guidedLearningMessageValidator);
@@ -69,6 +73,32 @@ const listMessages = query({
       .withIndex("by_guidedLearningSessionId_and_sequence", (q) => q.eq("guidedLearningSessionId", args.sessionId))
       .order("asc")
       .take(GUIDED_LEARNING_HARD_TURN_LIMIT * 2 + 2);
+  },
+});
+
+const finish = mutation({
+  args: { sessionId: v.id("guidedLearningSessions") },
+  returns: sessionResult,
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
+    if (session.status === "completed") return session;
+    if (session.status !== "active") throw new ConvexError("Learning session is not active");
+    const now = Date.now();
+    await ctx.db.patch(session._id, {
+      status: "completed",
+      phase: "takeaway",
+      completedAt: now,
+      updatedAt: now,
+    });
+    if (session.coachSessionId) {
+      await ctx.db.patch(session.coachSessionId, {
+        status: "completed",
+        completedAt: now,
+        updatedAt: now,
+      });
+    }
+    await ctx.db.patch(session.chatSessionId, { updatedAt: now });
+    return await ctx.db.get(session._id);
   },
 });
 
@@ -191,6 +221,7 @@ const getRuntime = internalQuery({
   returns: v.object({
     session: guidedLearningSessionValidator,
     messages: messagesResult,
+    memory: v.union(guidedLearningMemoryValidator, v.null()),
   }),
   handler: async (ctx, args) => {
     const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
@@ -199,7 +230,30 @@ const getRuntime = internalQuery({
       .withIndex("by_guidedLearningSessionId_and_sequence", (q) => q.eq("guidedLearningSessionId", args.sessionId))
       .order("asc")
       .take(GUIDED_LEARNING_HARD_TURN_LIMIT * 2 + 2);
-    return { session, messages };
+    const memory = await ctx.db.query("guidedLearningMemories")
+      .withIndex("by_learningProfileId_and_targetKey", (q) => q
+        .eq("learningProfileId", session.learningProfileId)
+        .eq("targetKey", guidedLearningTargetKey(session.request.target)))
+      .unique();
+    return { session, messages, memory };
+  },
+});
+
+const getReviewContext = internalQuery({
+  args: { sessionId: v.id("guidedLearningSessions") },
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
+    const messages = await ctx.db
+      .query("guidedLearningMessages")
+      .withIndex("by_guidedLearningSessionId_and_sequence", (q) => q.eq("guidedLearningSessionId", args.sessionId))
+      .order("asc")
+      .take(GUIDED_LEARNING_HARD_TURN_LIMIT * 2 + 2);
+    const memory = await ctx.db.query("guidedLearningMemories")
+      .withIndex("by_learningProfileId_and_targetKey", (q) => q
+        .eq("learningProfileId", session.learningProfileId)
+        .eq("targetKey", guidedLearningTargetKey(session.request.target)))
+      .unique();
+    return { session, messages, memory };
   },
 });
 
@@ -307,6 +361,8 @@ const appendTurn = internalMutation({
       sequence: userSequence + 1,
       evidence: args.evidence,
       evidenceObservation: args.evidenceObservation,
+      evidenceContextKey: args.evidenceContextKey,
+      evidenceContextFamily: args.evidenceContextFamily,
       createdAt: now,
     });
     await ctx.db.patch(session._id, {
@@ -330,15 +386,6 @@ const appendTurn = internalMutation({
       });
     }
     await ctx.db.patch(session.chatSessionId, { updatedAt: now });
-    if (completed && session.masteryMissionId) {
-      const profile = await ctx.db.get(session.learningProfileId);
-      if (profile) await completeLearningActivity(ctx, {
-        userId: profile.userId,
-        learningProfileId: session.learningProfileId,
-        activityId: session.masteryMissionId,
-        sourceId: String(session._id),
-      });
-    }
     await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
       learningProfileId: session.learningProfileId,
       capabilities: ["guided_learning_turn"],
@@ -349,6 +396,72 @@ const appendTurn = internalMutation({
       userMessage: await ctx.db.get(userMessageId),
       assistantMessage: await ctx.db.get(assistantMessageId),
     };
+  },
+});
+
+const beginReview = internalMutation({
+  args: { sessionId: v.id("guidedLearningSessions") },
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
+    if (session.status !== "completed") throw new ConvexError("Learning session is not completed");
+    if (session.review) return { shouldGenerate: false, session };
+    const now = Date.now();
+    const leaseIsFresh = session.reviewStatus === "generating"
+      && session.reviewGenerationStartedAt !== undefined
+      && now - session.reviewGenerationStartedAt < 5 * 60_000;
+    if (leaseIsFresh) return { shouldGenerate: false, session };
+    await ctx.db.patch(session._id, {
+      reviewStatus: "generating",
+      reviewGenerationStartedAt: now,
+      reviewError: undefined,
+      updatedAt: now,
+    });
+    return { shouldGenerate: true, session: await ctx.db.get(session._id) };
+  },
+});
+
+const finalizeReview = internalMutation({
+  args: {
+    sessionId: v.id("guidedLearningSessions"),
+    review: guidedLearningReviewCoreValidator,
+    memoryUpdate: guidedLearningMemoryUpdateValidator,
+  },
+  handler: async (ctx, args) => {
+    const { session, userId } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
+    if (session.status !== "completed") throw new ConvexError("Learning session is not completed");
+    if (session.review) return session;
+    await applyGuidedLearningReview(ctx, session, args.memoryUpdate);
+    const now = Date.now();
+    await ctx.db.patch(session._id, {
+      review: args.review,
+      reviewStatus: "ready",
+      reviewGenerationStartedAt: undefined,
+      reviewError: undefined,
+      updatedAt: now,
+    });
+    if (session.coachSessionId) await ctx.db.patch(session.coachSessionId, { updatedAt: now });
+    await completeLearningActivity(ctx, {
+      userId,
+      learningProfileId: session.learningProfileId,
+      activityId: session.masteryMissionId,
+      sourceId: String(session._id),
+    });
+    return await ctx.db.get(session._id);
+  },
+});
+
+const failReview = internalMutation({
+  args: { sessionId: v.id("guidedLearningSessions"), error: v.string() },
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
+    if (session.review) return session;
+    await ctx.db.patch(session._id, {
+      reviewStatus: "failed",
+      reviewGenerationStartedAt: undefined,
+      reviewError: args.error,
+      updatedAt: Date.now(),
+    });
+    return await ctx.db.get(session._id);
   },
 });
 
@@ -371,10 +484,15 @@ export {
   get,
   getForCoachSession,
   listMessages,
+  finish,
   create,
   activate,
   getRuntime,
+  getReviewContext,
   getTurnByClientId,
   appendTurn,
+  beginReview,
+  finalizeReview,
+  failReview,
   fail,
 };

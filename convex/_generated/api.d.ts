@@ -47,6 +47,7 @@ import type * as domains_coaching_surface_turn_prep_interface from "../domains/c
 import type * as domains_coaching_turns from "../domains/coaching/turns.js";
 import type * as domains_guided_learning_actions_interface from "../domains/guided_learning/actions_interface.js";
 import type * as domains_guided_learning_interface from "../domains/guided_learning/interface.js";
+import type * as domains_guided_learning_memory from "../domains/guided_learning/memory.js";
 import type * as domains_guided_learning_sessions from "../domains/guided_learning/sessions.js";
 import type * as domains_home_coach_context from "../domains/home/coach_context.js";
 import type * as domains_home_interface from "../domains/home/interface.js";
@@ -186,6 +187,7 @@ declare const fullApi: ApiFromModules<{
   "domains/coaching/turns": typeof domains_coaching_turns;
   "domains/guided_learning/actions_interface": typeof domains_guided_learning_actions_interface;
   "domains/guided_learning/interface": typeof domains_guided_learning_interface;
+  "domains/guided_learning/memory": typeof domains_guided_learning_memory;
   "domains/guided_learning/sessions": typeof domains_guided_learning_sessions;
   "domains/home/coach_context": typeof domains_home_coach_context;
   "domains/home/interface": typeof domains_home_interface;

@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BriefcaseBusiness,
   Check,
+  CircleDashed,
   ClipboardList,
   HeartHandshake,
+  Languages,
   Loader2,
   Shuffle,
   Store,
@@ -28,9 +31,10 @@ import {
 import { useGuidedLearningSetup } from "@/domains/guided-learning/client/use-guided-learning-setup";
 import type { GuidedLearningSetupStage } from "@/domains/guided-learning/client/use-guided-learning-setup";
 import { LEARNING_TARGET_CATEGORIES } from "@/domains/guided-learning/learning-target-catalog";
-import type { GuidedLearningDifficulty, GuidedLearningPhase } from "@/domains/guided-learning/model";
+import type { GuidedLearningDifficulty, GuidedLearningPhase, GuidedLearningReview } from "@/domains/guided-learning/model";
 import type { LearningTarget } from "@/domains/guided-learning/learning-target";
 import { cn } from "@/lib/utils";
+import { getReviewScoreBand, normalizeReviewScore, ReviewScoreGauge } from "@/domains/coaching/ui/review-score-gauge";
 
 type GuidedLearningFlowProps = {
   coachSessionId: Id<"coachSessions">;
@@ -290,12 +294,8 @@ const phaseLabels: Record<GuidedLearningPhase, string> = {
 
 export function GuidedLearningSessionBanner({
   session,
-  onExit,
-  onStartRoleplay,
 }: {
   session: Doc<"guidedLearningSessions">;
-  onExit: () => void;
-  onStartRoleplay?: () => void;
 }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-border/55 bg-card/80 px-4 py-3 shadow-sm">
@@ -306,24 +306,134 @@ export function GuidedLearningSessionBanner({
         <p className="truncate text-sm font-semibold">{session.request.target.label}</p>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">{phaseLabels[session.phase]}</p>
       </div>
-      <div className="flex shrink-0 items-center gap-1">
-        {session.status === "completed" && onStartRoleplay && (
-          <button
-            type="button"
-            onClick={onStartRoleplay}
-            className="min-h-10 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-          >
-            Use in roleplay
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={onExit}
-          className="min-h-10 rounded-full px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          Leave
-        </button>
+    </div>
+  );
+}
+
+export function GuidedLearningReviewCard({
+  review,
+  failed,
+  retrying,
+  settling,
+  onRetry,
+  onTranslate,
+}: {
+  review?: GuidedLearningReview;
+  failed: boolean;
+  retrying: boolean;
+  settling: boolean;
+  onRetry: () => void;
+  onTranslate: (text: string) => Promise<string>;
+}) {
+  if (!review) {
+    return (
+      <div className={cn(SURFACE_CARD, "mx-auto w-full max-w-2xl rounded-[1.5rem] bg-card/85 p-5")}>
+        <div className="flex items-center gap-3">
+          <div className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
+            {failed || settling ? <CircleDashed className="size-5" /> : <Loader2 className="size-5 animate-spin" />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-bold">{failed ? "Your review needs another try" : settling ? "Session complete" : "Building your learning review"}</h3>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {failed ? "Your session is safe. Try the review again." : settling ? "Take a moment with that last reply. Your review is on the way." : "Looking at how this learning session went."}
+            </p>
+          </div>
+          {failed && (
+            <button
+              type="button"
+              disabled={retrying}
+              onClick={onRetry}
+              className="min-h-10 rounded-full border border-border px-4 text-sm font-semibold transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              {retrying ? "Trying…" : "Try again"}
+            </button>
+          )}
+        </div>
       </div>
+    );
+  }
+
+  const score = normalizeReviewScore(review.score);
+  const scoreBand = getReviewScoreBand(score);
+  const scoreLabel = score >= 9 ? "Excellent session" : score >= 7 ? "Strong session" : score >= 5 ? "Useful progress" : "Keep building";
+
+  return (
+    <div className={cn(SURFACE_CARD, "mx-auto w-full max-w-2xl overflow-hidden rounded-[1.5rem] bg-card/90 p-5 sm:p-7")}>
+      <div className="flex flex-col items-center gap-5 sm:flex-row sm:gap-7">
+        <ReviewScoreGauge score={score} tone={scoreBand.tone} size="lg" />
+        <div className="min-w-0 flex-1 text-center sm:text-left">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Learning review</p>
+          <h3 className="mt-1 text-2xl font-black tracking-tight">{scoreLabel}</h3>
+          <GuidedLearningReviewText text={review.verdict} onTranslate={onTranslate} />
+          <div className="mt-4 rounded-2xl bg-primary-soft/70 px-4 py-3 text-sm leading-relaxed text-primary-soft-foreground">
+            <span className="font-bold">Next:</span>{" "}
+            <GuidedLearningReviewText text={review.nextStep} onTranslate={onTranslate} compact />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GuidedLearningReviewText({
+  text,
+  onTranslate,
+  compact = false,
+}: {
+  text: string;
+  onTranslate: (text: string) => Promise<string>;
+  compact?: boolean;
+}) {
+  const [translation, setTranslation] = useState<string | null>(null);
+  const [translationOpen, setTranslationOpen] = useState(false);
+  const [isTranslating, setIsTranslating] = useState(false);
+
+  const toggleTranslation = async () => {
+    if (translationOpen) {
+      setTranslationOpen(false);
+      return;
+    }
+    setTranslationOpen(true);
+    if (translation) return;
+    setIsTranslating(true);
+    try {
+      setTranslation(await onTranslate(text));
+    } catch {
+      setTranslation("Translation is unavailable right now.");
+    } finally {
+      setIsTranslating(false);
+    }
+  };
+
+  return (
+    <div className={compact ? "inline" : "mt-2"}>
+      <span className={compact ? undefined : "text-sm leading-relaxed text-muted-foreground"}>{text}</span>
+      <button
+        type="button"
+        onClick={() => void toggleTranslation()}
+        aria-label={translationOpen ? "Hide translation" : "Translate"}
+        className={cn(
+          "ml-1 inline-grid size-8 translate-y-1 place-items-center rounded-full text-muted-foreground transition-colors hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+          translationOpen && "text-primary",
+        )}
+      >
+        {isTranslating ? <Loader2 className="size-3.5 animate-spin" /> : <Languages className="size-3.5" />}
+      </button>
+      <AnimatePresence initial={false}>
+        {translationOpen && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="overflow-hidden"
+          >
+            <div className="mt-2 rounded-xl bg-muted/80 px-3 py-2 text-sm leading-relaxed text-foreground">
+              {translation ?? "Translating…"}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

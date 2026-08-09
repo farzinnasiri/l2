@@ -7,6 +7,10 @@ describe("AI model policy", () => {
       model: "gpt-5.6-luna",
       reasoningEffort: "high",
     });
+    expect(aiModelRoute("guidedLearningReviewer").primary).toMatchObject({
+      model: "gpt-5.6-luna",
+      reasoningEffort: "high",
+    });
     expect(aiModelRoute("readingStructurer").primary).toMatchObject({
       model: "gpt-5.6-luna",
       reasoningEffort: "high",

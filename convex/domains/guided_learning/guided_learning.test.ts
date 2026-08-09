@@ -4,11 +4,16 @@ import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 import {
   GUIDED_LEARNING_HARD_TURN_LIMIT,
+  GUIDED_LEARNING_MINIMUM_TURNS,
+  applyGuidedLearningMemoryAdjustment,
   advanceIndependentEvidence,
   clampChallengeLevel,
   shouldCompleteGuidedLearning,
 } from "../../../src/domains/guided-learning/policy";
 import { customLearningTarget } from "../../../src/domains/guided-learning/learning-target-catalog";
+import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
+import { buildGuidedLearningPrompt } from "../../platform/ai/guided_learning";
+import { buildGuidedLearningReviewInstructions } from "./prompts/review.prompt";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 
@@ -93,7 +98,13 @@ describe("guided learning", () => {
     })).toEqual({ independentSuccesses: 2, independentContextFamilies: ["transaction", "travel"] });
     expect(shouldCompleteGuidedLearning({
       difficulty: "adaptive",
-      nextTurnCount: 6,
+      nextTurnCount: GUIDED_LEARNING_MINIMUM_TURNS - 1,
+      independentSuccesses: 2,
+      modelCompleted: true,
+    })).toBe(false);
+    expect(shouldCompleteGuidedLearning({
+      difficulty: "adaptive",
+      nextTurnCount: GUIDED_LEARNING_MINIMUM_TURNS,
       independentSuccesses: 2,
       modelCompleted: true,
     })).toBe(true);
@@ -103,6 +114,65 @@ describe("guided learning", () => {
       independentSuccesses: 0,
       modelCompleted: false,
     })).toBe(true);
+  });
+
+  it("keeps coverage monotonic while allowing confidence to move both ways", () => {
+    expect(applyGuidedLearningMemoryAdjustment({
+      previousCoverage: 0,
+      previousConfidence: 0,
+      coverageGain: 0.3,
+      confidenceAdjustment: 1,
+    })).toMatchObject({ coverage: 0.3, confidence: 0.99, confidenceAdjustment: 0.99 });
+    expect(applyGuidedLearningMemoryAdjustment({
+      previousCoverage: 0.3,
+      previousConfidence: 0.99,
+      coverageGain: 0.25,
+      confidenceAdjustment: -0.1,
+    })).toMatchObject({ coverage: 0.55, confidence: 0.89 });
+    expect(applyGuidedLearningMemoryAdjustment({
+      previousCoverage: 0.9,
+      previousConfidence: 0.2,
+      coverageGain: 0.4,
+      confidenceAdjustment: 1,
+    })).toMatchObject({ coverage: 1, confidence: 1, confidenceAdjustment: 0.99 });
+  });
+
+  it("gives the reviewer whole-target memory and gives the next session prior evidence", () => {
+    const target = customLearningTarget("Say two-digit numbers", "Use unfamiliar two-digit numbers in both directions.");
+    const memory = {
+      coverage: 0.3,
+      confidence: 1,
+      evidence: ["Independently said 27, 73, and 91 in Italian."],
+    };
+    const reviewInstructions = buildGuidedLearningReviewInstructions({
+      target,
+      learningLanguageName: "Italian",
+      existingMemory: memory,
+    });
+    expect(reviewInstructions).toContain("Coverage estimate: 30%");
+    expect(reviewInstructions).toContain("Confidence estimate: 100%");
+    expect(reviewInstructions).toContain("portion of the ENTIRE selected target");
+    expect(reviewInstructions).toContain("Bayesian-style update");
+    expect(reviewInstructions).toContain("strictly greater than -1 and strictly less than 1");
+    expect(reviewInstructions).toContain("verdict is one short, warm sentence in Italian");
+    expect(reviewInstructions).toContain("nextStep is one short practical sentence in Italian");
+    expect(reviewInstructions).toContain("The interface provides translation separately");
+
+    const teachingPrompt = buildGuidedLearningPrompt({
+      profile: {} as CoachProfile,
+      request: { target, difficulty: "adaptive", language: "Italian" },
+      phase: "check",
+      support: "medium",
+      challengeLevel: 2,
+      turnCount: 0,
+      independentSuccesses: 0,
+      history: [],
+      userMessage: "Begin.",
+      memory,
+    });
+    expect(teachingPrompt).toContain("Estimated accumulated coverage: 30%");
+    expect(teachingPrompt).toContain("Independently said 27, 73, and 91 in Italian.");
+    expect(teachingPrompt).toContain("make the session additive");
   });
 
   it("owns a specialized coach session and hides it from another learner", async () => {
@@ -171,5 +241,78 @@ describe("guided learning", () => {
     });
     expect(completed.session).toMatchObject({ status: "completed", phase: "takeaway" });
     expect(coachSession).toMatchObject({ status: "completed", turnCount: GUIDED_LEARNING_HARD_TURN_LIMIT });
+  });
+
+  it("can finish an active session early without adding a synthetic final turn", async () => {
+    const { learner, session, coachSessionId } = await activeSession();
+    const finished = await learner.mutation(api.domains.guided_learning.interface.finish, {
+      sessionId: session._id,
+    });
+    const coachSession = await learner.query(api.domains.coaching.interface.get, {
+      coachSessionId,
+      learningProfileId: session.learningProfileId,
+    });
+    const messages = await learner.query(api.domains.guided_learning.interface.listMessages, {
+      sessionId: session._id,
+    });
+    expect(finished).toMatchObject({ status: "completed", phase: "takeaway", turnCount: 0 });
+    expect(coachSession).toMatchObject({ status: "completed", turnCount: 0 });
+    expect(messages).toHaveLength(1);
+  });
+
+  it("finalizes one compact review and atomically creates cumulative target memory", async () => {
+    const { t, learner, session } = await activeSession();
+    await t.run(async (ctx) => ctx.db.patch(session._id, {
+      status: "completed",
+      independentSuccesses: 2,
+      independentContextFamilies: ["transaction", "travel"],
+      completedAt: Date.now(),
+    }));
+    const firstClaim = await learner.mutation(internal.domains.guided_learning.interface.beginReview, {
+      sessionId: session._id,
+    });
+    const secondClaim = await learner.mutation(internal.domains.guided_learning.interface.beginReview, {
+      sessionId: session._id,
+    });
+    expect(firstClaim.shouldGenerate).toBe(true);
+    expect(secondClaim.shouldGenerate).toBe(false);
+
+    const review = {
+        score: 9,
+        verdict: "You used several time forms independently.",
+        nextStep: "Test less familiar evening times next.",
+      } as const;
+    const memoryUpdate = {
+      coverageGain: 0.3,
+      confidenceAdjustment: 0.9,
+      evidence: ["Independently produced whole and half-hour times."],
+    } as const;
+    const finalized = await learner.mutation(internal.domains.guided_learning.interface.finalizeReview, {
+      sessionId: session._id,
+      review,
+      memoryUpdate,
+    });
+    await learner.mutation(internal.domains.guided_learning.interface.finalizeReview, {
+      sessionId: session._id,
+      review,
+      memoryUpdate,
+    });
+    const memory = await t.run(async (ctx) => ctx.db.query("guidedLearningMemories").collect());
+    expect(finalized?.review).toMatchObject({
+      score: 9,
+      verdict: "You used several time forms independently.",
+    });
+    expect(memory).toHaveLength(1);
+    expect(memory[0]).toMatchObject({
+      targetKey: "custom:tell-time-naturally",
+      sessionCount: 1,
+      coverage: 0.3,
+      confidence: 0.9,
+      latestCoverageGain: 0.3,
+      latestConfidenceAdjustment: 0.9,
+    });
+    expect(memory[0].evidence).toMatchObject([
+      { text: "Independently produced whole and half-hour times.", sourceSessionId: session._id },
+    ]);
   });
 });

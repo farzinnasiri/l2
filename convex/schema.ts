@@ -48,12 +48,16 @@ import {
   exposureSourceValidator,
   comprehensionLevelValidator,
   guidedLearningEvidenceValidator,
+  guidedLearningMemoryEvidenceValidator,
   guidedLearningMessageRoleValidator,
   guidedLearningPhaseValidator,
   guidedLearningRequestValidator,
+  guidedLearningReviewStatusValidator,
+  guidedLearningReviewValidator,
   guidedLearningStatusValidator,
   guidedLearningSupportValidator,
   learningContextFamilyValidator,
+  learningTargetValidator,
   accessGrantScopeValidator,
   accessPlanStatusValidator,
   coachAccessGrantModeValidator,
@@ -698,6 +702,10 @@ export default defineSchema({
     independentSuccesses: v.number(),
     independentContextFamilies: v.optional(v.array(learningContextFamilyValidator)),
     nextGoal: v.string(),
+    review: v.optional(guidedLearningReviewValidator),
+    reviewStatus: v.optional(guidedLearningReviewStatusValidator),
+    reviewGenerationStartedAt: v.optional(v.number()),
+    reviewError: v.optional(v.string()),
     error: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -716,10 +724,29 @@ export default defineSchema({
     clientTurnId: v.optional(v.string()),
     evidence: v.optional(guidedLearningEvidenceValidator),
     evidenceObservation: v.optional(v.string()),
+    evidenceContextKey: v.optional(v.string()),
+    evidenceContextFamily: v.optional(learningContextFamilyValidator),
     createdAt: v.number(),
   })
     .index("by_guidedLearningSessionId_and_sequence", ["guidedLearningSessionId", "sequence"])
     .index("by_guidedLearningSessionId_and_clientTurnId", ["guidedLearningSessionId", "clientTurnId"]),
+
+  guidedLearningMemories: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    targetKey: v.string(),
+    target: learningTargetValidator,
+    sessionCount: v.number(),
+    coverage: v.number(),
+    confidence: v.number(),
+    evidence: v.array(guidedLearningMemoryEvidenceValidator),
+    latestCoverageGain: v.number(),
+    latestConfidenceAdjustment: v.number(),
+    latestSessionId: v.id("guidedLearningSessions"),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_learningProfileId_and_targetKey", ["learningProfileId", "targetKey"])
+    .index("by_learningProfileId_and_updatedAt", ["learningProfileId", "updatedAt"]),
 
   readingLabPieces: defineTable({
     learningProfileId: v.id("learningProfiles"),

@@ -29,3 +29,15 @@ export type GuidedLearningTurn = {
   nextGoal: string;
   completed: boolean;
 };
+
+export type GuidedLearningReview = {
+  score: number;
+  verdict: string;
+  nextStep: string;
+};
+
+export type GuidedLearningMemoryContext = {
+  coverage: number;
+  confidence: number;
+  evidence: string[];
+};

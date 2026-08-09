@@ -66,6 +66,11 @@ Roleplay prompt operations are in `convex/domains/roleplay/prompts/`:
 - `review.prompt.ts` - completed-session review
 - `suggestion.prompt.ts` - situation suggestions
 
+## Learn with L2
+
+- `convex/platform/ai/guided_learning.ts` - live adaptive teaching-turn policy, structured evidence fields, and private target-memory injection
+- `convex/domains/guided_learning/prompts/review.prompt.ts` - completed-session score plus private semantic coverage, confidence, and evidence updates; the backend enforces accumulation bounds
+
 ## Reading
 
 - `convex/domains/reading/prompts/reading-lab.prompt.ts` owns every human-editable Reading Lab generation prompt: planning, drafting, review, finalization, proficiency audit, repair, optional natural Markdown, and the separately generated before-you-read orientation.

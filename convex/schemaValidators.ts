@@ -699,6 +699,49 @@ export const guidedLearningMessageRoleValidator = v.union(
   v.literal("assistant"),
 );
 
+export const guidedLearningReviewStatusValidator = v.union(
+  v.literal("generating"),
+  v.literal("ready"),
+  v.literal("failed"),
+);
+
+export const guidedLearningReviewCoreValidator = v.object({
+  score: v.number(),
+  verdict: v.string(),
+  nextStep: v.string(),
+});
+
+export const guidedLearningReviewValidator = guidedLearningReviewCoreValidator;
+
+export const guidedLearningMemoryUpdateValidator = v.object({
+  coverageGain: v.number(),
+  confidenceAdjustment: v.number(),
+  evidence: v.array(v.string()),
+});
+
+export const guidedLearningMemoryEvidenceValidator = v.object({
+  text: v.string(),
+  sourceSessionId: v.id("guidedLearningSessions"),
+  createdAt: v.number(),
+});
+
+export const guidedLearningMemoryValidator = v.object({
+  _id: v.id("guidedLearningMemories"),
+  _creationTime: v.number(),
+  learningProfileId: v.id("learningProfiles"),
+  targetKey: v.string(),
+  target: learningTargetValidator,
+  sessionCount: v.number(),
+  coverage: v.number(),
+  confidence: v.number(),
+  evidence: v.array(guidedLearningMemoryEvidenceValidator),
+  latestCoverageGain: v.number(),
+  latestConfidenceAdjustment: v.number(),
+  latestSessionId: v.id("guidedLearningSessions"),
+  createdAt: v.number(),
+  updatedAt: v.number(),
+});
+
 export const guidedLearningSessionValidator = v.object({
   _id: v.id("guidedLearningSessions"),
   _creationTime: v.number(),
@@ -718,6 +761,10 @@ export const guidedLearningSessionValidator = v.object({
   independentSuccesses: v.number(),
   independentContextFamilies: v.optional(v.array(learningContextFamilyValidator)),
   nextGoal: v.string(),
+  review: v.optional(guidedLearningReviewValidator),
+  reviewStatus: v.optional(guidedLearningReviewStatusValidator),
+  reviewGenerationStartedAt: v.optional(v.number()),
+  reviewError: v.optional(v.string()),
   error: v.optional(v.string()),
   createdAt: v.number(),
   updatedAt: v.number(),
@@ -734,6 +781,8 @@ export const guidedLearningMessageValidator = v.object({
   clientTurnId: v.optional(v.string()),
   evidence: v.optional(guidedLearningEvidenceValidator),
   evidenceObservation: v.optional(v.string()),
+  evidenceContextKey: v.optional(v.string()),
+  evidenceContextFamily: v.optional(learningContextFamilyValidator),
   createdAt: v.number(),
 });
 

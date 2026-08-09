@@ -46,6 +46,10 @@
 | **Learning Focus** | A recurring language issue identified from evidence and worth revisiting in later activities. | Learning action, recurring action, issue |
 | **Activity Family** | The learning capability an activity develops, such as retrieval or production. | Mastery family, category, mode |
 | **Activity Evidence** | A durable outcome showing that a learning activity was attempted or completed. | Mastery evidence, progress event, result |
+| **Capability Memory** | The durable, learning-profile-specific evidence accumulated for one Learn with L2 target across sessions. | Mastery, tutor memory, skill score |
+| **Coverage Estimate** | The private, cumulative estimate of how much of one Learn with L2 target has been demonstrated across sessions. It may increase or stay unchanged, never decrease. | Session completion, mastery percentage |
+| **Confidence Estimate** | The private, revisable estimate of how reliably the learner can use the demonstrated portion of one Learn with L2 target. It may rise or fall with evidence. | Learner confidence, mastery score |
+| **Session Score** | A learner-facing 1-10 assessment of performance in one completed Learn with L2 session. It does not represent target coverage or mastery. | Coverage score, mastery score |
 | **Language Battery** | The product's short-term readiness indicator derived from recent learning activity. | Mastery battery, energy, score |
 | **Level Readiness** | Evidence that the learner is ready to advance beyond the current proficiency level. | Mastery, level progress, completion |
 | **Exposure Entry** | A learner-reported encounter with audio or audiovisual material in the learning language outside L2. | Side mission, immersion log, input activity |

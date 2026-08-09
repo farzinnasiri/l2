@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useId } from "react";
+import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUp, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Eye, Flag, Image as ImageIcon, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
@@ -40,7 +40,7 @@ import { ReadingLabDock } from "@/domains/reading/ui/reading-lab-dock";
 import { RoleplayFlow } from "@/domains/roleplay/ui/roleplay-flow";
 import { RoleplayTurnDock } from "@/domains/roleplay/ui/roleplay-turn-dock";
 import { roleplayProductionAssistanceContext } from "@/domains/roleplay/production-assistance-context";
-import { GuidedLearningFlow, GuidedLearningSessionBanner } from "@/domains/guided-learning/ui/guided-learning-flow";
+import { GuidedLearningFlow, GuidedLearningReviewCard, GuidedLearningSessionBanner } from "@/domains/guided-learning/ui/guided-learning-flow";
 import { SceneDescriptionFlow } from "@/domains/scene-description/ui/scene-description-flow";
 import { SceneDescriptionCanvas } from "@/domains/scene-description/ui/scene-description-canvas";
 import { RoleplaySceneCard } from "@/domains/roleplay/ui/roleplay-conversation";
@@ -49,6 +49,7 @@ import { CoachActionDock } from "@/domains/coaching/ui/coach-action-dock";
 import { ConversationDockSurface } from "@/domains/coaching/ui/conversation-dock";
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 import { useTTS } from "@/platform/audio/tts-context";
 import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider";
@@ -75,6 +76,7 @@ import { triggerL2Expression } from "@/platform/sensory/expression-events";
 import type { L2Expression } from "@/platform/sensory/model";
 import type { ReadingSelection, SelectedReadingPassage } from "@/domains/reading/model";
 import type { LearningTarget } from "@/domains/guided-learning/learning-target";
+import type { GuidedLearningReview } from "@/domains/guided-learning/model";
 import { customLearningTarget } from "@/domains/guided-learning/learning-target-catalog";
 import { clearStoredCoachMode, clearStoredCoachSession, getStoredCoachMode, getStoredCoachSession, setStoredCoachMode, setStoredCoachSession, shouldHydrateCoachSessionMode } from "@/domains/coaching/client/session-storage";
 import { FEATURES } from "@/constants/features";
@@ -102,6 +104,7 @@ import {
 } from "@/domains/coaching/quick-actions";
 import type { CoachQuickAction } from "@/domains/coaching/model-runtime";
 import { capabilityDecisionAllowed } from "@/domains/coach-access/model";
+import { getReviewScoreBand, normalizeReviewScore, ReviewScoreGauge } from "@/domains/coaching/ui/review-score-gauge";
 
 // =============================================================================
 // Types
@@ -161,9 +164,11 @@ export function CoachWorkspace() {
     const sendCoachTurn = useAction(api.domains.coaching.actions_interface.sendTurn);
     const sendRoleplayTurn = useAction(api.domains.roleplay.actions_interface.sendRoleplayTurn);
     const sendGuidedLearningTurn = useAction(api.domains.guided_learning.actions_interface.sendTurn);
+    const generateGuidedLearningReview = useAction(api.domains.guided_learning.actions_interface.generateReview);
     const generateRoleplayReview = useAction(api.domains.roleplay.actions_interface.generateReview);
     const generateRoleplayScenario = useAction(api.domains.roleplay.actions_interface.generateScenario);
     const finishRoleplay = useMutation(api.domains.roleplay.interface.finish);
+    const finishGuidedLearning = useMutation(api.domains.guided_learning.interface.finish);
     const openLearningActivity = useMutation(api.domains.learning_plan.interface.openActivity);
     const translateCoachText = useAction(api.platform.ai.interface.translateCoachText);
     const transcribeAudio = useAction(api.platform.ai.interface.transcribe);
@@ -190,6 +195,7 @@ export function CoachWorkspace() {
 
     const [isProcessing, setIsProcessing] = useState(false);
     const [isSending, setIsSending] = useState(false);
+    const [isGeneratingGuidedLearningReview, setIsGeneratingGuidedLearningReview] = useState(false);
     const generalTurnFlightRef = useRef(false);
 
     // Messages
@@ -210,6 +216,9 @@ export function CoachWorkspace() {
     const [activityEntryChecked, setActivityEntryChecked] = useState(false);
     const activityResolvedRef = useRef(false);
     const [isFinishingRoleplay, setIsFinishingRoleplay] = useState(false);
+    const [isFinishingGuidedLearning, setIsFinishingGuidedLearning] = useState(false);
+    const [guidedLearningFinishDialogOpen, setGuidedLearningFinishDialogOpen] = useState(false);
+    const [guidedReviewPresentationStage, setGuidedReviewPresentationStage] = useState<"hidden" | "settling" | "ready">("ready");
     const [activeRoleplaySessionId, setActiveRoleplaySessionId] = useState<Id<"roleplaySessions"> | null>(null);
     const [pendingRoleplayLearningFocus, setPendingRoleplayLearningFocus] = useState<LearningTarget | null>(null);
     const [activeGuidedLearningSessionId, setActiveGuidedLearningSessionId] = useState<Id<"guidedLearningSessions"> | null>(null);
@@ -290,6 +299,8 @@ export function CoachWorkspace() {
     const isMountedRef = useRef(true);
     const syncedMessageSessionIdRef = useRef<string | null>(null);
     const reviewGenerationSessionRef = useRef<string | null>(null);
+    const guidedReviewGenerationSessionRef = useRef<string | null>(null);
+    const previousGuidedLearningStatusRef = useRef<{ sessionId: string; status: string } | null>(null);
     const selectedSessionDoc = useQuery(
         api.domains.coaching.interface.get,
         user && selectedSessionId && learningProfileId
@@ -397,6 +408,10 @@ export function CoachWorkspace() {
             ? { sessionId: activeGuidedLearningSessionId }
             : "skip",
     );
+    const guidedLearningReview = guidedLearningSession
+        ? (guidedLearningSession as { review?: GuidedLearningReview }).review
+        : undefined;
+    const guidedLearningStatus = guidedLearningSession?.status;
     const guidedLearningMessageDocs = useQuery(
         api.domains.guided_learning.interface.listMessages,
         activeGuidedLearningSessionId && sessionBelongsToActiveProfile
@@ -669,6 +684,57 @@ export function CoachWorkspace() {
             reviewGenerationSessionRef.current = null;
         });
     }, [activeRoleplaySessionId, generateRoleplayReview, sessionRoleplay?.status, sessionRoleplayReview]);
+
+    const requestGuidedLearningReview = useCallback(async (sessionId: Id<"guidedLearningSessions">) => {
+        guidedReviewGenerationSessionRef.current = sessionId;
+        setIsGeneratingGuidedLearningReview(true);
+        try {
+            await generateGuidedLearningReview({ sessionId });
+        } catch (error) {
+            console.error("Failed to generate guided learning review:", error);
+            guidedReviewGenerationSessionRef.current = null;
+        } finally {
+            setIsGeneratingGuidedLearningReview(false);
+        }
+    }, [generateGuidedLearningReview]);
+
+    useEffect(() => {
+        if (!activeGuidedLearningSessionId || guidedLearningSession?.status !== "completed" || guidedLearningReview) return;
+        const reviewStatus = (guidedLearningSession as { reviewStatus?: string }).reviewStatus;
+        if (reviewStatus === "failed" || guidedReviewGenerationSessionRef.current === activeGuidedLearningSessionId) return;
+        void requestGuidedLearningReview(activeGuidedLearningSessionId);
+    }, [
+        activeGuidedLearningSessionId,
+        guidedLearningReview,
+        guidedLearningSession,
+        requestGuidedLearningReview,
+    ]);
+
+    useEffect(() => {
+        if (!activeGuidedLearningSessionId || !guidedLearningStatus) return;
+        const previous = previousGuidedLearningStatusRef.current;
+        const current = {
+            sessionId: String(activeGuidedLearningSessionId),
+            status: guidedLearningStatus,
+        };
+        previousGuidedLearningStatusRef.current = current;
+        if (guidedLearningStatus !== "completed") {
+            setGuidedReviewPresentationStage("hidden");
+            return;
+        }
+        const justCompleted = previous?.sessionId === current.sessionId && previous.status === "active";
+        if (!justCompleted) {
+            setGuidedReviewPresentationStage("ready");
+            return;
+        }
+        setGuidedReviewPresentationStage("hidden");
+        const settlingTimer = window.setTimeout(() => setGuidedReviewPresentationStage("settling"), 1_600);
+        const revealTimer = window.setTimeout(() => setGuidedReviewPresentationStage("ready"), 4_200);
+        return () => {
+            window.clearTimeout(settlingTimer);
+            window.clearTimeout(revealTimer);
+        };
+    }, [activeGuidedLearningSessionId, guidedLearningStatus]);
 
     // ==========================================================================
     // New Session
@@ -1262,6 +1328,22 @@ export function CoachWorkspace() {
         setIsLoadingSession(false);
         clearLearningActivityEntry();
     }, [clearLearningActivityEntry, playSound, setHydratedModeSessionId, stopTTS]);
+
+    const handleFinishGuidedLearning = useCallback(async () => {
+        if (!activeGuidedLearningSessionId || isFinishingGuidedLearning || isSending) return;
+        setIsFinishingGuidedLearning(true);
+        stopTTS();
+        try {
+            await finishGuidedLearning({ sessionId: activeGuidedLearningSessionId });
+            void requestGuidedLearningReview(activeGuidedLearningSessionId);
+            setGuidedLearningFinishDialogOpen(false);
+        } catch (error) {
+            console.error("Failed to finish guided learning:", error);
+            toast.error("Could not finish this session. Please try again.");
+        } finally {
+            setIsFinishingGuidedLearning(false);
+        }
+    }, [activeGuidedLearningSessionId, finishGuidedLearning, isFinishingGuidedLearning, isSending, requestGuidedLearningReview, stopTTS]);
 
     useEffect(() => {
         if (activityResolvedRef.current || isLoadingSession) return;
@@ -1991,11 +2073,7 @@ export function CoachWorkspace() {
 
                             {isGuidedLearningConversationActive && guidedLearningSession && (
                                 <MessageScrollerItem>
-                                    <GuidedLearningSessionBanner
-                                        session={guidedLearningSession}
-                                        onExit={handleExitGuidedLearning}
-                                        onStartRoleplay={() => handleStartFocusedRoleplay(guidedLearningSession.request.target)}
-                                    />
+                                    <GuidedLearningSessionBanner session={guidedLearningSession} />
                                 </MessageScrollerItem>
                             )}
 
@@ -2107,6 +2185,22 @@ export function CoachWorkspace() {
                                         </motion.div>
                                     </MessageScrollerItem>
                                 ))}
+
+                                {isGuidedLearningConversationActive && guidedLearningSession?.status === "completed" && guidedReviewPresentationStage !== "hidden" && (
+                                    <MessageScrollerItem scrollAnchor>
+                                        <GuidedLearningReviewCard
+                                            review={guidedReviewPresentationStage === "ready" ? guidedLearningReview : undefined}
+                                            failed={(guidedLearningSession as { reviewStatus?: string }).reviewStatus === "failed"}
+                                            retrying={isGeneratingGuidedLearningReview}
+                                            settling={guidedReviewPresentationStage === "settling"}
+                                            onTranslate={handleTranslate}
+                                            onRetry={() => {
+                                                if (!activeGuidedLearningSessionId) return;
+                                                void requestGuidedLearningReview(activeGuidedLearningSessionId);
+                                            }}
+                                        />
+                                    </MessageScrollerItem>
+                                )}
 
                                 {shouldShowChatMessages && messages.map((msg) => (
                                     <MessageScrollerItem
@@ -2249,6 +2343,26 @@ export function CoachWorkspace() {
                                     </Tooltip>
                                 </TooltipProvider>
                             </div>
+                        </div>
+                    )}
+                    {isGuidedLearningConversationActive && guidedLearningSession?.status === "active" && (
+                        <div className="mb-2 flex justify-end">
+                            <TooltipProvider delayDuration={300}>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button
+                                            type="button"
+                                            onClick={() => setGuidedLearningFinishDialogOpen(true)}
+                                            disabled={isFinishingGuidedLearning || isSending || isProcessing}
+                                            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-background/90 px-3 text-xs font-semibold text-muted-foreground shadow-sm backdrop-blur-xl transition-colors hover:border-primary/30 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            <Flag className="size-3.5" />
+                                            <span>Finish</span>
+                                        </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="top">Finish now and review what you practiced</TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
                         </div>
                     )}
                     {isRoleplayLanding && (
@@ -2541,6 +2655,37 @@ export function CoachWorkspace() {
                     }}
                 />
             )}
+            <Dialog open={guidedLearningFinishDialogOpen} onOpenChange={setGuidedLearningFinishDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Finish this learning session?</DialogTitle>
+                        <DialogDescription>
+                            Finish now to close the session and build a review from what you practiced, or leave for now and keep it active.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={isFinishingGuidedLearning}
+                            onClick={() => {
+                                setGuidedLearningFinishDialogOpen(false);
+                                handleExitGuidedLearning();
+                            }}
+                        >
+                            Leave for now
+                        </Button>
+                        <Button
+                            type="button"
+                            disabled={isFinishingGuidedLearning}
+                            onClick={() => void handleFinishGuidedLearning()}
+                        >
+                            {isFinishingGuidedLearning && <Loader2 className="size-4 animate-spin" />}
+                            Finish &amp; review
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
@@ -2627,8 +2772,8 @@ function RoleplayReviewCard({
         );
     }
 
-    const reviewScore = normalizeScore(review.score ?? (review.survived ? 7 : 5));
-    const scoreBand = getRoleplayScoreBand(reviewScore);
+    const reviewScore = normalizeReviewScore(review.score ?? (review.survived ? 7 : 5));
+    const scoreBand = getReviewScoreBand(reviewScore);
     const criteria = normalizeReviewCriteria(review);
     const termCandidates = getReviewTermCandidates(review);
     const nextActions = getReviewNextActions(review);
@@ -2709,9 +2854,7 @@ function RoleplayReviewCard({
 
                 <div className="relative z-10 flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8">
                     {/* Left side: Gauge */}
-                    <div className="relative flex items-center justify-center w-36 h-36 shrink-0 rounded-full border border-foreground/[0.025] bg-foreground/[0.01] select-none">
-                        <ScoreGauge score={reviewScore} tone={scoreBand.tone} size="lg" />
-                    </div>
+                    <ReviewScoreGauge score={reviewScore} tone={scoreBand.tone} size="lg" />
 
                     {/* Right side: Responsive container with title/desc on left, buttons on right */}
                     <div className="flex-1 min-w-0 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
@@ -2998,283 +3141,18 @@ function getReviewNextActions(review: RoleplayReview): NonNullable<RoleplayRevie
     return review.nextActions?.slice(0, 2) ?? [];
 }
 
-type ScoreTone = "danger" | "amber" | "primary" | "success";
-
-function normalizeScore(score: number) {
-    return Math.max(0, Math.min(10, Math.round(score * 10) / 10));
-}
-
-function getRoleplayScoreBand(score: number): {
-    title: string;
-    description: string;
-    tone: ScoreTone;
-} {
-    if (score >= 9.5) {
-        return {
-            title: "You owned that",
-            description: "Clear, natural, and in control the whole way.",
-            tone: "success",
-        };
-    }
-    if (score >= 8) {
-        return {
-            title: "Ready for the real thing",
-            description: "You’d handle this outside the app.",
-            tone: "success",
-        };
-    }
-    if (score >= 6.5) {
-        return {
-            title: "You got through it",
-            description: "The goal was met, but the language was limited.",
-            tone: "primary",
-        };
-    }
-    if (score >= 5) {
-        return {
-            title: "Rough but alive",
-            description: "You kept it going — one or two moves need work.",
-            tone: "amber",
-        };
-    }
-    return {
-        title: "It fell apart",
-        description: "Good. Now retry the hard part.",
-        tone: "danger",
-    };
-}
-
 function normalizeReviewCriteria(review: RoleplayReview) {
     const order = ["comprehension", "response", "expression"] as const;
     return order.map((id) => {
         const criterion = review.criteria.find((candidate) => candidate.id === id);
         if (!criterion) throw new Error(`Missing roleplay review criterion: ${id}`);
-        return { ...criterion, score: normalizeScore(criterion.score) };
+        return { ...criterion, score: normalizeReviewScore(criterion.score) };
     });
 }
 
-function scoreToneClasses(tone: ScoreTone) {
-    switch (tone) {
-        case "success":
-            return {
-                colors: ["#22d3ee", "#2dd4bf", "#34d399"],
-                pointer: "#d1fae5",
-                empty: "#0b2033",
-            };
-        case "primary":
-            return {
-                colors: ["#38bdf8", "#60a5fa", "#2563eb"],
-                pointer: "#bfdbfe",
-                empty: "#0b2033",
-            };
-        case "amber":
-            return {
-                colors: ["#fde047", "#f59e0b", "#f97316"],
-                pointer: "#fef3c7",
-                empty: "#0b2033",
-            };
-        case "danger":
-            return {
-                colors: ["#fb7185", "#ef4444", "#dc2626"],
-                pointer: "#fecaca",
-                empty: "#0b2033",
-            };
-    }
-}
-
-function ScoreGauge({ score, tone, size = "sm" }: { score: number; tone: ScoreTone; size?: "sm" | "lg" | "xl" }) {
-    const normalized = normalizeScore(score);
-    const colors = scoreToneClasses(tone);
-    const gradientId = useId().replace(/:/g, "");
-    const widthClass = size === "xl" ? "w-36" : size === "lg" ? "w-32" : "w-24";
-    const geometry = getGaugeGeometry(size);
-    const valueAngle = 180 - (normalized / 10) * 180;
-    const needleEnd = polarPoint(geometry.centerX, geometry.centerY, geometry.needleLength, valueAngle);
-    const showDenominator = size !== "sm";
-
-    return (
-        <div
-            className={cn("shrink-0", widthClass)}
-            aria-label={`Score ${normalized} out of 10`}
-        >
-            <svg
-                viewBox={geometry.viewBox}
-                role="img"
-                aria-hidden="true"
-                className="block h-auto w-full"
-            >
-                <defs>
-                    <linearGradient id={gradientId} x1={geometry.centerX - geometry.radius} x2={geometry.centerX + geometry.radius} y1={geometry.centerY} y2={geometry.centerY} gradientUnits="userSpaceOnUse">
-                        <stop offset="0%" stopColor={colors.colors[0]} />
-                        <stop offset="58%" stopColor={colors.colors[1]} />
-                        <stop offset="100%" stopColor={colors.colors[2]} />
-                    </linearGradient>
-                    <linearGradient id={`${gradientId}-needle`} x1={geometry.centerX} x2={needleEnd.x} y1={geometry.centerY} y2={needleEnd.y} gradientUnits="userSpaceOnUse">
-                        <stop offset="0%" stopColor="#f8fafc" />
-                        <stop offset="100%" stopColor={colors.pointer} />
-                    </linearGradient>
-                </defs>
-                <path
-                    d={arcPath(geometry.centerX, geometry.centerY, geometry.radius, 180, 0)}
-                    fill="none"
-                    stroke={colors.empty}
-                    strokeLinecap="round"
-                    strokeWidth={geometry.strokeWidth}
-                />
-                {normalized > 0 && (
-                    <path
-                        d={arcPath(geometry.centerX, geometry.centerY, geometry.radius, 180, valueAngle)}
-                        fill="none"
-                        stroke={`url(#${gradientId})`}
-                        strokeLinecap="round"
-                        strokeWidth={geometry.strokeWidth}
-                    />
-                )}
-                <line
-                    x1={geometry.centerX}
-                    x2={needleEnd.x}
-                    y1={geometry.centerY}
-                    y2={needleEnd.y}
-                    stroke={`url(#${gradientId}-needle)`}
-                    strokeLinecap="round"
-                    strokeWidth={geometry.needleWidth}
-                />
-                <circle cx={geometry.centerX} cy={geometry.centerY} r={geometry.hubRadius} fill="currentColor" className="text-card" />
-                <circle cx={geometry.centerX} cy={geometry.centerY} r={geometry.hubDot} fill="#f8fafc" />
-                <text
-                    x={geometry.centerX}
-                    y={geometry.valueY}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    className="fill-foreground font-black"
-                    style={{ fontSize: geometry.valueFontSize, letterSpacing: "-0.02em" }}
-                >
-                    {normalized}
-                </text>
-                {showDenominator && (
-                    <text
-                        x={geometry.centerX}
-                        y={geometry.denominatorY}
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                        className="fill-muted-foreground font-bold"
-                        style={{ fontSize: geometry.denominatorFontSize, letterSpacing: 0 }}
-                    >
-                        /10
-                    </text>
-                )}
-                {size === "xl" && (
-                    <>
-                        <text
-                            x={geometry.centerX - geometry.radius}
-                            y={geometry.centerY + geometry.strokeWidth / 2 + 10}
-                            textAnchor="middle"
-                            dominantBaseline="hanging"
-                            className="fill-muted-foreground/60 font-bold uppercase tracking-wider animate-in fade-in duration-[var(--duration-ui)]"
-                            style={{ fontSize: 9 }}
-                        >
-                            LOW
-                        </text>
-                        <text
-                            x={geometry.centerX + geometry.radius}
-                            y={geometry.centerY + geometry.strokeWidth / 2 + 10}
-                            textAnchor="middle"
-                            dominantBaseline="hanging"
-                            className="fill-muted-foreground/60 font-bold uppercase tracking-wider animate-in fade-in duration-[var(--duration-ui)]"
-                            style={{ fontSize: 9 }}
-                        >
-                            HIGH
-                        </text>
-                    </>
-                )}
-            </svg>
-        </div>
-    );
-}
-
-function getGaugeGeometry(size: "sm" | "lg" | "xl") {
-    // Layout rules (all sizes):
-    //   - dominantBaseline="central" centers text at y
-    //   - number bottom ≈ valueY + valueFontSize * 0.5 (cap-height half)
-    //   - denominatorY = number bottom + gap + denominatorFontSize * 0.5
-    //   - viewBox bottom extends to denominatorY + denominatorFontSize * 0.5 + pad
-    const pad = 4;
-    if (size === "xl") {
-        const cx = 100, cy = 80, r = 64, sw = 16;
-        const top = cy - r - sw / 2 - pad;
-        const vfs = 42, dfs = 16, gap = 10;
-        const valueY = cy + 34;
-        const denominatorY = valueY + vfs * 0.5 + gap + dfs * 0.5;
-        const bottom = denominatorY + dfs * 0.5 + pad;
-        return {
-            centerX: cx, centerY: cy, radius: r,
-            strokeWidth: sw,
-            needleLength: 48, needleWidth: 5,
-            hubRadius: 8, hubDot: 4,
-            valueY,
-            valueFontSize: vfs,
-            denominatorY,
-            denominatorFontSize: dfs,
-            viewBox: `${cx - r - sw / 2 - pad} ${top} ${(r + sw / 2 + pad) * 2} ${bottom - top}`,
-        };
-    }
-    if (size === "lg") {
-        const cx = 100, cy = 78, r = 60, sw = 14;
-        const top = cy - r - sw / 2 - pad;
-        const vfs = 38, dfs = 15, gap = 8;
-        const valueY = cy + 32;
-        const denominatorY = valueY + vfs * 0.5 + gap + dfs * 0.5;
-        const bottom = denominatorY + dfs * 0.5 + pad;
-        return {
-            centerX: cx, centerY: cy, radius: r,
-            strokeWidth: sw,
-            needleLength: 44, needleWidth: 5,
-            hubRadius: 7, hubDot: 3.5,
-            valueY,
-            valueFontSize: vfs,
-            denominatorY,
-            denominatorFontSize: dfs,
-            viewBox: `${cx - r - sw / 2 - pad} ${top} ${(r + sw / 2 + pad) * 2} ${bottom - top}`,
-        };
-    }
-    // sm — no denominator shown, but keep field for type consistency
-    const cx = 100, cy = 76, r = 56, sw = 12;
-    const top = cy - r - sw / 2 - pad;
-    const vfs = 28, dfs = 11, gap = 7;
-    const valueY = cy + 28;
-    const denominatorY = valueY + vfs * 0.5 + gap + dfs * 0.5;
-    const bottom = denominatorY + dfs * 0.5 + pad;
-    return {
-        centerX: cx, centerY: cy, radius: r,
-        strokeWidth: sw,
-        needleLength: 40, needleWidth: 4,
-        hubRadius: 6, hubDot: 3,
-        valueY,
-        valueFontSize: vfs,
-        denominatorY,
-        denominatorFontSize: dfs,
-        viewBox: `${cx - r - sw / 2 - pad} ${top} ${(r + sw / 2 + pad) * 2} ${bottom - top}`,
-    };
-}
-
-function polarPoint(cx: number, cy: number, radius: number, angleDeg: number) {
-    const angleRad = (Math.PI / 180) * angleDeg;
-    return {
-        x: cx + radius * Math.cos(angleRad),
-        y: cy - radius * Math.sin(angleRad),
-    };
-}
-
-function arcPath(cx: number, cy: number, radius: number, startAngle: number, endAngle: number) {
-    const start = polarPoint(cx, cy, radius, startAngle);
-    const end = polarPoint(cx, cy, radius, endAngle);
-    const largeArcFlag = Math.abs(endAngle - startAngle) > 180 ? 1 : 0;
-    return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArcFlag} 1 ${end.x} ${end.y}`;
-}
-
 function CriterionGauge({ criterion }: { criterion: ReturnType<typeof normalizeReviewCriteria>[number] }) {
-    const score = normalizeScore(criterion.score);
-    const tone = getRoleplayScoreBand(score).tone;
+    const score = normalizeReviewScore(criterion.score);
+    const tone = getReviewScoreBand(score).tone;
     const label = criterionGaugeLabel(criterion.id);
     const description = criterionGaugeDescription(criterion.id);
 
@@ -3294,7 +3172,7 @@ function CriterionGauge({ criterion }: { criterion: ReturnType<typeof normalizeR
                     {description}
                 </TooltipContent>
             </Tooltip>
-            <ScoreGauge score={score} tone={tone} size="xl" />
+            <ReviewScoreGauge score={score} tone={tone} size="xl" />
         </div>
     );
 }

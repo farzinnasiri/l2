@@ -2,10 +2,11 @@ import { z } from "zod";
 import { buildStableCoachContext, logCoachPromptStack, type CoachPromptMessage } from "@/domains/coaching/prompts/stack";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import { structuredOutput } from "./service";
-import { GUIDED_LEARNING_HARD_TURN_LIMIT, GUIDED_LEARNING_SOFT_TURN_TARGET } from "@/domains/guided-learning/policy";
+import { GUIDED_LEARNING_HARD_TURN_LIMIT, GUIDED_LEARNING_MINIMUM_TURNS, GUIDED_LEARNING_SOFT_TURN_TARGET } from "@/domains/guided-learning/policy";
 import { formatTeachingBrief } from "@/domains/guided-learning/curriculum";
 import type {
   GuidedLearningDifficulty,
+  GuidedLearningMemoryContext,
   GuidedLearningPhase,
   GuidedLearningRequest,
   GuidedLearningSupport,
@@ -43,7 +44,22 @@ export type GuidedLearningRuntimeContext = {
   history: GuidedLearningRuntimeMessage[];
   userMessage: string;
   opening?: boolean;
+  memory?: GuidedLearningMemoryContext;
 };
+
+function formatCapabilityMemory(memory?: GuidedLearningMemoryContext) {
+  if (!memory || memory.evidence.length === 0) {
+    return `PRIVATE TARGET MEMORY
+No prior evidence exists for this target. Establish a useful starting point without claiming that zero stored confidence means inability.`;
+  }
+  return `PRIVATE TARGET MEMORY
+Estimated accumulated coverage: ${Math.round(memory.coverage * 100)}%
+Estimated confidence within that covered portion: ${Math.round(memory.confidence * 100)}%
+Prior learner evidence:
+${memory.evidence.map((item) => `- ${item}`).join("\n")}
+
+Use this memory to make the session additive. Prefer capability areas and contexts not already demonstrated, while briefly rechecking prior knowledge when confidence is weak or transfer matters. Never show or mention these estimates, percentages, or memory mechanics to the learner.`;
+}
 
 function difficultyPolicy(difficulty: GuidedLearningDifficulty) {
   if (difficulty === "simple") {
@@ -108,6 +124,8 @@ ${strategyPolicy(context.request)}
 
 ${formatTeachingBrief(context.request.target)}
 
+${formatCapabilityMemory(context.memory)}
+
 USEFUL TEACHING PROGRESSION
 The session will often move through check -> show -> try -> use -> takeaway. Use this as a flexible progression, not a script that must appear in every turn.
 - First obtain a representative sample of the capability. Do not teach the answer before you can learn something from the attempt.
@@ -133,6 +151,7 @@ Challenge level: ${context.challengeLevel}/5
 Completed learner turns: ${context.turnCount}
 Independent successes observed: ${context.independentSuccesses}
 Aim to settle the session around ${GUIDED_LEARNING_SOFT_TURN_TARGET} learner turns when the evidence is sufficient.
+Do not conclude before ${GUIDED_LEARNING_MINIMUM_TURNS} learner turns, even when early performance is strong.
 At most ${remaining} more learner turns are available.
 ${context.turnCount >= GUIDED_LEARNING_SOFT_TURN_TARGET ? "The session is beyond its soft target. If the learner has sufficient independent evidence, land it cleanly; otherwise address only the most important remaining gap." : "There is room to adapt without rushing completion."}
 ${remaining <= 2 ? "You must settle the session now with an honest takeaway. Do not open a new teaching branch." : "Continue only while another turn materially improves evidence."}

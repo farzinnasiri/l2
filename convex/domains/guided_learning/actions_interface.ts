@@ -1,7 +1,7 @@
 "use node";
 
 import { v } from "convex/values";
-import { action } from "../../_generated/server";
+import { action, type ActionCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import {
   guidedLearningDifficultyValidator,
@@ -12,13 +12,25 @@ import {
 import {
   boundedText,
   MAX_CHAT_MESSAGE_CHARACTERS,
+  requireAiAccess,
 } from "../../platform/ai/access";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import { generateGuidedLearningTurn } from "../../platform/ai/guided_learning";
-import type { GuidedLearningRequest } from "../../../src/domains/guided-learning/model";
+import type { GuidedLearningMemoryContext, GuidedLearningRequest } from "../../../src/domains/guided-learning/model";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
+import { buildStableCoachContext } from "../../../src/domains/coaching/prompts/stack";
+import { generateGuidedLearningReview } from "./prompts/review.prompt";
+
+function memoryContext(memory: Doc<"guidedLearningMemories"> | null): GuidedLearningMemoryContext | undefined {
+  if (!memory) return undefined;
+  return {
+    coverage: memory.coverage,
+    confidence: memory.confidence,
+    evidence: memory.evidence.map((item) => item.text),
+  };
+}
 
 type GuidedLearningCompletedTurn = {
   session: Doc<"guidedLearningSessions"> | null;
@@ -86,6 +98,13 @@ const start = action({
         return pending;
       }
       const activePending = pending;
+      const runtime = await ctx.runQuery(internal.domains.guided_learning.interface.getRuntime, {
+        sessionId: activePending._id,
+      }) as {
+        session: Doc<"guidedLearningSessions">;
+        messages: Doc<"guidedLearningMessages">[];
+        memory: Doc<"guidedLearningMemories"> | null;
+      };
       const opening = await withL2AiTrace({
         actorId: String(profile._id),
         feature: "guided_learning",
@@ -104,6 +123,7 @@ const start = action({
           history: [],
           userMessage: "Begin this learning session with the smallest useful diagnostic.",
           opening: true,
+          memory: memoryContext(runtime.memory),
         });
       });
       const active = await ctx.runMutation(internal.domains.guided_learning.interface.activate, {
@@ -162,6 +182,7 @@ const sendTurn = action({
     }) as {
       session: Doc<"guidedLearningSessions">;
       messages: Doc<"guidedLearningMessages">[];
+      memory: Doc<"guidedLearningMemories"> | null;
     };
     if (runtime.session.status !== "active") throw new Error("This learning session is no longer active.");
     const reservation = await ctx.runMutation(internal.domains.coach_access.interface.reserve, {
@@ -197,6 +218,7 @@ const sendTurn = action({
           independentSuccesses: runtime.session.independentSuccesses,
           history: runtime.messages.map((message) => ({ role: message.role, content: message.content })),
           userMessage: content,
+          memory: memoryContext(runtime.memory),
         });
       });
       const completed = await ctx.runMutation(internal.domains.guided_learning.interface.appendTurn, {
@@ -233,7 +255,95 @@ const sendTurn = action({
   },
 });
 
+async function generateReviewForSession(
+  ctx: ActionCtx,
+  sessionId: Id<"guidedLearningSessions">,
+) {
+  const runtime = await ctx.runQuery(internal.domains.guided_learning.interface.getReviewContext, {
+    sessionId,
+  }) as {
+    session: Doc<"guidedLearningSessions">;
+    messages: Doc<"guidedLearningMessages">[];
+    memory: Doc<"guidedLearningMemories"> | null;
+  };
+  const profile = await requireAiAccess(ctx, "guided_learning_review", 50, runtime.session.learningProfileId);
+  const transcript = runtime.messages.map((message) => {
+    if (message.role === "user") return `[learner] ${message.content}`;
+    const evidence = message.evidence
+      ? ` evidence=${message.evidence} context=${message.evidenceContextKey ?? "unknown"}/${message.evidenceContextFamily ?? "unknown"}`
+      : "";
+    const observation = message.evidenceObservation ? `\n[observation] ${message.evidenceObservation}` : "";
+    return `[L2${evidence}] ${message.content}${observation}`;
+  }).join("\n");
+  const extracted = await generateGuidedLearningReview({
+    promptFoundation: buildStableCoachContext(profile, runtime.session.request.language),
+    target: runtime.session.request.target,
+    learningLanguageName: runtime.session.request.language,
+    transcript,
+    existingMemory: memoryContext(runtime.memory) ?? { coverage: 0, confidence: 0, evidence: [] },
+    accessPlanKey: profile.accessPlanKey,
+  });
+  const session = await ctx.runMutation(internal.domains.guided_learning.interface.finalizeReview, {
+    sessionId,
+    review: {
+      score: extracted.score,
+      verdict: boundedText(extracted.verdict, "Review verdict", 240),
+      nextStep: boundedText(extracted.nextStep, "Review next step", 400),
+    },
+    memoryUpdate: {
+      coverageGain: extracted.memoryUpdate.coverageGain,
+      confidenceAdjustment: extracted.memoryUpdate.confidenceAdjustment,
+      evidence: extracted.memoryUpdate.evidence.map((item) => boundedText(item, "Learning evidence", 300)),
+    },
+  }) as Doc<"guidedLearningSessions"> | null;
+  return { session, memoryUpdate: extracted.memoryUpdate };
+}
+
+const generateReview = action({
+  args: { sessionId: v.id("guidedLearningSessions") },
+  returns: v.union(guidedLearningSessionValidator, v.null()),
+  handler: async (ctx, args): Promise<Doc<"guidedLearningSessions"> | null> => {
+    const claim = await ctx.runMutation(internal.domains.guided_learning.interface.beginReview, {
+      sessionId: args.sessionId,
+    });
+    if (!claim.shouldGenerate) return claim.session;
+    const event = createConvexWideEvent("guided_learning_review_generate")
+      .set("session.id", String(args.sessionId))
+      .set("target.id", claim.session?.request.target.id ?? "unknown")
+      .startTiming("total");
+    try {
+      const result = await withL2AiTrace({
+        actorId: String(claim.session?.learningProfileId ?? "unknown"),
+        feature: "guided_learning_review",
+        sessionId: String(args.sessionId),
+      }, async (trace) => {
+        event.set("ai.trace_id", trace.traceId);
+        return await generateReviewForSession(ctx, args.sessionId);
+      });
+      if (result.session?.review) {
+        event
+          .set("review.score", result.session.review.score)
+          .set("memory.coverage_gain", result.memoryUpdate.coverageGain)
+          .set("memory.confidence_adjustment", result.memoryUpdate.confidenceAdjustment)
+          .set("memory.evidence_count", result.memoryUpdate.evidence.length);
+      }
+      event.endTiming("total").success();
+      await scheduleWideEvent(ctx, event);
+      return result.session;
+    } catch (error) {
+      await ctx.runMutation(internal.domains.guided_learning.interface.failReview, {
+        sessionId: args.sessionId,
+        error: error instanceof Error ? error.message : "Review generation failed.",
+      });
+      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+      await scheduleWideEvent(ctx, event);
+      throw error;
+    }
+  },
+});
+
 export {
   start,
   sendTurn,
+  generateReview,
 };
