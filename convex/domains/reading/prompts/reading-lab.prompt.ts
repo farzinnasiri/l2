@@ -137,34 +137,6 @@ Rules:
 `.trim();
 }
 
-export function buildReadingLabReviewPrompt(input: {
-  context: ReadingRequestContext;
-  plan: string;
-  draft: unknown;
-}) {
-  return `
-You are a strict language-learning editor. Review the draft for comprehensibility first, then genre and naturalness.
-
-${sharedRequest(input.context)}
-
-PLAN:
-${input.plan}
-
-DRAFT:
-${JSON.stringify(input.draft, null, 2)}
-
-Identify every place where vocabulary, grammar, sentence structure, abstraction, or discourse exceeds the learner policy. Do not approve sophisticated prose merely because it is natural for a native speaker. At level 1, compound tenses, conditional, subjunctive, passive voice, nested clauses, and unexplained abstract language require revision.
-
-Also review:
-- whether the requested format is respected;
-- whether the piece remains interesting and dignified for an adult;
-- whether saved Terms are used naturally;
-- whether paragraphs are coherent at the sentence complexity this learner can understand.
-
-Return revision instructions only, not a rewritten text.
-`.trim();
-}
-
 export function readingLabArtifactInstructions(learningLanguage: string) {
   return `
 MARKDOWN:
@@ -180,10 +152,9 @@ export function buildReadingLabFinalPrompt(input: {
   context: ReadingRequestContext;
   plan: string;
   draft: unknown;
-  review: unknown;
 }) {
   return `
-You are the final Reading Lab editor. Rewrite the draft into a reader-ready artifact using the review.
+You are the final Reading Lab editor. First review the draft silently, then rewrite it into a reader-ready artifact.
 
 ${sharedRequest(input.context)}
 
@@ -193,12 +164,12 @@ ${input.plan}
 DRAFT:
 ${JSON.stringify(input.draft, null, 2)}
 
-REVIEW:
-${JSON.stringify(input.review, null, 2)}
-
 ${readingLabArtifactInstructions(input.context.language)}
 
 Non-negotiable rules:
+- Before rewriting, identify every place where vocabulary, grammar, sentence structure, abstraction, or discourse exceeds the learner policy, then correct it in the returned artifact.
+- Recheck the requested format, adult dignity, natural use of saved Terms, paragraph coherence, participant references, and temporal logic.
+- Do not preserve sophisticated prose merely because it is natural for a native speaker. Comprehensibility comes first.
 - The final source remains inside the learner language policy. Never preserve an elegant sentence that exceeds it.
 - Preserve one ${input.context.format} structure throughout.
 - Main text is ${input.context.language}; paragraph and sentence translations are English.
@@ -261,6 +232,27 @@ Non-negotiable rules:
 - Main text is ${input.context.language}; paragraph and sentence translations are English.
 - Sentence objects reconstruct the plain visible text of paragraph markdown in order.
 - Return only the requested structured fields.
+`.trim();
+}
+
+export function buildReadingLabOrientationPrompt(input: {
+  learningLanguage: string;
+  policy: ReadingLevelPolicy;
+  title: string;
+  reading: string;
+}) {
+  return `
+You are preparing a learner to read a finished Reading Lab piece.
+
+TITLE:
+${input.title}
+
+READING:
+${input.reading}
+
+${readingLabOrientationInstructions(input.learningLanguage, input.policy)}
+
+Return only the requested structured fields.
 `.trim();
 }
 

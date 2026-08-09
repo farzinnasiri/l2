@@ -17,7 +17,7 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import type { ProductionDraftTemplate } from "@/domains/coaching/production-assistance";
-import type { ReadingSelection } from "@/domains/reading/model";
+import type { SelectedReadingPassage } from "@/domains/reading/model";
 import type { L2Expression } from "@/platform/sensory/model";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -59,7 +59,7 @@ export function ReadingLabDock({
   learningProfileId: Id<"learningProfiles">;
   session: ReadingLabSession;
   messages: ReadingLabConversationMessage[];
-  selectedPassage: ReadingSelection | null;
+  selectedPassage: SelectedReadingPassage | null;
   currentDraft: string;
   disabled: boolean;
   expression: L2Expression;
@@ -104,7 +104,9 @@ export function ReadingLabDock({
       showCheckAction={Boolean(currentDraft.trim())}
       panelClassName="max-h-[min(40dvh,20rem)] overflow-hidden p-0 sm:p-0"
       conversationAction={{
-        openRequestKey: loadingMessage?.renderKey ?? loadingMessage?.id ?? null,
+        openRequestKey: selectedPassage
+          ? `${session._id}:${selectedPassage.text}:${selectedPassage.context}`
+          : loadingMessage?.renderKey ?? loadingMessage?.id ?? null,
         panel: (
           <ReadingLabConversation
             messages={messages}
@@ -190,7 +192,7 @@ function ReadingLabConversation({
   suggestionsDisabled,
 }: {
   messages: ReadingLabConversationMessage[];
-  selectedPassage: ReadingSelection | null;
+  selectedPassage: SelectedReadingPassage | null;
   onClearSelectedPassage: () => void;
   speakingText: string | null;
   isSpeaking: boolean;

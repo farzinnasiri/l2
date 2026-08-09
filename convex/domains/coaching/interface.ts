@@ -14,6 +14,7 @@ import {
   coachSessionForGeneralConversation,
   coachSessionView,
   createGeneralCoachSession,
+  loadCoachSessionView,
   requireOwnedGeneralConversation,
   requireOwnedCoachSession,
 } from "./sessions";
@@ -34,10 +35,7 @@ const get = query({
     if (!learningProfile || learningProfile.userId !== userId) return null;
     const coachSession = await ctx.db.get(args.coachSessionId);
     if (!coachSession || coachSession.learningProfileId !== learningProfile._id) return null;
-    const generalConversation = coachSession.generalConversationId
-      ? await ctx.db.get(coachSession.generalConversationId)
-      : null;
-    return coachSessionView(coachSession, generalConversation);
+    return await loadCoachSessionView(ctx, coachSession);
   },
 });
 
@@ -48,13 +46,12 @@ const createGeneral = mutation({
     const { coachSessionId } = await createGeneralCoachSession(ctx, learningProfile._id);
     const coachSession = await ctx.db.get(coachSessionId);
     if (!coachSession) throw new ConvexError("Coach session was not created");
-    const generalConversation = coachSession.generalConversationId
-      ? await ctx.db.get(coachSession.generalConversationId)
-      : null;
     await emitSuccess(ctx, "chat_session_create", String(userId), {
       "chat.session_id": String(coachSession.generalConversationId),
     });
-    return coachSessionView(coachSession, generalConversation);
+    const view = await loadCoachSessionView(ctx, coachSession);
+    if (!view) throw new ConvexError("Coach session was not created");
+    return view;
   },
 });
 
@@ -70,10 +67,9 @@ const createSurfaceGeneral = mutation({
     );
     const coachSession = await ctx.db.get(coachSessionId);
     if (!coachSession) throw new ConvexError("Coach session was not created");
-    const generalConversation = coachSession.generalConversationId
-      ? await ctx.db.get(coachSession.generalConversationId)
-      : null;
-    return coachSessionView(coachSession, generalConversation);
+    const view = await loadCoachSessionView(ctx, coachSession);
+    if (!view) throw new ConvexError("Coach session was not created");
+    return view;
   },
 });
 
@@ -89,9 +85,6 @@ const createFocusedGeneral = mutation({
     const { coachSessionId } = await createGeneralCoachSession(ctx, learningProfile._id, focus);
     const coachSession = await ctx.db.get(coachSessionId);
     if (!coachSession) throw new ConvexError("Coach session was not created");
-    const generalConversation = coachSession.generalConversationId
-      ? await ctx.db.get(coachSession.generalConversationId)
-      : null;
     await emitSuccess(ctx, "chat_focus_attach", String(userId), {
       "chat.session_id": String(coachSession.generalConversationId),
       "focus.kind": focus.kind,
@@ -100,7 +93,9 @@ const createFocusedGeneral = mutation({
       "focus.item_count": focus.kind === "terms" ? focus.termIds.length : 1,
       "focus.has_passage": focus.kind === "reading" && Boolean(focus.selectedText),
     });
-    return coachSessionView(coachSession, generalConversation);
+    const view = await loadCoachSessionView(ctx, coachSession);
+    if (!view) throw new ConvexError("Coach session was not created");
+    return view;
   },
 });
 
@@ -219,8 +214,10 @@ const listHistory = query({
           coachSession.roleplaySessionId ? ctx.db.get(coachSession.roleplaySessionId) : null,
           coachSession.guidedLearningSessionId ? ctx.db.get(coachSession.guidedLearningSessionId) : null,
         ]);
+        const view = coachSessionView(coachSession, generalConversation);
+        if (!view) return null;
         return {
-          coachSession: coachSessionView(coachSession, generalConversation),
+          coachSession: view,
           conversationFocusPreview: await conversationFocusPreview(ctx, generalConversation),
           readingLabSession: reading ? {
             _id: reading._id,

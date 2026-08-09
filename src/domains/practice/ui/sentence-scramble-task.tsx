@@ -71,7 +71,6 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, varia
         undefined,
         () => createSentenceScrambleState(answerWords, taskId, variation),
     );
-    placedTokensRef.current = scramble.placedTokens;
     const feedback = useMemo(() => scramble.success === null
         ? null
         : {
@@ -80,6 +79,10 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, varia
             mistakeCount: scramble.mistakeCount,
         }, [scramble.mistakeCount, scramble.success]);
     const { continuePractice, isContinuing } = usePracticeContinue(feedback, onComplete);
+
+    useEffect(() => {
+        placedTokensRef.current = scramble.placedTokens;
+    }, [scramble.placedTokens]);
 
     useEffect(() => {
         onCoachStateChange?.({

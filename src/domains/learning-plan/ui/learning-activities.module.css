@@ -49,7 +49,16 @@
   opacity: 1;
 }
 
-/* Carries the "do this one" signal so the card glow never has to nag. */
+.card[data-attention-pulsing="true"]::before {
+  animation: daily-activities-attention 2.4s var(--ease-in-out-quint) 3;
+}
+
+@keyframes daily-activities-attention {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.68; }
+}
+
+/* After the bounded arrival pulse, this carries the persistent "do this one" signal. */
 .nextActivityMarker {
   border-color: color-mix(in oklch, var(--primary) 55%, transparent);
   background: color-mix(in oklch, var(--primary) 12%, transparent);
@@ -76,7 +85,7 @@
 
 @keyframes activity-marker-fill {
   from {
-    transform: scale(0);
+    transform: scale(0.72);
   }
 
   to {
@@ -142,6 +151,16 @@
 
   40% {
     transform: scale(0.988);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card[data-attention-pulsing="true"]::before,
+  .markerCompleting .markerFill,
+  .markerCompleting .check path,
+  .titleCompleting::after,
+  .rowCompleting {
+    animation: none;
   }
 }
 

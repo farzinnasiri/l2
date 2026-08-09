@@ -15,7 +15,7 @@ import { api } from "../../../../convex/_generated/api";
 import { Doc } from "../../../../convex/_generated/dataModel";
 import { QuickCaptureLauncher } from "@/domains/vocabulary/ui/quick-capture-launcher";
 import { useAuth } from "@/domains/identity/ui/auth-context";
-import { LANGUAGES, useLanguage } from "@/domains/learning-profile/ui/language-context";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { SettingsDialog } from "@/domains/learning-profile/ui/settings-dialog";
 import { LanguageProfileSwitcher } from "@/domains/learning-profile/ui/language-profile-switcher";
 import ProtectedRoute from "@/domains/identity/ui/protected-route";
@@ -171,14 +171,24 @@ function Heatmap({ data }: { data: number[] }) {
     );
 }
 
-function ConsistencyPanel({ charge, heatmap, daysSinceActivity }: { charge: number; heatmap: number[]; daysSinceActivity: number | null }) {
+function ConsistencyPanel({
+    charge,
+    heatmap,
+    daysSinceActivity,
+    userId,
+}: {
+    charge: number;
+    heatmap: number[];
+    daysSinceActivity: number | null;
+    userId: string;
+}) {
     const [expanded, setExpanded] = useState(false);
     const { language } = useLanguage();
     const sheen = usePointerSheen();
     const currentWeek = heatmap.slice(-7);
     const activeDays = currentWeek.filter((level) => level > 0).length;
     const message = selectConsistencyMessage({ activeDaysThisWeek: activeDays, battery: charge, daysSinceActivity });
-    const batteryKey = `l2:battery-last-seen:${language}`;
+    const batteryKey = `l2:battery-last-seen:${userId}:${language}`;
 
     // Charge lost to inactivity is worth showing rather than presenting the
     // lower number as if it had always been there.
@@ -219,7 +229,7 @@ function ConsistencyPanel({ charge, heatmap, daysSinceActivity }: { charge: numb
                     <div className="min-w-0">
                         <div className="flex items-center gap-2 text-sm font-semibold">
                             <BatteryCharging className="size-4 text-primary" />
-                            <AdaptiveText id="consistency.title" interactive={false} />
+                            <AdaptiveText id="consistency.title" />
                         </div>
                         <p className="mt-2 text-sm leading-5 text-muted-foreground">{message}</p>
                     </div>
@@ -227,7 +237,7 @@ function ConsistencyPanel({ charge, heatmap, daysSinceActivity }: { charge: numb
                         <div className="text-xl font-bold tabular-nums">
                             <RollingNumber value={Math.round(displayCharge)} suffix="%" />
                         </div>
-                        <div className="text-[11px] font-medium text-muted-foreground"><AdaptiveText id="consistency.battery" interactive={false} /></div>
+                        <div className="text-[11px] font-medium text-muted-foreground"><AdaptiveText id="consistency.battery" /></div>
                     </div>
                 </div>
                 <LanguageBatteryBar value={displayCharge} className="mt-4 h-2" />
@@ -376,7 +386,7 @@ function HeaderInbox({ data }: { data: DashboardData }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={8} className="w-[min(22rem,calc(100vw-2rem))] p-2">
                 <DropdownMenuLabel className="flex items-center justify-between px-2 py-2">
-                    <AdaptiveText id="home.inboxTitle" interactive={false} />
+                    <AdaptiveText id="home.inboxTitle" />
                     <span className="text-xs font-normal text-muted-foreground">
                         {data.unreadDelivered} unread
                     </span>
@@ -403,7 +413,7 @@ function HeaderInbox({ data }: { data: DashboardData }) {
                     ))
                 ) : (
                     <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-                        <AdaptiveText id="home.inboxCaughtUp" interactive={false} />
+                        <AdaptiveText id="home.inboxCaughtUp" />
                     </div>
                 )}
                 <DropdownMenuSeparator />
@@ -522,7 +532,7 @@ export function HomeDashboard() {
     const now = new Date();
     const greeting = selectHomeGreeting({
         firstName: learnerName,
-        languageLabel: LANGUAGES[language].label,
+        language,
         battery: learningPlan.languageBattery,
         todayActivity: data.todayActivity,
         daysSinceActivity: data.daysSinceActivity,
@@ -581,6 +591,7 @@ export function HomeDashboard() {
                             charge={learningPlan.languageBattery}
                             heatmap={learningPlan.heatmap}
                             daysSinceActivity={data.daysSinceActivity}
+                            userId={user.id}
                         />
 
                         <TodayActivitiesCard

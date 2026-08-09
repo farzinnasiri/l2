@@ -1,12 +1,18 @@
 import { v } from "convex/values";
-import { internalMutation, internalQuery } from "../../_generated/server";
-import { requireOwnedReadingLabSession } from "./lab_session";
+import { internalMutation, internalQuery, mutation, query } from "../../_generated/server";
+import { requireOwnedReadingLabSession, verifiedReadingLabSelection } from "./lab_session";
+import { addOrAppendTermMeaning } from "../vocabulary/interface";
 
 const getContext = internalQuery({
-  args: { readingLabSessionId: v.id("readingLabPieces") },
+  args: {
+    readingLabSessionId: v.id("readingLabPieces"),
+    selectedText: v.string(),
+    contextSentence: v.string(),
+  },
   handler: async (ctx, args) => {
     const { session } = await requireOwnedReadingLabSession(ctx, args.readingLabSessionId);
     if (session.status !== "ready") throw new Error("Reading is not ready");
+    verifiedReadingLabSelection(session, args.selectedText, args.contextSentence);
     return { learningProfileId: session.learningProfileId };
   },
 });
@@ -56,4 +62,70 @@ const store = internalMutation({
   },
 });
 
-export { getContext, getCached, store };
+const saveTerm = mutation({
+  args: {
+    readingLabSessionId: v.id("readingLabPieces"),
+    selectedText: v.string(),
+    contextSentence: v.string(),
+    term: v.string(),
+    meaning: v.object({
+      translation: v.string(),
+      grammaticalContext: v.optional(v.string()),
+      contextPhrase: v.optional(v.string()),
+      contextTranslation: v.optional(v.string()),
+    }),
+  },
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedReadingLabSession(ctx, args.readingLabSessionId);
+    if (session.status !== "ready") throw new Error("Reading is not ready");
+    verifiedReadingLabSelection(session, args.selectedText, args.contextSentence);
+    const gloss = await ctx.db
+      .query("readingLabGlosses")
+      .withIndex("by_readingLabSessionId_and_selectedText_and_contextSentence", (q) =>
+        q.eq("readingLabSessionId", args.readingLabSessionId)
+          .eq("selectedText", args.selectedText)
+          .eq("contextSentence", args.contextSentence),
+      )
+      .unique();
+    if (!gloss) throw new Error("Reading gloss not found");
+    const result = await addOrAppendTermMeaning(ctx, {
+      learningProfileId: session.learningProfileId,
+      term: args.term,
+      meaning: args.meaning,
+    });
+    const previousLink = await ctx.db
+      .query("readingLabGlosses")
+      .withIndex("by_readingLabSessionId_and_savedTermId", (q) =>
+        q.eq("readingLabSessionId", args.readingLabSessionId).eq("savedTermId", result.id),
+      )
+      .unique();
+    if (previousLink && previousLink._id !== gloss._id) {
+      await ctx.db.patch(previousLink._id, { savedTermId: undefined, savedAt: undefined });
+    }
+    await ctx.db.patch(gloss._id, { savedTermId: result.id, savedAt: Date.now() });
+    return result;
+  },
+});
+
+const listSavedTermIds = query({
+  args: { readingLabSessionId: v.id("readingLabPieces") },
+  handler: async (ctx, args) => {
+    const { session } = await requireOwnedReadingLabSession(ctx, args.readingLabSessionId);
+    if (session.status !== "ready") return [];
+    const glosses = await ctx.db
+      .query("readingLabGlosses")
+      .withIndex("by_readingLabSessionId_and_savedAt", (q) =>
+        q.eq("readingLabSessionId", args.readingLabSessionId).gt("savedAt", 0),
+      )
+      .order("desc")
+      .take(5);
+    const terms = await Promise.all(glosses.map((gloss) => gloss.savedTermId ? ctx.db.get(gloss.savedTermId) : null));
+    return terms
+      .flatMap((term) => term && term.learningProfileId === session.learningProfileId && !term.isArchived
+        ? [term._id]
+        : [])
+      .slice(0, 5);
+  },
+});
+
+export { getContext, getCached, store, saveTerm, listSavedTermIds };

@@ -114,6 +114,8 @@ export type ReadingSelection = {
   position: { x: number; y: number };
 };
 
+export type SelectedReadingPassage = Pick<ReadingSelection, "text" | "context">;
+
 export type ReadingPlaybackSegment = {
   id: string;
   text: string;

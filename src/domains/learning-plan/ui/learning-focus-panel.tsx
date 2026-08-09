@@ -96,7 +96,7 @@ function LearningFocusRow({
             <span className="mt-2 block text-sm leading-5 text-muted-foreground">{learningFocus.detail}</span>
             <span className="mt-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
               <Icon className={cn("size-3.5", tone.count)} />
-              <AdaptiveText id={tone.copyId} interactive={false} /> · {relativeLastSeen(learningFocus.lastSeenAt)}
+              <AdaptiveText id={tone.copyId} /> · {relativeLastSeen(learningFocus.lastSeenAt)}
             </span>
           </>
         ) : null}

@@ -16,6 +16,7 @@ import {
   PenLine,
   Sparkles,
   Type,
+  TriangleAlert,
 } from "lucide-react";
 import { INTEREST_AREA_LABELS, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
@@ -26,7 +27,7 @@ import { ReadingLabReader } from "@/domains/reading/ui/reading-lab-reader";
 import { Button } from "@/components/ui/button";
 import { ADJACENT_TOPICS } from "@/domains/reading/lab/topics";
 import { cn } from "@/lib/utils";
-import { extractSelectionContext } from "@/domains/reading/selection";
+import { extractSentenceSelectionContext } from "@/domains/reading/selection";
 import type { LearningProfile } from "@/domains/learning-profile/model";
 import type { ReadingLabSession, ReadingSelection } from "@/domains/reading/model";
 import type { ReadingActivityLaunch } from "@/domains/learning-plan/model";
@@ -34,6 +35,8 @@ import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
+import { useRouter } from "next/navigation";
+import { captureReadingLabInteraction } from "@/domains/reading/client/reading-lab-observability";
 
 type ReadingFormat = "essay" | "article" | "dialogue" | "letter";
 type ReadingLength = "short" | "medium" | "long";
@@ -233,7 +236,7 @@ function ReadingLabEmptyEntry({
                 <div className="mt-auto pt-3">
                   <span className="block text-lg font-bold tracking-tight">{flow.label}</span>
                   <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground">
-                    <AdaptiveText id={flow.descriptionId} interactive={false} />
+                    <AdaptiveText id={flow.descriptionId} />
                   </p>
                 </div>
               </button>
@@ -255,7 +258,7 @@ function ReadingLabEmptyEntry({
               <div className="mt-auto pt-3">
                 <span className="block text-lg font-bold tracking-tight text-muted-foreground">{flow.label}</span>
                 <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground/80">
-                  <AdaptiveText id={flow.descriptionId} interactive={false} />
+                  <AdaptiveText id={flow.descriptionId} />
                 </p>
               </div>
             </div>
@@ -275,6 +278,7 @@ export function ReadingLabSessionFlow({
   preset,
   learningActivityId,
 }: ReadingLabSessionFlowProps) {
+  const router = useRouter();
   const generateReading = useAction(api.domains.reading.lab_actions_interface.generate);
   const markRead = useMutation(api.domains.reading.lab_interface.markRead);
   const [relatedSeed, setRelatedSeed] = useState(1);
@@ -296,6 +300,10 @@ export function ReadingLabSessionFlow({
   const [markReadError, setMarkReadError] = useState<string | null>(null);
   const generatedSession = useQuery(api.domains.reading.lab_interface.getForConversation, generationStartedAt ? { generalConversationId } : "skip");
   const readingLabSession = completedSession ?? generatedSession ?? initialSession;
+  const savedTermIds = useQuery(
+    api.domains.reading.gloss_interface.listSavedTermIds,
+    readingLabSession?.status === "ready" ? { readingLabSessionId: readingLabSession._id } : "skip",
+  ) ?? [];
 
   const selectedTopic = topicOptions.find((topic) => topic.id === topicId) ?? topicOptions[0];
   const trimmedCustomTopic = customTopic.trim();
@@ -391,11 +399,25 @@ export function ReadingLabSessionFlow({
           return;
         }
 
+        const elementForNode = (node: Node) => node.nodeType === Node.ELEMENT_NODE
+          ? node as Element
+          : node.parentElement;
+        const sourceStart = elementForNode(range.startContainer)?.closest("[data-reading-source]");
+        const sourceEnd = elementForNode(range.endContainer)?.closest("[data-reading-source]");
+        if (!sourceStart || sourceStart !== sourceEnd) {
+          setSelection(null);
+          return;
+        }
+
         const rect = range.getBoundingClientRect();
-        const fullText = readerContentRef.current.innerText;
+        const fullText = sourceStart.textContent ?? "";
+        const prefixRange = range.cloneRange();
+        prefixRange.selectNodeContents(sourceStart);
+        prefixRange.setEnd(range.startContainer, range.startOffset);
+        const selectionStart = prefixRange.toString().length;
         setSelection({
           text: selectedText,
-          context: extractSelectionContext(fullText, selectedText),
+          context: extractSentenceSelectionContext(fullText, selectionStart, range.toString().length),
           position: {
             x: rect.left + rect.width / 2,
             y: rect.top,
@@ -797,7 +819,9 @@ export function ReadingLabSessionFlow({
           >
             <div className="flex items-center gap-3">
               <div className="grid size-11 place-items-center rounded-xl bg-primary-soft text-primary-soft-foreground">
-                <Loader2 className="size-5 animate-spin" />
+                {generationError
+                  ? <TriangleAlert className="size-5 text-destructive" />
+                  : <Loader2 className="size-5 animate-spin" />}
               </div>
               <div className="min-w-0">
                 <p className="font-semibold">
@@ -813,7 +837,8 @@ export function ReadingLabSessionFlow({
 
             {generationError && (
               <p className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                We couldn&apos;t finish this reading. Your choices are still here, so you can try again.
+                <span className="block font-medium">We couldn&apos;t finish this reading. Your choices are still here.</span>
+                <span className="mt-1 block text-xs opacity-85">{generationError}</span>
               </p>
             )}
 
@@ -875,6 +900,15 @@ export function ReadingLabSessionFlow({
                 markReadError={markReadError}
                 onMarkRead={handleMarkRead}
                 onExit={onExit}
+                proficiencyLevel={profile?.proficiencyLevel}
+                savedTermIds={savedTermIds}
+                onPracticeSavedTerms={() => {
+                  if (!readingLabSession || savedTermIds.length === 0) return;
+                  captureReadingLabInteraction(readingLabSession._id, "practice_saved_terms", {
+                    "practice.term_count": savedTermIds.length,
+                  });
+                  router.push(`/practice?terms=${savedTermIds.slice(0, 5).join(",")}`);
+                }}
               />
             )}
             <AnimatePresence>

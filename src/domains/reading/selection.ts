@@ -50,7 +50,7 @@ export function extractSentenceSelectionContext(
   const contextStart = words[windowStartWord].index ?? 0;
   const contextEnd = (words[windowEndWord].index ?? 0) + words[windowEndWord][0].length;
 
-  return `${windowStartWord > 0 ? "... " : ""}${sentence.slice(contextStart, contextEnd).trim()}${windowEndWord < words.length - 1 ? " ..." : ""}`;
+  return sentence.slice(contextStart, contextEnd).trim();
 }
 
 export function extractSelectionContext(fullText: string, selectedText: string): string {

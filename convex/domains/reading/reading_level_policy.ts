@@ -77,10 +77,8 @@ const READING_LEVEL_DETAILS: Record<number, ReadingLevelDetails> = {
 };
 
 function clampLevel(level: number) {
-  if (!Number.isFinite(level) || level < 1 || level > 6) {
-    throw new Error(`Invalid proficiency level: ${level}`);
-  }
-  return Math.round(level);
+  if (!Number.isFinite(level)) return 1;
+  return Math.min(6, Math.max(1, Math.round(level)));
 }
 
 export function targetReadingLevel(profileLevel: number, difficulty: ReadingLabDifficulty) {

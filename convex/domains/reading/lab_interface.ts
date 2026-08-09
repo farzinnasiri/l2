@@ -1,5 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "../../_generated/server";
+import type { MutationCtx } from "../../_generated/server";
+import type { Doc } from "../../_generated/dataModel";
 import {
   readingLabOrientationValidator,
   readingLabRequestValidator,
@@ -13,6 +15,7 @@ import { completeLearningActivity } from "../learning_plan/evidence";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "../learning_profile/interface";
 import { markCoachResultPersisted } from "../coach_access/claims";
+import { coachSessionForGeneralConversation } from "../coaching/sessions";
 import {
   readingLabWordStats,
   requireOwnedReadingLabSession,
@@ -21,6 +24,46 @@ import {
 const READING_LAB_LIMITS = {
   listLimit: 20,
 };
+
+function comprehensionRecommendation(estimate: "main_idea" | "few_gaps" | "partial" | "mostly_lost") {
+  return estimate === "partial" || estimate === "mostly_lost"
+    ? "reread_with_support" as const
+    : "continue" as const;
+}
+
+async function bindCanonicalCoachSession(
+  ctx: MutationCtx,
+  reading: Doc<"readingLabPieces">,
+  now: number,
+  required = true,
+) {
+  const canonical = await coachSessionForGeneralConversation(ctx, reading.sessionId);
+  if (!canonical || canonical.learningProfileId !== reading.learningProfileId) {
+    if (required) throw new ConvexError("Coach session not found");
+    return null;
+  }
+  const latestReading = await ctx.db
+    .query("readingLabPieces")
+    .withIndex("by_sessionId_and_createdAt", (q) => q.eq("sessionId", reading.sessionId))
+    .order("desc")
+    .first();
+  await ctx.db.patch(canonical._id, {
+    // The General Coach Session remains the stable conversation identity. Its
+    // artifact pointer always follows the latest Reading Lab Session, so an
+    // idempotent replay of an older request cannot rewind history.
+    readingLabSessionId: latestReading?._id,
+    historyVisible: latestReading?.status === "ready" ? true : canonical.historyVisible,
+    updatedAt: now,
+  });
+  if (reading.coachSessionId !== canonical._id) {
+    await ctx.db.patch(reading._id, { coachSessionId: canonical._id });
+    if (reading.coachSessionId) {
+      const legacy = await ctx.db.get(reading.coachSessionId);
+      if (legacy?.mode === "reading_lab") await ctx.db.delete(legacy._id);
+    }
+  }
+  return canonical;
+}
 
 const getForConversation = query({
   args: {
@@ -89,8 +132,15 @@ const createPending = internalMutation({
       .withIndex("by_sessionId_and_clientRequestId", (q) => q.eq("sessionId", args.generalConversationId).eq("clientRequestId", args.clientRequestId))
       .unique();
     if (existing) {
+      const now = Date.now();
+      const coachSession = await bindCanonicalCoachSession(ctx, existing, now);
+      if (!coachSession) throw new ConvexError("Coach session not found");
+      await ctx.db.patch(coachSession._id, {
+        appointmentOccurrenceId: args.appointmentOccurrenceId,
+        accessLeaseExpiresAt: args.accessLeaseExpiresAt,
+        updatedAt: now,
+      });
       if (args.retryIncomplete && existing.status !== "ready") {
-        const now = Date.now();
         await ctx.db.patch(existing._id, {
           status: "queued",
           error: undefined,
@@ -99,7 +149,7 @@ const createPending = internalMutation({
         });
         return { session: await ctx.db.get(existing._id), created: true };
       }
-      return { session: existing, created: false };
+      return { session: await ctx.db.get(existing._id), created: false };
     }
 
     const now = Date.now();
@@ -115,19 +165,15 @@ const createPending = internalMutation({
       createdAt: now,
       updatedAt: now,
     });
-    const coachSessionId = await ctx.db.insert("coachSessions", {
-      learningProfileId: session.learningProfileId,
-      mode: "reading_lab",
-      historyVisible: false,
-      generalConversationId: args.generalConversationId,
-      readingLabSessionId: id,
+    const reading = await ctx.db.get(id);
+    if (!reading) throw new ConvexError("Reading Lab session not found");
+    const coachSession = await bindCanonicalCoachSession(ctx, reading, now);
+    if (!coachSession) throw new ConvexError("Coach session not found");
+    await ctx.db.patch(coachSession._id, {
       appointmentOccurrenceId: args.appointmentOccurrenceId,
       accessLeaseExpiresAt: args.accessLeaseExpiresAt,
-      turnCount: 0,
-      createdAt: now,
       updatedAt: now,
     });
-    await ctx.db.patch(id, { coachSessionId });
     return { session: await ctx.db.get(id), created: true };
   },
 });
@@ -188,6 +234,13 @@ const recordComprehension = mutation({
     if (session.status !== "ready" || !session.consumedAt) {
       throw new ConvexError("Finish the reading before reflecting on comprehension");
     }
+    if (session.comprehensionEstimate === args.estimate && session.comprehensionRecordedAt) {
+      return {
+        estimate: args.estimate,
+        recommendedAction: comprehensionRecommendation(args.estimate),
+        recorded: false,
+      };
+    }
     const now = Date.now();
     await ctx.db.patch(args.id, {
       comprehensionEstimate: args.estimate,
@@ -197,8 +250,13 @@ const recordComprehension = mutation({
     await emitSuccess(ctx, "reading_lab_comprehension_reflect", String(userId), {
       "reading.id": String(session._id),
       "reading.comprehension_estimate": args.estimate,
+      "reading.recommended_action": comprehensionRecommendation(args.estimate),
     });
-    return { estimate: args.estimate };
+    return {
+      estimate: args.estimate,
+      recommendedAction: comprehensionRecommendation(args.estimate),
+      recorded: true,
+    };
   },
 });
 
@@ -253,8 +311,12 @@ const complete = internalMutation({
       completedAt: now,
       updatedAt: now,
     });
-    if (session.coachSessionId) {
-      await ctx.db.patch(session.coachSessionId, { historyVisible: true, updatedAt: now });
+    const historySession = await bindCanonicalCoachSession(ctx, session, now, false);
+    if (historySession) {
+      await ctx.db.patch(historySession._id, {
+        historyVisible: true,
+        updatedAt: now,
+      });
     }
     await ctx.db.patch(session.sessionId, { updatedAt: now });
     await markCoachResultPersisted(ctx, args.coachAccessClaimId, {

@@ -18,6 +18,20 @@ import { applyPracticeReview } from "../vocabulary/review";
 import { emitSuccess } from "../../platform/observability/wide_events";
 type TermDoc = Doc<"terms">;
 
+export function validateExplicitPracticeTermIds(
+  termIds: Id<"terms">[],
+  sessionSize: 5 | 10,
+) {
+  const requestedIds = [...new Set(termIds)];
+  if (requestedIds.length !== termIds.length) {
+    throw new ConvexError("Practice terms must be unique");
+  }
+  if (requestedIds.length > sessionSize) {
+    throw new ConvexError(`Choose at most ${sessionSize} practice terms`);
+  }
+  return requestedIds;
+}
+
 async function readPracticeCandidates(
   ctx: Pick<QueryCtx, "db"> | Pick<MutationCtx, "db">,
   learningProfileId: Id<"learningProfiles">,
@@ -95,20 +109,21 @@ const startSession = mutation({
         await ctx.db.patch(activity._id, { status: "in_progress", startedAt: Date.now(), updatedAt: Date.now() });
       }
     }
-    const candidates = await readPracticeCandidates(ctx, learningProfile._id);
+    let candidates: TermDoc[] | null = null;
     let terms: TermDoc[];
     if (args.termIds?.length) {
-      const requestedIds = [...new Set(args.termIds)].slice(0, 10);
+      const requestedIds = validateExplicitPracticeTermIds(args.termIds, sessionSize);
       const requestedTerms = await Promise.all(requestedIds.map((termId) => ctx.db.get(termId)));
       if (requestedTerms.some((term) => !term || term.learningProfileId !== learningProfile._id || term.isArchived)) {
         throw new ConvexError("Practice terms are unavailable");
       }
       terms = requestedTerms as TermDoc[];
     } else {
+      candidates = await readPracticeCandidates(ctx, learningProfile._id);
       terms = selectPracticeTerms(candidates, sessionSize, mode, Date.now());
     }
     if (!terms.length) {
-      const hasTerms = candidates.length > 0;
+      const hasTerms = Boolean(candidates?.length);
       await emitSuccess(ctx, "practice_session_unavailable", String(userId), {
         "practice.language": learningProfile.language,
         "practice.mode": mode,

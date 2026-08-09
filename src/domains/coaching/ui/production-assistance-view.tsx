@@ -107,9 +107,9 @@ export function ProductionHelpEntry({
         <AnimatePresence initial={false}>
           {status === "checking" && (
             <motion.span
-              initial={{ scale: 0, opacity: 0 }}
+              initial={reduceMotion ? { opacity: 0 } : { scale: 0.72, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0, opacity: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { scale: 0.72, opacity: 0 }}
               className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-background text-primary shadow-sm"
             >
               <ProgressMark className="w-2.5" />
@@ -117,9 +117,9 @@ export function ProductionHelpEntry({
           )}
           {status === "issue" && (
             <motion.span
-              initial={{ scale: 0, opacity: 0 }}
+              initial={reduceMotion ? { opacity: 0 } : { scale: 0.72, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0, opacity: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { scale: 0.72, opacity: 0 }}
               className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-amber-500 text-[10px] font-black text-white shadow-sm"
             >
               !
@@ -127,9 +127,9 @@ export function ProductionHelpEntry({
           )}
           {status === "clear" && (
             <motion.span
-              initial={{ scale: 0, opacity: 0 }}
+              initial={reduceMotion ? { opacity: 0 } : { scale: 0.72, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0, opacity: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { scale: 0.72, opacity: 0 }}
               className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm"
             >
               <CircleCheck className="size-3" />

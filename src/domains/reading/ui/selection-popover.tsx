@@ -13,13 +13,13 @@ import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { cn } from "@/lib/utils";
 import type { ContextAwareMeaning } from "@/domains/reading/model";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { captureReadingLabInteraction } from "@/domains/reading/client/reading-lab-observability";
 
 interface ReadingSelectionPopoverProps {
   selectedText: string;
   contextSentence: string;
   position: { x: number; y: number };
   onClose: () => void;
-  onTermSaved?: () => void;
   onAskAI?: (selection: { text: string; context: string }) => void;
   showAskAI?: boolean;
   readingLabSessionId?: Id<"readingLabPieces">;
@@ -52,7 +52,6 @@ export function ReadingSelectionPopover({
   contextSentence,
   position,
   onClose,
-  onTermSaved,
   onAskAI,
   showAskAI = true,
   readingLabSessionId,
@@ -63,6 +62,7 @@ export function ReadingSelectionPopover({
   const getTermMeaning = useAction(api.platform.ai.interface.getTermMeaning);
   const getQuickGloss = useAction(api.domains.reading.gloss_actions_interface.getQuickGloss);
   const addOrAppendMeaning = useMutation(api.domains.vocabulary.interface.addOrAppendMeaning);
+  const saveReadingLabTerm = useMutation(api.domains.reading.gloss_interface.saveTerm);
 
   const [mode, setMode] = useState<PopoverMode>("actions");
   const [meaning, setMeaning] = useState<ContextAwareMeaning | null>(null);
@@ -78,8 +78,8 @@ export function ReadingSelectionPopover({
   const resolvedTerm = meaning?.term ?? selectedText;
   const selectionKey = `${selectedText}\n${contextSentence}`;
 
-  const fetchMeaning = useCallback(async (force = false) => {
-    if (!force && (meaning || loading)) return;
+  const fetchMeaning = useCallback(async () => {
+    if (meaning || loading) return;
     const requestKey = selectionKey;
     latestMeaningRequestRef.current = requestKey;
     try {
@@ -112,12 +112,14 @@ export function ReadingSelectionPopover({
   }, [selectionKey]);
 
   const openExplain = () => {
+    if (readingLabSessionId) captureReadingLabInteraction(readingLabSessionId, "gloss_open");
     setMode("explain");
     void fetchMeaning();
   };
 
   const handleAskAI = () => {
     if (onAskAI) {
+      if (readingLabSessionId) captureReadingLabInteraction(readingLabSessionId, "ask_l2");
       onAskAI({ text: selectedText, context: contextSentence });
       onClose();
       return;
@@ -130,16 +132,25 @@ export function ReadingSelectionPopover({
 
     setSaving(true);
     try {
-      const result = await addOrAppendMeaning({
-        learningProfileId,
-        term: meaning.term,
-        meaning: {
+      const termMeaning = {
           translation: meaning.translation,
           grammaticalContext: meaning.grammaticalContext,
           contextPhrase: contextSentence,
           contextTranslation: meaning.contextTranslation,
-        },
-      });
+      };
+      const result = readingLabSessionId
+        ? await saveReadingLabTerm({
+            readingLabSessionId,
+            selectedText,
+            contextSentence,
+            term: meaning.term,
+            meaning: termMeaning,
+          })
+        : await addOrAppendMeaning({
+            learningProfileId,
+            term: meaning.term,
+            meaning: termMeaning,
+          });
 
       if (result.duplicate) {
         toast.info("This context already saved for this term");
@@ -151,7 +162,10 @@ export function ReadingSelectionPopover({
 
       setSaved(true);
       playSound("interaction.confirm");
-      onTermSaved?.();
+      if (readingLabSessionId) captureReadingLabInteraction(readingLabSessionId, "term_saved", {
+        "term.created": result.created,
+        "term.duplicate": result.duplicate,
+      });
       setTimeout(onClose, 700);
     } catch (err) {
       console.error("Failed to save term:", err);
@@ -159,7 +173,7 @@ export function ReadingSelectionPopover({
     } finally {
       setSaving(false);
     }
-  }, [addOrAppendMeaning, contextSentence, learningProfileId, meaning, onClose, onTermSaved, playSound, user?.uid]);
+  }, [addOrAppendMeaning, contextSentence, learningProfileId, meaning, onClose, playSound, readingLabSessionId, saveReadingLabTerm, selectedText, user?.uid]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

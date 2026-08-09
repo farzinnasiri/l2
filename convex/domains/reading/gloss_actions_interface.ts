@@ -42,6 +42,11 @@ const getQuickGloss = action({
   handler: async (ctx, args): Promise<QuickGloss> => {
     const selectedText = boundedText(args.selectedText, "Selection", 300);
     const contextSentence = boundedText(args.contextSentence, "Context", 1600);
+    const context: { learningProfileId: Id<"learningProfiles"> } = await ctx.runQuery(internal.domains.reading.gloss_interface.getContext, {
+      readingLabSessionId: args.readingLabSessionId,
+      selectedText,
+      contextSentence,
+    });
     const key = selectionKey(selectedText, contextSentence);
     const cached: Doc<"readingLabGlosses"> | null = await ctx.runQuery(internal.domains.reading.gloss_interface.getCached, {
       readingLabSessionId: args.readingLabSessionId,
@@ -49,9 +54,6 @@ const getQuickGloss = action({
     });
     if (cached) return projectGloss(cached);
 
-    const context: { learningProfileId: Id<"learningProfiles"> } = await ctx.runQuery(internal.domains.reading.gloss_interface.getContext, {
-      readingLabSessionId: args.readingLabSessionId,
-    });
     const profile = await requireAiAccess(ctx, "meaning", 100, context.learningProfileId);
     const result = await withL2AiTrace({
       actorId: String(profile._id),

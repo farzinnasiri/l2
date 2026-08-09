@@ -71,7 +71,7 @@ import type { LearningActivityLaunch } from "@/domains/learning-plan/model";
 import { useL2ExpressionSequence } from "@/platform/sensory/l2-face/use-l2-expression-sequence";
 import { triggerL2Expression } from "@/platform/sensory/expression-events";
 import type { L2Expression } from "@/platform/sensory/model";
-import type { ReadingSelection } from "@/domains/reading/model";
+import type { ReadingSelection, SelectedReadingPassage } from "@/domains/reading/model";
 import type { LearningTarget } from "@/domains/guided-learning/learning-target";
 import { customLearningTarget } from "@/domains/guided-learning/learning-target-catalog";
 import { clearStoredCoachMode, clearStoredCoachSession, getStoredCoachMode, getStoredCoachSession, setStoredCoachMode, setStoredCoachSession } from "@/domains/coaching/client/session-storage";
@@ -201,7 +201,7 @@ export function CoachWorkspace() {
     const [pendingCoachPrompt, setPendingCoachPrompt] = useState<string | null>(null);
     const [roleplayTextSelection, setRoleplayTextSelection] = useState<ReadingSelection | null>(null);
     const [chatTextSelection, setChatTextSelection] = useState<ReadingSelection | null>(null);
-    const [readingDockPassage, setReadingDockPassage] = useState<ReadingSelection | null>(null);
+    const [readingDockPassage, setReadingDockPassage] = useState<SelectedReadingPassage | null>(null);
     const [quickActionsOpen, setQuickActionsOpen] = useState(true);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [composerClearance, setComposerClearance] = useState(320);
@@ -730,6 +730,12 @@ export function CoachWorkspace() {
                     expectedTurnCount: turnCount,
                     content: trimmedMessage,
                     ...(quickAction ? { quickAction } : {}),
+                    ...(readingDockPassage ? {
+                        readingLabSelection: {
+                            text: readingDockPassage.text,
+                            context: readingDockPassage.context,
+                        },
+                    } : {}),
                 }),
             );
             const userMessageDoc = completedTurn.userMessage;
@@ -782,7 +788,7 @@ export function CoachWorkspace() {
                 setIsSending(false);
             }
         }
-    }, [coachAvailability?.capabilities.general_conversation.allowed, ensureSession, user?.uid, learningProfile, isSending, messages.length, turnCount, sendCoachTurn, playSound]);
+    }, [coachAvailability?.capabilities.general_conversation.allowed, ensureSession, user?.uid, learningProfile, isSending, messages.length, turnCount, sendCoachTurn, playSound, readingDockPassage]);
 
     const trackProductionTemplateInteraction = useCallback((
         action: "slot_hints_reveal" | "template_resolved",
@@ -945,15 +951,8 @@ export function CoachWorkspace() {
         setReadingDockPassage({
             text: selection.text,
             context: selection.context,
-            position: { x: 0, y: 0 },
         });
-        const quotedMessage = [
-            `> ${selection.text}`,
-            "",
-            "Can you help me understand this part in context?",
-        ].join("\n");
-        void sendGeneralTurn(quotedMessage);
-    }, [sendGeneralTurn]);
+    }, []);
 
     useEffect(() => {
         setReadingDockPassage(null);
@@ -2614,7 +2613,7 @@ function ReviewPaceSection({
             >
                 <Clock3 className="mt-0.5 size-5 shrink-0 text-primary" />
                 <div className="min-w-0 flex-1">
-                    <h4 className="text-[12px] font-black uppercase tracking-[0.18em] text-primary"><AdaptiveText id="chat.conversationPace" interactive={false} /></h4>
+                    <h4 className="text-[12px] font-black uppercase tracking-[0.18em] text-primary"><AdaptiveText id="chat.conversationPace" /></h4>
                     <p className="mt-1 text-sm text-muted-foreground/85">
                         Typical response {formatPaceTime(pace.medianActiveMs)} · expected {formatPaceTime(pace.medianTargetMs)}
                     </p>

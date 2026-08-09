@@ -6,7 +6,12 @@ type ReadingLabInteraction =
   | "focus_enter"
   | "focus_exit"
   | "orientation_open"
-  | "quick_action";
+  | "quick_action"
+  | "gloss_open"
+  | "term_saved"
+  | "ask_l2"
+  | "reflection_support"
+  | "practice_saved_terms";
 
 type InteractionProperty = string | number | boolean | string[];
 

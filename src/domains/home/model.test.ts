@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ADAPTIVE_COPY } from "@/domains/learning-profile/adaptive-copy";
+import { HOME_GREETING_COPY } from "@/domains/learning-profile/adaptive-copy/home";
 import { selectHomeGreeting, type HomeGreetingInput } from "./model";
 
 function baseInput(overrides: Partial<HomeGreetingInput> = {}): HomeGreetingInput {
   return {
     firstName: null,
-    languageLabel: "Italian",
+    language: "it",
     battery: 50,
     todayActivity: { reviewedTerms: 0, capturedTerms: 0, completedPieces: 0 },
     daysSinceActivity: null,
@@ -20,7 +20,7 @@ describe("selectHomeGreeting", () => {
   it("always returns a copyId present in the registry", () => {
     for (let hour = 0; hour < 24; hour += 3) {
       const selection = selectHomeGreeting(baseInput({ localHour: hour, localDateKey: `2026-08-0${hour % 7 || 1}` }));
-      expect(ADAPTIVE_COPY[selection.copyId]).toBeDefined();
+      expect(HOME_GREETING_COPY[selection.copyId]).toBeDefined();
     }
   });
 
@@ -41,8 +41,8 @@ describe("selectHomeGreeting", () => {
     }
   });
 
-  it("passes the language label through for {lang} slots", () => {
-    const selection = selectHomeGreeting(baseInput({ localHour: 9, languageLabel: "German" }));
-    expect(selection.lang).toBe("German");
+  it("passes the learning language through for localized {lang} slots", () => {
+    const selection = selectHomeGreeting(baseInput({ localHour: 9, language: "de" }));
+    expect(selection.language).toBe("de");
   });
 });

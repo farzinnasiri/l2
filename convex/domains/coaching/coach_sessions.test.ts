@@ -240,6 +240,7 @@ describe("coach sessions", () => {
       learningProfileId,
     });
 
+    expect(readingLabSession?.id).toBe(generalSession.id);
     expect(readingLabSession?.turnCount).toBe(1);
     await expect(learner.mutation(internal.domains.coaching.interface.appendTurn, {
       coachSessionId: readingLabSession!.id,
@@ -248,6 +249,195 @@ describe("coach sessions", () => {
       learnerContent: "Seconda domanda",
       coachContent: "Seconda risposta",
     })).resolves.toMatchObject({ turnCount: 2 });
+
+    await learner.mutation(internal.domains.reading.lab_interface.complete, {
+      id: readingLab.session!._id,
+      title: "Una lettura",
+      topic: "La citta",
+      hook: "Un punto di vista utile.",
+      paragraphs: [{
+        text: "La citta cambia.",
+        markdown: "La citta cambia.",
+        translation: "The city changes.",
+        sentences: [{ text: "La citta cambia.", translation: "The city changes.", index: 0 }],
+        index: 0,
+      }],
+      orientation: { targetLanguage: "Leggi per capire il cambiamento.", english: "Read to understand the change." },
+      coachPrompt: "Discuss the reading.",
+      scenario: {
+        topic: "La citta",
+        domainId: "cities",
+        isExploration: false,
+        angle: "change",
+        take: "Cities evolve",
+        tone: "curious",
+        targetWordCount: 80,
+        targetLevel: 3,
+        entropyNonce: "test",
+      },
+    });
+    const history = await learner.query(api.domains.coaching.interface.listHistory, {
+      learningProfileId,
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    expect(history.page).toHaveLength(1);
+    expect(history.page[0]).toMatchObject({
+      coachSession: { id: generalSession.id, turnCount: 2 },
+      readingLabSession: { _id: readingLab.session!._id, title: "Una lettura" },
+    });
+  });
+
+  it("rebinds an in-flight legacy Reading Lab row to the canonical history session", async () => {
+    const { t, learner, learningProfileId } = await fixture();
+    const generalSession = await learner.mutation(
+      api.domains.coaching.interface.createGeneral,
+      { learningProfileId },
+    );
+    const { readingLabSessionId, legacyCoachSessionId } = await t.run(async (ctx) => {
+      const now = Date.now();
+      const readingLabSessionId = await ctx.db.insert("readingLabPieces", {
+        learningProfileId,
+        sessionId: generalSession.generalConversationId!,
+        clientRequestId: "legacy-in-flight",
+        coachSessionId: undefined,
+        status: "structuring",
+        request: {
+          format: "article",
+          topic: "Legacy",
+          topicSource: "custom",
+          length: "short",
+          difficulty: "adaptive",
+          language: "Italian",
+        },
+        createdAt: now,
+        updatedAt: now,
+        completedAt: null,
+      });
+      const legacyCoachSessionId = await ctx.db.insert("coachSessions", {
+        learningProfileId,
+        mode: "reading_lab",
+        historyVisible: false,
+        generalConversationId: generalSession.generalConversationId!,
+        readingLabSessionId,
+        turnCount: 0,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await ctx.db.patch(readingLabSessionId, { coachSessionId: legacyCoachSessionId });
+      return { readingLabSessionId, legacyCoachSessionId };
+    });
+
+    const rebound = await learner.mutation(internal.domains.reading.lab_interface.createPending, {
+      generalConversationId: generalSession.generalConversationId!,
+      clientRequestId: "legacy-in-flight",
+      request: {
+        format: "article",
+        topic: "Legacy",
+        topicSource: "custom",
+        length: "short",
+        difficulty: "adaptive",
+        language: "Italian",
+      },
+    });
+    expect(rebound.session).toMatchObject({
+      _id: readingLabSessionId,
+      coachSessionId: generalSession.id,
+      status: "structuring",
+    });
+    await expect(t.run(async (ctx) => ctx.db.get(legacyCoachSessionId))).resolves.toBeNull();
+
+    const retried = await learner.mutation(internal.domains.reading.lab_interface.createPending, {
+      generalConversationId: generalSession.generalConversationId!,
+      clientRequestId: "legacy-in-flight",
+      retryIncomplete: true,
+      appointmentOccurrenceId: undefined,
+      accessLeaseExpiresAt: 123456,
+      request: {
+        format: "article",
+        topic: "Legacy",
+        topicSource: "custom",
+        length: "short",
+        difficulty: "adaptive",
+        language: "Italian",
+      },
+    });
+    expect(retried.session).toMatchObject({
+      _id: readingLabSessionId,
+      coachSessionId: generalSession.id,
+      status: "queued",
+    });
+
+    const newerReadingId = await t.run(async (ctx) => {
+      const now = Date.now() + 1;
+      return await ctx.db.insert("readingLabPieces", {
+        learningProfileId,
+        sessionId: generalSession.generalConversationId!,
+        clientRequestId: "newer-reading",
+        coachSessionId: generalSession.id,
+        status: "ready",
+        request: {
+          format: "article",
+          topic: "Newer",
+          topicSource: "custom",
+          length: "short",
+          difficulty: "adaptive",
+          language: "Italian",
+        },
+        createdAt: now,
+        updatedAt: now,
+        completedAt: now,
+      });
+    });
+    await learner.mutation(internal.domains.reading.lab_interface.createPending, {
+      generalConversationId: generalSession.generalConversationId!,
+      clientRequestId: "legacy-in-flight",
+      accessLeaseExpiresAt: 123456,
+      request: {
+        format: "article",
+        topic: "Legacy",
+        topicSource: "custom",
+        length: "short",
+        difficulty: "adaptive",
+        language: "Italian",
+      },
+    });
+
+    await learner.mutation(internal.domains.reading.lab_interface.complete, {
+      id: readingLabSessionId,
+      title: "Legacy reading",
+      topic: "Legacy",
+      hook: "A migrated reading.",
+      paragraphs: [{
+        text: "La lettura continua.",
+        markdown: "La lettura continua.",
+        translation: "The reading continues.",
+        sentences: [{ text: "La lettura continua.", translation: "The reading continues.", index: 0 }],
+        index: 0,
+      }],
+      orientation: { targetLanguage: "Leggi il testo.", english: "Read the text." },
+      coachPrompt: "Discuss the reading.",
+      scenario: {
+        topic: "Legacy",
+        domainId: "legacy",
+        isExploration: false,
+        angle: "migration",
+        take: "The reading remains available",
+        tone: "clear",
+        targetWordCount: 80,
+        targetLevel: 3,
+        entropyNonce: "legacy-test",
+      },
+    });
+
+    const stored = await t.run(async (ctx) => ({
+      reading: await ctx.db.get(readingLabSessionId),
+      legacy: await ctx.db.get(legacyCoachSessionId),
+      canonical: await ctx.db.get(generalSession.id),
+    }));
+    expect(stored.reading?.coachSessionId).toBe(generalSession.id);
+    expect(stored.legacy).toBeNull();
+    expect(stored.canonical).toMatchObject({ historyVisible: true, readingLabSessionId: newerReadingId });
+    expect(stored.canonical?.accessLeaseExpiresAt).toBe(123456);
   });
 
   it("accepts owned terms while rejecting empty, duplicate, and foreign focus", async () => {

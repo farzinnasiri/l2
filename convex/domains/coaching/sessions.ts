@@ -79,7 +79,7 @@ export function coachSessionView(
 ) {
   if (usesGeneralConversationTurns(coachSession.mode)
     && (!generalConversation || generalConversation._id !== coachSession.generalConversationId)) {
-    throw new ConvexError("General conversation not found");
+    return null;
   }
   return {
     id: coachSession._id,
@@ -103,6 +103,16 @@ export function coachSessionView(
     updatedAt: coachSession.updatedAt,
     completedAt: coachSession.completedAt,
   };
+}
+
+export async function loadCoachSessionView(
+  ctx: ReadCtx,
+  coachSession: Doc<"coachSessions">,
+) {
+  const generalConversation = coachSession.generalConversationId
+    ? await ctx.db.get(coachSession.generalConversationId)
+    : null;
+  return coachSessionView(coachSession, generalConversation);
 }
 
 export async function coachSessionForGeneralConversation(

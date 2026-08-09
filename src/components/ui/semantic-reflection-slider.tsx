@@ -17,6 +17,12 @@ export type SemanticReflectionOption<T extends string | number> = {
   meta?: string;
 };
 
+export function emptySliderSelectionForKey(key: string, optionCount: number) {
+  if (key === "ArrowRight" || key === "ArrowUp" || key === "Home") return 0;
+  if (key === "ArrowLeft" || key === "ArrowDown" || key === "End") return Math.max(optionCount - 1, 0);
+  return null;
+}
+
 export function SemanticReflectionSlider<T extends string | number>({
   value,
   options,
@@ -80,6 +86,13 @@ export function SemanticReflectionSlider<T extends string | number>({
         step={1}
         value={selectedIndex}
         onChange={(event) => onChange(options[Number(event.target.value)]!.value)}
+        onKeyDown={(event) => {
+          if (value !== null) return;
+          const initialIndex = emptySliderSelectionForKey(event.key, options.length);
+          if (initialIndex === null || !options[initialIndex]) return;
+          event.preventDefault();
+          onChange(options[initialIndex].value);
+        }}
         aria-label={ariaLabel}
         aria-valuetext={selectedOption ? `${selectedOption.label}. ${selectedOption.detail}` : "No answer selected"}
         className={cn(styles.range, value === null && styles.rangeEmpty)}

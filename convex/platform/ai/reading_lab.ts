@@ -9,10 +9,9 @@ import {
   buildReadingLabAuditPrompt,
   buildReadingLabDraftPrompt,
   buildReadingLabFinalPrompt,
+  buildReadingLabOrientationPrompt,
   buildReadingLabPlanPrompt,
   buildReadingLabRepairPrompt,
-  buildReadingLabReviewPrompt,
-  readingLabOrientationInstructions,
 } from "../../domains/reading/prompts/reading-lab.prompt";
 import {
   readingLevelPolicy,
@@ -66,6 +65,9 @@ export type GeneratedReadingLabContent = {
   };
   coachPrompt: string;
   scenario: ReadingLabScenarioMeta;
+  markdownReconciliationCount: number;
+  orientationFallbackUsed: boolean;
+  orientationAttemptCount: number;
 };
 
 const planSchema = z.object({
@@ -79,12 +81,6 @@ const draftSchema = z.object({
   paragraphs: z.array(z.object({ text: z.string() })).min(1).max(8),
 });
 
-const reviewSchema = z.object({
-  verdict: z.string(),
-  revisionBrief: z.string(),
-  requiredChanges: z.array(z.string()).min(2).max(8),
-});
-
 const auditSchema = z.object({
   passesLevelPolicy: z.boolean(),
   passesReaderQuality: z.boolean(),
@@ -92,6 +88,8 @@ const auditSchema = z.object({
   qualityViolations: z.array(z.string()).max(8),
   repairBrief: z.string(),
 });
+
+const MISSING_LEVEL_AUDIT_DETAIL = "The proficiency audit failed without identifying the sentence-level violations.";
 
 const finalSchema = z.object({
   title: z.string(),
@@ -108,10 +106,12 @@ const finalSchema = z.object({
   coachPrompt: z.string(),
 });
 
-const orientationSchema = z.object({
-  targetLanguage: z.string(),
-  english: z.string(),
+export const readingLabOrientationSchema = z.object({
+  targetLanguage: z.string().trim().min(1),
+  english: z.string().trim().min(1),
 });
+
+type ReadingLabOrientation = z.infer<typeof readingLabOrientationSchema>;
 
 const lengthTargets: Record<ReadingLabLength, { words: number; paragraphs: number }> = {
   short: { words: 120, paragraphs: 2 },
@@ -136,10 +136,12 @@ function languageName(profile: CoachProfile, input: ReadingLabGenerationInput) {
   throw new Error("Learning profile language is missing");
 }
 
-function normalizeParagraphs(parsed: z.infer<typeof finalSchema>) {
-  return parsed.paragraphs.map((paragraph, paragraphIndex) => {
+export function normalizeReadingLabParagraphs(parsed: Pick<z.infer<typeof finalSchema>, "paragraphs">) {
+  let markdownReconciliationCount = 0;
+  const paragraphs = parsed.paragraphs.map((paragraph, paragraphIndex) => {
     const sentenceTexts = paragraph.sentences.map((sentence) => sentence.text);
     const markdown = reconcileReadingMarkdown(paragraph.markdown, sentenceTexts);
+    if (markdown !== paragraph.markdown) markdownReconciliationCount += 1;
 
     return {
       text: readingMarkdownToPlainText(markdown),
@@ -153,6 +155,28 @@ function normalizeParagraphs(parsed: z.infer<typeof finalSchema>) {
       })),
     };
   });
+  return { paragraphs, markdownReconciliationCount };
+}
+
+export function fallbackReadingLabOrientation(
+  artifact: Pick<z.infer<typeof finalSchema>, "title" | "paragraphs">,
+): ReadingLabOrientation {
+  const firstSentence = artifact.paragraphs[0]?.sentences[0]?.text.trim();
+  return {
+    targetLanguage: artifact.title.trim() || firstSentence || "Reading Lab",
+    english: "Read once for the main idea.",
+  };
+}
+
+export async function withReadingLabOrientationFallback(
+  request: () => Promise<ReadingLabOrientation>,
+  artifact: Pick<z.infer<typeof finalSchema>, "title" | "paragraphs">,
+) {
+  try {
+    return { orientation: await request(), fallbackUsed: false };
+  } catch {
+    return { orientation: fallbackReadingLabOrientation(artifact), fallbackUsed: true };
+  }
 }
 
 function countWords(text: string) {
@@ -204,21 +228,33 @@ function validateFinalArtifact(
   return issues;
 }
 
-function finalAuditRepairIssues(audit: z.infer<typeof auditSchema>) {
+export function finalAuditRepairIssues(audit: z.infer<typeof auditSchema>) {
   if (
     audit.passesLevelPolicy
     && audit.passesReaderQuality
     && audit.levelViolations.length === 0
     && audit.qualityViolations.length === 0
   ) return [];
-  return [...audit.levelViolations, ...audit.qualityViolations, audit.repairBrief]
+  const issues = [...audit.levelViolations, ...audit.qualityViolations, audit.repairBrief]
     .map((issue) => issue.trim())
     .filter(Boolean);
+  if (!audit.passesLevelPolicy && audit.levelViolations.length === 0) {
+    issues.push(MISSING_LEVEL_AUDIT_DETAIL);
+  }
+  if (!audit.passesReaderQuality && audit.qualityViolations.length === 0) {
+    issues.push("The reader-quality audit failed without identifying the coherence or format violations.");
+  }
+  return issues;
 }
 
-function unresolvedLevelIssues(audit: z.infer<typeof auditSchema>) {
-  if (audit.passesLevelPolicy && audit.levelViolations.length === 0) return [];
-  return [...audit.levelViolations, audit.repairBrief].map((issue) => issue.trim()).filter(Boolean);
+export function finalAuditBlockingIssues(audit: z.infer<typeof auditSchema>) {
+  const levelIssues = audit.levelViolations.map((issue) => issue.trim()).filter(Boolean);
+  const qualityIssues = audit.qualityViolations.map((issue) => issue.trim()).filter(Boolean);
+  const issues = [...levelIssues, ...qualityIssues];
+  if (!audit.passesLevelPolicy && levelIssues.length === 0) {
+    issues.push(MISSING_LEVEL_AUDIT_DETAIL);
+  }
+  return issues;
 }
 
 function uniqueIssues(issues: string[]) {
@@ -229,6 +265,7 @@ export async function generateReadingLabContent(
   profile: CoachProfile,
   input: ReadingLabGenerationInput,
   onProgress?: (status: "planning" | "drafting" | "reviewing" | "structuring", scenario?: ReadingLabScenarioMeta) => Promise<void>,
+  onOrientationAttempt?: (count: number) => void,
 ): Promise<GeneratedReadingLabContent> {
   const nonce = entropyNonce();
   const level = targetReadingLevel(profile.proficiencyLevel, input.difficulty);
@@ -313,22 +350,9 @@ export async function generateReadingLabContent(
   );
 
   await onProgress?.("reviewing", scenarioMeta);
-  const review = await structuredOutput(
-    reviewSchema,
-    buildReadingLabReviewPrompt({ context: promptContext, plan: plan.plan, draft }),
-    {
-      model: "readingReviewer",
-      temperature: 0.35,
-      name: "reading_lab_review",
-      accessPlanKey: profile.accessPlanKey,
-      telemetryProperties: { ...telemetryProperties, "reading.stage": "review" },
-    },
-  );
-
-  await onProgress?.("structuring", scenarioMeta);
   let final = await structuredOutput(
     finalSchema,
-    buildReadingLabFinalPrompt({ context: promptContext, plan: plan.plan, draft, review }),
+    buildReadingLabFinalPrompt({ context: promptContext, plan: plan.plan, draft }),
     {
       model: "readingStructurer",
       temperature: 0.45,
@@ -338,109 +362,117 @@ export async function generateReadingLabContent(
     },
   );
 
-  let audit = await structuredOutput(
-    auditSchema,
-    buildReadingLabAuditPrompt({ context: promptContext, artifact: final }),
-    {
-      model: "readingReviewer",
-      temperature: 0.2,
-      name: "reading_lab_level_audit",
-      accessPlanKey: profile.accessPlanKey,
-      telemetryProperties: { ...telemetryProperties, "reading.stage": "audit" },
-    },
-  );
+  await onProgress?.("structuring", scenarioMeta);
+  const requestOrientation = (
+    artifact: z.infer<typeof finalSchema>,
+    repairAttempt?: number,
+  ) => {
+    orientationAttemptCount += 1;
+    onOrientationAttempt?.(orientationAttemptCount);
+    return withReadingLabOrientationFallback(async () => {
+    const normalized = normalizeReadingLabParagraphs(artifact);
+    return await structuredOutput(
+      readingLabOrientationSchema,
+      buildReadingLabOrientationPrompt({
+        learningLanguage: lang,
+        policy,
+        title: artifact.title,
+        reading: normalized.paragraphs.map((paragraph) => paragraph.text).join("\n\n"),
+      }),
+      {
+        model: "readingOrientation",
+        temperature: 0.25,
+        name: repairAttempt ? "reading_lab_repair_orientation" : "reading_lab_orientation",
+        accessPlanKey: profile.accessPlanKey,
+        telemetryProperties: {
+          ...telemetryProperties,
+          "reading.stage": "orientation",
+          ...(repairAttempt ? { "reading.repair_attempt": repairAttempt } : {}),
+        },
+      },
+    );
+    }, artifact);
+  };
+
+  // Generate orientation speculatively beside the audit. A repaired artifact needs a
+  // fresh orientation; the attempt count makes that extra provider call observable.
+  let orientationAttemptCount = 0;
+  let [audit, orientationResult] = await Promise.all([
+    structuredOutput(
+      auditSchema,
+      buildReadingLabAuditPrompt({ context: promptContext, artifact: final }),
+      {
+        model: "readingReviewer",
+        temperature: 0.2,
+        name: "reading_lab_level_audit",
+        accessPlanKey: profile.accessPlanKey,
+        telemetryProperties: { ...telemetryProperties, "reading.stage": "audit" },
+      },
+    ),
+    requestOrientation(final),
+  ]);
   let validationIssues = uniqueIssues([
     ...validateFinalArtifact(final, input, length, policy),
     ...finalAuditRepairIssues(audit),
   ]);
 
-  for (let repairAttempt = 1; validationIssues.length > 0 && repairAttempt <= 2; repairAttempt += 1) {
+  if (validationIssues.length > 0) {
     final = await structuredOutput(
       finalSchema,
       buildReadingLabRepairPrompt({ context: promptContext, artifact: final, issues: validationIssues }),
       {
         model: "readingStructurer",
         temperature: 0.35,
-        name: repairAttempt === 1 ? "reading_lab_repair" : "reading_lab_repair_retry",
+        name: "reading_lab_repair",
         accessPlanKey: profile.accessPlanKey,
         telemetryProperties: {
           ...telemetryProperties,
           "reading.stage": "repair",
-          "reading.repair_attempt": repairAttempt,
+          "reading.repair_attempt": 1,
         },
       },
     );
 
-    audit = await structuredOutput(
-      auditSchema,
-      buildReadingLabAuditPrompt({ context: promptContext, artifact: final }),
-      {
-        model: "readingReviewer",
-        temperature: 0.15,
-        name: repairAttempt === 1 ? "reading_lab_repair_audit" : "reading_lab_repair_retry_audit",
-        accessPlanKey: profile.accessPlanKey,
-        telemetryProperties: {
-          ...telemetryProperties,
-          "reading.stage": "repair_audit",
-          "reading.repair_attempt": repairAttempt,
+    [audit, orientationResult] = await Promise.all([
+      structuredOutput(
+        auditSchema,
+        buildReadingLabAuditPrompt({ context: promptContext, artifact: final }),
+        {
+          model: "readingReviewer",
+          temperature: 0.15,
+          name: "reading_lab_repair_audit",
+          accessPlanKey: profile.accessPlanKey,
+          telemetryProperties: {
+            ...telemetryProperties,
+            "reading.stage": "repair_audit",
+            "reading.repair_attempt": 1,
+          },
         },
-      },
-    );
+      ),
+      requestOrientation(final, 1),
+    ]);
     validationIssues = uniqueIssues([
       ...validateFinalArtifact(final, input, length, policy),
-      ...finalAuditRepairIssues(audit),
+      ...finalAuditBlockingIssues(audit),
     ]);
-    const blockingLevelIssues = uniqueIssues([
-      ...validateFinalArtifact(final, input, length, policy),
-      ...unresolvedLevelIssues(audit),
-    ]);
-    // A second high-reasoning repair is reserved for the proficiency invariant;
-    // optional copy-editing must not turn reading creation into an unbounded loop.
-    if (blockingLevelIssues.length === 0) break;
   }
 
   if (validationIssues.length > 0) {
-    const blockingIssues = uniqueIssues([
-      ...validateFinalArtifact(final, input, length, policy),
-      ...unresolvedLevelIssues(audit),
-    ]);
-    if (blockingIssues.length > 0) {
-      throw new Error(`Reading failed quality validation: ${blockingIssues.join(" ")}`);
-    }
+    throw new Error(`Reading failed quality validation: ${validationIssues.join(" ")}`);
   }
 
-  const normalizedParagraphs = normalizeParagraphs(final);
-  const orientation = await structuredOutput(
-    orientationSchema,
-    `
-You are preparing a learner to read a finished Reading Lab piece.
-
-TITLE:
-${final.title}
-
-READING:
-${normalizedParagraphs.map((paragraph) => paragraph.text).join("\n\n")}
-
-${readingLabOrientationInstructions(lang, policy)}
-
-Return only the requested structured fields.
-`.trim(),
-    {
-      model: "readingOrientation",
-      temperature: 0.25,
-      name: "reading_lab_orientation",
-      accessPlanKey: profile.accessPlanKey,
-      telemetryProperties: { ...telemetryProperties, "reading.stage": "orientation" },
-    },
-  );
+  const normalized = normalizeReadingLabParagraphs(final);
 
   return {
     title: final.title,
     topic: final.topic || input.topic,
     hook: final.hook,
-    paragraphs: normalizedParagraphs,
-    orientation,
+    paragraphs: normalized.paragraphs,
+    orientation: orientationResult.orientation,
     coachPrompt: final.coachPrompt,
     scenario: scenarioMeta,
+    markdownReconciliationCount: normalized.markdownReconciliationCount,
+    orientationFallbackUsed: orientationResult.fallbackUsed,
+    orientationAttemptCount,
   };
 }

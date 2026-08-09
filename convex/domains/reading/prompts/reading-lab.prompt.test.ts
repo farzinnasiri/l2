@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildReadingLabAuditPrompt,
   buildReadingLabDraftPrompt,
+  buildReadingLabFinalPrompt,
+  buildReadingLabOrientationPrompt,
   buildReadingLabPlanPrompt,
   readingLabArtifactInstructions,
-  readingLabOrientationInstructions,
 } from "./reading-lab.prompt";
 import { readingLevelPolicy } from "../reading_level_policy";
 
@@ -18,11 +19,42 @@ describe("readingLabArtifactInstructions", () => {
   });
 
   it("orients the learner without spoiling or teaching the reading", () => {
-    const prompt = readingLabOrientationInstructions("Italian", readingLevelPolicy(3));
+    const policy = readingLevelPolicy(3);
+    const prompt = buildReadingLabOrientationPrompt({
+      learningLanguage: "Italian",
+      policy,
+      title: "Una scelta",
+      reading: "Marta guarda due strade.",
+    });
 
     expect(prompt).toContain("B1 - The Eavesdropper");
+    expect(prompt).toContain("Una scelta");
+    expect(prompt).toContain("Marta guarda due strade.");
     expect(prompt).toContain("Do not summarize the conclusion");
     expect(prompt).toContain("Preserve the reason to read");
+  });
+
+  it("folds draft review into final structuring without generating orientation", () => {
+    const prompt = buildReadingLabFinalPrompt({
+      context: {
+        language: "Italian",
+        format: "letter",
+        topic: "Dating",
+        topicSource: "custom",
+        domain: "Social Life",
+        targetWords: 120,
+        targetParagraphs: 2,
+        difficulty: "simple",
+        policy: readingLevelPolicy(1),
+      },
+      plan: "A concrete message between Marta and Luca.",
+      draft: { title: "Un messaggio", paragraphs: [{ text: "Marta legge." }] },
+    });
+
+    expect(prompt).toContain("First review the draft silently");
+    expect(prompt).toContain("participant references");
+    expect(prompt).toContain("Comprehensibility comes first");
+    expect(prompt).not.toContain("Create a short before-you-read orientation");
   });
 
   it("gives the planner the concrete beginner ceiling", () => {

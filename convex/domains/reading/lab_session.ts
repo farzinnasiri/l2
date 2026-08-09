@@ -1,5 +1,5 @@
 import { ConvexError } from "convex/values";
-import type { Id } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { requireOwnedLearningProfile } from "../learning_profile/interface";
 
@@ -16,6 +16,31 @@ export function readingLabWordStats(
     wordCount,
     estimatedReadTime: Math.max(60, Math.ceil((wordCount / 120) * 60)),
   };
+}
+
+function normalizedReadingText(value: string) {
+  return value.normalize("NFKC").replace(/\s+/g, " ").trim();
+}
+
+export function verifiedReadingLabSelection(
+  session: Doc<"readingLabPieces">,
+  selectedTextInput: string,
+  contextSentenceInput: string,
+) {
+  const selectedText = normalizedReadingText(selectedTextInput);
+  const contextSentence = normalizedReadingText(contextSentenceInput);
+  const foldedSelection = selectedText.toLocaleLowerCase();
+  const foldedContext = contextSentence.toLocaleLowerCase();
+  const belongsToSource = Boolean(foldedSelection)
+    && foldedContext.includes(foldedSelection)
+    && (session.paragraphs ?? []).some((paragraph) => {
+      const sourceText = normalizedReadingText(paragraph.text).toLocaleLowerCase();
+      return sourceText.includes(foldedSelection) && sourceText.includes(foldedContext);
+    });
+  if (!belongsToSource) {
+    throw new ConvexError("Select text from the original reading");
+  }
+  return { text: selectedText, context: contextSentence };
 }
 
 export async function requireOwnedReadingLabSession(

@@ -19,6 +19,7 @@ import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
 import { coachQuickActionValidator, coachSurfaceRefValidator } from "../../schemaValidators";
 import type { CoachSurfaceContext } from "../../../src/domains/l2-presence/model";
+import { verifiedReadingLabSelection } from "../reading/lab_session";
 
 type CoachReservation = {
   claimId: Id<"coachAccessClaims">;
@@ -56,6 +57,10 @@ const sendTurn = action({
     expectedTurnCount: v.number(),
     content: v.string(),
     quickAction: v.optional(coachQuickActionValidator),
+    readingLabSelection: v.optional(v.object({
+      text: v.string(),
+      context: v.string(),
+    })),
     surface: v.optional(coachSurfaceRefValidator),
   },
   handler: async (ctx, args): Promise<CoachTurnResult> => {
@@ -121,6 +126,21 @@ const sendTurn = action({
       : await ctx.runQuery(api.domains.reading.lab_interface.getForConversation, {
         generalConversationId,
       }) as Doc<"readingLabPieces"> | null;
+    let readingLabSelection: { text: string; context: string } | undefined;
+    let readingLabSelectionStatus: "none" | "rejected" | "verified" = args.readingLabSelection ? "rejected" : "none";
+    if (args.readingLabSelection && readingLabSession?.status === "ready") {
+      try {
+        readingLabSelection = verifiedReadingLabSelection(
+          readingLabSession,
+          args.readingLabSelection.text,
+          args.readingLabSelection.context,
+        );
+        readingLabSelectionStatus = "verified";
+      } catch {
+        // The Reading itself is still trusted context. A stale or cosmetically
+        // divergent selection should lose passage priority, not brick chat.
+      }
+    }
     const surfaceContext = surfacePreparation?.surfaceContext as CoachSurfaceContext | undefined;
     const surfaceContextCharacters = surfaceContext?.diagnostics.characters ?? 0;
     const capability = readingLabSession?.status === "ready"
@@ -167,6 +187,7 @@ const sendTurn = action({
       .set("surface.truncated", surfaceContext?.diagnostics.truncated ?? false)
       .set("surface.context_version", surfaceContext?.version ?? 0)
       .set("surface.context_status", surfaceContext ? "resolved" : "none")
+      .set("reading.selection_status", readingLabSelectionStatus)
       .set("surface.preparation_ms", surfacePreparationMs)
       .startTiming("total");
 
@@ -220,7 +241,7 @@ const sendTurn = action({
           history,
           quickAction: args.quickAction as CoachQuickAction | undefined,
           flow: readingLabSession?.status === "ready"
-            ? { kind: "reading_lab", session: readingLabSession }
+            ? { kind: "reading_lab", session: readingLabSession, selection: readingLabSelection }
             : { kind: "general" },
           conversationFocus: readingLabSession?.status === "ready" ? undefined : conversationFocus ?? undefined,
           surfaceContext,

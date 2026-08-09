@@ -3,7 +3,6 @@ import { LANGUAGE_CODES } from "./languages";
 import {
   ADAPTIVE_COPY,
   ADAPTIVE_PLURAL_COPY,
-  fillGreetingPlaceholders,
   resolveAdaptivePhrase,
   resolveAdaptivePluralPhrase,
   selectPhrase,
@@ -83,21 +82,6 @@ describe("resolveAdaptivePluralPhrase", () => {
   });
 });
 
-describe("fillGreetingPlaceholders", () => {
-  it("substitutes both tokens regardless of order or repetition", () => {
-    expect(fillGreetingPlaceholders("Hey {name}, {name}!", { name: "Farzin" })).toBe("Hey Farzin, Farzin!");
-    expect(fillGreetingPlaceholders("Coffee and {lang} time?", { lang: "Italian" })).toBe("Coffee and Italian time?");
-  });
-
-  it("leaves a token untouched when no value is supplied", () => {
-    expect(fillGreetingPlaceholders("Evening, {name} 🌙", {})).toBe("Evening, {name} 🌙");
-  });
-
-  it("leaves plain text untouched", () => {
-    expect(fillGreetingPlaceholders("Look who dropped by.", { name: "Farzin", lang: "Italian" })).toBe("Look who dropped by.");
-  });
-});
-
 describe("ADAPTIVE_COPY", () => {
   it("gates every phrase within the proficiency range", () => {
     for (const id of ids) {
@@ -106,17 +90,15 @@ describe("ADAPTIVE_COPY", () => {
     }
   });
 
-  it("keeps translations distinct from the English so a swap is visible", () => {
+  it("keeps complete translation coverage and matching interpolation tokens", () => {
     for (const id of ids) {
       const { en, translations } = ADAPTIVE_COPY[id];
-      for (const [language, value] of Object.entries(translations)) {
-        if (value === en) {
-          // Legitimate for cognates such as German "Optional"; assert only that
-          // it was a deliberate entry rather than an empty string.
-          expect(value.length).toBeGreaterThan(0);
-          continue;
-        }
-        expect(language).toBeTruthy();
+      const sourceTokens = [...en.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort();
+      for (const language of LANGUAGE_CODES) {
+        const value = translations[language];
+        expect(value, `${id} is missing ${language}`).toBeTruthy();
+        const translatedTokens = [...value!.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort();
+        expect(translatedTokens, `${id} has mismatched ${language} placeholders`).toEqual(sourceTokens);
       }
     }
   });

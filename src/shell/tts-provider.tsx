@@ -44,6 +44,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
     const audioContextRef = useRef<AudioContext | null>(null);
     const sourceNodeRef = useRef<AudioBufferSourceNode | null>(null);
     const playbackResolveRef = useRef<(() => void) | null>(null);
+    const inFlightAudioRef = useRef(new Map<string, Promise<string>>());
 
     // Request ID to track the latest play request and ignore stale results
     const requestIdRef = useRef<number>(0);
@@ -109,17 +110,29 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
         const languageName = languageOverride ?? LANGUAGES[language].label;
         const cacheKey = getCacheKey(text, voice, playbackSpeed, languageName);
 
-        let base64Audio = await ttsCache.get(cacheKey);
+        const pending = inFlightAudioRef.current.get(cacheKey);
+        if (pending) return await pending;
 
-        if (!base64Audio) {
-            base64Audio = await generateSpeech({ text, speed: playbackSpeed, voiceId: voice, language: languageName });
+        const request = (async () => {
+            let base64Audio = await ttsCache.get(cacheKey);
             if (!base64Audio) {
-                throw new Error("TTS action returned no audio");
+                base64Audio = await generateSpeech({ text, speed: playbackSpeed, voiceId: voice, language: languageName });
+                if (!base64Audio) {
+                    throw new Error("TTS action returned no audio");
+                }
+                await ttsCache.set(cacheKey, base64Audio);
             }
-            await ttsCache.set(cacheKey, base64Audio);
-        }
+            return base64Audio;
+        })();
+        inFlightAudioRef.current.set(cacheKey, request);
 
-        return base64Audio;
+        try {
+            return await request;
+        } finally {
+            if (inFlightAudioRef.current.get(cacheKey) === request) {
+                inFlightAudioRef.current.delete(cacheKey);
+            }
+        }
     }, [generateSpeech, language, voice]);
 
     const prefetchAudio = useCallback(async (text: string, playbackSpeed: Speed, languageOverride?: string) => {
@@ -237,6 +250,11 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             .set("tts.voice", voice)
             .set("tts.character_count", text.length)
             .startTiming("total");
+        const abandon = () => event
+            .set("tts.outcome", "abandoned")
+            .endTiming("total")
+            .success()
+            .emit();
 
         try {
             // Resume inside the error boundary so browser-policy failures reset the UI.
@@ -244,14 +262,14 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
                 await ctx.resume();
             }
 
-            if (thisRequestId !== requestIdRef.current) return;
+            if (thisRequestId !== requestIdRef.current) return void abandon();
 
             const base64Audio = await loadAudio(text, playbackSpeed, options?.languageOverride);
 
             // Check if this request is still the active one
             if (thisRequestId !== requestIdRef.current) {
                 // A newer play request has been made, ignore this result
-                return;
+                return void abandon();
             }
 
             // Decode raw PCM directly instead of waiting on compressed audio decoding.
@@ -260,19 +278,20 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
 
             // Double-check after async decoding
             if (thisRequestId !== requestIdRef.current) {
-                return;
+                return void abandon();
             }
 
             await startSource(audioBuffer, text, playbackSpeed, thisRequestId, null);
+            if (thisRequestId !== requestIdRef.current) return void abandon();
+            event.set("tts.outcome", "completed");
             event.endTiming("total").success().emit();
 
         } catch (error) {
+            if (thisRequestId !== requestIdRef.current) return void abandon();
             // Only handle error if this is still the active request
-            if (thisRequestId === requestIdRef.current) {
-                console.error("TTS Error:", error);
-                resetPlaybackState();
-                toast.error("Failed to generate speech");
-            }
+            console.error("TTS Error:", error);
+            resetPlaybackState();
+            toast.error("Failed to generate speech");
             event.endTiming("total").failure(error instanceof Error ? error : "TTS playback failed").emit();
         }
     }, [speed, voice, getAudioContext, loadAudio, resetPlaybackState, startSource, stopActiveSource]);
@@ -305,17 +324,27 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             .set("tts.speed", playbackSpeed)
             .set("tts.voice", voice)
             .set("tts.segment_count", playableSegments.length - startIndex)
+            .set("surface.kind", options?.telemetryContext?.surface ?? "none")
+            .set("surface.session_id", options?.telemetryContext?.sessionId ?? "none")
+            .set("learner.proficiency", options?.telemetryContext?.proficiencyLevel ?? 0)
+            .set("content.target_level", options?.telemetryContext?.targetLevel ?? 0)
+            .set("content.difficulty", options?.telemetryContext?.difficulty ?? "none")
             .startTiming("total");
+        const abandon = () => event
+            .set("tts.outcome", "abandoned")
+            .endTiming("total")
+            .success()
+            .emit();
 
         try {
             if (ctx.state === 'suspended') {
                 await ctx.resume();
             }
 
-            if (thisRequestId !== requestIdRef.current || thisSequenceId !== sequenceIdRef.current) return;
+            if (thisRequestId !== requestIdRef.current || thisSequenceId !== sequenceIdRef.current) return void abandon();
 
             for (let index = startIndex; index < playableSegments.length; index++) {
-                if (thisRequestId !== requestIdRef.current || thisSequenceId !== sequenceIdRef.current) return;
+                if (thisRequestId !== requestIdRef.current || thisSequenceId !== sequenceIdRef.current) return void abandon();
 
                 const segment = playableSegments[index];
                 setIsLoading(true);
@@ -327,12 +356,12 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
 
                 const base64Audio = await loadAudio(segment.text, playbackSpeed, segment.language);
 
-                if (thisRequestId !== requestIdRef.current || thisSequenceId !== sequenceIdRef.current) return;
+                if (thisRequestId !== requestIdRef.current || thisSequenceId !== sequenceIdRef.current) return void abandon();
 
                 const audioBytes = decodeBase64ToBytes(base64Audio);
                 const audioBuffer = await decodeAudioData(audioBytes, ctx, OPENAI_AUDIO_SAMPLE_RATE);
 
-                if (thisRequestId !== requestIdRef.current || thisSequenceId !== sequenceIdRef.current) return;
+                if (thisRequestId !== requestIdRef.current || thisSequenceId !== sequenceIdRef.current) return void abandon();
 
                 const nextSegment = playableSegments[index + 1];
                 if (nextSegment) {
@@ -345,14 +374,16 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             if (thisRequestId === requestIdRef.current && thisSequenceId === sequenceIdRef.current) {
                 resetPlaybackState();
                 options?.onComplete?.();
+                event.set("tts.outcome", "completed");
                 event.endTiming("total").success().emit();
+            } else {
+                abandon();
             }
         } catch (error) {
-            if (thisRequestId === requestIdRef.current && thisSequenceId === sequenceIdRef.current) {
-                console.error("TTS Sequence Error:", error);
-                resetPlaybackState();
-                toast.error("Failed to generate speech");
-            }
+            if (thisRequestId !== requestIdRef.current || thisSequenceId !== sequenceIdRef.current) return void abandon();
+            console.error("TTS Sequence Error:", error);
+            resetPlaybackState();
+            toast.error("Failed to generate speech");
             event.endTiming("total").failure(error instanceof Error ? error : "TTS sequence failed").emit();
         }
     }, [speed, voice, getAudioContext, loadAudio, prefetchAudio, resetPlaybackState, startSource, stopActiveSource]);

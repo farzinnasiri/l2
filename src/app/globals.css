@@ -10,6 +10,7 @@ html[data-theme-color-pending="true"] body {
   html[data-reading-focus="true"] [data-navigation-dock] {
     pointer-events: none;
     opacity: 0;
+    visibility: hidden;
     transform: translateY(-0.5rem);
   }
 

@@ -41,3 +41,28 @@ export const removeLegacyCoachSessionConversationField = migrations.define({
     return { legacyChatSessionId: undefined };
   },
 });
+
+export const mergeLegacyReadingLabCoachSessions = migrations.define({
+  table: "readingLabPieces",
+  migrateOne: async (ctx, reading) => {
+    if (!reading.coachSessionId) return;
+    const legacySession = await ctx.db.get(reading.coachSessionId);
+    if (legacySession?.mode !== "reading_lab") return;
+    const conversation = await ctx.db.get(reading.sessionId);
+    if (!conversation?.coachSessionId) return;
+    const canonicalSession = await ctx.db.get(conversation.coachSessionId);
+    if (!canonicalSession || canonicalSession.mode !== "general") return;
+    const latestReading = await ctx.db
+      .query("readingLabPieces")
+      .withIndex("by_sessionId_and_createdAt", (q) => q.eq("sessionId", reading.sessionId))
+      .order("desc")
+      .first();
+    await ctx.db.patch(canonicalSession._id, {
+      readingLabSessionId: latestReading?._id,
+      historyVisible: latestReading?.status === "ready" ? true : canonicalSession.historyVisible,
+      updatedAt: Math.max(canonicalSession.updatedAt, latestReading?.updatedAt ?? 0),
+    });
+    await ctx.db.delete(legacySession._id);
+    return { coachSessionId: canonicalSession._id };
+  },
+});

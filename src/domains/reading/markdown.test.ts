@@ -34,4 +34,22 @@ describe("readingMarkdownToPlainText", () => {
       "Una scelta utile.",
     );
   });
+
+  it("preserves realistic headings, quotes, and lists when sentence text reconstructs them", () => {
+    const markdown = [
+      "## Una scelta",
+      "",
+      "> **Poca acqua**, ma *molta energia*.",
+      "",
+      "- Un orto",
+      "- Una fattoria",
+    ].join("\n");
+
+    expect(reconcileReadingMarkdown(markdown, [
+      "Una scelta",
+      "Poca acqua, ma molta energia.",
+      "Un orto",
+      "Una fattoria",
+    ])).toBe(markdown);
+  });
 });

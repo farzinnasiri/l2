@@ -17,6 +17,13 @@ export type TTSPlayOptions = {
 export type TTSSequenceOptions = TTSPlayOptions & {
   startIndex?: number;
   onComplete?: () => void;
+  telemetryContext?: {
+    surface: string;
+    sessionId?: string;
+    proficiencyLevel?: number;
+    targetLevel?: number;
+    difficulty?: string;
+  };
 };
 
 export type TTSControls = {

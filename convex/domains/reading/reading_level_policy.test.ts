@@ -13,9 +13,10 @@ describe("ReadingLevelPolicy", () => {
     expect(targetReadingLevel(6, "challenge")).toBe(6);
   });
 
-  it("rejects invalid proficiency state instead of silently generating for level 1", () => {
-    expect(() => targetReadingLevel(0, "simple")).toThrow("Invalid proficiency level");
-    expect(() => targetReadingLevel(Number.NaN, "adaptive")).toThrow("Invalid proficiency level");
+  it("clamps out-of-range proficiency input to a supported policy", () => {
+    expect(targetReadingLevel(0, "simple")).toBe(1);
+    expect(targetReadingLevel(9, "adaptive")).toBe(6);
+    expect(targetReadingLevel(Number.NaN, "adaptive")).toBe(1);
   });
 
   it("allows concrete topic vocabulary without turning the source into a lesson", () => {

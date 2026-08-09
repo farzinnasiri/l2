@@ -36,6 +36,10 @@ import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import type { ReadingLabSession } from "@/domains/reading/model";
 import { cn } from "@/lib/utils";
 import { captureReadingLabInteraction } from "@/domains/reading/client/reading-lab-observability";
+import {
+  parseReadingLabPlaybackSegmentId,
+  readingLabPlaybackSegments,
+} from "@/domains/reading/playback";
 
 type ComprehensionEstimate = "main_idea" | "few_gaps" | "partial" | "mostly_lost";
 
@@ -87,37 +91,9 @@ const comprehensionOptions = [
   icon: typeof Lightbulb;
 }>;
 
-function readingSourceSegmentId(paragraphIndex: number, sentenceIndex: number) {
-  return `reading-lab-p-${paragraphIndex}-s-${sentenceIndex}-source`;
-}
-
-function readingTranslationSegmentId(paragraphIndex: number, sentenceIndex: number) {
-  return `reading-lab-p-${paragraphIndex}-s-${sentenceIndex}-translation`;
-}
-
-function getReadingSegments(session: ReadingLabSession, includeTranslations: boolean): TTSSegment[] {
-  return (session.paragraphs ?? []).flatMap((paragraph) =>
-    paragraph.sentences.flatMap((sentence) => {
-      const sourceSegment = {
-        id: readingSourceSegmentId(paragraph.index, sentence.index),
-        text: sentence.text,
-      };
-      if (!includeTranslations) return [sourceSegment];
-      return [
-        sourceSegment,
-        {
-          id: readingTranslationSegmentId(paragraph.index, sentence.index),
-          text: sentence.translation,
-        },
-      ];
-    }),
-  );
-}
-
 function paragraphIndexForSegment(segmentId: string | null) {
   if (!segmentId) return null;
-  const match = segmentId.match(/^reading-lab-p-(\d+)-s-\d+-(?:source|translation)$/);
-  return match ? Number(match[1]) : null;
+  return parseReadingLabPlaybackSegmentId(segmentId)?.paragraphIndex ?? null;
 }
 
 export function ReadingLabReader({
@@ -128,6 +104,9 @@ export function ReadingLabReader({
   markReadError,
   onMarkRead,
   onExit,
+  proficiencyLevel,
+  savedTermIds,
+  onPracticeSavedTerms,
 }: {
   session: ReadingLabSession;
   readerContentRef: RefObject<HTMLDivElement | null>;
@@ -136,8 +115,13 @@ export function ReadingLabReader({
   markReadError: string | null;
   onMarkRead: () => Promise<boolean>;
   onExit: () => void;
+  proficiencyLevel?: number;
+  savedTermIds: string[];
+  onPracticeSavedTerms: () => void;
 }) {
   const { playSound } = useSoundEffects();
+  const { playSequence, stop: stopReadingAudio, speed } = useTTS();
+  const startReading = useMutation(api.domains.reading.lab_interface.startReading);
   const recordComprehension = useMutation(api.domains.reading.lab_interface.recordComprehension);
   const [showTranslations, setShowTranslations] = useState(false);
   const [reflectionVisible, setReflectionVisible] = useState(false);
@@ -146,8 +130,11 @@ export function ReadingLabReader({
   const [exitAfterReflection, setExitAfterReflection] = useState(false);
   const [reflectionError, setReflectionError] = useState<string | null>(null);
   const [focusMode, setFocusMode] = useState(false);
+  const [supportNeeded, setSupportNeeded] = useState(false);
+  const [startingReading, setStartingReading] = useState(false);
+  const [startReadingError, setStartReadingError] = useState<string | null>(null);
   const segments = useMemo(
-    () => getReadingSegments(session, showTranslations),
+    () => readingLabPlaybackSegments(session, showTranslations),
     [session, showTranslations],
   );
   const segmentIds = useMemo(() => segments.map((segment) => segment.id), [segments]);
@@ -176,11 +163,20 @@ export function ReadingLabReader({
     if (!selectedEstimate || savingEstimate) return;
     setSavingEstimate(true);
     try {
-      await recordComprehension({ id: session._id, estimate: selectedEstimate });
+      const result = await recordComprehension({ id: session._id, estimate: selectedEstimate });
       playSound("interaction.confirm");
       setReflectionVisible(false);
       setExitAfterReflection(false);
-      if (exitAfterReflection) onExit();
+      if (result.recommendedAction === "reread_with_support") {
+        stopReadingAudio();
+        setShowTranslations(true);
+        setSupportNeeded(true);
+        captureReadingLabInteraction(session._id, "reflection_support", {
+          "reading.comprehension_estimate": selectedEstimate,
+        });
+      } else if (exitAfterReflection) {
+        onExit();
+      }
     } catch (error) {
       playSound("notification.warning");
       setReflectionError(error instanceof Error ? error.message : "Could not save this reflection.");
@@ -197,6 +193,11 @@ export function ReadingLabReader({
     if (exitAfterReflection) onExit();
   };
 
+  const replayWithSupport = () => {
+    setSupportNeeded(false);
+    void playSequence(segments, { speedOverride: speed, startIndex: 0 });
+  };
+
   if (session.orientation && !session.startedReadingAt) {
     return (
       <article className="grid min-h-[24rem] place-items-center overflow-clip rounded-[2rem] border border-border/60 bg-background/90 px-6 text-center shadow-[0_18px_60px_-52px_rgba(0,0,0,0.65)]">
@@ -204,6 +205,29 @@ export function ReadingLabReader({
           <BookOpen className="mx-auto size-6 text-primary" />
           <h1 className="mt-4 text-2xl font-bold tracking-tight">{session.title}</h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Start with L2’s short orientation below. The reading will open when you are ready.</p>
+          <Button
+            type="button"
+            className="mt-5 rounded-full px-6"
+            disabled={startingReading}
+            onClick={async () => {
+              if (startingReading) return;
+              setStartingReading(true);
+              setStartReadingError(null);
+              try {
+                await startReading({ id: session._id });
+                playSound("overlay.open");
+              } catch (error) {
+                setStartReadingError(error instanceof Error ? error.message : "Could not open the reading.");
+                playSound("notification.error");
+              } finally {
+                setStartingReading(false);
+              }
+            }}
+          >
+            {startingReading ? <Loader2 className="animate-spin" /> : <BookOpen />}
+            Open reading
+          </Button>
+          {startReadingError && <p className="mt-3 text-sm text-destructive">{startReadingError}</p>}
         </div>
       </article>
     );
@@ -217,10 +241,11 @@ export function ReadingLabReader({
           <span>Reading</span>
         </div>
         <div className="ml-auto flex items-center gap-1">
-          <ReadingListenControl segments={segments} />
+          <ReadingListenControl segments={segments} session={session} proficiencyLevel={proficiencyLevel} />
           <button
             type="button"
             onClick={() => {
+              stopReadingAudio();
               playSound("interaction.toggle");
               setShowTranslations((value) => !value);
             }}
@@ -262,6 +287,15 @@ export function ReadingLabReader({
 
       <div className="mx-auto max-w-[46rem] px-5 pb-12 sm:px-10 sm:pb-14">
         {reflectionError && <p className="mt-4 text-sm text-destructive">{reflectionError}</p>}
+        {supportNeeded && (
+          <div className="mt-6 rounded-2xl border border-primary/20 bg-primary/5 p-4 text-sm">
+            <p className="font-semibold">Translations are on for a supported second pass.</p>
+            <p className="mt-1 text-muted-foreground">Read again at your pace, or replay the piece from the beginning.</p>
+            <Button type="button" variant="outline" onClick={replayWithSupport} className="mt-3 rounded-full">
+              <Volume2 /> Replay reading
+            </Button>
+          </div>
+        )}
 
         <div className="mt-10 border-t border-border/60 pt-6">
           {!markedRead && (
@@ -282,8 +316,13 @@ export function ReadingLabReader({
                 key="completion-actions"
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex justify-end"
+                className="flex flex-wrap justify-end gap-2"
               >
+                {savedTermIds.length > 0 && (
+                  <Button type="button" variant="outline" onClick={onPracticeSavedTerms} className="rounded-full px-6">
+                    Practice saved terms ({savedTermIds.length})
+                  </Button>
+                )}
                 <Button
                   type="button"
                   onClick={() => {
@@ -308,9 +347,11 @@ export function ReadingLabReader({
         open={reflectionVisible}
         onOpenChange={(open) => {
           if (!open && reflectionVisible) {
+            const shouldExit = exitAfterReflection;
             setSelectedEstimate(null);
             setExitAfterReflection(false);
             setReflectionVisible(false);
+            if (shouldExit) onExit();
           }
         }}
       >
@@ -339,7 +380,15 @@ export function ReadingLabReader({
   );
 }
 
-function ReadingListenControl({ segments }: { segments: TTSSegment[] }) {
+function ReadingListenControl({
+  segments,
+  session,
+  proficiencyLevel,
+}: {
+  segments: TTSSegment[];
+  session: ReadingLabSession;
+  proficiencyLevel?: number;
+}) {
   const { playSequence, stop, speed, isPlaying, isLoading, currentSpeed, activeSegmentId, sequenceIndex } = useTTS();
   const segmentIds = useMemo(() => new Set(segments.map((segment) => segment.id)), [segments]);
   const isActive = activeSegmentId !== null && segmentIds.has(activeSegmentId);
@@ -347,10 +396,17 @@ function ReadingListenControl({ segments }: { segments: TTSSegment[] }) {
   const isThisLoading = isLoading && isActive;
   const selectedSpeed = isActive ? currentSpeed ?? speed : speed;
   const startIndex = isActive && sequenceIndex !== null ? sequenceIndex : 0;
+  const telemetryContext = {
+    surface: "reading_lab",
+    sessionId: String(session._id),
+    proficiencyLevel,
+    targetLevel: session.scenario?.targetLevel,
+    difficulty: session.request.difficulty,
+  };
 
   const toggle = () => {
     if (isThisPlaying) return stop();
-    if (!isThisLoading) void playSequence(segments, { speedOverride: selectedSpeed, startIndex });
+    if (!isThisLoading) void playSequence(segments, { speedOverride: selectedSpeed, startIndex, telemetryContext });
   };
 
   return (
@@ -369,7 +425,7 @@ function ReadingListenControl({ segments }: { segments: TTSSegment[] }) {
                 <button
                   key={option.value}
                   type="button"
-                  onClick={() => void playSequence(segments, { speedOverride: option.value, startIndex })}
+                  onClick={() => void playSequence(segments, { speedOverride: option.value, startIndex, telemetryContext })}
                   className={cn(
                     "h-7 rounded-full px-2 text-[10px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                     selectedSpeed === option.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
@@ -441,7 +497,9 @@ function ReadingContent({
                 activeParagraphIndex === paragraph.index && "bg-primary/8 px-2 py-1 -mx-2",
               )}
             >
-              <ReadingMarkdownBlock markdown={paragraph.markdown ?? paragraph.text} />
+              <div data-reading-source>
+                <ReadingMarkdownBlock markdown={paragraph.markdown ?? paragraph.text} />
+              </div>
 
               <AnimatePresence initial={false}>
                 {showTranslations && (

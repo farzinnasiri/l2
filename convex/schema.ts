@@ -756,8 +756,18 @@ export default defineSchema({
     translation: v.string(),
     grammaticalContext: v.string(),
     contextTranslation: v.string(),
+    savedTermId: v.optional(v.id("terms")),
+    savedAt: v.optional(v.number()),
     createdAt: v.number(),
-  }).index("by_readingLabSessionId_and_selectionKey", ["readingLabSessionId", "selectionKey"]),
+  })
+    .index("by_readingLabSessionId_and_selectionKey", ["readingLabSessionId", "selectionKey"])
+    .index("by_readingLabSessionId_and_selectedText_and_contextSentence", [
+      "readingLabSessionId",
+      "selectedText",
+      "contextSentence",
+    ])
+    .index("by_readingLabSessionId_and_savedTermId", ["readingLabSessionId", "savedTermId"])
+    .index("by_readingLabSessionId_and_savedAt", ["readingLabSessionId", "savedAt"]),
 
   roleplaySessions: defineTable({
     learningProfileId: v.id("learningProfiles"),

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ReadingParagraph } from "./model";
 import {
+    readingLabPlaybackSegments,
+    parseReadingLabPlaybackSegmentId,
   paragraphPlaybackSegments,
   playbackPosition,
   sentencePlaybackSegments,
 } from "./playback";
+import type { ReadingLabSession } from "./model";
 
 const paragraphs: ReadingParagraph[] = [
     {
@@ -25,6 +28,29 @@ const paragraphs: ReadingParagraph[] = [
 ];
 
 describe("reading playback", () => {
+    it("assigns the learning language to source audio and English to translations", () => {
+        const session = {
+            request: { language: "Italian" },
+            paragraphs: [{
+                index: 0,
+                sentences: [{ index: 0, text: "Buongiorno.", translation: "Good morning." }],
+            }],
+        } as ReadingLabSession;
+
+        expect(readingLabPlaybackSegments(session, true)).toEqual([
+            { id: "reading-lab-p-0-s-0-source", text: "Buongiorno.", language: "Italian" },
+            { id: "reading-lab-p-0-s-0-translation", text: "Good morning.", language: "English" },
+        ]);
+    });
+
+    it("parses Reading Lab segment IDs through the shared contract", () => {
+        expect(parseReadingLabPlaybackSegmentId("reading-lab-p-2-s-4-translation")).toEqual({
+            paragraphIndex: 2,
+            sentenceIndex: 4,
+            kind: "translation",
+        });
+        expect(parseReadingLabPlaybackSegmentId("p-2-s-4")).toBeNull();
+    });
     it("keeps target and translation adjacent in both reading modes", () => {
         expect(sentencePlaybackSegments(paragraphs, true)).toEqual([
             { id: "p-0-s-0", text: "Uno." },

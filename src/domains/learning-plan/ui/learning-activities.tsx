@@ -84,6 +84,7 @@ export function TodayActivitiesCard({
     <section
       className={cn(styles.card, cardSurface, daylightShadow)}
       data-attention-active={!complete}
+      data-attention-pulsing={!complete && !engaged}
       style={attentionStyle}
       onPointerDownCapture={markEngaged}
       onFocusCapture={markEngaged}

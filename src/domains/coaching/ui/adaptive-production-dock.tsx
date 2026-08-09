@@ -187,6 +187,7 @@ export function AdaptiveProductionDock({
   });
   const inFlightRequestKeys = useRef<Partial<Record<ProductionAssistanceIntent, string>>>({});
   const engagementTimerRef = useRef<number | null>(null);
+  const automaticAdditionalOpenRef = useRef<string | null>(null);
 
   const checkRequest = requests.check;
   const currentCheckStatus = productionAssistanceCheckStatus(checkRequest);
@@ -467,9 +468,12 @@ export function AdaptiveProductionDock({
   }, [conversationAction?.openRequestKey]);
 
   useEffect(() => {
-    if (!additionalAction?.openRequestKey) return;
+    const requestKey = additionalAction?.openRequestKey;
+    if (!requestKey || automaticAdditionalOpenRef.current === requestKey) return;
+    automaticAdditionalOpenRef.current = requestKey;
     setActivePanel("secondary");
-  }, [additionalAction?.openRequestKey]);
+    additionalAction.onOpen();
+  }, [additionalAction]);
 
   useEffect(() => {
     if (!additionalAction?.closeRequestKey) return;

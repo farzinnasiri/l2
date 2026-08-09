@@ -45,6 +45,7 @@ export type CoachFlowContext =
   | {
       kind: "reading_lab";
       session: ReadingLabSession;
+      selection?: { text: string; context: string };
     };
 
 export type CoachQuickAction =

@@ -201,7 +201,7 @@ export function LanguageLevelCard({ level }: { level: LevelReadiness }) {
           >
             <AssessmentIcon className="size-4 shrink-0" />
             <span className="hidden sm:inline">
-              <AdaptiveText id={assessmentCopyId} interactive={false} />
+              <AdaptiveText id={assessmentCopyId} />
             </span>
           </button>
           <button

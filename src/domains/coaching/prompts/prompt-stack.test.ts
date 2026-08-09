@@ -56,8 +56,10 @@ describe("coach prompt stack", () => {
   });
 
   it("renders a compatible adaptive policy for every level and Coach Style", () => {
-    for (let proficiencyLevel = 1; proficiencyLevel <= 6; proficiencyLevel += 1) {
-      for (let coachStyle = 1; coachStyle <= 5; coachStyle += 1) {
+    const proficiencyLevels = [1, 2, 3, 4, 5, 6] as const;
+    const coachStyles = [1, 2, 3, 4, 5] as const;
+    for (const proficiencyLevel of proficiencyLevels) {
+      for (const coachStyle of coachStyles) {
         const prompt = buildAdaptiveCoachPolicy(profile({ proficiencyLevel, coachStyle }), "it");
         expect(prompt).toContain("HOW TO COACH THIS LEARNER");
         expect(prompt).toContain(getProficiencyLevelById(proficiencyLevel).desc);

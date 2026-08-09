@@ -1,4 +1,5 @@
-import type { AdaptiveCopyId } from "@/domains/learning-profile/adaptive-copy";
+import type { HomeGreetingCopyId } from "@/domains/learning-profile/adaptive-copy/home";
+import type { LanguageCode } from "@/domains/learning-profile/languages";
 
 export type ConsistencyMessageInput = {
   activeDaysThisWeek: number;
@@ -8,7 +9,7 @@ export type ConsistencyMessageInput = {
 
 export type HomeGreetingInput = {
   firstName: string | null;
-  languageLabel: string;
+  language: LanguageCode;
   battery: number;
   todayActivity: {
     reviewedTerms: number;
@@ -31,7 +32,7 @@ export type HomeCompanionStateInput = {
   localHour: number;
 };
 
-function named(firstName: string | null, withNameId: AdaptiveCopyId, withoutNameId: AdaptiveCopyId) {
+function named(firstName: string | null, withNameId: HomeGreetingCopyId, withoutNameId: HomeGreetingCopyId) {
   return firstName ? withNameId : withoutNameId;
 }
 
@@ -42,9 +43,9 @@ function stableIndex(seed: string, length: number) {
 }
 
 export type HomeGreetingSelection = {
-  copyId: AdaptiveCopyId;
+  copyId: HomeGreetingCopyId;
   name: string | null;
-  lang: string;
+  language: LanguageCode;
 };
 
 /**
@@ -55,7 +56,7 @@ export type HomeGreetingSelection = {
  * `{lang}` in afterward, so the same variant pool works in every language.
  */
 export function selectHomeGreeting(input: HomeGreetingInput): HomeGreetingSelection {
-  const greetings: AdaptiveCopyId[] = [];
+  const greetings: HomeGreetingCopyId[] = [];
   const { firstName, localHour } = input;
   const timeOfDay = localHour < 12 ? "morning" : localHour < 18 ? "afternoon" : localHour < 21 ? "evening" : "night";
   const activeToday = input.todayActivity.reviewedTerms > 0
@@ -114,7 +115,7 @@ export function selectHomeGreeting(input: HomeGreetingInput): HomeGreetingSelect
     input.localDateKey,
     timeOfDay,
     firstName ?? "anonymous",
-    input.languageLabel,
+    input.language,
     input.battery,
     input.daysSinceActivity ?? "new",
     activeToday ? "active" : "resting",
@@ -122,7 +123,7 @@ export function selectHomeGreeting(input: HomeGreetingInput): HomeGreetingSelect
   return {
     copyId: greetings[stableIndex(contextSeed, greetings.length)],
     name: firstName,
-    lang: input.languageLabel,
+    language: input.language,
   };
 }
 

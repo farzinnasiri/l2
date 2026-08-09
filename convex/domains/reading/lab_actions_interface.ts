@@ -54,6 +54,7 @@ const generate = action({
       .set("request.length", args.length)
       .startTiming("total");
     let pendingSession: Doc<"readingLabPieces"> | null = null;
+    let orientationAttemptCount = 0;
     try {
       const topic = boundedText(args.topic, "Topic", 500);
       const vocabularySeeds: string[] = await ctx.runQuery(internal.domains.reading.lab_seeds_interface.selectSeeds, {
@@ -114,6 +115,10 @@ const generate = action({
               scenario: storedScenario(scenario),
             });
           },
+          (count) => {
+            orientationAttemptCount = count;
+            event.set("reading.orientation_attempt_count", count);
+          },
         );
       });
 
@@ -128,7 +133,13 @@ const generate = action({
         scenario: storedScenario(generated.scenario)!,
         coachAccessClaimId: reservation.claimId,
       }) as GenerateReadingLabResult;
-      event.endTiming("total").set("reading.id", String(activeSession._id)).success();
+      event
+        .endTiming("total")
+        .set("reading.id", String(activeSession._id))
+        .set("reading.markdown_reconciliation_count", generated.markdownReconciliationCount)
+        .set("reading.orientation_fallback_used", generated.orientationFallbackUsed)
+        .set("reading.orientation_attempt_count", generated.orientationAttemptCount)
+        .success();
       await ctx.runMutation(internal.domains.coach_access.interface.consume, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       return completed;
@@ -140,6 +151,7 @@ const generate = action({
         });
       }
       event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+      event.set("reading.orientation_attempt_count", orientationAttemptCount);
       await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       throw error;

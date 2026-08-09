@@ -2,10 +2,11 @@
 
 import { Fragment, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
-import { fillGreetingPlaceholders } from "@/domains/learning-profile/adaptive-copy";
-import { useAdaptiveCopy } from "@/domains/learning-profile/ui/adaptive-text";
+import { fillGreetingPlaceholders, resolveHomeGreeting } from "@/domains/learning-profile/adaptive-copy/home";
 import type { HomeGreetingSelection } from "@/domains/home/model";
 import styles from "./home-greeting.module.css";
+import { LANGUAGES } from "@/domains/learning-profile/languages";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
 const TYPESET_SESSION_KEY = "l2:home-greeting-typeset";
 
@@ -19,7 +20,7 @@ const TYPESET_SESSION_KEY = "l2:home-greeting-typeset";
  * learner's target language depending on level.
  */
 export function HomeGreeting({ greeting, className }: { greeting: HomeGreetingSelection; className?: string }) {
-  const resolve = useAdaptiveCopy();
+  const { language: learningLanguage, profile } = useLanguage();
   // Resolved during the first client render so the words never flash their
   // final state before animating. The server renders without it, which is why
   // the wrapper suppresses its hydration warning.
@@ -34,9 +35,13 @@ export function HomeGreeting({ greeting, className }: { greeting: HomeGreetingSe
     }
   });
 
-  const phrase = resolve(greeting.copyId);
-  const text = fillGreetingPlaceholders(phrase.text, { name: greeting.name, lang: greeting.lang });
-  const english = fillGreetingPlaceholders(phrase.english, { name: greeting.name, lang: greeting.lang });
+  const phrase = resolveHomeGreeting(greeting.copyId, learningLanguage, profile?.proficiencyLevel ?? 1);
+  const language = LANGUAGES[greeting.language];
+  const text = fillGreetingPlaceholders(phrase.text, {
+    name: greeting.name,
+    lang: phrase.languageTag ? language.nativeLabel : language.label,
+  });
+  const english = fillGreetingPlaceholders(phrase.english, { name: greeting.name, lang: language.label });
   const words = text.split(" ");
 
   return (

@@ -118,9 +118,14 @@ export function PracticeSession() {
             if (version !== requestVersion.current || practiceProfileRef.current !== profileId) return;
             toast.error(error instanceof Error ? error.message : "Failed to start practice session");
             preparingSelectionKey.current = null;
+            if (explicitTermIds.length > 0) {
+                setExplicitTermIds([]);
+                autoStartedMode.current = null;
+                router.replace("/practice");
+            }
             setState('mode-selection');
         });
-    }, [explicitTermIds, learningProfileId, learningActivityId, practiceMode, sessionSize, startPracticeSession, state, user]);
+    }, [explicitTermIds, learningProfileId, learningActivityId, practiceMode, router, sessionSize, startPracticeSession, state, user]);
 
     useEffect(() => {
         if (state !== 'loading' || sessionSelection === undefined) return;
@@ -143,6 +148,11 @@ export function PracticeSession() {
                 if (version !== requestVersion.current || practiceProfileRef.current !== profileId) return;
                 if (tasksWithOptions.length === 0) {
                     toast.error("No practice tasks could be created from these terms");
+                    if (explicitTermIds.length > 0) {
+                        setExplicitTermIds([]);
+                        autoStartedMode.current = null;
+                        router.replace("/practice");
+                    }
                     setState('mode-selection');
                     return;
                 }
@@ -152,12 +162,17 @@ export function PracticeSession() {
             } catch (error) {
                 if (version !== requestVersion.current || practiceProfileRef.current !== profileId) return;
                 toast.error(error instanceof Error ? error.message : "Failed to prepare practice session");
+                if (explicitTermIds.length > 0) {
+                    setExplicitTermIds([]);
+                    autoStartedMode.current = null;
+                    router.replace("/practice");
+                }
                 setState('mode-selection');
             }
         };
 
         prepareSession();
-    }, [generatePracticeTasks, practiceSessionId, sessionSelection, state]);
+    }, [explicitTermIds, generatePracticeTasks, practiceSessionId, router, sessionSelection, state]);
 
     const handleModeSelect = useCallback((termCount: number, mode: PracticeMode) => {
         requestVersion.current += 1;
