@@ -34,6 +34,7 @@ export async function resolveHomeCoachContext(
     `${activity.title}: ${activity.status.replaceAll("_", " ")} (${activity.availability ?? "coach_window"})`
   ));
   const learningFocuses = state.learningFocuses
+    .filter((focus) => focus.count >= 2)
     .sort((left, right) => right.count - left.count)
     .slice(0, 3)
     .map((focus) => `${focus.title} (${focus.count} occurrences): ${focus.detail}`);

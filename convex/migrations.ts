@@ -1,5 +1,8 @@
 import { Migrations } from "@convex-dev/migrations";
+import { ConvexError } from "convex/values";
 import { components } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
+import { internalMutation } from "./_generated/server";
 import schema from "./schema";
 import { ensureCoachEntitlement } from "./domains/coach_access/policy";
 
@@ -64,5 +67,143 @@ export const mergeLegacyReadingLabCoachSessions = migrations.define({
     });
     await ctx.db.delete(legacySession._id);
     return { coachSessionId: canonicalSession._id };
+  },
+});
+
+type ConsolidatedFocus = {
+  canonicalIssue: string;
+  title: string;
+  detail: string;
+};
+
+const initiativeAndFollowThrough: ConsolidatedFocus = {
+  canonicalIssue: "initiative-and-follow-through",
+  title: "Take initiative and follow through",
+  detail: "Give complete replies, act on corrections, and carry the practical task to its next clear step without repeated prompting.",
+};
+
+const clarificationAndRepair: ConsolidatedFocus = {
+  canonicalIssue: "clarification-and-repair",
+  title: "Clarify uncertainty and repair misunderstandings",
+  detail: "Ask a concise clarification question, confirm corrected information, and adjust the response before continuing.",
+};
+
+const orthographyAndLanguageControl: ConsolidatedFocus = {
+  canonicalIssue: "orthography-and-language-control",
+  title: "Keep common accents and target-language forms automatic",
+  detail: "Use common accents consistently and avoid slipping into similar forms from another language.",
+};
+
+const learningFocusConsolidation: Record<string, ConsolidatedFocus | null> = {
+  "front-desk-number-first-script": initiativeAndFollowThrough,
+  "front-desk-booking-confirmation-script": initiativeAndFollowThrough,
+  "backup-dinner-solution-script": initiativeAndFollowThrough,
+  "time-and-meeting-point-confirmation": initiativeAndFollowThrough,
+  "direct-uncertainty-repair": clarificationAndRepair,
+  "booking-status-distinction": clarificationAndRepair,
+  "standard-immigration-phrasing": null,
+  "italian-accents-and-language-control": null,
+  "explicitly-complete-multi-part-replies": null,
+  "use-correct-availability-phrases": null,
+  "handle-upsell-quickly": null,
+  "tell-the-time-basic": null,
+  "use-accents-common-words": orthographyAndLanguageControl,
+};
+
+const historicalReviewConsolidation: Record<string, ConsolidatedFocus> = {
+  "Lead with the case number and urgency": initiativeAndFollowThrough,
+  "Automate the booking confirmation script": initiativeAndFollowThrough,
+  "Execute a backup dinner plan": initiativeAndFollowThrough,
+  "Automate time and meeting-point confirmations": initiativeAndFollowThrough,
+  "Handle an uncertain surname directly": clarificationAndRepair,
+  "Distinguish booking statuses precisely": clarificationAndRepair,
+  "Use accents in common questions and replies": orthographyAndLanguageControl,
+};
+
+export const consolidateLearningFocuses = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const oldFocuses = await ctx.db.query("learningActions").take(200);
+    const consolidatedIssues = new Set(Object.values(learningFocusConsolidation)
+      .filter((focus): focus is ConsolidatedFocus => focus !== null)
+      .map((focus) => focus.canonicalIssue));
+    const unknownIssues = oldFocuses
+      .filter((focus) =>
+        !(focus.canonicalIssue in learningFocusConsolidation)
+        && !consolidatedIssues.has(focus.canonicalIssue),
+      )
+      .map((focus) => focus.canonicalIssue);
+    if (unknownIssues.length > 0) {
+      throw new ConvexError(`Refusing to discard unknown learning focuses: ${unknownIssues.join(", ")}`);
+    }
+
+    const sessions = await ctx.db.query("roleplaySessions").take(500);
+    type EvidenceSource = { session: Doc<"roleplaySessions">; evidence: string };
+    const groups = new Map<string, { target: ConsolidatedFocus; sources: EvidenceSource[] }>();
+    for (const session of sessions) {
+      for (const action of session.review?.nextActions ?? []) {
+        const target = historicalReviewConsolidation[action.title];
+        if (!target) continue;
+        const groupKey = `${session.learningProfileId}:${target.canonicalIssue}`;
+        const group = groups.get(groupKey) ?? { target, sources: [] };
+        group.sources.push({ session, evidence: action.detail ?? action.title });
+        groups.set(groupKey, group);
+      }
+    }
+
+    const previousEvidence = await ctx.db.query("learningFocusEvidence").take(500);
+    for (const evidence of previousEvidence) await ctx.db.delete(evidence._id);
+    for (const focus of oldFocuses) await ctx.db.delete(focus._id);
+
+    let insertedFocuses = 0;
+    let insertedEvidence = 0;
+    for (const group of groups.values()) {
+      const sourcesBySession = new Map(group.sources.map((source) => [source.session._id, source]));
+      const sources = [...sourcesBySession.values()];
+      if (sources.length < 2) continue;
+      const first = sources[0];
+      const learningProfile = await ctx.db.get(first.session.learningProfileId);
+      if (!learningProfile) throw new ConvexError("Learning profile not found during learning focus consolidation");
+      const observedTimes = sources.map((source) => source.session.completedAt ?? source.session.updatedAt);
+      const learningFocusId = await ctx.db.insert("learningActions", {
+        learningProfileId: first.session.learningProfileId,
+        language: learningProfile.language,
+        canonicalIssue: group.target.canonicalIssue,
+        title: group.target.title,
+        detail: group.target.detail,
+        occurrenceCount: sources.length,
+        lastSeenAt: Math.max(...observedTimes),
+        createdAt: Math.min(...observedTimes),
+        updatedAt: Date.now(),
+      });
+      insertedFocuses += 1;
+      for (const source of sources) {
+        const observedAt = source.session.completedAt ?? source.session.updatedAt;
+        await ctx.db.insert("learningFocusEvidence", {
+          learningProfileId: source.session.learningProfileId,
+          learningFocusId,
+          roleplaySessionId: source.session._id,
+          evidence: source.evidence,
+          observedAt,
+          createdAt: Date.now(),
+        });
+        insertedEvidence += 1;
+      }
+    }
+
+    for (const profileId of new Set(sessions.map((session) => session.learningProfileId))) {
+      const brief = await ctx.db
+        .query("coachBriefs")
+        .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", profileId))
+        .unique();
+      if (brief) await ctx.db.patch(brief._id, { dirty: true, updatedAt: Date.now() });
+    }
+
+    return {
+      status: "consolidated",
+      removedFocuses: oldFocuses.length,
+      insertedFocuses,
+      insertedEvidence,
+    };
   },
 });

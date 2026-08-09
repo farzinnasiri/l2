@@ -10,7 +10,7 @@ import {
 import { maybeUserId } from "../identity/interface";
 import { completeLearningActivity } from "../learning_plan/evidence";
 import { calculateRoleplayPaceTargetMs } from "../../../src/domains/roleplay/pace";
-import { applyLearningFocusProposals } from "../learning_plan/learning_focus";
+import { applyLearningFocusObservation } from "../learning_plan/learning_focus";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { markCoachResultPersisted } from "../coach_access/claims";
 import { requireOwnedRoleplaySession } from "./sessions";
@@ -564,23 +564,21 @@ const finalizeReview = internalMutation({
   args: {
     id: v.id("roleplaySessions"),
     review: roleplayReviewValidator,
-    proposals: v.array(v.object({
-      actionId: v.optional(v.id("learningActions")),
+    observation: v.union(v.object({
+      learningFocusId: v.optional(v.id("learningActions")),
       canonicalIssue: v.string(),
       title: v.string(),
       detail: v.string(),
-    })),
+      evidence: v.string(),
+    }), v.null()),
   },
   handler: async (ctx, args) => {
     const { session, userId } = await requireOwnedRoleplaySession(ctx, args.id);
     if (session.status !== "completed") throw new ConvexError("Roleplay is not completed");
     if (session.review) return session;
-    const nextActions = await applyLearningFocusProposals(ctx, {
+    const nextActions = await applyLearningFocusObservation(ctx, {
       roleplaySessionId: args.id,
-      proposals: args.proposals.map(({ actionId, ...proposal }) => ({
-        ...proposal,
-        learningFocusId: actionId,
-      })),
+      observation: args.observation,
     });
     const review = { ...args.review, nextActions };
     const now = Date.now();

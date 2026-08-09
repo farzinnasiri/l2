@@ -2,16 +2,17 @@ import { v } from "convex/values";
 import { internalMutation, query } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import {
-  applyLearningFocusProposals,
+  applyLearningFocusObservation,
   listLearningFocuses,
   listLearningFocusesForReview,
 } from "./learning_focus";
 
-const proposalValidator = v.object({
+const observationValidator = v.object({
   learningFocusId: v.optional(v.id("learningActions")),
   canonicalIssue: v.string(),
   title: v.string(),
   detail: v.string(),
+  evidence: v.string(),
 });
 
 const listForReviewer = query({
@@ -30,15 +31,15 @@ const list = query({
   },
 });
 
-const applyReviewProposals = internalMutation({
+const applyReviewObservation = internalMutation({
   args: {
     roleplaySessionId: v.id("roleplaySessions"),
-    proposals: v.array(proposalValidator),
+    observation: v.union(observationValidator, v.null()),
   },
   handler: async (ctx, args) => {
-    return await applyLearningFocusProposals(ctx, {
+    return await applyLearningFocusObservation(ctx, {
       roleplaySessionId: args.roleplaySessionId,
-      proposals: args.proposals,
+      observation: args.observation,
     });
   },
 });
@@ -46,5 +47,5 @@ const applyReviewProposals = internalMutation({
 export {
   listForReviewer,
   list,
-  applyReviewProposals,
+  applyReviewObservation,
 };

@@ -19,11 +19,12 @@ const reviewTermCandidateSchema = z.object({
   contextPhrase: z.string().nullable(),
 });
 
-const reviewNextActionProposalSchema = z.object({
+const learningFocusObservationSchema = z.object({
   matchKey: z.string().nullable(),
   canonicalIssue: z.string(),
   title: z.string(),
-  detail: z.string().nullable(),
+  detail: z.string(),
+  evidence: z.string(),
 });
 
 const reviewSchema = z.object({
@@ -41,7 +42,7 @@ const reviewSchema = z.object({
   priority: z.string(),
   retryDrill: z.string(),
   termCandidates: z.array(reviewTermCandidateSchema).min(2).max(5),
-  nextActionProposals: z.array(reviewNextActionProposalSchema).min(1).max(2),
+  learningFocusObservation: learningFocusObservationSchema.nullable(),
 });
 
 export type ExistingRoleplayLearningFocus = {
@@ -109,10 +110,37 @@ Also include:
 - What is the single grammar/vocabulary priority?
 - What is one short retry drill?
 - 2-5 termCandidates worth saving. Prefer useful target-language phrases from the in-scene character lines; include learner-produced or corrected learner phrases only when they are genuinely high value. Each candidate must include a short English meaning for display and, when possible, the source sentence as contextPhrase. Do not provide grammatical analysis or a context translation.
-- 1-2 distinct nextActionProposals. These are durable practice/memory items, not praise. Write both the title and detail in English. Include target-language words or phrases only where an example or correction makes the action actionable, for example: "Use accents in common questions and replies" / "Write C'è and Sì consistently before focusing on speed."
-  - If an existing learning focus covers the same underlying issue, return its exact matchKey and canonicalIssue. You may refine title or detail only when new evidence makes the wording more precise.
-  - If no existing action covers the issue, return matchKey as null and a stable lowercase kebab-case canonicalIssue.
-  - Never invent a matchKey. Do not propose the same action twice. Do not return a count; the app tracks recurrence separately and the output schema has no count field.
+- learningFocusObservation: either null or one evidence-backed observation that may become a durable Learning Focus after it recurs in another session. Return null when this session does not provide strong evidence of a consequential, transferable issue.
+  - canonicalIssue names the broad underlying language capability or conversational behavior, not this scenario's task, script, venue, person, number, or isolated phrase. Use stable lowercase kebab-case.
+  - title and detail describe the reusable skill in concise English. They must remain useful in a different real-world scenario.
+  - evidence describes the specific behavior observed in this transcript, including a brief target-language example or correction when useful. Keep scenario-specific details here, not in canonicalIssue, title, or detail.
+  - If an existing learning focus covers the same underlying issue, return its exact matchKey and canonicalIssue. Never invent a matchKey. Otherwise return matchKey as null.
+  - Do not return an observation merely to fill the field, and do not return a count; the app establishes recurrence from distinct sessions.
+
+The following are non-exhaustive examples of the output style and level of abstraction. Choose one of these canonical issues only when it genuinely fits; otherwise create a different broad canonicalIssue in the same style:
+${JSON.stringify([
+  {
+    matchKey: null,
+    canonicalIssue: "clarification-and-repair",
+    title: "Clarify uncertainty before acting",
+    detail: "Ask a concise clarification question, confirm the correction, and then continue.",
+    evidence: "The learner guessed the surname and continued instead of asking whether it was Rossi or Rossetti.",
+  },
+  {
+    matchKey: null,
+    canonicalIssue: "initiative-and-follow-through",
+    title: "Take initiative and complete the next step",
+    detail: "Give a complete reply and carry the practical task forward without repeated prompting.",
+    evidence: "After the first booking failed, the learner acknowledged the problem but did not propose or contact the alternative venue.",
+  },
+  {
+    matchKey: null,
+    canonicalIssue: "orthography-and-language-control",
+    title: "Keep common target-language forms automatic",
+    detail: "Use common accents and target-language forms consistently during spontaneous replies.",
+    evidence: "The learner repeatedly wrote 'si' for 'sì' and used 'perfecto' instead of Italian 'perfetto'.",
+  },
+])}
 
 Be honest, specific, and not humiliating.
 Write criterion rationales in ${learningLanguageName}. English belongs in rationaleTranslation.
@@ -124,7 +152,7 @@ Keep every field short:
 - bestProducedPhrase: one target-language phrase only
 - repairMoment/priority/retryDrill: 1 short sentence each
 - termCandidates: target-language phrase plus plain English meaning
-- nextActionProposals: matchKey or null, stable canonicalIssue, short English title, and one-line English detail with target-language examples only when required
+- learningFocusObservation: null or one object with matchKey, broad canonicalIssue, short English title/detail, and one line of session-specific evidence
 Do not use mock scores. Base all scores and answers on the supplied transcript.
 `.trim();
 

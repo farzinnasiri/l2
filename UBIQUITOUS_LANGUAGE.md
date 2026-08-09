@@ -44,6 +44,7 @@
 | **Learning Plan** | The dated set of learning activities selected for one learning profile. | Mastery plan, daily plan, curriculum |
 | **Learning Activity** | One actionable item in a learning plan. | Mastery mission, mission, learning action |
 | **Learning Focus** | A recurring language issue identified from evidence and worth revisiting in later activities. | Learning action, recurring action, issue |
+| **Learning Focus Evidence** | A session-specific observation supporting one learning focus. A focus becomes active only after evidence from at least two distinct sessions. | Learning action, focus item |
 | **Activity Family** | The learning capability an activity develops, such as retrieval or production. | Mastery family, category, mode |
 | **Activity Evidence** | A durable outcome showing that a learning activity was attempted or completed. | Mastery evidence, progress event, result |
 | **Capability Memory** | The durable, learning-profile-specific evidence accumulated for one Learn with L2 target across sessions. | Mastery, tutor memory, skill score |
@@ -127,7 +128,8 @@
   may be completed by a practice, reading, capture, guided-learning, or roleplay
   outcome.
 - A **Learning Focus** belongs to one **Learning Profile** and may influence
-  later learning-activity selection; it is not itself an activity or evidence.
+  later learning-activity selection; it is supported by **Learning Focus
+  Evidence** from distinct sessions and is not itself an activity.
 - An **Exposure Entry** belongs to one **Learning Profile** and produces
   **Effective Exposure Minutes** from its duration and **Comprehension
   Estimate**; it can influence the **Language Battery** and later plan

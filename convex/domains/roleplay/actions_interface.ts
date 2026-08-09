@@ -653,7 +653,7 @@ HOW TO REVIEW IT
         ...(candidate.contextPhrase ? { contextPhrase: candidate.contextPhrase } : {}),
       })),
     };
-    delete (review as { nextActionProposals?: unknown }).nextActionProposals;
+    delete (review as { learningFocusObservation?: unknown }).learningFocusObservation;
 
     const criteria = review.criteria.map((criterion) => ({
       ...criterion,
@@ -667,15 +667,19 @@ HOW TO REVIEW IT
     return await ctx.runMutation(internal.domains.roleplay.interface.finalizeReview, {
       id: args.roleplaySessionId,
       review: { ...review, criteria, score },
-      proposals: generatedReview.nextActionProposals.map((proposal) => {
-        const learningFocusId = proposal.matchKey ? learningFocusIds.get(proposal.matchKey) : undefined;
-        return {
-          ...(learningFocusId ? { learningFocusId } : {}),
-          canonicalIssue: proposal.canonicalIssue,
-          title: proposal.title,
-          detail: proposal.detail ?? "",
-        };
-      }),
+      observation: generatedReview.learningFocusObservation
+        ? (() => {
+            const observation = generatedReview.learningFocusObservation;
+            const learningFocusId = observation.matchKey ? learningFocusIds.get(observation.matchKey) : undefined;
+            return {
+              ...(learningFocusId ? { learningFocusId } : {}),
+              canonicalIssue: observation.canonicalIssue,
+              title: observation.title,
+              detail: observation.detail,
+              evidence: observation.evidence,
+            };
+          })()
+        : null,
     }) as Doc<"roleplaySessions"> | null;
 }
 

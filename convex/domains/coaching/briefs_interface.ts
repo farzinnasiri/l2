@@ -26,7 +26,7 @@ const getFresh = internalMutation({
       ctx.db.query("coachAppointmentOccurrences").withIndex("by_learningProfileId_and_startAt", (q) => q.eq("learningProfileId", args.learningProfileId).gte("startAt", now - 28 * 86_400_000).lte("startAt", now)).order("desc").take(8),
       ctx.db.query("coachAppointmentOccurrences").withIndex("by_learningProfileId_and_startAt", (q) => q.eq("learningProfileId", args.learningProfileId).gt("startAt", now)).order("asc").take(8),
       ctx.db.query("masteryMissions").withIndex("by_learningProfileId_and_status_and_completedAt", (q) => q.eq("learningProfileId", args.learningProfileId).eq("status", "completed").gte("completedAt", now - 14 * 86_400_000)).order("desc").take(120),
-      ctx.db.query("learningActions").withIndex("by_learningProfileId_and_lastSeenAt", (q) => q.eq("learningProfileId", args.learningProfileId)).order("desc").take(5),
+      ctx.db.query("learningActions").withIndex("by_learningProfileId_and_lastSeenAt", (q) => q.eq("learningProfileId", args.learningProfileId)).order("desc").take(50),
     ]);
     const timeZone = schedule?.timeZone ?? "UTC";
     const today = localDateAt(now, timeZone);
@@ -72,7 +72,10 @@ const getFresh = internalMutation({
       currentWeekCoachCompleted: split(currentWeek, "coach_window"),
       previousWeekAnytimeCompleted: split(previousWeek, "anytime"),
       previousWeekCoachCompleted: split(previousWeek, "coach_window"),
-      recentLearningActions: actions.map((action) => ({ title: action.title, detail: action.detail, count: action.occurrenceCount })),
+      recentLearningActions: actions
+        .filter((action) => action.occurrenceCount >= 2)
+        .slice(0, 5)
+        .map((action) => ({ title: action.title, detail: action.detail, count: action.occurrenceCount })),
       activeDays,
       relationshipStance,
       cueKey,

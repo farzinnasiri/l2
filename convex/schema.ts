@@ -290,6 +290,17 @@ export default defineSchema({
     .index("by_learningProfileId_and_lastSeenAt", ["learningProfileId", "lastSeenAt"])
     .index("by_learningProfileId_and_canonicalIssue", ["learningProfileId", "canonicalIssue"]),
 
+  learningFocusEvidence: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    learningFocusId: v.id("learningActions"),
+    roleplaySessionId: v.id("roleplaySessions"),
+    evidence: v.string(),
+    observedAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_learningFocusId_and_roleplaySessionId", ["learningFocusId", "roleplaySessionId"])
+    .index("by_learningProfileId_and_observedAt", ["learningProfileId", "observedAt"]),
+
   aiUsage: defineTable({
     userId: v.id("users"),
     date: v.string(),
