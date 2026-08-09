@@ -336,7 +336,7 @@ function HomeL2Companion({
     const experience = useMemo<OmnipresentCoachExperience>(() => ({
         scopeKey: "home",
         contextLabel: "Home",
-        placeholder: "Ask about your next move…",
+        placeholder: "Ask about today…",
         expression,
         surface: { kind: "home", ...timeContext },
         prompts: [

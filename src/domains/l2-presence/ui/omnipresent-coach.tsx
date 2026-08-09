@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowDown, ArrowUp, Loader2, Mic, Square, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Loader2, Maximize2, Mic, Minimize2, Square, X } from "lucide-react";
 import { useAction } from "convex/react";
 import { toast } from "sonner";
 import type {
@@ -60,6 +60,7 @@ export function OmnipresentCoach({
   const reduceMotion = useReducedMotion();
   const { language } = useLanguage();
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [anchor, setAnchor] = useState<L2CompanionAnchor>({ edge: "right", left: 0, top: 160, size: 82 });
   const [dragging, setDragging] = useState(false);
   const [draft, setDraft] = useState("");
@@ -85,7 +86,7 @@ export function OmnipresentCoach({
   const placeholder = activation?.placeholder ?? experience.placeholder;
   const prompts = activation?.prompts ?? experience.prompts;
 
-  const trackPanelInteraction = useCallback((action: "open" | "close", source: string) => {
+  const trackPanelInteraction = useCallback((action: "open" | "close" | "expand" | "shrink", source: string) => {
     const event = createWideEvent("omnipresent_coach_interaction")
       .set("coach.action", action)
       .set("coach.source", source)
@@ -285,6 +286,7 @@ export function OmnipresentCoach({
             aria-modal="false"
             data-edge={anchor.edge}
             data-dragging={dragging}
+            data-expanded={expanded}
             className={styles.panel}
             layout="size"
             style={{
@@ -307,6 +309,19 @@ export function OmnipresentCoach({
           >
             <header className="flex items-center gap-3 border-b border-border/70 px-4 py-3">
               <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{contextLabel}</h2>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextExpanded = !expanded;
+                  setExpanded(nextExpanded);
+                  trackPanelInteraction(nextExpanded ? "expand" : "shrink", "header_button");
+                }}
+                className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,transform] duration-[var(--duration-fast)] hover:bg-muted hover:text-foreground active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={expanded ? "Shrink L2 coach" : "Expand L2 coach"}
+                aria-pressed={expanded}
+              >
+                {expanded ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+              </button>
               <button
                 type="button"
                 onClick={() => closeCoach()}
@@ -418,7 +433,7 @@ export function OmnipresentCoach({
                   </motion.div>
                 )}
               </AnimatePresence>
-              <div className={COMPOSER_SURFACE_CLASS}>
+              <div className={cn(COMPOSER_SURFACE_CLASS, styles.composerSurface)}>
                 {isRecording && audioStream ? (
                   <div className="flex h-[54px] min-w-0 flex-1 items-center self-center px-4">
                     <LiveWaveform

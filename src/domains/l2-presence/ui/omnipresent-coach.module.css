@@ -2,18 +2,22 @@
   --anchor-left: calc(100vw - 98px);
   --anchor-top: 16px;
   --anchor-size: 82px;
+  --panel-width: 22.5rem;
+  --panel-half-width: 11.25rem;
+  --panel-max-height: 31.5rem;
+  --panel-radius: 18px;
   --panel-bottom-clearance: 7rem;
   --panel-top: clamp(16px, var(--anchor-top), max(16px, calc(100dvh - 18.5rem - var(--panel-bottom-clearance))));
   position: fixed;
   z-index: 65;
   top: var(--panel-top);
   display: flex;
-  width: min(22.5rem, calc(100vw - 8.5rem));
-  max-height: min(31.5rem, calc(100dvh - var(--panel-top) - var(--panel-bottom-clearance)));
+  width: min(var(--panel-width), calc(100vw - 8.5rem));
+  max-height: min(var(--panel-max-height), calc(100dvh - var(--panel-top) - var(--panel-bottom-clearance)));
   flex-direction: column;
   overflow: hidden;
   border: 1px solid color-mix(in oklch, var(--border) 88%, var(--foreground) 12%);
-  border-radius: 18px;
+  border-radius: var(--panel-radius);
   background: color-mix(in oklch, var(--card) 96%, transparent);
   box-shadow:
     0 20px 50px color-mix(in oklch, var(--foreground) 18%, transparent),
@@ -22,6 +26,12 @@
   transition:
     inset 160ms var(--ease-out-quint),
     max-height 160ms var(--ease-out-quint);
+}
+
+.panel[data-expanded="true"] {
+  --panel-width: 32rem;
+  --panel-half-width: 16rem;
+  --panel-max-height: 40rem;
 }
 
 .panel[data-dragging="true"] {
@@ -41,8 +51,8 @@
 .panel[data-edge="top"] {
   top: calc(var(--anchor-top) + var(--anchor-size) + 18px);
   right: auto;
-  left: clamp(16px, calc(var(--anchor-left) + var(--anchor-size) / 2 - 11.25rem), calc(100vw - 22.5rem - 16px));
-  max-height: min(31.5rem, calc(100dvh - var(--anchor-top) - var(--anchor-size) - 18px - var(--panel-bottom-clearance)));
+  left: clamp(16px, calc(var(--anchor-left) + var(--anchor-size) / 2 - var(--panel-half-width)), calc(100vw - var(--panel-width) - 16px));
+  max-height: min(var(--panel-max-height), calc(100dvh - var(--anchor-top) - var(--anchor-size) - 18px - var(--panel-bottom-clearance)));
 }
 
 .messages {
@@ -65,6 +75,10 @@
   backdrop-filter: blur(12px);
 }
 
+.composerSurface {
+  border-radius: var(--panel-radius);
+}
+
 .latestButtonWrap {
   position: absolute;
   top: -25px;
@@ -82,5 +96,9 @@
     width: auto;
     max-height: min(30rem, calc(100dvh - 9rem - env(safe-area-inset-bottom)));
     border-radius: 18px;
+  }
+
+  .panel[data-edge][data-expanded="true"] {
+    max-height: min(40rem, calc(100dvh - 9rem - env(safe-area-inset-bottom)));
   }
 }
