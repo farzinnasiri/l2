@@ -402,6 +402,26 @@ const setStatus = mutation({
   },
 });
 
+const restoreFromArchive = mutation({
+  args: { id: v.id("digestItems") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { reading: item, userId } = await requireOwnedReading(ctx, args.id);
+    await ctx.db.patch(args.id, {
+      status: "unread",
+      readProgress: 0,
+      currentSentenceIndex: 0,
+      lastReadAt: null,
+      completedAt: null,
+    });
+    await emitSuccess(ctx, "reading_restore", String(userId), {
+      "content.id": String(item._id),
+      "content.origin": item.origin ?? "daily",
+    });
+    return null;
+  },
+});
+
 const updateTitle = mutation({
   args: { id: v.id("digestItems"), title: v.string() },
   returns: v.null(),
@@ -455,6 +475,7 @@ export {
   failGeneration,
   updateProgress,
   setStatus,
+  restoreFromArchive,
   updateTitle,
   toggleBookmark,
   softDelete,

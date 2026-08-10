@@ -250,7 +250,6 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                                 onPrev={goPrevSentence}
                                 playbackSegments={sentencePlayback}
                                 playbackStartIndex={sentenceIndex * (showTranslation ? 2 : 1)}
-                                onPlaybackComplete={handleFinish}
                             />
                         )}
 
@@ -267,7 +266,6 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                                 onPrev={goPrevParagraph}
                                 playbackSegments={sentencePlayback}
                                 playbackStartIndex={paragraphSentenceStartIndex}
-                                onPlaybackComplete={handleFinish}
                             />
                         )}
 
@@ -284,7 +282,6 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                                                 <SequenceListeningControls
                                                     segments={sentencePlayback}
                                                     label="article"
-                                                    onComplete={handleFinish}
                                                 />
                                             )}
                                         </ReaderActions>
@@ -295,7 +292,6 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                                     paragraphs={reading.paragraphs}
                                     showTranslation={showTranslation}
                                     playbackSegments={sentencePlayback}
-                                    onPlaybackComplete={handleFinish}
                                 />
 
                                 {/* Finish button for article mode */}
@@ -398,7 +394,6 @@ interface SentenceViewProps {
     onPrev: () => void;
     playbackSegments: TTSSegment[];
     playbackStartIndex: number;
-    onPlaybackComplete: () => void;
 }
 
 function SentenceView({
@@ -411,7 +406,6 @@ function SentenceView({
     onPrev,
     playbackSegments,
     playbackStartIndex,
-    onPlaybackComplete,
 }: SentenceViewProps) {
     return (
         <motion.div
@@ -467,7 +461,6 @@ function SentenceView({
                             segments={playbackSegments}
                             label="sentence"
                             startIndex={playbackStartIndex}
-                            onComplete={onPlaybackComplete}
                         />
                     )}
                 </ReaderActions>
@@ -499,7 +492,6 @@ interface ParagraphViewProps {
     onPrev: () => void;
     playbackSegments: TTSSegment[];
     playbackStartIndex: number;
-    onPlaybackComplete: () => void;
 }
 
 function ParagraphView({
@@ -512,7 +504,6 @@ function ParagraphView({
     onPrev,
     playbackSegments,
     playbackStartIndex,
-    onPlaybackComplete,
 }: ParagraphViewProps) {
     return (
         <motion.div
@@ -527,7 +518,6 @@ function ParagraphView({
                     visibleSegmentIds={current.sentences.map((sentence, sentenceIndex) => (
                         sentenceSegmentId(index, sentenceIndex)
                     ))}
-                    onComplete={onPlaybackComplete}
                 >
                     <p className="text-lg leading-relaxed select-text cursor-text">
                         {current.sentences.map((sentence) => sentence.text).join(" ")}
@@ -574,7 +564,6 @@ function ParagraphView({
                             segments={playbackSegments}
                             label="paragraph"
                             startIndex={playbackStartIndex}
-                            onComplete={onPlaybackComplete}
                         />
                     )}
                 </ReaderActions>
@@ -600,10 +589,9 @@ interface ArticleViewProps {
     paragraphs: ReadingParagraph[];
     showTranslation: boolean;
     playbackSegments: TTSSegment[];
-    onPlaybackComplete: () => void;
 }
 
-function ArticleView({ paragraphs, showTranslation, playbackSegments, onPlaybackComplete }: ArticleViewProps) {
+function ArticleView({ paragraphs, showTranslation, playbackSegments }: ArticleViewProps) {
     return (
         <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -613,7 +601,6 @@ function ArticleView({ paragraphs, showTranslation, playbackSegments, onPlayback
         >
             <SentencePlaybackText
                 segments={playbackSegments}
-                onComplete={onPlaybackComplete}
                 className="space-y-7"
             >
                 {paragraphs.map((p, idx) => (

@@ -307,6 +307,7 @@ export default function FeedPage() {
                                                 reading={reading}
                                                 onClick={() => handleReadingClick(reading)}
                                                 onUnreadStateChange={refreshUnreadCount}
+                                                showRestoreAction={activeTab === 'archive'}
                                             />
                                         ))}
                                 </AnimatePresence>

@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Bookmark, BookmarkCheck, Check, Clock, ExternalLink, Pencil, Trash2, X } from "lucide-react";
+import { ArchiveRestore, Bookmark, BookmarkCheck, Check, Clock, ExternalLink, Pencil, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Reading } from "@/domains/reading/model";
 import { useAuth } from "@/domains/identity/ui/auth-context";
@@ -18,17 +18,20 @@ interface ReadingCardProps {
     reading: Reading;
     onClick: () => void;
     onUnreadStateChange: () => Promise<void>;
+    showRestoreAction?: boolean;
 }
 
-export function ReadingCard({ reading, onClick, onUnreadStateChange }: ReadingCardProps) {
+export function ReadingCard({ reading, onClick, onUnreadStateChange, showRestoreAction = false }: ReadingCardProps) {
     const { playSound } = useSoundEffects();
     const { user } = useAuth();
     const [isDeleting, setIsDeleting] = React.useState(false);
+    const [isRestoring, setIsRestoring] = React.useState(false);
     const [isEditingTitle, setIsEditingTitle] = React.useState(false);
     const [isSavingTitle, setIsSavingTitle] = React.useState(false);
     const [draftTitle, setDraftTitle] = React.useState(reading.title);
     const toggleBookmark = useMutation(api.domains.reading.interface.toggleBookmark);
     const softDelete = useMutation(api.domains.reading.interface.softDelete);
+    const restoreFromArchive = useMutation(api.domains.reading.interface.restoreFromArchive);
     const updateTitle = useMutation(api.domains.reading.interface.updateTitle);
 
     React.useEffect(() => setDraftTitle(reading.title), [reading.title]);
@@ -62,6 +65,22 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange }: ReadingCa
         await softDelete({ id: reading.id as Id<"digestItems"> });
         await onUnreadStateChange();
         playSound("notification.success");
+    };
+
+    const handleRestore = async (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!user?.uid || isRestoring) return;
+
+        setIsRestoring(true);
+        try {
+            await restoreFromArchive({ id: reading.id as Id<"digestItems"> });
+            await onUnreadStateChange();
+            playSound("interaction.confirm");
+        } catch {
+            setIsRestoring(false);
+            playSound("notification.error");
+            toast.error("Couldn’t restore this reading.");
+        }
     };
 
     const handleOpenKeyDown = (e: React.KeyboardEvent) => {
@@ -245,14 +264,25 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange }: ReadingCa
                     )}
                 </div>
 
-                {/* Delete button */}
-                <button
-                    onClick={handleDelete}
-                    aria-label={`Delete ${reading.title}`}
-                    className={`${ICON_BUTTON} text-muted-foreground hover:bg-red-500/10 hover:text-red-500`}
-                >
-                    <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-1">
+                    {showRestoreAction && (
+                        <button
+                            onClick={handleRestore}
+                            disabled={isRestoring}
+                            aria-label={`Restore ${reading.title} and reset reading progress`}
+                            className={`${ICON_BUTTON} text-muted-foreground hover:bg-primary/10 hover:text-primary disabled:opacity-50`}
+                        >
+                            <ArchiveRestore className="w-4 h-4" />
+                        </button>
+                    )}
+                    <button
+                        onClick={handleDelete}
+                        aria-label={`Delete ${reading.title}`}
+                        className={`${ICON_BUTTON} text-muted-foreground hover:bg-red-500/10 hover:text-red-500`}
+                    >
+                        <Trash2 className="w-4 h-4" />
+                    </button>
+                </div>
             </div>
         </motion.div>
     );
