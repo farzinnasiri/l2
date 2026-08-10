@@ -31,6 +31,7 @@ export function SequenceListeningControls({
   onComplete,
   telemetryContext,
   showLabel = false,
+  positionDisplay = "count",
 }: {
   segments: TTSSegment[];
   label: string;
@@ -38,6 +39,7 @@ export function SequenceListeningControls({
   onComplete?: () => void;
   telemetryContext?: TelemetryContext;
   showLabel?: boolean;
+  positionDisplay?: "count" | "progress";
 }) {
   const reduceMotion = useReducedMotion();
   const playableSegments = useMemo(
@@ -105,6 +107,9 @@ export function SequenceListeningControls({
   const selectedSpeedIndex = PLAYBACK_SPEEDS.findIndex((option) => option.value === selectedSpeed);
   const nextSpeed = PLAYBACK_SPEEDS[(selectedSpeedIndex + 1) % PLAYBACK_SPEEDS.length];
   const isEngaged = isActive && (isThisPlaying || isThisPaused || isThisLoading);
+  const progressPercent = Math.round(
+    ((navigation.currentPosition + 1) / Math.max(navigation.navigationIndexes.length, 1)) * 100,
+  );
   const primaryLabel = isThisPlaying
     ? `Pause ${label} audio`
     : isThisPaused
@@ -142,6 +147,7 @@ export function SequenceListeningControls({
         className={cn(
           "flex h-9 shrink-0 items-center justify-center gap-2 rounded-full px-2.5 text-xs font-semibold transition-colors active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
           isEngaged ? "text-primary" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+          (isEngaged || showLabel) && "sm:w-24",
         )}
       >
         {isThisLoading ? (
@@ -175,12 +181,29 @@ export function SequenceListeningControls({
             >
               <ChevronRight className="size-4" />
             </button>
-            <span
-              className="min-w-9 px-1 text-center text-[11px] font-semibold tabular-nums text-muted-foreground"
-              aria-label={`Sentence ${navigation.currentPosition + 1} of ${navigation.navigationIndexes.length}`}
-            >
-              {navigation.currentPosition + 1}/{navigation.navigationIndexes.length}
-            </span>
+            {positionDisplay === "progress" ? (
+              <div
+                className="mx-2 h-1.5 w-24 overflow-hidden rounded-full bg-primary/15"
+                role="progressbar"
+                aria-label="Listening progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progressPercent}
+              >
+                <motion.div
+                  className="h-full rounded-full bg-primary"
+                  animate={{ width: `${progressPercent}%` }}
+                  transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                />
+              </div>
+            ) : (
+              <span
+                className="min-w-9 px-1 text-center text-[11px] font-semibold tabular-nums text-muted-foreground"
+                aria-label={`Sentence ${navigation.currentPosition + 1} of ${navigation.navigationIndexes.length}`}
+              >
+                {navigation.currentPosition + 1}/{navigation.navigationIndexes.length}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => playFrom(navigation.navigationIndexes[navigation.currentPosition], "speed", nextSpeed.value)}

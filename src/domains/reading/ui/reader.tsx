@@ -13,6 +13,7 @@ import {
     AlignLeft,
     FileText,
     ExternalLink,
+    Headphones,
     MessageCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -62,7 +63,11 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
         goPrevSentence,
         handleBookmark,
         handleFinish,
+        handleListenFirst,
+        handleListenFirstComplete,
+        handleRevealReading,
         handleStart,
+        listenFirstComplete,
         mode,
         paragraphIndex,
         phase,
@@ -82,6 +87,7 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
         onDiscuss,
     });
     const sentencePlayback = sentencePlaybackSegments(reading.paragraphs, showTranslation);
+    const listenFirstPlayback = sentencePlaybackSegments(reading.paragraphs, false);
     const paragraphSentenceStartIndex = reading.paragraphs
         .slice(0, paragraphIndex)
         .reduce((total, paragraph) => total + paragraph.sentences.length, 0)
@@ -143,33 +149,35 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                             />
                         </div>
                         <p className="text-xs text-muted-foreground text-right mt-1">
-                            {progress}% complete
+                            {phase === "listening" ? "Listening preview · progress paused" : `${progress}% complete`}
                         </p>
                     </div>
 
                     {/* Mode selector */}
-                    <div className={`${CONTROL_PILL} mx-auto mt-6 flex w-fit gap-1`}>
-                        {READING_CONFIG.readingModes.map((m) => {
-                            const Icon = MODE_ICONS[m];
-                            const isActive = mode === m;
+                    {phase !== "listening" && (
+                        <div className={`${CONTROL_PILL} mx-auto mt-6 flex w-fit gap-1`}>
+                            {READING_CONFIG.readingModes.map((m) => {
+                                const Icon = MODE_ICONS[m];
+                                const isActive = mode === m;
 
-                            return (
-                                <button
-                                    key={m}
-                                    onClick={() => setMode(m)}
-                                    className={cn(
-                                        "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all",
-                                        isActive
-                                            ? "bg-primary text-primary-foreground shadow-sm"
-                                            : "text-muted-foreground hover:text-foreground"
-                                    )}
-                                >
-                                    <Icon className="w-4 h-4" />
-                                    <span className="capitalize">{m}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
+                                return (
+                                    <button
+                                        key={m}
+                                        onClick={() => setMode(m)}
+                                        className={cn(
+                                            "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all",
+                                            isActive
+                                                ? "bg-primary text-primary-foreground shadow-sm"
+                                                : "text-muted-foreground hover:text-foreground"
+                                        )}
+                                    >
+                                        <Icon className="w-4 h-4" />
+                                        <span className="capitalize">{m}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -230,8 +238,79 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                                             </div>
                                         </div>
                                     )}
-                                    <Button onClick={handleStart} size="lg" className="rounded-full px-8">
-                                        Start Reading
+                                    <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+                                        <Button onClick={handleStart} size="lg" className="rounded-full px-8">
+                                            Start Reading
+                                        </Button>
+                                        {FEATURES.TTS_ENABLED && (
+                                            <>
+                                                <span className="text-sm text-muted-foreground">or</span>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="lg"
+                                                    className="rounded-full px-8"
+                                                    onClick={handleListenFirst}
+                                                >
+                                                    <Headphones className="size-4" />
+                                                    Listen first
+                                                </Button>
+                                            </>
+                                        )}
+                                    </div>
+                                    {FEATURES.TTS_ENABLED && (
+                                        <p className="mx-auto mt-4 max-w-sm text-xs leading-5 text-muted-foreground">
+                                            Listen without seeing the text, then reveal it to read. This preview won&apos;t affect your progress.
+                                        </p>
+                                    )}
+                                </div>
+                            </motion.div>
+                        )}
+
+                        {/* Listening preview */}
+                        {phase === "listening" && (
+                            <motion.div
+                                key="listening"
+                                initial={{ opacity: 0, y: 20 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -20 }}
+                                className="flex min-h-[50vh] flex-col items-center justify-center text-center"
+                            >
+                                <div className={cn(SURFACE_CARD, "w-full max-w-md p-8")}>
+                                    <div className="mx-auto grid size-14 place-items-center rounded-full bg-primary/10 text-primary">
+                                        <Headphones className="size-6" />
+                                    </div>
+                                    <h2 className="mt-5 text-2xl font-bold">Listen before you read</h2>
+                                    <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+                                        Follow the sound and overall meaning.
+                                    </p>
+
+                                    <div className="mt-6 flex justify-center">
+                                        <SequenceListeningControls
+                                            segments={listenFirstPlayback}
+                                            label="listening preview"
+                                            onComplete={handleListenFirstComplete}
+                                            telemetryContext={{
+                                                surface: "reading_listen_first",
+                                                sessionId: String(reading.id),
+                                            }}
+                                            positionDisplay="progress"
+                                            showLabel
+                                        />
+                                    </div>
+
+                                    <p className="mt-5 text-sm font-medium text-foreground">
+                                        {listenFirstComplete
+                                            ? "You’ve heard the whole reading."
+                                            : "The text will stay hidden while you listen."}
+                                    </p>
+                                    <Button
+                                        type="button"
+                                        size="lg"
+                                        className="mt-5 rounded-full px-8"
+                                        onClick={handleRevealReading}
+                                    >
+                                        Show text
                                     </Button>
                                 </div>
                             </motion.div>
@@ -372,7 +451,7 @@ function ReaderActions({
                 <Languages className="h-5 w-5" />
             </button>
             {countLabel && (
-                <span className="hidden px-3 text-sm font-medium text-muted-foreground sm:inline">
+                <span className="hidden min-w-16 whitespace-nowrap px-3 text-center text-sm font-medium text-muted-foreground sm:inline">
                     {countLabel}
                 </span>
             )}

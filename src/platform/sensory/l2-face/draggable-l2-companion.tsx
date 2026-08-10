@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 const EDGE_GAP = 16;
 const DEFAULT_TOP_RATIO = 0.28;
 const POSITION_KEY = "l2:companion-position";
+/** Movement below this reads as a tap that happened to wobble, not a drag. */
+const TAP_MOVEMENT_TOLERANCE = 4;
 
 type StoredPosition = {
   edge: "left" | "right" | "top";
@@ -76,6 +78,7 @@ export function DraggableL2Companion({
   const boundsRef = useRef<HTMLDivElement>(null);
   const companionRef = useRef<HTMLDivElement>(null);
   const movementSequenceRef = useRef(0);
+  const movedWhileDraggingRef = useRef(false);
   const reduceMotion = useReducedMotion();
   const x = useMotionValue(-200);
   const y = useMotionValue(-200);
@@ -139,7 +142,7 @@ export function DraggableL2Companion({
       onDraggingChange?.(false);
       return;
     }
-    if (Math.hypot(info.offset.x, info.offset.y) < 4) {
+    if (Math.hypot(info.offset.x, info.offset.y) < TAP_MOVEMENT_TOLERANCE) {
       placeFromPreference(readStoredPosition());
       onDraggingChange?.(false);
       return;
@@ -172,7 +175,25 @@ export function DraggableL2Companion({
     onActivate();
   };
 
-  const trackDrag = () => {
+  /**
+   * `onTap` fires on pointer-up whenever the pointer is still over the element,
+   * which it always is at the end of a drag — so dropping L2 somewhere would
+   * otherwise also open the conversation. A ref rather than state because the
+   * tap handler runs in the same tick as the drop and would read a stale value.
+   */
+  const activateFromTap = () => {
+    if (movedWhileDraggingRef.current) {
+      movedWhileDraggingRef.current = false;
+      return;
+    }
+    if (settling) return;
+    onActivate?.();
+  };
+
+  const trackDrag = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (Math.hypot(info.offset.x, info.offset.y) >= TAP_MOVEMENT_TOLERANCE) {
+      movedWhileDraggingRef.current = true;
+    }
     const rect = companionRef.current?.getBoundingClientRect();
     if (!rect) return;
     const maxLeft = Math.max(EDGE_GAP, window.innerWidth - rect.width - EDGE_GAP);
@@ -195,6 +216,7 @@ export function DraggableL2Companion({
         dragMomentum={false}
         onDragStart={dragEnabled ? () => {
           movementSequenceRef.current += 1;
+          movedWhileDraggingRef.current = false;
           x.stop();
           y.stop();
           setSettling(false);
@@ -202,7 +224,7 @@ export function DraggableL2Companion({
         } : undefined}
         onDrag={dragEnabled ? trackDrag : undefined}
         onDragEnd={dragEnabled ? settle : undefined}
-        onTap={settling ? undefined : onActivate}
+        onTap={activateFromTap}
         onKeyDown={activateFromKeyboard}
         style={{ x, y }}
         animate={{ opacity: ready && !hiddenWhileExpanded ? 1 : 0 }}

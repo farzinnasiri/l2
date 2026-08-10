@@ -15,7 +15,7 @@ import { playbackPosition } from "../playback";
 
 const MAX_SELECTION_WORDS = 5;
 
-export type ReadingPhase = "start" | "reading" | "end";
+export type ReadingPhase = "start" | "listening" | "reading" | "end";
 
 type ReaderSessionInput = {
   reading: Reading;
@@ -45,6 +45,7 @@ export function useReaderSession({
   const [phase, setPhase] = useState<ReadingPhase>("start");
   const [mode, setMode] = useState<ReadingMode>(READING_CONFIG.defaultReadingMode);
   const [showTranslation, setShowTranslation] = useState(false);
+  const [listenFirstComplete, setListenFirstComplete] = useState(false);
   const [sentenceIndex, setSentenceIndex] = useState(0);
   const [paragraphIndex, setParagraphIndex] = useState(0);
   const [selection, setSelection] = useState<ReadingSelection | null>(null);
@@ -121,7 +122,7 @@ export function useReaderSession({
   }, [activeSourceSegmentId, allSentences, mode, phase]);
 
   const calculateProgress = useCallback(() => {
-    if (phase === "start") return 0;
+    if (phase === "start" || phase === "listening") return 0;
     if (phase === "end") return 100;
     if (mode === "sentence") return Math.round((sentenceIndex / totalSentences) * 100);
     if (mode === "paragraph") return Math.round((paragraphIndex / totalParagraphs) * 100);
@@ -179,7 +180,7 @@ export function useReaderSession({
     setShowTranslation((visible) => !visible);
   }, [playSound]);
 
-  const handleStart = () => {
+  const handleStart = useCallback(() => {
     playSound("navigation.forward");
     createWideEvent("content_read_start")
       .set("content.id", reading.id)
@@ -192,7 +193,21 @@ export function useReaderSession({
       .success()
       .emit();
     setPhase("reading");
-  };
+  }, [mode, playSound, reading.estimatedReadTime, reading.id, reading.medium, reading.wordCount, totalParagraphs, totalSentences]);
+
+  const handleListenFirst = useCallback(() => {
+    setListenFirstComplete(false);
+    setPhase("listening");
+  }, []);
+
+  const handleListenFirstComplete = useCallback(() => {
+    setListenFirstComplete(true);
+  }, []);
+
+  const handleRevealReading = useCallback(() => {
+    stopTTS();
+    handleStart();
+  }, [handleStart, stopTTS]);
 
   const handleFinish = async () => {
     if (completionStarted.current) return;
@@ -233,7 +248,11 @@ export function useReaderSession({
     goPrevSentence,
     handleBookmark,
     handleFinish,
+    handleListenFirst,
+    handleListenFirstComplete,
+    handleRevealReading,
     handleStart,
+    listenFirstComplete,
     mode,
     paragraphIndex,
     phase,
