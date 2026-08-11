@@ -13,6 +13,15 @@ export function termFromDoc(doc: Doc<"terms">): Term {
     status: doc.status,
     reviewCount: doc.reviewCount,
     lastReviewedAt: doc.lastReviewedAt,
+    catalogTrack: doc.catalogTrack,
+    catalogPriority: doc.catalogPriority,
+    catalogRank: doc.catalogRank,
+    catalogOrder: doc.catalogOrder,
+    catalogStep: doc.catalogStep,
+    catalogExamples: doc.catalogExamples?.map((example) => ({
+      translation: doc.meanings[0]?.translation ?? "",
+      ...example,
+    })),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };

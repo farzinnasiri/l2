@@ -277,7 +277,7 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <section className="mt-4" aria-labelledby="outside-l2-heading">
-        <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
+        <div className="mb-3 flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
           <span id="outside-l2-heading">{context.languageLabel} in your day</span>
           <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-[0.08em]"><AdaptiveText id="plan.optional" /></span>
         </div>

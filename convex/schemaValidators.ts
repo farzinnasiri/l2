@@ -47,6 +47,23 @@ export const termMeaningValidator = v.object({
   contextTranslation: v.optional(v.string()),
 });
 
+export const termCatalogPriorityValidator = v.union(
+  v.literal(1),
+  v.literal(2),
+  v.literal(3),
+  v.literal(4),
+);
+
+export const termCatalogExampleValidator = v.object({
+  contextPhrase: v.string(),
+  contextTranslation: v.string(),
+});
+
+export const everydayJourneyStatusValidator = v.union(
+  v.literal("active"),
+  v.literal("complete"),
+);
+
 export const preparedTermValidator = v.object({
   term: v.string(),
   meaning: v.string(),
@@ -211,12 +228,18 @@ export const practiceModeValidator = v.union(
   v.literal("random"),
 );
 
+export const practiceScopeValidator = v.union(
+  v.literal("all"),
+  v.literal("everyday_1000"),
+);
+
 export const practiceSizeValidator = v.union(v.literal(5), v.literal(10));
 
 export const learningActivityLaunchValidator = v.union(
   v.object({
     kind: v.literal("practice"),
     mode: practiceModeValidator,
+    scope: v.optional(practiceScopeValidator),
     size: practiceSizeValidator,
     sessionPurpose: v.string(),
   }),

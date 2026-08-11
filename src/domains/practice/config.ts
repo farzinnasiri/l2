@@ -10,3 +10,4 @@ export const PRACTICE_MODES = {
 } as const;
 
 export type PracticeMode = typeof PRACTICE_MODES[keyof typeof PRACTICE_MODES];
+export type PracticeScope = "all" | "everyday_1000";

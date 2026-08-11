@@ -4,6 +4,8 @@ import { collectLearningPlanState, type ActivityEvidenceSnapshot } from "./evide
 import { calculateLevelReadiness } from "./level_readiness";
 import { validatedLocalDate } from "./time";
 import { liveLearningPlanActivities } from "./activities";
+import { EVERYDAY_1000_ACTIVITY_ID } from "./everyday_activity";
+import { LEARNING_PLAN_POLICY_VERSION } from "./policy";
 
 function activityHref(activity: Doc<"masteryMissions">) {
   const route = activity.launch.kind === "practice"
@@ -29,6 +31,7 @@ function activityView(activity: Doc<"masteryMissions">) {
     href: activityHref(activity),
     availability,
     launchKind: activity.launch.kind === "digest" ? "reading" as const : activity.launch.kind,
+    swappable: activity.activityId !== EVERYDAY_1000_ACTIVITY_ID,
   };
 }
 
@@ -39,6 +42,7 @@ async function learningPlanView(ctx: QueryCtx, plan: Doc<"masteryPlans"> | null)
   return {
     id: plan._id,
     status: plan.status,
+    needsRefresh: plan.policyVersion !== LEARNING_PLAN_POLICY_VERSION,
     swapUsed: plan.swapUsed,
     supplementalAdded: plan.supplementalAdded,
     baseComplete: base.length > 0 && base.every((activity) => activity.status === "completed"),

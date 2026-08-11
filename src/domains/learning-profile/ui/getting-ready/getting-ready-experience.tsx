@@ -76,7 +76,7 @@ export function GettingReadyExperience({
     preparationStatus: PreparationStatus | null;
     preparationError: string | null;
     onRetryPreparation: () => void;
-    onCompleteWelcome: () => Promise<void>;
+    onCompleteWelcome: (startEverydayJourney: boolean) => Promise<void>;
 }) {
     const router = useRouter();
     const reduceMotion = useReducedMotion() === true;
@@ -201,19 +201,21 @@ export function GettingReadyExperience({
             ? `Give me a minute, ${name}.`
             : "Give me a minute.";
 
-    const finishWelcome = async () => {
+    const finishWelcome = async (startEverydayJourney: boolean) => {
         if (finishing) return;
         setFinishing(true);
         try {
-            await onCompleteWelcome();
+            await onCompleteWelcome(startEverydayJourney);
             createWideEvent("getting_ready_first_action")
                 .set("getting_ready.destination", "home")
+                .set("getting_ready.everyday_1000", startEverydayJourney)
                 .success()
                 .emit();
             playSound("navigation.forward");
             router.push("/home");
         } catch (error) {
             setFinishing(false);
+            if (startEverydayJourney) playSound("notification.error");
             toast.error(
                 error instanceof Error
                     ? error.message

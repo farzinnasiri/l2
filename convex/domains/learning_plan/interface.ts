@@ -4,7 +4,7 @@ import type { Doc } from "../../_generated/dataModel";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { collectLearningPlanState } from "./evidence";
 import { learningPlanOverview } from "./overview";
-import { LEARNING_PLAN_MAX_DAILY_ACTIVITIES, LEARNING_PLAN_POLICY_VERSION } from "./policy";
+import { LEARNING_PLAN_MAX_PLANNED_ACTIVITIES, LEARNING_PLAN_POLICY_VERSION } from "./policy";
 import { planDailyActivities, type PlannedActivity } from "./planner";
 import { localDateAt, validatedLocalDate } from "./time";
 import { emitSuccess } from "../../platform/observability/wide_events";
@@ -13,6 +13,10 @@ import { instantForLocal, addLocalDays } from "../coach_access/time";
 import { activeCoachAppointment, coachAppointmentForRange } from "../coach_access/appointments";
 import type { LearningActivityLaunch } from "../../../src/domains/learning-plan/model";
 import { liveLearningPlanActivities } from "./activities";
+import {
+  ensureEverydayJourneyActivity,
+  EVERYDAY_1000_ACTIVITY_ID,
+} from "./everyday_activity";
 
 const dateArgs = {
   learningProfileId: v.id("learningProfiles"),
@@ -101,7 +105,10 @@ async function ensureLearningPlan(ctx: MutationCtx, input: {
       refreshExistingBefore === undefined
       || existing.createdAt >= refreshExistingBefore
     )
-  ) return existing._id;
+  ) {
+    await ensureEverydayJourneyActivity(ctx, existing);
+    return existing._id;
+  }
 
   const now = Date.now();
   const dayStart = instantForLocal(localDate, 0, timeZone);
@@ -141,9 +148,12 @@ async function ensureLearningPlan(ctx: MutationCtx, input: {
     const preservedActivityIds = new Set(
       preserved.map((activity) => activity.activityId),
     );
+    const preservedPlannedCount = preserved.filter(
+      (activity) => activity.activityId !== EVERYDAY_1000_ACTIVITY_ID,
+    ).length;
     const replacements = planned.activities
       .filter((activity) => !preservedActivityIds.has(activity.activityId))
-      .slice(0, LEARNING_PLAN_MAX_DAILY_ACTIVITIES - preserved.length);
+      .slice(0, LEARNING_PLAN_MAX_PLANNED_ACTIVITIES - preservedPlannedCount);
     await insertActivities(ctx, {
       plan: existing,
       activities: replacements,
@@ -160,6 +170,8 @@ async function ensureLearningPlan(ctx: MutationCtx, input: {
       policyVersion: LEARNING_PLAN_POLICY_VERSION,
       updatedAt: refreshAt,
     });
+    const refreshed = await ctx.db.get(existing._id);
+    if (refreshed) await ensureEverydayJourneyActivity(ctx, refreshed);
     return existing._id;
   }
   const planId = await ctx.db.insert("masteryPlans", {
@@ -185,6 +197,7 @@ async function ensureLearningPlan(ctx: MutationCtx, input: {
     cycle: 0,
     startOrdinal: 0,
   });
+  await ensureEverydayJourneyActivity(ctx, plan);
   await emitSuccess(ctx, "mastery_plan_create", String(userId), {
     "mastery.plan_id": String(planId),
     "mastery.language": learningProfile.language,
@@ -266,10 +279,12 @@ const ensureForAppointment = internalMutation({
     if (existing) {
       const live = await liveLearningPlanActivities(ctx, existing._id);
       const existingIds = new Set(live.map((activity) => activity.activityId));
-      const additions = planned.activities.filter((activity) => activity.availability === "coach_window" && !existingIds.has(activity.activityId)).slice(0, LEARNING_PLAN_MAX_DAILY_ACTIVITIES - live.length);
+      const plannedCount = live.filter((activity) => activity.activityId !== EVERYDAY_1000_ACTIVITY_ID).length;
+      const additions = planned.activities.filter((activity) => activity.availability === "coach_window" && !existingIds.has(activity.activityId)).slice(0, LEARNING_PLAN_MAX_PLANNED_ACTIVITIES - plannedCount);
       await ctx.db.patch(existing._id, { appointmentOccurrenceId: appointment._id, scheduleRevision: appointment.scheduleRevision, updatedAt: Date.now() });
       const updated = await ctx.db.get(existing._id);
       if (updated && additions.length) await insertActivities(ctx, { plan: updated, activities: additions, cycle: existing.cycle, startOrdinal: live.length });
+      if (updated) await ensureEverydayJourneyActivity(ctx, updated);
       return existing._id;
     }
     const now = Date.now();
@@ -289,7 +304,10 @@ const ensureForAppointment = internalMutation({
       updatedAt: now,
     });
     const plan = await ctx.db.get(planId);
-    if (plan) await insertActivities(ctx, { plan, activities: planned.activities, cycle: 0, startOrdinal: 0 });
+    if (plan) {
+      await insertActivities(ctx, { plan, activities: planned.activities, cycle: 0, startOrdinal: 0 });
+      await ensureEverydayJourneyActivity(ctx, plan);
+    }
     return planId;
   },
 });
@@ -334,6 +352,7 @@ const swapActivity = mutation({
     const activity = await ctx.db.get(args.activityId);
     if (!activity || activity.learningProfileId !== learningProfile._id) throw new ConvexError("Activity not found");
     if (activity.status !== "pending" && activity.status !== "blocked") throw new ConvexError("Only an unstarted Activity can be swapped");
+    if (activity.activityId === EVERYDAY_1000_ACTIVITY_ID) throw new ConvexError("The Everyday 1000 Activity follows the active Journey");
     const plan = await ctx.db.get(activity.planId);
     if (!plan) throw new ConvexError("Daily Plan not found");
     const freeSwap = activity.status === "blocked";
@@ -388,12 +407,13 @@ const addMore = mutation({
     });
     const entitlement = await resolveCoachEntitlement(ctx, userId);
     const hasCoachWindow = Boolean(plan.appointmentOccurrenceId);
+    const plannedCount = live.filter((activity) => activity.activityId !== EVERYDAY_1000_ACTIVITY_ID).length;
     const extra = planDailyActivities(state, {
       cycle: 1,
       existingActivityIds: live.map((activity) => activity.activityId),
       coachWindow: hasCoachWindow,
       coachActivityCount: hasCoachWindow ? entitlement.settings.appointmentMissionCounts[state.trainingRhythm] : 0,
-    }).activities.slice(0, LEARNING_PLAN_MAX_DAILY_ACTIVITIES - live.length);
+    }).activities.slice(0, LEARNING_PLAN_MAX_PLANNED_ACTIVITIES - plannedCount);
     if (!extra.length) throw new ConvexError("No additional Activities are available today");
     await insertActivities(ctx, { plan, activities: extra, cycle: 1, startOrdinal: live.length });
     await ctx.db.patch(plan._id, {

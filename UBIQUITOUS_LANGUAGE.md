@@ -32,6 +32,8 @@
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
 | **Term** | A word or phrase the learner has saved for later use and review. | Vocabulary item, word, card |
+| **Term Catalog Entry** | A shared, curated word or phrase that a learner may copy into their Term Library. It has no learner ownership or review state. | Global term, seed term, template term |
+| **Everyday 1000 Journey** | An optional, paced path that introduces the shared Everyday 1000 catalog into one Learning Profile in ten-Term steps. | Frequency deck, top-words course, vocabulary campaign |
 | **Meaning** | One translation and usage interpretation attached to a term. | Definition, gloss, translation record |
 | **Review Outcome** | The learner's demonstrated result for one term during review. | Rating, answer, SRS result |
 | **Practice Session** | A bounded activity in which selected terms are exercised and outcomes recorded. | Review session, drill, practice flow |

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { PracticeMode } from "@/domains/practice/config";
+import type { PracticeMode, PracticeScope } from "@/domains/practice/config";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { SURFACE_CARD } from "@/constants/ui";
@@ -13,7 +13,8 @@ import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { PRACTICE_MOTION } from "./practice-motion";
 
 interface ModeSelectionCardProps {
-    onSelectMode: (termCount: number, mode: PracticeMode) => void;
+    onSelectMode: (termCount: number, mode: PracticeMode, scope: PracticeScope) => void;
+    everydayEnabled: boolean;
 }
 
 const DURATIONS = [
@@ -23,14 +24,25 @@ const DURATIONS = [
 
 type Duration = "short" | "long";
 
-export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
+export function ModeSelectionCard({ onSelectMode, everydayEnabled }: ModeSelectionCardProps) {
     const [activeIndex, setActiveIndex] = useState(0);
     const [duration, setDuration] = useState<Duration>("short");
     const { playSound } = useSoundEffects();
     const reduceMotion = useReducedMotion();
 
-    const currentMode = PRACTICE_MODE_OPTIONS[activeIndex];
+    const modes = useMemo(
+        () => everydayEnabled
+            ? PRACTICE_MODE_OPTIONS
+            : PRACTICE_MODE_OPTIONS.filter((option) => option.scope === "all"),
+        [everydayEnabled],
+    );
+    const resolvedActiveIndex = Math.min(activeIndex, modes.length - 1);
+    const currentMode = modes[resolvedActiveIndex];
     const currentDuration = DURATIONS.find(d => d.key === duration)!;
+
+    useEffect(() => {
+        setActiveIndex((index) => Math.min(index, modes.length - 1));
+    }, [modes.length]);
 
     const goToPrev = () => {
         playSound("navigation.backward");
@@ -38,11 +50,11 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
     };
     const goToNext = () => {
         playSound("navigation.forward");
-        setActiveIndex(prev => Math.min(PRACTICE_MODE_OPTIONS.length - 1, prev + 1));
+        setActiveIndex(prev => Math.min(modes.length - 1, prev + 1));
     };
 
     const handleStart = () => {
-        onSelectMode(currentDuration.termCount, currentMode.key);
+        onSelectMode(currentDuration.termCount, currentMode.mode, currentMode.scope);
     };
 
     return (
@@ -71,11 +83,11 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                     {/* Left Arrow */}
                     <button
                         onClick={goToPrev}
-                        disabled={activeIndex === 0}
+                        disabled={resolvedActiveIndex === 0}
                         aria-label="Previous practice mode"
                         className={cn(
                             "absolute left-2 z-10 flex size-11 items-center justify-center rounded-full border bg-background/80 text-foreground shadow-sm transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:left-4",
-                            activeIndex === 0
+                            resolvedActiveIndex === 0
                                 ? "cursor-not-allowed opacity-30"
                                 : "opacity-80 hover:bg-muted hover:opacity-100"
                         )}
@@ -121,11 +133,11 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
                     {/* Right Arrow */}
                     <button
                         onClick={goToNext}
-                        disabled={activeIndex === PRACTICE_MODE_OPTIONS.length - 1}
+                        disabled={resolvedActiveIndex === modes.length - 1}
                         aria-label="Next practice mode"
                         className={cn(
                             "absolute right-2 z-10 flex size-11 items-center justify-center rounded-full border bg-background/80 text-foreground shadow-sm transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:right-4",
-                            activeIndex === PRACTICE_MODE_OPTIONS.length - 1
+                            resolvedActiveIndex === modes.length - 1
                                 ? "cursor-not-allowed opacity-30"
                                 : "opacity-80 hover:bg-muted hover:opacity-100"
                         )}
@@ -136,21 +148,21 @@ export function ModeSelectionCard({ onSelectMode }: ModeSelectionCardProps) {
 
                 {/* Carousel Dots */}
                 <div className="flex gap-2 mt-6">
-                    {PRACTICE_MODE_OPTIONS.map((mode, index) => (
+                    {modes.map((mode, index) => (
                         <button
                             key={index}
                             onClick={() => {
-                                if (index !== activeIndex) playSound("navigation.tab");
+                                if (index !== resolvedActiveIndex) playSound("navigation.tab");
                                 setActiveIndex(index);
                             }}
                             aria-label={`Select ${mode.label} practice mode`}
-                            aria-current={index === activeIndex ? "true" : undefined}
+                            aria-current={index === resolvedActiveIndex ? "true" : undefined}
                             className="flex size-7 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         >
                             <span
                                 className={cn(
                                     "h-1.5 w-6 rounded-full transition-[background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] motion-reduce:transition-none",
-                                    index === activeIndex
+                                    index === resolvedActiveIndex
                                         ? "scale-x-100 bg-primary"
                                         : "scale-x-25 bg-muted-foreground/30 hover:bg-muted-foreground/50"
                                 )}

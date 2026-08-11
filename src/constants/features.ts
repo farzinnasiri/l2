@@ -25,4 +25,6 @@ export const FEATURES = {
     ADAPTIVE_COACH_EMAILS_ENABLED: true,
     /** Let L2 recommend recurring Coach Schedule changes from attendance patterns */
     COACH_SCHEDULE_REVIEW_ENABLED: true,
+    /** Pace the shared Everyday 1000 catalog through learner-owned ten-Term steps */
+    EVERYDAY_1000_ENABLED: true,
 } as const;

@@ -60,6 +60,7 @@ import type * as domains_learner_state_snapshot from "../domains/learner_state/s
 import type * as domains_learning_plan_activities from "../domains/learning_plan/activities.js";
 import type * as domains_learning_plan_activity_catalog from "../domains/learning_plan/activity_catalog.js";
 import type * as domains_learning_plan_battery from "../domains/learning_plan/battery.js";
+import type * as domains_learning_plan_everyday_activity from "../domains/learning_plan/everyday_activity.js";
 import type * as domains_learning_plan_evidence from "../domains/learning_plan/evidence.js";
 import type * as domains_learning_plan_exposure_interface from "../domains/learning_plan/exposure_interface.js";
 import type * as domains_learning_plan_interface from "../domains/learning_plan/interface.js";
@@ -109,6 +110,7 @@ import type * as domains_scene_description_actions_interface from "../domains/sc
 import type * as domains_scene_description_interface from "../domains/scene_description/interface.js";
 import type * as domains_scene_description_sessions from "../domains/scene_description/sessions.js";
 import type * as domains_vocabulary_coach_context from "../domains/vocabulary/coach_context.js";
+import type * as domains_vocabulary_everyday_journey from "../domains/vocabulary/everyday_journey.js";
 import type * as domains_vocabulary_interface from "../domains/vocabulary/interface.js";
 import type * as domains_vocabulary_policy from "../domains/vocabulary/policy.js";
 import type * as domains_vocabulary_preparation from "../domains/vocabulary/preparation.js";
@@ -200,6 +202,7 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_plan/activities": typeof domains_learning_plan_activities;
   "domains/learning_plan/activity_catalog": typeof domains_learning_plan_activity_catalog;
   "domains/learning_plan/battery": typeof domains_learning_plan_battery;
+  "domains/learning_plan/everyday_activity": typeof domains_learning_plan_everyday_activity;
   "domains/learning_plan/evidence": typeof domains_learning_plan_evidence;
   "domains/learning_plan/exposure_interface": typeof domains_learning_plan_exposure_interface;
   "domains/learning_plan/interface": typeof domains_learning_plan_interface;
@@ -249,6 +252,7 @@ declare const fullApi: ApiFromModules<{
   "domains/scene_description/interface": typeof domains_scene_description_interface;
   "domains/scene_description/sessions": typeof domains_scene_description_sessions;
   "domains/vocabulary/coach_context": typeof domains_vocabulary_coach_context;
+  "domains/vocabulary/everyday_journey": typeof domains_vocabulary_everyday_journey;
   "domains/vocabulary/interface": typeof domains_vocabulary_interface;
   "domains/vocabulary/policy": typeof domains_vocabulary_policy;
   "domains/vocabulary/preparation": typeof domains_vocabulary_preparation;

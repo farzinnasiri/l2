@@ -16,17 +16,10 @@ import { CardSheen, cardSurface, daylightShadow, usePointerSheen } from "@/compo
 import { OutsideL2Activity } from "./outside-l2-activity";
 import { LearningPlanCompletionCelebration } from "./learning-plan-completion-celebration";
 import styles from "./learning-activities.module.css";
+import { localDateContext } from "@/platform/local-date";
 
 function todayArgs(learningProfileId: Id<"learningProfiles">) {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return { learningProfileId, timeZone, localDate: `${value.year}-${value.month}-${value.day}` };
+  return { learningProfileId, ...localDateContext() };
 }
 
 export type LearningPlanOverview = FunctionReturnType<typeof api.domains.learning_plan.interface.getOverview>;
@@ -140,7 +133,7 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
   }, [overview.plan]);
 
   useEffect(() => {
-    if (overview.plan || !args) return;
+    if (!args || (overview.plan && !overview.plan.needsRefresh)) return;
     setError(null);
     if (args) void ensureLearningPlan(args).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not prepare Activities."));
   }, [args, ensureLearningPlan, overview]);
@@ -220,7 +213,7 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
                 )}>{activity.title}</span>
                 <span className="block truncate text-xs text-muted-foreground">{activity.detail}</span>
               </Link>
-              {!completed && activity.status === "pending" && !plan.swapUsed && (
+              {!completed && activity.status === "pending" && activity.swappable && !plan.swapUsed && (
                 <button
                   type="button"
                   disabled={busyId === activity.id}

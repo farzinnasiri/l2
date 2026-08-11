@@ -1,7 +1,7 @@
 import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
 import { buildCandidates, type ActivityCandidate } from "./activity_catalog";
 import {
-  LEARNING_PLAN_MAX_DAILY_ACTIVITIES,
+  LEARNING_PLAN_MAX_PLANNED_ACTIVITIES,
   LEARNING_PLAN_POLICY_VERSION,
   SCORE_WEIGHTS,
   baseActivityCount,
@@ -74,7 +74,7 @@ export function planDailyActivities(input: LearningPlanState, options?: {
     learning,
     previousDeepPulseCompleted: input.previousDeepPulseCompleted,
   });
-  const requested = cycle === 0 ? shape.count : Math.min(3, LEARNING_PLAN_MAX_DAILY_ACTIVITIES - (options?.existingActivityIds?.length ?? 0));
+  const requested = cycle === 0 ? shape.count : Math.min(3, LEARNING_PLAN_MAX_PLANNED_ACTIVITIES - (options?.existingActivityIds?.length ?? 0));
   const existing = new Set(options?.existingActivityIds ?? []);
   const seed = `${input.userId}:${input.learningLanguage}:${input.localDate}:${cycle}:${LEARNING_PLAN_POLICY_VERSION}`;
   const candidates = buildCandidates(input, {

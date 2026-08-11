@@ -10,6 +10,8 @@ import { MessageCircle, Trash2, Star } from "lucide-react";
 import { useState, useRef } from "react";
 import { TTSPlayButton } from "@/platform/audio/tts-play-button";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
+import { everydayBand } from "@/domains/vocabulary/everyday-journey";
+
 
 interface TermCardProps {
     term: Term;
@@ -201,6 +203,11 @@ export function TermCard({ term, onDelete, onFavorite, onTalk }: TermCardProps) 
                                         </span>
                                     )}
                                 </p>
+                                {term.catalogTrack === "everyday_1000" && term.catalogPriority && (
+                                    <span className="mt-1.5 inline-flex rounded-full border border-primary/20 bg-primary/8 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-primary">
+                                        Everyday 1000 · {everydayBand(term.catalogPriority).label}
+                                    </span>
+                                )}
                             </div>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">

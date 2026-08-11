@@ -15,6 +15,8 @@ import {
     GettingReadyExperience,
 } from "./getting-ready-experience";
 import type { TermPreparationState } from "./getting-ready-progress";
+import { captureEverydayJourneyFailure } from "@/domains/vocabulary/client/everyday-journey-observability";
+import { localDateContext } from "@/platform/local-date";
 
 export default function GettingReadyPage() {
     const { learner, learningProfile, loading } = useOnboarding();
@@ -26,6 +28,9 @@ export default function GettingReadyPage() {
     );
     const completeWelcome = useMutation(
         api.domains.learning_profile.preparation_interface.completeWelcome,
+    );
+    const activateEverydayJourney = useMutation(
+        api.domains.vocabulary.everyday_journey.activate,
     );
     const preparation = useQuery(
         api.domains.learning_profile.preparation_interface.get,
@@ -117,7 +122,23 @@ export default function GettingReadyPage() {
                     learningProfileId: learningProfile.learningProfileId,
                 });
             }}
-            onCompleteWelcome={async () => {
+            onCompleteWelcome={async (startEverydayJourney) => {
+                if (startEverydayJourney) {
+                    try {
+                        await activateEverydayJourney({
+                            learningProfileId: learningProfile.learningProfileId,
+                            ...localDateContext(),
+                        });
+                    } catch (error) {
+                        captureEverydayJourneyFailure(
+                            String(learningProfile.learningProfileId),
+                            "activation_failed",
+                            error,
+                            { "everyday.source": "onboarding" },
+                        );
+                        throw error;
+                    }
+                }
                 await completeWelcome({
                     learningProfileId: learningProfile.learningProfileId,
                 });

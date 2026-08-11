@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import type { Term } from "@/domains/vocabulary/model";
 import type { PracticeTermResult } from "@/domains/practice/client/contracts";
 import { practiceTaskVariation, type PracticeTask, type PracticeTaskEvidence } from "@/domains/practice/logic";
-import { PRACTICE_MODES, PracticeMode } from "@/domains/practice/config";
+import { PRACTICE_MODES, type PracticeMode, type PracticeScope } from "@/domains/practice/config";
 import { ModeSelectionCard } from "./mode-selection-card";
 import { IntroCard } from "./intro-card";
 import { RecallTask } from "./recall-task";
@@ -18,7 +18,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { LANGUAGES, useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { AnimatePresence } from "framer-motion";
-import { useAction, useMutation } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { Spinner } from "@/components/ui/spinner";
@@ -32,6 +32,8 @@ import { useTTS } from "@/platform/audio/tts-context";
 import { createWideEvent } from "@/platform/observability/wide-events";
 import { toPracticeSpeechText } from "@/domains/practice/speech";
 import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
+import { localDateContext } from "@/platform/local-date";
+import { FEATURES } from "@/constants/features";
 
 type SessionState = 'mode-selection' | 'loading' | 'intro' | 'active' | 'summary';
 type CoachTaskState = {
@@ -50,10 +52,18 @@ export function PracticeSession() {
     const generatePracticeTasks = useAction(api.domains.practice.actions_interface.generatePracticeTasks);
     const { playSound } = useSoundEffects();
     const { prefetch: prefetchTTS } = useTTS();
+    const [today] = useState(localDateContext);
+    const everydayJourney = useQuery(
+        api.domains.vocabulary.everyday_journey.get,
+        FEATURES.EVERYDAY_1000_ENABLED && learningProfileId
+            ? { learningProfileId, localDate: today.localDate }
+            : "skip",
+    );
 
     const [state, setState] = useState<SessionState>('mode-selection');
     const [sessionSize, setSessionSize] = useState<number>(10); // Default to 10
     const [practiceMode, setPracticeMode] = useState<PracticeMode>(PRACTICE_MODES.SMART);
+    const [practiceScope, setPracticeScope] = useState<PracticeScope>("all");
     const [selectedTerms, setSelectedTerms] = useState<Term[]>([]);
     const [explicitTermIds, setExplicitTermIds] = useState<Array<Id<"terms">>>([]);
     const [tasks, setTasks] = useState<PracticeTask[]>([]);
@@ -71,6 +81,7 @@ export function PracticeSession() {
     const taskEvidenceRef = useRef(new Map<string, PracticeTaskEvidence>());
     const advancingRef = useRef(false);
     const taskStartedAtRef = useRef(0);
+    const journeyCompletedRef = useRef(false);
 
     useEffect(() => {
         if (!learningProfileId) return;
@@ -80,6 +91,7 @@ export function PracticeSession() {
             setState('mode-selection');
             setSessionSize(10);
             setPracticeMode(PRACTICE_MODES.SMART);
+            setPracticeScope("all");
             setSelectedTerms([]);
             setTasks([]);
             setCurrentIndex(0);
@@ -89,6 +101,7 @@ export function PracticeSession() {
             setSessionSelection(undefined);
             setTermResults([]);
             taskEvidenceRef.current.clear();
+            journeyCompletedRef.current = false;
             advancingRef.current = false;
             preparingSelectionKey.current = null;
         }
@@ -100,7 +113,7 @@ export function PracticeSession() {
         const profileId = String(learningProfileId);
         const version = requestVersion.current;
         const explicitTermsKey = explicitTermIds.join(":");
-        const key = `${profileId}:${practiceMode}:${sessionSize}:${learningActivityId ?? "normal"}:${explicitTermsKey}`;
+        const key = `${profileId}:${practiceMode}:${practiceScope}:${sessionSize}:${learningActivityId ?? "normal"}:${explicitTermsKey}`;
         if (preparingSelectionKey.current === key) return;
         preparingSelectionKey.current = key;
         setSessionSelection(undefined);
@@ -108,6 +121,8 @@ export function PracticeSession() {
             learningProfileId,
             sessionSize: sessionSize === 5 ? 5 : 10,
             mode: practiceMode,
+            scope: practiceScope,
+            ...today,
             learningActivityId: learningActivityId ?? undefined,
             termIds: explicitTermIds.length ? explicitTermIds : undefined,
         }).then((selection) => {
@@ -125,7 +140,7 @@ export function PracticeSession() {
             }
             setState('mode-selection');
         });
-    }, [explicitTermIds, learningProfileId, learningActivityId, practiceMode, router, sessionSize, startPracticeSession, state, user]);
+    }, [explicitTermIds, learningProfileId, learningActivityId, practiceMode, practiceScope, router, sessionSize, startPracticeSession, state, today, user]);
 
     useEffect(() => {
         if (state !== 'loading' || sessionSelection === undefined) return;
@@ -174,15 +189,21 @@ export function PracticeSession() {
         prepareSession();
     }, [explicitTermIds, generatePracticeTasks, practiceSessionId, router, sessionSelection, state]);
 
-    const handleModeSelect = useCallback((termCount: number, mode: PracticeMode) => {
+    const handleModeSelect = useCallback((
+        termCount: number,
+        mode: PracticeMode,
+        scope: PracticeScope = "all",
+    ) => {
         requestVersion.current += 1;
         setSessionSize(termCount);
         setPracticeMode(mode);
+        setPracticeScope(scope);
         setSelectedTerms([]);
         setTasks([]);
         setCurrentIndex(0);
         setTermResults([]);
         taskEvidenceRef.current.clear();
+        journeyCompletedRef.current = false;
         advancingRef.current = false;
         preparingSelectionKey.current = null;
         setSessionSelection(undefined);
@@ -196,6 +217,7 @@ export function PracticeSession() {
         const params = new URLSearchParams(window.location.search);
         const activityId = params.get("activity") as Id<"masteryMissions"> | null;
         const mode = params.get("mode") as PracticeMode | null;
+        const scope = params.get("scope") as PracticeScope | null;
         const size = Number(params.get("size"));
         const termIds = (params.get("terms") ?? "")
             .split(",")
@@ -203,12 +225,35 @@ export function PracticeSession() {
             .filter(Boolean) as Array<Id<"terms">>;
         const validModes = Object.values(PRACTICE_MODES);
 
+        if (scope === "everyday_1000") {
+            if (!FEATURES.EVERYDAY_1000_ENABLED) {
+                toast.error("Everyday 1000 is not available right now");
+                router.replace("/practice");
+                return;
+            }
+            if (everydayJourney === undefined) return;
+            const journeyKey = `everyday_1000:${mode ?? PRACTICE_MODES.SMART}:${size === 5 ? 5 : 10}`;
+            if (autoStartedMode.current === journeyKey) return;
+            autoStartedMode.current = journeyKey;
+            if (!everydayJourney) {
+                toast.error("Start the Everyday 1000 Journey from Home first");
+                router.replace("/practice");
+                return;
+            }
+            handleModeSelect(
+                size === 5 ? 5 : 10,
+                validModes.includes(mode as PracticeMode) ? mode as PracticeMode : PRACTICE_MODES.SMART,
+                "everyday_1000",
+            );
+            return;
+        }
+
         if (termIds.length > 0) {
             const reviewKey = `reading-review:${termIds.join(":")}`;
             if (autoStartedMode.current === reviewKey) return;
             autoStartedMode.current = reviewKey;
             setExplicitTermIds(termIds);
-            handleModeSelect(5, PRACTICE_MODES.SMART);
+            handleModeSelect(5, PRACTICE_MODES.SMART, "all");
             return;
         }
 
@@ -219,7 +264,7 @@ export function PracticeSession() {
                 if (practiceProfileRef.current !== profileId) return;
                 if (launch.kind !== "practice") throw new Error("This Activity does not open Practice");
                 setLearningActivityId(activityId);
-                handleModeSelect(launch.size, launch.mode);
+                handleModeSelect(launch.size, launch.mode, launch.scope ?? "all");
             }).catch((error) => {
                 if (practiceProfileRef.current !== profileId) return;
                 toast.error(error instanceof Error ? error.message : "Could not open Activity");
@@ -230,8 +275,8 @@ export function PracticeSession() {
         if (!mode || !validModes.includes(mode) || autoStartedMode.current === mode) return;
 
         autoStartedMode.current = mode;
-        handleModeSelect(size === 5 ? 5 : 10, mode);
-    }, [handleModeSelect, learningProfileId, openLearningActivity, user, state]);
+        handleModeSelect(size === 5 ? 5 : 10, mode, "all");
+    }, [everydayJourney, handleModeSelect, learningProfileId, openLearningActivity, router, user, state]);
 
     const handleStart = () => {
         playSound("navigation.forward");
@@ -245,12 +290,14 @@ export function PracticeSession() {
         setCurrentIndex(0);
         setTermResults([]);
         taskEvidenceRef.current.clear();
+        journeyCompletedRef.current = false;
         advancingRef.current = false;
         preparingSelectionKey.current = null;
         setSessionSelection(undefined);
         setPracticeSessionId(null);
         setLearningActivityId(null);
         setPracticeMode(PRACTICE_MODES.SMART);
+        setPracticeScope("all");
         setExplicitTermIds([]);
         router.replace("/practice");
     };
@@ -306,6 +353,7 @@ export function PracticeSession() {
                     needsReview: !cleanOutcome,
                 });
                 recordedResult = result;
+                if (result.journeyCompleted) journeyCompletedRef.current = true;
                 setTermResults((previous) => [
                     ...previous.filter((existing) => existing.termId !== result.termId),
                     result,
@@ -318,7 +366,12 @@ export function PracticeSession() {
                 if (!recordedResult?.sessionCompleted) {
                     throw new Error("The practice session could not be completed. Try again.");
                 }
-                playSound("hero.complete");
+                if (journeyCompletedRef.current) {
+                    playSound("hero.milestone");
+                    toast.success("Everyday 1000 Journey complete");
+                } else {
+                    playSound("hero.complete");
+                }
                 setState('summary');
             }
         } catch (error) {
@@ -403,7 +456,12 @@ export function PracticeSession() {
 
     useL2Surface(coachExperience);
 
-    if (state === 'mode-selection') return <ModeSelectionCard onSelectMode={handleModeSelect} />;
+    if (state === 'mode-selection') return (
+        <ModeSelectionCard
+            everydayEnabled={FEATURES.EVERYDAY_1000_ENABLED && Boolean(everydayJourney)}
+            onSelectMode={handleModeSelect}
+        />
+    );
 
     if (state === 'loading' && sessionSelection?.terms.length === 0) return (
         <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-6">

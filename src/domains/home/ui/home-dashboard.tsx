@@ -52,6 +52,7 @@ import { createWideEvent } from "@/platform/observability/wide-events";
 import {
     ScheduleReviewExperience,
 } from "@/domains/coach-access/ui/schedule-review-experience";
+import { EverydayJourneyCard } from "@/domains/vocabulary/ui/everyday-journey-card";
 
 type DashboardData = {
     battery: number;
@@ -593,6 +594,10 @@ export function HomeDashboard() {
                             daysSinceActivity={data.daysSinceActivity}
                             userId={user.id}
                         />
+
+                        {FEATURES.EVERYDAY_1000_ENABLED && learningProfileId && (
+                            <EverydayJourneyCard learningProfileId={learningProfileId} />
+                        )}
 
                         <TodayActivitiesCard
                             overview={learningPlan}

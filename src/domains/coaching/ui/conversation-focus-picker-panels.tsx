@@ -76,17 +76,19 @@ export function TermsFocusPanel({ search, onSearchChange, scope, onScopeChange, 
             <p className="text-[11px] text-muted-foreground">Replaces your selection</p>
           </div>
           <div className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1" aria-label="Automatic term selection mode">
-            {PRACTICE_MODE_OPTIONS.map(({ key, label, description, icon: Icon }) => (
+            {PRACTICE_MODE_OPTIONS
+              .filter((option) => option.scope === "all")
+              .map(({ key, mode, label, description, icon: Icon }) => (
               <button
                 key={key}
                 type="button"
-                onClick={() => onAutoSelect(key)}
+                onClick={() => onAutoSelect(mode)}
                 disabled={autoSelectingMode !== null}
                 aria-label={`${label}: ${description}`}
                 title={description}
                 className="inline-flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
-                <Icon className={cn("size-3.5 shrink-0", autoSelectingMode === key && "animate-pulse text-primary motion-reduce:animate-none")} />
+                <Icon className={cn("size-3.5 shrink-0", autoSelectingMode === mode && "animate-pulse text-primary motion-reduce:animate-none")} />
                 <span className="truncate">{label}</span>
               </button>
             ))}

@@ -27,7 +27,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyIcon, EmptyTitle } from "@/c
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { toast } from "sonner";
 import { useFilter } from "@/domains/vocabulary/client/filter-context";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { termFromDoc } from "@/domains/vocabulary/client/projections";
@@ -37,11 +37,16 @@ import { FEATURES } from "@/constants/features";
 import { useL2Coach, useL2Surface } from "@/domains/l2-presence/client/presence-context";
 import type { OmnipresentCoachExperience } from "@/domains/l2-presence/model";
 import { termIdToDocument } from "@/domains/vocabulary/client/identifiers";
+import { captureEverydayJourneyInteraction } from "@/domains/vocabulary/client/everyday-journey-observability";
+import { localDateContext } from "@/platform/local-date";
 
 const termListCache = new Map<string, Term[]>();
+const ITEMS_PER_PAGE = 10;
 
 export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
-    const [activeTab, setActiveTab] = useState<"all" | "favorites">("all");
+    const [activeTab, setActiveTab] = useState<"all" | "favorites" | "everyday">("all");
+    const [today] = useState(localDateContext);
+    const [pendingNextPage, setPendingNextPage] = useState(false);
     const { language, learningProfileId } = useLanguage();
     const {
         search, setSearch,
@@ -49,51 +54,106 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
         sortDir, setSortDir,
         currentPage, setCurrentPage,
     } = useFilter();
+    const [querySearch, setQuerySearch] = useState(search);
 
-    const termDocs = useQuery(api.domains.vocabulary.interface.list, learningProfileId ? {
+    useEffect(() => {
+        const timeout = window.setTimeout(() => setQuerySearch(search), 250);
+        return () => window.clearTimeout(timeout);
+    }, [search]);
+
+    const everydayJourney = useQuery(
+        api.domains.vocabulary.everyday_journey.get,
+        FEATURES.EVERYDAY_1000_ENABLED && learningProfileId
+            ? { learningProfileId, localDate: today.localDate }
+            : "skip",
+    );
+    const everydayEnabled = FEATURES.EVERYDAY_1000_ENABLED && Boolean(everydayJourney);
+
+    const { results: termDocs, status: paginationStatus, loadMore } = usePaginatedQuery(api.domains.vocabulary.interface.listPaginated, learningProfileId ? {
         learningProfileId,
-        search,
+        search: querySearch,
         favoriteOnly: activeTab === "favorites",
+        catalogOnly: activeTab === "everyday",
         sortBy,
         sortDir,
-    } : "skip");
+    } : "skip", { initialNumItems: 20 });
     const updateTerm = useMutation(api.domains.vocabulary.interface.update);
     const removeTerm = useMutation(api.domains.vocabulary.interface.remove);
     const { playSound } = useSoundEffects();
     const { open: openL2Coach } = useL2Coach();
-    const queryCacheKey = useMemo(() => JSON.stringify({ learningProfileId, language, search, sortBy, sortDir, activeTab }), [learningProfileId, language, search, sortBy, sortDir, activeTab]);
+    const queryCacheKey = useMemo(() => JSON.stringify({ learningProfileId, language, search: querySearch, sortBy, sortDir, activeTab }), [learningProfileId, language, querySearch, sortBy, sortDir, activeTab]);
     const cachedTerms = termListCache.get(queryCacheKey) ?? null;
-    const fetchedTerms = useMemo(() => termDocs?.map((term: Doc<"terms">) => termFromDoc(term)), [termDocs]);
-    const isLoading = termDocs === undefined && cachedTerms === null;
+    const fetchedTerms = useMemo(() => termDocs.map((term: Doc<"terms">) => termFromDoc(term)), [termDocs]);
+    const isLoading = (
+        paginationStatus === "LoadingFirstPage"
+        || (fetchedTerms.length === 0 && paginationStatus !== "Exhausted")
+    ) && cachedTerms === null;
 
     useEffect(() => {
-        if (!fetchedTerms) return;
-        termListCache.set(queryCacheKey, fetchedTerms);
-    }, [fetchedTerms, queryCacheKey]);
+        if (
+            paginationStatus !== "LoadingFirstPage"
+            && (fetchedTerms.length > 0 || paginationStatus === "Exhausted")
+        ) {
+            termListCache.set(queryCacheKey, fetchedTerms);
+        }
+    }, [fetchedTerms, paginationStatus, queryCacheKey]);
 
     const allTerms = useMemo(() => {
-        const mapped = fetchedTerms ?? cachedTerms ?? [];
+        const mapped = paginationStatus === "LoadingFirstPage" && cachedTerms
+            ? cachedTerms
+            : fetchedTerms;
+        const normalizedSearch = querySearch.trim().toLowerCase();
+        const latestMatchesSearch = !normalizedSearch || (
+            latestTerm?.term.toLowerCase().includes(normalizedSearch)
+            || latestTerm?.meanings.some((meaning) =>
+                meaning.translation.toLowerCase().includes(normalizedSearch),
+            )
+        );
         if (
             !latestTerm ||
+            !latestMatchesSearch ||
             mapped.some((term) => term.id === latestTerm.id) ||
-            (activeTab === "favorites" && !latestTerm.favorite)
+            (activeTab === "favorites" && !latestTerm.favorite) ||
+            (activeTab === "everyday" && latestTerm.catalogTrack !== "everyday_1000")
         ) {
             return mapped;
         }
         return [latestTerm, ...mapped];
-    }, [fetchedTerms, cachedTerms, latestTerm, activeTab]);
+    }, [fetchedTerms, cachedTerms, latestTerm, activeTab, paginationStatus, querySearch]);
     const terms = allTerms;
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [language, search, sortBy, sortDir, activeTab, setCurrentPage]);
+        setPendingNextPage(false);
+    }, [language, querySearch, sortBy, sortDir, activeTab, setCurrentPage]);
 
-    const ITEMS_PER_PAGE = 10;
-    const totalPages = Math.ceil(terms.length / ITEMS_PER_PAGE);
+    useEffect(() => {
+        if (!everydayEnabled && activeTab === "everyday") setActiveTab("all");
+    }, [activeTab, everydayEnabled]);
+
+    const totalPages = Math.max(1, Math.ceil(terms.length / ITEMS_PER_PAGE));
     const paginatedTerms = useMemo(() => terms.slice(
         (currentPage - 1) * ITEMS_PER_PAGE,
         currentPage * ITEMS_PER_PAGE,
     ), [currentPage, terms]);
+    const hasNextPage = currentPage < totalPages || paginationStatus === "CanLoadMore" || paginationStatus === "LoadingMore";
+
+    useEffect(() => {
+        const targetItems = (currentPage + (pendingNextPage ? 1 : 0)) * ITEMS_PER_PAGE;
+        if (fetchedTerms.length >= targetItems || paginationStatus !== "CanLoadMore") return;
+        const hasSparseFilter = Boolean(querySearch.trim()) || activeTab !== "all";
+        loadMore(hasSparseFilter ? 100 : 20);
+    }, [activeTab, currentPage, fetchedTerms.length, loadMore, paginationStatus, pendingNextPage, querySearch]);
+
+    useEffect(() => {
+        if (!pendingNextPage) return;
+        if (currentPage < totalPages) {
+            setCurrentPage((page) => page + 1);
+            setPendingNextPage(false);
+        } else if (paginationStatus === "Exhausted") {
+            setPendingNextPage(false);
+        }
+    }, [currentPage, paginationStatus, pendingNextPage, setCurrentPage, totalPages]);
     const coachExperience = useMemo<OmnipresentCoachExperience>(() => ({
         scopeKey: "term-library",
         contextLabel: "Library",
@@ -101,7 +161,7 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
         expression: "neutral",
         surface: {
             kind: "term_library",
-            filter: activeTab,
+            filter: activeTab === "everyday" ? "all" : activeTab,
             termIds: paginatedTerms.map((term) => termIdToDocument(term.id)),
         },
         prompts: [
@@ -139,9 +199,15 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
     return (
         <div className="space-y-4">
             <Tabs value={activeTab} onValueChange={(value) => {
-                setActiveTab(value as "all" | "favorites");
+                if (value === "everyday" && learningProfileId) {
+                    captureEverydayJourneyInteraction(
+                        String(learningProfileId),
+                        "library_filter_selected",
+                    );
+                }
+                setActiveTab(value as "all" | "favorites" | "everyday");
             }}>
-                <TabsList className="grid h-11 w-full grid-cols-2 rounded-lg">
+                <TabsList className={`grid h-11 w-full ${everydayEnabled ? "grid-cols-3" : "grid-cols-2"} rounded-lg`}>
                     <TabsTrigger value="all">
                         <List data-icon="inline-start" className="h-4 w-4" />
                         All
@@ -150,6 +216,12 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
                         <Star data-icon="inline-start" className="h-4 w-4" />
                         Favorites
                     </TabsTrigger>
+                    {everydayEnabled && (
+                        <TabsTrigger value="everyday">
+                            <List data-icon="inline-start" className="h-4 w-4" />
+                            Everyday 1000
+                        </TabsTrigger>
+                    )}
                 </TabsList>
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center justify-between bg-card/50 p-2 rounded-lg border mt-4">
@@ -235,7 +307,7 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
                     />
                 )}
 
-                {!isLoading && terms.length > ITEMS_PER_PAGE && (
+                {!isLoading && (terms.length > ITEMS_PER_PAGE || paginationStatus !== "Exhausted") && (
                     <Pagination>
                         <PaginationContent>
 	                            <PaginationItem>
@@ -249,16 +321,21 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
 	                            </PaginationItem>
 
                             <div className="flex items-center text-sm font-medium mx-2 min-w-[3rem] justify-center">
-                                {currentPage} / {totalPages}
+                                {currentPage} / {paginationStatus === "Exhausted" ? totalPages : `${totalPages}+`}
                             </div>
 
 	                            <PaginationItem>
 	                                <PaginationNextButton
-	                                    onClick={() => {
-                                            playSound("navigation.forward");
-                                            setCurrentPage(page => Math.min(totalPages, page + 1));
-                                        }}
-	                                    disabled={currentPage >= totalPages}
+                                    onClick={() => {
+                                        playSound("navigation.forward");
+                                        if (currentPage < totalPages) {
+                                            setCurrentPage(page => page + 1);
+                                        } else if (paginationStatus === "CanLoadMore") {
+                                            setPendingNextPage(true);
+                                            loadMore(20);
+                                        }
+                                    }}
+                                    disabled={!hasNextPage || paginationStatus === "LoadingMore"}
 	                                />
 	                            </PaginationItem>
                         </PaginationContent>

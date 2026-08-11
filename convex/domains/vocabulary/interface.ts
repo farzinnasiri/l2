@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { paginationOptsValidator } from "convex/server";
 import { mutation, query } from "../../_generated/server";
 import type { MutationCtx } from "../../_generated/server";
 import type { Id } from "../../_generated/dataModel";
@@ -10,6 +11,7 @@ import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "..
 import { completeLearningActivity } from "../learning_plan/evidence";
 import { sortTerms } from "./policy";
 import { emitSuccess } from "../../platform/observability/wide_events";
+import { applyEverydayMasteryTransition } from "./everyday_journey";
 
 const sortFieldValidator = v.union(
   v.literal("createdAt"),
@@ -49,6 +51,47 @@ const list = query({
     });
 
     return sortTerms(filtered, args.sortBy ?? "createdAt", args.sortDir ?? "desc");
+  },
+});
+
+const listPaginated = query({
+  args: {
+    learningProfileId: v.id("learningProfiles"),
+    paginationOpts: paginationOptsValidator,
+    search: v.optional(v.string()),
+    favoriteOnly: v.optional(v.boolean()),
+    catalogOnly: v.optional(v.boolean()),
+    sortBy: v.optional(sortFieldValidator),
+    sortDir: v.optional(sortDirValidator),
+  },
+  handler: async (ctx, args) => {
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const sortBy = args.sortBy ?? "createdAt";
+    const sortDir = args.sortDir ?? "desc";
+    const terms = args.catalogOnly
+      ? sortBy === "status"
+        ? await ctx.db.query("terms").withIndex("by_learningProfileId_and_catalogTrack_and_status", (q) => q.eq("learningProfileId", learningProfile._id).eq("catalogTrack", "everyday_1000")).order(sortDir).paginate(args.paginationOpts)
+        : sortBy === "reviewCount"
+          ? await ctx.db.query("terms").withIndex("by_learningProfileId_and_catalogTrack_and_reviewCount", (q) => q.eq("learningProfileId", learningProfile._id).eq("catalogTrack", "everyday_1000")).order(sortDir).paginate(args.paginationOpts)
+          : await ctx.db.query("terms").withIndex("by_learningProfileId_and_catalogTrack_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id).eq("catalogTrack", "everyday_1000")).order(sortDir).paginate(args.paginationOpts)
+      : sortBy === "status"
+        ? await ctx.db.query("terms").withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", learningProfile._id)).order(sortDir).paginate(args.paginationOpts)
+        : sortBy === "reviewCount"
+          ? await ctx.db.query("terms").withIndex("by_learningProfileId_and_reviewCount", (q) => q.eq("learningProfileId", learningProfile._id)).order(sortDir).paginate(args.paginationOpts)
+          : await ctx.db.query("terms").withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id)).order(sortDir).paginate(args.paginationOpts);
+
+    const search = args.search?.trim().toLowerCase();
+    const filtered = terms.page.filter((term) => {
+      if (term.isArchived) return false;
+      if (args.favoriteOnly && !term.favorite) return false;
+      if (!search) return true;
+      return (
+        term.termLower.includes(search) ||
+        term.meanings.some((m) => m.translation.toLowerCase().includes(search))
+      );
+    });
+
+    return { ...terms, page: sortTerms(filtered, sortBy, sortDir) };
   },
 });
 
@@ -241,7 +284,13 @@ const update = mutation({
     }
     if (args.meanings !== undefined) updates.meanings = args.meanings;
     if (args.notes !== undefined) updates.notes = args.notes;
-    if (args.status !== undefined) updates.status = args.status;
+    if (args.status !== undefined) {
+      updates.status = args.status;
+      await applyEverydayMasteryTransition(ctx, term, args.status, {
+        userId,
+        source: "term_update",
+      });
+    }
     if (args.favorite !== undefined) updates.favorite = args.favorite;
 
     await ctx.db.patch(args.id, updates);
@@ -265,7 +314,12 @@ const remove = mutation({
     const term = await ctx.db.get(args.id);
     if (!term) throw new ConvexError("Term not found");
     const { userId } = await requireOwnedLearningProfile(ctx, term.learningProfileId);
-    await ctx.db.delete(args.id);
+    if (term.catalogTrack === "everyday_1000") {
+      // Journey Terms retain copied catalog metadata so progress remains durable.
+      await ctx.db.patch(args.id, { isArchived: true, updatedAt: Date.now() });
+    } else {
+      await ctx.db.delete(args.id);
+    }
     await emitSuccess(ctx, "term_delete", String(userId), { "term.id": String(args.id) });
     return null;
   },
@@ -288,6 +342,7 @@ const archive = mutation({
 
 export {
   list,
+  listPaginated,
   get,
   create,
   addOrAppendMeaning,

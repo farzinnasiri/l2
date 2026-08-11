@@ -54,6 +54,11 @@ export type WideEventType =
     | 'practice_session_complete'
     | 'practice_session_unavailable'
     | 'practice_task_complete'
+    | 'everyday_1000_interaction'
+    | 'everyday_1000_activate'
+    | 'everyday_1000_step_complete'
+    | 'everyday_1000_priority_unlock'
+    | 'everyday_1000_complete'
     // Term Management
     | 'term_add'
     | 'term_meaning_add'

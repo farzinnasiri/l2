@@ -25,6 +25,12 @@ export interface Term {
   status: number;
   reviewCount: number;
   lastReviewedAt: number | null;
+  catalogTrack?: "everyday_1000";
+  catalogPriority?: 1 | 2 | 3 | 4;
+  catalogRank?: number;
+  catalogOrder?: number;
+  catalogStep?: number;
+  catalogExamples?: Meaning[];
   createdAt: number;
   updatedAt: number;
 }

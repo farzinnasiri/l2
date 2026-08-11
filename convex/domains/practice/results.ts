@@ -15,6 +15,7 @@ export function projectRecordedPracticeTermResult(
     promoted,
     needsReview: session.difficultTermIds.includes(term._id),
     sessionCompleted: session.status === "completed",
+    journeyCompleted: session.everydayJourneyCompleted === true,
   };
 }
 

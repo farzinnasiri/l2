@@ -18,8 +18,11 @@ export function selectPracticeTerms(
   sessionSize: 5 | 10,
   mode: PracticeMode,
   now: number,
+  options?: { ignoreCooldown?: boolean },
 ): TermDoc[] {
-  const eligible = allTerms.filter((term) => isOutsideCooldown(term, now));
+  const eligible = options?.ignoreCooldown
+    ? allTerms
+    : allTerms.filter((term) => isOutsideCooldown(term, now));
 
   switch (mode) {
     case "newest":

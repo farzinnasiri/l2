@@ -11,6 +11,7 @@ export type LearningActivityAvailability = "anytime" | "coach_window";
 export type PracticeActivityLaunch = {
   kind: "practice";
   mode: "smart" | "newest" | "hardest" | "random";
+  scope?: "all" | "everyday_1000";
   size: 5 | 10;
   sessionPurpose: string;
 };

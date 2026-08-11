@@ -10,6 +10,8 @@ import {
     MessagesSquare,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { FEATURES } from "@/constants/features";
 import type { GettingReadyPlan } from "./getting-ready-content";
 import { FaceWithAccessory } from "./getting-ready-effects";
 
@@ -26,11 +28,12 @@ export function GettingReadyReveal({
     plan: GettingReadyPlan;
     headline: string;
     reduceMotion: boolean;
-    onChoose: () => Promise<void>;
+    onChoose: (startEverydayJourney: boolean) => Promise<void>;
     finishing: boolean;
     termsReady: boolean;
 }) {
     const [flagged, setFlagged] = useState(false);
+    const [startEverydayJourney, setStartEverydayJourney] = useState(false);
     useEffect(() => {
         const timer = window.setTimeout(() => setFlagged(true), reduceMotion ? 0 : 550);
         return () => window.clearTimeout(timer);
@@ -172,11 +175,32 @@ export function GettingReadyReveal({
                     ))}
                 </motion.div>
 
+                {FEATURES.EVERYDAY_1000_ENABLED && (
+                    <motion.label
+                        variants={item}
+                        className="mt-3 flex w-full max-w-lg cursor-pointer items-center gap-4 rounded-[1.25rem] border border-primary/20 bg-primary/[0.05] px-5 py-4 text-left"
+                    >
+                        <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-semibold">Start the Everyday 1000 Journey</span>
+                            <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+                                Add the first 10 Essential Terms now, then continue ten at a time.
+                            </span>
+                        </span>
+                        <Switch
+                            checked={startEverydayJourney}
+                            onCheckedChange={setStartEverydayJourney}
+                            aria-label="Start the Everyday 1000 Journey"
+                        />
+                    </motion.label>
+                )}
+
                 <motion.div variants={item} className="mt-5 flex w-full max-w-xs flex-col items-center gap-2.5 lg:mt-7">
                     <Button
                         size="lg"
                         disabled={finishing}
-                        onClick={() => void onChoose()}
+                        onClick={() => void onChoose(
+                            FEATURES.EVERYDAY_1000_ENABLED && startEverydayJourney,
+                        )}
                         className="h-12 w-full rounded-full text-base font-semibold shadow-lg shadow-primary/15"
                     >
                         {finishing ? "Opening Home…" : "Let’s get started"}

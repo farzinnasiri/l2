@@ -42,6 +42,8 @@ import {
   roleplayScenarioValidator,
   roleplayStatusValidator,
   srsLevelValidator,
+  termCatalogExampleValidator,
+  termCatalogPriorityValidator,
   termMeaningValidator,
   trainingRhythmValidator,
   exposureChannelValidator,
@@ -73,6 +75,8 @@ import {
   coachScheduleSlotValidator,
   learningActivityAvailabilityValidator,
   learningProfilePreparationStatusValidator,
+  everydayJourneyStatusValidator,
+  practiceScopeValidator,
 } from "./schemaValidators";
 
 export default defineSchema({
@@ -266,6 +270,12 @@ export default defineSchema({
     lastReviewedAt: v.union(v.number(), v.null()),
     lastReviewOutcome: v.optional(v.union(v.literal("promote"), v.literal("review"))),
     lastPracticeSessionId: v.optional(v.id("practiceSessions")),
+    catalogTrack: v.optional(v.literal("everyday_1000")),
+    catalogPriority: v.optional(termCatalogPriorityValidator),
+    catalogRank: v.optional(v.number()),
+    catalogOrder: v.optional(v.number()),
+    catalogStep: v.optional(v.number()),
+    catalogExamples: v.optional(v.array(termCatalogExampleValidator)),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -274,7 +284,46 @@ export default defineSchema({
     .index("by_learningProfileId_and_status", ["learningProfileId", "status"])
     .index("by_learningProfileId_and_reviewCount", ["learningProfileId", "reviewCount"])
     .index("by_learningProfileId_and_termLower", ["learningProfileId", "termLower"])
-    .index("by_learningProfileId_and_favorite", ["learningProfileId", "favorite"]),
+    .index("by_learningProfileId_and_favorite", ["learningProfileId", "favorite"])
+    .index("by_learningProfileId_and_catalogTrack_and_createdAt", ["learningProfileId", "catalogTrack", "createdAt"])
+    .index("by_learningProfileId_and_catalogTrack_and_status", ["learningProfileId", "catalogTrack", "status"])
+    .index("by_learningProfileId_and_catalogTrack_and_reviewCount", ["learningProfileId", "catalogTrack", "reviewCount"])
+    .index("by_learningProfileId_and_catalogPriority_and_catalogStep", ["learningProfileId", "catalogPriority", "catalogStep"])
+    .index("by_learningProfileId_and_catalogTrack_and_lastReviewedAt", ["learningProfileId", "catalogTrack", "lastReviewedAt"]),
+
+  termCatalogEntries: defineTable({
+    language: languageValidator,
+    rank: v.number(),
+    priority: termCatalogPriorityValidator,
+    priorityOrder: v.number(),
+    term: v.string(),
+    termLower: v.string(),
+    meaning: v.string(),
+    examples: v.array(termCatalogExampleValidator),
+  })
+    .index("by_language_and_rank", ["language", "rank"])
+    .index("by_language_and_priority_and_rank", ["language", "priority", "rank"])
+    .index("by_language_and_priority_and_priorityOrder", ["language", "priority", "priorityOrder"])
+    .index("by_language_and_termLower", ["language", "termLower"]),
+
+  everydayTermJourneys: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    language: languageValidator,
+    status: everydayJourneyStatusValidator,
+    activePriority: termCatalogPriorityValidator,
+    activeStep: v.number(),
+    priority1Introduced: v.number(),
+    priority1Mastered: v.number(),
+    priority2Introduced: v.number(),
+    priority2Mastered: v.number(),
+    priority3Introduced: v.number(),
+    priority3Mastered: v.number(),
+    priority4Introduced: v.number(),
+    priority4Mastered: v.number(),
+    lastStepCompletedOn: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_learningProfileId", ["learningProfileId"]),
 
   learningActions: defineTable({
     learningProfileId: v.id("learningProfiles"),
@@ -622,6 +671,11 @@ export default defineSchema({
     language: languageValidator,
     masteryMissionId: v.optional(v.id("masteryMissions")),
     mode: practiceModeValidator,
+    scope: v.optional(practiceScopeValidator),
+    everydayPriority: v.optional(termCatalogPriorityValidator),
+    everydayStep: v.optional(v.number()),
+    everydayJourneyCompleted: v.optional(v.boolean()),
+    localDate: v.optional(v.string()),
     requestedSize: practiceSizeValidator,
     termIds: v.array(v.id("terms")),
     completedTermIds: v.array(v.id("terms")),
