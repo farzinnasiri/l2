@@ -82,6 +82,7 @@ import { clearStoredCoachMode, clearStoredCoachSession, getStoredCoachMode, getS
 import { FEATURES } from "@/constants/features";
 import type { ConversationFocusPreview } from "@/domains/coaching/model-focus";
 import { ConversationFocusBar } from "@/domains/coaching/ui/conversation-focus-bar";
+import { resolveCoachLearningActivityEntry } from "@/domains/coaching/learning-activity-entry";
 import { ConversationFocusPicker } from "@/domains/coaching/ui/conversation-focus-picker";
 import { ReadingReader } from "@/domains/reading/ui/reader";
 import { readingFromDoc } from "@/domains/reading/client/projections";
@@ -1360,18 +1361,20 @@ export function CoachWorkspace() {
                 if (!activeSession) throw new Error("Could not open this Activity.");
                 if (!learningProfileId) throw new Error("No active learning profile");
                 const launch = await openLearningActivity({ learningProfileId, activityId }) as LearningActivityLaunch;
-                if (launch.kind !== "reading_lab" && launch.kind !== "roleplay" && launch.kind !== "scene_description") throw new Error("This Activity opens elsewhere.");
+                const coachLaunch = resolveCoachLearningActivityEntry(launch);
+                if (!coachLaunch) throw new Error("This Activity opens elsewhere.");
                 setLearningActivityId(activityId);
-                setLearningActivityLaunch(launch);
+                setLearningActivityLaunch(coachLaunch);
                 setShouldResumeSessionArtifact(false);
                 setOpenedReadingLabSession(null);
                 setActiveRoleplaySessionId(null);
                 setActiveGuidedLearningSessionId(null);
-                setIsReadingLabActive(launch.kind === "reading_lab");
-                setIsRoleplayActive(launch.kind === "roleplay");
-                setIsSceneDescriptionActive(launch.kind === "scene_description");
-                setIsGuidedLearningActive(false);
-                setStoredCoachMode(launch.kind);
+                setPendingGuidedLearningTarget(coachLaunch.kind === "guided_learning" ? coachLaunch.target : null);
+                setIsReadingLabActive(coachLaunch.kind === "reading_lab");
+                setIsRoleplayActive(coachLaunch.kind === "roleplay");
+                setIsSceneDescriptionActive(coachLaunch.kind === "scene_description");
+                setIsGuidedLearningActive(coachLaunch.kind === "guided_learning");
+                setStoredCoachMode(coachLaunch.kind);
             } catch (error) {
                 toast.error(error instanceof Error ? error.message : "Could not open this Activity.");
                 clearLearningActivityEntry();
