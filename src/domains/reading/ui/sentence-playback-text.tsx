@@ -119,7 +119,7 @@ function rangeAtPoint(ranges: SegmentRange[], x: number, y: number) {
 
 function useSentenceHighlight(name: string, range: Range | undefined) {
   useEffect(() => {
-    if (!("highlights" in CSS) || typeof Highlight === "undefined" || !range) return;
+    if (typeof CSS === "undefined" || !("highlights" in CSS) || typeof Highlight === "undefined" || !range) return;
     const highlight = new Highlight(range);
     CSS.highlights.set(name, highlight);
     return () => {
@@ -258,21 +258,25 @@ export function SentencePlaybackText({
       `}</style>
       <div
         ref={containerRef}
-        className={cn("relative", className)}
+        className={cn("relative pl-8 sm:-ml-8", className)}
         onPointerMove={(event: PointerEvent<HTMLDivElement>) => {
           if (event.pointerType !== "mouse") return;
           if ((event.target as HTMLElement).closest("[data-sentence-playback-control]")) return;
-          setHoveredSegmentId(rangeAtPoint(ranges, event.clientX, event.clientY)?.segmentId ?? null);
+          const hoveredRange = rangeAtPoint(ranges, event.clientX, event.clientY);
+          if (hoveredRange) setHoveredSegmentId(hoveredRange.segmentId);
         }}
         onPointerLeave={(event) => {
           if (event.pointerType === "mouse") setHoveredSegmentId(null);
         }}
         onPointerUp={(event) => {
-          if (event.pointerType === "mouse") return;
           if ((event.target as HTMLElement).closest("[data-sentence-playback-control]")) return;
           if (window.getSelection()?.toString().trim()) return;
           const target = rangeAtPoint(ranges, event.clientX, event.clientY)?.segmentId;
           if (!target) return;
+          if (event.pointerType === "mouse") {
+            if (hoveredSegmentId === target) playFrom(target);
+            return;
+          }
           if (touchedSegmentId === target) {
             playFrom(target);
             return;
@@ -293,7 +297,7 @@ export function SentencePlaybackText({
           }}
           style={{ top: controlTop }}
           className={cn(
-            "absolute -left-8 grid size-6 place-items-center rounded-full bg-background/95 text-primary shadow-sm ring-1 ring-border/70 transition-[opacity,transform] duration-[160ms] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+            "absolute left-2 grid size-6 place-items-center rounded-full bg-background/95 text-primary shadow-sm ring-1 ring-border/70 transition-[opacity,transform] duration-[160ms] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
             controlVisible
               ? "pointer-events-auto scale-100 opacity-100"
               : "pointer-events-none scale-90 opacity-0 focus:pointer-events-auto focus:scale-100 focus:opacity-100",

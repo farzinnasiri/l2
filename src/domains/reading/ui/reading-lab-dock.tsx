@@ -17,7 +17,7 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import type { ProductionDraftTemplate } from "@/domains/coaching/production-assistance";
-import type { SelectedReadingPassage } from "@/domains/reading/model";
+import type { ReadingSelection, SelectedReadingPassage } from "@/domains/reading/model";
 import type { L2Expression } from "@/platform/sensory/model";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -50,6 +50,7 @@ export function ReadingLabDock({
   onSpeak,
   onStopSpeak,
   onTranslate,
+  onTextSelection,
   onClearSelectedPassage,
   onReplaceDraft,
   onQuickAction,
@@ -69,6 +70,7 @@ export function ReadingLabDock({
   onSpeak: (text: string) => void;
   onStopSpeak: () => void;
   onTranslate: (text: string) => Promise<string>;
+  onTextSelection: (selection: ReadingSelection) => void;
   onClearSelectedPassage: () => void;
   onReplaceDraft: (text: string, selection?: DraftSelection) => void;
   onQuickAction: (prompt: string) => void;
@@ -117,6 +119,7 @@ export function ReadingLabDock({
             onSpeak={onSpeak}
             onStopSpeak={onStopSpeak}
             onTranslate={onTranslate}
+            onTextSelection={onTextSelection}
             suggestionsDisabled={disabled}
             onChooseSuggestion={(suggestion) => {
               captureReadingLabInteraction(session._id, "quick_action", {
@@ -188,6 +191,7 @@ function ReadingLabConversation({
   onSpeak,
   onStopSpeak,
   onTranslate,
+  onTextSelection,
   onChooseSuggestion,
   suggestionsDisabled,
 }: {
@@ -199,6 +203,7 @@ function ReadingLabConversation({
   onSpeak: (text: string) => void;
   onStopSpeak: () => void;
   onTranslate: (text: string) => Promise<string>;
+  onTextSelection: (selection: ReadingSelection) => void;
   onChooseSuggestion: (suggestion: string) => void;
   suggestionsDisabled: boolean;
 }) {
@@ -291,6 +296,7 @@ function ReadingLabConversation({
                                 onStopSpeak={!isUser && !message.isLoading && !message.isError ? onStopSpeak : undefined}
                                 onTranslate={!isUser && !message.isLoading && !message.isError ? onTranslate : undefined}
                                 isSpeaking={!isUser && isSpeaking && speakingText === message.content}
+                                onTextSelection={!message.isLoading && !message.isError ? onTextSelection : undefined}
                               />
                             </div>
                           </motion.div>

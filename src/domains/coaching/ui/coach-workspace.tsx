@@ -2180,6 +2180,7 @@ export function CoachWorkspace() {
                                                     onStopSpeak={msg.role === "ai" && !msg.isLoading ? handleStopSpeak : undefined}
                                                     onTranslate={msg.role === "ai" && !msg.isLoading ? handleTranslate : undefined}
                                                     isSpeaking={isTTSPlaying && currentTTSText === msg.content}
+                                                    onTextSelection={!msg.isLoading && !msg.isError ? setChatTextSelection : undefined}
                                                 />
                                             </div>
                                         </motion.div>
@@ -2436,6 +2437,7 @@ export function CoachWorkspace() {
                                 onReplaceDraft={handleReplaceProductionDraft}
                                 onActiveTemplateChange={setProductionTemplate}
                                 onSendBlockedChange={setProductionSendBlocked}
+                                onTextSelection={setRoleplayTextSelection}
                             />
                         )}
                         {readingLabDockActive && activeReadingLabSession && (
@@ -2453,6 +2455,7 @@ export function CoachWorkspace() {
                                 onSpeak={handleSpeak}
                                 onStopSpeak={handleStopSpeak}
                                 onTranslate={handleTranslate}
+                                onTextSelection={setChatTextSelection}
                                 onClearSelectedPassage={() => setReadingDockPassage(null)}
                                 onReplaceDraft={handleReplaceProductionDraft}
                                 onQuickAction={(prompt) => void sendGeneralTurn(prompt)}
@@ -2606,12 +2609,13 @@ export function CoachWorkspace() {
                 </div>
             </motion.div>
             <AnimatePresence>
-                {!isRoleplayActive && !isReadingLabSurfaceActive && chatTextSelection && (
+                {!isRoleplayActive && chatTextSelection && (
                     <ReadingSelectionPopover
                         selectedText={chatTextSelection.text}
                         contextSentence={chatTextSelection.context}
                         position={chatTextSelection.position}
                         onClose={clearChatTextSelection}
+                        readingLabSessionId={isReadingLabSurfaceActive ? activeReadingLabSession?._id : undefined}
                     />
                 )}
                 {isRoleplayConversationActive && roleplayTextSelection && (

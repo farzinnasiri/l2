@@ -5,6 +5,7 @@ export type ReadingPlaybackAction =
   | "start"
   | "pause"
   | "resume"
+  | "collapse"
   | "previous"
   | "next"
   | "speed"

@@ -39,7 +39,7 @@ function clamp(value: number, min: number, max: number) {
 function getAnchorPosition(position: ReadingSelection["position"], expanded: boolean, canAskL2: boolean) {
   if (typeof window === "undefined") return { left: position.x, top: position.bottom + SELECTION_GAP };
 
-  const collapsedWidth = canAskL2 ? 330 : 220;
+  const collapsedWidth = canAskL2 ? 430 : 315;
   const width = expanded
     ? Math.min(CARD_WIDTH, window.innerWidth - EDGE_GUTTER * 2)
     : Math.min(collapsedWidth, window.innerWidth - EDGE_GUTTER * 2);
@@ -95,15 +95,13 @@ export function ReadingSelectionPopover({
   const isSelectedTextActive = currentTTSText === selectedText;
   const isSelectedTextPlaying = isSelectedTextActive && isTTSPlaying;
   const isSelectedTextLoading = isSelectedTextActive && isTTSLoading;
-  const explanationAudioText = meaning
-    ? [meaning.translation, explanatoryText, meaning.contextTranslation].filter(Boolean).join("\n")
-    : "";
-  const isExplanationActive = Boolean(explanationAudioText) && currentTTSText === explanationAudioText;
-  const isExplanationPlaying = isExplanationActive && isTTSPlaying;
-  const isExplanationLoading = isExplanationActive && isTTSLoading;
+  const isExplainedTermActive = currentTTSText === resolvedTerm;
+  const isExplainedTermPlaying = isExplainedTermActive && isTTSPlaying;
+  const isExplainedTermLoading = isExplainedTermActive && isTTSLoading;
 
-  const fetchMeaning = useCallback(async () => {
-    if (meaning || loading) return;
+  const fetchMeaning = useCallback(async (): Promise<ContextAwareMeaning | null> => {
+    if (meaning) return meaning;
+    if (loading) return null;
     const requestKey = selectionKey;
     latestMeaningRequestRef.current = requestKey;
     try {
@@ -112,12 +110,14 @@ export function ReadingSelectionPopover({
       const result = readingLabSessionId
         ? await getQuickGloss({ readingLabSessionId, selectedText, contextSentence })
         : await getTermMeaning({ term: selectedText, contextSentence });
-      if (latestMeaningRequestRef.current !== requestKey) return;
+      if (latestMeaningRequestRef.current !== requestKey) return null;
       setMeaning(result);
+      return result;
     } catch (err) {
-      if (latestMeaningRequestRef.current !== requestKey) return;
+      if (latestMeaningRequestRef.current !== requestKey) return null;
       console.error("Failed to get meaning:", err);
       setError("Could not explain this selection.");
+      return null;
     } finally {
       if (latestMeaningRequestRef.current === requestKey) {
         setLoading(false);
@@ -149,14 +149,14 @@ export function ReadingSelectionPopover({
   };
 
   const handleExplanationListen = () => {
-    if (!explanationAudioText || isExplanationLoading) return;
-    if (isExplanationPlaying) {
+    if (!resolvedTerm || isExplainedTermLoading) return;
+    if (isExplainedTermPlaying) {
       stopSelectedText();
       playSound("interaction.toggle");
       return;
     }
     playSound("interaction.confirm");
-    void playSelectedText(explanationAudioText, { languageOverride: "English" });
+    void playSelectedText(resolvedTerm);
   };
 
   const handleListen = () => {
@@ -172,27 +172,32 @@ export function ReadingSelectionPopover({
   };
 
   const handleSave = useCallback(async () => {
-    if (!user?.uid || !meaning || !learningProfileId) return;
+    if (!user?.uid || !learningProfileId) return;
 
     setSaving(true);
     try {
+      const resolvedMeaning = meaning ?? await fetchMeaning();
+      if (!resolvedMeaning) {
+        toast.error("Could not save this term");
+        return;
+      }
       const termMeaning = {
-          translation: meaning.translation,
-          grammaticalContext: meaning.grammaticalContext,
-          contextPhrase: contextSentence,
-          contextTranslation: meaning.contextTranslation,
+        translation: resolvedMeaning.translation,
+        grammaticalContext: resolvedMeaning.grammaticalContext,
+        contextPhrase: contextSentence,
+        contextTranslation: resolvedMeaning.contextTranslation,
       };
       const result = readingLabSessionId
         ? await saveReadingLabTerm({
             readingLabSessionId,
             selectedText,
             contextSentence,
-            term: meaning.term,
+            term: resolvedMeaning.term,
             meaning: termMeaning,
           })
         : await addOrAppendMeaning({
             learningProfileId,
-            term: meaning.term,
+            term: resolvedMeaning.term,
             meaning: termMeaning,
           });
 
@@ -217,7 +222,7 @@ export function ReadingSelectionPopover({
     } finally {
       setSaving(false);
     }
-  }, [addOrAppendMeaning, contextSentence, learningProfileId, meaning, onClose, playSound, readingLabSessionId, saveReadingLabTerm, selectedText, user?.uid]);
+  }, [addOrAppendMeaning, contextSentence, fetchMeaning, learningProfileId, meaning, onClose, playSound, readingLabSessionId, saveReadingLabTerm, selectedText, user?.uid]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -285,6 +290,21 @@ export function ReadingSelectionPopover({
                   : <Volume2 className="size-4 text-primary" />}
               {isSelectedTextPlaying ? "Stop" : "Listen"}
             </button>
+            <span className="h-7 w-px bg-border" />
+            <button
+              type="button"
+              onClick={() => void handleSave()}
+              disabled={saving || saved || !user || !learningProfileId}
+              aria-label={saved ? `${resolvedTerm} saved` : `Save ${resolvedTerm}`}
+              className="flex items-center gap-2 rounded-full px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-muted/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.98] disabled:opacity-50"
+            >
+              {saving
+                ? <Loader2 className="size-4 animate-spin text-primary" />
+                : saved
+                  ? <Check className="size-4 text-primary" />
+                  : <Bookmark className="size-4 text-primary" />}
+              {saving ? "Saving" : saved ? "Saved" : "Save"}
+            </button>
             {onAskAI && (
               <>
                 <span className="h-7 w-px bg-border" />
@@ -311,16 +331,16 @@ export function ReadingSelectionPopover({
                   <button
                     type="button"
                     onClick={handleExplanationListen}
-                    disabled={isTTSLoading && !isExplanationActive}
-                    aria-label={isExplanationPlaying ? "Stop explanation" : "Listen to explanation"}
+                    disabled={isTTSLoading && !isExplainedTermActive}
+                    aria-label={isExplainedTermPlaying ? `Stop ${resolvedTerm}` : `Listen to ${resolvedTerm}`}
                     className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
                   >
-                    {isExplanationLoading
+                    {isExplainedTermLoading
                       ? <Loader2 className="size-3.5 animate-spin" />
-                      : isExplanationPlaying
+                      : isExplainedTermPlaying
                         ? <VolumeX className="size-3.5" />
                         : <Volume2 className="size-3.5" />}
-                    {isExplanationPlaying ? "Stop" : "Listen"}
+                    {isExplainedTermPlaying ? "Stop" : "Listen"}
                   </button>
                 )}
                 <button
@@ -375,8 +395,8 @@ export function ReadingSelectionPopover({
                   <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={handleSave}
-                      disabled={saving || saved || !user}
+                      onClick={() => void handleSave()}
+                      disabled={saving || saved || !user || !learningProfileId}
                       className={cn(
                         "flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                         saved

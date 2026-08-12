@@ -50,6 +50,7 @@ export function SequenceListeningControls({
     playSequence,
     pause,
     resume,
+    stop,
     speed,
     isPlaying,
     isPaused,
@@ -68,6 +69,7 @@ export function SequenceListeningControls({
   const isThisPlaying = isPlaying && isActive;
   const isThisPaused = isPaused && isActive;
   const isThisLoading = isLoading && isActive;
+  const isEngaged = isActive && (isThisPlaying || isThisPaused || isThisLoading);
   const selectedSpeed = isActive ? currentSpeed ?? speed : speed;
   const navigation = useMemo(
     () => playbackNavigationPosition(
@@ -90,7 +92,7 @@ export function SequenceListeningControls({
     });
   };
 
-  const toggle = () => {
+  const togglePause = () => {
     if (isThisPlaying) {
       captureReadingPlaybackControl("pause", telemetryContext, activeSegmentId ?? undefined);
       void pause();
@@ -101,23 +103,47 @@ export function SequenceListeningControls({
       void resume();
       return;
     }
-    if (!isThisLoading) playFrom(navigation.currentIndex, "start");
+  };
+
+  const togglePlayer = () => {
+    if (isEngaged) {
+      captureReadingPlaybackControl("collapse", telemetryContext, activeSegmentId ?? undefined);
+      stop();
+      return;
+    }
+    if (!isLoading) playFrom(navigation.currentIndex, "start");
   };
 
   const selectedSpeedIndex = PLAYBACK_SPEEDS.findIndex((option) => option.value === selectedSpeed);
   const nextSpeed = PLAYBACK_SPEEDS[(selectedSpeedIndex + 1) % PLAYBACK_SPEEDS.length];
-  const isEngaged = isActive && (isThisPlaying || isThisPaused || isThisLoading);
   const progressPercent = Math.round(
     ((navigation.currentPosition + 1) / Math.max(navigation.navigationIndexes.length, 1)) * 100,
   );
-  const primaryLabel = isThisPlaying
+  const playerLabel = isEngaged
+    ? `Stop and collapse ${label} audio`
+    : `Play ${label} audio`;
+  const pauseLabel = isThisPlaying
     ? `Pause ${label} audio`
     : isThisPaused
       ? `Resume ${label} audio`
-      : `Play ${label} audio`;
+      : `Loading ${label} audio`;
 
   return (
     <div className={cn("flex min-w-0 items-center gap-0.5 rounded-full", isEngaged && "bg-primary/8 p-0.5")}>
+      <button
+        type="button"
+        onClick={togglePlayer}
+        aria-label={playerLabel}
+        disabled={isLoading && !isActive}
+        className={cn(
+          "flex h-9 shrink-0 items-center justify-center gap-2 rounded-full px-2.5 text-xs font-semibold transition-colors active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+          isEngaged ? "text-primary" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+          showLabel && "sm:w-24",
+        )}
+      >
+        <Volume2 className="size-4" />
+        {showLabel && <span className="hidden sm:inline">Listen</span>}
+      </button>
       <AnimatePresence initial={false}>
         {isEngaged && (
           <motion.div
@@ -136,42 +162,22 @@ export function SequenceListeningControls({
             >
               <ChevronLeft className="size-4" />
             </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={primaryLabel}
-        disabled={isLoading && !isActive}
-        className={cn(
-          "flex h-9 shrink-0 items-center justify-center gap-2 rounded-full px-2.5 text-xs font-semibold transition-colors active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-          isEngaged ? "text-primary" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-          (isEngaged || showLabel) && "sm:w-24",
-        )}
-      >
-        {isThisLoading ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : isThisPlaying ? (
-          <Pause className="size-4 fill-current" />
-        ) : isThisPaused ? (
-          <Play className="size-4 fill-current" />
-        ) : (
-          <Volume2 className="size-4" />
-        )}
-        {(showLabel || isThisPlaying || isThisPaused) && (
-          <span className="hidden sm:inline">{isThisPlaying ? "Pause" : isThisPaused ? "Resume" : "Listen"}</span>
-        )}
-      </button>
-      <AnimatePresence initial={false}>
-        {isEngaged && (
-          <motion.div
-            initial={{ opacity: 0, width: 0, x: 4 }}
-            animate={{ opacity: 1, width: "auto", x: 0 }}
-            exit={{ opacity: 0, width: 0, x: 4 }}
-            transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
-            className="flex min-w-0 items-center gap-0.5 overflow-hidden whitespace-nowrap"
-          >
+            <button
+              type="button"
+              onClick={togglePause}
+              aria-label={pauseLabel}
+              disabled={isThisLoading}
+              className="flex h-9 shrink-0 items-center justify-center gap-2 rounded-full px-2.5 text-xs font-semibold text-primary transition-colors active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-60 sm:w-24"
+            >
+              {isThisLoading ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : isThisPlaying ? (
+                <Pause className="size-4 fill-current" />
+              ) : (
+                <Play className="size-4 fill-current" />
+              )}
+              <span className="hidden sm:inline">{isThisPlaying ? "Pause" : isThisPaused ? "Resume" : "Loading"}</span>
+            </button>
             <button
               type="button"
               onClick={() => navigation.nextIndex !== null && playFrom(navigation.nextIndex, "next")}

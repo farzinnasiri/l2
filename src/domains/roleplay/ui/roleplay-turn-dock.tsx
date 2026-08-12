@@ -31,6 +31,7 @@ import {
 } from "@/domains/roleplay/client/use-roleplay-coach";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import type { L2Expression } from "@/platform/sensory/model";
+import type { ReadingSelection } from "@/domains/reading/model";
 import { cn } from "@/lib/utils";
 
 type DraftSelection = { start: number; end: number };
@@ -58,6 +59,7 @@ export function RoleplayTurnDock({
   onReplaceDraft,
   onActiveTemplateChange,
   onSendBlockedChange,
+  onTextSelection,
 }: {
   learningProfileId: Id<"learningProfiles">;
   roleplaySessionId: Id<"roleplaySessions">;
@@ -74,6 +76,7 @@ export function RoleplayTurnDock({
   onReplaceDraft: (text: string, selection?: DraftSelection) => void;
   onActiveTemplateChange: (template: ProductionDraftTemplate | null) => void;
   onSendBlockedChange: (blocked: boolean) => void;
+  onTextSelection: (selection: ReadingSelection) => void;
 }) {
   if (phase === "review") {
     return (
@@ -105,6 +108,7 @@ export function RoleplayTurnDock({
       onReplaceDraft={onReplaceDraft}
       onActiveTemplateChange={onActiveTemplateChange}
       onSendBlockedChange={onSendBlockedChange}
+      onTextSelection={onTextSelection}
     />
   );
 }
@@ -124,6 +128,7 @@ function RoleplayLiveDock({
   onReplaceDraft,
   onActiveTemplateChange,
   onSendBlockedChange,
+  onTextSelection,
 }: Omit<Parameters<typeof RoleplayTurnDock>[0], "phase">) {
   const readSituation = useAction(api.domains.roleplay.actions_interface.readSituation);
   const { isSending, messages, sendPrompt } = useRoleplayCoach({
@@ -223,6 +228,7 @@ function RoleplayLiveDock({
             isSending={isSending}
             messages={messages.filter((message) => !message.toolType)}
             sendPrompt={sendPrompt}
+            onTextSelection={onTextSelection}
           />
         ),
       }}
@@ -242,11 +248,13 @@ function RoleplayCoachConversation({
   isSending,
   messages,
   sendPrompt,
+  onTextSelection,
 }: {
   disabled: boolean;
   isSending: boolean;
   messages: ReturnType<typeof useRoleplayCoach>["messages"];
   sendPrompt: ReturnType<typeof useRoleplayCoach>["sendPrompt"];
+  onTextSelection: (selection: ReadingSelection) => void;
 }) {
   const { language } = useLanguage();
   const [input, setInput] = useState("");
@@ -303,6 +311,7 @@ function RoleplayCoachConversation({
                 speakerLabel={isUser ? "You" : "L2"}
                 isLoading={message.isLoading}
                 className="max-w-[88%] px-3 py-2.5 text-sm shadow-none"
+                onTextSelection={!message.isLoading ? onTextSelection : undefined}
               />
             </div>
           );
