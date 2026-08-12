@@ -313,6 +313,18 @@ export function ReadingLabSessionFlow({
     readingLabSession?.status === "ready" ? { readingLabSessionId: readingLabSession._id } : "skip",
   ) ?? [];
 
+  useEffect(() => {
+    if (!preset || initialSession) return;
+
+    setStage("review");
+    setFormat(preset.format);
+    setTopicId(CUSTOM_TOPIC_ID);
+    setCustomTopic(preset.topic);
+    setLength(preset.length);
+    setDifficulty(preset.difficulty);
+    setGenerationError(null);
+  }, [initialSession, preset]);
+
   const selectedTopic = topicOptions.find((topic) => topic.id === topicId) ?? topicOptions[0];
   const trimmedCustomTopic = customTopic.trim();
   const isCustomTopicSelected = topicId === CUSTOM_TOPIC_ID && trimmedCustomTopic.length > 0;

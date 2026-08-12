@@ -2060,7 +2060,7 @@ export function CoachWorkspace() {
                                 </MessageScrollerItem>
                             )}
 
-                            {!isLoadingSession && session?.generalConversationId && isReadingLabSurfaceActive && (
+                            {!isLoadingSession && activityEntryChecked && session?.generalConversationId && isReadingLabSurfaceActive && (
                                 <MessageScrollerItem>
                                     <ReadingLabSessionFlow
                                         generalConversationId={session.generalConversationId}
