@@ -78,4 +78,17 @@ describe("Scene Description prompts", () => {
     expect(prompt).toContain("Preserve what communicates");
     expect(prompt).toContain("fix only the most consequential issue");
   });
+
+  it("progresses scene development and vocabulary from the full conversation", () => {
+    const developmentPrompt = buildQuickActionPrompt("scene_spatial");
+    expect(developmentPrompt).toContain("full scene conversation");
+    expect(developmentPrompt).toContain("Do not restart");
+    expect(developmentPrompt).toContain("Preserve the learner's authorship");
+
+    const vocabularyPrompt = buildQuickActionPrompt("scene_vocabulary");
+    expect(vocabularyPrompt).toContain("usually 5 to 7 entries");
+    expect(vocabularyPrompt).toContain("concrete nouns, action verbs, descriptive words");
+    expect(vocabularyPrompt).toContain("Use the full conversation as progression context");
+    expect(vocabularyPrompt).toContain("Do not repeat words already supplied or used");
+  });
 });

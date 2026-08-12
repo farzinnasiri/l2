@@ -99,6 +99,7 @@ import {
     GENERAL_CONVERSATION_QUICK_ACTIONS,
     READING_QUICK_ACTIONS,
     SCENE_DESCRIPTION_QUICK_ACTION_MESSAGES,
+    sceneDescriptionQuickActionState,
     type FocusQuickAction,
     type GeneralConversationQuickAction,
     type SceneDescriptionQuickAction,
@@ -1704,6 +1705,16 @@ export function CoachWorkspace() {
         && Boolean(learningProfileId);
     const sceneDescriptionDockActive = isSceneDescriptionActive
         && sceneDescriptionSession?.status === "ready";
+    const sceneOpeningMessageIndex = sceneDescriptionSession?.plan
+        ? messages
+            .map((message) => message.role === "ai" ? message.content : null)
+            .lastIndexOf(sceneDescriptionSession.plan.openingQuestion)
+        : -1;
+    const sceneQuickActions = sceneDescriptionQuickActionState(
+        sceneOpeningMessageIndex >= 0
+            ? messages.slice(sceneOpeningMessageIndex + 1).filter((message) => message.role === "user").length
+            : 0,
+    );
     useEffect(() => {
         if (showAdaptiveProductionDock || roleplayProductionDockActive || readingLabDockActive || sceneDescriptionDockActive || !productionTemplate) return;
         setProductionTemplate(null);
@@ -2482,16 +2493,16 @@ export function CoachWorkspace() {
                                 mascotMode="display"
                                 inlineActions={[
                                     {
-                                        label: "Help me begin",
-                                        compactLabel: "Begin",
+                                        label: sceneQuickActions.development.label,
+                                        compactLabel: sceneQuickActions.development.compactLabel,
                                         icon: Eye,
-                                        onClick: () => handleSceneQuickAction("scene_observe"),
+                                        onClick: () => handleSceneQuickAction(sceneQuickActions.development.id),
                                     },
                                     {
-                                        label: "Useful words",
-                                        compactLabel: "Words",
+                                        label: sceneQuickActions.vocabulary.label,
+                                        compactLabel: sceneQuickActions.vocabulary.compactLabel,
                                         icon: Sparkles,
-                                        onClick: () => handleSceneQuickAction("scene_vocabulary"),
+                                        onClick: () => handleSceneQuickAction(sceneQuickActions.vocabulary.id),
                                     },
                                 ]}
                                 showNextStepAction={false}
