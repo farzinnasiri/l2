@@ -2,7 +2,7 @@ import type { CoachPolicySettings, CoachScheduleAllowance, CoachScheduleDraft, C
 import type { TrainingRhythm } from "@/domains/learning-profile/model";
 
 export const COACH_POLICY_KEY = "base";
-export const COACH_POLICY_VERSION = 3;
+export const COACH_POLICY_VERSION = 4;
 
 export const SAFE_COACH_POLICY: CoachPolicySettings = {
   minRecurringDays: 2,
@@ -17,8 +17,8 @@ export const SAFE_COACH_POLICY: CoachPolicySettings = {
   limitedGeneralTurnsPerSession: 30,
   maxGeneralTurnsPerSession: 30,
   structuredFlowGraceMinutes: 30,
-  recurringEditsPerRollingWeek: 2,
-  reschedulesPerRollingWeek: 2,
+  recurringEditsPerRollingWeek: 3,
+  reschedulesPerRollingWeek: 3,
   rescheduleHorizonDays: 7,
   materializationHorizonDays: 42,
   reminderOffsetsMinutes: [15, 30, 60],

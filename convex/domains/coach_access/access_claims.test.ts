@@ -64,6 +64,106 @@ describe("coach access enforcement", () => {
     expect(usage).toMatchObject([{ kind: "roleplay_scenario", count: 1 }]);
   });
 
+  it.each([
+    ["reading_lab", "reading_lab_discuss"],
+    ["roleplay", "roleplay_turn"],
+    ["guided_learning", "guided_learning_turn"],
+    ["scene_description", "scene_description_turn"],
+  ] as const)("continues an active %s session under its lease after the appointment ends", async (mode, capability) => {
+    const { t, learningProfileId, firstSessionId } = await account();
+    const coachSessionId = await t.run(async (ctx) => {
+      const now = Date.now();
+      return await ctx.db.insert("coachSessions", {
+        learningProfileId,
+        mode,
+        historyVisible: true,
+        generalConversationId: firstSessionId,
+        accessLeaseExpiresAt: now + 5 * 60_000,
+        status: "active",
+        turnCount: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    const reservation = await t.mutation(internal.domains.coach_access.interface.reserve, {
+      learningProfileId,
+      capability,
+      accessKey: `${mode}:continue-after-appointment`,
+      coachSessionId,
+    });
+
+    expect(reservation.accessMode).toBe("available");
+    const renewedSession = await t.run(async (ctx) => ctx.db.get(coachSessionId));
+    expect(renewedSession?.accessLeaseExpiresAt).toBeGreaterThan(Date.now() + 25 * 60_000);
+  });
+
+  it("rejects an expired or mismatched structured-session lease", async () => {
+    const { t, learningProfileId, firstSessionId } = await account();
+    const { expiredSessionId, roleplaySessionId } = await t.run(async (ctx) => {
+      const now = Date.now();
+      const base = {
+        learningProfileId,
+        historyVisible: true,
+        generalConversationId: firstSessionId,
+        status: "active" as const,
+        turnCount: 1,
+        createdAt: now,
+        updatedAt: now,
+      };
+      return {
+        expiredSessionId: await ctx.db.insert("coachSessions", {
+          ...base,
+          mode: "roleplay",
+          accessLeaseExpiresAt: now - 1,
+        }),
+        roleplaySessionId: await ctx.db.insert("coachSessions", {
+          ...base,
+          mode: "roleplay",
+          accessLeaseExpiresAt: now + 5 * 60_000,
+        }),
+      };
+    });
+
+    await expect(t.mutation(internal.domains.coach_access.interface.reserve, {
+      learningProfileId,
+      capability: "roleplay_turn",
+      accessKey: "roleplay:expired-lease",
+      coachSessionId: expiredSessionId,
+    })).rejects.toThrow("COACH_CAPABILITY_UNAVAILABLE");
+    await expect(t.mutation(internal.domains.coach_access.interface.reserve, {
+      learningProfileId,
+      capability: "scene_description_turn",
+      accessKey: "scene:mismatched-lease",
+      coachSessionId: roleplaySessionId,
+    })).rejects.toThrow("COACH_CAPABILITY_UNAVAILABLE");
+  });
+
+  it("does not use a structured-session lease to start another activity while away", async () => {
+    const { t, learningProfileId, firstSessionId } = await account();
+    const coachSessionId = await t.run(async (ctx) => {
+      const now = Date.now();
+      return await ctx.db.insert("coachSessions", {
+        learningProfileId,
+        mode: "roleplay",
+        historyVisible: true,
+        generalConversationId: firstSessionId,
+        accessLeaseExpiresAt: now + 5 * 60_000,
+        status: "active",
+        turnCount: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    await expect(t.mutation(internal.domains.coach_access.interface.reserve, {
+      learningProfileId,
+      capability: "roleplay_start",
+      accessKey: "roleplay:new-while-away",
+      coachSessionId,
+    })).rejects.toThrow("COACH_CAPABILITY_UNAVAILABLE");
+  });
+
   it("does not settle a released claim without a persisted result", async () => {
     const { t, learningProfileId, firstSessionId } = await account();
     const reservation = await t.mutation(internal.domains.coach_access.interface.reserve, {

@@ -16,6 +16,10 @@ import { createWideEvent } from "../../../src/platform/observability/wide-events
 import { observeGeneration, type AiUsage } from "../observability/ai_telemetry_core";
 import { TTS_AUDIO_FORMAT } from "../../../src/platform/audio/encoding";
 import { shuffleRandomly } from "../../../src/platform/random/shuffle";
+import {
+    contextAwareMeaningPrompt,
+    contextAwareMeaningSchema,
+} from "../../domains/vocabulary/prompts/context-aware-meaning.prompt";
 
 export type TranslationResult = {
     termTranslation: string;
@@ -376,13 +380,6 @@ Return only the requested structured fields.
     };
 };
 
-const contextAwareMeaningSchema = z.object({
-    term: z.string().trim().min(1),
-    translation: z.string(),
-    grammaticalContext: z.string(),
-    contextTranslation: z.string(),
-});
-
 function resolveSaveableTerm(proposedTerm: string, contextSentence: string): string {
     const cleanTerm = proposedTerm.trim().replace(/^["“”']+|["“”']+$/g, "");
     const contextLower = contextSentence.toLocaleLowerCase();
@@ -429,26 +426,7 @@ export const getContextAwareMeaning = async (
     try {
         const result = await structuredOutput(
             contextAwareMeaningSchema,
-            `
-You are a language learning assistant. A user is learning ${language} and selected these characters from a sentence:
-
-"${term}"
-
-Sentence context:
-
-"${contextSentence}"
-
-Return a term field containing the canonical, saveable ${language} word or short phrase to add to the learner's term library.
-
-The selected characters may begin or end mid-word, include a typo-like fragment, or cross two unrelated words. Resolve them from the sentence context:
-- Return one coherent word or a single natural phrase, not arbitrary selected characters.
-- Complete an obvious partial word or phrase using the exact text in the context.
-- Never merge fragments across a sentence boundary or save a mash-up of unrelated words.
-- When a selection crosses a boundary, choose the most useful complete word or phrase it overlaps.
-- Keep the term in ${language}; do not return English, ellipses, quotation marks, or an explanation in the term field.
-
-Then provide the meaning, grammatical context, and context translation for the resolved term as used in this specific context. Do not describe the user selection as OCR or malformed text.
-`.trim(),
+            contextAwareMeaningPrompt({ term, contextSentence, language }),
             { model: "meaningGeneration", temperature: 0.2, name: "context_aware_meaning", accessPlanKey },
         );
 

@@ -38,8 +38,8 @@ export function describeCoachScheduleSaveError(error: unknown): CoachScheduleSav
       code,
       availableAt: data?.availableAt,
       message: data?.availableAt
-        ? `You’ve used both schedule changes for this rolling week. You can change these times again ${retryTime(data.availableAt)}.`
-        : "You’ve used both schedule changes for this rolling week. Try again later.",
+        ? `You’ve used all three schedule changes for this rolling week. You can change these times again ${retryTime(data.availableAt)}.`
+        : "You’ve used all three schedule changes for this rolling week. Try again later.",
       expected: true,
     };
   }

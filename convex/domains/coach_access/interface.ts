@@ -13,7 +13,10 @@ import {
   consumeCoachAccessClaim,
   releaseCoachAccessClaim,
 } from "./claims";
-import { coachCapabilityDefinition } from "./capabilities";
+import {
+  coachCapabilityDefinition,
+  structuredContinuationMode,
+} from "./capabilities";
 import { activeCoachAppointment } from "./appointments";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import type { CoachCapability } from "../../../src/domains/coach-access/model";
@@ -111,6 +114,7 @@ const reserve = internalMutation({
         ? "available"
         : "limited";
     let leaseExpiresAt: number | undefined;
+    let continuedUnderLease = false;
     const capability = coachCapabilityDefinition(args.capability);
 
     if (!unrestricted) {
@@ -119,8 +123,26 @@ const reserve = internalMutation({
       if (args.capability !== "general_conversation" && args.coachSessionId) {
         const session = await ctx.db.get(args.coachSessionId);
         if (!session || session.learningProfileId !== learningProfile._id) throw new ConvexError("Coach session not found");
-        if (!appointment) throw accessError("COACH_CAPABILITY_UNAVAILABLE");
-        leaseExpiresAt = appointment.endAt + entitlement.settings.structuredFlowGraceMinutes * 60_000;
+        const continuationMode = structuredContinuationMode(args.capability);
+        const sessionLeaseActive = Boolean(
+          continuationMode
+          && session.mode === continuationMode
+          && session.status !== "completed"
+          && (session.accessLeaseExpiresAt ?? 0) > now
+        );
+        if (!appointment && !sessionLeaseActive) throw accessError("COACH_CAPABILITY_UNAVAILABLE");
+        if (appointment) {
+          leaseExpiresAt = appointment.endAt + entitlement.settings.structuredFlowGraceMinutes * 60_000;
+        } else {
+          continuedUnderLease = true;
+          leaseExpiresAt = Math.max(
+            session.accessLeaseExpiresAt ?? 0,
+            now + entitlement.settings.structuredFlowGraceMinutes * 60_000,
+          );
+          if (leaseExpiresAt !== session.accessLeaseExpiresAt) {
+            await ctx.db.patch(session._id, { accessLeaseExpiresAt: leaseExpiresAt, updatedAt: now });
+          }
+        }
       } else if (args.capability !== "general_conversation" && !appointment) {
         throw accessError(schedule ? "COACH_CAPABILITY_UNAVAILABLE" : "COACH_SCHEDULE_REQUIRED");
       }
@@ -209,7 +231,7 @@ const reserve = internalMutation({
       aiReservationActive: capability.ai ? true : undefined,
       accessKey: args.accessKey,
       localDate,
-      accessMode,
+      accessMode: continuedUnderLease ? "available" as const : accessMode,
       occurrenceId: appointment?._id,
       status: "reserved" as const,
       reservationReleasedAt: undefined,
@@ -226,7 +248,7 @@ const reserve = internalMutation({
     const claimId = existingClaim
       ? (await ctx.db.patch(existingClaim._id, claim), existingClaim._id)
       : await ctx.db.insert("coachAccessClaims", claim);
-    return { claimId, acquired: true, accessMode, appointmentId: appointment?._id, leaseExpiresAt, profile: coachProfile(user, learningProfile, entitlement.planKey), policyVersion: entitlement.policyVersion };
+    return { claimId, acquired: true, accessMode: continuedUnderLease ? "available" : accessMode, appointmentId: appointment?._id, leaseExpiresAt, profile: coachProfile(user, learningProfile, entitlement.planKey), policyVersion: entitlement.policyVersion };
   },
 });
 

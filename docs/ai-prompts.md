@@ -92,6 +92,7 @@ builder or operation.
 Term preparation is in `convex/domains/vocabulary/prompts/`:
 
 - `preparation.prompt.ts` - one-pass, profile-aware selection of the learner's initial Term set
+- `context-aware-meaning.prompt.ts` - resolves a selected learning-language span and returns its English meaning, usage note, and full context translation
 
 ## Coach Access
 

@@ -106,6 +106,7 @@ import {
 } from "@/domains/coaching/quick-actions";
 import type { CoachQuickAction } from "@/domains/coaching/model-runtime";
 import { capabilityDecisionAllowed } from "@/domains/coach-access/model";
+import { shouldClearStructuredSessionAfterAccessChange } from "@/domains/coaching/structured-session-access";
 import { getReviewScoreBand, normalizeReviewScore, ReviewScoreGauge } from "@/domains/coaching/ui/review-score-gauge";
 
 // =============================================================================
@@ -159,7 +160,7 @@ export function CoachWorkspace() {
         coachAvailability?.capabilities,
         "scene_description_start",
     );
-    const sceneDescriptionTurnAllowed = capabilityDecisionAllowed(
+    const sceneDescriptionWindowTurnAllowed = capabilityDecisionAllowed(
         coachAvailability?.capabilities,
         "scene_description_turn",
     );
@@ -309,10 +310,26 @@ export function CoachWorkspace() {
             ? { coachSessionId: selectedSessionId, learningProfileId }
             : "skip",
     );
+    const structuredSessionStarted = Boolean(
+        session?.readingLabSessionId
+        || session?.roleplaySessionId
+        || session?.guidedLearningSessionId
+        || session?.sceneDescriptionSessionId
+        || openedReadingLabSession
+        || activeRoleplaySessionId
+        || activeGuidedLearningSessionId
+        || activeSceneDescriptionSessionId
+    );
+    const sceneDescriptionTurnAllowed = sceneDescriptionWindowTurnAllowed
+        || (session?.mode === "scene_description" && structuredSessionStarted);
 
     useEffect(() => {
-        if (!coachAvailability || fullCoachAccess) return;
-        if (!isReadingLabActive && !isRoleplayActive && !isGuidedLearningActive && !isSceneDescriptionActive) return;
+        if (!shouldClearStructuredSessionAfterAccessChange({
+            hasAvailabilitySnapshot: Boolean(coachAvailability),
+            fullCoachAccess,
+            structuredSessionActive: isReadingLabActive || isRoleplayActive || isGuidedLearningActive || isSceneDescriptionActive,
+            structuredSessionStarted,
+        })) return;
 
         abortControllerRef.current?.abort();
         stopTTS();
@@ -340,15 +357,17 @@ export function CoachWorkspace() {
         isReadingLabActive,
         isRoleplayActive,
         isSceneDescriptionActive,
+        structuredSessionStarted,
         stopTTS,
     ]);
     useEffect(() => {
         if (!coachAvailability || !isSceneDescriptionActive || sceneDescriptionStartAllowed) return;
+        if (structuredSessionStarted) return;
         setStoredCoachMode("general");
         setShouldResumeSessionArtifact(false);
         setIsSceneDescriptionActive(false);
         setActiveSceneDescriptionSessionId(null);
-    }, [coachAvailability, isSceneDescriptionActive, sceneDescriptionStartAllowed]);
+    }, [coachAvailability, isSceneDescriptionActive, sceneDescriptionStartAllowed, structuredSessionStarted]);
     const sessionBelongsToActiveProfile = Boolean(
         learningProfileId && session?.learningProfileId === learningProfileId,
     );
@@ -812,6 +831,8 @@ export function CoachWorkspace() {
     const sendGeneralTurn = useCallback(async (messageText: string, quickAction?: CoachQuickAction) => {
         const hasReachedLimit = isSceneDescriptionActive
             ? !sceneDescriptionTurnAllowed
+            : isReadingLabActive && structuredSessionStarted
+            ? false
             : coachAvailability?.capabilities.general_conversation.allowed === false;
         const trimmedMessage = messageText.trim();
         if (!trimmedMessage || !user?.uid || !learningProfile || isSending || hasReachedLimit) return;
@@ -916,7 +937,7 @@ export function CoachWorkspace() {
                 setIsSending(false);
             }
         }
-    }, [coachAvailability?.capabilities.general_conversation.allowed, ensureSession, isSceneDescriptionActive, sceneDescriptionTurnAllowed, user?.uid, learningProfile, isSending, messages.length, turnCount, sendCoachTurn, playSound, readingDockPassage]);
+    }, [coachAvailability?.capabilities.general_conversation.allowed, ensureSession, isReadingLabActive, isSceneDescriptionActive, learningProfile, isSending, messages.length, playSound, readingDockPassage, sceneDescriptionTurnAllowed, sendCoachTurn, structuredSessionStarted, turnCount, user?.uid]);
 
     const trackProductionTemplateInteraction = useCallback((
         action: "slot_hints_reveal" | "template_resolved",
@@ -1671,6 +1692,8 @@ export function CoachWorkspace() {
         ? sessionRoleplay.status === "completed"
         : isSceneDescriptionActive
         ? !sceneDescriptionTurnAllowed
+        : isReadingLabSurfaceActive && structuredSessionStarted
+        ? false
         : !isRoleplayActive && coachAvailability?.capabilities.general_conversation.allowed === false;
     const hasStartedGeneralConversation = messages.length > 0;
     const hasStartedGuidedLearningConversation = guidedLearningMessages.length > 0;

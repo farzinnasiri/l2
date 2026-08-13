@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
+import { COACH_POLICY_VERSION, SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
 import { validateCoachPolicy } from "./policy";
 
 describe("coach policy safety bounds", () => {
+  it("allows three recurring edits and three one-day moves per rolling week", () => {
+    expect(COACH_POLICY_VERSION).toBe(4);
+    expect(SAFE_COACH_POLICY.recurringEditsPerRollingWeek).toBe(3);
+    expect(SAFE_COACH_POLICY.reschedulesPerRollingWeek).toBe(3);
+  });
+
   it("accepts the shipped database seed", () => {
     expect(validateCoachPolicy(SAFE_COACH_POLICY)).toStrictEqual(SAFE_COACH_POLICY);
   });

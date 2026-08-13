@@ -2,6 +2,7 @@ import type {
   CoachCapability,
   CoachPolicySettings,
 } from "../../../src/domains/coach-access/model";
+import type { CoachSessionMode } from "../../../src/domains/coaching/model";
 
 type StructuredCoachFlow = CoachPolicySettings["enabledStructuredFlows"][number];
 
@@ -82,4 +83,18 @@ export const COACH_CAPABILITIES = {
 
 export function coachCapabilityDefinition(capability: CoachCapability): CapabilityDefinition {
   return COACH_CAPABILITIES[capability];
+}
+
+const STRUCTURED_CONTINUATION_MODES: Partial<Record<CoachCapability, CoachSessionMode>> = {
+  reading_lab_discuss: "reading_lab",
+  roleplay_suggestion: "roleplay",
+  roleplay_turn: "roleplay",
+  roleplay_coach_help: "roleplay",
+  roleplay_situation_read: "roleplay",
+  guided_learning_turn: "guided_learning",
+  scene_description_turn: "scene_description",
+};
+
+export function structuredContinuationMode(capability: CoachCapability) {
+  return STRUCTURED_CONTINUATION_MODES[capability];
 }
