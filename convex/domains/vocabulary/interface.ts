@@ -149,8 +149,10 @@ const create = mutation({
       createdAt: now,
       updatedAt: now,
     });
+    const activity = args.learningActivityId
+      ? await ctx.db.get(args.learningActivityId)
+      : null;
     if (args.learningActivityId) {
-      const activity = await ctx.db.get(args.learningActivityId);
       if (
         !activity ||
         activity.learningProfileId !== learningProfile._id ||
@@ -158,8 +160,18 @@ const create = mutation({
       ) {
         throw new ConvexError("Capture Activity not found");
       }
-      await completeLearningActivity(ctx, { userId, learningProfileId: learningProfile._id, activityId: activity._id, sourceId: String(id) });
     }
+    await completeLearningActivity(ctx, {
+      userId,
+      learningProfileId: learningProfile._id,
+      activityId: activity?._id,
+      family: "capture",
+      launchKind: "capture",
+      sourceKind: "term",
+      sourceId: String(id),
+      credits: 1,
+      occurredAt: now,
+    });
     await emitSuccess(ctx, "term_add", String(userId), {
       "term.id": String(id),
       "term.language": learningProfile.language,
@@ -234,6 +246,16 @@ export async function addOrAppendTermMeaning(
       lastReviewedAt: null,
       createdAt: now,
       updatedAt: now,
+    });
+    await completeLearningActivity(ctx, {
+      userId,
+      learningProfileId: learningProfile._id,
+      family: "capture",
+      launchKind: "capture",
+      sourceKind: "term",
+      sourceId: String(id),
+      credits: 1,
+      occurredAt: now,
     });
     await emitSuccess(ctx, "term_meaning_add", String(userId), {
       "term.id": String(id),

@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import { addLocalDays, instantForLocal } from "../../platform/time/local_calendar";
 
 type ReadCtx = QueryCtx | MutationCtx;
 
@@ -108,4 +109,15 @@ export async function coachAppointmentForRange(
       .first(),
   ]);
   return earlierAppointment(scheduled, attended);
+}
+
+export async function coachAppointmentForLocalDate(
+  ctx: ReadCtx,
+  learningProfileId: Id<"learningProfiles">,
+  localDate: string,
+  timeZone: string,
+) {
+  const startAt = instantForLocal(localDate, 0, timeZone);
+  const endAt = instantForLocal(addLocalDays(localDate, 1), 0, timeZone);
+  return await coachAppointmentForRange(ctx, learningProfileId, startAt, endAt);
 }

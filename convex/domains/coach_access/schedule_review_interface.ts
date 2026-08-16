@@ -8,7 +8,7 @@ import {
   recommendScheduleAdjustment,
   SCHEDULE_REVIEW_POLICY,
 } from "./schedule_review";
-import { isoWeekday } from "./time";
+import { isoWeekday } from "../../platform/time/local_calendar";
 
 const DAY_MS = 86_400_000;
 

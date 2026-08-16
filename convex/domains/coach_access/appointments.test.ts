@@ -1,6 +1,6 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { api } from "../../_generated/api";
+import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
 
@@ -311,5 +311,187 @@ describe("coach schedule persistence", () => {
     });
     await expect(t.mutation(api.domains.learning_plan.interface.openActivity, { learningProfileId, activityId: missionId }))
       .resolves.toMatchObject({ kind: "roleplay" });
+  });
+
+  it("does not append coach work when an appointment appears after publication", async () => {
+    const { t, learningProfileId } = await account();
+    const { appointmentId, localDate } = await t.run(async (ctx) => {
+      const now = Date.now();
+      const localDate = new Date(now).toISOString().slice(0, 10);
+      const scheduleId = await ctx.db.insert("coachSchedules", {
+        learningProfileId,
+        timeZone: "UTC",
+        weeklySlots: [{ weekday: 1, startMinute: 12 * 60 }],
+        status: "active",
+        policyVersion: 1,
+        revision: 1,
+        notificationsEnabled: false,
+        reminderOffsetMinutes: 30,
+        recentPatternEdits: [],
+        recentReschedules: [],
+        createdAt: now,
+        updatedAt: now,
+      });
+      const planId = await ctx.db.insert("masteryPlans", {
+        learningProfileId,
+        language: "it",
+        localDate,
+        timeZone: "UTC",
+        status: "active",
+        policyVersion: "learning_plan_v5_capability_preferences",
+        cycle: 0,
+        swapUsed: false,
+        supplementalAdded: false,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await ctx.db.insert("masteryMissions", {
+        planId,
+        learningProfileId,
+        language: "it",
+        ordinal: 0,
+        cycle: 0,
+        activityId: "practice_overdue",
+        family: "retrieval",
+        title: "Review due terms",
+        detail: "Retrieve due vocabulary.",
+        reasonCode: "terms_due",
+        status: "pending",
+        launch: { kind: "practice", mode: "smart", size: 5, sessionPurpose: "Recover due vocabulary" },
+        availability: "anytime",
+        slotKey: "capability:retrieval:0",
+        slotKind: "capability",
+        selectionScore: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+      const appointmentId = await ctx.db.insert("coachAppointmentOccurrences", {
+        scheduleId,
+        learningProfileId,
+        sourceLocalDate: localDate,
+        localDate,
+        timeZone: "UTC",
+        startAt: now + 60 * 60_000,
+        endAt: now + 2 * 60 * 60_000,
+        scheduleRevision: 1,
+        source: "recurring",
+        status: "scheduled",
+        sourceStartMinute: 12 * 60,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return { appointmentId, localDate };
+    });
+
+    const beforePublication = await t.query(
+      api.domains.learning_plan.interface.getOverview,
+      { learningProfileId, localDate, timeZone: "UTC" },
+    );
+    expect(beforePublication.plan?.needsPublish).toBe(true);
+    await t.mutation(api.domains.learning_plan.interface.ensureToday, {
+      learningProfileId,
+      localDate,
+      timeZone: "UTC",
+    });
+
+    await t.mutation(internal.domains.learning_plan.interface.ensureForAppointment, {
+      appointmentId,
+    });
+    await t.mutation(internal.domains.learning_plan.interface.ensureForAppointment, {
+      appointmentId,
+    });
+
+    const result = await t.run(async (ctx) => ({
+      missions: await ctx.db.query("masteryMissions").collect(),
+      links: await ctx.db.query("learningPlanAppointments").collect(),
+    }));
+    expect(result.missions).toHaveLength(1);
+    expect(result.links).toHaveLength(1);
+    expect(result.links[0]?.appointmentOccurrenceId).toBe(appointmentId);
+  });
+
+  it("reopens blocked coach work when another appointment becomes available", async () => {
+    const { t, learningProfileId } = await account();
+    const seeded = await t.run(async (ctx) => {
+      const now = Date.now();
+      const localDate = new Date(now).toISOString().slice(0, 10);
+      const scheduleId = await ctx.db.insert("coachSchedules", {
+        learningProfileId,
+        timeZone: "UTC",
+        weeklySlots: [{ weekday: 1, startMinute: 12 * 60 }],
+        status: "active",
+        policyVersion: 1,
+        revision: 1,
+        notificationsEnabled: false,
+        reminderOffsetMinutes: 30,
+        recentPatternEdits: [],
+        recentReschedules: [],
+        createdAt: now,
+        updatedAt: now,
+      });
+      const planId = await ctx.db.insert("masteryPlans", {
+        learningProfileId,
+        language: "it",
+        localDate,
+        timeZone: "UTC",
+        status: "active",
+        policyVersion: "learning_plan_v5_capability_preferences",
+        cycle: 0,
+        swapUsed: false,
+        supplementalAdded: false,
+        publishedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+      const activityId = await ctx.db.insert("masteryMissions", {
+        planId,
+        learningProfileId,
+        language: "it",
+        ordinal: 0,
+        cycle: 0,
+        activityId: "coach-window-test",
+        family: "production",
+        title: "Coach practice",
+        detail: "Practice with L2",
+        reasonCode: "test",
+        status: "blocked",
+        launch: {
+          kind: "roleplay",
+          situation: "A café",
+          difficulty: "adaptive",
+          pressure: "gentle",
+          castMode: "one",
+        },
+        availability: "coach_window",
+        slotKey: "capability:production:0",
+        slotKind: "capability",
+        selectionScore: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+      const appointmentId = await ctx.db.insert("coachAppointmentOccurrences", {
+        scheduleId,
+        learningProfileId,
+        sourceLocalDate: localDate,
+        localDate,
+        timeZone: "UTC",
+        startAt: now + 60 * 60_000,
+        endAt: now + 2 * 60 * 60_000,
+        scheduleRevision: 1,
+        source: "recurring",
+        status: "scheduled",
+        sourceStartMinute: 12 * 60,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return { activityId, appointmentId };
+    });
+
+    await t.mutation(internal.domains.learning_plan.interface.ensureForAppointment, {
+      appointmentId: seeded.appointmentId,
+    });
+
+    const activity = await t.run(async (ctx) => ctx.db.get(seeded.activityId));
+    expect(activity?.status).toBe("pending");
   });
 });

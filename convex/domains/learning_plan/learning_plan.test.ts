@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { calculateLanguageBattery } from "./battery";
+import { calculateLanguageBattery } from "../learner_state/battery";
 import { buildCandidates } from "./activity_catalog";
 import { planDailyActivities } from "./planner";
+import { activityPreference } from "./preferences";
 import type { LearningPlanState } from "./state";
 
 const dates = Array.from(
@@ -117,6 +118,18 @@ describe("learning plan", () => {
     expect(productionKinds).toContain("scene_description");
   });
 
+  it("uses goals and proficiency to distinguish candidates", () => {
+    const candidates = buildCandidates(learningPlanState({
+      learningGoals: [4],
+      proficiencyLevel: 5,
+    }), { recovery: false });
+    const practice = candidates.find((candidate) => candidate.launch.kind === "practice");
+    const readingLab = candidates.find((candidate) => candidate.launch.kind === "reading_lab");
+
+    expect(readingLab?.goalFit).toBeGreaterThan(practice?.goalFit ?? 0);
+    expect(readingLab?.levelFit).toBeGreaterThan(practice?.levelFit ?? 0);
+  });
+
   it("uses a small recovery plan and prescribes capture for an empty library", () => {
     const result = planDailyActivities(learningPlanState({
       daysSinceActivity: null,
@@ -128,6 +141,78 @@ describe("learning plan", () => {
     expect(result.recovery).toBe(true);
     expect(result.activities).toHaveLength(2);
     expect(result.activities.some((activity) => activity.activityId === "capture_first_term")).toBe(true);
+  });
+
+  it("lets a fixed retrieval commitment satisfy that capability", () => {
+    const result = planDailyActivities(learningPlanState({
+      fixedCommitmentFamilies: ["retrieval"],
+    }));
+
+    expect(result.activities).toHaveLength(2);
+    expect(new Set(result.activities.map((activity) => activity.family))).toEqual(
+      new Set(["input", "production"]),
+    );
+  });
+
+  it("does not treat low-frequency high-depth practice as shallow disengagement", () => {
+    const result = planDailyActivities(learningPlanState({
+      languageBattery: 30,
+      daysSinceActivity: 3,
+      activeDaysLast14: 2,
+      averageCreditsPerActiveDay: 7,
+    }));
+
+    expect(result.recovery).toBe(false);
+  });
+
+  it("uses learned format preference within a required capability", () => {
+    const result = planDailyActivities(learningPlanState({
+      activityPreferences: {
+        "production:roleplay": { affinity: 0.9, confidence: 0.9, uncertainty: 0.1 },
+        "production:scene_description": { affinity: -0.9, confidence: 0.9, uncertainty: 0.1 },
+      },
+    }));
+
+    expect(result.activities.find((activity) => activity.family === "production")?.launch.kind)
+      .toBe("roleplay");
+  });
+
+  it("lets an inactive format preference decay without another interaction", () => {
+    const now = Date.UTC(2026, 7, 16);
+    const preference = activityPreference({
+      positive: 8,
+      negative: 0,
+      updatedAt: now - 240 * 86_400_000,
+    }, now);
+
+    expect(preference.affinity).toBeLessThan(0.25);
+    expect(preference.uncertainty).toBeGreaterThan(0.5);
+  });
+
+  it("keeps a learned format preference when its capability was covered recently", () => {
+    const result = planDailyActivities(learningPlanState({
+      recentActivityKeys: ["production:roleplay"],
+      activityPreferences: {
+        "production:roleplay": { affinity: 0.9, confidence: 0.9, uncertainty: 0.1 },
+        "production:scene_description": { affinity: -0.9, confidence: 0.9, uncertainty: 0.1 },
+      },
+    }));
+
+    expect(result.activities.find((activity) => activity.family === "production")?.launch.kind)
+      .toBe("roleplay");
+  });
+
+  it("adds repair when an active focus has not been covered recently", () => {
+    const result = planDailyActivities(learningPlanState({
+      fixedCommitmentFamilies: ["retrieval"],
+      learningFocuses: [{ id: "focus-1", title: "Repair agreement", detail: "Agreement", count: 3 }],
+      recentFamilyCompletions: { retrieval: 3, input: 2, production: 2, repair: 0 },
+    }));
+
+    expect(result.activities).toHaveLength(3);
+    expect(new Set(result.activities.map((activity) => activity.family))).toEqual(
+      new Set(["input", "production", "repair"]),
+    );
   });
 
   it("does not repeat existing activities or exceed the daily limit", () => {

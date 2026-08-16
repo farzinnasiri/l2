@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 import { collectLearningPlanState } from "../learning_plan/evidence";
-import { localDateAt } from "../learning_plan/time";
+import { localDateAt } from "../../platform/time/local_calendar";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 

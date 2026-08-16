@@ -20,7 +20,7 @@ import {
   completeEverydayJourneySession,
   readEverydayPracticeCandidates,
 } from "../vocabulary/everyday_journey";
-import { validatedLocalDate } from "../learning_plan/time";
+import { validatedLocalDate } from "../../platform/time/local_calendar";
 import { everydayJourneyActivityForDate } from "../learning_plan/everyday_activity";
 type TermDoc = Doc<"terms">;
 
@@ -276,7 +276,17 @@ const recordResult = mutation({
         });
       }
       if (session.scope !== "everyday_1000" || everydayProgress) {
-        await completeLearningActivity(ctx, { userId, learningProfileId: session.learningProfileId, activityId: session.masteryMissionId, sourceId: String(session._id) });
+        await completeLearningActivity(ctx, {
+          userId,
+          learningProfileId: session.learningProfileId,
+          activityId: session.masteryMissionId,
+          family: "retrieval",
+          launchKind: "practice",
+          sourceKind: "practice_session",
+          sourceId: String(session._id),
+          credits: session.requestedSize === 10 ? 3 : 2,
+          occurredAt: now,
+        });
       } else if (session.masteryMissionId) {
         const activity = await ctx.db.get(session.masteryMissionId);
         if (activity?.status === "in_progress") {

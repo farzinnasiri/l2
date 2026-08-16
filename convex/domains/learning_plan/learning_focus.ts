@@ -1,6 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import { invalidateCoachBrief } from "../coaching/briefs";
 
 export type LearningFocusObservation = {
   learningFocusId?: Id<"learningActions">;
@@ -9,6 +10,8 @@ export type LearningFocusObservation = {
   detail: string;
   evidence: string;
 };
+
+type ReadCtx = QueryCtx | MutationCtx;
 
 export async function applyLearningFocusObservation(
   ctx: MutationCtx,
@@ -64,11 +67,7 @@ export async function applyLearningFocusObservation(
       updatedAt: now,
     });
     if (occurrenceCount === 2) {
-      const coachBrief = await ctx.db
-        .query("coachBriefs")
-        .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", session.learningProfileId))
-        .unique();
-      if (coachBrief) await ctx.db.patch(coachBrief._id, { dirty: true, updatedAt: now });
+      await invalidateCoachBrief(ctx, session.learningProfileId, now);
     }
     return [{ title: observation.title, detail: observation.detail, count: occurrenceCount }];
   }
@@ -96,7 +95,7 @@ export async function applyLearningFocusObservation(
 }
 
 export async function listLearningFocuses(
-  ctx: QueryCtx,
+  ctx: ReadCtx,
   learningProfileId: Id<"learningProfiles">,
 ) {
   const learningFocuses = await ctx.db

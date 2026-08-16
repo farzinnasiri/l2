@@ -64,7 +64,12 @@ async function completeSceneDescriptionSession(
     userId: input.userId,
     learningProfileId: input.session.learningProfileId,
     activityId: input.session.masteryMissionId,
+    family: "production",
+    launchKind: "scene_description",
+    sourceKind: "scene_description_session",
     sourceId: String(input.session._id),
+    credits: 4,
+    occurredAt: now,
   });
   await emitSuccess(ctx, "scene_description_session_complete", String(input.userId), {
     "scene.id": String(input.session._id),

@@ -384,8 +384,16 @@ describe("Everyday 1000 Journey", () => {
   it("marks the exact review that completes the full Journey", async () => {
     const { t, learner, learningProfileId } = await fixture();
     await insertCatalogBand(t, 1);
+    const localDate = new Date().toISOString().slice(0, 10);
+    await learner.mutation(api.domains.learning_plan.interface.ensureToday, {
+      learningProfileId,
+      localDate,
+      timeZone: "UTC",
+    });
     await learner.mutation(api.domains.vocabulary.everyday_journey.activate, {
       learningProfileId,
+      localDate,
+      timeZone: "UTC",
     });
 
     const { sessionId, termId } = await t.run(async (ctx) => {
@@ -398,6 +406,9 @@ describe("Everyday 1000 Journey", () => {
         priority4Mastered: 199,
       });
       const now = Date.now();
+      const masteryMissionId = (await ctx.db.query("masteryMissions").collect())
+        .find((activity) => activity.activityId === "everyday_1000_daily")?._id;
+      if (!masteryMissionId) throw new Error("Everyday Activity not found");
       const termId = await ctx.db.insert("terms", {
         learningProfileId,
         language: "it",
@@ -429,6 +440,7 @@ describe("Everyday 1000 Journey", () => {
         promotedTermIds: [],
         difficultTermIds: [],
         status: "active",
+        masteryMissionId,
         startedAt: now,
       });
       return { sessionId, termId };
@@ -452,6 +464,19 @@ describe("Everyday 1000 Journey", () => {
     });
     expect(journey?.status).toBe("complete");
     expect(journey?.bands[3].mastered).toBe(200);
+    const completion = await t.run(async (ctx) => ({
+      evidence: await ctx.db.query("activityEvidence").collect(),
+      activity: (await ctx.db.query("masteryMissions").collect()).find(
+        (activity) => activity.activityId === "everyday_1000_daily",
+      ),
+    }));
+    expect(completion.evidence).toHaveLength(1);
+    expect(completion.evidence[0]).toMatchObject({
+      sourceKind: "practice_session",
+      sourceId: String(sessionId),
+    });
+    expect(completion.activity?.fulfillmentEvidenceId)
+      .toBe(completion.evidence[0]?._id);
 
     const retriedResult = await learner.mutation(api.domains.practice.interface.recordResult, {
       sessionId,

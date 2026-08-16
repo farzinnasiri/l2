@@ -1,6 +1,6 @@
 import type { Doc } from "../../_generated/dataModel";
 import type { LearnerStateSnapshot } from "../learner_state/model";
-import { isoWeekday } from "./time";
+import { isoWeekday } from "../../platform/time/local_calendar";
 
 export type ScheduleReviewKind =
   | "repeated_reschedule"

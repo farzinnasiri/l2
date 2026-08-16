@@ -333,12 +333,22 @@ describe("reading progress", () => {
       currentSentenceIndex: 0,
     });
 
-    const { item, activity } = await t.run(async (ctx) => ({
+    const { item, activity, evidence, preferences } = await t.run(async (ctx) => ({
       item: await ctx.db.get(itemId),
       activity: await ctx.db.get(activityId),
+      evidence: await ctx.db.query("activityEvidence").collect(),
+      preferences: await ctx.db.query("learningActivityPreferences").collect(),
     }));
     expect(item?.lastReadAt).toBe(123);
     expect(activity?.status).toBe("completed");
+    expect(evidence).toHaveLength(1);
+    expect(evidence[0]).toMatchObject({
+      launchKind: "reading",
+      sourceKind: "reading",
+      planActivityId: activityId,
+    });
+    expect(preferences).toHaveLength(1);
+    expect(preferences[0]).toMatchObject({ activityKey: "input:reading", completed: 1 });
   });
 
   it("returns the lightweight navigation status for an explicit local date", async () => {

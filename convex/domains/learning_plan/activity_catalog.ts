@@ -1,6 +1,10 @@
 import type { ActivityFamily, LearningActivityLaunch } from "../../../src/domains/learning-plan/model";
 import type { LearningPlanState } from "./state";
 import { buildPlannedRoleplayLaunch } from "../roleplay/planning";
+import {
+  learningActivityKey,
+  type ActivityEvidenceLaunchKind,
+} from "./activity_identity";
 
 export type ActivityCandidate = {
   activityId: string;
@@ -16,6 +20,9 @@ export type ActivityCandidate = {
   levelFit: number;
   variety: number;
   continuity: number;
+  preferenceFit: number;
+  preferenceUncertainty: number;
+  coverageDebt: number;
 };
 
 const DOMAIN_NAMES: Record<string, string> = {
@@ -35,15 +42,67 @@ function bounded(value: number) {
   return Math.max(0, Math.min(1, value));
 }
 
-function common(input: LearningPlanState, activityId: string, family: ActivityFamily) {
-  const repeated = input.recentActivityIds.includes(activityId);
+const GOAL_FIT: Record<number, Record<ActivityFamily, number>> = {
+  1: { retrieval: 0.75, input: 0.9, production: 1, repair: 0.7, capture: 0.75 },
+  2: { retrieval: 0.8, input: 1, production: 0.95, repair: 0.9, capture: 0.8 },
+  3: { retrieval: 0.9, input: 0.8, production: 1, repair: 0.75, capture: 0.85 },
+  4: { retrieval: 0.85, input: 1, production: 0.7, repair: 0.8, capture: 0.8 },
+  5: { retrieval: 0.95, input: 0.9, production: 1, repair: 0.9, capture: 0.9 },
+};
+
+function goalFit(input: LearningPlanState, family: ActivityFamily) {
+  if (!input.learningGoals.length) return 0.45;
+  return Math.max(...input.learningGoals.map((goal) => GOAL_FIT[goal]?.[family] ?? 0.6));
+}
+
+function levelFit(level: number, launchKind: ActivityEvidenceLaunchKind) {
+  if (level <= 2) {
+    return {
+      practice: 1,
+      reading: 0.85,
+      reading_lab: 0.8,
+      roleplay: 0.9,
+      guided_learning: 0.85,
+      scene_description: 0.95,
+      capture: 1,
+      exposure: 0.9,
+    }[launchKind];
+  }
+  if (level >= 4) {
+    return {
+      practice: 0.85,
+      reading: 0.9,
+      reading_lab: 1,
+      roleplay: 1,
+      guided_learning: 1,
+      scene_description: 0.95,
+      capture: 0.8,
+      exposure: 0.9,
+    }[launchKind];
+  }
+  return 0.95;
+}
+
+function common(
+  input: LearningPlanState,
+  activityId: string,
+  family: ActivityFamily,
+  launchKind: ActivityEvidenceLaunchKind,
+) {
+  const activityKey = learningActivityKey(family, launchKind);
+  const preference = input.activityPreferences?.[activityKey];
+  const repeated = input.recentActivityKeys?.includes(activityKey)
+    ?? input.recentActivityIds.includes(activityId);
   const externalSupply = family === "input" && input.exposureChannels.includes("media")
     || family === "production" && input.exposureChannels.includes("people");
   return {
-    goalFit: input.learningGoals.length > 0 ? 1 : 0.45,
-    levelFit: input.proficiencyLevel <= 2 ? 0.9 : 0.75,
+    goalFit: goalFit(input, family),
+    levelFit: levelFit(input.proficiencyLevel, launchKind),
     variety: repeated ? 0 : 1,
     continuity: externalSupply ? 0.45 : 1,
+    preferenceFit: preference?.affinity ?? 0,
+    preferenceUncertainty: preference?.uncertainty ?? 1,
+    coverageDebt: (input.recentFamilyCompletions?.[family] ?? 0) > 0 ? 0 : 1,
   };
 }
 
@@ -62,8 +121,16 @@ export function buildCandidates(input: LearningPlanState, options: {
   const candidates: ActivityCandidate[] = [];
   const selectedFocus = focus(input);
   const practiceSize = input.trainingRhythm === "immersion" && !options.recovery ? 10 : 5;
-  const readingLength = options.recovery ? "short" : input.trainingRhythm === "immersion" ? "long" : "medium";
-  const difficulty = options.recovery ? "simple" : input.languageBattery >= 70 ? "challenge" : "adaptive";
+  const readingLength = options.recovery || input.proficiencyLevel <= 2
+    ? "short"
+    : input.trainingRhythm === "immersion"
+      ? "long"
+      : "medium";
+  const difficulty = options.recovery || input.proficiencyLevel <= 2
+    ? "simple"
+    : input.proficiencyLevel >= 4 && input.languageBattery >= 70
+      ? "challenge"
+      : "adaptive";
   const plannedRoleplay = buildPlannedRoleplayLaunch({
     seed: `${input.userId}:${input.learningLanguage}:${input.localDate}:planned-roleplay-v1`,
     interestAreaIds: input.interestAreas,
@@ -84,7 +151,7 @@ export function buildCandidates(input: LearningPlanState, options: {
       availability: "anytime",
       need: 1,
       urgency: 1,
-      ...common(input, "capture_first_term", "capture"),
+      ...common(input, "capture_first_term", "capture", "capture"),
     });
   }
 
@@ -99,7 +166,7 @@ export function buildCandidates(input: LearningPlanState, options: {
       availability: "anytime",
       need: bounded(input.overdueTerms / practiceSize),
       urgency: 1,
-      ...common(input, "practice_overdue", "retrieval"),
+      ...common(input, "practice_overdue", "retrieval", "practice"),
     });
   }
 
@@ -114,7 +181,7 @@ export function buildCandidates(input: LearningPlanState, options: {
       availability: "anytime",
       need: bounded(input.hardTerms / practiceSize),
       urgency: 0.72,
-      ...common(input, "practice_hardest", "retrieval"),
+      ...common(input, "practice_hardest", "retrieval", "practice"),
     });
   }
 
@@ -129,7 +196,7 @@ export function buildCandidates(input: LearningPlanState, options: {
       availability: "anytime",
       need: bounded(input.freshTerms / practiceSize),
       urgency: 0.68,
-      ...common(input, "practice_newest", "retrieval"),
+      ...common(input, "practice_newest", "retrieval", "practice"),
     });
   }
 
@@ -145,7 +212,7 @@ export function buildCandidates(input: LearningPlanState, options: {
       availability: "anytime",
       need: bounded((input.daysSinceInput ?? 4) / 4),
       urgency: 0.9,
-      ...common(input, "digest_unread", "input"),
+      ...common(input, "digest_unread", "input", "reading"),
     });
   }
 
@@ -167,7 +234,7 @@ export function buildCandidates(input: LearningPlanState, options: {
     availability: "coach_window",
     need: bounded((input.daysSinceInput ?? 5) / 5),
     urgency: input.unreadReadings.length ? 0.35 : 0.7,
-    ...common(input, "reading_goal_domain", "input"),
+    ...common(input, "reading_goal_domain", "input", "reading_lab"),
   });
 
   candidates.push({
@@ -183,7 +250,7 @@ export function buildCandidates(input: LearningPlanState, options: {
     availability: "coach_window",
     need: bounded((input.daysSinceProduction ?? 7) / 7),
     urgency: 0.7,
-    ...common(input, plannedRoleplay.activityId, "production"),
+    ...common(input, plannedRoleplay.activityId, "production", "roleplay"),
   });
 
   const sceneDescriptionActivityId = `describe_scene_${selectedFocus.interestAreaId ?? "daily_life"}`;
@@ -202,7 +269,7 @@ export function buildCandidates(input: LearningPlanState, options: {
     availability: "coach_window",
     need: bounded((input.daysSinceProduction ?? 7) / 7),
     urgency: 0.7,
-    ...common(input, sceneDescriptionActivityId, "production"),
+    ...common(input, sceneDescriptionActivityId, "production", "scene_description"),
   });
 
   const recurring = input.learningFocuses.find((action) => action.count >= 2);
@@ -227,7 +294,7 @@ export function buildCandidates(input: LearningPlanState, options: {
       availability: "coach_window",
       need: bounded(recurring.count / 5),
       urgency: bounded(recurring.count / 4),
-      ...common(input, "repair_recurring_issue", "repair"),
+      ...common(input, "repair_recurring_issue", "repair", "guided_learning"),
     });
   }
 

@@ -3,7 +3,7 @@ import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import type { CoachPolicySettings, CoachScheduleDraft } from "../../../src/domains/coach-access/model";
 import { coachScheduleAllowance } from "./policy";
-import { addLocalDays, assertTimeZone, instantForLocal, isoWeekday, localDateAt, localDateRange } from "./time";
+import { addLocalDays, assertTimeZone, instantForLocal, isoWeekday, localDateAt, localDateRange } from "../../platform/time/local_calendar";
 
 export function validateScheduleDraft(
   draft: CoachScheduleDraft,

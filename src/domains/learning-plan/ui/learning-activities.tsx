@@ -133,25 +133,26 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
   }, [overview.plan]);
 
   useEffect(() => {
-    if (!args || (overview.plan && !overview.plan.needsRefresh)) return;
+    if (!args || (overview.plan && !overview.plan.needsPublish)) return;
     setError(null);
-    if (args) void ensureLearningPlan(args).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not prepare Activities."));
+    if (args) void ensureLearningPlan(args).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not prepare activities."));
   }, [args, ensureLearningPlan, overview]);
 
   const retry = () => {
     if (!args) return;
     setError(null);
-    void ensureLearningPlan(args).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not prepare Activities."));
+    void ensureLearningPlan(args).catch((reason) => setError(reason instanceof Error ? reason.message : "Could not prepare activities."));
   };
 
-  if (!overview.plan && !error) {
-    return <div className="mt-5 flex min-h-20 items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Preparing today&apos;s Activities</div>;
+  if ((!overview.plan || overview.plan.needsPublish) && !error) {
+    return <div className="mt-5 flex min-h-20 items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" /> Preparing today&apos;s activities</div>;
   }
   if (error || !overview.plan) {
     return <div className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-destructive/20 px-3 py-2 text-sm"><span>{error ?? "Activities are unavailable."}</span><Button size="sm" variant="ghost" onClick={retry}><RefreshCw className="mr-1 size-4" />Retry</Button></div>;
   }
 
   const plan = overview.plan;
+  const alsoCompleted = plan.alsoCompleted ?? [];
   const groups = [
     // "With L2" is the product's name, so it never swaps language.
     { key: "anytime", label: "Anytime", copyId: "plan.anytime" as const, activities: plan.activities.filter((activity) => activity.availability === "anytime") },
@@ -180,6 +181,16 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
           const completed = activity.status === "completed";
           const completing = celebratingIds.includes(String(activity.id));
           const locked = activity.availability === "coach_window" && !coachAvailable && !completed;
+          const href = activity.href ?? "#";
+          const activityText = <>
+            <span className={cn(
+              "inline-block max-w-full truncate align-top text-sm font-semibold",
+              styles.title,
+              completed && styles.titleCompleted,
+              completing && styles.titleCompleting,
+            )}>{activity.title}</span>
+            <span className="block truncate text-xs text-muted-foreground">{activity.detail}</span>
+          </>;
           return (
             <li
               key={activity.id}
@@ -204,16 +215,10 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
                   {completed ? <Check className={cn("size-4", styles.check)} /> : activity.status === "in_progress" ? <Loader2 className="size-4" /> : <Circle className="size-3" />}
                 </span>
               </span>
-              <Link href={locked ? "#" : activity.href} aria-disabled={locked} onClick={(event) => locked && event.preventDefault()} className="min-w-0 flex-1 rounded-sm py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <span className={cn(
-                  "inline-block max-w-full truncate align-top text-sm font-semibold",
-                  styles.title,
-                  completed && styles.titleCompleted,
-                  completing && styles.titleCompleting,
-                )}>{activity.title}</span>
-                <span className="block truncate text-xs text-muted-foreground">{activity.detail}</span>
-              </Link>
-              {!completed && activity.status === "pending" && activity.swappable && !plan.swapUsed && (
+              {completed
+                ? <span className="min-w-0 flex-1 py-1">{activityText}</span>
+                : <Link href={locked ? "#" : href} aria-disabled={locked} onClick={(event) => locked && event.preventDefault()} className="min-w-0 flex-1 rounded-sm py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{activityText}</Link>}
+              {!completed && (activity.status === "pending" || activity.status === "in_progress") && activity.swappable && !plan.swapUsed && (
                 <button
                   type="button"
                   disabled={busyId === activity.id}
@@ -224,11 +229,31 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
                   busyId === activity.id ? "animate-spin" : "group-hover/swap:-rotate-180",
                 )} /><span className="hidden sm:inline">Swap</span></button>
               )}
-              <Link href={locked ? "#" : activity.href} aria-disabled={locked} onClick={(event) => locked && event.preventDefault()} aria-label={locked ? `${activity.title} opens during a coach availability window` : `Open ${activity.title}`} className="group/open grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowRight className="size-4 transition-transform duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] group-hover/open:translate-x-0.5" /></Link>
+              {!completed && <Link href={locked ? "#" : href} aria-disabled={locked} onClick={(event) => locked && event.preventDefault()} aria-label={locked ? `${activity.title} opens during a coach availability window` : `Open ${activity.title}`} className="group/open grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ArrowRight className="size-4 transition-transform duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] group-hover/open:translate-x-0.5" /></Link>}
             </li>
           );
         })}
       </ul></div>)}
+      {alsoCompleted.length > 0 && (
+        <div className="mb-3">
+          <div className="mb-1 text-[11px] font-semibold text-muted-foreground">
+            Also completed today
+          </div>
+          <ul className="divide-y divide-border/60 border-y border-border/60">
+            {alsoCompleted.map((activity) => (
+              <li key={activity.id} className="flex min-h-14 items-center gap-3 py-2">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full border border-primary bg-primary text-primary-foreground">
+                  <Check className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1 py-1">
+                  <span className="block truncate text-sm font-semibold">{activity.title}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{activity.detail}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {learningProfileId && args && (
         <OutsideL2Activity
           summary={overview.outsideL2}

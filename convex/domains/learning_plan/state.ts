@@ -1,4 +1,6 @@
 import type { ExposureChannel, TrainingRhythm } from "../../../src/domains/learning-profile/model";
+import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
+import type { ActivityPreference } from "./preferences";
 
 export type LearningPlanState = {
   userId: string;
@@ -30,6 +32,11 @@ export type LearningPlanState = {
   daysSinceProduction: number | null;
   learningFocuses: Array<{ id: string; title: string; detail: string; count: number }>;
   recentActivityIds: string[];
+  recentActivityKeys?: string[];
+  recentFamilyCompletions?: Partial<Record<ActivityFamily, number>>;
+  activityPreferences?: Record<string, ActivityPreference>;
+  averageCreditsPerActiveDay?: number;
+  fixedCommitmentFamilies?: ActivityFamily[];
   previousDeepPulseCompleted: boolean;
   outsideInput: {
     durationMinutes: number;

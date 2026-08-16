@@ -111,6 +111,8 @@ export type WideEventType =
     | 'mastery_mission_complete'
     | 'mastery_mission_swap'
     | 'mastery_missions_add'
+    | 'learning_plan_policy_decision'
+    | 'learning_activity_evidence_record'
     | 'outside_l2_exposure_logged'
     | 'outside_l2_exposure_removed';
 

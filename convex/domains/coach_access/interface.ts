@@ -7,7 +7,7 @@ import {
   coachProfileValidator,
 } from "../../schemaValidators";
 import { resolveCoachEntitlement } from "./policy";
-import { localDateAt } from "./time";
+import { localDateAt } from "../../platform/time/local_calendar";
 import { internal } from "../../_generated/api";
 import {
   consumeCoachAccessClaim,

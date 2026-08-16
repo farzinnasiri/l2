@@ -2,7 +2,7 @@ import type { ExposureChannel, TrainingRhythm } from "../../../src/domains/learn
 import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
 import type { LearningStateMeasures } from "../learner_state/model";
 
-export const LEARNING_PLAN_POLICY_VERSION = "mastery_v4_everyday_1000_activity";
+export const LEARNING_PLAN_POLICY_VERSION = "learning_plan_v5_capability_preferences";
 export const LEARNING_PLAN_MAX_PLANNED_ACTIVITIES = 8;
 export const LEARNING_PLAN_MAX_DAILY_ACTIVITIES = 9;
 export const LEARNING_PLAN_BASE_LIMITS: Record<TrainingRhythm, number> = {
@@ -19,9 +19,12 @@ export const SCORE_WEIGHTS = {
   urgency: 25,
   goalFit: 15,
   levelFit: 10,
-  variety: 10,
+  variety: 2,
   continuity: 10,
-  repetitionPenalty: 20,
+  preferenceFit: 8,
+  coverageDebt: 12,
+  exploration: 10,
+  repetitionPenalty: 2,
 } as const;
 
 export const LEVEL_TARGETS: Record<number, { active: number; mastered: number; pieces: number; days: number }> = {
@@ -44,25 +47,70 @@ export function baseActivityCount(input: {
   trainingRhythm: TrainingRhythm;
   learning: LearningStateMeasures;
   previousDeepPulseCompleted: boolean;
+  activeDaysLast14?: number;
+  averageCreditsPerActiveDay?: number;
+  fixedCommitmentCount?: number;
+  repairCoverageDue?: boolean;
 }) {
-  const recovery = input.learning.battery.score < RECOVERY_BATTERY_THRESHOLD
-    || input.learning.battery.daysSinceActivity === null
-    || input.learning.battery.daysSinceActivity >= RECOVERY_INACTIVE_DAYS
+  const averageCredits = input.averageCreditsPerActiveDay ?? 0;
+  const activeDays = input.activeDaysLast14 ?? 0;
+  const highDepth = averageCredits >= 5;
+  const shallow = activeDays === 0 || averageCredits < 3;
+  const recovery = input.learning.battery.daysSinceActivity === null
+    || (input.learning.battery.score < RECOVERY_BATTERY_THRESHOLD && shallow)
+    || (
+      input.learning.battery.daysSinceActivity >= RECOVERY_INACTIVE_DAYS
+      && !(activeDays <= 3 && highDepth)
+    )
     || (
       input.learning.momentum.level === "below_baseline"
       && input.learning.momentum.direction === "falling"
+      && shallow
     );
-  if (recovery) return { count: 2, recovery: true, pulseConsolidation: false };
+  const fixedCommitmentCount = input.fixedCommitmentCount ?? 0;
+  if (recovery) return {
+    count: Math.max(0, 2 - fixedCommitmentCount),
+    recovery: true,
+    pulseConsolidation: false,
+  };
   if (input.trainingRhythm === "pulse" && input.previousDeepPulseCompleted) {
-    return { count: 2, recovery: false, pulseConsolidation: true };
+    return {
+      count: Math.max(0, 3 - fixedCommitmentCount),
+      recovery: false,
+      pulseConsolidation: true,
+    };
   }
-  return { count: LEARNING_PLAN_BASE_LIMITS[input.trainingRhythm], recovery: false, pulseConsolidation: false };
+  const earnedDepth = activeDays >= 4
+    && averageCredits >= 5
+    && input.learning.battery.score >= 70
+    ? 1
+    : 0;
+  const total = Math.min(
+    5,
+    LEARNING_PLAN_BASE_LIMITS[input.trainingRhythm]
+      + earnedDepth
+      + (input.repairCoverageDue ? 1 : 0),
+  );
+  return {
+    count: Math.max(0, total - fixedCommitmentCount),
+    recovery: false,
+    pulseConsolidation: false,
+  };
 }
 
-export function requiredFamilies(input: { trainingRhythm: TrainingRhythm; recovery: boolean }): ActivityFamily[] {
-  if (input.recovery) return ["retrieval", "input"];
-  if (input.trainingRhythm === "pulse" || input.trainingRhythm === "immersion" || input.trainingRhythm === "flow") {
-    return ["retrieval", "input", "production"];
-  }
-  return ["retrieval", "input"];
+export function requiredFamilies(input: {
+  recovery: boolean;
+  fixedCommitmentFamilies?: ActivityFamily[];
+  recentFamilyCompletions?: Partial<Record<ActivityFamily, number>>;
+  repairCoverageDue?: boolean;
+}): ActivityFamily[] {
+  const fixed = new Set(input.fixedCommitmentFamilies ?? []);
+  const recent = input.recentFamilyCompletions ?? {};
+  const required: ActivityFamily[] = input.recovery
+    ? ["retrieval", "input"]
+    : ["retrieval", "input", "production"];
+  if (!input.recovery && input.repairCoverageDue) required.push("repair");
+  return required
+    .filter((family) => !fixed.has(family))
+    .sort((left, right) => (recent[left] ?? 0) - (recent[right] ?? 0));
 }

@@ -3,6 +3,9 @@ import { internalMutation } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import { resolveCoachEntitlement } from "./policy";
 import { materializeSchedule } from "./schedule";
+import { localDateAt } from "../../platform/time/local_calendar";
+import { reconcileMissedCoachAppointment } from "../learning_plan/coach_appointments";
+import { invalidateCoachBrief } from "../coaching/briefs";
 
 const dispatch = internalMutation({
   args: { cursor: v.optional(v.string()) },
@@ -41,6 +44,7 @@ const maintainSchedule = internalMutation({
         .gte("startAt", now)
         .lte("startAt", now + 26 * 60 * 60_000));
     for await (const appointment of upcoming) {
+      if (appointment.localDate !== localDateAt(now, appointment.timeZone)) continue;
       await ctx.scheduler.runAfter(0, internal.domains.learning_plan.interface.ensureForAppointment, { appointmentId: appointment._id });
     }
     return result;
@@ -57,16 +61,8 @@ const reconcileMisses = internalMutation({
       .take(100);
     for (const appointment of appointments) {
       await ctx.db.patch(appointment._id, { status: "missed", missedAt: now, updatedAt: now });
-      const plan = await ctx.db.query("masteryPlans").withIndex("by_appointmentOccurrenceId", (q) => q.eq("appointmentOccurrenceId", appointment._id)).unique();
-      if (!plan) continue;
-      const activities = await ctx.db.query("masteryMissions").withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id)).take(12);
-      for (const activity of activities) {
-        if ((activity.availability ?? (activity.launch.kind === "practice" || activity.launch.kind === "digest" || activity.launch.kind === "capture" ? "anytime" : "coach_window")) === "coach_window" && activity.status === "pending") {
-          await ctx.db.patch(activity._id, { status: "blocked", updatedAt: now });
-        }
-      }
-      const brief = await ctx.db.query("coachBriefs").withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", appointment.learningProfileId)).unique();
-      if (brief && !brief.dirty) await ctx.db.patch(brief._id, { dirty: true, updatedAt: now });
+      await reconcileMissedCoachAppointment(ctx, appointment, now);
+      await invalidateCoachBrief(ctx, appointment.learningProfileId, now);
     }
     if (appointments.length === 100) await ctx.scheduler.runAfter(0, internal.domains.coach_access.appointment_scheduler_interface.reconcileMisses, {});
     return appointments.length;

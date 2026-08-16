@@ -3,7 +3,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { emitSuccess } from "../../platform/observability/wide_events";
-import { validatedLocalDate } from "../learning_plan/time";
+import { validatedLocalDate } from "../../platform/time/local_calendar";
 import {
   completeCurrentEverydayJourneyActivity,
   ensureEverydayJourneyActivityForDate,
@@ -272,7 +272,6 @@ export async function applyEverydayMasteryTransition(
   });
   if (journeyCompleted) {
     await completeCurrentEverydayJourneyActivity(ctx, {
-      userId: context.userId,
       learningProfileId: term.learningProfileId,
       sourceId: context.practiceSessionId
         ? String(context.practiceSessionId)

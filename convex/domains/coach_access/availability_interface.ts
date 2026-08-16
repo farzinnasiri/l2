@@ -14,11 +14,12 @@ import { coachScheduleAllowance, resolveCoachEntitlement } from "./policy";
 import { materializeSchedule, validateScheduleDraft } from "./schedule";
 import { scheduleReviewKeyMatchesRevision } from "./schedule_review";
 import { ensureScheduleForSetup } from "./setup";
-import { addLocalDays, instantForLocal, localDateAt, nextLocalMidnight } from "./time";
+import { addLocalDays, instantForLocal, localDateAt, nextLocalMidnight } from "../../platform/time/local_calendar";
 import type { CoachCapability, CoachPolicySettings } from "../../../src/domains/coach-access/model";
 import { internal } from "../../_generated/api";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { activeCoachAppointment, nextAvailabilityWindow } from "./appointments";
+import { setLearningPlanAppointmentAvailability } from "../learning_plan/coach_appointments";
 
 const coachAppointmentValidator = v.object({
   id: v.id("coachAppointmentOccurrences"),
@@ -153,22 +154,6 @@ async function markScheduleReviewApplied(
     "coach_schedule_review.decision": "applied",
     "coach_schedule_review.recommendation_key": input.recommendationKey,
   });
-}
-
-async function setAppointmentActivitiesBlocked(
-  ctx: MutationCtx,
-  appointmentId: Id<"coachAppointmentOccurrences">,
-  blocked: boolean,
-) {
-  const plan = await ctx.db.query("masteryPlans").withIndex("by_appointmentOccurrenceId", (q) => q.eq("appointmentOccurrenceId", appointmentId)).unique();
-  if (!plan) return;
-  const activities = await ctx.db.query("masteryMissions").withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id)).take(12);
-  for (const activity of activities) {
-    const coachWindow = (activity.availability ?? (activity.launch.kind === "practice" || activity.launch.kind === "digest" || activity.launch.kind === "capture" ? "anytime" : "coach_window")) === "coach_window";
-    if (coachWindow && (blocked ? activity.status === "pending" : activity.status === "blocked")) {
-      await ctx.db.patch(activity._id, { status: blocked ? "blocked" : "pending", updatedAt: Date.now() });
-    }
-  }
 }
 
 const getStatus = query({
@@ -406,7 +391,7 @@ const cancelAppointment = mutation({
       kind: "cancel", status: "active", timeZone: appointment.timeZone, scheduleRevision: schedule.revision, createdAt: now, updatedAt: now,
     });
     await ctx.db.patch(appointment._id, { status: "cancelled", exceptionId, cancelledAt: now, updatedAt: now });
-    await setAppointmentActivitiesBlocked(ctx, appointment._id, true);
+    await setLearningPlanAppointmentAvailability(ctx, appointment._id, false, now);
     await emitSuccess(ctx, "coach_appointment_cancel", String(userId), {
       "coach_appointment.occurrence_id": String(appointment._id),
       "coach_appointment.start_at": appointment.startAt,
@@ -443,7 +428,7 @@ const rescheduleAppointment = mutation({
       timeZone: schedule.timeZone, scheduleRevision: schedule.revision, createdAt: now, updatedAt: now,
     });
     await ctx.db.patch(appointment._id, { status: "superseded", exceptionId, updatedAt: now });
-    await setAppointmentActivitiesBlocked(ctx, appointment._id, true);
+    await setLearningPlanAppointmentAvailability(ctx, appointment._id, false, now);
     const targetId = await ctx.db.insert("coachAppointmentOccurrences", {
       scheduleId: schedule._id, learningProfileId: args.learningProfileId, sourceLocalDate: appointment.sourceLocalDate,
       sourceStartMinute: appointment.sourceStartMinute,
@@ -493,7 +478,7 @@ const restoreAppointment = mutation({
       }
     }
     await ctx.db.patch(source._id, { status: "scheduled", exceptionId: undefined, cancelledAt: undefined, updatedAt: now });
-    await setAppointmentActivitiesBlocked(ctx, source._id, false);
+    await setLearningPlanAppointmentAvailability(ctx, source._id, true, now);
     await ctx.db.patch(exception._id, { status: "reverted", revertedAt: now, updatedAt: now });
     await emitSuccess(ctx, "coach_appointment_restore", String(userId), {
       "coach_appointment.occurrence_id": String(source._id),

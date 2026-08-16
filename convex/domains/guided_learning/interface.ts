@@ -80,7 +80,7 @@ const finish = mutation({
   args: { sessionId: v.id("guidedLearningSessions") },
   returns: sessionResult,
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
+    const { session, userId } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
     if (session.status === "completed") return session;
     if (session.status !== "active") throw new ConvexError("Learning session is not active");
     const now = Date.now();
@@ -98,6 +98,17 @@ const finish = mutation({
       });
     }
     await ctx.db.patch(session.chatSessionId, { updatedAt: now });
+    await completeLearningActivity(ctx, {
+      userId,
+      learningProfileId: session.learningProfileId,
+      activityId: session.masteryMissionId,
+      family: "repair",
+      launchKind: "guided_learning",
+      sourceKind: "guided_learning_session",
+      sourceId: String(session._id),
+      credits: 4,
+      occurredAt: now,
+    });
     return await ctx.db.get(session._id);
   },
 });
@@ -303,7 +314,7 @@ const appendTurn = internalMutation({
   },
   returns: guidedLearningCompletedTurnValidator,
   handler: async (ctx, args) => {
-    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
+    const { session, userId } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
     const existing = await ctx.db
       .query("guidedLearningMessages")
       .withIndex("by_guidedLearningSessionId_and_clientTurnId", (q) =>
@@ -386,6 +397,19 @@ const appendTurn = internalMutation({
       });
     }
     await ctx.db.patch(session.chatSessionId, { updatedAt: now });
+    if (completed) {
+      await completeLearningActivity(ctx, {
+        userId,
+        learningProfileId: session.learningProfileId,
+        activityId: session.masteryMissionId,
+        family: "repair",
+        launchKind: "guided_learning",
+        sourceKind: "guided_learning_session",
+        sourceId: String(session._id),
+        credits: 4,
+        occurredAt: now,
+      });
+    }
     await markCoachResultPersisted(ctx, args.coachAccessClaimId, {
       learningProfileId: session.learningProfileId,
       capabilities: ["guided_learning_turn"],
@@ -427,7 +451,7 @@ const finalizeReview = internalMutation({
     memoryUpdate: guidedLearningMemoryUpdateValidator,
   },
   handler: async (ctx, args) => {
-    const { session, userId } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
+    const { session } = await requireOwnedGuidedLearningSession(ctx, args.sessionId);
     if (session.status !== "completed") throw new ConvexError("Learning session is not completed");
     if (session.review) return session;
     await applyGuidedLearningReview(ctx, session, args.memoryUpdate);
@@ -440,12 +464,6 @@ const finalizeReview = internalMutation({
       updatedAt: now,
     });
     if (session.coachSessionId) await ctx.db.patch(session.coachSessionId, { updatedAt: now });
-    await completeLearningActivity(ctx, {
-      userId,
-      learningProfileId: session.learningProfileId,
-      activityId: session.masteryMissionId,
-      sourceId: String(session._id),
-    });
     return await ctx.db.get(session._id);
   },
 });

@@ -200,6 +200,40 @@ export const learningActivityAvailabilityValidator = v.union(
   v.literal("coach_window"),
 );
 
+export const learningActivitySlotKindValidator = v.union(
+  v.literal("fixed_commitment"),
+  v.literal("capability"),
+  v.literal("supplemental"),
+);
+
+export const activityEvidenceLaunchKindValidator = v.union(
+  v.literal("practice"),
+  v.literal("reading"),
+  v.literal("reading_lab"),
+  v.literal("roleplay"),
+  v.literal("guided_learning"),
+  v.literal("scene_description"),
+  v.literal("capture"),
+  v.literal("exposure"),
+);
+
+export const activityEvidenceSourceKindValidator = v.union(
+  v.literal("practice_session"),
+  v.literal("reading"),
+  v.literal("reading_lab_session"),
+  v.literal("roleplay_session"),
+  v.literal("guided_learning_session"),
+  v.literal("scene_description_session"),
+  v.literal("term"),
+  v.literal("exposure_entry"),
+);
+
+export const activityEvidenceAttributionValidator = v.union(
+  v.literal("explicit"),
+  v.literal("reconciled"),
+  v.literal("unplanned"),
+);
+
 export const l2ExpressionValidator = v.union(
   v.literal("neutral"),
   v.literal("happy"),

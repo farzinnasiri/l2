@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internalQuery, type QueryCtx } from "../../_generated/server";
 import type { Id } from "../../_generated/dataModel";
 import { collectLearningPlanState } from "../learning_plan/evidence";
-import { localDateAt } from "../learning_plan/time";
+import { localDateAt } from "../../platform/time/local_calendar";
 import { deriveLearnerState } from "./snapshot";
 
 export async function learnerStateSnapshot(ctx: QueryCtx, input: {

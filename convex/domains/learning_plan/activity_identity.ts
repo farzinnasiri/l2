@@ -1,0 +1,50 @@
+import type { Doc } from "../../_generated/dataModel";
+import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
+
+export const EVERYDAY_1000_ACTIVITY_ID = "everyday_1000_daily";
+
+export type ActivityEvidenceLaunchKind =
+  | "practice"
+  | "reading"
+  | "reading_lab"
+  | "roleplay"
+  | "guided_learning"
+  | "scene_description"
+  | "capture"
+  | "exposure";
+
+export type ActivityEvidenceSourceKind =
+  | "practice_session"
+  | "reading"
+  | "reading_lab_session"
+  | "roleplay_session"
+  | "guided_learning_session"
+  | "scene_description_session"
+  | "term"
+  | "exposure_entry";
+
+export function evidenceLaunchKind(
+  launch: Doc<"masteryMissions">["launch"],
+): ActivityEvidenceLaunchKind {
+  return launch.kind === "digest" ? "reading" : launch.kind;
+}
+
+export function learningActivityKey(
+  family: ActivityFamily,
+  launchKind: ActivityEvidenceLaunchKind,
+) {
+  return `${family}:${launchKind}`;
+}
+
+export function learningActivityLabel(kind: ActivityEvidenceLaunchKind) {
+  switch (kind) {
+    case "practice": return "Practice";
+    case "reading": return "Reading";
+    case "reading_lab": return "Reading Lab";
+    case "roleplay": return "Roleplay";
+    case "guided_learning": return "Learn with L2";
+    case "scene_description": return "Scene Description";
+    case "capture": return "Term capture";
+    case "exposure": return "Italian in your day";
+  }
+}

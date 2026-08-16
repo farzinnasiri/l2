@@ -2,10 +2,11 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { collectLearningPlanState, type ActivityEvidenceSnapshot } from "./evidence";
 import { calculateLevelReadiness } from "./level_readiness";
-import { validatedLocalDate } from "./time";
+import { validatedLocalDate } from "../../platform/time/local_calendar";
 import { liveLearningPlanActivities } from "./activities";
 import { EVERYDAY_1000_ACTIVITY_ID } from "./everyday_activity";
-import { LEARNING_PLAN_POLICY_VERSION } from "./policy";
+import { learningActivityAvailability } from "./availability";
+import { learningActivityLabel } from "./activity_identity";
 
 function activityHref(activity: Doc<"masteryMissions">) {
   const route = activity.launch.kind === "practice"
@@ -19,36 +20,53 @@ function activityHref(activity: Doc<"masteryMissions">) {
 }
 
 function activityView(activity: Doc<"masteryMissions">) {
-  const availability = activity.availability ?? (activity.launch.kind === "practice" || activity.launch.kind === "digest" || activity.launch.kind === "capture" ? "anytime" : "coach_window");
+  const availability = learningActivityAvailability(activity);
+  const reconciled = activity.fulfillmentAttribution === "reconciled"
+    && activity.fulfillmentLaunchKind !== undefined;
   return {
     id: activity._id,
     activityId: activity.activityId,
     family: activity.family,
-    title: activity.title,
-    detail: activity.detail,
+    title: reconciled ? learningActivityLabel(activity.fulfillmentLaunchKind!) : activity.title,
+    detail: reconciled ? "Completed outside today’s suggestions." : activity.detail,
     status: activity.status,
     cycle: activity.cycle,
-    href: activityHref(activity),
+    href: activity.status === "completed" ? null : activityHref(activity),
     availability,
     launchKind: activity.launch.kind === "digest" ? "reading" as const : activity.launch.kind,
     swappable: activity.activityId !== EVERYDAY_1000_ACTIVITY_ID,
   };
 }
 
-async function learningPlanView(ctx: QueryCtx, plan: Doc<"masteryPlans"> | null) {
+async function learningPlanView(
+  ctx: QueryCtx,
+  plan: Doc<"masteryPlans"> | null,
+  evidence: Doc<"activityEvidence">[],
+) {
   if (!plan) return null;
   const visible = await liveLearningPlanActivities(ctx, plan._id);
   const base = visible.filter((activity) => activity.cycle === 0);
   return {
     id: plan._id,
     status: plan.status,
-    needsRefresh: plan.policyVersion !== LEARNING_PLAN_POLICY_VERSION,
+    needsPublish: plan.publishedAt === undefined,
     swapUsed: plan.swapUsed,
     supplementalAdded: plan.supplementalAdded,
     baseComplete: base.length > 0 && base.every((activity) => activity.status === "completed"),
     completedCount: visible.filter((activity) => activity.status === "completed").length,
     totalCount: visible.length,
     activities: visible.map(activityView),
+    alsoCompleted: evidence
+      .filter((item) => item.attribution === "unplanned" || item.planId !== plan._id)
+      .map((item) => ({
+        id: item._id,
+        title: learningActivityLabel(item.launchKind),
+        detail: item.launchKind === "roleplay"
+          || item.launchKind === "guided_learning"
+          || item.launchKind === "scene_description"
+          ? "Practiced with L2 outside today’s suggestions."
+          : "Completed outside today’s suggestions.",
+      })),
   };
 }
 
@@ -62,13 +80,18 @@ export async function learningPlanOverview(ctx: QueryCtx, input: {
 }) {
   const now = input.now ?? Date.now();
   const localDate = validatedLocalDate(input.localDate, input.timeZone, now);
-  const [state, plan] = await Promise.all([
+  const [state, plan, activityEvidence] = await Promise.all([
     collectLearningPlanState(ctx, { ...input, localDate, now }),
     ctx.db.query("masteryPlans")
       .withIndex("by_learningProfileId_and_localDate", (q) =>
         q.eq("learningProfileId", input.learningProfileId).eq("localDate", localDate),
       )
       .unique(),
+    ctx.db.query("activityEvidence")
+      .withIndex("by_learningProfileId_and_localDate", (q) =>
+        q.eq("learningProfileId", input.learningProfileId).eq("localDate", localDate),
+      )
+      .collect(),
   ]);
   return {
     localDate,
@@ -93,6 +116,26 @@ export async function learningPlanOverview(ctx: QueryCtx, input: {
       completedReadingCount: state.completedReadingCount,
       activeDaysLast14: state.activeDaysLast14,
     }),
-    plan: await learningPlanView(ctx, plan),
+    plan: await learningPlanView(ctx, plan, activityEvidence),
   };
+}
+
+export async function learningPlanActivitySummaryForDate(
+  ctx: QueryCtx,
+  learningProfileId: Id<"learningProfiles">,
+  localDate: string,
+) {
+  const plan = await ctx.db
+    .query("masteryPlans")
+    .withIndex("by_learningProfileId_and_localDate", (q) => q
+      .eq("learningProfileId", learningProfileId)
+      .eq("localDate", localDate))
+    .unique();
+  if (!plan) return [];
+  const activities = await liveLearningPlanActivities(ctx, plan._id);
+  return activities.map((activity) => ({
+    title: activity.title,
+    status: activity.status,
+    availability: learningActivityAvailability(activity),
+  }));
 }

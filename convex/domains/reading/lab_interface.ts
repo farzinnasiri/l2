@@ -220,7 +220,12 @@ const markRead = mutation({
       userId,
       learningProfileId: session.learningProfileId,
       activityId: session.masteryMissionId,
+      family: "input",
+      launchKind: "reading_lab",
+      sourceKind: "reading_lab_session",
       sourceId: String(session._id),
+      credits: session.request.length === "long" ? 5 : session.request.length === "medium" ? 4 : 3,
+      occurredAt: now,
     });
     await emitSuccess(ctx, "reading_lab_consume", String(userId), {
       "reading.id": String(session._id),

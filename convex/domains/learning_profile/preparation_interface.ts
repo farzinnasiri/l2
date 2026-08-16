@@ -15,7 +15,7 @@ import {
   PREPARATION_LEASE_MS,
   PREPARATION_MAX_ATTEMPTS,
 } from "./preparation";
-import { localDateAt } from "../learning_plan/time";
+import { localDateAt } from "../../platform/time/local_calendar";
 
 const ensure = mutation({
   args: { learningProfileId: v.id("learningProfiles") },

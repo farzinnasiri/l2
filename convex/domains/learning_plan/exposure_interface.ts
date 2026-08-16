@@ -1,11 +1,20 @@
 import { ConvexError, v } from "convex/values";
-import { mutation } from "../../_generated/server";
+import type { Id } from "../../_generated/dataModel";
+import { mutation, type MutationCtx } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { collectLearningPlanState } from "./evidence";
-import { validatedLocalDate } from "./time";
+import { validatedLocalDate } from "../../platform/time/local_calendar";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { comprehensionLevelValidator, exposureSourceValidator } from "../../schemaValidators";
-import { dailyExposureTarget, EXPOSURE_POLICY_VERSION, sourceHasVisuals } from "../../../src/domains/learning-plan/exposure";
+import {
+  dailyExposureCredits,
+  dailyExposureTarget,
+  effectiveExposureMinutes,
+  EXPOSURE_POLICY_VERSION,
+  sourceHasVisuals,
+} from "../../../src/domains/learning-plan/exposure";
+import { completeLearningActivity } from "./evidence";
+import { removeActivityEvidence } from "./activity_evidence";
 
 const MAX_DURATION_MINUTES = 12 * 60;
 const MAX_TOPICS = 8;
@@ -18,6 +27,37 @@ function cleanTopics(values: string[]) {
     throw new ConvexError("Choose up to 8 short topics");
   }
   return topics;
+}
+
+async function recalculateExposureEvidenceCredits(
+  ctx: MutationCtx,
+  learningProfileId: Id<"learningProfiles">,
+  localDate: string,
+) {
+  const entries = await ctx.db.query("exposureEntries")
+    .withIndex("by_learningProfileId_and_localDate", (q) =>
+      q.eq("learningProfileId", learningProfileId).eq("localDate", localDate),
+    )
+    .take(24);
+  let effectiveMinutes = 0;
+  let credited = 0;
+  for (const entry of entries) {
+    effectiveMinutes += effectiveExposureMinutes(
+      entry.durationMinutes,
+      entry.comprehensionLevel,
+    );
+    const nextCredits = dailyExposureCredits(
+      effectiveMinutes,
+      entry.targetEffectiveMinutes,
+    );
+    const evidence = await ctx.db.query("activityEvidence")
+      .withIndex("by_sourceKind_and_sourceId", (q) => q
+        .eq("sourceKind", "exposure_entry")
+        .eq("sourceId", String(entry._id)))
+      .unique();
+    if (evidence) await ctx.db.patch(evidence._id, { credits: nextCredits - credited });
+    credited = nextCredits;
+  }
 }
 
 const log = mutation({
@@ -75,6 +115,28 @@ const log = mutation({
       createdAt: now,
       updatedAt: now,
     });
+    const effectiveBefore = existing.reduce(
+      (total, entry) => total + effectiveExposureMinutes(
+        entry.durationMinutes,
+        entry.comprehensionLevel,
+      ),
+      0,
+    );
+    const creditsBefore = dailyExposureCredits(effectiveBefore, targetEffectiveMinutes);
+    const creditsAfter = dailyExposureCredits(
+      effectiveBefore + effectiveExposureMinutes(args.durationMinutes, args.comprehensionLevel),
+      targetEffectiveMinutes,
+    );
+    await completeLearningActivity(ctx, {
+      userId,
+      learningProfileId: learningProfile._id,
+      family: "input",
+      launchKind: "exposure",
+      sourceKind: "exposure_entry",
+      sourceId: String(entryId),
+      credits: creditsAfter - creditsBefore,
+      occurredAt: now,
+    });
     await emitSuccess(ctx, "outside_l2_exposure_logged", String(userId), {
       "exposure.entry_id": String(entryId),
       "exposure.duration_minutes": args.durationMinutes,
@@ -96,7 +158,19 @@ const remove = mutation({
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const entry = await ctx.db.get(args.entryId);
     if (!entry || entry.learningProfileId !== learningProfile._id) throw new ConvexError("Exposure entry not found");
+    const now = Date.now();
     await ctx.db.delete(entry._id);
+    await removeActivityEvidence(ctx, {
+      learningProfileId: learningProfile._id,
+      sourceKind: "exposure_entry",
+      sourceId: String(entry._id),
+      now,
+    });
+    await recalculateExposureEvidenceCredits(
+      ctx,
+      learningProfile._id,
+      entry.localDate,
+    );
     await emitSuccess(ctx, "outside_l2_exposure_removed", String(userId), {
       "exposure.entry_id": String(entry._id),
     });

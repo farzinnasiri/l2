@@ -1,14 +1,15 @@
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { liveLearningPlanActivities } from "./activities";
-import { completeLearningActivity } from "./evidence";
-import { localDateAt } from "./time";
+import { EVERYDAY_1000_ACTIVITY_ID } from "./activity_identity";
+import { localDateAt } from "../../platform/time/local_calendar";
+import { reconcileLearningPlanStatus } from "./plan_status";
 import {
   EVERYDAY_JOURNEY_POLICY,
   everydayBand,
 } from "../../../src/domains/vocabulary/everyday-journey";
 
-export const EVERYDAY_1000_ACTIVITY_ID = "everyday_1000_daily";
+export { EVERYDAY_1000_ACTIVITY_ID } from "./activity_identity";
 
 export async function ensureEverydayJourneyActivity(
   ctx: MutationCtx,
@@ -53,6 +54,8 @@ export async function ensureEverydayJourneyActivity(
       sessionPurpose: "Continue the Everyday 1000 Journey",
     },
     availability: "anytime",
+    slotKey: "fixed:everyday_1000",
+    slotKind: "fixed_commitment",
     selectionScore: 0,
     ...(completed ? {
       sourceId: String(journey._id),
@@ -108,7 +111,6 @@ export async function everydayJourneyActivityForDate(
 export async function completeCurrentEverydayJourneyActivity(
   ctx: MutationCtx,
   input: {
-    userId: Id<"users">;
     learningProfileId: Id<"learningProfiles">;
     sourceId: string;
   },
@@ -129,10 +131,12 @@ export async function completeCurrentEverydayJourneyActivity(
   const activity = activities.find(
     (candidate) => candidate.activityId === EVERYDAY_1000_ACTIVITY_ID,
   );
-  await completeLearningActivity(ctx, {
-    userId: input.userId,
-    learningProfileId: input.learningProfileId,
-    activityId: activity?._id,
+  if (!activity || activity.status === "completed") return;
+  await ctx.db.patch(activity._id, {
+    status: "completed",
     sourceId: input.sourceId,
+    completedAt: now,
+    updatedAt: now,
   });
+  await reconcileLearningPlanStatus(ctx, plan._id, now);
 }

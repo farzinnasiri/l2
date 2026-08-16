@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addLocalDays, instantForLocal, isoWeekday, localDateAt } from "./time";
+import { addLocalDays, instantForLocal, isoWeekday, localDateAt } from "../../platform/time/local_calendar";
 
 describe("coach appointment local time", () => {
   it("keeps the selected wall-clock day across a DST spring gap", () => {

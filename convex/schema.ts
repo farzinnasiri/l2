@@ -14,6 +14,9 @@ import {
   languageValidator,
   learningGoalValidator,
   activityFamilyValidator,
+  activityEvidenceAttributionValidator,
+  activityEvidenceLaunchKindValidator,
+  activityEvidenceSourceKindValidator,
   learningActivityLaunchValidator,
   learningActivityStatusValidator,
   l2ExpressionValidator,
@@ -79,6 +82,7 @@ import {
   coachRelationshipStanceValidator,
   coachScheduleSlotValidator,
   learningActivityAvailabilityValidator,
+  learningActivitySlotKindValidator,
   learningProfilePreparationStatusValidator,
   everydayJourneyStatusValidator,
   practiceScopeValidator,
@@ -616,6 +620,10 @@ export default defineSchema({
     supplementalAdded: v.boolean(),
     baseCompletedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),
+    publishedAt: v.optional(v.number()),
+    recovery: v.optional(v.boolean()),
+    requiredFamilies: v.optional(v.array(activityFamilyValidator)),
+    explorationActivityId: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
     appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
@@ -639,18 +647,79 @@ export default defineSchema({
     status: learningActivityStatusValidator,
     launch: learningActivityLaunchValidator,
     availability: v.optional(learningActivityAvailabilityValidator),
+    slotKey: v.optional(v.string()),
+    slotKind: v.optional(learningActivitySlotKindValidator),
     selectionScore: v.number(),
+    preferenceOpenedAt: v.optional(v.number()),
     startedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),
     replacedAt: v.optional(v.number()),
     sourceId: v.optional(v.string()),
+    fulfillmentEvidenceId: v.optional(v.id("activityEvidence")),
+    fulfillmentAttribution: v.optional(activityEvidenceAttributionValidator),
+    fulfillmentLaunchKind: v.optional(activityEvidenceLaunchKindValidator),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_planId_and_ordinal", ["planId", "ordinal"])
     .index("by_planId_and_status_and_ordinal", ["planId", "status", "ordinal"])
+    .index("by_planId_and_slotKey_and_status", ["planId", "slotKey", "status"])
     .index("by_learningProfileId_and_status", ["learningProfileId", "status"])
     .index("by_learningProfileId_and_status_and_completedAt", ["learningProfileId", "status", "completedAt"]),
+
+  learningPlanAppointments: defineTable({
+    planId: v.id("masteryPlans"),
+    learningProfileId: v.id("learningProfiles"),
+    appointmentOccurrenceId: v.id("coachAppointmentOccurrences"),
+    localDate: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_planId_and_appointmentOccurrenceId", ["planId", "appointmentOccurrenceId"])
+    .index("by_appointmentOccurrenceId", ["appointmentOccurrenceId"])
+    .index("by_learningProfileId_and_localDate", ["learningProfileId", "localDate"]),
+
+  activityEvidence: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    language: languageValidator,
+    localDate: v.string(),
+    timeZone: v.string(),
+    family: activityFamilyValidator,
+    launchKind: activityEvidenceLaunchKindValidator,
+    sourceKind: activityEvidenceSourceKindValidator,
+    sourceId: v.string(),
+    credits: v.number(),
+    occurredAt: v.number(),
+    planId: v.optional(v.id("masteryPlans")),
+    planActivityId: v.optional(v.id("masteryMissions")),
+    slotKey: v.optional(v.string()),
+    attribution: activityEvidenceAttributionValidator,
+    createdAt: v.number(),
+  })
+    .index("by_sourceKind_and_sourceId", ["sourceKind", "sourceId"])
+    .index("by_learningProfileId_and_sourceId", ["learningProfileId", "sourceId"])
+    .index("by_learningProfileId_and_occurredAt", ["learningProfileId", "occurredAt"])
+    .index("by_learningProfileId_and_localDate", ["learningProfileId", "localDate"])
+    .index("by_planId_and_occurredAt", ["planId", "occurredAt"]),
+
+  learningActivityPreferences: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    activityKey: v.string(),
+    offered: v.number(),
+    opened: v.number(),
+    completed: v.number(),
+    voluntaryCompleted: v.number(),
+    swappedAway: v.number(),
+    positive: v.number(),
+    negative: v.number(),
+    lastOfferedAt: v.optional(v.number()),
+    lastOpenedAt: v.optional(v.number()),
+    lastCompletedAt: v.optional(v.number()),
+    lastSwappedAt: v.optional(v.number()),
+    updatedAt: v.number(),
+  })
+    .index("by_learningProfileId_and_activityKey", ["learningProfileId", "activityKey"])
+    .index("by_learningProfileId_and_updatedAt", ["learningProfileId", "updatedAt"]),
 
   exposureEntries: defineTable({
     learningProfileId: v.id("learningProfiles"),

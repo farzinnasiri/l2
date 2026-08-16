@@ -3,7 +3,7 @@
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { defaultCoachSchedule } from "../../../src/domains/coach-access/policy";
-import { localDateAt } from "../learning_plan/time";
+import { localDateAt } from "../../platform/time/local_calendar";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 

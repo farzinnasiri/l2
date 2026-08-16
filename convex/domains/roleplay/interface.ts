@@ -202,6 +202,17 @@ const finish = mutation({
         updatedAt: now,
       });
     }
+    await completeLearningActivity(ctx, {
+      userId,
+      learningProfileId: session.learningProfileId,
+      activityId: session.masteryMissionId,
+      family: "production",
+      launchKind: "roleplay",
+      sourceKind: "roleplay_session",
+      sourceId: String(session._id),
+      credits: 4,
+      occurredAt: now,
+    });
     await emitSuccess(ctx, "roleplay_session_complete", String(userId), {
       "roleplay.id": String(args.roleplaySessionId),
       "roleplay.turn_count": session.turnCount,
@@ -573,7 +584,7 @@ const finalizeReview = internalMutation({
     }), v.null()),
   },
   handler: async (ctx, args) => {
-    const { session, userId } = await requireOwnedRoleplaySession(ctx, args.id);
+    const { session } = await requireOwnedRoleplaySession(ctx, args.id);
     if (session.status !== "completed") throw new ConvexError("Roleplay is not completed");
     if (session.review) return session;
     const nextActions = await applyLearningFocusObservation(ctx, {
@@ -590,12 +601,6 @@ const finalizeReview = internalMutation({
       updatedAt: now,
     });
     if (session.coachSessionId) await ctx.db.patch(session.coachSessionId, { updatedAt: now });
-    await completeLearningActivity(ctx, {
-      userId,
-      learningProfileId: session.learningProfileId,
-      activityId: session.masteryMissionId,
-      sourceId: String(session._id),
-    });
     return await ctx.db.get(args.id);
   },
 });
