@@ -507,8 +507,8 @@ export function PracticeSession() {
     const progress = ((currentIndex + 1) / tasks.length) * 100;
 
     return (
-        <div className="mx-auto flex h-full w-full max-w-2xl flex-col overflow-hidden">
-            <header className="flex items-center gap-4 py-4 px-2">
+        <div className="mx-auto flex h-full min-h-0 w-full max-w-2xl flex-col overflow-hidden">
+            <header className="flex shrink-0 items-center gap-4 px-2 py-3">
                 <Button variant="ghost" size="icon" onClick={() => router.push("/home")} className="shrink-0" aria-label="Back to Home">
                     <ArrowLeft className="h-5 w-5" />
                 </Button>
@@ -521,7 +521,7 @@ export function PracticeSession() {
                 </div>
             </header>
 
-            <main className="relative flex min-h-[calc(100dvh-9rem)] flex-1 items-center justify-center overflow-y-auto px-2 pb-24">
+            <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-2 pb-[calc(6.75rem+env(safe-area-inset-bottom))]">
                 <AnimatePresence mode="wait">
                     {currentTask.type === 'context-inference' || currentTask.type === 'meaning-recall' ? (
                         <RecallTask

@@ -1,20 +1,22 @@
 "use node";
 
 import { ConvexError, v } from "convex/values";
-import { action } from "../../_generated/server";
+import { action, type ActionCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import {
   sceneDescriptionComplexityValidator,
   sceneDescriptionDifficultyValidator,
 } from "../../schemaValidators";
-import { boundedText } from "../../platform/ai/access";
+import { boundedText, requireAiAccess } from "../../platform/ai/access";
 import { generateSceneImage } from "../../platform/ai/image_generation";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
 import { SCENE_DESCRIPTION_STYLES } from "../../../src/domains/scene-description/model";
+import { buildStableCoachContext } from "../../../src/domains/coaching/prompts/stack";
 import { enforceSceneImagePrompt, planSceneDescription } from "./prompts/scene.prompt";
+import { generateSceneDescriptionReview } from "./prompts/review.prompt";
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
@@ -190,4 +192,114 @@ const generate = action({
   },
 });
 
-export { generate };
+async function generateReviewForSession(
+  ctx: ActionCtx,
+  sceneDescriptionSessionId: Id<"sceneDescriptionSessions">,
+) {
+  const runtime = await ctx.runQuery(
+    internal.domains.scene_description.interface.getReviewContext,
+    { id: sceneDescriptionSessionId },
+  ) as {
+    session: Doc<"sceneDescriptionSessions">;
+    messages: Doc<"chatMessages">[];
+  };
+  if (!runtime.session.plan) throw new ConvexError("Generated Scene is missing its plan");
+  const profile = await requireAiAccess(
+    ctx,
+    "scene_description_review",
+    50,
+    runtime.session.learningProfileId,
+  );
+  const transcript = runtime.messages.map((message) => {
+    if (message.role === "assistant") return `[L2] ${message.content}`;
+    return message.quickAction
+      ? `[learner quick action: ${message.quickAction}] ${message.content}`
+      : `[learner] ${message.content}`;
+  }).join("\n");
+  const generated = await generateSceneDescriptionReview({
+    promptFoundation: buildStableCoachContext(profile, runtime.session.request.language),
+    learningLanguageName: runtime.session.request.language,
+    sceneTitle: runtime.session.plan.title,
+    sceneSummary: runtime.session.plan.sceneSummary,
+    transcript,
+    accessPlanKey: profile.accessPlanKey,
+  });
+  const criterionOrder = ["observation", "connection", "expression"] as const;
+  const criteria = criterionOrder.map((id) => {
+    const criterion = generated.criteria.find((candidate) => candidate.id === id);
+    if (!criterion) throw new Error(`Scene review is missing criterion: ${id}`);
+    return {
+      ...criterion,
+      label: id === "observation"
+        ? "What did you notice?"
+        : id === "connection"
+          ? "How did you connect the scene?"
+          : "How did you express it?",
+      rationale: boundedText(criterion.rationale, "Review rationale", 500),
+      rationaleTranslation: boundedText(criterion.rationaleTranslation, "Review rationale translation", 600),
+      evidence: boundedText(criterion.evidence, "Review evidence", 300),
+    };
+  });
+  const score = Math.round(
+    (criteria.reduce((sum, criterion) => sum + criterion.score, 0) / criteria.length) * 10,
+  ) / 10;
+  const review = {
+    summary: boundedText(generated.summary, "Review summary", 300),
+    summaryTranslation: boundedText(generated.summaryTranslation, "Review summary translation", 400),
+    score,
+    criteria,
+    nextStep: boundedText(generated.nextStep, "Review next step", 400),
+    nextStepTranslation: boundedText(generated.nextStepTranslation, "Review next step translation", 500),
+    termCandidates: generated.termCandidates.map((candidate) => ({
+      term: boundedText(candidate.term, "Review term", 120),
+      meaning: boundedText(candidate.meaning, "Review term meaning", 240),
+      ...(candidate.contextPhrase?.trim()
+        ? { contextPhrase: boundedText(candidate.contextPhrase, "Review term context", 300) }
+        : {}),
+    })),
+  };
+  return await ctx.runMutation(internal.domains.scene_description.interface.finalizeReview, {
+    id: sceneDescriptionSessionId,
+    review,
+  }) as Doc<"sceneDescriptionSessions"> | null;
+}
+
+const generateReview = action({
+  args: { sceneDescriptionSessionId: v.id("sceneDescriptionSessions") },
+  handler: async (ctx, args): Promise<Doc<"sceneDescriptionSessions"> | null> => {
+    const claim = await ctx.runMutation(internal.domains.scene_description.interface.beginReview, {
+      id: args.sceneDescriptionSessionId,
+    });
+    if (!claim.shouldGenerate) return claim.session;
+    const event = createConvexWideEvent("scene_description_review_generate")
+      .set("scene.id", String(args.sceneDescriptionSessionId))
+      .startTiming("total");
+    try {
+      const result = await withL2AiTrace({
+        actorId: String(claim.session?.learningProfileId ?? "unknown"),
+        feature: "scene_description_review",
+        sessionId: String(args.sceneDescriptionSessionId),
+      }, async (trace) => {
+        event.set("ai.trace_id", trace.traceId);
+        return await generateReviewForSession(ctx, args.sceneDescriptionSessionId);
+      });
+      event
+        .set("review.score", result?.review?.score ?? 0)
+        .set("review.term_count", result?.review?.termCandidates.length ?? 0)
+        .endTiming("total")
+        .success();
+      await scheduleWideEvent(ctx, event);
+      return result;
+    } catch (error) {
+      await ctx.runMutation(internal.domains.scene_description.interface.failReview, {
+        id: args.sceneDescriptionSessionId,
+        error: error instanceof Error ? error.message : "Review generation failed.",
+      });
+      event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");
+      await scheduleWideEvent(ctx, event);
+      throw error;
+    }
+  },
+});
+
+export { generate, generateReview };

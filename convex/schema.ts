@@ -4,6 +4,7 @@ import {
   generalConversationRoleValidator,
   coachSessionModeValidator,
   coachSessionOriginValidator,
+  coachQuickActionValidator,
   conversationFocusValidator,
   readingMetadataValidator,
   readingOriginValidator,
@@ -29,6 +30,10 @@ import {
   readingLabStatusValidator,
   sceneDescriptionPlanValidator,
   sceneDescriptionRequestValidator,
+  sceneDescriptionClosingStateValidator,
+  sceneDescriptionCompletionReasonValidator,
+  sceneDescriptionReviewStatusValidator,
+  sceneDescriptionReviewValidator,
   sceneDescriptionStatusValidator,
   sceneDescriptionStyleValidator,
   readingImportKindValidator,
@@ -744,6 +749,7 @@ export default defineSchema({
     expression: v.optional(l2ExpressionValidator),
     sequence: v.optional(v.number()),
     clientTurnId: v.optional(v.string()),
+    quickAction: v.optional(coachQuickActionValidator),
     createdAt: v.number(),
   })
     .index("by_sessionId_and_createdAt", ["sessionId", "createdAt"])
@@ -880,10 +886,21 @@ export default defineSchema({
     imageStorageId: v.optional(v.id("_storage")),
     imageMediaType: v.optional(v.string()),
     imageModel: v.optional(v.string()),
+    turnCount: v.optional(v.number()),
+    authoredTurnCount: v.optional(v.number()),
+    closingState: v.optional(sceneDescriptionClosingStateValidator),
+    closingStartedAtTurn: v.optional(v.number()),
+    completionReason: v.optional(sceneDescriptionCompletionReasonValidator),
+    openingMessageSequence: v.optional(v.number()),
+    review: v.optional(sceneDescriptionReviewValidator),
+    reviewStatus: v.optional(sceneDescriptionReviewStatusValidator),
+    reviewGenerationStartedAt: v.optional(v.number()),
+    reviewError: v.optional(v.string()),
     error: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
     readyAt: v.optional(v.number()),
+    completedAt: v.optional(v.number()),
   })
     .index("by_learningProfileId_and_status_and_createdAt", ["learningProfileId", "status", "createdAt"])
     .index("by_chatSessionId_and_createdAt", ["chatSessionId", "createdAt"])

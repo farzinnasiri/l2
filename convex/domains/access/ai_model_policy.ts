@@ -27,7 +27,8 @@ export type AiTextWorkload =
   | "appointmentReminderCopy"
   | "readingImport"
   | "sceneDescriptionPlanner"
-  | "sceneDescriptionCoach";
+  | "sceneDescriptionCoach"
+  | "sceneDescriptionReviewer";
 
 export type AiImageWorkload = "sceneDescriptionImage";
 
@@ -71,7 +72,7 @@ const LUNA_HIGH = {
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 4,
+  version: 5,
   textFallback: {
     provider: "openai",
     model: "chat-latest",
@@ -112,6 +113,7 @@ export const STANDARD_AI_MODEL_POLICY = {
     },
     sceneDescriptionPlanner: LUNA_MEDIUM,
     sceneDescriptionCoach: LUNA_LOW,
+    sceneDescriptionReviewer: LUNA_HIGH,
   },
   imageWorkloads: {
     sceneDescriptionImage: {

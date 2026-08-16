@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { internalMutation, internalQuery, mutation, query } from "../../_generated/server";
-import { conversationFocusRequestValidator, l2ExpressionValidator } from "../../schemaValidators";
+import { coachQuickActionValidator, conversationFocusRequestValidator, l2ExpressionValidator } from "../../schemaValidators";
 import { maybeUserId } from "../identity/interface";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { requireActiveCoachWindow } from "../coach_access/access";
@@ -20,7 +20,6 @@ import {
 } from "./sessions";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { appendCoachTurn, getCoachTurnByClientId } from "./turns";
-import { completeLearningActivity } from "../learning_plan/evidence";
 
 const DEFAULT_TURN_MESSAGE_LIMIT = 60;
 
@@ -327,23 +326,12 @@ const appendTurn = internalMutation({
     coachExpression: v.optional(l2ExpressionValidator),
     accessClaimId: v.optional(v.id("coachAccessClaims")),
     showInHistory: v.optional(v.boolean()),
+    quickAction: v.optional(coachQuickActionValidator),
   },
   handler: async (ctx, args) => {
-    const { userId, learningProfile, coachSession, generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
+    const { generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
     if (!generalConversation) throw new ConvexError("General conversation not found");
-    const turn = await appendCoachTurn(ctx, generalConversation, args);
-    if (coachSession.mode === "scene_description" && coachSession.sceneDescriptionSessionId) {
-      const sceneDescriptionSession = await ctx.db.get(coachSession.sceneDescriptionSessionId);
-      if (sceneDescriptionSession?.status === "ready") {
-        await completeLearningActivity(ctx, {
-          userId,
-          learningProfileId: learningProfile._id,
-          activityId: sceneDescriptionSession.masteryMissionId,
-          sourceId: String(sceneDescriptionSession._id),
-        });
-      }
-    }
-    return turn;
+    return await appendCoachTurn(ctx, generalConversation, args);
   },
 });
 

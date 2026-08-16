@@ -281,19 +281,38 @@ const sendTurn = action({
       });
       event.endTiming("ai_call").set("ai_response.length", aiResponse.content.length);
 
-      const completedTurn = await ctx.runMutation(internal.domains.coaching.interface.appendTurn, {
-        coachSessionId: args.coachSessionId,
-        clientTurnId: args.clientTurnId,
-        expectedTurnCount: args.expectedTurnCount,
-        learnerContent: content,
-        coachContent: aiResponse.content,
-        coachExpression: aiResponse.expression,
-        accessClaimId: reservation.claimId,
-        showInHistory: args.surface ? false : undefined,
-      }) as {
+      const completedTurn = await ctx.runMutation(
+        sceneDescriptionSession?.status === "ready"
+          ? internal.domains.scene_description.interface.appendTurn
+          : internal.domains.coaching.interface.appendTurn,
+        sceneDescriptionSession?.status === "ready"
+          ? {
+              id: sceneDescriptionSession._id,
+              clientTurnId: args.clientTurnId,
+              expectedTurnCount: args.expectedTurnCount,
+              learnerContent: content,
+              coachContent: aiResponse.content,
+              coachExpression: aiResponse.expression,
+              quickAction: args.quickAction,
+              modelDirection: aiResponse.sessionDirection ?? "continue",
+              accessClaimId: reservation.claimId,
+            }
+          : {
+              coachSessionId: args.coachSessionId,
+              clientTurnId: args.clientTurnId,
+              expectedTurnCount: args.expectedTurnCount,
+              learnerContent: content,
+              coachContent: aiResponse.content,
+              coachExpression: aiResponse.expression,
+              quickAction: args.quickAction,
+              accessClaimId: reservation.claimId,
+              showInHistory: args.surface ? false : undefined,
+            },
+      ) as {
         userMessage: Doc<"chatMessages"> | null;
         assistantMessage: Doc<"chatMessages"> | null;
         turnCount: number;
+        sceneDescriptionSession?: Doc<"sceneDescriptionSessions"> | null;
       };
 
       if (!completedTurn.userMessage || !completedTurn.assistantMessage) {
@@ -308,7 +327,12 @@ const sendTurn = action({
         });
       }
 
-      event.endTiming("total").success();
+      event
+        .set("scene.turn_count", completedTurn.sceneDescriptionSession?.turnCount ?? 0)
+        .set("scene.direction", aiResponse.sessionDirection ?? "none")
+        .set("scene.status", completedTurn.sceneDescriptionSession?.status ?? "none")
+        .endTiming("total")
+        .success();
       await scheduleWideEvent(ctx, event);
 
       return {

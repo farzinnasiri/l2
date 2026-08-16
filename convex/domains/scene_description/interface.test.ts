@@ -2,6 +2,8 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
+import { collectLearningPlanState } from "../learning_plan/evidence";
+import { localDateAt } from "../learning_plan/time";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 
@@ -39,7 +41,7 @@ async function fixture() {
       createdAt: now,
       updatedAt: now,
     });
-    return { learningProfileId };
+    return { userId, learningProfileId };
   });
   return {
     t,
@@ -92,8 +94,8 @@ describe("Scene Description session interface", () => {
     })).resolves.toBeNull();
   });
 
-  it("completes a planned scene activity after the first persisted learner turn", async () => {
-    const { t, learner, learningProfileId } = await fixture();
+  it("completes a planned scene activity only when the bounded session finishes", async () => {
+    const { t, learner, userId, learningProfileId } = await fixture();
     const coachSession = await learner.mutation(api.domains.coaching.interface.createGeneral, {
       learningProfileId,
     });
@@ -150,20 +152,54 @@ describe("Scene Description session interface", () => {
       style: "cut_paper",
     });
     await t.run(async (ctx) => {
-      await ctx.db.patch(created.session!._id, { status: "ready" });
+      await ctx.db.patch(created.session!._id, {
+        status: "ready",
+        turnCount: 0,
+        authoredTurnCount: 0,
+        closingState: "active",
+      });
     });
 
-    await learner.mutation(internal.domains.coaching.interface.appendTurn, {
-      coachSessionId: coachSession.id,
-      clientTurnId: "first-description",
-      expectedTurnCount: 0,
-      learnerContent: "Vedo una donna in cucina.",
-      coachContent: "Bene. Che cosa sta facendo?",
+    for (let index = 0; index < 10; index += 1) {
+      await learner.mutation(internal.domains.scene_description.interface.appendTurn, {
+        id: created.session!._id,
+        clientTurnId: `description-${index}`,
+        expectedTurnCount: index,
+        learnerContent: "Vedo una donna in cucina.",
+        coachContent: "Bene. Che cosa sta facendo?",
+        modelDirection: "continue",
+      });
+    }
+
+    await expect(t.run((ctx) => ctx.db.get(learningActivityId))).resolves.toMatchObject({
+      status: "in_progress",
+    });
+
+    await learner.mutation(api.domains.scene_description.interface.finish, {
+      sceneDescriptionSessionId: created.session!._id,
     });
 
     await expect(t.run((ctx) => ctx.db.get(learningActivityId))).resolves.toMatchObject({
       status: "completed",
       sourceId: String(created.session!._id),
     });
+    await expect(learner.query(api.domains.scene_description.interface.get, {
+      sceneDescriptionSessionId: created.session!._id,
+    })).resolves.toMatchObject({
+      status: "completed",
+      completionReason: "learner",
+      turnCount: 10,
+    });
+
+    const now = Date.now();
+    const learningState = await t.run((ctx) => collectLearningPlanState(ctx, {
+      userId,
+      learningProfileId,
+      localDate: localDateAt(now, "Europe/Rome"),
+      timeZone: "Europe/Rome",
+      now,
+    }));
+    expect(learningState.daysSinceProduction).toBe(0);
+    expect(learningState.heatmap.at(-1)).toBeGreaterThan(0);
   });
 });

@@ -10,6 +10,31 @@ export type SceneDescriptionSession = Doc<"sceneDescriptionSessions"> & {
 
 export type SceneDescriptionSessionId = Id<"sceneDescriptionSessions">;
 
+export type SceneDescriptionReviewCriterion = {
+  id: "observation" | "connection" | "expression";
+  label: string;
+  score: number;
+  rationale: string;
+  rationaleTranslation: string;
+  evidence: string;
+};
+
+export type SceneDescriptionReviewTermCandidate = {
+  term: string;
+  meaning: string;
+  contextPhrase?: string;
+};
+
+export type SceneDescriptionReview = {
+  summary: string;
+  summaryTranslation: string;
+  score: number;
+  criteria: SceneDescriptionReviewCriterion[];
+  nextStep: string;
+  nextStepTranslation: string;
+  termCandidates: SceneDescriptionReviewTermCandidate[];
+};
+
 export const SCENE_DESCRIPTION_STYLES: ReadonlyArray<{
   id: SceneDescriptionStyle;
   label: string;

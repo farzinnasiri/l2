@@ -98,6 +98,8 @@ export type WideEventType =
     | 'reading_lab_interaction'
     // Scene Description
     | 'scene_description_generate'
+    | 'scene_description_review_generate'
+    | 'scene_description_session_complete'
     | 'scene_description_interaction'
     // Guided Learning
     | 'guided_learning_start'

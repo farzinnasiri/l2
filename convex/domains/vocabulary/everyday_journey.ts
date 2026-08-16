@@ -83,6 +83,15 @@ async function journeyForProfile(
     .unique();
 }
 
+export async function everydayJourneyProjectionForProfile(
+  ctx: Pick<QueryCtx, "db"> | Pick<MutationCtx, "db">,
+  learningProfileId: Id<"learningProfiles">,
+  localDate: string,
+) {
+  const journey = await journeyForProfile(ctx, learningProfileId);
+  return journey ? projectJourney(journey, localDate) : null;
+}
+
 export async function readEverydayPracticeCandidates(
   ctx: Pick<QueryCtx, "db"> | Pick<MutationCtx, "db">,
   learningProfileId: Id<"learningProfiles">,
@@ -355,8 +364,11 @@ const get = query({
   },
   handler: async (ctx, args) => {
     await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const journey = await journeyForProfile(ctx, args.learningProfileId);
-    return journey ? projectJourney(journey, args.localDate) : null;
+    return await everydayJourneyProjectionForProfile(
+      ctx,
+      args.learningProfileId,
+      args.localDate,
+    );
   },
 });
 

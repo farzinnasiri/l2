@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { Check, LockKeyhole, Route, Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { api } from "../../../../convex/_generated/api";
@@ -24,21 +25,18 @@ import {
 } from "@/domains/vocabulary/everyday-journey";
 import { EverydayJourneyStartDialog } from "@/domains/vocabulary/ui/everyday-journey-start-dialog";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
-import { localDateContext } from "@/platform/local-date";
 import {
   captureEverydayJourneyFailure,
   captureEverydayJourneyInteraction,
 } from "@/domains/vocabulary/client/everyday-journey-observability";
 import { toast } from "sonner";
 
-export function EverydayJourneyCard({ learningProfileId }: {
+type EverydayJourney = FunctionReturnType<typeof api.domains.vocabulary.everyday_journey.get>;
+
+export function EverydayJourneyCard({ learningProfileId, journey }: {
   learningProfileId: Id<"learningProfiles">;
+  journey: EverydayJourney;
 }) {
-  const [today] = useState(localDateContext);
-  const journey = useQuery(api.domains.vocabulary.everyday_journey.get, {
-    learningProfileId,
-    localDate: today.localDate,
-  });
   const unlockNextPriority = useMutation(api.domains.vocabulary.everyday_journey.unlockNextPriority);
   const [working, setWorking] = useState(false);
   const [startOpen, setStartOpen] = useState(false);
@@ -75,10 +73,6 @@ export function EverydayJourneyCard({ learningProfileId }: {
     () => journey?.bands.reduce((total, band) => total + band.mastered, 0) ?? 0,
     [journey],
   );
-
-  if (journey === undefined) {
-    return <div className="h-36 animate-pulse rounded-2xl border border-border/60 bg-card/60 motion-reduce:animate-none" />;
-  }
 
   if (!journey) {
     return (

@@ -52,10 +52,11 @@ export function OmnipresentCoach({
   const panelId = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
+  const messagesContentRef = useRef<HTMLDivElement>(null);
   const scrollCompletionTimerRef = useRef<number | null>(null);
   const handledActivationRef = useRef(0);
   const atLatestRef = useRef(true);
-  const previousMessageCountRef = useRef(0);
+  const previousVisibleMessageCountRef = useRef(0);
   const openedAtRef = useRef<number | null>(null);
   const reduceMotion = useReducedMotion();
   const { language } = useLanguage();
@@ -85,6 +86,7 @@ export function OmnipresentCoach({
   const contextLabel = activation?.contextLabel ?? experience.contextLabel;
   const placeholder = activation?.placeholder ?? experience.placeholder;
   const prompts = activation?.prompts ?? experience.prompts;
+  const visibleMessageCount = messages.reduce((count, message) => count + (message.pending ? 0 : 1), 0);
 
   const trackPanelInteraction = useCallback((action: "open" | "close" | "expand" | "shrink", source: string) => {
     const event = createWideEvent("omnipresent_coach_interaction")
@@ -174,8 +176,8 @@ export function OmnipresentCoach({
   }, [reduceMotion, setLatestState]);
 
   useLayoutEffect(() => {
-    const addedMessages = Math.max(0, messages.length - previousMessageCountRef.current);
-    previousMessageCountRef.current = messages.length;
+    const addedMessages = Math.max(0, visibleMessageCount - previousVisibleMessageCountRef.current);
+    previousVisibleMessageCountRef.current = visibleMessageCount;
     if (!messagesRef.current) return;
 
     if (atLatestRef.current) {
@@ -183,7 +185,28 @@ export function OmnipresentCoach({
     } else if (addedMessages > 0) {
       setNewMessageCount((count) => count + addedMessages);
     }
-  }, [messages.length, responding, scrollToLatest]);
+  }, [scrollToLatest, visibleMessageCount]);
+
+  useLayoutEffect(() => {
+    const content = messagesContentRef.current;
+    if (!content || typeof ResizeObserver === "undefined") return;
+    let frameId: number | null = null;
+    const pinToLatest = () => {
+      if (!atLatestRef.current) return;
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+      frameId = window.requestAnimationFrame(() => {
+        const viewport = messagesRef.current;
+        if (viewport && atLatestRef.current) viewport.scrollTop = viewport.scrollHeight;
+      });
+    };
+    const observer = new ResizeObserver(pinToLatest);
+    observer.observe(content);
+    pinToLatest();
+    return () => {
+      observer.disconnect();
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+    };
+  }, [messages.length]);
 
   const submitDraft = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -365,14 +388,14 @@ export function OmnipresentCoach({
                 onScroll={handleMessagesScroll}
                 className={cn(styles.messages, "min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-3")}
               >
-                <div className="space-y-3" aria-live="polite">
-                  {messages.filter((message) => !message.pending).map((message) => (
+                <div ref={messagesContentRef} className="space-y-3" aria-live="polite">
+                  {messages.map((message) => (
                     <motion.div
                       key={message.id}
-                      layout="position"
+                      layout
                       initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+                      transition={{ duration: reduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
                       className={cn(
                         "w-fit max-w-[86%] rounded-2xl px-3.5 py-2.5 text-sm leading-5",
                         message.speaker === "learner"
@@ -380,25 +403,24 @@ export function OmnipresentCoach({
                           : "rounded-bl-md bg-muted text-foreground",
                       )}
                     >
-                      {message.speaker === "l2" ? (
+                      {message.pending ? (
+                        <div className="flex h-5 items-center gap-1" aria-label="L2 is thinking">
+                          {[0, 1, 2].map((dot) => (
+                            <motion.span
+                              key={dot}
+                              className="size-1.5 rounded-full bg-muted-foreground/65"
+                              animate={reduceMotion ? undefined : { y: [0, -3, 0] }}
+                              transition={{ duration: 0.8, repeat: Infinity, delay: dot * 0.12 }}
+                            />
+                          ))}
+                        </div>
+                      ) : message.speaker === "l2" ? (
                         <MessageMarkdown>{message.text}</MessageMarkdown>
                       ) : (
                         <span className="whitespace-pre-wrap">{message.text}</span>
                       )}
                     </motion.div>
                   ))}
-                  {responding && (
-                    <div className="flex w-fit items-center gap-1 rounded-2xl rounded-bl-md bg-muted px-3.5 py-3" aria-label="L2 is thinking">
-                      {[0, 1, 2].map((dot) => (
-                        <motion.span
-                          key={dot}
-                          className="size-1.5 rounded-full bg-muted-foreground/65"
-                          animate={reduceMotion ? undefined : { y: [0, -3, 0] }}
-                          transition={{ duration: 0.8, repeat: Infinity, delay: dot * 0.12 }}
-                        />
-                      ))}
-                    </div>
-                  )}
                 </div>
               </div>
             )}

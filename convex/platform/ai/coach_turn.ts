@@ -3,6 +3,7 @@ import { L2_EXPRESSIONS, type L2Expression } from "../../../src/platform/sensory
 import { structuredOutput, textOutput } from "./service";
 import { buildCoachPromptStack, logCoachPromptStack, type CoachPromptMessage } from "../../../src/domains/coaching/prompts/stack";
 import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
+import type { SceneDescriptionSessionDirection } from "../../../src/domains/scene-description/policy";
 
 export type CoachRuntimeMode = "general" | "reading_lab" | "scene_description" | "roleplay_live" | "roleplay_review";
 
@@ -21,11 +22,13 @@ export type CoachRuntimeRequest = {
 export type ExpressiveCoachReply = {
   content: string;
   expression?: L2Expression;
+  sessionDirection: SceneDescriptionSessionDirection;
 };
 
 const expressiveCoachReplySchema = z.object({
   message: z.string().min(1).describe("The conversational reply shown to the learner. Never include timestamps, JSON, or expression metadata in this text."),
   expression: z.enum(L2_EXPRESSIONS).nullable().describe("The visible L2 face expression that best matches this reply, or null to retain the current expression."),
+  sessionDirection: z.enum(["continue", "begin_closing", "complete"]).describe("Scene Description lifecycle direction. Follow the current turn-state instructions exactly; this field is never shown to the learner."),
 });
 
 function coachTurnInput(request: CoachRuntimeRequest) {
@@ -74,5 +77,6 @@ export async function runExpressiveCoachTurn(request: CoachRuntimeRequest): Prom
   return {
     content: response.message.trim(),
     expression: response.expression ?? undefined,
+    sessionDirection: response.sessionDirection,
   };
 }

@@ -196,9 +196,10 @@ export function useReaderSession({
   }, [mode, playSound, reading.estimatedReadTime, reading.id, reading.medium, reading.wordCount, totalParagraphs, totalSentences]);
 
   const handleListenFirst = useCallback(() => {
+    stopTTS();
     setListenFirstComplete(false);
     setPhase("listening");
-  }, []);
+  }, [stopTTS]);
 
   const handleListenFirstComplete = useCallback(() => {
     setListenFirstComplete(true);

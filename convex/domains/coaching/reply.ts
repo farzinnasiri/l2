@@ -10,6 +10,7 @@ import { runCoachTurn, runExpressiveCoachTurn } from "../../platform/ai/coach_tu
 import { runGeneralConversationTurn, type GeneralConversationReply } from "../../platform/ai/general_conversation";
 import { buildCoachSurfacePrompt } from "../../../src/domains/l2-presence/prompts/surface-context.prompt";
 import { buildSceneDescriptionCoachPrompt } from "../scene_description/prompts/coach.prompt";
+import type { SceneDescriptionSessionDirection } from "../../../src/domains/scene-description/policy";
 
 function historyMessages(history: CoachMessage[]) {
   return history.map((message) => ({
@@ -26,7 +27,9 @@ function currentMomentPrompt(date: Date) {
   return `CURRENT MOMENT\nThe current UTC time is ${promptTimestamp(date)}. Use this only when time is genuinely relevant. Never expose or reproduce this timestamp in a reply.`;
 }
 
-export async function generateCoachReply(context: CoachTurnContext): Promise<GeneralConversationReply> {
+export async function generateCoachReply(
+  context: CoachTurnContext,
+): Promise<GeneralConversationReply & { sessionDirection?: SceneDescriptionSessionDirection }> {
   if (context.flow.kind === "general") {
     const isOpenConversation = !context.surfaceContext || context.surfaceContext.kind === "home";
     const messages = buildCoachPromptStack({

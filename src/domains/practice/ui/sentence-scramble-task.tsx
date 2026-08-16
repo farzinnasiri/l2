@@ -60,7 +60,6 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, varia
     const spokenSentence = toPracticeSpeechText(sentence);
     const sentenceMeaning = meaning.contextTranslation || meaning.translation;
     const { answerWords, hasLeadingOmission, hasTrailingOmission } = prompt;
-    const [isSkipping, setIsSkipping] = useState(false);
     const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null);
     const [draggingTokenId, setDraggingTokenId] = useState<string | null>(null);
     const tokenElementsRef = useRef(new Map<string, HTMLDivElement>());
@@ -165,17 +164,6 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, varia
         dispatch({ type: "move", tokenId, toIndex });
     };
 
-    const skipAudio = async () => {
-        if (!audioMode || isSkipping) return;
-        setIsSkipping(true);
-        stopTTS();
-        try {
-            await onComplete({ success: false, peeked: false, skipped: true });
-        } finally {
-            setIsSkipping(false);
-        }
-    };
-
     const selectedToken = scramble.placedTokens.find((token) => token.id === selectedTokenId);
 
     if (scramble.phase === "feedback") {
@@ -275,11 +263,11 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, varia
             animate={{ opacity: 1, transform: "translateX(0px)" }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateX(-12px)" }}
             transition={{ duration: PRACTICE_MOTION.ui, ease: PRACTICE_MOTION.easeOut }}
-            className="flex min-h-full w-full flex-col justify-center gap-8 py-6"
+            className="flex h-full min-h-0 w-full flex-col justify-center gap-3 py-2 sm:gap-5 sm:py-4"
         >
             <LayoutGroup id={`sentence-${taskId}`}>
-            <div className="space-y-4">
-                <div className="flex min-h-10 items-center justify-between gap-4 pb-2">
+            <div className="space-y-2 sm:space-y-3">
+                <div className="flex min-h-10 items-start justify-between gap-3">
                     <div className="space-y-2">
                         <p className="text-sm font-semibold text-foreground">
                             {variation === "free"
@@ -314,15 +302,32 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, varia
                             {Math.max(0, scramble.maxMistakes - scramble.mistakeCount) === 1 ? "attempt" : "attempts"} remaining
                         </div>
                     )}
+                    {variation === "free" && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-9 shrink-0 px-2 text-muted-foreground"
+                            onClick={() => {
+                                playSound("overlay.expand");
+                                setSelectedTokenId(null);
+                                dispatch({ type: "give-up" });
+                            }}
+                            disabled={scramble.phase !== "answering"}
+                        >
+                            <RotateCcw className="size-4" />
+                            <span className="hidden min-[360px]:inline">Show sentence</span>
+                        </Button>
+                    )}
                 </div>
 
                 <div>
                     {audioMode && (
-                        <div className="mb-4 flex justify-center">
+                        <div className="mb-2 flex justify-center">
                             <Button
                                 type="button"
                                 size="lg"
-                                className="h-14 overflow-visible rounded-full px-6"
+                                className="h-11 overflow-visible rounded-full px-5"
                                 onClick={() => currentTTSText === spokenSentence && isTTSPlaying ? stopTTS() : void playTTS(spokenSentence, { languageOverride: speechLanguage })}
                                 disabled={isTTSLoading && currentTTSText !== spokenSentence}
                             >
@@ -334,7 +339,7 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, varia
                             </Button>
                         </div>
                     )}
-                    <Card className={`relative flex h-60 flex-wrap content-center justify-center gap-2 overflow-y-auto border-2 p-6 transition-[background-color,border-color,box-shadow] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] ${scramble.phase === "settling" && scramble.success ? "border-success/50 bg-success-soft/35 shadow-[0_12px_36px_-24px_var(--success)]" : "bg-secondary/10"}`}>
+                    <Card className={`relative flex h-[clamp(8.5rem,24dvh,15rem)] flex-wrap content-center justify-center gap-2 overflow-hidden border-2 p-4 transition-[background-color,border-color,box-shadow] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] sm:p-6 ${scramble.phase === "settling" && scramble.success ? "border-success/50 bg-success-soft/35 shadow-[0_12px_36px_-24px_var(--success)]" : "bg-secondary/10"}`}>
                         {variation === "free" && scramble.phase === "answering" && (
                             <p className="absolute inset-x-5 top-4 text-center text-xs font-medium text-muted-foreground" role="status" aria-live="polite">
                                 {selectedToken
@@ -486,7 +491,7 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, varia
                     </Card>
 
                     {sentenceMeaning && (
-                        <div className="mt-3 rounded-xl border border-primary/20 bg-primary/10 px-5 py-3 text-center">
+                        <div className="mt-2 rounded-xl border border-primary/20 bg-primary/10 px-4 py-2 text-center">
                             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary/70">Meaning</p>
                             <p className="mt-1 text-sm italic leading-relaxed text-primary">{sentenceMeaning}</p>
                         </div>
@@ -494,9 +499,9 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, varia
                 </div>
             </div>
 
-            <div className="min-h-32">
+            <div className="min-h-20">
                 {variation === "free" && scramble.remainingTokens.length > 0 && (
-                    <p className="mb-3 text-center text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Words to use</p>
+                    <p className="mb-2 text-center text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Words to use</p>
                 )}
                 <div className="flex flex-wrap justify-center gap-3" aria-label="Available words">
                     {scramble.remainingTokens.map((token) => {
@@ -519,7 +524,7 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, varia
                                 variant="outline"
                                 onClick={() => handleTileClick(token.id)}
                                 disabled={scramble.phase !== "answering"}
-                                className={`h-auto rounded-2xl border-b-4 bg-card px-4 py-3 text-lg font-semibold shadow-md hover:bg-accent disabled:opacity-100 ${rejected ? "border-learning-warning/70 bg-learning-warning-soft text-learning-warning-foreground" : ""}`}
+                                className={`h-auto rounded-xl border-b-[3px] bg-card px-3 py-2 text-base font-semibold shadow-md hover:bg-accent disabled:opacity-100 sm:rounded-2xl sm:px-4 sm:text-lg ${rejected ? "border-learning-warning/70 bg-learning-warning-soft text-learning-warning-foreground" : ""}`}
                             >
                                 {token.text}
                             </Button>
@@ -528,10 +533,10 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, varia
                 </div>
             </div>
 
-            <div className="flex flex-col items-center justify-center gap-3">
+            <div className="flex items-center justify-center">
                 {variation === "free" && (
                     <Button
-                        className="h-12 min-w-52 rounded-xl px-8 font-semibold"
+                        className="h-11 min-w-52 rounded-xl px-8 font-semibold"
                         onClick={() => {
                             setSelectedTokenId(null);
                             dispatch({ type: "check" });
@@ -539,30 +544,6 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, varia
                         disabled={scramble.phase !== "answering" || scramble.remainingTokens.length > 0}
                     >
                         Check sentence
-                    </Button>
-                )}
-                <Button
-                    variant="outline"
-                    className="h-11 rounded-xl border-border/70 px-6 font-medium text-muted-foreground shadow-none"
-                    onClick={() => {
-                        playSound("overlay.expand");
-                        setSelectedTokenId(null);
-                        dispatch({ type: "give-up" });
-                    }}
-                    disabled={scramble.phase !== "answering"}
-                >
-                    <RotateCcw className="size-4" />
-                    Show sentence
-                </Button>
-                {audioMode && (
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => void skipAudio()}
-                        disabled={isSkipping}
-                        className="text-muted-foreground"
-                    >
-                        {isSkipping ? "Moving on…" : "Skip audio"}
                     </Button>
                 )}
             </div>

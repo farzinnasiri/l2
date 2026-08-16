@@ -76,9 +76,11 @@ type DashboardData = {
     }>;
     heatmap: number[];
     learningPlan: LearningPlanOverview;
+    everydayJourney: EverydayJourney;
 };
 
 type LearningPlanOverview = FunctionReturnType<typeof api.domains.learning_plan.interface.getOverview>;
+type EverydayJourney = FunctionReturnType<typeof api.domains.vocabulary.everyday_journey.get>;
 type ScheduleReviewResult =
     FunctionReturnType<typeof api.domains.coach_access.schedule_review_interface.get>;
 
@@ -596,7 +598,10 @@ export function HomeDashboard() {
                         />
 
                         {FEATURES.EVERYDAY_1000_ENABLED && learningProfileId && (
-                            <EverydayJourneyCard learningProfileId={learningProfileId} />
+                            <EverydayJourneyCard
+                                learningProfileId={learningProfileId}
+                                journey={data.everydayJourney}
+                            />
                         )}
 
                         <TodayActivitiesCard

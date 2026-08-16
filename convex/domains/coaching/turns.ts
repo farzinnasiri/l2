@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { markCoachResultPersisted } from "../coach_access/claims";
+import type { CoachQuickAction } from "../../../src/domains/coaching/model-runtime";
 
 export async function getCoachTurnByClientId(
   ctx: QueryCtx | MutationCtx,
@@ -33,6 +34,7 @@ export async function appendCoachTurn(
     coachExpression?: Doc<"chatMessages">["expression"];
     accessClaimId?: Id<"coachAccessClaims">;
     showInHistory?: boolean;
+    quickAction?: CoachQuickAction;
   },
 ) {
   const existing = await getCoachTurnByClientId(ctx, generalConversation, input.clientTurnId);
@@ -57,6 +59,7 @@ export async function appendCoachTurn(
     content: input.learnerContent,
     sequence,
     clientTurnId: input.clientTurnId,
+    quickAction: input.quickAction,
     createdAt: now,
   });
   const coachMessageId = await ctx.db.insert("chatMessages", {

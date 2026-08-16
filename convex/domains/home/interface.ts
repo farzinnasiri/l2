@@ -3,6 +3,7 @@ import type { Doc } from "../../_generated/dataModel";
 import { v } from "convex/values";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { learningPlanOverview } from "../learning_plan/overview";
+import { everydayJourneyProjectionForProfile } from "../vocabulary/everyday_journey";
 
 function startOfLocalDay(timestamp: number, timezoneOffsetMinutes: number) {
   const offsetMs = timezoneOffsetMinutes * 60 * 1000;
@@ -62,14 +63,21 @@ const get = query({
       ).length,
     };
 
-    const learningPlan = await learningPlanOverview(ctx, {
-      userId,
-      learningProfileId: learningProfile._id,
-      localDate: args.localDate,
-      timeZone: args.timeZone,
-      now,
-      evidence: { terms, deliveryReadings: readings },
-    });
+    const [learningPlan, everydayJourney] = await Promise.all([
+      learningPlanOverview(ctx, {
+        userId,
+        learningProfileId: learningProfile._id,
+        localDate: args.localDate,
+        timeZone: args.timeZone,
+        now,
+        evidence: { terms, deliveryReadings: readings },
+      }),
+      everydayJourneyProjectionForProfile(
+        ctx,
+        learningProfile._id,
+        args.localDate,
+      ),
+    ]);
 
     return {
       battery: learningPlan.languageBattery,
@@ -85,6 +93,7 @@ const get = query({
       nextReadingPreview: readingPreview(nextReading),
       inboxItems,
       learningPlan,
+      everydayJourney,
     };
   },
 });

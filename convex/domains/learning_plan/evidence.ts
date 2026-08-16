@@ -49,7 +49,7 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   now: number;
   evidence?: ActivityEvidenceSnapshot;
 }): Promise<LearningPlanState> {
-  const [profile, terms, deliveryReadings, readings, roleplays, sessions, guidedLearning, actions, recentPlans, exposureEntries] = await Promise.all([
+  const [profile, terms, deliveryReadings, readings, roleplays, sessions, guidedLearning, sceneDescriptions, actions, recentPlans, exposureEntries] = await Promise.all([
     ctx.db.get(input.learningProfileId),
     input.evidence?.terms ?? ctx.db.query("terms")
       .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", input.learningProfileId))
@@ -68,6 +68,11 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
       .order("desc").take(100),
     ctx.db.query("guidedLearningSessions")
       .withIndex("by_learningProfileId_and_status_and_updatedAt", (q) => q
+        .eq("learningProfileId", input.learningProfileId)
+        .eq("status", "completed"))
+      .order("desc").take(100),
+    ctx.db.query("sceneDescriptionSessions")
+      .withIndex("by_learningProfileId_and_status_and_createdAt", (q) => q
         .eq("learningProfileId", input.learningProfileId)
         .eq("status", "completed"))
       .order("desc").take(100),
@@ -120,6 +125,11 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
       activities.push({ date: localDateAt(session.completedAt, input.timeZone), credits: 4 });
     }
   }
+  for (const session of sceneDescriptions) {
+    if (session.completedAt) {
+      activities.push({ date: localDateAt(session.completedAt, input.timeZone), credits: 4 });
+    }
+  }
 
   const exposureByDate = new Map<string, ExposureDay>();
   for (const entry of exposureEntries) {
@@ -158,7 +168,12 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     ...readings.map((item) => item.consumedAt ?? 0),
     ...exposureEntries.map((entry) => entry.createdAt),
   );
-  const mostRecentProduction = Math.max(0, ...roleplays.filter((item) => item.review).map((item) => item.completedAt ?? 0));
+  const mostRecentProduction = Math.max(
+    0,
+    ...roleplays.filter((item) => item.review).map((item) => item.completedAt ?? 0),
+    ...guidedLearning.map((item) => item.completedAt ?? 0),
+    ...sceneDescriptions.map((item) => item.completedAt ?? 0),
+  );
   const lastMeaningfulActivityAt = Math.max(
     0,
     ...activeTerms.flatMap((term) => [term.createdAt, term.lastReviewedAt ?? 0]),
@@ -167,6 +182,7 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     ...readings.map((item) => item.consumedAt ?? 0),
     ...roleplays.filter((item) => item.review).map((item) => item.completedAt ?? 0),
     ...guidedLearning.map((item) => item.completedAt ?? 0),
+    ...sceneDescriptions.map((item) => item.completedAt ?? 0),
     ...exposureEntries.map((entry) => entry.createdAt),
   );
   const recentPlan = recentPlans.find((plan) => plan.localDate !== input.localDate);

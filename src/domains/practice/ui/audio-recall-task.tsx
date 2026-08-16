@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Eye } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { LanguageCharacterKeyboard } from "@/components/ui/language-character-keyboard";
 import { matchPracticeAnswer, type AnswerMatch } from "@/domains/practice/answer-matching";
 import type { PracticeTaskEvidence } from "@/domains/practice/logic";
 import type { Term } from "@/domains/vocabulary/model";
@@ -42,6 +43,7 @@ export function AudioRecallTask({ audioText, term, meaningIndex, onComplete, onC
     const [match, setMatch] = useState<AnswerMatch | null>(null);
     const [revealed, setRevealed] = useState(false);
     const [isSkipping, setIsSkipping] = useState(false);
+    const inputRef = useRef<HTMLInputElement>(null);
     const meaning = term.meanings[meaningIndex];
     const feedback = useMemo<PracticeTaskEvidence | null>(() => match === null
         ? null
@@ -100,6 +102,17 @@ export function AudioRecallTask({ audioText, term, meaningIndex, onComplete, onC
         } finally {
             setIsSkipping(false);
         }
+    };
+
+    const insertCharacter = (character: string) => {
+        const input = inputRef.current;
+        const start = input?.selectionStart ?? attempt.length;
+        const end = input?.selectionEnd ?? start;
+        setAttempt(`${attempt.slice(0, start)}${character}${attempt.slice(end)}`);
+        window.requestAnimationFrame(() => {
+            input?.focus();
+            input?.setSelectionRange(start + character.length, start + character.length);
+        });
     };
 
     if (feedback) {
@@ -179,17 +192,28 @@ export function AudioRecallTask({ audioText, term, meaningIndex, onComplete, onC
                     checkAnswer();
                 }}
             >
-                <Input
-                    value={attempt}
-                    onChange={(event) => setAttempt(event.target.value)}
-                    placeholder="Type what you hear"
-                    autoCapitalize="none"
-                    autoComplete="off"
-                    spellCheck={false}
-                    disabled={resolution !== null}
-                    className={`h-14 rounded-xl px-4 text-center text-lg disabled:opacity-100 ${resolution === null ? "" : resolution === "incorrect" ? "border-learning-warning/60 bg-learning-warning-soft/30 text-learning-warning-foreground" : "border-success/60 bg-success-soft/40 text-success-foreground"}`}
-                    aria-label="Type what you hear"
-                />
+                <div className="relative">
+                    <Input
+                        ref={inputRef}
+                        value={attempt}
+                        onChange={(event) => setAttempt(event.target.value)}
+                        placeholder="Type what you hear"
+                        autoCapitalize="none"
+                        autoComplete="off"
+                        spellCheck={false}
+                        disabled={resolution !== null}
+                        className={`h-14 rounded-xl px-14 text-center text-lg disabled:opacity-100 ${resolution === null ? "" : resolution === "incorrect" ? "border-learning-warning/60 bg-learning-warning-soft/30 text-learning-warning-foreground" : "border-success/60 bg-success-soft/40 text-success-foreground"}`}
+                        aria-label="Type what you hear"
+                    />
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                        <LanguageCharacterKeyboard
+                            language={language}
+                            disabled={resolution !== null}
+                            onInsert={insertCharacter}
+                            panelClassName="right-0"
+                        />
+                    </div>
+                </div>
                 <Button type="submit" className="h-12 w-full rounded-xl" disabled={!attempt.trim() || resolution !== null}>
                     Check what I heard
                 </Button>

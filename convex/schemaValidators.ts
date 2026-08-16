@@ -1099,8 +1099,55 @@ export const sceneDescriptionStatusValidator = v.union(
   v.literal("planning"),
   v.literal("generating"),
   v.literal("ready"),
+  v.literal("completed"),
   v.literal("failed"),
 );
+
+export const sceneDescriptionClosingStateValidator = v.union(
+  v.literal("active"),
+  v.literal("winding_down"),
+);
+
+export const sceneDescriptionCompletionReasonValidator = v.union(
+  v.literal("learner"),
+  v.literal("coach"),
+  v.literal("maximum_turns"),
+);
+
+export const sceneDescriptionReviewStatusValidator = v.union(
+  v.literal("generating"),
+  v.literal("ready"),
+  v.literal("failed"),
+);
+
+export const sceneDescriptionReviewCriterionValidator = v.object({
+  id: v.union(
+    v.literal("observation"),
+    v.literal("connection"),
+    v.literal("expression"),
+  ),
+  label: v.string(),
+  score: v.number(),
+  rationale: v.string(),
+  rationaleTranslation: v.string(),
+  evidence: v.string(),
+});
+
+export const sceneDescriptionReviewTermCandidateValidator = v.object({
+  term: v.string(),
+  meaning: v.string(),
+  contextPhrase: v.optional(v.string()),
+});
+
+export const sceneDescriptionReviewValidator = v.object({
+  summary: v.string(),
+  summaryTranslation: v.string(),
+  score: v.number(),
+  criteria: v.array(sceneDescriptionReviewCriterionValidator),
+  nextStep: v.string(),
+  nextStepTranslation: v.string(),
+  termCandidates: v.array(sceneDescriptionReviewTermCandidateValidator),
+});
 
 export const sceneDescriptionRequestValidator = v.object({
   topic: v.optional(v.string()),

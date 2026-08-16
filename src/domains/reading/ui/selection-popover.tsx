@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bookmark, Check, Loader2, MessageCircle, Search, Volume2, VolumeX, X } from "lucide-react";
@@ -31,6 +31,7 @@ const CARD_WIDTH = 390;
 const EDGE_GUTTER = 18;
 const SELECTION_GAP = 12;
 const COMPACT_HEIGHT = 60;
+const PERSISTENT_SELECTION_HIGHLIGHT = "l2-text-selection";
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -82,10 +83,10 @@ export function ReadingSelectionPopover({
   const [mode, setMode] = useState<PopoverMode>("actions");
   const [meaning, setMeaning] = useState<ContextAwareMeaning | null>(null);
   const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const latestMeaningRequestRef = useRef("");
+  const closeAfterSaveTimerRef = useRef<number | null>(null);
 
   const expanded = mode === "explain";
   const anchor = useMemo(() => getAnchorPosition(position, expanded, Boolean(onAskAI)), [position, expanded, onAskAI]);
@@ -98,6 +99,21 @@ export function ReadingSelectionPopover({
   const isExplainedTermActive = currentTTSText === resolvedTerm;
   const isExplainedTermPlaying = isExplainedTermActive && isTTSPlaying;
   const isExplainedTermLoading = isExplainedTermActive && isTTSLoading;
+
+  useLayoutEffect(() => {
+    if (typeof CSS === "undefined" || !("highlights" in CSS) || typeof Highlight === "undefined") return;
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) return;
+    const range = selection.getRangeAt(0).cloneRange();
+    if (range.collapsed) return;
+    const highlight = new Highlight(range);
+    CSS.highlights.set(PERSISTENT_SELECTION_HIGHLIGHT, highlight);
+    return () => {
+      if (CSS.highlights.get(PERSISTENT_SELECTION_HIGHLIGHT) === highlight) {
+        CSS.highlights.delete(PERSISTENT_SELECTION_HIGHLIGHT);
+      }
+    };
+  }, [selectionKey]);
 
   const fetchMeaning = useCallback(async (): Promise<ContextAwareMeaning | null> => {
     if (meaning) return meaning;
@@ -130,10 +146,19 @@ export function ReadingSelectionPopover({
     setMode("actions");
     setMeaning(null);
     setLoading(false);
-    setSaving(false);
     setSaved(false);
     setError(null);
+    if (closeAfterSaveTimerRef.current !== null) {
+      window.clearTimeout(closeAfterSaveTimerRef.current);
+      closeAfterSaveTimerRef.current = null;
+    }
   }, [selectionKey]);
+
+  useEffect(() => () => {
+    if (closeAfterSaveTimerRef.current !== null) {
+      window.clearTimeout(closeAfterSaveTimerRef.current);
+    }
+  }, []);
 
   const openExplain = () => {
     if (readingLabSessionId) captureReadingLabInteraction(readingLabSessionId, "gloss_open");
@@ -171,58 +196,50 @@ export function ReadingSelectionPopover({
     if (readingLabSessionId) captureReadingLabInteraction(readingLabSessionId, "selection_listen");
   };
 
-  const handleSave = useCallback(async () => {
-    if (!user?.uid || !learningProfileId) return;
+  const handleSave = useCallback(() => {
+    if (!user?.uid || !learningProfileId || saved) return;
 
-    setSaving(true);
-    try {
-      const resolvedMeaning = meaning ?? await fetchMeaning();
-      if (!resolvedMeaning) {
-        toast.error("Could not save this term");
-        return;
+    setSaved(true);
+    playSound("interaction.confirm");
+    closeAfterSaveTimerRef.current = window.setTimeout(onClose, 450);
+
+    void (async () => {
+      try {
+        const resolvedMeaning = meaning ?? await fetchMeaning();
+        if (!resolvedMeaning) {
+          toast.error("Term wasn’t saved. Select it to try again.");
+          return;
+        }
+        const termMeaning = {
+          translation: resolvedMeaning.translation,
+          grammaticalContext: resolvedMeaning.grammaticalContext,
+          contextPhrase: contextSentence,
+          contextTranslation: resolvedMeaning.contextTranslation,
+        };
+        const result = readingLabSessionId
+          ? await saveReadingLabTerm({
+              readingLabSessionId,
+              selectedText,
+              contextSentence,
+              term: resolvedMeaning.term,
+              meaning: termMeaning,
+            })
+          : await addOrAppendMeaning({
+              learningProfileId,
+              term: resolvedMeaning.term,
+              meaning: termMeaning,
+            });
+
+        if (readingLabSessionId) captureReadingLabInteraction(readingLabSessionId, "term_saved", {
+          "term.created": result.created,
+          "term.duplicate": result.duplicate,
+        });
+      } catch (err) {
+        console.error("Failed to save term:", err);
+        toast.error("Term wasn’t saved. Select it to try again.");
       }
-      const termMeaning = {
-        translation: resolvedMeaning.translation,
-        grammaticalContext: resolvedMeaning.grammaticalContext,
-        contextPhrase: contextSentence,
-        contextTranslation: resolvedMeaning.contextTranslation,
-      };
-      const result = readingLabSessionId
-        ? await saveReadingLabTerm({
-            readingLabSessionId,
-            selectedText,
-            contextSentence,
-            term: resolvedMeaning.term,
-            meaning: termMeaning,
-          })
-        : await addOrAppendMeaning({
-            learningProfileId,
-            term: resolvedMeaning.term,
-            meaning: termMeaning,
-          });
-
-      if (result.duplicate) {
-        toast.info("This context already saved for this term");
-      } else if (result.created) {
-        toast.success("Term saved to library");
-      } else {
-        toast.success("New meaning added to existing term");
-      }
-
-      setSaved(true);
-      playSound("interaction.confirm");
-      if (readingLabSessionId) captureReadingLabInteraction(readingLabSessionId, "term_saved", {
-        "term.created": result.created,
-        "term.duplicate": result.duplicate,
-      });
-      setTimeout(onClose, 700);
-    } catch (err) {
-      console.error("Failed to save term:", err);
-      toast.error("Failed to save term");
-    } finally {
-      setSaving(false);
-    }
-  }, [addOrAppendMeaning, contextSentence, fetchMeaning, learningProfileId, meaning, onClose, playSound, readingLabSessionId, saveReadingLabTerm, selectedText, user?.uid]);
+    })();
+  }, [addOrAppendMeaning, contextSentence, fetchMeaning, learningProfileId, meaning, onClose, playSound, readingLabSessionId, saveReadingLabTerm, saved, selectedText, user?.uid]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -294,16 +311,14 @@ export function ReadingSelectionPopover({
             <button
               type="button"
               onClick={() => void handleSave()}
-              disabled={saving || saved || !user || !learningProfileId}
+              disabled={saved || !user || !learningProfileId}
               aria-label={saved ? `${resolvedTerm} saved` : `Save ${resolvedTerm}`}
               className="flex items-center gap-2 rounded-full px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-muted/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.98] disabled:opacity-50"
             >
-              {saving
-                ? <Loader2 className="size-4 animate-spin text-primary" />
-                : saved
+              {saved
                   ? <Check className="size-4 text-primary" />
                   : <Bookmark className="size-4 text-primary" />}
-              {saving ? "Saving" : saved ? "Saved" : "Save"}
+              {saved ? "Saved" : "Save"}
             </button>
             {onAskAI && (
               <>
@@ -396,23 +411,21 @@ export function ReadingSelectionPopover({
                     <button
                       type="button"
                       onClick={() => void handleSave()}
-                      disabled={saving || saved || !user || !learningProfileId}
+                      disabled={saved || !user || !learningProfileId}
                       className={cn(
                         "flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                         saved
                           ? "bg-primary/10 text-primary"
                           : "bg-primary text-primary-foreground hover:bg-primary/90",
-                        (saving || !user) && "cursor-not-allowed opacity-55",
+                        !user && "cursor-not-allowed opacity-55",
                       )}
                     >
-                      {saving ? (
-                        <Loader2 className="size-4 animate-spin" />
-                      ) : saved ? (
+                      {saved ? (
                         <Check className="size-4" />
                       ) : (
                         <Bookmark className="size-4" />
                       )}
-                      {saving ? "Saving" : saved ? "Saved" : "Save"}
+                      {saved ? "Saved" : "Save"}
                     </button>
                     {onAskAI && (
                       <button

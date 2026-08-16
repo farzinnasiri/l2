@@ -11,6 +11,10 @@ describe("AI model policy", () => {
       model: "gpt-5.6-luna",
       reasoningEffort: "high",
     });
+    expect(aiModelRoute("sceneDescriptionReviewer").primary).toMatchObject({
+      model: "gpt-5.6-luna",
+      reasoningEffort: "high",
+    });
     expect(aiModelRoute("readingStructurer").primary).toMatchObject({
       model: "gpt-5.6-luna",
       reasoningEffort: "high",
@@ -19,7 +23,7 @@ describe("AI model policy", () => {
       model: "gpt-5.6-luna",
       reasoningEffort: "low",
     });
-    expect(STANDARD_AI_MODEL_POLICY.version).toBe(4);
+    expect(STANDARD_AI_MODEL_POLICY.version).toBe(5);
     expect(aiImageModelRoute("sceneDescriptionImage")).toEqual({
       provider: "openrouter",
       model: "google/gemini-3.1-flash-lite-image",

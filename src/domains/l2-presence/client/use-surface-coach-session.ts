@@ -18,6 +18,31 @@ export type SurfaceCoachMessage = {
   pending?: boolean;
 };
 
+export function resolvePendingSurfaceCoachMessages(
+  messages: SurfaceCoachMessage[],
+  learnerMessageId: string,
+  coachMessageId: string,
+  result: {
+    userMessage: { content: string };
+    assistantMessage: { content: string; expression?: L2Expression };
+  },
+) {
+  return messages.map((message) => {
+    if (message.id === learnerMessageId) {
+      return { ...message, text: result.userMessage.content };
+    }
+    if (message.id === coachMessageId) {
+      return {
+        ...message,
+        text: result.assistantMessage.content,
+        expression: result.assistantMessage.expression,
+        pending: false,
+      };
+    }
+    return message;
+  });
+}
+
 type RetryableTurn = {
   scopeKey: string;
   content: string;
@@ -125,20 +150,15 @@ export function useSurfaceCoachSession({
       });
       if (scopeRef.current !== requestedScope) return true;
       if (!result.userMessage || !result.assistantMessage) throw new Error("Coach response was not saved");
-      setMessages((current) => current.map((message) => {
-        if (message.id === learnerMessageId) {
-          return { id: String(result.userMessage._id), speaker: "learner", text: result.userMessage.content };
-        }
-        if (message.id === coachMessageId) {
-          return {
-            id: String(result.assistantMessage!._id),
-            speaker: "l2",
-            text: result.assistantMessage!.content,
-            expression: result.assistantMessage!.expression,
-          };
-        }
-        return message;
-      }));
+      setMessages((current) => resolvePendingSurfaceCoachMessages(
+        current,
+        learnerMessageId,
+        coachMessageId,
+        {
+          userMessage: result.userMessage!,
+          assistantMessage: result.assistantMessage!,
+        },
+      ));
       setTurnCount(result.turnCount);
       retryRef.current = null;
       return true;

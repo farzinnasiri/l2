@@ -39,6 +39,8 @@ describe("Scene Description prompts", () => {
 
   it("gives L2 the exact prompt without claiming pixel-perfect vision", () => {
     const session = {
+      turnCount: 9,
+      closingState: "active",
       request: { difficulty: "adaptive", complexity: "layered", language: "Italian" },
       style: "documentary",
       plan: {
@@ -57,6 +59,10 @@ describe("Scene Description prompts", () => {
     expect(prompt).toContain(session.plan!.imagePrompt);
     expect(prompt).toContain("you do not inspect the rendered pixels directly");
     expect(prompt).toContain("Ask one useful question at a time");
+    expect(prompt).toContain("Coach Turn 10 of at most 25");
+    expect(prompt).toContain('return sessionDirection "continue"');
+    expect(prompt).toContain('sessionDirection "begin_closing"');
+    expect(prompt).toContain("one or two useful exchanges remain");
 
     const messages = buildCoachPromptStack({
       profile,
@@ -71,6 +77,30 @@ describe("Scene Description prompts", () => {
       "CURRENT ACTIVITY: SCENE DESCRIPTION",
     ]);
     expect(coachPromptTelemetry(messages)["prompt.scene_description_present"]).toBe(true);
+  });
+
+  it("makes the second wind-down exchange an actual conclusion", () => {
+    const session = {
+      turnCount: 12,
+      closingState: "winding_down",
+      closingStartedAtTurn: 11,
+      request: { difficulty: "adaptive", complexity: "layered", language: "Italian" },
+      style: "documentary",
+      plan: {
+        title: "Market morning",
+        sceneSummary: "Two friends compare vegetables at an outdoor market.",
+        imagePrompt: "A single 4:3 documentary market scene with no text and natural light.",
+        altText: "Two friends at a market stall.",
+        visibleElements: ["two friends", "vegetable stall", "canvas bags"],
+        languageOpportunities: ["positions", "actions", "colors"],
+        openingQuestion: "Qual è la prima cosa che noti?",
+      },
+    } as unknown as Doc<"sceneDescriptionSessions">;
+
+    const prompt = buildSceneDescriptionCoachPrompt(session);
+    expect(prompt).toContain("This is wind-down exchange 2");
+    expect(prompt).toContain("do not ask another question or invite another attempt");
+    expect(prompt).toContain('use sessionDirection "complete"');
   });
 
   it("checks a learner attempt selectively", () => {

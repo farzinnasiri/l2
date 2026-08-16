@@ -325,6 +325,7 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                                 total={totalSentences}
                                 showTranslation={showTranslation}
                                 onToggleTranslation={toggleTranslation}
+                                onListenOnly={handleListenFirst}
                                 onNext={goNextSentence}
                                 onPrev={goPrevSentence}
                                 playbackSegments={sentencePlayback}
@@ -341,6 +342,7 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                                 total={totalParagraphs}
                                 showTranslation={showTranslation}
                                 onToggleTranslation={toggleTranslation}
+                                onListenOnly={handleListenFirst}
                                 onNext={goNextParagraph}
                                 onPrev={goPrevParagraph}
                                 playbackSegments={sentencePlayback}
@@ -356,6 +358,7 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                                         <ReaderActions
                                             showTranslation={showTranslation}
                                             onToggleTranslation={toggleTranslation}
+                                            onListenOnly={handleListenFirst}
                                         >
                                             {FEATURES.TTS_ENABLED && (
                                                 <SequenceListeningControls
@@ -429,15 +432,28 @@ function ReaderActions({
     showTranslation,
     onToggleTranslation,
     countLabel,
+    onListenOnly,
 }: {
     children?: React.ReactNode;
     showTranslation: boolean;
     onToggleTranslation: () => void;
     countLabel?: string;
+    onListenOnly?: () => void;
 }) {
     return (
         <div className={`${CONTROL_PILL} mx-auto flex items-center gap-1 p-1`}>
             {children}
+            {FEATURES.TTS_ENABLED && onListenOnly && (
+                <button
+                    type="button"
+                    onClick={onListenOnly}
+                    className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-all hover:bg-muted hover:text-foreground active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    title="Listen without text"
+                    aria-label="Listen without text"
+                >
+                    <Headphones className="h-5 w-5" />
+                </button>
+            )}
             <button
                 onClick={onToggleTranslation}
                 className={cn(
@@ -469,6 +485,7 @@ interface SentenceViewProps {
     total: number;
     showTranslation: boolean;
     onToggleTranslation: () => void;
+    onListenOnly: () => void;
     onNext: () => void;
     onPrev: () => void;
     playbackSegments: TTSSegment[];
@@ -481,6 +498,7 @@ function SentenceView({
     total,
     showTranslation,
     onToggleTranslation,
+    onListenOnly,
     onNext,
     onPrev,
     playbackSegments,
@@ -491,9 +509,37 @@ function SentenceView({
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -20 }}
-            className="flex flex-col items-center justify-center min-h-[50vh]"
+            className="flex min-h-[50vh] w-full flex-col items-center justify-center"
         >
-            <div className={cn(SURFACE_CARD, "w-full max-w-lg p-8")}>
+            <div className="mb-3 flex w-full max-w-lg justify-center">
+                <ReaderActions
+                    showTranslation={showTranslation}
+                    onToggleTranslation={onToggleTranslation}
+                    onListenOnly={onListenOnly}
+                    countLabel={`${index + 1} / ${total}`}
+                >
+                    {FEATURES.TTS_ENABLED && (
+                        <SequenceListeningControls
+                            segments={playbackSegments}
+                            label="sentence"
+                            startIndex={playbackStartIndex}
+                        />
+                    )}
+                </ReaderActions>
+            </div>
+
+            <div className="grid w-full items-center gap-4 md:grid-cols-[3rem_minmax(0,32rem)_3rem]">
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={onPrev}
+                    disabled={index === 0}
+                    className="hidden size-12 rounded-full md:inline-flex"
+                    aria-label="Previous sentence"
+                >
+                    <ChevronLeft className="size-6" />
+                </Button>
+                <div className={cn(SURFACE_CARD, "w-full p-8")}>
                 <p
                     className="text-2xl font-medium text-center leading-relaxed select-text cursor-text"
                 >
@@ -516,10 +562,19 @@ function SentenceView({
                         </motion.div>
                     )}
                 </AnimatePresence>
+                </div>
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={onNext}
+                    className="hidden size-12 rounded-full md:inline-flex"
+                    aria-label="Next sentence"
+                >
+                    <ChevronRight className="size-6" />
+                </Button>
             </div>
 
-            {/* Navigation */}
-            <div className="mt-6 mb-8 grid w-full max-w-md grid-cols-[auto_1fr_auto] items-center gap-3">
+            <div className="mt-5 mb-8 grid w-full max-w-xs grid-cols-[auto_1fr_auto] items-center gap-3 md:hidden">
                 <Button
                     variant="outline"
                     size="icon"
@@ -530,19 +585,7 @@ function SentenceView({
                     <ChevronLeft className="w-6 h-6" />
                 </Button>
 
-                <ReaderActions
-                    showTranslation={showTranslation}
-                    onToggleTranslation={onToggleTranslation}
-                    countLabel={`${index + 1} / ${total}`}
-                >
-                    {FEATURES.TTS_ENABLED && (
-                        <SequenceListeningControls
-                            segments={playbackSegments}
-                            label="sentence"
-                            startIndex={playbackStartIndex}
-                        />
-                    )}
-                </ReaderActions>
+                <span className="text-center text-sm font-medium tabular-nums text-muted-foreground">{index + 1} / {total}</span>
 
                 <Button
                     variant="outline"
@@ -567,6 +610,7 @@ interface ParagraphViewProps {
     total: number;
     showTranslation: boolean;
     onToggleTranslation: () => void;
+    onListenOnly: () => void;
     onNext: () => void;
     onPrev: () => void;
     playbackSegments: TTSSegment[];
@@ -579,6 +623,7 @@ function ParagraphView({
     total,
     showTranslation,
     onToggleTranslation,
+    onListenOnly,
     onNext,
     onPrev,
     playbackSegments,
@@ -589,9 +634,37 @@ function ParagraphView({
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -20 }}
-            className="flex flex-col items-center justify-center min-h-[50vh]"
+            className="flex min-h-[50vh] w-full flex-col items-center justify-center"
         >
-            <div className={cn(SURFACE_CARD, "w-full max-w-lg p-8")}>
+            <div className="mb-3 flex w-full max-w-lg justify-center">
+                <ReaderActions
+                    showTranslation={showTranslation}
+                    onToggleTranslation={onToggleTranslation}
+                    onListenOnly={onListenOnly}
+                    countLabel={`${index + 1} / ${total}`}
+                >
+                    {FEATURES.TTS_ENABLED && (
+                        <SequenceListeningControls
+                            segments={playbackSegments}
+                            label="paragraph"
+                            startIndex={playbackStartIndex}
+                        />
+                    )}
+                </ReaderActions>
+            </div>
+
+            <div className="grid w-full items-center gap-4 md:grid-cols-[3rem_minmax(0,32rem)_3rem]">
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={onPrev}
+                    disabled={index === 0}
+                    className="hidden size-12 rounded-full md:inline-flex"
+                    aria-label="Previous paragraph"
+                >
+                    <ChevronLeft className="size-6" />
+                </Button>
+                <div className={cn(SURFACE_CARD, "w-full p-8")}>
                 <SentencePlaybackText
                     segments={playbackSegments}
                     visibleSegmentIds={current.sentences.map((sentence, sentenceIndex) => (
@@ -619,10 +692,19 @@ function ParagraphView({
                         </motion.div>
                     )}
                 </AnimatePresence>
+                </div>
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={onNext}
+                    className="hidden size-12 rounded-full md:inline-flex"
+                    aria-label="Next paragraph"
+                >
+                    <ChevronRight className="size-6" />
+                </Button>
             </div>
 
-            {/* Navigation */}
-            <div className="mt-6 mb-8 grid w-full max-w-md grid-cols-[auto_1fr_auto] items-center gap-3">
+            <div className="mt-5 mb-8 grid w-full max-w-xs grid-cols-[auto_1fr_auto] items-center gap-3 md:hidden">
                 <Button
                     variant="outline"
                     size="icon"
@@ -633,19 +715,7 @@ function ParagraphView({
                     <ChevronLeft className="w-6 h-6" />
                 </Button>
 
-                <ReaderActions
-                    showTranslation={showTranslation}
-                    onToggleTranslation={onToggleTranslation}
-                    countLabel={`${index + 1} / ${total}`}
-                >
-                    {FEATURES.TTS_ENABLED && (
-                        <SequenceListeningControls
-                            segments={playbackSegments}
-                            label="paragraph"
-                            startIndex={playbackStartIndex}
-                        />
-                    )}
-                </ReaderActions>
+                <span className="text-center text-sm font-medium tabular-nums text-muted-foreground">{index + 1} / {total}</span>
 
                 <Button
                     variant="outline"

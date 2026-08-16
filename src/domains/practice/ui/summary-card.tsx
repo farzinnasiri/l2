@@ -5,7 +5,7 @@ import type { PracticeTermResult } from "@/domains/practice/client/contracts";
 import { motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { CheckCircle2, TrendingUp, AlertCircle, RotateCcw, Library } from "lucide-react";
+import { CheckCircle2, TrendingUp, AlertCircle, RotateCcw, Library, Home } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { PRACTICE_MOTION } from "./practice-motion";
 
@@ -28,20 +28,20 @@ export function SummaryCard({ terms, results, onRestart }: SummaryCardProps) {
             initial={reduceMotion ? { opacity: 0 } : { transform: "translateY(12px)", opacity: 0 }}
             animate={{ transform: "translateY(0px)", opacity: 1 }}
             transition={{ duration: PRACTICE_MOTION.surface, ease: PRACTICE_MOTION.easeOut }}
-            className="flex min-h-[calc(100dvh-9rem)] w-full flex-col justify-center space-y-8 p-4 pb-24"
+            className="mx-auto flex h-full min-h-0 w-full max-w-xl flex-col justify-center gap-3 overflow-hidden px-1 pb-[calc(6.75rem+env(safe-area-inset-bottom))] pt-2 sm:gap-5 sm:px-4"
         >
             <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.2 }}
-                className="text-center space-y-2"
+                className="space-y-1.5 text-center"
             >
-                <div className="flex justify-center mb-4">
+                <div className="mb-2 flex justify-center sm:mb-4">
                     <motion.div
                         initial={reduceMotion ? { opacity: 0 } : { transform: "scale(0.92) rotate(-5deg)", opacity: 0 }}
                         animate={{ transform: "scale(1) rotate(0deg)", opacity: 1 }}
                         transition={{ duration: 0.34, delay: 0.05, ease: PRACTICE_MOTION.easeOut }}
-                        className="relative rounded-full bg-success-soft p-4"
+                        className="relative rounded-full bg-success-soft p-3 sm:p-4"
                     >
                         {!reduceMotion && (
                             <motion.span
@@ -52,21 +52,21 @@ export function SummaryCard({ terms, results, onRestart }: SummaryCardProps) {
                                 transition={{ duration: 0.55, delay: 0.16, ease: PRACTICE_MOTION.easeOut }}
                             />
                         )}
-                        <CheckCircle2 className="h-12 w-12 text-success" />
+                        <CheckCircle2 className="h-10 w-10 text-success sm:h-12 sm:w-12" />
                     </motion.div>
                 </div>
-                <h1 className="text-3xl font-extrabold tracking-tight">You kept these words moving</h1>
-                <p className="text-muted-foreground">I&apos;ll bring them back when your memory needs them.</p>
+                <h1 className="text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl">You kept these words moving</h1>
+                <p className="text-sm leading-snug text-muted-foreground sm:text-base">I&apos;ll bring them back when your memory needs them.</p>
             </motion.div>
 
             <motion.div
                 initial={reduceMotion ? { opacity: 0 } : { transform: "translateY(8px)", opacity: 0 }}
                 animate={{ transform: "translateY(0px)", opacity: 1 }}
                 transition={{ duration: 0.26, delay: 0.14, ease: PRACTICE_MOTION.easeOut }}
-                className="grid gap-4"
+                className="grid gap-2 sm:gap-3"
             >
                 {promotedResults.length > 0 && (
-                    <Card className="border-success/20 bg-success-soft/50 p-4">
+                    <Card className="gap-0 border-success/20 bg-success-soft/50 p-3 sm:p-4">
                         <div className="mb-3 flex items-center gap-2 font-bold text-success-foreground">
                             <TrendingUp className="h-4 w-4" />
                             <span>Moved forward</span>
@@ -89,7 +89,7 @@ export function SummaryCard({ terms, results, onRestart }: SummaryCardProps) {
                 )}
 
                 {needsReviewResults.length > 0 && (
-                    <Card className="border-learning-warning/20 bg-learning-warning-soft/50 p-4">
+                    <Card className="gap-0 border-learning-warning/20 bg-learning-warning-soft/50 p-3 sm:p-4">
                         <div className="mb-3 flex items-center gap-2 font-bold text-learning-warning-foreground">
                             <AlertCircle className="h-4 w-4" />
                             <span>Keeping close</span>
@@ -116,23 +116,32 @@ export function SummaryCard({ terms, results, onRestart }: SummaryCardProps) {
                 initial={reduceMotion ? { opacity: 0 } : { transform: "translateY(8px)", opacity: 0 }}
                 animate={{ transform: "translateY(0px)", opacity: 1 }}
                 transition={{ duration: 0.24, delay: 0.2, ease: PRACTICE_MOTION.easeOut }}
-                className="flex flex-col gap-3"
+                className="grid grid-cols-2 gap-3"
             >
                 <Button
                     size="lg"
-                    className="h-14 rounded-2xl text-lg font-bold"
+                    className="col-span-2 h-12 rounded-2xl text-base font-bold sm:h-14 sm:text-lg"
+                    onClick={() => router.push("/home")}
+                >
+                    <Home className="mr-2 h-5 w-5" />
+                    Back to Home
+                </Button>
+                <Button
+                    variant="outline"
+                    size="lg"
+                    className="h-12 min-w-0 whitespace-normal rounded-2xl border-2 px-3 text-sm font-bold sm:h-14 sm:text-base"
                     onClick={() => router.push("/library")}
                 >
-                    <Library className="mr-2 h-5 w-5" />
+                    <Library className="h-4 w-4 shrink-0 sm:mr-1 sm:h-5 sm:w-5" />
                     Back to Library
                 </Button>
                 <Button
                     variant="outline"
                     size="lg"
-                    className="h-14 rounded-2xl text-lg font-bold border-2"
+                    className="h-12 min-w-0 whitespace-normal rounded-2xl border-2 px-3 text-sm font-bold sm:h-14 sm:text-base"
                     onClick={onRestart}
                 >
-                    <RotateCcw className="mr-2 h-5 w-5" />
+                    <RotateCcw className="h-4 w-4 shrink-0 sm:mr-1 sm:h-5 sm:w-5" />
                     Practice Again
                 </Button>
             </motion.div>

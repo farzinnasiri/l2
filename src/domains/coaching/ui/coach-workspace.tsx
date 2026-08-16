@@ -43,6 +43,9 @@ import { roleplayProductionAssistanceContext } from "@/domains/roleplay/producti
 import { GuidedLearningFlow, GuidedLearningReviewCard, GuidedLearningSessionBanner } from "@/domains/guided-learning/ui/guided-learning-flow";
 import { SceneDescriptionFlow } from "@/domains/scene-description/ui/scene-description-flow";
 import { SceneDescriptionCanvas } from "@/domains/scene-description/ui/scene-description-canvas";
+import { SceneDescriptionReviewCard } from "@/domains/scene-description/ui/scene-description-review";
+import type { SceneDescriptionReview } from "@/domains/scene-description/model";
+import { canFinishSceneDescription, SCENE_DESCRIPTION_MINIMUM_TURNS } from "@/domains/scene-description/policy";
 import { RoleplaySceneCard } from "@/domains/roleplay/ui/roleplay-conversation";
 import { RoleplayPaceIndicator } from "@/domains/roleplay/ui/roleplay-pace-indicator";
 import { CoachActionDock } from "@/domains/coaching/ui/coach-action-dock";
@@ -108,6 +111,7 @@ import type { CoachQuickAction } from "@/domains/coaching/model-runtime";
 import { capabilityDecisionAllowed } from "@/domains/coach-access/model";
 import { shouldClearStructuredSessionAfterAccessChange } from "@/domains/coaching/structured-session-access";
 import { getReviewScoreBand, normalizeReviewScore, ReviewScoreGauge } from "@/domains/coaching/ui/review-score-gauge";
+import { useReviewPresentationStage } from "@/domains/coaching/ui/use-review-presentation-stage";
 
 // =============================================================================
 // Types
@@ -169,9 +173,12 @@ export function CoachWorkspace() {
     const sendGuidedLearningTurn = useAction(api.domains.guided_learning.actions_interface.sendTurn);
     const generateGuidedLearningReview = useAction(api.domains.guided_learning.actions_interface.generateReview);
     const generateRoleplayReview = useAction(api.domains.roleplay.actions_interface.generateReview);
+    const generateSceneDescriptionReview = useAction(api.domains.scene_description.actions_interface.generateReview);
     const generateRoleplayScenario = useAction(api.domains.roleplay.actions_interface.generateScenario);
     const finishRoleplay = useMutation(api.domains.roleplay.interface.finish);
     const finishGuidedLearning = useMutation(api.domains.guided_learning.interface.finish);
+    const finishSceneDescription = useMutation(api.domains.scene_description.interface.finish);
+    const retrySceneDescription = useMutation(api.domains.scene_description.interface.retry);
     const openLearningActivity = useMutation(api.domains.learning_plan.interface.openActivity);
     const translateCoachText = useAction(api.platform.ai.interface.translateCoachText);
     const transcribeAudio = useAction(api.platform.ai.interface.transcribe);
@@ -220,8 +227,10 @@ export function CoachWorkspace() {
     const activityResolvedRef = useRef(false);
     const [isFinishingRoleplay, setIsFinishingRoleplay] = useState(false);
     const [isFinishingGuidedLearning, setIsFinishingGuidedLearning] = useState(false);
+    const [isFinishingSceneDescription, setIsFinishingSceneDescription] = useState(false);
+    const [isRetryingSceneDescription, setIsRetryingSceneDescription] = useState(false);
+    const [isGeneratingSceneDescriptionReview, setIsGeneratingSceneDescriptionReview] = useState(false);
     const [guidedLearningFinishDialogOpen, setGuidedLearningFinishDialogOpen] = useState(false);
-    const [guidedReviewPresentationStage, setGuidedReviewPresentationStage] = useState<"hidden" | "settling" | "ready">("ready");
     const [activeRoleplaySessionId, setActiveRoleplaySessionId] = useState<Id<"roleplaySessions"> | null>(null);
     const [pendingRoleplayLearningFocus, setPendingRoleplayLearningFocus] = useState<LearningTarget | null>(null);
     const [activeGuidedLearningSessionId, setActiveGuidedLearningSessionId] = useState<Id<"guidedLearningSessions"> | null>(null);
@@ -303,7 +312,7 @@ export function CoachWorkspace() {
     const syncedMessageSessionIdRef = useRef<string | null>(null);
     const reviewGenerationSessionRef = useRef<string | null>(null);
     const guidedReviewGenerationSessionRef = useRef<string | null>(null);
-    const previousGuidedLearningStatusRef = useRef<{ sessionId: string; status: string } | null>(null);
+    const sceneReviewGenerationSessionRef = useRef<string | null>(null);
     const selectedSessionDoc = useQuery(
         api.domains.coaching.interface.get,
         user && selectedSessionId && learningProfileId
@@ -444,6 +453,17 @@ export function CoachWorkspace() {
         activeSceneDescriptionSessionId && sessionBelongsToActiveProfile
             ? { sceneDescriptionSessionId: activeSceneDescriptionSessionId }
             : "skip",
+    );
+    const sceneDescriptionReview = sceneDescriptionSession
+        ? (sceneDescriptionSession as { review?: SceneDescriptionReview }).review
+        : undefined;
+    const guidedReviewPresentationStage = useReviewPresentationStage(
+        activeGuidedLearningSessionId ? String(activeGuidedLearningSessionId) : null,
+        guidedLearningStatus,
+    );
+    const sceneReviewPresentationStage = useReviewPresentationStage(
+        activeSceneDescriptionSessionId ? String(activeSceneDescriptionSessionId) : null,
+        sceneDescriptionSession?.status,
     );
     const guidedLearningMessages: DisplayMessage[] = [
         ...(guidedLearningMessageDocs ?? []).map((message) => ({
@@ -731,31 +751,30 @@ export function CoachWorkspace() {
         requestGuidedLearningReview,
     ]);
 
+    const requestSceneDescriptionReview = useCallback(async (sessionId: Id<"sceneDescriptionSessions">) => {
+        sceneReviewGenerationSessionRef.current = sessionId;
+        setIsGeneratingSceneDescriptionReview(true);
+        try {
+            await generateSceneDescriptionReview({ sceneDescriptionSessionId: sessionId });
+        } catch (error) {
+            console.error("Failed to generate Scene Description review:", error);
+            sceneReviewGenerationSessionRef.current = null;
+        } finally {
+            setIsGeneratingSceneDescriptionReview(false);
+        }
+    }, [generateSceneDescriptionReview]);
+
     useEffect(() => {
-        if (!activeGuidedLearningSessionId || !guidedLearningStatus) return;
-        const previous = previousGuidedLearningStatusRef.current;
-        const current = {
-            sessionId: String(activeGuidedLearningSessionId),
-            status: guidedLearningStatus,
-        };
-        previousGuidedLearningStatusRef.current = current;
-        if (guidedLearningStatus !== "completed") {
-            setGuidedReviewPresentationStage("hidden");
-            return;
-        }
-        const justCompleted = previous?.sessionId === current.sessionId && previous.status === "active";
-        if (!justCompleted) {
-            setGuidedReviewPresentationStage("ready");
-            return;
-        }
-        setGuidedReviewPresentationStage("hidden");
-        const settlingTimer = window.setTimeout(() => setGuidedReviewPresentationStage("settling"), 1_600);
-        const revealTimer = window.setTimeout(() => setGuidedReviewPresentationStage("ready"), 4_200);
-        return () => {
-            window.clearTimeout(settlingTimer);
-            window.clearTimeout(revealTimer);
-        };
-    }, [activeGuidedLearningSessionId, guidedLearningStatus]);
+        if (!activeSceneDescriptionSessionId || sceneDescriptionSession?.status !== "completed" || sceneDescriptionReview) return;
+        const reviewStatus = (sceneDescriptionSession as { reviewStatus?: string }).reviewStatus;
+        if (reviewStatus === "failed" || sceneReviewGenerationSessionRef.current === activeSceneDescriptionSessionId) return;
+        void requestSceneDescriptionReview(activeSceneDescriptionSessionId);
+    }, [
+        activeSceneDescriptionSessionId,
+        requestSceneDescriptionReview,
+        sceneDescriptionReview,
+        sceneDescriptionSession,
+    ]);
 
     // ==========================================================================
     // New Session
@@ -1312,6 +1331,83 @@ export function CoachWorkspace() {
         clearLearningActivityEntry();
     }, [clearLearningActivityEntry, playSound, setHydratedModeSessionId, stopTTS]);
 
+    const handleFinishSceneDescription = useCallback(async () => {
+        if (!activeSceneDescriptionSessionId || isFinishingSceneDescription || isSending) return;
+        setIsFinishingSceneDescription(true);
+        stopTTS();
+        try {
+            await finishSceneDescription({ sceneDescriptionSessionId: activeSceneDescriptionSessionId });
+            playSound("hero.complete");
+        } catch (error) {
+            console.error("Failed to finish Scene Description Session:", error);
+            toast.error("The session could not be finished");
+        } finally {
+            setIsFinishingSceneDescription(false);
+        }
+    }, [activeSceneDescriptionSessionId, finishSceneDescription, isFinishingSceneDescription, isSending, playSound, stopTTS]);
+
+    const handleRetrySceneDescription = useCallback(async () => {
+        if (!activeSceneDescriptionSessionId || isRetryingSceneDescription) return;
+        setIsRetryingSceneDescription(true);
+        stopTTS();
+        try {
+            const result = await retrySceneDescription({ sceneDescriptionSessionId: activeSceneDescriptionSessionId });
+            if (!result.coachSession || !result.sceneDescriptionSession) throw new Error("Scene retry was not created");
+            const nextSession = coachSessionFromView(result.coachSession);
+            syncedMessageSessionIdRef.current = null;
+            sceneReviewGenerationSessionRef.current = null;
+            setStoredCoachSession(nextSession.id);
+            setStoredCoachMode("scene_description");
+            setHydratedModeSessionId(nextSession.id);
+            setSelectedSessionId(nextSession.id);
+            setSession(nextSession);
+            setMessages([]);
+            setTurnCount(nextSession.turnCount);
+            setShouldResumeSessionArtifact(true);
+            setIsSceneDescriptionActive(true);
+            setActiveSceneDescriptionSessionId(result.sceneDescriptionSession._id);
+            setInput("");
+            playSound("navigation.forward");
+        } catch (error) {
+            console.error("Failed to retry Scene Description Session:", error);
+            toast.error("The scene could not be restarted");
+        } finally {
+            setIsRetryingSceneDescription(false);
+        }
+    }, [activeSceneDescriptionSessionId, isRetryingSceneDescription, playSound, retrySceneDescription, setHydratedModeSessionId, stopTTS]);
+
+    const handleNewScene = useCallback(async () => {
+        if (!learningProfileId) return;
+        abortControllerRef.current?.abort();
+        stopTTS();
+        setIsLoadingSession(true);
+        try {
+            const created = await createSession({ learningProfileId });
+            if (!created) throw new Error("Coach Session was not created");
+            const nextSession = coachSessionFromView(created);
+            syncedMessageSessionIdRef.current = null;
+            sceneReviewGenerationSessionRef.current = null;
+            setStoredCoachSession(nextSession.id);
+            setStoredCoachMode("scene_description");
+            setHydratedModeSessionId(nextSession.id);
+            setSelectedSessionId(nextSession.id);
+            setSession(nextSession);
+            setMessages([]);
+            setTurnCount(0);
+            setShouldResumeSessionArtifact(false);
+            setIsSceneDescriptionActive(true);
+            setActiveSceneDescriptionSessionId(null);
+            setInput("");
+            setHistoryOpen(false);
+            playSound("navigation.forward");
+        } catch (error) {
+            console.error("Failed to start a new Scene Description Session:", error);
+            toast.error("A new scene could not be started");
+        } finally {
+            setIsLoadingSession(false);
+        }
+    }, [createSession, learningProfileId, playSound, setHydratedModeSessionId, stopTTS]);
+
     const handleStartFocusedGuidedLearning = useCallback((learningTarget: LearningTarget) => {
         clearLearningActivityEntry();
         void (async () => {
@@ -1691,7 +1787,7 @@ export function CoachWorkspace() {
         : hasRoleplayTurnLimit
         ? sessionRoleplay.status === "completed"
         : isSceneDescriptionActive
-        ? !sceneDescriptionTurnAllowed
+        ? sceneDescriptionSession?.status === "completed" || !sceneDescriptionTurnAllowed
         : isReadingLabSurfaceActive && structuredSessionStarted
         ? false
         : !isRoleplayActive && coachAvailability?.capabilities.general_conversation.allowed === false;
@@ -1726,7 +1822,9 @@ export function CoachWorkspace() {
     const readingLabDockActive = isReadingLabSurfaceActive
         && activeReadingLabSession?.status === "ready"
         && Boolean(learningProfileId);
-    const sceneDescriptionDockActive = isSceneDescriptionActive
+    const sceneDescriptionSurfaceActive = isSceneDescriptionActive
+        && (sceneDescriptionSession?.status === "ready" || sceneDescriptionSession?.status === "completed");
+    const sceneDescriptionDockActive = sceneDescriptionSurfaceActive
         && sceneDescriptionSession?.status === "ready";
     const sceneOpeningMessageIndex = sceneDescriptionSession?.plan
         ? messages
@@ -2025,7 +2123,7 @@ export function CoachWorkspace() {
                                 </MessageScrollerItem>
                             )}
 
-                            {activityEntryChecked && isSceneDescriptionActive && activeSceneDescriptionSessionId && (!sceneDescriptionSession || sceneDescriptionSession.status !== "ready") && (
+                            {activityEntryChecked && isSceneDescriptionActive && activeSceneDescriptionSessionId && !sceneDescriptionSurfaceActive && (
                                 <MessageScrollerItem>
                                     <div className={cn(SURFACE_CARD, "mx-auto w-full max-w-md rounded-[1.75rem] px-5 py-8 text-center")}>
                                         {sceneDescriptionSession?.status === "failed" ? (
@@ -2049,7 +2147,7 @@ export function CoachWorkspace() {
                                 </MessageScrollerItem>
                             )}
 
-                            {sceneDescriptionDockActive && sceneDescriptionSession && (
+                            {sceneDescriptionSurfaceActive && sceneDescriptionSession && (
                                 <MessageScrollerItem>
                                     <SceneDescriptionCanvas session={sceneDescriptionSession} />
                                 </MessageScrollerItem>
@@ -2244,7 +2342,7 @@ export function CoachWorkspace() {
                                     <MessageScrollerItem
                                         key={msg.renderKey ?? msg.id}
                                         messageId={msg.id}
-                                        className={sceneDescriptionDockActive ? "mx-auto w-full max-w-2xl px-4 sm:px-6" : undefined}
+                                        className={sceneDescriptionSurfaceActive ? "mx-auto w-full max-w-2xl px-4 sm:px-6" : undefined}
                                     >
                                         <div
                                             className={`flex animate-in fade-in-0 slide-in-from-bottom-2 zoom-in-95 duration-200 ease-[var(--ease-out-quint)] motion-reduce:animate-none ${msg.role === "user" ? "justify-end" : "justify-start"}`}
@@ -2276,6 +2374,28 @@ export function CoachWorkspace() {
                                         </div>
                                     </MessageScrollerItem>
                                 ))}
+
+                                {sceneDescriptionSurfaceActive && sceneDescriptionSession?.status === "completed" && sceneReviewPresentationStage !== "hidden" && (
+                                    <MessageScrollerItem scrollAnchor className="mx-auto w-full max-w-2xl px-4 sm:px-6">
+                                        <SceneDescriptionReviewCard
+                                            review={sceneReviewPresentationStage === "ready" ? sceneDescriptionReview : undefined}
+                                            failed={(sceneDescriptionSession as { reviewStatus?: string }).reviewStatus === "failed"}
+                                            retrying={isGeneratingSceneDescriptionReview || isRetryingSceneDescription}
+                                            settling={sceneReviewPresentationStage === "settling"}
+                                            onRetryReview={() => {
+                                                if (!activeSceneDescriptionSessionId) return;
+                                                void requestSceneDescriptionReview(activeSceneDescriptionSessionId);
+                                            }}
+                                            onRetryScene={() => void handleRetrySceneDescription()}
+                                            onNewScene={() => void handleNewScene()}
+                                            onBackToChat={() => void handleNewGeneralConversation()}
+                                            onSpeak={handleSpeak}
+                                            onStopSpeak={handleStopSpeak}
+                                            currentTTSText={currentTTSText}
+                                            isTTSPlaying={isTTSPlaying}
+                                        />
+                                    </MessageScrollerItem>
+                                )}
                             </AnimatePresence>
                         </MessageScrollerContent>
                     </MessageScrollerViewport>
@@ -2305,7 +2425,7 @@ export function CoachWorkspace() {
             )}>
                 <div ref={composerAreaRef} className={cn("max-w-2xl mx-auto relative pointer-events-auto", suppressComposerForSetup && "pointer-events-none")}>
                     {/* Limit Reached Notification */}
-                    {hasReachedLimit && !isRoleplayConversationActive && (
+                    {hasReachedLimit && !isRoleplayConversationActive && !isSceneDescriptionActive && (
                         <motion.div
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
@@ -2399,6 +2519,33 @@ export function CoachWorkspace() {
                                         </button>
                                     </TooltipTrigger>
                                     <TooltipContent side="top">Finish now and review what you practiced</TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        </div>
+                    )}
+                    {sceneDescriptionDockActive && sceneDescriptionSession && (
+                        <div className="mb-2 flex justify-end">
+                            <TooltipProvider delayDuration={300}>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button
+                                            type="button"
+                                            onClick={() => void handleFinishSceneDescription()}
+                                            disabled={!canFinishSceneDescription(sceneDescriptionSession.turnCount ?? 0) || isFinishingSceneDescription || isSending || isProcessing}
+                                            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-background/90 px-3 text-xs font-semibold text-muted-foreground shadow-sm backdrop-blur-xl transition-colors hover:border-primary/30 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            {isFinishingSceneDescription ? <Loader2 className="size-3.5 animate-spin" /> : <Flag className="size-3.5" />}
+                                            <span>Finish</span>
+                                            {!canFinishSceneDescription(sceneDescriptionSession.turnCount ?? 0) && (
+                                                <span className="tabular-nums">{sceneDescriptionSession.turnCount ?? 0}/{SCENE_DESCRIPTION_MINIMUM_TURNS}</span>
+                                            )}
+                                        </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="top">
+                                        {canFinishSceneDescription(sceneDescriptionSession.turnCount ?? 0)
+                                            ? "Finish now and review this scene"
+                                            : `Available after ${SCENE_DESCRIPTION_MINIMUM_TURNS} Coach Turns`}
+                                    </TooltipContent>
                                 </Tooltip>
                             </TooltipProvider>
                         </div>

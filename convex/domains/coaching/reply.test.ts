@@ -60,7 +60,11 @@ describe("generateCoachReply", () => {
   });
 
   it("preserves the expression returned by the Scene Description coach", async () => {
-    mockedRunExpressiveCoachTurn.mockResolvedValue({ content: "Certo.", expression: "happy" });
+    mockedRunExpressiveCoachTurn.mockResolvedValue({
+      content: "Certo.",
+      expression: "happy",
+      sessionDirection: "continue",
+    });
 
     const reply = await generateCoachReply({
       profile,
@@ -92,6 +96,6 @@ describe("generateCoachReply", () => {
 
     expect(mockedRunCoachTurn).not.toHaveBeenCalled();
     expect(mockedRunExpressiveCoachTurn).toHaveBeenCalledOnce();
-    expect(reply).toEqual({ content: "Certo.", expression: "happy" });
+    expect(reply).toEqual({ content: "Certo.", expression: "happy", sessionDirection: "continue" });
   });
 });
