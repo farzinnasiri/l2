@@ -2,7 +2,7 @@
 
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Circle, Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Circle, Loader2, RefreshCw, RotateCcw } from "lucide-react";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../../convex/_generated/api";
@@ -25,6 +25,7 @@ function todayArgs(learningProfileId: Id<"learningProfiles">) {
 export type LearningPlanOverview = FunctionReturnType<typeof api.domains.learning_plan.interface.getOverview>;
 
 const ENGAGED_PLAN_KEY_PREFIX = "l2:daily-activities-engaged:";
+const COLLAPSED_COMPLETED_GROUPS = 3;
 
 export function TodayActivitiesCard({
   overview,
@@ -103,6 +104,7 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
   const addMore = useMutation(api.domains.learning_plan.interface.addMore);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showAllCompleted, setShowAllCompleted] = useState(false);
 
   // Only activities that complete while you are watching earn the moment.
   // Anything already done when the card mounts is seeded in silently.
@@ -153,6 +155,19 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
 
   const plan = overview.plan;
   const alsoCompleted = plan.alsoCompleted ?? [];
+  const groupedAlsoCompleted = Array.from(
+    alsoCompleted.reduce((groups, activity) => {
+      const key = `${activity.launchKind}:${activity.detail ?? ""}`;
+      const existing = groups.get(key);
+      if (existing) existing.count += 1;
+      else groups.set(key, { ...activity, count: 1 });
+      return groups;
+    }, new Map<string, (typeof alsoCompleted)[number] & { count: number }>()).values(),
+  );
+  const visibleAlsoCompleted = showAllCompleted
+    ? groupedAlsoCompleted
+    : groupedAlsoCompleted.slice(0, COLLAPSED_COMPLETED_GROUPS);
+  const hiddenCompletedGroupCount = groupedAlsoCompleted.length - visibleAlsoCompleted.length;
   const groups = [
     // "With L2" is the product's name, so it never swaps language.
     { key: "anytime", label: "Anytime", copyId: "plan.anytime" as const, activities: plan.activities.filter((activity) => activity.availability === "anytime") },
@@ -240,18 +255,38 @@ export function LearningActivities({ overview, coachAvailable = true, nextCoachA
             Also completed today
           </div>
           <ul className="divide-y divide-border/60 border-y border-border/60">
-            {alsoCompleted.map((activity) => (
+            {visibleAlsoCompleted.map((activity) => (
               <li key={activity.id} className="flex min-h-14 items-center gap-3 py-2">
                 <span className="grid size-7 shrink-0 place-items-center rounded-full border border-primary bg-primary text-primary-foreground">
                   <Check className="size-4" />
                 </span>
                 <span className="min-w-0 flex-1 py-1">
                   <span className="block truncate text-sm font-semibold">{activity.title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{activity.detail}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {activity.detail ?? (activity.launchKind === "capture"
+                      ? `${activity.count} ${activity.count === 1 ? "term" : "terms"} captured`
+                      : activity.count === 1 ? "1 completed activity" : `${activity.count} completed activities`)}
+                  </span>
                 </span>
+                {activity.count > 1 && activity.launchKind !== "capture" && (
+                  <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
+                    {activity.count}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
+          {groupedAlsoCompleted.length > COLLAPSED_COMPLETED_GROUPS && (
+            <button
+              type="button"
+              aria-expanded={showAllCompleted}
+              onClick={() => setShowAllCompleted((current) => !current)}
+              className="mt-1 inline-flex min-h-10 items-center gap-1 rounded-md px-1 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {showAllCompleted ? "Show less" : `Show ${hiddenCompletedGroupCount} more`}
+              <ChevronDown className={cn("size-3.5 transition-transform", showAllCompleted && "rotate-180")} />
+            </button>
+          )}
         </div>
       )}
       {learningProfileId && args && (

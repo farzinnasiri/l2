@@ -46,6 +46,28 @@ async function learningPlanView(
   if (!plan) return null;
   const visible = await liveLearningPlanActivities(ctx, plan._id);
   const base = visible.filter((activity) => activity.cycle === 0);
+  const alsoCompletedEvidence = evidence
+    .filter((item) => item.attribution === "unplanned" || item.planId !== plan._id)
+    .sort((left, right) => right.occurredAt - left.occurredAt);
+  const alsoCompleted = await Promise.all(alsoCompletedEvidence.map(async (item) => {
+    let detail: string | null = null;
+    if (item.sourceKind === "guided_learning_session") {
+      const session = await ctx.db.get(item.sourceId as Id<"guidedLearningSessions">);
+      detail = session?.request.target.label ?? null;
+    } else if (item.sourceKind === "roleplay_session") {
+      const session = await ctx.db.get(item.sourceId as Id<"roleplaySessions">);
+      detail = session?.scenario?.title ?? session?.request.situation ?? null;
+    } else if (item.sourceKind === "scene_description_session") {
+      const session = await ctx.db.get(item.sourceId as Id<"sceneDescriptionSessions">);
+      detail = session?.plan?.title ?? session?.request.topic ?? null;
+    }
+    return {
+      id: item._id,
+      launchKind: item.launchKind,
+      title: learningActivityLabel(item.launchKind),
+      detail,
+    };
+  }));
   return {
     id: plan._id,
     status: plan.status,
@@ -56,17 +78,7 @@ async function learningPlanView(
     completedCount: visible.filter((activity) => activity.status === "completed").length,
     totalCount: visible.length,
     activities: visible.map(activityView),
-    alsoCompleted: evidence
-      .filter((item) => item.attribution === "unplanned" || item.planId !== plan._id)
-      .map((item) => ({
-        id: item._id,
-        title: learningActivityLabel(item.launchKind),
-        detail: item.launchKind === "roleplay"
-          || item.launchKind === "guided_learning"
-          || item.launchKind === "scene_description"
-          ? "Practiced with L2 outside today’s suggestions."
-          : "Completed outside today’s suggestions.",
-      })),
+    alsoCompleted,
   };
 }
 
