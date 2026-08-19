@@ -382,25 +382,13 @@ function LanguagePicker({
   language: LanguageCode;
   onChoose: (language: LanguageCode) => void;
 }) {
-  const reduceMotion = useReducedMotion();
-
   return (
-    <motion.div
-      className={styles.languagePickerBackdrop}
-      initial={reduceMotion ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: reduceMotion ? 0 : 0.18, ease: EASE_OUT }}
-    >
-      <motion.section
+    <div className={styles.languagePickerBackdrop}>
+      <section
         className={styles.languagePicker}
         role="dialog"
         aria-modal="true"
         aria-labelledby="landing-language-title"
-        initial={reduceMotion ? false : { opacity: 0, y: 18, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 8, scale: 0.99 }}
-        transition={{ duration: reduceMotion ? 0 : 0.24, ease: EASE_OUT }}
       >
         <div className={styles.languagePickerFace} aria-hidden="true">
           <L2Face expression="happy" size="guide" />
@@ -432,8 +420,8 @@ function LanguagePicker({
             </button>
           ))}
         </div>
-      </motion.section>
-    </motion.div>
+      </section>
+    </div>
   );
 }
 

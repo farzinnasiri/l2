@@ -232,6 +232,13 @@ describe("Learning Plan lifecycle", () => {
       });
     });
 
+    const overview = await learner.query(api.domains.learning_plan.interface.getOverview, {
+      learningProfileId,
+      localDate: new Date().toISOString().slice(0, 10),
+      timeZone: "UTC",
+    });
+    expect(overview.plan?.activities[0]?.swappable).toBe(false);
+
     await expect(learner.mutation(api.domains.learning_plan.interface.swapActivity, {
       learningProfileId,
       activityId,

@@ -7,6 +7,8 @@ import { liveLearningPlanActivities } from "./activities";
 import { EVERYDAY_1000_ACTIVITY_ID } from "./everyday_activity";
 import { learningActivityAvailability } from "./availability";
 import { learningActivityLabel } from "./activity_identity";
+import { planDailyActivities } from "./planner";
+import type { LearningPlanState } from "./state";
 
 function activityHref(activity: Doc<"masteryMissions">) {
   const route = activity.launch.kind === "practice"
@@ -19,7 +21,7 @@ function activityHref(activity: Doc<"masteryMissions">) {
   return `${route}?activity=${activity._id}`;
 }
 
-function activityView(activity: Doc<"masteryMissions">) {
+function activityView(activity: Doc<"masteryMissions">, swappableActivityIds: Set<string>) {
   const availability = learningActivityAvailability(activity);
   const reconciled = activity.fulfillmentAttribution === "reconciled"
     && activity.fulfillmentLaunchKind !== undefined;
@@ -34,7 +36,7 @@ function activityView(activity: Doc<"masteryMissions">) {
     href: activity.status === "completed" ? null : activityHref(activity),
     availability,
     launchKind: activity.launch.kind === "digest" ? "reading" as const : activity.launch.kind,
-    swappable: activity.activityId !== EVERYDAY_1000_ACTIVITY_ID,
+    swappable: swappableActivityIds.has(activity.activityId),
   };
 }
 
@@ -42,9 +44,28 @@ async function learningPlanView(
   ctx: QueryCtx,
   plan: Doc<"masteryPlans"> | null,
   evidence: Doc<"activityEvidence">[],
+  state: LearningPlanState,
 ) {
   if (!plan) return null;
   const visible = await liveLearningPlanActivities(ctx, plan._id);
+  const existingActivityIds = visible.map((activity) => activity.activityId);
+  const swappableFamilies = new Set(
+    visible
+      .filter((activity) => activity.activityId !== EVERYDAY_1000_ACTIVITY_ID)
+      .map((activity) => activity.family)
+      .filter((family) => planDailyActivities(state, {
+        cycle: 1,
+        existingActivityIds,
+        coachWindow: Boolean(plan.appointmentOccurrenceId),
+        coachActivityCount: 1,
+        replacementFamily: family,
+      }).activities.length > 0),
+  );
+  const swappableActivityIds = new Set(
+    visible
+      .filter((activity) => swappableFamilies.has(activity.family))
+      .map((activity) => activity.activityId),
+  );
   const base = visible.filter((activity) => activity.cycle === 0);
   const alsoCompletedEvidence = evidence
     .filter((item) => item.attribution === "unplanned" || item.planId !== plan._id)
@@ -77,7 +98,7 @@ async function learningPlanView(
     baseComplete: base.length > 0 && base.every((activity) => activity.status === "completed"),
     completedCount: visible.filter((activity) => activity.status === "completed").length,
     totalCount: visible.length,
-    activities: visible.map(activityView),
+    activities: visible.map((activity) => activityView(activity, swappableActivityIds)),
     alsoCompleted,
   };
 }
@@ -128,7 +149,7 @@ export async function learningPlanOverview(ctx: QueryCtx, input: {
       completedReadingCount: state.completedReadingCount,
       activeDaysLast14: state.activeDaysLast14,
     }),
-    plan: await learningPlanView(ctx, plan, activityEvidence),
+    plan: await learningPlanView(ctx, plan, activityEvidence, state),
   };
 }
 

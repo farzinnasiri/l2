@@ -78,6 +78,7 @@ export function planDailyActivities(input: LearningPlanState, options?: {
   existingActivityIds?: string[];
   coachWindow?: boolean;
   coachActivityCount?: number;
+  replacementFamily?: ActivityFamily;
 }) {
   const cycle = options?.cycle ?? 0;
   const learning = deriveLearningMeasures(input);
@@ -92,7 +93,11 @@ export function planDailyActivities(input: LearningPlanState, options?: {
     fixedCommitmentCount: input.fixedCommitmentFamilies?.length,
     repairCoverageDue,
   });
-  const requested = cycle === 0 ? shape.count : Math.min(3, LEARNING_PLAN_MAX_PLANNED_ACTIVITIES - (options?.existingActivityIds?.length ?? 0));
+  const requested = options?.replacementFamily
+    ? 1
+    : cycle === 0
+      ? shape.count
+      : Math.min(3, LEARNING_PLAN_MAX_PLANNED_ACTIVITIES - (options?.existingActivityIds?.length ?? 0));
   const existing = new Set(options?.existingActivityIds ?? []);
   const seed = `${input.userId}:${input.learningLanguage}:${input.localDate}:${cycle}:${LEARNING_PLAN_POLICY_VERSION}`;
   const rawCandidates = buildCandidates(input, {
@@ -100,6 +105,7 @@ export function planDailyActivities(input: LearningPlanState, options?: {
     excludedActivityIds: options?.existingActivityIds,
   })
     .filter((candidate) => !existing.has(candidate.activityId))
+    .filter((candidate) => !options?.replacementFamily || candidate.family === options.replacementFamily)
     .filter((candidate) => options?.coachWindow !== false || candidate.availability === "anytime");
   const explorationActivityId = shape.recovery
     ? undefined

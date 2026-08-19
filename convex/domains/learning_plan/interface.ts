@@ -483,8 +483,9 @@ const swapActivity = mutation({
       existingActivityIds: activities.map((item) => item.activityId),
       coachWindow: hasCoachWindow,
       coachActivityCount: hasCoachWindow ? entitlement.settings.appointmentMissionCounts[state.trainingRhythm] : 0,
+      replacementFamily: activity.family,
     }).activities;
-    const replacement = candidates.find((candidate) => candidate.family === activity.family);
+    const replacement = candidates[0];
     if (!replacement) {
       throw new ConvexError(`No suitable ${activity.family} replacement is available`);
     }

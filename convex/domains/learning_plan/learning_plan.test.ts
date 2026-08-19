@@ -235,4 +235,20 @@ describe("learning plan", () => {
     expect(extra.every((activity) => !existing.includes(activity.activityId))).toBe(true);
     expect(extra.some((activity) => activity.family === "production")).toBe(true);
   });
+
+  it("selects a same-family replacement instead of truncating it from the candidate set", () => {
+    const replacement = planDailyActivities(learningPlanState(), {
+      cycle: 1,
+      existingActivityIds: ["digest_unread"],
+      coachWindow: true,
+      coachActivityCount: 1,
+      replacementFamily: "input",
+    }).activities;
+
+    expect(replacement).toHaveLength(1);
+    expect(replacement[0]).toMatchObject({
+      activityId: "reading_goal_domain",
+      family: "input",
+    });
+  });
 });
