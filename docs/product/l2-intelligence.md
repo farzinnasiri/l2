@@ -178,6 +178,10 @@ each message, reminder, or screen is the first encounter.
 Continuity should let L2:
 
 - preserve useful open threads;
+- use bounded learner source turns from recent ordinary General Conversations
+  and draw on at most one earlier thread in a reply;
+- catch up on one relevant unresolved thread when a conversation resumes without
+  making the learner reconstruct the context or supply the first real topic;
 - remember recurring blockers;
 - connect a reminder to the destination it opens;
 - respond differently after ignored reminders;
@@ -187,6 +191,19 @@ Continuity should let L2:
 
 Continuity should not create fake intimacy. Remember what helps the learner
 learn, return, understand, produce, or recover.
+
+Conversation history remains canonical in Coach Turns. When an ordinary General
+Conversation needs continuity, L2 may receive a bounded, timestamped read
+projection of the learner's original turns from recent ordinary General
+Conversations in the same Learning Profile. L2's generated replies remain in
+the canonical conversation but are not cross-session memory: they are neither
+facts about the learner nor a style template for a future model turn. The
+projection is prompt context, not a separately stored learner profile or
+generated truth. Conversation Focus, Contextual Coach Conversations, Reading
+Lab, Guided Learning, Roleplay, and Scene Description do not contribute
+cross-session conversation history. Derived search indexes or summaries, if
+later justified by scale, must remain rebuildable from their source turns and
+preserve source identity and deletion behavior.
 
 ## Deterministic Policy And AI Reasoning
 
@@ -202,7 +219,7 @@ Use AI reasoning for:
 
 - ambiguous learner mood or intent;
 - choosing the most helpful framing for a return moment;
-- summarizing relationship context from allowed facts;
+- interpreting bounded conversation history from allowed source turns;
 - choosing wording that fits Coach Style, learning level, and current energy;
 - deciding which learning technique is most useful when several are plausible;
 - adapting a proactive message to the learner's goal and recent path.
@@ -217,6 +234,8 @@ guardrails than ordinary UI copy.
 
 Valid moments may include:
 
+- the start of a new General Conversation when one trustworthy earlier thread
+  supports a natural catch-up;
 - return after a long absence;
 - missed appointment or repeated missed appointments;
 - ignored reminders;
@@ -226,16 +245,17 @@ Valid moments may include:
 - evidence that the learner is stuck;
 - a timely next action connected to the learner's goal.
 
-Unresolved guardrails:
+The first Home implementation is intentionally bounded. On each browser session,
+each Learning Profile gets one decision: L2 stays quiet, or schedules one short
+invitation after a random delay. A shown or dismissed invitation does not return
+in that session. The copy is selected from level-aware, time-aware templates
+written separately for Italian, German, Spanish, and French. Accepting it starts
+a real General Conversation rather than a second, temporary chat stream.
 
-- frequency cap;
-- whether only one proactive thread may be open at a time;
-- how user mute controls should work;
-- when proactive messages should become quieter or stop;
-- how to measure annoyance, fatigue, or trust loss.
-
-Until those guardrails are resolved, proactive behavior should be conservative,
-short, and tied to a concrete next action.
+This is not permission to make every surface proactive. Account-level mute
+controls, longer-term frequency learning, and annoyance or fatigue signals remain
+unresolved. Until those exist, proactive behavior stays short, dismissible, and
+rare enough to feel like an opening rather than a demand.
 
 ## Reminder Intelligence
 

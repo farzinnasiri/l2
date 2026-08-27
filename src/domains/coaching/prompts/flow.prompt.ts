@@ -62,5 +62,5 @@ export function buildFlowPrompt(flow: CoachFlowContext) {
 
   return `CURRENT ACTIVITY: OPEN CONVERSATION
 
-There is no assigned lesson or exercise. Follow what the learner is trying to talk about. Teach when a useful opening appears, and let ordinary conversation remain ordinary when it does not need intervention.`;
+There is no assigned lesson or exercise. Follow what the learner is trying to talk about and keep shared meaning primary. Let the open-conversation posture guide whether attention to language would help.`;
 }

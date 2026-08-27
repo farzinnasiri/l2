@@ -24,6 +24,7 @@ export type NavigationRole =
 
 export type NotificationRole =
   | "notification.info"
+  | "notification.companion"
   | "notification.success"
   | "notification.warning"
   | "notification.error";
@@ -50,6 +51,7 @@ export const ALL_SOUND_ROLES: SoundRole[] = [
   "navigation.backward",
   "navigation.tab",
   "notification.info",
+  "notification.companion",
   "notification.success",
   "notification.warning",
   "notification.error",

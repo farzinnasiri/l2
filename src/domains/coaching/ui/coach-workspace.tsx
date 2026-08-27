@@ -2723,7 +2723,7 @@ export function CoachWorkspace() {
                             ) : (
                                 <textarea
                                     ref={textareaRef}
-                                    placeholder={isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : sceneDescriptionDockActive ? `Describe what you notice in ${langConfig.label}…` : isReadingLabSurfaceActive ? "Talk with L2 about this reading…" : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Type in ${effectiveLangConfig.label}...`}
+                                    placeholder={isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : sceneDescriptionDockActive ? `Describe what you notice in ${langConfig.label}…` : isReadingLabSurfaceActive ? "Talk with L2 about this reading…" : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Say anything in ${effectiveLangConfig.label}…`}
                                     value={input}
                                     onChange={(e) => {
                                         setInput(e.target.value);

@@ -25,6 +25,7 @@ export const l2Pack: Record<SoundRole, SoundSource> = {
   "navigation.backward": crispPack["navigation.backward"],
   "navigation.tab": crispPack["navigation.tab"],
   "notification.info": glassPack["notification.info"],
+  "notification.companion": glassPack["notification.companion"],
   "notification.success": organicPack["notification.success"],
   "notification.warning": softPack["notification.warning"],
   "notification.error": softPack["notification.error"],

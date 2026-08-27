@@ -2,7 +2,7 @@ import { COACHING_CONFIG } from "../../../src/domains/coaching/config";
 import type { CoachMessage } from "../../../src/domains/coaching/model";
 import { buildFlowPrompt } from "../../../src/domains/coaching/prompts/flow.prompt";
 import { buildCoachPromptStack, logCoachPromptStack } from "../../../src/domains/coaching/prompts/stack";
-import { buildGeneralConversationModePrompt } from "../../../src/domains/coaching/prompts/general-conversation.prompt";
+import { buildGeneralConversationModePrompt, buildQuestionCadencePrompt } from "../../../src/domains/coaching/prompts/general-conversation.prompt";
 import { buildQuickActionPrompt } from "../../../src/domains/coaching/prompts/quick-action.prompt";
 import type { CoachTurnContext } from "../../../src/domains/coaching/model-runtime";
 import { buildConversationFocusPrompt } from "../../../src/domains/coaching/prompts/conversation-focus.prompt";
@@ -11,6 +11,7 @@ import { runGeneralConversationTurn, type GeneralConversationReply } from "../..
 import { buildCoachSurfacePrompt } from "../../../src/domains/l2-presence/prompts/surface-context.prompt";
 import { buildSceneDescriptionCoachPrompt } from "../scene_description/prompts/coach.prompt";
 import type { SceneDescriptionSessionDirection } from "../../../src/domains/scene-description/policy";
+import { buildConversationRecallPrompt } from "../../../src/domains/coaching/prompts/conversation-recall.prompt";
 
 function historyMessages(history: CoachMessage[]) {
   return history.map((message) => ({
@@ -32,18 +33,27 @@ export async function generateCoachReply(
 ): Promise<GeneralConversationReply & { sessionDirection?: SceneDescriptionSessionDirection }> {
   if (context.flow.kind === "general") {
     const isOpenConversation = !context.surfaceContext || context.surfaceContext.kind === "home";
+    const isOrdinaryGeneralConversation = !context.surfaceContext && !context.conversationFocus;
+    const questionCadencePrompt = isOrdinaryGeneralConversation
+      ? buildQuestionCadencePrompt(context.history)
+      : undefined;
     const messages = buildCoachPromptStack({
       profile: context.profile,
       learningLanguage: context.learningLanguage,
+      adaptivePosture: isOrdinaryGeneralConversation ? "open_conversation" : "learning_activity",
       flowPrompt: context.surfaceContext
         ? buildCoachSurfacePrompt(context.surfaceContext)
         : buildFlowPrompt(context.flow),
       extraSystemPrompts: [
         ...(isOpenConversation ? [buildGeneralConversationModePrompt()] : []),
+        ...(context.conversationRecall?.excerpts.length
+          ? [buildConversationRecallPrompt(context.conversationRecall)]
+          : []),
         ...(context.coachBrief ? [context.coachBrief] : []),
         ...(context.conversationFocus ? [buildConversationFocusPrompt(context.conversationFocus)] : []),
         ...(context.quickAction ? [buildQuickActionPrompt(context.quickAction)] : []),
         ...(context.openingInstruction ? [context.openingInstruction] : []),
+        ...(questionCadencePrompt ? [questionCadencePrompt] : []),
         currentMomentPrompt(new Date()),
       ],
       history: historyMessages(context.history),

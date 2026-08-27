@@ -201,6 +201,8 @@ Settings edits to onboarding-backed profile data are focused: each row-level edi
 
 General chat and the roleplay coach share the composer surface, microphone action, and send reveal from `src/domains/coaching/ui/composer-parts.tsx`. Feature code owns recording and send behavior; the shared module owns only interaction styling and reveal motion. New conversational surfaces must reuse these parts before adding a local variant.
 
+The ordinary General Conversation composer invites an unstructured start with **Say anything in {Learning Language}…**. It does not require the learner to choose a topic, lesson, or exercise before saying hello.
+
 Assistant message bubbles render safe CommonMark and GitHub-flavored Markdown through the shared message renderer. Keep Markdown typography compact and native to the bubble: paragraphs, emphasis, lists, quotations, links, tables, and code may change structure without adopting document-sized prose styling. Learner messages remain literal text. Model-supplied HTML and externally loaded Markdown images are not rendered.
 
 The shared composer also owns the learning-language character picker. Its trigger remains beside voice and send in every conversational mode; the origin-aware character palette floats without reflowing the draft, inserts at the current caret, and returns focus to writing. Production-help surfaces must not duplicate this utility.
@@ -267,6 +269,8 @@ On larger screens, the face has one motion owner and always settles on the left,
 
 The surface header includes one quiet expand/shrink control. Expansion preserves the current draft, messages, and page context while increasing the bounded conversation area; it never opens a second mode or covers the full desktop task. The compact panel and its inset composer use the same corner curve so the shared surface reads as one coherent object.
 
+After the first exchange, one quiet **Continue in General Conversation** action may promote the same durable conversation into the main chat. The handoff preserves the transcript and active session ID; it does not copy messages, summarize them, or start a lookalike thread. The floating surface disappears on the chat route because General Conversation becomes the sole owner of that session.
+
 The composer reuses the General Conversation surface, microphone action, send reveal, and multiline growth behavior, expanding up to 200px before the text itself scrolls. Contextual starting actions occupy space only while the composer is idle; typing or recording collapses them so the learner's current task owns the compact panel. Composer and message insertion changes use the standard short layout transition and must not introduce an intermediate reflow when sending.
 
 Conversation history owns its scroll position. Typing never moves it. New messages follow automatically only while the learner is already at the latest turn; if the learner has scrolled away, new turns preserve that reading position and expose one compact down-arrow action with an unread count. The composer sits on a translucent fade rather than an opaque separator so history and input read as one continuous surface. Product surfaces register compact typed references; domain-owned server resolvers validate and expand them into current facts only when a turn is sent. The coach must not scrape page markup, trust client-authored facts, or imply that L2 can see state it has not received.
@@ -285,7 +289,7 @@ Practice keeps the effort surface centered on larger screens. Choice-based recal
 
 The motion vocabulary is 120ms for press, 160ms for fast control state, 220ms for standard UI change, and 280ms for larger surfaces. The standard ease-out curve is `cubic-bezier(0.22, 1, 0.36, 1)`; on-screen movement may use `cubic-bezier(0.83, 0, 0.17, 1)`. Animate transform and opacity by default. Reduced motion collapses movement and repeated animation while retaining clear color and opacity feedback.
 
-Sound uses the installed Sensory UI core under `src/lib/sensory-ui/`. L2 composes a semantic `l2` pack at a master volume of `0.38`: crisp timbres for controls and direction, aero timbres for spatial surfaces, glass for information, organic tones for success and milestones, and soft tones for warnings and recoverable errors. It does not maintain a parallel synthesizer or fetch sound files. Application code calls the 17 semantic roles through `useSoundEffects`, while the Sensory UI provider owns synthesis, overlap prevention, volume, and reduced-motion behavior.
+Sound uses the installed Sensory UI core under `src/platform/sensory/sensory-ui/`. L2 composes a semantic `l2` pack at a master volume of `0.38`: crisp timbres for controls and direction, aero timbres for spatial surfaces, glass for information, organic tones for success and milestones, and soft tones for warnings and recoverable errors. It does not maintain a parallel synthesizer or fetch sound files. Application code calls the 18 semantic roles through `useSoundEffects`, while the Sensory UI provider owns synthesis, overlap prevention, volume, and reduced-motion behavior.
 
 Shared Dialog, AlertDialog, DropdownMenu, Select, Tabs, Switch, and pagination primitives own their structural sound. Feature code must not replay the same cue. Feature code owns meaning that primitives cannot know: save confirmation, learning outcomes, content navigation, reveals, and milestones. Generic Button sound is opt-in through its semantic `sound` prop; not every button deserves audio.
 
@@ -304,6 +308,7 @@ Everyday 1000 uses milestone sound only for starting the Journey, unlocking a ne
 ### Signature Motion Moments
 
 - **Home arrival:** the coach brief, companion face, and next learning action enter as one short 30–60ms-offset sequence.
+- **Proactive L2 invitation:** Home may reveal one compact speech card beside the docked face after a bounded random delay. L2 reacts first, then the card unfolds from the face with the dedicated `notification.companion` cue as the words settle. The sound plays once, follows the global sound preference, and is suppressed with reduced sensory feedback. The card uses the normal Card surface, offers one clear path into General Conversation, and has an independent dismiss control. It never blocks Home, reappears during the same browser session, or opens a parallel conversation stream.
 - **Library changes:** term rows settle into new positions when filters, favorites, deletion, or pagination changes the result set.
 - **Onboarding movement:** steps move in the chosen direction; backward navigation must never animate as forward movement.
 - **Practice completion:** a restrained success ring leads into the session evidence and next actions. This is the richest motion moment in the core practice loop.

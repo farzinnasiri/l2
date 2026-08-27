@@ -1,6 +1,6 @@
 "use node";
 
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { action } from "../../_generated/server";
 import { api, internal } from "../../_generated/api";
 import { generateCoachReply } from "./reply";
@@ -20,6 +20,7 @@ import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
 import { coachQuickActionValidator, coachSurfaceRefValidator } from "../../schemaValidators";
 import type { CoachSurfaceContext } from "../../../src/domains/l2-presence/model";
 import { verifiedReadingLabSelection } from "../reading/lab_session";
+import { retrieveConversationRecall } from "./recall/retrieval";
 
 type CoachReservation = {
   claimId: Id<"coachAccessClaims">;
@@ -88,10 +89,16 @@ const sendTurn = action({
       throw error;
     }
     const surfacePreparationMs = args.surface ? Date.now() - surfacePreparationStartedAt : 0;
+    const launchContext = surfacePreparation
+      ? null
+      : await ctx.runQuery(internal.domains.coaching.interface.getLaunchContext, {
+          coachSessionId: args.coachSessionId,
+        });
+    if (launchContext?.origin === "surface") {
+      throw new ConvexError("This conversation is attached to a product surface");
+    }
     const generalConversationId = surfacePreparation?.generalConversationId
-      ?? await ctx.runQuery(internal.domains.coaching.interface.getGeneralConversationId, {
-        coachSessionId: args.coachSessionId,
-      });
+      ?? launchContext!.generalConversationId;
     const persisted = surfacePreparation?.persisted
       ?? await ctx.runQuery(internal.domains.coaching.interface.getTurnByClientId, {
         coachSessionId: args.coachSessionId,
@@ -155,30 +162,10 @@ const sendTurn = action({
       : conversationFocus
         ? "conversation_focus" as const
         : "general_conversation" as const;
-    const relationshipContextAllowed = !surfaceContext || surfaceContext.kind === "home";
-    const coachBrief = capability === "general_conversation" && relationshipContextAllowed
-      ? await ctx.runMutation(internal.domains.coaching.briefs_interface.getFresh, { learningProfileId: learningProfile._id })
-      : null;
-    const recentLearningFocuses = coachBrief?.recentLearningActions ?? [];
-    const reservation = await ctx.runMutation(internal.domains.coach_access.interface.reserve, {
-      learningProfileId: learningProfile._id,
-      capability,
-      accessKey: `chat:${generalConversationId}:${args.clientTurnId}`,
-      coachSessionId: sceneDescriptionSession?.status === "ready"
-        ? sceneDescriptionSession.coachSessionId
-        : readingLabSession?.coachSessionId,
-      generalConversationId: capability === "general_conversation" ? generalConversationId : undefined,
-      generalConversationOrigin: args.surface ? "surface" : "chat",
-    });
-    const profile = reservation.profile;
-    const proficiencyLevel = profile.proficiencyLevel ?? 1;
-    const coachStyle = profile.coachStyle ?? 1;
     const readingPromptTruncated = conversationFocus?.kind === "reading"
       ? conversationFocus.reading.paragraphs.reduce((total, paragraph) => total + paragraph.text.length + 2, 0) > CONVERSATION_FOCUS_LIMITS.maxReadingPromptChars
       : false;
-
     const event = createConvexWideEvent("chat_message_send")
-      .setUser(String(profile._id), { proficiencyLevel, coachStyle })
       .set("chat.session_id", String(generalConversationId))
       .set("chat.expected_turn", args.expectedTurnCount)
       .set("chat.quick_action", args.quickAction ?? "none")
@@ -203,6 +190,46 @@ const sendTurn = action({
       .set("scene.complexity", sceneDescriptionSession?.request.complexity ?? "none")
       .set("surface.preparation_ms", surfacePreparationMs)
       .startTiming("total");
+    const coachBrief = capability === "general_conversation" && surfaceContext?.kind === "home"
+      ? await ctx.runMutation(internal.domains.coaching.briefs_interface.getFresh, { learningProfileId: learningProfile._id })
+      : null;
+    const isOrdinaryGeneralConversation = capability === "general_conversation"
+      && launchContext?.mode === "general"
+      && launchContext.origin === "chat"
+      && !conversationFocus;
+    const recentLearningFocuses = coachBrief?.recentLearningActions ?? [];
+    const reservation = await ctx.runMutation(internal.domains.coach_access.interface.reserve, {
+      learningProfileId: learningProfile._id,
+      capability,
+      accessKey: `chat:${generalConversationId}:${args.clientTurnId}`,
+      coachSessionId: sceneDescriptionSession?.status === "ready"
+        ? sceneDescriptionSession.coachSessionId
+        : readingLabSession?.coachSessionId,
+      generalConversationId: capability === "general_conversation" ? generalConversationId : undefined,
+      generalConversationOrigin: args.surface ? "surface" : "chat",
+    });
+    const profile = reservation.profile;
+    const proficiencyLevel = profile.proficiencyLevel ?? 1;
+    const coachStyle = profile.coachStyle ?? 1;
+    event.setUser(String(profile._id), { proficiencyLevel, coachStyle });
+    if (isOrdinaryGeneralConversation) event.startTiming("conversation_recall");
+    const conversationRecall = isOrdinaryGeneralConversation
+      ? await retrieveConversationRecall(ctx, {
+          currentConversationId: generalConversationId,
+          learningProfileId: learningProfile._id,
+          correlationId: args.clientTurnId,
+          query: content,
+        })
+      : null;
+    if (isOrdinaryGeneralConversation) event.endTiming("conversation_recall");
+    event
+      .set("conversation_recall.status", conversationRecall?.diagnostics.status ?? "not_eligible")
+      .set("conversation_recall.retrieval", conversationRecall?.diagnostics.retrieval ?? "none")
+      .set("conversation_recall.lexical_candidates", conversationRecall?.diagnostics.lexicalCandidates ?? 0)
+      .set("conversation_recall.vector_candidates", conversationRecall?.diagnostics.vectorCandidates ?? 0)
+      .set("conversation_recall.excerpt_count", conversationRecall?.diagnostics.excerptCount ?? 0)
+      .set("conversation_recall.characters", conversationRecall?.diagnostics.characters ?? 0)
+      .set("conversation_recall.embedding_failed", conversationRecall?.diagnostics.embeddingFailed ?? false);
 
     try {
       const historyDocs = surfacePreparation?.history
@@ -217,7 +244,6 @@ const sendTurn = action({
           content: message.content,
           createdAt: new Date(message.createdAt),
         }));
-
       event.set("history.count", history.length).startTiming("ai_call");
       const aiResponse = await withL2AiTrace({
         actorId: String(profile._id),
@@ -227,7 +253,9 @@ const sendTurn = action({
           : readingLabSession?.status === "ready" ? "reading_lab_chat" : "general_chat",
         sessionId: String(generalConversationId),
         correlationId: args.clientTurnId,
-        contentPolicy: conversationFocus || surfaceContext ? "metadata_only" : "full",
+        contentPolicy: conversationFocus || surfaceContext || conversationRecall?.excerpts.length
+          ? "metadata_only"
+          : "full",
         properties: {
           "chat.quick_action": args.quickAction ?? "none",
           "focus.kind": conversationFocus?.kind ?? "none",
@@ -245,6 +273,13 @@ const sendTurn = action({
           "coach.session_origin": args.surface ? "surface" : "chat",
           "coach.access_mode": reservation.accessMode,
           "coach.policy_version": reservation.policyVersion,
+          "conversation_recall.status": conversationRecall?.diagnostics.status ?? "not_eligible",
+          "conversation_recall.retrieval": conversationRecall?.diagnostics.retrieval ?? "none",
+          "conversation_recall.lexical_candidates": conversationRecall?.diagnostics.lexicalCandidates ?? 0,
+          "conversation_recall.vector_candidates": conversationRecall?.diagnostics.vectorCandidates ?? 0,
+          "conversation_recall.excerpt_count": conversationRecall?.diagnostics.excerptCount ?? 0,
+          "conversation_recall.characters": conversationRecall?.diagnostics.characters ?? 0,
+          "conversation_recall.embedding_failed": conversationRecall?.diagnostics.embeddingFailed ?? false,
           "scene.id": sceneDescriptionSession?._id ? String(sceneDescriptionSession._id) : "none",
           "scene.style": sceneDescriptionSession?.style ?? "none",
           "scene.difficulty": sceneDescriptionSession?.request.difficulty ?? "none",
@@ -277,6 +312,9 @@ const sendTurn = action({
               ? `Optional once-only appointment note: ${relationshipCueGuidance(coachBrief.relationshipStance)} Never interrupt a social or substantive turn to force this note. Never use guilt, punishment, moral judgment, or fabricated disappointment.`
               : "Do not bring up attendance or appointments unless the learner asks about them.",
           ].join("\n") : undefined,
+          conversationRecall: conversationRecall?.excerpts.length
+            ? { excerpts: conversationRecall.excerpts }
+            : undefined,
         });
       });
       event.endTiming("ai_call").set("ai_response.length", aiResponse.content.length);
@@ -307,6 +345,7 @@ const sendTurn = action({
               quickAction: args.quickAction,
               accessClaimId: reservation.claimId,
               showInHistory: args.surface ? false : undefined,
+              indexForRecall: isOrdinaryGeneralConversation,
             },
       ) as {
         userMessage: Doc<"chatMessages"> | null;

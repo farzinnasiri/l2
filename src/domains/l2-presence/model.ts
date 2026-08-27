@@ -110,6 +110,12 @@ export type OmnipresentCoachExperience = {
   prompts: readonly OmnipresentCoachPrompt[];
   expression: L2Expression;
   surface: CoachSurfaceRef;
+  proactiveInvitation?: ProactiveInvitation;
+};
+
+export type ProactiveInvitation = {
+  templateId: string;
+  text: string;
 };
 
 export type OpenL2CoachRequest = {

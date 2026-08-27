@@ -179,6 +179,17 @@ export const NOTIFICATION_TUNES: Record<string, BaseTune> = {
     harmonicVolume: 0.15
   },
 
+  /** Companion - a quiet two-note call that belongs only to L2 speaking first. */
+  companion: {
+    type: "arpeggio",
+    duration: 0.48,
+    notes: [659.25, 783.99], // E5 -> G5, warm minor third
+    noteDuration: 0.09,
+    noteGap: 0.16,
+    volume: 0.38,
+    meta: { finalRing: 0.28 },
+  },
+
   /** Success - positive, two ascending notes (upward = positivity per Material) */
   success: {
     type: "arpeggio",

@@ -33,6 +33,7 @@ export function generateSoundPack(
 
     // Notification sounds
     "notification.info": createSoundFromTune(NOTIFICATION_TUNES.info, instrument),
+    "notification.companion": createSoundFromTune(NOTIFICATION_TUNES.companion, instrument),
     "notification.success": createSoundFromTune(NOTIFICATION_TUNES.success, instrument),
     "notification.warning": createSoundFromTune(NOTIFICATION_TUNES.warning, instrument),
     "notification.error": createSoundFromTune(NOTIFICATION_TUNES.error, instrument),

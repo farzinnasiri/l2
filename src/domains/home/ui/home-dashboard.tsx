@@ -45,6 +45,7 @@ import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider"
 import { AvailabilityShortcut } from "@/domains/coach-access/ui/availability-shortcut";
 import { selectConsistencyMessage, selectHomeCompanionExpression, selectHomeGreeting } from "@/domains/home/model";
 import { useL2Surface } from "@/domains/l2-presence/client/presence-context";
+import { useProactiveHomeInvitation } from "@/domains/l2-presence/client/use-proactive-home-invitation";
 import type { OmnipresentCoachExperience } from "@/domains/l2-presence/model";
 import { useL2ExpressionSequence } from "@/platform/sensory/l2-face/use-l2-expression-sequence";
 import { FEATURES } from "@/constants/features";
@@ -297,11 +298,21 @@ function HomeL2Companion({
     data,
     coachLimited,
     scheduleNeedsReview,
+    learnerName,
 }: {
     data: DashboardData;
     coachLimited: boolean;
     scheduleNeedsReview: boolean;
+    learnerName?: string | null;
 }) {
+    const { language, learningProfileId, profile } = useLanguage();
+    const proactiveInvitation = useProactiveHomeInvitation({
+        enabled: FEATURES.PROACTIVE_HOME_INVITATIONS_ENABLED,
+        learningProfileId,
+        language,
+        proficiencyLevel: profile?.proficiencyLevel ?? 1,
+        learnerName,
+    });
     const [timeContext] = useState(() => {
         const now = new Date();
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -342,6 +353,7 @@ function HomeL2Companion({
         placeholder: "Ask about today…",
         expression,
         surface: { kind: "home", ...timeContext },
+        ...(proactiveInvitation ? { proactiveInvitation } : {}),
         prompts: [
             {
                 label: "Plan my next 10 minutes",
@@ -354,7 +366,7 @@ function HomeL2Companion({
                 quickAction: "home_minimum",
             },
         ],
-    }), [expression, timeContext]);
+    }), [expression, proactiveInvitation, timeContext]);
 
     useL2Surface(experience);
     return null;
@@ -628,6 +640,7 @@ export function HomeDashboard() {
                         data={data}
                         coachLimited={availability?.state === "limited"}
                         scheduleNeedsReview={Boolean(scheduleReview)}
+                        learnerName={learnerName}
                     />
                 )}
             </main>

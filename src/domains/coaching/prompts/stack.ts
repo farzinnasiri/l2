@@ -13,13 +13,14 @@ export type CoachPromptMessage = {
 export type CoachPromptStackInput = {
   profile: CoachProfile;
   learningLanguage: string;
+  adaptivePosture?: "learning_activity" | "open_conversation";
   flowPrompt: string;
   history?: CoachPromptMessage[];
   userMessage: string;
   extraSystemPrompts?: string[];
 };
 
-const COACH_PROMPT_STACK_VERSION = 7;
+const COACH_PROMPT_STACK_VERSION = 13;
 
 export function coachPromptTelemetry(messages: CoachPromptMessage[]) {
   const systemMessages = messages.filter((message) => message.role === "system");
@@ -33,22 +34,27 @@ export function coachPromptTelemetry(messages: CoachPromptMessage[]) {
     "prompt.profile_present": hasSection("ABOUT THE LEARNER"),
     "prompt.adaptive_policy_present": hasSection("HOW TO COACH THIS LEARNER"),
     "prompt.personality_present": hasSection("OPEN CONVERSATION"),
+    "prompt.conversation_recall_present": hasSection("PAST CONVERSATION EXCERPTS"),
     "prompt.surface_context_present": hasSection("WHAT THE LEARNER IS DOING IN L2:"),
     "prompt.scene_description_present": hasSection("CURRENT ACTIVITY: SCENE DESCRIPTION"),
   };
 }
 
-export function buildStableCoachContext(profile: CoachProfile, learningLanguage: string): CoachPromptMessage[] {
+export function buildStableCoachContext(
+  profile: CoachProfile,
+  learningLanguage: string,
+  adaptivePosture: "learning_activity" | "open_conversation" = "learning_activity",
+): CoachPromptMessage[] {
   return [
     { role: "system", content: BASE_COACH_SYSTEM_PROMPT },
     { role: "system", content: buildCoachProfileBlock(profile, learningLanguage) },
-    { role: "system", content: buildAdaptiveCoachPolicy(profile, learningLanguage) },
+    { role: "system", content: buildAdaptiveCoachPolicy(profile, learningLanguage, adaptivePosture) },
   ];
 }
 
 export function buildCoachPromptStack(input: CoachPromptStackInput): CoachPromptMessage[] {
   return [
-    ...buildStableCoachContext(input.profile, input.learningLanguage),
+    ...buildStableCoachContext(input.profile, input.learningLanguage, input.adaptivePosture),
     { role: "system", content: input.flowPrompt },
     ...(input.extraSystemPrompts ?? []).map((content) => ({ role: "system" as const, content })),
     ...(input.history ?? []),

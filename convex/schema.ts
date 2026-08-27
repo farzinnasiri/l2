@@ -819,11 +819,35 @@ export default defineSchema({
     sequence: v.optional(v.number()),
     clientTurnId: v.optional(v.string()),
     quickAction: v.optional(coachQuickActionValidator),
+    recallEligible: v.optional(v.boolean()),
     createdAt: v.number(),
   })
     .index("by_sessionId_and_createdAt", ["sessionId", "createdAt"])
     .index("by_sessionId_and_sequence", ["sessionId", "sequence"])
     .index("by_sessionId_and_clientTurnId", ["sessionId", "clientTurnId"]),
+
+  conversationRecallChunks: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    sourceConversationId: v.id("chatSessions"),
+    sourceUserMessageId: v.id("chatMessages"),
+    sourceAssistantMessageId: v.id("chatMessages"),
+    text: v.string(),
+    embedding: v.array(v.number()),
+    embeddingVersion: v.number(),
+    vectorPartition: v.optional(v.string()),
+    sourceCreatedAt: v.number(),
+  })
+    .index("by_sourceConversationId", ["sourceConversationId"])
+    .index("by_sourceUserMessageId", ["sourceUserMessageId"])
+    .searchIndex("search_text", {
+      searchField: "text",
+      filterFields: ["learningProfileId", "embeddingVersion"],
+    })
+    .vectorIndex("by_embedding", {
+      vectorField: "embedding",
+      dimensions: 1536,
+      filterFields: ["vectorPartition"],
+    }),
 
   guidedLearningSessions: defineTable({
     learningProfileId: v.id("learningProfiles"),

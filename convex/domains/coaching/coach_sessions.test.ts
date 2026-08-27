@@ -13,6 +13,7 @@ async function fixture() {
     const userId = await ctx.db.insert("users", {
       tokenIdentifier: "test|coach-session",
       clerkUserId: "coach-session",
+      displayName: "Farzin Test",
       role: "admin",
       createdAt: now,
       updatedAt: now,
@@ -163,6 +164,34 @@ describe("coach sessions", () => {
       learningProfileId,
     });
     expect(resolved?.id).toBe(session.id);
+  });
+
+  it("starts a visible General Conversation from a proactive invitation", async () => {
+    const { learner, learningProfileId } = await fixture();
+    const session = await learner.mutation(api.domains.coaching.interface.createProactiveGeneral, {
+      learningProfileId,
+      templateId: "it-morning-name",
+    });
+
+    expect(session).toMatchObject({ mode: "general", origin: "chat", historyVisible: true });
+    await expect(learner.query(api.domains.coaching.interface.listTurns, {
+      coachSessionId: session.id,
+    })).resolves.toMatchObject([
+      { role: "assistant", content: "Ciaooo Farzin, come va stamattina?", sequence: 0 },
+    ]);
+  });
+
+  it("promotes a mascot conversation into visible General Conversation history", async () => {
+    const { learner, learningProfileId } = await fixture();
+    const surfaceSession = await learner.mutation(api.domains.coaching.interface.createSurfaceGeneral, {
+      learningProfileId,
+    });
+
+    expect(surfaceSession).toMatchObject({ origin: "surface", historyVisible: false });
+    const continued = await learner.mutation(api.domains.coaching.interface.continueSurfaceGeneral, {
+      coachSessionId: surfaceSession.id,
+    });
+    expect(continued).toMatchObject({ origin: "chat", historyVisible: true });
   });
 
   it("resolves the linked conversation for Reading Lab chat turns", async () => {
@@ -539,6 +568,128 @@ describe("coach sessions", () => {
       learnerContent: "Continuiamo",
       coachContent: "Certo!",
     })).resolves.toMatchObject({ turnCount: 31 });
+  });
+
+  it("stores one idempotent recall chunk for an eligible completed turn", async () => {
+    const { t, learner, learningProfileId, termIds } = await fixture();
+    const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
+    const turn = await learner.mutation(internal.domains.coaching.interface.appendTurn, {
+      coachSessionId: session.id,
+      clientTurnId: "recall-source",
+      expectedTurnCount: 0,
+      learnerContent: "I am currently in Prague.",
+      coachContent: "How is Prague treating you?",
+      indexForRecall: true,
+    });
+    expect(turn.assistantMessage).not.toBeNull();
+    const assistantMessage = turn.assistantMessage!;
+    const sourceArgs = {
+      sourceConversationId: session.generalConversationId!,
+      sourceUserMessageId: turn.userMessage._id,
+      sourceAssistantMessageId: assistantMessage._id,
+    };
+    await expect(learner.query(internal.domains.coaching.recall.interface.loadSource, {
+      ...sourceArgs,
+      embeddingVersion: 1,
+    })).resolves.toMatchObject({
+      kind: "ready",
+      learningProfileId,
+      text: "I am currently in Prague.",
+    });
+
+    const embedding = Array.from({ length: 1536 }, () => 0);
+    await learner.mutation(internal.domains.coaching.recall.interface.storeChunk, {
+      ...sourceArgs,
+      embedding,
+      embeddingVersion: 1,
+    });
+    await learner.mutation(internal.domains.coaching.recall.interface.storeChunk, {
+      ...sourceArgs,
+      embedding,
+      embeddingVersion: 1,
+    });
+    const chunks = await t.run(async (ctx) => ctx.db.query("conversationRecallChunks").take(2));
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0]).toMatchObject({
+      learningProfileId,
+      sourceConversationId: session.generalConversationId,
+      sourceUserMessageId: turn.userMessage._id,
+      sourceAssistantMessageId: assistantMessage._id,
+      embeddingVersion: 1,
+      vectorPartition: `${learningProfileId}:v1`,
+      text: "I am currently in Prague.",
+    });
+
+    const current = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
+    const candidates = await learner.query(internal.domains.coaching.recall.interface.loadCandidates, {
+      currentConversationId: current.generalConversationId!,
+      expectedLearningProfileId: learningProfileId,
+      searchText: "",
+      vectorIds: [chunks[0]._id],
+      embeddingVersion: 1,
+      oldestSourceCreatedAt: 0,
+    });
+    expect(candidates.vector).toHaveLength(1);
+
+    await expect(learner.query(internal.domains.coaching.recall.interface.loadCandidates, {
+      currentConversationId: current.generalConversationId!,
+      expectedLearningProfileId: learningProfileId,
+      searchText: "",
+      vectorIds: [chunks[0]._id],
+      embeddingVersion: 2,
+      oldestSourceCreatedAt: 0,
+    })).resolves.toEqual({ lexical: [], vector: [] });
+
+    await expect(learner.query(internal.domains.coaching.recall.interface.loadCandidates, {
+      currentConversationId: current.generalConversationId!,
+      expectedLearningProfileId: learningProfileId,
+      searchText: "",
+      vectorIds: [chunks[0]._id],
+      embeddingVersion: 1,
+      oldestSourceCreatedAt: chunks[0].sourceCreatedAt + 1,
+    })).resolves.toEqual({ lexical: [], vector: [] });
+
+    await learner.mutation(api.domains.coaching.interface.setConversationFocus, {
+      coachSessionId: current.id,
+      focus: { kind: "terms", source: "composer", termIds: [termIds[0]] },
+    });
+    await expect(learner.query(internal.domains.coaching.recall.interface.loadCandidates, {
+      currentConversationId: current.generalConversationId!,
+      expectedLearningProfileId: learningProfileId,
+      searchText: "",
+      vectorIds: [chunks[0]._id],
+      embeddingVersion: 1,
+      oldestSourceCreatedAt: 0,
+    })).resolves.toEqual({ lexical: [], vector: [] });
+
+    const surface = await learner.mutation(api.domains.coaching.interface.createSurfaceGeneral, { learningProfileId });
+    await expect(learner.query(internal.domains.coaching.recall.interface.loadCandidates, {
+      currentConversationId: surface.generalConversationId!,
+      expectedLearningProfileId: learningProfileId,
+      searchText: "",
+      vectorIds: [chunks[0]._id],
+      embeddingVersion: 1,
+      oldestSourceCreatedAt: 0,
+    })).resolves.toEqual({ lexical: [], vector: [] });
+  });
+
+  it("rejects surface turns as recall sources", async () => {
+    const { learner, learningProfileId } = await fixture();
+    const surface = await learner.mutation(api.domains.coaching.interface.createSurfaceGeneral, { learningProfileId });
+    const turn = await learner.mutation(internal.domains.coaching.interface.appendTurn, {
+      coachSessionId: surface.id,
+      clientTurnId: "surface-recall-source",
+      expectedTurnCount: 0,
+      learnerContent: "This stays in the surface conversation.",
+      coachContent: "Surface reply.",
+    });
+    expect(turn.assistantMessage).not.toBeNull();
+    await expect(learner.query(internal.domains.coaching.recall.interface.loadSource, {
+      sourceConversationId: surface.generalConversationId!,
+      sourceUserMessageId: turn.userMessage._id,
+      sourceAssistantMessageId: turn.assistantMessage!._id,
+      embeddingVersion: 1,
+    })).resolves.toEqual({ kind: "ineligible" });
   });
 
   it("does not expose or mutate another learner's coach session", async () => {

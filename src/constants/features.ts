@@ -7,6 +7,8 @@ export const FEATURES = {
     COACH_FACE_ENABLED: true,
     /** Let the floating L2 coach answer with validated page context */
     OMNIPRESENT_COACH_AI_ENABLED: true,
+    /** Let L2 occasionally invite the learner into a Home conversation */
+    PROACTIVE_HOME_INVITATIONS_ENABLED: true,
     /** Text-to-Speech functionality for terms and sentences */
     TTS_ENABLED: true,
     /** Import user-provided material into the shared reading experience */

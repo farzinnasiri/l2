@@ -28,6 +28,7 @@ The coaching prompt stack is in `src/domains/coaching/prompts/`:
 - `adaptive-policy.prompt.ts` - proficiency and learner-specific policy
 - `flow.prompt.ts` - feature and session-specific coaching instructions
 - `general-conversation.prompt.ts` - general chat personality adjustments
+- `conversation-recall.prompt.ts` - relevant, source-backed excerpts from earlier ordinary General Conversations
 - `quick-action.prompt.ts` - focused instructions for learner-invoked coach actions
 - `conversation-focus.prompt.ts` - reading and term focus context
 - `stack.ts` - prompt assembly and development logging

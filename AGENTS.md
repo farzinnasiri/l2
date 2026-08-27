@@ -30,12 +30,20 @@ Do not introduce new root-level modules, cross-domain shortcuts, or parallel abs
 ## Commands
 
 ```bash
-npm install
-npm run dev
-npm run lint
-npm run build
+make install
+make dev
+make lint
+make test
+make build
 npx convex dev
 ```
+
+### Local development URL
+
+- Start the frontend with `make dev`; the Makefile runs it through Portless.
+- Open `https://l2.localhost`; treat this as the canonical browser URL for local QA.
+- Do not choose or hard-code a localhost port. Portless assigns the internal port and keeps this project's browser origin isolated from the other local apps.
+- Keep `make dev` running for the duration of browser testing. Use the direct `npm run dev` command only when specifically diagnosing Portless itself.
 
 ## Deployment
 

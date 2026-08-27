@@ -28,6 +28,183 @@
     max-height 160ms var(--ease-out-quint);
 }
 
+.companionPresence {
+  --invitation-direction: -1;
+  transform-origin: 50% 58%;
+}
+
+.companionPresence[data-edge="left"] {
+  --invitation-direction: 1;
+}
+
+.companionPresence[data-inviting="true"] {
+  animation: companion-notice 600ms var(--ease-in-out-quint) both;
+}
+
+@keyframes companion-notice {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+
+  30% {
+    transform:
+      translate3d(calc(var(--invitation-direction) * 4px), -2px, 0)
+      rotate(calc(var(--invitation-direction) * 4deg));
+  }
+
+  62% {
+    transform:
+      translate3d(calc(var(--invitation-direction) * -2px), 1px, 0)
+      rotate(calc(var(--invitation-direction) * -2deg));
+  }
+
+  82% {
+    transform:
+      translate3d(calc(var(--invitation-direction) * 1px), 0, 0)
+      rotate(calc(var(--invitation-direction) * 1deg));
+  }
+}
+
+.invitation {
+  --anchor-left: calc(100vw - 98px);
+  --anchor-top: 160px;
+  --anchor-size: 82px;
+  position: fixed;
+  isolation: isolate;
+  z-index: 64;
+  top: var(--anchor-top);
+  display: flex;
+  width: min(17rem, calc(100vw - 8.5rem));
+  min-height: 4.5rem;
+  border: 1px solid color-mix(in oklch, var(--border) 88%, var(--foreground) 12%);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow:
+    0 10px 28px color-mix(in oklch, var(--foreground) 11%, transparent),
+    0 1px 3px color-mix(in oklch, var(--foreground) 7%, transparent);
+  transform-origin: center;
+}
+
+.invitation::before {
+  position: absolute;
+  z-index: 0;
+  width: 14px;
+  height: 14px;
+  background: var(--card);
+  content: "";
+}
+
+.invitationAction {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  border-radius: inherit;
+  padding: 14px 42px 13px 16px;
+  text-align: left;
+  transition: background-color 160ms var(--ease-out-quint);
+}
+
+.invitationAction:disabled {
+  opacity: 0.6;
+}
+
+.invitationAction:focus-visible,
+.invitationDismiss:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.invitationCopy {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: var(--foreground);
+  font-size: 0.9375rem;
+  font-weight: 550;
+  line-height: 1.35;
+}
+
+.invitationReply {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.invitationDismiss {
+  position: absolute;
+  z-index: 2;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 9999px;
+  color: var(--muted-foreground);
+  transition:
+    background-color 160ms var(--ease-out-quint),
+    color 160ms var(--ease-out-quint);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .invitationAction:hover {
+    background: color-mix(in oklch, var(--muted) 58%, transparent);
+  }
+
+  .invitationDismiss:hover {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+}
+
+.invitation[data-edge="left"] {
+  right: auto;
+  left: calc(var(--anchor-left) + var(--anchor-size) + 14px);
+}
+
+.invitation[data-edge="left"]::before {
+  top: 50%;
+  left: -8px;
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 88%, var(--foreground) 12%);
+  border-left: 1px solid color-mix(in oklch, var(--border) 88%, var(--foreground) 12%);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.invitation[data-edge="right"] {
+  right: calc(100vw - var(--anchor-left) + 14px);
+  left: auto;
+}
+
+.invitation[data-edge="right"]::before {
+  top: 50%;
+  right: -8px;
+  border-right: 1px solid color-mix(in oklch, var(--border) 88%, var(--foreground) 12%);
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 88%, var(--foreground) 12%);
+  transform: translateY(-50%) rotate(-45deg);
+}
+
+.invitation[data-edge="top"] {
+  top: calc(var(--anchor-top) + var(--anchor-size) + 14px);
+  right: auto;
+  left: clamp(12px, var(--anchor-left), calc(100vw - min(17rem, calc(100vw - 8.5rem)) - 12px));
+}
+
+.invitation[data-edge="top"]::before {
+  top: -8px;
+  left: 50%;
+  border-top: 1px solid color-mix(in oklch, var(--border) 88%, var(--foreground) 12%);
+  border-left: 1px solid color-mix(in oklch, var(--border) 88%, var(--foreground) 12%);
+  transform: translateX(-50%) rotate(45deg);
+}
+
 .panel[data-expanded="true"] {
   --panel-width: 32rem;
   --panel-half-width: 16rem;
@@ -101,5 +278,11 @@
 
   .panel[data-edge][data-expanded="true"] {
     max-height: min(40rem, calc(100dvh - 9rem - env(safe-area-inset-bottom)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .companionPresence[data-inviting="true"] {
+    animation: none;
   }
 }

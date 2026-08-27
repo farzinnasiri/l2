@@ -23,7 +23,11 @@ describe("AI model policy", () => {
       model: "gpt-5.6-luna",
       reasoningEffort: "low",
     });
-    expect(STANDARD_AI_MODEL_POLICY.version).toBe(5);
+    expect(STANDARD_AI_MODEL_POLICY.version).toBe(6);
+    expect(aiModelRoute("generalConversation").primary).toEqual({
+      provider: "openrouter",
+      model: "x-ai/grok-4.6",
+    });
     expect(aiImageModelRoute("sceneDescriptionImage")).toEqual({
       provider: "openrouter",
       model: "google/gemini-3.1-flash-lite-image",

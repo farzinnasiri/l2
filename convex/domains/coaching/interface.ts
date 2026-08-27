@@ -20,6 +20,11 @@ import {
 } from "./sessions";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { appendCoachTurn, getCoachTurnByClientId } from "./turns";
+import {
+  proactiveInvitationTemplateById,
+  firstNameForProactiveInvitation,
+  renderProactiveInvitation,
+} from "../../../src/domains/l2-presence/proactive-invitations";
 
 const DEFAULT_TURN_MESSAGE_LIMIT = 60;
 
@@ -69,6 +74,76 @@ const createSurfaceGeneral = mutation({
     if (!coachSession) throw new ConvexError("Coach session was not created");
     const view = await loadCoachSessionView(ctx, coachSession);
     if (!view) throw new ConvexError("Coach session was not created");
+    return view;
+  },
+});
+
+const createProactiveGeneral = mutation({
+  args: {
+    learningProfileId: v.id("learningProfiles"),
+    templateId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const template = proactiveInvitationTemplateById(args.templateId);
+    if (!template
+      || template.language !== learningProfile.language
+      || template.minLevel > (learningProfile.proficiency ?? 1)) {
+      throw new ConvexError("Proactive invitation is unavailable");
+    }
+    const user = await ctx.db.get(userId);
+    if (template.requiresName && !firstNameForProactiveInvitation(user?.displayName)) {
+      throw new ConvexError("Proactive invitation is unavailable");
+    }
+
+    const { coachSessionId, generalConversationId } = await createGeneralCoachSession(ctx, learningProfile._id);
+    const now = Date.now();
+    await Promise.all([
+      ctx.db.insert("chatMessages", {
+        sessionId: generalConversationId,
+        role: "assistant",
+        content: renderProactiveInvitation(template, user?.displayName),
+        sequence: 0,
+        createdAt: now,
+      }),
+      ctx.db.patch(generalConversationId, { updatedAt: now }),
+      ctx.db.patch(coachSessionId, { historyVisible: true, updatedAt: now }),
+    ]);
+    await emitSuccess(ctx, "chat_session_create", String(userId), {
+      "chat.session_id": String(generalConversationId),
+      "chat.origin": "proactive_home_invitation",
+      "proactive_invitation.template_id": template.id,
+    });
+    const coachSession = await ctx.db.get(coachSessionId);
+    if (!coachSession) throw new ConvexError("Coach session was not created");
+    const view = await loadCoachSessionView(ctx, coachSession);
+    if (!view) throw new ConvexError("Coach session was not created");
+    return view;
+  },
+});
+
+const continueSurfaceGeneral = mutation({
+  args: { coachSessionId: v.id("coachSessions") },
+  handler: async (ctx, args) => {
+    const { userId, coachSession, generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
+    if (coachSession.mode !== "general" || !generalConversation) {
+      throw new ConvexError("General conversation not found");
+    }
+    if ((coachSession.origin ?? "chat") === "surface") {
+      const now = Date.now();
+      await Promise.all([
+        ctx.db.patch(coachSession._id, { origin: "chat", historyVisible: true, updatedAt: now }),
+        ctx.db.patch(generalConversation._id, { updatedAt: now }),
+      ]);
+      await emitSuccess(ctx, "omnipresent_coach_continue", String(userId), {
+        "chat.session_id": String(generalConversation._id),
+        "coach.session_id": String(coachSession._id),
+      });
+    }
+    const updated = await ctx.db.get(coachSession._id);
+    if (!updated) throw new ConvexError("Coach session not found");
+    const view = await loadCoachSessionView(ctx, updated);
+    if (!view) throw new ConvexError("General conversation not found");
     return view;
   },
 });
@@ -292,6 +367,8 @@ const getLaunchContext = internalQuery({
       coachSessionId: coachSession._id,
       generalConversationId: generalConversation._id,
       learningProfileId: learningProfile._id,
+      mode: coachSession.mode,
+      origin: coachSession.origin ?? "chat",
     };
   },
 });
@@ -326,6 +403,7 @@ const appendTurn = internalMutation({
     coachExpression: v.optional(l2ExpressionValidator),
     accessClaimId: v.optional(v.id("coachAccessClaims")),
     showInHistory: v.optional(v.boolean()),
+    indexForRecall: v.optional(v.boolean()),
     quickAction: v.optional(coachQuickActionValidator),
   },
   handler: async (ctx, args) => {
@@ -339,6 +417,8 @@ export {
   get,
   createGeneral,
   createSurfaceGeneral,
+  createProactiveGeneral,
+  continueSurfaceGeneral,
   createFocusedGeneral,
   getConversationFocus,
   setConversationFocus,

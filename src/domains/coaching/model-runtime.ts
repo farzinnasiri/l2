@@ -40,6 +40,15 @@ export type ResolvedConversationFocus =
       reading: Doc<"digestItems">;
     };
 
+export type ConversationRecallContext = {
+  excerpts: Array<{
+    id: string;
+    sourceConversationId: string;
+    sourceCreatedAt: number;
+    text: string;
+  }>;
+};
+
 export type CoachFlowContext =
   | { kind: "general" }
   | { kind: "scene_description"; session: Doc<"sceneDescriptionSessions"> }
@@ -91,4 +100,5 @@ export type CoachTurnContext = {
   openingInstruction?: string;
   coachBrief?: string;
   surfaceContext?: CoachSurfaceContext;
+  conversationRecall?: ConversationRecallContext;
 };

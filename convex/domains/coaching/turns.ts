@@ -1,6 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import { internal } from "../../_generated/api";
 import { markCoachResultPersisted } from "../coach_access/claims";
 import type { CoachQuickAction } from "../../../src/domains/coaching/model-runtime";
 
@@ -34,6 +35,7 @@ export async function appendCoachTurn(
     coachExpression?: Doc<"chatMessages">["expression"];
     accessClaimId?: Id<"coachAccessClaims">;
     showInHistory?: boolean;
+    indexForRecall?: boolean;
     quickAction?: CoachQuickAction;
   },
 ) {
@@ -60,6 +62,7 @@ export async function appendCoachTurn(
     sequence,
     clientTurnId: input.clientTurnId,
     quickAction: input.quickAction,
+    recallEligible: input.indexForRecall || undefined,
     createdAt: now,
   });
   const coachMessageId = await ctx.db.insert("chatMessages", {
@@ -84,6 +87,13 @@ export async function appendCoachTurn(
     capabilities: ["general_conversation", "conversation_focus", "reading_lab_discuss", "scene_description_turn"],
     accessKey: `chat:${generalConversation._id}:${input.clientTurnId}`,
   });
+  if (input.indexForRecall) {
+    await ctx.scheduler.runAfter(0, internal.domains.coaching.recall.actions.indexCompletedTurn, {
+      sourceConversationId: generalConversation._id,
+      sourceUserMessageId: learnerMessageId,
+      sourceAssistantMessageId: coachMessageId,
+    });
+  }
   return {
     userMessage: (await ctx.db.get(learnerMessageId))!,
     assistantMessage: await ctx.db.get(coachMessageId),

@@ -79,7 +79,10 @@ export type WideEventType =
     | 'chat_focus_attach'
     | 'chat_focus_remove'
     | 'chat_focus_opening'
+    | 'conversation_recall_index'
     | 'omnipresent_coach_interaction'
+    | 'omnipresent_coach_continue'
+    | 'proactive_l2_invitation'
     | 'production_assistance'
     // Roleplay
     | 'roleplay_scenario_generate'

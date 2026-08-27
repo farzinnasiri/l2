@@ -57,6 +57,67 @@ describe("generateCoachReply", () => {
       { role: "assistant", content: "Che cosa vedi?" },
       { role: "user", content: "Aiutami a iniziare." },
     ]);
+    const adaptivePolicy = messages.find((message) => message.role === "system" && message.content.startsWith("HOW TO COACH THIS LEARNER"));
+    expect(adaptivePolicy?.content).toContain("Express the learner's selected Coach Style only through the conversational texture");
+    expect(adaptivePolicy?.content).not.toContain("corrects less for formal accuracy");
+  });
+
+  it("adds source-backed recall only when retrieval supplies excerpts", async () => {
+    mockedRunGeneralConversationTurn.mockResolvedValue({ content: "E allora, com'è andato il colloquio?" });
+
+    await generateCoachReply({
+      profile,
+      learningLanguage: "it",
+      flow: { kind: "general" },
+      history: [],
+      userMessage: "Ciao",
+      conversationRecall: {
+        excerpts: [{
+          id: "chunk-1",
+          sourceConversationId: "conversation-1",
+          sourceCreatedAt: Date.UTC(2026, 7, 22, 18),
+          text: "Learner said:\nIl colloquio è lunedì.",
+        }],
+      },
+    });
+
+    const withHistory = mockedRunGeneralConversationTurn.mock.calls[0]?.[0] ?? [];
+    expect(withHistory.some((message) => message.role === "system" && message.content.startsWith("PAST CONVERSATION EXCERPTS"))).toBe(true);
+    expect(withHistory.some((message) => message.role === "system" && message.content.includes("Il colloquio è lunedì."))).toBe(true);
+
+    mockedRunGeneralConversationTurn.mockClear();
+    await generateCoachReply({
+      profile,
+      learningLanguage: "it",
+      flow: { kind: "general" },
+      history: [],
+      userMessage: "Ciao",
+      conversationRecall: { excerpts: [] },
+    });
+    const withoutSources = mockedRunGeneralConversationTurn.mock.calls[0]?.[0] ?? [];
+    expect(withoutSources.some((message) => message.role === "system" && message.content.startsWith("PAST CONVERSATION EXCERPTS"))).toBe(false);
+
+    mockedRunGeneralConversationTurn.mockClear();
+    await generateCoachReply({
+      profile,
+      learningLanguage: "it",
+      flow: { kind: "general" },
+      history: [],
+      userMessage: "Cosa significa?",
+      surfaceContext: {
+        version: 2,
+        kind: "reading",
+        label: "Reading",
+        facts: [],
+        transientState: [],
+        material: [],
+        omissions: [],
+        diagnostics: { characters: 0, truncated: false, omissionCodes: [] },
+        resolvedAt: 1,
+      },
+    });
+    const contextual = mockedRunGeneralConversationTurn.mock.calls[0]?.[0] ?? [];
+    expect(contextual.some((message) => message.role === "system" && message.content.startsWith("PAST CONVERSATION EXCERPTS"))).toBe(false);
   });
 
   it("preserves the expression returned by the Scene Description coach", async () => {

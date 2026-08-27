@@ -18,6 +18,7 @@ export type {
 export const SPECIALIZED_AI_MODELS = {
   transcription: "gpt-4o-transcribe",
   speech: "gpt-4o-mini-tts",
+  conversationRecallEmbedding: "text-embedding-3-small",
 } as const;
 
 export const OPENAI_TTS_VOICE_MAP: Record<string, string> = {

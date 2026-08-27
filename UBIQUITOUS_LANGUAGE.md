@@ -154,6 +154,11 @@
   terms or one reading owned by the same learning profile.
 - A **General Conversation** may begin in the primary coach workspace or as a
   **Contextual Coach Conversation** on a **Product Surface**.
+- An ordinary **General Conversation** may receive a bounded read-time projection
+  of learner-authored source Coach Turns from recent ordinary General
+  Conversations in the same Learning Profile. Other Coach Session modes,
+  Conversation Focus, and Product Surfaces do not contribute cross-session
+  conversation history.
 - A **Product Surface** contributes a typed reference; its owning backend domain
   resolves the **Surface Context** when L2 needs to respond.
 - **Production Assistance** may use the current conversation or learning target

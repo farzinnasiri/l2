@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowDown, ArrowUp, Loader2, Maximize2, Mic, Minimize2, Square, X } from "lucide-react";
-import { useAction } from "convex/react";
+import { ArrowDown, ArrowRight, ArrowUp, Loader2, Maximize2, Mic, Minimize2, Square, X } from "lucide-react";
+import { useAction, useMutation } from "convex/react";
 import { toast } from "sonner";
 import type {
   CoachSurfaceRef,
@@ -35,6 +36,32 @@ import { api } from "../../../../convex/_generated/api";
 import styles from "./omnipresent-coach.module.css";
 import { useSurfaceCoachSession } from "@/domains/l2-presence/client/use-surface-coach-session";
 import { createWideEvent } from "@/platform/observability/wide-events";
+import { setStoredCoachMode, setStoredCoachSession } from "@/domains/coaching/client/session-storage";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
+
+function invitationEntryTransform(edge: L2CompanionAnchor["edge"]) {
+  if (edge === "left") return "translate3d(-12px, 0, 0) scale(0.96)";
+  if (edge === "top") return "translate3d(0, -12px, 0) scale(0.96)";
+  return "translate3d(12px, 0, 0) scale(0.96)";
+}
+
+function scheduleWhenDocumentVisible(callback: () => void, delay: number) {
+  let timer: number | null = null;
+  const run = () => {
+    if (document.visibilityState !== "visible") return;
+    document.removeEventListener("visibilitychange", run);
+    callback();
+  };
+  timer = window.setTimeout(() => {
+    timer = null;
+    if (document.visibilityState === "visible") callback();
+    else document.addEventListener("visibilitychange", run);
+  }, delay);
+  return () => {
+    if (timer !== null) window.clearTimeout(timer);
+    document.removeEventListener("visibilitychange", run);
+  };
+}
 
 export function OmnipresentCoach({
   experience,
@@ -58,8 +85,12 @@ export function OmnipresentCoach({
   const atLatestRef = useRef(true);
   const previousVisibleMessageCountRef = useRef(0);
   const openedAtRef = useRef<number | null>(null);
+  const trackedInvitationRef = useRef<string | null>(null);
+  const soundedInvitationRef = useRef<string | null>(null);
   const reduceMotion = useReducedMotion();
-  const { language } = useLanguage();
+  const router = useRouter();
+  const { playSound } = useSoundEffects();
+  const { language, learningProfileId } = useLanguage();
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [anchor, setAnchor] = useState<L2CompanionAnchor>({ edge: "right", left: 0, top: 160, size: 82 });
@@ -68,11 +99,16 @@ export function OmnipresentCoach({
   const [transcribing, setTranscribing] = useState(false);
   const [atLatest, setAtLatest] = useState(true);
   const [newMessageCount, setNewMessageCount] = useState(0);
-  const { messages, responding, send } = useSurfaceCoachSession({
+  const [dismissedInvitationId, setDismissedInvitationId] = useState<string | null>(null);
+  const [startingConversation, setStartingConversation] = useState(false);
+  const [continuingConversation, setContinuingConversation] = useState(false);
+  const { coachSessionId, messages, responding, send } = useSurfaceCoachSession({
     scopeKey,
     surface,
   });
   const transcribeAudio = useAction(api.platform.ai.interface.transcribe);
+  const createProactiveGeneral = useMutation(api.domains.coaching.interface.createProactiveGeneral);
+  const continueSurfaceGeneral = useMutation(api.domains.coaching.interface.continueSurfaceGeneral);
   const {
     isRecording,
     startRecording,
@@ -87,6 +123,54 @@ export function OmnipresentCoach({
   const placeholder = activation?.placeholder ?? experience.placeholder;
   const prompts = activation?.prompts ?? experience.prompts;
   const visibleMessageCount = messages.reduce((count, message) => count + (message.pending ? 0 : 1), 0);
+  const proactiveInvitation = experience.proactiveInvitation;
+  const showProactiveInvitation = Boolean(
+    proactiveInvitation
+    && proactiveInvitation.templateId !== dismissedInvitationId
+    && !open
+    && !dragging,
+  );
+
+  const trackProactiveInvitation = useCallback((
+    action: "shown" | "dismissed" | "superseded" | "accepted" | "accept_failed",
+    source?: "dismiss_button" | "mascot_open" | "mascot_drag",
+  ) => {
+    const event = createWideEvent("proactive_l2_invitation")
+      .set("proactive_invitation.action", action)
+      .set("proactive_invitation.template_id", proactiveInvitation?.templateId ?? "none")
+      .set("surface.kind", surface.kind);
+    if (source) event.set("proactive_invitation.disposition_source", source);
+    if (learningProfileId) event.setUser(learningProfileId);
+    if (action === "accept_failed") event.failure("Proactive conversation could not start");
+    else event.success();
+    event.emit();
+  }, [learningProfileId, proactiveInvitation?.templateId, surface.kind]);
+
+  useEffect(() => {
+    if (
+      !showProactiveInvitation
+      || !proactiveInvitation
+      || trackedInvitationRef.current === proactiveInvitation.templateId
+    ) return;
+
+    return scheduleWhenDocumentVisible(() => {
+      trackedInvitationRef.current = proactiveInvitation.templateId;
+      trackProactiveInvitation("shown");
+    }, reduceMotion ? 0 : 260);
+  }, [proactiveInvitation, reduceMotion, showProactiveInvitation, trackProactiveInvitation]);
+
+  useEffect(() => {
+    if (
+      !showProactiveInvitation
+      || !proactiveInvitation
+      || soundedInvitationRef.current === proactiveInvitation.templateId
+    ) return;
+
+    return scheduleWhenDocumentVisible(() => {
+      soundedInvitationRef.current = proactiveInvitation.templateId;
+      playSound("notification.companion");
+    }, reduceMotion ? 0 : 260);
+  }, [playSound, proactiveInvitation, reduceMotion, showProactiveInvitation]);
 
   const trackPanelInteraction = useCallback((action: "open" | "close" | "expand" | "shrink", source: string) => {
     const event = createWideEvent("omnipresent_coach_interaction")
@@ -230,6 +314,10 @@ export function OmnipresentCoach({
   const handleDraggingChange = (nextDragging: boolean) => {
     setDragging(nextDragging);
     if (!nextDragging) return;
+    if (proactiveInvitation && proactiveInvitation.templateId !== dismissedInvitationId) {
+      setDismissedInvitationId(proactiveInvitation.templateId);
+      trackProactiveInvitation("superseded", "mascot_drag");
+    }
     if (isRecording) cancelRecording();
     if (open) trackPanelInteraction("close", "drag_start");
     setOpen(false);
@@ -238,8 +326,45 @@ export function OmnipresentCoach({
   const toggleCoach = () => {
     if (open) closeCoach("mascot");
     else {
+      if (proactiveInvitation && proactiveInvitation.templateId !== dismissedInvitationId) {
+        setDismissedInvitationId(proactiveInvitation.templateId);
+        trackProactiveInvitation("superseded", "mascot_open");
+      }
       trackPanelInteraction("open", "mascot");
       setOpen(true);
+    }
+  };
+
+  const startProactiveConversation = async () => {
+    if (!learningProfileId || !proactiveInvitation || startingConversation) return;
+    setStartingConversation(true);
+    try {
+      const session = await createProactiveGeneral({
+        learningProfileId,
+        templateId: proactiveInvitation.templateId,
+      });
+      trackProactiveInvitation("accepted");
+      setStoredCoachSession(session.id);
+      setStoredCoachMode("general");
+      router.push("/chat");
+    } catch {
+      trackProactiveInvitation("accept_failed");
+      toast.error("Could not start that conversation. Try again.");
+      setStartingConversation(false);
+    }
+  };
+
+  const moveConversationToChat = async () => {
+    if (!coachSessionId || continuingConversation || responding) return;
+    setContinuingConversation(true);
+    try {
+      const session = await continueSurfaceGeneral({ coachSessionId });
+      setStoredCoachSession(session.id);
+      setStoredCoachMode("general");
+      router.push("/chat");
+    } catch {
+      toast.error("Could not move this conversation to chat. Try again.");
+      setContinuingConversation(false);
     }
   };
 
@@ -292,13 +417,86 @@ export function OmnipresentCoach({
         controls={panelId}
         label={open ? "Close L2 coach" : `Ask L2 about ${contextLabel.toLowerCase()}`}
       >
-        <L2Face
-          expression={responding
-            ? "thinking"
-            : [...messages].reverse().find((message) => message.speaker === "l2" && message.expression)?.expression ?? expression}
-          size="presence"
-        />
+        <div
+          className={styles.companionPresence}
+          data-edge={anchor.edge}
+          data-inviting={showProactiveInvitation || undefined}
+        >
+          <L2Face
+            expression={responding
+              ? "thinking"
+              : showProactiveInvitation
+                ? "happy"
+                : [...messages].reverse().find((message) => message.speaker === "l2" && message.expression)?.expression ?? expression}
+            size="presence"
+          />
+        </div>
       </DraggableL2Companion>
+
+      <AnimatePresence>
+        {showProactiveInvitation && proactiveInvitation && (
+          <motion.aside
+            aria-label="Conversation invitation from L2"
+            data-edge={anchor.edge}
+            className={styles.invitation}
+            style={{
+              "--anchor-left": `${anchor.left}px`,
+              "--anchor-top": `${anchor.top}px`,
+              "--anchor-size": `${anchor.size}px`,
+            } as React.CSSProperties}
+            initial={reduceMotion
+              ? { opacity: 0 }
+              : { opacity: 0, transform: invitationEntryTransform(anchor.edge) }}
+            animate={{ opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }}
+            exit={reduceMotion
+              ? { opacity: 0 }
+              : { opacity: 0, transform: invitationEntryTransform(anchor.edge) }}
+            transition={{
+              duration: reduceMotion ? 0.16 : 0.28,
+              delay: reduceMotion ? 0 : 0.26,
+              ease: [0.23, 1, 0.32, 1],
+            }}
+          >
+            <span className="sr-only" role="status">{proactiveInvitation.text}</span>
+            <button
+              type="button"
+              onClick={() => void startProactiveConversation()}
+              disabled={startingConversation}
+              className={styles.invitationAction}
+            >
+              <motion.span
+                className={styles.invitationCopy}
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translate3d(0, 4px, 0)" }}
+                animate={{ opacity: 1, transform: "translate3d(0, 0, 0)" }}
+                transition={{
+                  duration: reduceMotion ? 0.16 : 0.22,
+                  delay: reduceMotion ? 0 : 0.46,
+                  ease: [0.23, 1, 0.32, 1],
+                }}
+              >
+                <span>{proactiveInvitation.text}</span>
+                <span className={styles.invitationReply}>
+                  Reply
+                  {startingConversation
+                    ? <Loader2 className="size-3.5 animate-spin" />
+                    : <ArrowRight className="size-3.5" />}
+                </span>
+              </motion.span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDismissedInvitationId(proactiveInvitation.templateId);
+                trackProactiveInvitation("dismissed", "dismiss_button");
+              }}
+              className={styles.invitationDismiss}
+              aria-label="Dismiss L2 invitation"
+            >
+              <X className="size-3.5" />
+            </button>
+          </motion.aside>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {open && (
@@ -354,6 +552,19 @@ export function OmnipresentCoach({
                 <X className="size-4" />
               </button>
             </header>
+
+            {coachSessionId && messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void moveConversationToChat()}
+                disabled={responding || continuingConversation}
+                className="flex items-center justify-center gap-2 border-b border-border/70 px-4 py-2.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-surface disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                {continuingConversation ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                Continue in General Conversation
+                {!continuingConversation ? <ArrowRight className="size-3.5" /> : null}
+              </button>
+            )}
 
             <AnimatePresence initial={false}>
               {showPrompts && (

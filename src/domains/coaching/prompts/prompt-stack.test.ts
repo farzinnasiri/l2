@@ -16,7 +16,7 @@ function profile(overrides: Partial<CoachProfile> = {}) {
     learningLanguage: "it",
     proficiencyLevel: 1,
     interestAreas: ["social_life"],
-    interests: [],
+    interests: ["formula_one"],
     coachStyle: 1,
     learningGoals: [1],
     trainingRhythm: [],
@@ -47,7 +47,8 @@ describe("coach prompt stack", () => {
     expect(prompt).toContain("ABOUT THE LEARNER");
     expect(prompt).toContain("Starting level estimate: A1");
     expect(prompt).toContain("How they described their current ability: I don't recognize a single word.");
-    expect(prompt).toContain("Topics they care about: Social Life & Dating");
+    expect(prompt).toContain("Broad interest areas: Social Life & Dating");
+    expect(prompt).toContain("Specific interests they chose: Formula One");
     expect(prompt).not.toContain("Coach Style");
     expect(prompt).not.toContain("Goals:");
     expect(prompt).not.toContain("Vocabulary range:");
@@ -64,7 +65,7 @@ describe("coach prompt stack", () => {
         expect(prompt).toContain("HOW TO COACH THIS LEARNER");
         expect(prompt).toContain(getProficiencyLevelById(proficiencyLevel).desc);
         expect(prompt).toContain(getCoachStyleById(coachStyle).title);
-        expect(prompt).toContain("If they understand and respond easily");
+        expect(prompt).toContain("Use ease and struggle as evidence for ongoing comprehensibility");
         expect(prompt).not.toContain("Correction posture:");
         expect(prompt).not.toContain("Prefer one correction, one explanation, and one next move");
         expect(prompt).not.toContain("This layer");
@@ -84,12 +85,75 @@ describe("coach prompt stack", () => {
     expect(catalyst).toContain("biased toward production and forward motion");
   });
 
+  it("uses profile goals and Coach Style as texture rather than a teaching selector in open conversation", () => {
+    const tourguide = buildAdaptiveCoachPolicy(
+      profile({ proficiencyLevel: 1, coachStyle: 5 }),
+      "it",
+      "open_conversation",
+    );
+    const journalist = buildAdaptiveCoachPolicy(
+      profile({ proficiencyLevel: 4, coachStyle: 2, learningGoals: [2] }),
+      "it",
+      "open_conversation",
+    );
+    expect(tourguide).toContain("Express the learner's selected Coach Style only through the conversational texture");
+    expect(tourguide).toContain("Local reactions, light charm, and occasional emojis are welcome");
+    expect(tourguide).toContain("usually answer with one fitting emoji of your own");
+    expect(tourguide).toContain("The learner wants social language");
+    expect(tourguide).toContain("very common Italian, short sentences");
+    expect(tourguide).not.toContain("“Tourguide.”");
+    expect(tourguide).not.toContain("Connect the present phrase or situation to culture");
+    expect(tourguide).not.toContain("Usually introduce one reusable word or chunk");
+    expect(tourguide).not.toContain("Correct only what matters");
+    expect(journalist).toContain("Favor measured or dry reactions");
+    expect(journalist).toContain("use emojis sparingly");
+    expect(journalist).toContain("The learner wants professional language");
+    expect(journalist).toContain("Converse naturally in Italian");
+  });
+
+  it("maps every selected Coach Style to a distinct open-conversation texture", () => {
+    const expectedTexture = new Map<1 | 2 | 3 | 4 | 5, string>([
+      [1, "Natural reactions, laughter, slang, playful fragments, and occasional emojis can come more freely"],
+      [2, "Favor measured or dry reactions over constant exuberance"],
+      [3, "Let warmth be quieter"],
+      [4, "Short reactions, punchy fragments, and occasional emojis can come more freely"],
+      [5, "Local reactions, light charm, and occasional emojis are welcome"],
+    ]);
+
+    for (const [coachStyle, texture] of expectedTexture) {
+      const prompt = buildAdaptiveCoachPolicy(profile({ coachStyle }), "it", "open_conversation");
+      expect(prompt).toContain(texture);
+    }
+  });
+
   it("lets beginners use meaningful Italian instead of isolated glosses", () => {
     const prompt = buildAdaptiveCoachPolicy(profile({ proficiencyLevel: 1 }), "it");
     expect(prompt).toContain("Keep Italian present from the beginning");
-    expect(prompt).toContain("make the next reply slightly richer");
+    expect(prompt).toContain("smallest useful language");
+    expect(prompt).toContain("not as an instruction to make the very next reply harder");
+    expect(prompt).not.toContain("Usually introduce one reusable word or chunk");
     expect(prompt).not.toContain("Use mostly English");
     expect(prompt).not.toContain("one word, one phrase");
+  });
+
+  it("changes explanation language and conversational range at every proficiency level", () => {
+    const expected = new Map<1 | 2 | 3 | 4 | 5 | 6, string>([
+      [1, "Give explanations, grammar notes, correction reasons, and repairs in plain English"],
+      [2, "Explain new wording or grammar briefly in English"],
+      [3, "Use a short English explanation when the learner asks for one"],
+      [4, "Explain in Italian when the idea is within reach"],
+      [5, "Discuss wording and grammar in Italian by default"],
+      [6, "Treat English as material for explicit translation or comparison"],
+    ]);
+
+    for (const [proficiencyLevel, guidance] of expected) {
+      const prompt = buildAdaptiveCoachPolicy(
+        profile({ proficiencyLevel }),
+        "it",
+        "open_conversation",
+      );
+      expect(prompt).toContain(guidance);
+    }
   });
 
   it("gives C1 and C2 materially different coaching jobs", () => {
@@ -104,12 +168,12 @@ describe("coach prompt stack", () => {
 
   it("describes open conversation directly instead of referring to prompt machinery", () => {
     const prompt = buildGeneralConversationModePrompt();
-    expect(prompt).toContain("You are having an open conversation with the learner");
-    expect(prompt).toContain("Do not use questions as a turn-ending reflex");
+    expect(prompt).toContain("meaning-first, learning-aware conversation");
+    expect(prompt).toContain("Questions are optional");
     expect(prompt).toContain("Accept natural code-switching");
-    expect(prompt).toContain("natural reactions, laughter, hesitation sounds, fillers, discourse markers");
-    expect(prompt).toContain("Prefer forms that belong to the language being learned");
-    expect(prompt).toContain("Let the learner's chosen Coach Style shape this texture");
+    expect(prompt).toContain("preferred conversational texture determine which expressive forms");
+    expect(prompt).toContain("hesitation sounds, fillers, intensifiers, playful fragments");
+    expect(prompt).toContain("an occasional emoji");
     expect(prompt).toContain("Do not add them on a quota");
     expect(prompt).not.toContain("shared coach behavior");
     expect(prompt).not.toContain("This mode extends");
@@ -163,17 +227,19 @@ describe("coach prompt stack", () => {
     const messages = buildCoachPromptStack({
       profile: profile(),
       learningLanguage: "it",
+      adaptivePosture: "open_conversation",
       flowPrompt: "CURRENT ACTIVITY: OPEN CONVERSATION",
       extraSystemPrompts: [buildGeneralConversationModePrompt()],
       userMessage: "Ciao",
     });
     expect(coachPromptTelemetry(messages)).toMatchObject({
-      "prompt.stack_version": 7,
-      "prompt.personality_version": 5,
+      "prompt.stack_version": 13,
+      "prompt.personality_version": 12,
       "prompt.base_present": true,
       "prompt.profile_present": true,
       "prompt.adaptive_policy_present": true,
       "prompt.personality_present": true,
+      "prompt.conversation_recall_present": false,
     });
   });
 });
