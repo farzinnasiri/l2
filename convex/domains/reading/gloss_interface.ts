@@ -43,6 +43,7 @@ const store = internalMutation({
     translation: v.string(),
     grammaticalContext: v.string(),
     contextTranslation: v.string(),
+    examples: v.array(v.object({ text: v.string(), translation: v.string() })),
   },
   handler: async (ctx, args) => {
     const { session } = await requireOwnedReadingLabSession(ctx, args.readingLabSessionId);
@@ -71,8 +72,7 @@ const saveTerm = mutation({
     meaning: v.object({
       translation: v.string(),
       grammaticalContext: v.optional(v.string()),
-      contextPhrase: v.optional(v.string()),
-      contextTranslation: v.optional(v.string()),
+      examples: v.array(v.object({ text: v.string(), translation: v.string() })),
     }),
   },
   handler: async (ctx, args) => {

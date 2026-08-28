@@ -392,7 +392,7 @@ export function PracticeSession() {
         for (const task of tasks.slice(currentIndex, currentIndex + 2)) {
             const text = task.type === "audio-recall"
                 ? task.audioText
-                : task.term.meanings[task.meaningIndex]?.contextPhrase?.trim() || task.term.term;
+                : task.term.meanings[task.meaningIndex]?.examples[task.exampleIndex]?.text.trim() || task.term.term;
             const spokenText = toPracticeSpeechText(text);
             if (spokenText) void prefetchTTS(spokenText, { languageOverride: LANGUAGES[language].label });
         }
@@ -529,6 +529,7 @@ export function PracticeSession() {
                             taskType={currentTask.type}
                             term={currentTask.term}
                             meaningIndex={currentTask.meaningIndex}
+                            exampleIndex={currentTask.exampleIndex}
                             options={currentTask.options}
                             onComplete={handleTaskComplete}
                             onCoachStateChange={setCoachTaskState}
@@ -539,6 +540,7 @@ export function PracticeSession() {
                             taskId={currentTask.id}
                             term={currentTask.term}
                             meaningIndex={currentTask.meaningIndex}
+                            exampleIndex={currentTask.exampleIndex}
                             prompt={currentTask.prompt}
                             variation={currentTask.variation}
                             onComplete={handleTaskComplete}
@@ -550,6 +552,7 @@ export function PracticeSession() {
                             audioText={currentTask.audioText}
                             term={currentTask.term}
                             meaningIndex={currentTask.meaningIndex}
+                            exampleIndex={currentTask.exampleIndex}
                             onComplete={handleTaskComplete}
                             onCoachStateChange={setCoachTaskState}
                         />
@@ -559,6 +562,7 @@ export function PracticeSession() {
                             taskId={currentTask.id}
                             term={currentTask.term}
                             meaningIndex={currentTask.meaningIndex}
+                            exampleIndex={currentTask.exampleIndex}
                             prompt={currentTask.prompt}
                             variation="free"
                             audioMode

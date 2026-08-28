@@ -10,8 +10,10 @@ function makeTerm(index: number): Term {
     term: word,
     meanings: [{
       translation: `meaning ${index}`,
-      contextPhrase: `I remember ${word} today.`,
-      contextTranslation: `Context ${index}`,
+      examples: [{
+        text: `I remember ${word} today.`,
+        translation: `Context ${index}`,
+      }],
     }],
     status: index % 5,
     reviewCount: index,
@@ -22,6 +24,18 @@ function makeTerm(index: number): Term {
 }
 
 describe("practice task generation", () => {
+  it("can exercise two situations saved under the same Meaning", () => {
+    const term = makeTerm(0);
+    term.meanings[0].examples.push({
+      text: "Tomorrow I will use term0 again.",
+      translation: "Another context",
+    });
+
+    const tasks = generateTasks([term], "two-examples");
+
+    expect(new Set(tasks.map((task) => task.exampleIndex))).toEqual(new Set([0, 1]));
+  });
+
   it("keeps short sessions varied without requiring every audio variation", () => {
     const tasks = generateTasks(Array.from({ length: 5 }, (_, index) => makeTerm(index)), "short");
 

@@ -43,13 +43,13 @@ describe("Activity Evidence sources", () => {
     await learner.mutation(api.domains.vocabulary.interface.create, {
       learningProfileId,
       term: "magari",
-      meanings: [{ translation: "perhaps" }],
+      meanings: [{ translation: "perhaps", examples: [] }],
       status: 0,
     });
     await learner.mutation(api.domains.vocabulary.interface.addOrAppendMeaning, {
       learningProfileId,
       term: "figurati",
-      meaning: { translation: "don’t mention it" },
+      meaning: { translation: "don’t mention it", examples: [] },
     });
     const localDate = new Date().toISOString().slice(0, 10);
     const entryId = await learner.mutation(

@@ -21,13 +21,17 @@ function projectGloss(gloss: {
   term: string;
   translation: string;
   grammaticalContext: string;
+  contextSentence?: string;
   contextTranslation: string;
+  examples?: Array<{ text: string; translation: string }>;
 }) {
   return {
     term: gloss.term,
     translation: gloss.translation,
     grammaticalContext: gloss.grammaticalContext,
-    contextTranslation: gloss.contextTranslation,
+    examples: gloss.examples ?? (gloss.contextSentence
+      ? [{ text: gloss.contextSentence, translation: gloss.contextTranslation }]
+      : []),
   };
 }
 
@@ -70,6 +74,7 @@ const getQuickGloss = action({
       selectionKey: key,
       selectedText,
       contextSentence,
+      contextTranslation: result.examples[0]?.translation ?? "",
       ...result,
     });
     if (!stored) throw new Error("Could not cache reading gloss");

@@ -13,7 +13,7 @@ function makeTerm(index: number, overrides: Partial<Doc<"terms">> = {}): Doc<"te
     language: "it",
     term: `term${index}`,
     termLower: `term${index}`,
-    meanings: [{ translation: `meaning ${index}` }],
+    meanings: [{ translation: `meaning ${index}`, examples: [] }],
     favorite: false,
     status: 0,
     reviewCount: 0,

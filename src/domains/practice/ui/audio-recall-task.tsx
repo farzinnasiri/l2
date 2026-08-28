@@ -23,6 +23,7 @@ interface AudioRecallTaskProps {
     audioText: string;
     term: Term;
     meaningIndex: number;
+    exampleIndex: number;
     onComplete: (evidence: PracticeTaskEvidence) => Promise<void>;
     onCoachStateChange?: (state: {
         attempt?: string;
@@ -31,7 +32,7 @@ interface AudioRecallTaskProps {
     }) => void;
 }
 
-export function AudioRecallTask({ audioText, term, meaningIndex, onComplete, onCoachStateChange }: AudioRecallTaskProps) {
+export function AudioRecallTask({ audioText, term, meaningIndex, exampleIndex, onComplete, onCoachStateChange }: AudioRecallTaskProps) {
     const { language } = useLanguage();
     const speechLanguage = LANGUAGES[language].label;
     const spokenAudioText = toPracticeSpeechText(audioText);
@@ -45,6 +46,7 @@ export function AudioRecallTask({ audioText, term, meaningIndex, onComplete, onC
     const [isSkipping, setIsSkipping] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
     const meaning = term.meanings[meaningIndex];
+    const example = meaning.examples[exampleIndex];
     const feedback = useMemo<PracticeTaskEvidence | null>(() => match === null
         ? null
         : {
@@ -128,7 +130,7 @@ export function AudioRecallTask({ audioText, term, meaningIndex, onComplete, onC
                 </div>
                 <div className="space-y-2">
                     <p className="text-3xl font-bold leading-tight">{audioText}</p>
-                    <p className="text-lg text-muted-foreground">{meaning.contextTranslation || meaning.translation}</p>
+                    <p className="text-lg text-muted-foreground">{example?.translation || meaning.translation}</p>
                 </div>
                 <Button
                     type="button"

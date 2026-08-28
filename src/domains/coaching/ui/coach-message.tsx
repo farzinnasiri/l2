@@ -4,10 +4,26 @@ import React, { useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Volume2, VolumeX, Languages, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { extractSelectionContext } from "@/domains/reading/selection";
 import { TTSPlayButton } from "@/platform/audio/tts-play-button";
 import type { ReadingSelection } from "@/domains/reading/model";
 import { MessageMarkdown } from "@/components/ui/message-markdown";
+import { showSelectionHighlight } from "@/domains/reading/ui/selection-highlight";
+
+const MAX_SELECTION_CONTEXT_CHARACTERS = 1600;
+
+function boundedSelectionContext(context: string, selectedText: string) {
+    const value = context.trim();
+    if (value.length <= MAX_SELECTION_CONTEXT_CHARACTERS) return value;
+
+    const selectedIndex = value.lastIndexOf(selectedText);
+    if (selectedIndex < 0) return value.slice(0, MAX_SELECTION_CONTEXT_CHARACTERS);
+    const excerptLength = MAX_SELECTION_CONTEXT_CHARACTERS - 2;
+    const start = Math.max(0, Math.min(
+        selectedIndex - Math.floor((excerptLength - selectedText.length) / 2),
+        value.length - excerptLength,
+    ));
+    return `…${value.slice(start, start + excerptLength)}…`;
+}
 
 // =============================================================================
 // Types
@@ -42,6 +58,8 @@ export interface CoachMessageBubbleProps {
     ttsSpeedControls?: boolean;
     /** Called when text inside this bubble is selected */
     onTextSelection?: (selection: ReadingSelection) => void;
+    /** Bounded conversational material used to interpret a selected span. */
+    selectionContext?: string;
     /** Custom className */
     className?: string;
 }
@@ -139,6 +157,7 @@ export function CoachMessageBubble({
     isSpeaking,
     ttsSpeedControls = false,
     onTextSelection,
+    selectionContext,
     className,
 }: CoachMessageBubbleProps) {
     // Expansion state
@@ -196,14 +215,15 @@ export function CoachMessageBubble({
             const browserSelection = window.getSelection();
             if (!browserSelection || browserSelection.isCollapsed || !contentRef.current) return;
             const selectedText = browserSelection.toString().trim().replace(/\s+/g, " ");
-            if (!selectedText || selectedText.split(/\s+/).filter(Boolean).length > 24) return;
+            if (!selectedText || selectedText.length > 300 || selectedText.split(/\s+/).filter(Boolean).length > 24) return;
 
             const range = browserSelection.getRangeAt(0);
             if (!contentRef.current.contains(range.commonAncestorContainer)) return;
             const rect = range.getBoundingClientRect();
+            showSelectionHighlight(range);
             onTextSelection({
                 text: selectedText,
-                context: extractSelectionContext(content, selectedText),
+                context: boundedSelectionContext(selectionContext || content, selectedText),
                 position: {
                     x: rect.left + rect.width / 2,
                     top: rect.top,
@@ -211,7 +231,7 @@ export function CoachMessageBubble({
                 },
             });
         }, 0);
-    }, [content, onTextSelection]);
+    }, [content, onTextSelection, selectionContext]);
 
     // Determine bubble styling based on role and state
     const bubbleStyles = cn(

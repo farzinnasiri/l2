@@ -19,8 +19,8 @@ export function termFromDoc(doc: Doc<"terms">): Term {
     catalogOrder: doc.catalogOrder,
     catalogStep: doc.catalogStep,
     catalogExamples: doc.catalogExamples?.map((example) => ({
-      translation: doc.meanings[0]?.translation ?? "",
-      ...example,
+      text: example.contextPhrase,
+      translation: example.contextTranslation,
     })),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,

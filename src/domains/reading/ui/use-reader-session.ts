@@ -10,6 +10,7 @@ import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { createWideEvent } from "@/platform/observability/wide-events";
 import { READING_CONFIG } from "@/domains/reading/config";
 import type { Reading, ReadingMode, ReadingSelection } from "../model";
+import { clearSelectionHighlight, showSelectionHighlight } from "./selection-highlight";
 import { extractSentenceSelectionContext } from "../selection";
 import { playbackPosition } from "../playback";
 
@@ -53,6 +54,7 @@ export function useReaderSession({
   useEffect(() => () => stopTTS(), [stopTTS]);
 
   const clearSelection = useCallback(() => {
+    clearSelectionHighlight();
     setSelection(null);
     window.getSelection()?.removeAllRanges();
   }, []);
@@ -77,6 +79,7 @@ export function useReaderSession({
         const fullText = contextElement?.textContent || text;
         const selectionStart = fullText.indexOf(text);
         const rect = range.getBoundingClientRect();
+        showSelectionHighlight(range);
         setSelection({
           text,
           context: selectionStart === -1
@@ -94,6 +97,7 @@ export function useReaderSession({
     return () => {
       document.removeEventListener("selectionchange", handleSelectionChange);
       clearTimeout(timeoutId);
+      clearSelectionHighlight();
     };
   }, []);
 

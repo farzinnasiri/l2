@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bookmark, Check, Loader2, MessageCircle, Search, Volume2, VolumeX, X } from "lucide-react";
@@ -15,6 +15,7 @@ import type { ContextAwareMeaning, ReadingSelection } from "@/domains/reading/mo
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { captureReadingLabInteraction } from "@/domains/reading/client/reading-lab-observability";
 import { useTTS } from "@/platform/audio/tts-context";
+import { clearSelectionHighlight } from "@/domains/reading/ui/selection-highlight";
 
 interface ReadingSelectionPopoverProps {
   selectedText: string;
@@ -31,8 +32,6 @@ const CARD_WIDTH = 390;
 const EDGE_GUTTER = 18;
 const SELECTION_GAP = 12;
 const COMPACT_HEIGHT = 60;
-const PERSISTENT_SELECTION_HIGHLIGHT = "l2-text-selection";
-
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
@@ -92,6 +91,7 @@ export function ReadingSelectionPopover({
   const anchor = useMemo(() => getAnchorPosition(position, expanded, Boolean(onAskAI)), [position, expanded, onAskAI]);
   const explanatoryText = meaning?.grammaticalContext?.trim() ?? "";
   const resolvedTerm = meaning?.term ?? selectedText;
+  const primaryExample = meaning?.examples?.[0];
   const selectionKey = `${selectedText}\n${contextSentence}`;
   const isSelectedTextActive = currentTTSText === selectedText;
   const isSelectedTextPlaying = isSelectedTextActive && isTTSPlaying;
@@ -99,21 +99,6 @@ export function ReadingSelectionPopover({
   const isExplainedTermActive = currentTTSText === resolvedTerm;
   const isExplainedTermPlaying = isExplainedTermActive && isTTSPlaying;
   const isExplainedTermLoading = isExplainedTermActive && isTTSLoading;
-
-  useLayoutEffect(() => {
-    if (typeof CSS === "undefined" || !("highlights" in CSS) || typeof Highlight === "undefined") return;
-    const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0) return;
-    const range = selection.getRangeAt(0).cloneRange();
-    if (range.collapsed) return;
-    const highlight = new Highlight(range);
-    CSS.highlights.set(PERSISTENT_SELECTION_HIGHLIGHT, highlight);
-    return () => {
-      if (CSS.highlights.get(PERSISTENT_SELECTION_HIGHLIGHT) === highlight) {
-        CSS.highlights.delete(PERSISTENT_SELECTION_HIGHLIGHT);
-      }
-    };
-  }, [selectionKey]);
 
   const fetchMeaning = useCallback(async (): Promise<ContextAwareMeaning | null> => {
     if (meaning) return meaning;
@@ -160,6 +145,11 @@ export function ReadingSelectionPopover({
     }
   }, []);
 
+  const closePopover = useCallback(() => {
+    clearSelectionHighlight();
+    onClose();
+  }, [onClose]);
+
   const openExplain = () => {
     if (readingLabSessionId) captureReadingLabInteraction(readingLabSessionId, "gloss_open");
     setMode("explain");
@@ -170,7 +160,7 @@ export function ReadingSelectionPopover({
     if (!onAskAI) return;
     if (readingLabSessionId) captureReadingLabInteraction(readingLabSessionId, "ask_l2");
     onAskAI({ text: selectedText, context: contextSentence });
-    onClose();
+    closePopover();
   };
 
   const handleExplanationListen = () => {
@@ -199,22 +189,22 @@ export function ReadingSelectionPopover({
   const handleSave = useCallback(() => {
     if (!user?.uid || !learningProfileId || saved) return;
 
-    setSaved(true);
-    playSound("interaction.confirm");
-    closeAfterSaveTimerRef.current = window.setTimeout(onClose, 450);
-
     void (async () => {
       try {
+        setSaved(true);
         const resolvedMeaning = meaning ?? await fetchMeaning();
         if (!resolvedMeaning) {
+          setSaved(false);
           toast.error("Term wasn’t saved. Select it to try again.");
           return;
+        }
+        if (!resolvedMeaning.examples?.length) {
+          throw new Error("Context examples are unavailable from the active backend");
         }
         const termMeaning = {
           translation: resolvedMeaning.translation,
           grammaticalContext: resolvedMeaning.grammaticalContext,
-          contextPhrase: contextSentence,
-          contextTranslation: resolvedMeaning.contextTranslation,
+          examples: resolvedMeaning.examples,
         };
         const result = readingLabSessionId
           ? await saveReadingLabTerm({
@@ -230,26 +220,30 @@ export function ReadingSelectionPopover({
               meaning: termMeaning,
             });
 
+        playSound("interaction.confirm");
+        closeAfterSaveTimerRef.current = window.setTimeout(closePopover, 450);
+
         if (readingLabSessionId) captureReadingLabInteraction(readingLabSessionId, "term_saved", {
           "term.created": result.created,
           "term.duplicate": result.duplicate,
         });
       } catch (err) {
+        setSaved(false);
         console.error("Failed to save term:", err);
         toast.error("Term wasn’t saved. Select it to try again.");
       }
     })();
-  }, [addOrAppendMeaning, contextSentence, fetchMeaning, learningProfileId, meaning, onClose, playSound, readingLabSessionId, saveReadingLabTerm, saved, selectedText, user?.uid]);
+  }, [addOrAppendMeaning, closePopover, contextSentence, fetchMeaning, learningProfileId, meaning, playSound, readingLabSessionId, saveReadingLabTerm, saved, selectedText, user?.uid]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") closePopover();
     };
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest("[data-text-selection-popover]")) return;
-      onClose();
+      closePopover();
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -258,7 +252,7 @@ export function ReadingSelectionPopover({
       window.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("pointerdown", handlePointerDown);
     };
-  }, [onClose]);
+  }, [closePopover]);
 
   if (typeof document === "undefined") return null;
 
@@ -360,7 +354,7 @@ export function ReadingSelectionPopover({
                 )}
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={closePopover}
                   aria-label="Close explanation"
                   className="grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
@@ -398,11 +392,11 @@ export function ReadingSelectionPopover({
 
                   <div className="rounded-2xl bg-muted/45 px-4 py-3">
                     <p className="line-clamp-3 text-sm italic leading-6 text-muted-foreground">
-                      &ldquo;{contextSentence}&rdquo;
+                      &ldquo;{primaryExample?.text ?? contextSentence}&rdquo;
                     </p>
-                    {meaning.contextTranslation && (
+                    {primaryExample?.translation && (
                       <p className="mt-2 text-xs font-medium leading-5 text-muted-foreground/80">
-                        → {meaning.contextTranslation}
+                        → {primaryExample.translation}
                       </p>
                     )}
                   </div>

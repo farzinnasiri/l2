@@ -61,11 +61,12 @@ export async function resolveTermCoachContext(
     label: term.term,
     facts: [termFact(term)],
     transientState: [],
-    material: term.meanings.flatMap((meaning, index) => meaning.contextPhrase ? [{
-      label: `example ${index + 1}`,
-      text: `${meaning.contextPhrase}${meaning.contextTranslation ? `\nMeaning: ${meaning.contextTranslation}` : ""}`,
-      kind: "product_content" as const,
-    }] : []).slice(0, 5),
+    material: term.meanings.flatMap((meaning, meaningIndex) =>
+      meaning.examples.map((example, exampleIndex) => ({
+        label: `example ${meaningIndex + 1}.${exampleIndex + 1}`,
+        text: `${example.text}${example.translation ? `\nMeaning: ${example.translation}` : ""}`,
+        kind: "product_content" as const,
+      }))).slice(0, 5),
     omissions: [],
   };
 }

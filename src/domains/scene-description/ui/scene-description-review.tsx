@@ -109,8 +109,7 @@ export function SceneDescriptionReviewCard({
         meaning: {
           translation: meaning.translation,
           grammaticalContext: meaning.grammaticalContext,
-          contextPhrase: contextSentence,
-          contextTranslation: meaning.contextTranslation,
+          examples: meaning.examples,
         },
       });
       setSavedTermIds((current) => new Map(current).set(termKey, result.id));

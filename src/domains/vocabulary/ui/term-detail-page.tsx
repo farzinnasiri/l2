@@ -132,12 +132,7 @@ export default function TermDetail() {
     };
 
     const handleApplySuggestions = () => {
-        const newMeanings: Meaning[] = selectedSuggestions.map(s => ({
-            translation: s.translation,
-            grammaticalContext: s.grammaticalContext,
-            contextPhrase: s.contextPhrase,
-            contextTranslation: s.contextTranslation
-        }));
+        const newMeanings: Meaning[] = selectedSuggestions;
 
         setMeanings([...meanings, ...newMeanings]);
         setSelectedSuggestions([]);

@@ -13,7 +13,8 @@ export type AudioRecallResponse = 'typing' | 'scramble';
 interface PracticeTaskBase {
     id: string;
     term: Term;
-    meaningIndex: number; // Which meaning we are testing
+    meaningIndex: number;
+    exampleIndex: number;
 }
 
 export type PracticeTask =
@@ -58,59 +59,65 @@ export function generateTasks(terms: Term[], sessionSeed: string): PracticeTask[
         );
 
     terms.forEach((term, termIndex) => {
-        // Filter meanings that have context phrases
-        const contextualMeanings = term.meanings
-            .map((m, i) => ({ ...m, originalIndex: i }))
-            .filter(m => !!m.contextPhrase);
+        // Flatten the saved examples so successive tasks can exercise different
+        // situations for the same meaning.
+        const contextualExamples = term.meanings.flatMap((meaning, meaningIndex) =>
+            meaning.examples
+                .filter((example) => example.text.trim())
+                .map((example, exampleIndex) => ({ meaning, meaningIndex, example, exampleIndex })));
 
         // If we have context, pick two (potentially different) meanings.
         // If not, fallback to the first meaning.
-        let m1: number, m2: number;
+        let first: typeof contextualExamples[number] | undefined;
+        let second: typeof contextualExamples[number] | undefined;
 
-        if (contextualMeanings.length > 0) {
-            const shuffled = shuffleDeterministically(contextualMeanings, `${sessionSeed}:${term.id}:meanings`);
-            m1 = shuffled[0].originalIndex;
-            // Use second meaning if exists, otherwise same as first
-            m2 = (shuffled[1] || shuffled[0]).originalIndex;
-        } else {
-            m1 = 0;
-            m2 = 0;
+        if (contextualExamples.length > 0) {
+            const shuffled = shuffleDeterministically(contextualExamples, `${sessionSeed}:${term.id}:examples`);
+            first = shuffled[0];
+            second = shuffled[1] || shuffled[0];
         }
 
         // Add two tasks for this term using the chosen meanings
-        const firstMeaning = term.meanings[m1];
+        const firstMeaningIndex = first?.meaningIndex ?? 0;
+        const firstExampleIndex = first?.exampleIndex ?? 0;
+        const firstExample = first?.example;
         const useAudioTyping = longSession ? termIndex % 3 === 0 : termIndex === 0;
         tasks.push(useAudioTyping ? {
             id: `${term.id}-1`,
             term,
-            meaningIndex: m1,
+            meaningIndex: firstMeaningIndex,
+            exampleIndex: firstExampleIndex,
             type: 'audio-recall',
-            audioText: firstMeaning.contextPhrase?.trim() || term.term,
+            audioText: firstExample?.text.trim() || term.term,
             response: 'typing',
         } : {
             id: `${term.id}-1`,
             term,
-            meaningIndex: m1,
-            type: contextualMeanings.length > 0 && canMaskTermInContext(
-                firstMeaning.contextPhrase || "",
+            meaningIndex: firstMeaningIndex,
+            exampleIndex: firstExampleIndex,
+            type: firstExample && canMaskTermInContext(
+                firstExample.text,
                 term.term,
             ) ? 'context-inference' : 'meaning-recall'
         });
-        const secondMeaning = term.meanings[m2];
-        const sentencePrompt = secondMeaning.contextPhrase
-            ? createSentenceScramblePrompt(secondMeaning.contextPhrase, term.term)
+        const secondMeaningIndex = second?.meaningIndex ?? 0;
+        const secondExampleIndex = second?.exampleIndex ?? 0;
+        const secondExample = second?.example;
+        const sentencePrompt = secondExample?.text
+            ? createSentenceScramblePrompt(secondExample.text, term.term)
             : null;
 
         const secondVariation = secondTaskVariations[termIndex % secondTaskVariations.length];
         tasks.push({
             id: `${term.id}-2`,
             term,
-            meaningIndex: m2,
+            meaningIndex: secondMeaningIndex,
+            exampleIndex: secondExampleIndex,
             ...(sentencePrompt
                 ? secondVariation === 'audio-scramble'
                     ? {
                         type: 'audio-recall' as const,
-                        audioText: secondMeaning.contextPhrase!.trim(),
+                        audioText: secondExample!.text.trim(),
                         response: 'scramble' as const,
                         prompt: sentencePrompt,
                     }

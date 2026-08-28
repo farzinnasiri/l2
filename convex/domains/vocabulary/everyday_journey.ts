@@ -215,8 +215,10 @@ async function importStep(
       termLower: entry.termLower,
       meanings: [{
         translation: entry.meaning,
-        contextPhrase: firstExample.contextPhrase,
-        contextTranslation: firstExample.contextTranslation,
+        examples: [{
+          text: firstExample.contextPhrase,
+          translation: firstExample.contextTranslation,
+        }],
       }],
       notes: "",
       favorite: false,

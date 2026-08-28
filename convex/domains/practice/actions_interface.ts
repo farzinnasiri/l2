@@ -117,7 +117,7 @@ const generatePracticeTasks = action({
       if (task.type !== "context-inference" && task.type !== "meaning-recall") return task;
 
       const meaning = task.term.meanings[task.meaningIndex];
-      const recallPrompt = meaning.contextPhrase || meaning.translation;
+      const recallPrompt = meaning.examples[task.exampleIndex]?.text || meaning.translation;
 
       try {
         const generatedOptions = await withTimeout(

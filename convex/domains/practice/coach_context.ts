@@ -30,6 +30,7 @@ function termFromDoc(doc: Doc<"terms">): Term {
 
 function taskPrompt(task: ReturnType<typeof generateTasks>[number]) {
   const meaning = task.term.meanings[task.meaningIndex];
+  const example = meaning.examples[task.exampleIndex];
   if (task.type === "sentence-scramble") {
     return `Reconstruct this sentence from word tiles: ${task.prompt.answerWords.join(" ")}`;
   }
@@ -39,7 +40,7 @@ function taskPrompt(task: ReturnType<typeof generateTasks>[number]) {
       : "Listen to an unrevealed sentence and reconstruct it from word tiles.";
   }
   const prompt = createRecallPrompt({
-    context: task.type === "context-inference" ? meaning.contextPhrase : undefined,
+    context: task.type === "context-inference" ? example?.text : undefined,
     term: task.term.term,
     translation: meaning.translation,
   });
@@ -92,9 +93,10 @@ export async function resolvePracticeCoachContext(
     throw new ConvexError("Practice Task type is stale");
   }
   const attempt = surface.attempt?.trim().slice(0, L2_SURFACE_LIMITS.maxAttemptChars);
-  const contextPhrases = term?.meanings
-    .flatMap((meaning) => meaning.contextPhrase ? [meaning.contextPhrase] : [])
-    .slice(0, 3) ?? [];
+  const contextPhrases = term
+    ? term.meanings.flatMap((meaning) => meaning.examples.map((example) => example.text))
+      .slice(0, 3)
+    : [];
 
   return {
     kind: "practice",

@@ -5,13 +5,14 @@ import {
   readingLabLengthValidator,
 } from "../../schemaValidators";
 import { stableScore } from "../../../src/domains/reading/lab/random";
+import type { Doc } from "../../_generated/dataModel";
 
 const READING_SEED_POOL_LIMIT = 200;
 
 type ReadingSeedTerm = {
   term: string;
   termLower: string;
-  meanings: Array<{ translation: string; contextPhrase?: string }>;
+  meanings: Doc<"terms">["meanings"];
   favorite: boolean;
   status: 0 | 1 | 2 | 3 | 4;
   reviewCount: number;
@@ -35,8 +36,9 @@ function ranked<T extends ReadingSeedTerm>(terms: T[], seed: string, bucket: str
 
 function seedText(term: ReadingSeedTerm) {
   const meaning = term.meanings[0];
+  const example = meaning?.examples[0];
   const translation = meaning?.translation ? ` — ${meaning.translation}` : "";
-  const context = meaning?.contextPhrase ? `; example: ${meaning.contextPhrase}` : "";
+  const context = example?.text ? `; example: ${example.text}` : "";
   return `${term.term}${translation}${context}`;
 }
 

@@ -123,6 +123,7 @@ import type * as domains_scene_description_sessions from "../domains/scene_descr
 import type * as domains_vocabulary_coach_context from "../domains/vocabulary/coach_context.js";
 import type * as domains_vocabulary_everyday_journey from "../domains/vocabulary/everyday_journey.js";
 import type * as domains_vocabulary_interface from "../domains/vocabulary/interface.js";
+import type * as domains_vocabulary_meanings from "../domains/vocabulary/meanings.js";
 import type * as domains_vocabulary_policy from "../domains/vocabulary/policy.js";
 import type * as domains_vocabulary_preparation from "../domains/vocabulary/preparation.js";
 import type * as domains_vocabulary_review from "../domains/vocabulary/review.js";
@@ -278,6 +279,7 @@ declare const fullApi: ApiFromModules<{
   "domains/vocabulary/coach_context": typeof domains_vocabulary_coach_context;
   "domains/vocabulary/everyday_journey": typeof domains_vocabulary_everyday_journey;
   "domains/vocabulary/interface": typeof domains_vocabulary_interface;
+  "domains/vocabulary/meanings": typeof domains_vocabulary_meanings;
   "domains/vocabulary/policy": typeof domains_vocabulary_policy;
   "domains/vocabulary/preparation": typeof domains_vocabulary_preparation;
   "domains/vocabulary/review": typeof domains_vocabulary_review;

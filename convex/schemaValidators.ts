@@ -40,11 +40,15 @@ export const learningGoalValidator = v.union(
   v.literal(5),
 );
 
+export const termMeaningExampleValidator = v.object({
+  text: v.string(),
+  translation: v.string(),
+});
+
 export const termMeaningValidator = v.object({
   translation: v.string(),
   grammaticalContext: v.optional(v.string()),
-  contextPhrase: v.optional(v.string()),
-  contextTranslation: v.optional(v.string()),
+  examples: v.array(termMeaningExampleValidator),
 });
 
 export const termCatalogPriorityValidator = v.union(

@@ -51,6 +51,7 @@ import { RoleplayPaceIndicator } from "@/domains/roleplay/ui/roleplay-pace-indic
 import { CoachActionDock } from "@/domains/coaching/ui/coach-action-dock";
 import { ConversationDockSurface } from "@/domains/coaching/ui/conversation-dock";
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
+import { clearSelectionHighlight } from "@/domains/reading/ui/selection-highlight";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -239,6 +240,16 @@ export function CoachWorkspace() {
     const [pendingCoachPrompt, setPendingCoachPrompt] = useState<string | null>(null);
     const [roleplayTextSelection, setRoleplayTextSelection] = useState<ReadingSelection | null>(null);
     const [chatTextSelection, setChatTextSelection] = useState<ReadingSelection | null>(null);
+    const clearRoleplayTextSelection = useCallback(() => {
+        clearSelectionHighlight();
+        setRoleplayTextSelection(null);
+        window.getSelection()?.removeAllRanges();
+    }, []);
+    const clearChatTextSelection = useCallback(() => {
+        clearSelectionHighlight();
+        setChatTextSelection(null);
+        window.getSelection()?.removeAllRanges();
+    }, []);
     const [readingDockPassage, setReadingDockPassage] = useState<SelectedReadingPassage | null>(null);
     const [quickActionsOpen, setQuickActionsOpen] = useState(true);
     const [historyOpen, setHistoryOpen] = useState(false);
@@ -663,13 +674,13 @@ export function CoachWorkspace() {
     useEffect(() => {
         setOptimisticRoleplayMessages([]);
         setPendingCoachPrompt(null);
-        setRoleplayTextSelection(null);
-    }, [activeRoleplaySessionId]);
+        clearRoleplayTextSelection();
+    }, [activeRoleplaySessionId, clearRoleplayTextSelection]);
 
     useEffect(() => {
         setOptimisticGuidedLearningMessages([]);
-        setChatTextSelection(null);
-    }, [activeGuidedLearningSessionId]);
+        clearChatTextSelection();
+    }, [activeGuidedLearningSessionId, clearChatTextSelection]);
 
     const roleplayResumeState = sessionRoleplay === undefined
         ? "loading"
@@ -1106,19 +1117,9 @@ export function CoachWorkspace() {
         setPendingCoachPrompt(null);
     }, []);
 
-    const clearRoleplayTextSelection = useCallback(() => {
-        setRoleplayTextSelection(null);
-        window.getSelection()?.removeAllRanges();
-    }, []);
-
-    const clearChatTextSelection = useCallback(() => {
-        setChatTextSelection(null);
-        window.getSelection()?.removeAllRanges();
-    }, []);
-
     useEffect(() => {
-        setChatTextSelection(null);
-    }, [isReadingLabActive, isRoleplayActive, session?.id]);
+        clearChatTextSelection();
+    }, [clearChatTextSelection, isReadingLabActive, isRoleplayActive, session?.id]);
 
     const handleSelectionAskAI = useCallback((selection: { text: string; context: string }) => {
         setReadingDockPassage({
@@ -2338,7 +2339,7 @@ export function CoachWorkspace() {
                                     </MessageScrollerItem>
                                 )}
 
-                                {shouldShowChatMessages && messages.map((msg) => (
+                                {shouldShowChatMessages && messages.map((msg, messageIndex) => (
                                     <MessageScrollerItem
                                         key={msg.renderKey ?? msg.id}
                                         messageId={msg.id}
@@ -2368,6 +2369,10 @@ export function CoachWorkspace() {
                                                     onStopSpeak={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleStopSpeak : undefined}
                                                     onTranslate={msg.role === "ai" && !msg.isLoading && !msg.isError ? handleTranslate : undefined}
                                                     isSpeaking={isTTSPlaying && currentTTSText === msg.content}
+                                                    selectionContext={messages
+                                                        .slice(Math.max(0, messageIndex - 1), messageIndex + 1)
+                                                        .map((message) => `${message.role === "user" ? "Learner" : "L2"}: ${message.content}`)
+                                                        .join("\n")}
                                                     onTextSelection={!msg.isLoading && !msg.isError ? setChatTextSelection : undefined}
                                                 />
                                             </div>
@@ -2983,8 +2988,7 @@ function RoleplayReviewCard({
                 meaning: {
                     translation: meaning.translation,
                     grammaticalContext: meaning.grammaticalContext,
-                    contextPhrase: contextSentence,
-                    contextTranslation: meaning.contextTranslation,
+                    examples: meaning.examples,
                 },
             });
 

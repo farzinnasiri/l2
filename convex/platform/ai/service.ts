@@ -29,15 +29,14 @@ export type TranslationResult = {
 export type MeaningSuggestion = {
     grammaticalContext: string;
     translation: string;
-    contextPhrase: string;
-    contextTranslation: string;
+    examples: Array<{ text: string; translation: string }>;
 };
 
 export type ContextAwareMeaning = {
     term: string;
     translation: string;
     grammaticalContext: string;
-    contextTranslation: string;
+    examples: Array<{ text: string; translation: string }>;
 };
 
 export const getOpenAIApiKey = (): string => {
@@ -429,16 +428,26 @@ export const getContextAwareMeaning = async (
             contextAwareMeaningPrompt({ term, contextSentence, language }),
             { model: "meaningGeneration", temperature: 0.2, name: "context_aware_meaning", accessPlanKey },
         );
+        const resolvedTerm = resolveSaveableTerm(result.term, contextSentence);
+        const normalizedTerm = resolvedTerm.toLocaleLowerCase();
+        const normalizedExamples = result.examples.map((example) => example.text.toLocaleLowerCase());
+        if (normalizedExamples.some((example) => !example.includes(normalizedTerm))) {
+            throw new Error("Generated examples do not contain the resolved term");
+        }
+        if (normalizedExamples[0] === normalizedExamples[1]) {
+            throw new Error("Generated examples must describe different situations");
+        }
 
         wideEvent
             .endTiming('llm_call')
             .set('translation.result_length', result.translation.length)
+            .set('translation.example_count', result.examples.length)
             .success()
             .emit();
 
         return {
             ...result,
-            term: resolveSaveableTerm(result.term, contextSentence),
+            term: resolvedTerm,
         };
     } catch (error) {
         wideEvent
@@ -453,8 +462,10 @@ const meaningSuggestionSchema = z.object({
     meanings: z.array(z.object({
         grammaticalContext: z.string(),
         translation: z.string(),
-        contextPhrase: z.string(),
-        contextTranslation: z.string(),
+        examples: z.array(z.object({
+            text: z.string(),
+            translation: z.string(),
+        })).length(1),
     })).min(3).max(5),
 });
 
@@ -472,8 +483,7 @@ Focus on the 80/20 rule: the most frequently used meanings that cover most real-
 For each meaning, include:
 - grammaticalContext: grammatical role and form
 - translation: English translation for this specific meaning
-- contextPhrase: an example sentence in ${language}
-- contextTranslation: English translation of the example sentence
+- examples: exactly one natural example sentence in ${language} and its English translation
 `.trim(),
         { model: "meaningGeneration", temperature: 0.4, name: "meaning_suggestions", accessPlanKey },
     );
@@ -520,12 +530,14 @@ export async function generateContextIfNeeded(
         z.object({
             grammaticalContext: z.string(),
             translation: z.string(),
-            contextPhrase: z.string(),
-            contextTranslation: z.string(),
+            examples: z.array(z.object({
+                text: z.string(),
+                translation: z.string(),
+            })).length(1),
         }),
         `
-Generate a simple, natural context sentence for the ${language} word "${term}".
-Return a learner-friendly meaning, grammatical context, context sentence, and English translation.
+Generate one simple, natural example for the ${language} word "${term}".
+Return a learner-friendly meaning, grammatical context, and exactly one example with its English translation.
 `.trim(),
         { model: "meaningGeneration", temperature: 0.4, name: "term_context", accessPlanKey },
     );

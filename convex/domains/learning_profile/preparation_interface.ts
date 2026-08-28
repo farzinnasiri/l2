@@ -71,13 +71,17 @@ const get = query({
           : preparation.status,
       welcomeCompleted: preparation.welcomeCompletedAt !== undefined,
       error: preparation.error ?? null,
-      terms: storedTerms.map((term) => ({
-        term: term.term,
-        meaning: term.meanings[0]?.translation ?? "",
-        grammaticalContext: term.meanings[0]?.grammaticalContext ?? "",
-        contextPhrase: term.meanings[0]?.contextPhrase ?? "",
-        contextTranslation: term.meanings[0]?.contextTranslation ?? "",
-      })),
+      terms: storedTerms.map((term) => {
+        const meaning = term.meanings[0];
+        const example = meaning?.examples[0];
+        return {
+          term: term.term,
+          meaning: meaning?.translation ?? "",
+          grammaticalContext: meaning?.grammaticalContext ?? "",
+          contextPhrase: example?.text ?? "",
+          contextTranslation: example?.translation ?? "",
+        };
+      }),
       readings: readings.map((reading) => ({
         id: reading._id,
         title: reading.title,

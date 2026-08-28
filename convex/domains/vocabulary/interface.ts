@@ -12,6 +12,7 @@ import { completeLearningActivity } from "../learning_plan/evidence";
 import { sortTerms } from "./policy";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { applyEverydayMasteryTransition } from "./everyday_journey";
+import { MAX_MEANING_EXAMPLES, mergeMeaning, type Meaning } from "./meanings";
 
 const sortFieldValidator = v.union(
   v.literal("createdAt"),
@@ -20,6 +21,12 @@ const sortFieldValidator = v.union(
 );
 const sortDirValidator = v.union(v.literal("asc"), v.literal("desc"));
 const TERMS_LIST_LIMIT = 200;
+
+function requireBoundedMeaningExamples(meanings: Meaning[]) {
+  if (meanings.some((meaning) => meaning.examples.length > MAX_MEANING_EXAMPLES)) {
+    throw new ConvexError(`A Meaning may have at most ${MAX_MEANING_EXAMPLES} examples`);
+  }
+}
 
 const list = query({
   args: {
@@ -115,6 +122,7 @@ const create = mutation({
     learningActivityId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args) => {
+    requireBoundedMeaningExamples(args.meanings);
     const { userId, learningProfile } = await requireCompletedLearningProfile(
       ctx,
       args.learningProfileId,
@@ -188,14 +196,10 @@ export async function addOrAppendTermMeaning(
   args: {
     learningProfileId: Id<"learningProfiles">;
     term: string;
-    meaning: {
-      translation: string;
-      grammaticalContext?: string;
-      contextPhrase?: string;
-      contextTranslation?: string;
-    };
+    meaning: Meaning;
   },
 ) {
+    requireBoundedMeaningExamples([args.meaning]);
     const { userId, learningProfile } = await requireCompletedLearningProfile(
       ctx,
       args.learningProfileId,
@@ -210,13 +214,13 @@ export async function addOrAppendTermMeaning(
       .first();
 
     if (existing) {
-      const duplicate = existing.meanings.some(
-        (m) => m.contextPhrase && m.contextPhrase === args.meaning.contextPhrase,
-      );
+      const currentMeanings = existing.meanings;
+      const nextMeanings = mergeMeaning(currentMeanings, args.meaning);
+      const duplicate = JSON.stringify(currentMeanings) === JSON.stringify(nextMeanings);
       const restored = existing.isArchived === true;
       if (!duplicate || restored) {
         await ctx.db.patch(existing._id, {
-          ...(duplicate ? {} : { meanings: [...existing.meanings, args.meaning] }),
+          ...(duplicate ? {} : { meanings: nextMeanings }),
           ...(restored ? { isArchived: false } : {}),
           updatedAt: Date.now(),
         });
@@ -224,6 +228,7 @@ export async function addOrAppendTermMeaning(
       await emitSuccess(ctx, "term_meaning_add", String(userId), {
         "term.id": String(existing._id),
         "term.language": learningProfile.language,
+        "term.example_count": args.meaning.examples.length,
         "term.created": false,
         "term.duplicate": duplicate,
         "term.restored": restored,
@@ -260,6 +265,7 @@ export async function addOrAppendTermMeaning(
     await emitSuccess(ctx, "term_meaning_add", String(userId), {
       "term.id": String(id),
       "term.language": learningProfile.language,
+      "term.example_count": args.meaning.examples.length,
       "term.created": true,
       "term.duplicate": false,
       "term.restored": false,
@@ -286,6 +292,7 @@ const update = mutation({
     favorite: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
+    if (args.meanings !== undefined) requireBoundedMeaningExamples(args.meanings);
     const term = await ctx.db.get(args.id);
     if (!term) throw new ConvexError("Term not found");
     const { userId } = await requireOwnedLearningProfile(ctx, term.learningProfileId);

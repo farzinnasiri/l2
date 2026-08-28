@@ -31,6 +31,7 @@ interface SentenceScrambleTaskProps {
     taskId: string;
     term: Term;
     meaningIndex: number;
+    exampleIndex: number;
     prompt: SentenceScramblePrompt;
     variation: SentenceScrambleVariation;
     audioMode?: boolean;
@@ -42,7 +43,7 @@ interface SentenceScrambleTaskProps {
     }) => void;
 }
 
-export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, variation, audioMode = false, onComplete, onCoachStateChange }: SentenceScrambleTaskProps) {
+export function SentenceScrambleTask({ taskId, term, meaningIndex, exampleIndex, prompt, variation, audioMode = false, onComplete, onCoachStateChange }: SentenceScrambleTaskProps) {
     const { language } = useLanguage();
     const speechLanguage = LANGUAGES[language].label;
     const { playSound } = useSoundEffects();
@@ -56,9 +57,10 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, prompt, varia
     } = useTTS();
     const reduceMotion = useReducedMotion();
     const meaning = term.meanings[meaningIndex];
-    const sentence = meaning.contextPhrase?.trim() || term.term;
+    const example = meaning.examples[exampleIndex];
+    const sentence = example?.text.trim() || term.term;
     const spokenSentence = toPracticeSpeechText(sentence);
-    const sentenceMeaning = meaning.contextTranslation || meaning.translation;
+    const sentenceMeaning = example?.translation || meaning.translation;
     const { answerWords, hasLeadingOmission, hasTrailingOmission } = prompt;
     const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null);
     const [draggingTokenId, setDraggingTokenId] = useState<string | null>(null);

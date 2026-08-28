@@ -1,10 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-::highlight(l2-text-selection) {
-  background-color: color-mix(in oklab, var(--primary) 18%, transparent);
-}
-
 html[data-theme-color-pending="true"] body {
   visibility: hidden;
 }

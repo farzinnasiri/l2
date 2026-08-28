@@ -156,8 +156,10 @@ describe("learning profile", () => {
       meanings: [{
         translation: "Meaning 0",
         grammaticalContext: "common expression",
-        contextPhrase: "Term 0 in context.",
-        contextTranslation: "Meaning 0 in context.",
+        examples: [{
+          text: "Term 0 in context.",
+          translation: "Meaning 0 in context.",
+        }],
       }],
       status: 0,
     });

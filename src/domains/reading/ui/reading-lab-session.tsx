@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -23,6 +23,7 @@ import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
 import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import type { L2Expression } from "@/platform/sensory/model";
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
+import { clearSelectionHighlight, showSelectionHighlight } from "@/domains/reading/ui/selection-highlight";
 import { ReadingLabReader } from "@/domains/reading/ui/reading-lab-reader";
 import { Button } from "@/components/ui/button";
 import { ADJACENT_TOPICS } from "@/domains/reading/lab/topics";
@@ -298,6 +299,11 @@ export function ReadingLabSessionFlow({
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [completedSession, setCompletedPiece] = useState<ReadingLabSession | null>(initialSession);
   const [selection, setSelection] = useState<ReadingSelection | null>(null);
+  const clearSelection = useCallback(() => {
+    clearSelectionHighlight();
+    setSelection(null);
+    window.getSelection()?.removeAllRanges();
+  }, []);
   const readerContentRef = useRef<HTMLDivElement>(null);
   const [markingRead, setMarkingRead] = useState(false);
   const [markedReadSessionId, setMarkedReadSessionId] = useState<Id<"readingLabPieces"> | null>(null);
@@ -382,8 +388,8 @@ export function ReadingLabSessionFlow({
     setCompletedPiece(initialSession);
     setGenerationStartedAt(null);
     setGenerationError(null);
-    setSelection(null);
-  }, [initialSession, generalConversationId]);
+    clearSelection();
+  }, [clearSelection, initialSession, generalConversationId]);
 
   useEffect(() => {
     if (stage !== "ready") return;
@@ -394,28 +400,28 @@ export function ReadingLabSessionFlow({
       timeoutId = setTimeout(() => {
         const browserSelection = window.getSelection();
         if (!browserSelection || browserSelection.isCollapsed) {
-          setSelection(null);
+          clearSelection();
           return;
         }
         if (!readerContentRef.current) {
-          setSelection(null);
+          clearSelection();
           return;
         }
         const selectedText = browserSelection.toString().trim().replace(/\s+/g, " ");
         if (!selectedText) {
-          setSelection(null);
+          clearSelection();
           return;
         }
 
         const wordCount = selectedText.split(/\s+/).filter(Boolean).length;
         if (wordCount > MAX_SELECTION_WORDS) {
-          setSelection(null);
+          clearSelection();
           return;
         }
 
         const range = browserSelection.getRangeAt(0);
         if (!readerContentRef.current.contains(range.commonAncestorContainer)) {
-          setSelection(null);
+          clearSelection();
           return;
         }
 
@@ -425,7 +431,7 @@ export function ReadingLabSessionFlow({
         const sourceStart = elementForNode(range.startContainer)?.closest("[data-reading-source]");
         const sourceEnd = elementForNode(range.endContainer)?.closest("[data-reading-source]");
         if (!sourceStart || sourceStart !== sourceEnd) {
-          setSelection(null);
+          clearSelection();
           return;
         }
 
@@ -435,6 +441,7 @@ export function ReadingLabSessionFlow({
         prefixRange.selectNodeContents(sourceStart);
         prefixRange.setEnd(range.startContainer, range.startOffset);
         const selectionStart = prefixRange.toString().length;
+        showSelectionHighlight(range);
         setSelection({
           text: selectedText,
           context: extractSentenceSelectionContext(fullText, selectionStart, range.toString().length),
@@ -452,8 +459,7 @@ export function ReadingLabSessionFlow({
       if (!target) return;
       if (target.closest("[data-text-selection-popover]")) return;
       if (readerContentRef.current?.contains(target)) return;
-      setSelection(null);
-      window.getSelection()?.removeAllRanges();
+      clearSelection();
     };
 
     document.addEventListener("selectionchange", handleSelectionChange);
@@ -462,13 +468,9 @@ export function ReadingLabSessionFlow({
       clearTimeout(timeoutId);
       document.removeEventListener("selectionchange", handleSelectionChange);
       document.removeEventListener("pointerdown", handlePointerDown);
+      clearSelectionHighlight();
     };
-  }, [stage]);
-
-  const clearSelection = () => {
-    setSelection(null);
-    window.getSelection()?.removeAllRanges();
-  };
+  }, [clearSelection, stage]);
 
   const handleMarkRead = async () => {
     if (!readingLabSession || markingRead) return false;

@@ -31,7 +31,7 @@ export type ContextAwareMeaning = {
   term: string;
   translation: string;
   grammaticalContext: string;
-  contextTranslation: string;
+  examples: Array<{ text: string; translation: string }>;
 };
 
 /**

@@ -35,6 +35,7 @@
 | **Term Catalog Entry** | A shared, curated word or phrase that a learner may copy into their Term Library. It has no learner ownership or review state. | Global term, seed term, template term |
 | **Everyday 1000 Journey** | An optional, paced path that introduces the shared Everyday 1000 catalog into one Learning Profile in ten-Term steps. | Frequency deck, top-words course, vocabulary campaign |
 | **Meaning** | One translation and usage interpretation attached to a term. | Definition, gloss, translation record |
+| **Meaning Example** | One learning-language sentence and its English translation demonstrating a Meaning in a specific situation. | Context phrase, sample sentence |
 | **Review Outcome** | The learner's demonstrated result for one term during review. | Rating, answer, SRS result |
 | **Practice Session** | A bounded activity in which selected terms are exercised and outcomes recorded. | Review session, drill, practice flow |
 | **Practice Task** | One learner action inside a practice session. | Exercise, question, challenge |
@@ -127,6 +128,8 @@
   initial **Terms**, then **Daily Delivery**, then the first **Learning Plan**.
 - A **Term**, **Reading**, **Practice Session**, **Learning Plan**, and **Coach
   Session** belong to exactly one **Learning Profile**.
+- A **Term** has one or more **Meanings**; a **Meaning** may have up to three
+  **Meaning Examples**.
 - A **Learning Plan** contains one or more **Learning Activities**; an activity
   may be completed by a practice, reading, capture, guided-learning, or roleplay
   outcome.

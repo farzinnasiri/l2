@@ -70,8 +70,10 @@ export async function insertPreparedTerms(
       meanings: [{
         translation: term.meaning.trim(),
         grammaticalContext: term.grammaticalContext.trim(),
-        contextPhrase: term.contextPhrase.trim(),
-        contextTranslation: term.contextTranslation.trim(),
+        examples: [{
+          text: term.contextPhrase.trim(),
+          translation: term.contextTranslation.trim(),
+        }],
       }],
       favorite: false,
       isArchived: false,

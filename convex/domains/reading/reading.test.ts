@@ -97,7 +97,7 @@ describe("daily reading delivery claims", () => {
           language: "it",
           term,
           termLower: term,
-          meanings: [{ translation: term }],
+          meanings: [{ translation: term, examples: [] }],
           favorite: false,
           isArchived: false,
           status: 0,

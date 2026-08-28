@@ -145,9 +145,11 @@ function selectBridgeCandidates(selected: TermDoc[], candidates: TermDoc[]): Ter
   const candidateById = new Map<TermDoc["_id"], TermDoc>();
   for (const selectedTerm of selected) {
     for (const meaning of selectedTerm.meanings) {
-      const context = meaning.contextPhrase?.toLowerCase() ?? "";
-      for (const candidate of candidates) {
-        if (context.includes(candidate.termLower)) candidateById.set(candidate._id, candidate);
+      for (const example of meaning.examples) {
+        const context = example.text.toLowerCase();
+        for (const candidate of candidates) {
+          if (context.includes(candidate.termLower)) candidateById.set(candidate._id, candidate);
+        }
       }
     }
   }

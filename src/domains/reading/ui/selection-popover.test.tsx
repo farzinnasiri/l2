@@ -7,9 +7,6 @@ import { ReadingSelectionPopover } from "./selection-popover";
 const mocks = vi.hoisted(() => ({
   addOrAppendMeaning: vi.fn(),
   getTermMeaning: vi.fn(),
-  highlightDelete: vi.fn(),
-  highlightGet: vi.fn(),
-  highlightSet: vi.fn(),
   play: vi.fn(),
   playSound: vi.fn(),
   stop: vi.fn(),
@@ -53,16 +50,19 @@ const meaning = {
   term: "riscrivere",
   translation: "to rewrite",
   grammaticalContext: "An infinitive used for writing something again.",
-  contextTranslation: "She is rewriting the rules.",
+  examples: [
+    { text: "Sta per riscrivere le regole.", translation: "She is about to rewrite the rules." },
+    { text: "Devo riscrivere questa email.", translation: "I need to rewrite this email." },
+  ],
 };
 
-function renderPopover() {
+function renderPopover(onClose = vi.fn()) {
   return render(
     <ReadingSelectionPopover
       selectedText="riscrivere"
       contextSentence="Sta per riscrivere le regole."
       position={{ x: 300, top: 200, bottom: 224 }}
-      onClose={vi.fn()}
+      onClose={onClose}
     />,
   );
 }
@@ -70,15 +70,6 @@ function renderPopover() {
 describe("ReadingSelectionPopover", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    let currentHighlight: unknown;
-    mocks.highlightSet.mockImplementation((_name, highlight) => {
-      currentHighlight = highlight;
-    });
-    mocks.highlightGet.mockImplementation(() => currentHighlight);
-    mocks.highlightDelete.mockImplementation(() => {
-      currentHighlight = undefined;
-      return true;
-    });
     mocks.getTermMeaning.mockResolvedValue(meaning);
     mocks.addOrAppendMeaning.mockResolvedValue({
       id: "term-1",
@@ -86,47 +77,21 @@ describe("ReadingSelectionPopover", () => {
       duplicate: false,
       restored: false,
     });
-    Object.defineProperty(globalThis, "CSS", {
-      configurable: true,
-      value: {
-        highlights: {
-          delete: mocks.highlightDelete,
-          get: mocks.highlightGet,
-          set: mocks.highlightSet,
-        },
-      },
-    });
-    Object.defineProperty(globalThis, "Highlight", {
-      configurable: true,
-      value: class TestHighlight {},
-    });
   });
 
   afterEach(cleanup);
 
-  it("preserves the selected range while the shared action popover is open", () => {
-    const source = document.createElement("p");
-    source.textContent = "Voglio riscrivere questa frase.";
-    document.body.appendChild(source);
-    const textNode = source.firstChild;
-    if (!textNode) throw new Error("Missing selection text");
-    const range = document.createRange();
-    range.setStart(textNode, 7);
-    range.setEnd(textNode, 17);
-    const selection = window.getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
+  it("clears the persistent selection highlight when the popover closes", () => {
+    const onClose = vi.fn();
+    const highlight = document.createElement("span");
+    highlight.setAttribute("data-l2-selection-highlight", "");
+    document.body.appendChild(highlight);
+    renderPopover(onClose);
 
-    const view = renderPopover();
+    fireEvent.pointerDown(document.body);
 
-    expect(mocks.highlightSet).toHaveBeenCalledWith(
-      "l2-text-selection",
-      expect.any(Highlight),
-    );
-
-    view.unmount();
-    expect(mocks.highlightDelete).toHaveBeenCalledWith("l2-text-selection");
-    source.remove();
+    expect(document.querySelector("[data-l2-selection-highlight]")).toBeNull();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("pronounces the learning-language Term from the expanded explanation", async () => {
@@ -150,8 +115,10 @@ describe("ReadingSelectionPopover", () => {
       meaning: {
         translation: "to rewrite",
         grammaticalContext: "An infinitive used for writing something again.",
-        contextPhrase: "Sta per riscrivere le regole.",
-        contextTranslation: "She is rewriting the rules.",
+        examples: [
+          { text: "Sta per riscrivere le regole.", translation: "She is about to rewrite the rules." },
+          { text: "Devo riscrivere questa email.", translation: "I need to rewrite this email." },
+        ],
       },
     }));
   });
@@ -178,6 +145,28 @@ describe("ReadingSelectionPopover", () => {
         "Term wasn’t saved. Select it to try again.",
       );
     });
+    consoleError.mockRestore();
+  });
+
+  it("refuses to save when the active backend does not return context examples", async () => {
+    mocks.getTermMeaning.mockResolvedValue({
+      term: "riscrivere",
+      translation: "to rewrite",
+      grammaticalContext: "An infinitive used for writing something again.",
+      contextTranslation: "She is about to rewrite the rules.",
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    renderPopover();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save riscrivere" }));
+
+    await waitFor(() => {
+      expect(mocks.toastError).toHaveBeenCalledWith(
+        "Term wasn’t saved. Select it to try again.",
+      );
+    });
+    expect(mocks.addOrAppendMeaning).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Save riscrivere" })).toBeTruthy();
     consoleError.mockRestore();
   });
 });

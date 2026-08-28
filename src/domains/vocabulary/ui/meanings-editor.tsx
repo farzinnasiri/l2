@@ -21,8 +21,7 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
     const [newMeaning, setNewMeaning] = useState<Meaning>({
         translation: "",
         grammaticalContext: "",
-        contextPhrase: "",
-        contextTranslation: ""
+        examples: [],
     });
 
     const handleRemove = (index: number) => {
@@ -35,8 +34,7 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
         setNewMeaning({
             translation: "",
             grammaticalContext: "",
-            contextPhrase: "",
-            contextTranslation: ""
+            examples: [],
         });
         setIsAdding(false);
     };
@@ -45,6 +43,30 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
         const newMeanings = [...meanings];
         newMeanings[index] = updated;
         onChange(newMeanings);
+    };
+
+    const updateExample = (meaningIndex: number, exampleIndex: number, field: "text" | "translation", value: string) => {
+        const meaning = meanings[meaningIndex];
+        const examples = [...meaning.examples];
+        examples[exampleIndex] = { ...examples[exampleIndex], [field]: value };
+        handleUpdate(meaningIndex, { ...meaning, examples });
+    };
+
+    const addExample = (meaningIndex: number) => {
+        const meaning = meanings[meaningIndex];
+        if (meaning.examples.length >= 3) return;
+        handleUpdate(meaningIndex, {
+            ...meaning,
+            examples: [...meaning.examples, { text: "", translation: "" }],
+        });
+    };
+
+    const removeExample = (meaningIndex: number, exampleIndex: number) => {
+        const meaning = meanings[meaningIndex];
+        handleUpdate(meaningIndex, {
+            ...meaning,
+            examples: meaning.examples.filter((_, index) => index !== exampleIndex),
+        });
     };
 
     const toggleExpand = (index: number) => {
@@ -96,14 +118,14 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                                             </span>
                                         )}
                                     </div>
-                                    {meaning.contextPhrase && (
+                                    {meaning.examples[0]?.text && (
                                         <div className="flex items-center gap-1 mt-1">
-                                            <TTSPlayButton text={meaning.contextPhrase} className="h-5 w-5" speedControls />
+                                            <TTSPlayButton text={meaning.examples[0].text} className="h-5 w-5" speedControls />
                                             <p
                                                 className="text-xs text-muted-foreground line-clamp-1 cursor-pointer"
                                                 onClick={() => toggleExpand(index)}
                                             >
-                                                &quot;{meaning.contextPhrase}&quot;
+                                                &quot;{meaning.examples[0].text}&quot;
                                             </p>
                                         </div>
                                     )}
@@ -158,27 +180,36 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                                             className="h-8 text-sm"
                                         />
                                     </div>
-                                    <div className="grid gap-2">
-                                        <Label className="text-xs">Context Phrase</Label>
-                                        <Input
-                                            value={meaning.contextPhrase || ""}
-                                            onChange={(e) =>
-                                                handleUpdate(index, { ...meaning, contextPhrase: e.target.value })
-                                            }
-                                            placeholder="Example sentence..."
-                                            className="h-8 text-sm"
-                                        />
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label className="text-xs">Context Translation</Label>
-                                        <Input
-                                            value={meaning.contextTranslation || ""}
-                                            onChange={(e) =>
-                                                handleUpdate(index, { ...meaning, contextTranslation: e.target.value })
-                                            }
-                                            placeholder="English translation..."
-                                            className="h-8 text-sm"
-                                        />
+                                    <div className="space-y-3">
+                                        <div className="flex items-center justify-between">
+                                            <Label className="text-xs">Examples</Label>
+                                            {meaning.examples.length < 3 && (
+                                                <Button type="button" variant="ghost" size="sm" onClick={() => addExample(index)}>
+                                                    <Plus className="h-3.5 w-3.5" /> Add example
+                                                </Button>
+                                            )}
+                                        </div>
+                                        {meaning.examples.map((example, exampleIndex) => (
+                                            <div key={exampleIndex} className="space-y-2 border-l-2 border-border pl-3">
+                                                <div className="flex items-center gap-2">
+                                                    <Input
+                                                        value={example.text}
+                                                        onChange={(event) => updateExample(index, exampleIndex, "text", event.target.value)}
+                                                        placeholder="Example sentence"
+                                                        className="h-8 text-sm"
+                                                    />
+                                                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeExample(index, exampleIndex)}>
+                                                        <X className="h-3.5 w-3.5" />
+                                                    </Button>
+                                                </div>
+                                                <Input
+                                                    value={example.translation}
+                                                    onChange={(event) => updateExample(index, exampleIndex, "translation", event.target.value)}
+                                                    placeholder="English translation"
+                                                    className="h-8 text-sm"
+                                                />
+                                            </div>
+                                        ))}
                                     </div>
                                 </div>
                             )}
@@ -206,24 +237,6 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                             value={newMeaning.grammaticalContext || ""}
                             onChange={(e) => setNewMeaning({ ...newMeaning, grammaticalContext: e.target.value })}
                             placeholder="e.g., Noun (Masculine)"
-                            className="h-8 text-sm"
-                        />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label className="text-xs">Context Phrase</Label>
-                        <Input
-                            value={newMeaning.contextPhrase || ""}
-                            onChange={(e) => setNewMeaning({ ...newMeaning, contextPhrase: e.target.value })}
-                            placeholder="Example sentence"
-                            className="h-8 text-sm"
-                        />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label className="text-xs">Context Translation</Label>
-                        <Input
-                            value={newMeaning.contextTranslation || ""}
-                            onChange={(e) => setNewMeaning({ ...newMeaning, contextTranslation: e.target.value })}
-                            placeholder="English translation of context"
                             className="h-8 text-sm"
                         />
                     </div>

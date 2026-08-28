@@ -286,8 +286,10 @@ describe("Reading Lab completion state", () => {
       term: "legami forti",
       meaning: {
         translation: "strong bonds",
-        contextPhrase: "L'orto crea legami forti.",
-        contextTranslation: "The garden creates strong bonds.",
+        examples: [{
+          text: "L'orto crea legami forti.",
+          translation: "The garden creates strong bonds.",
+        }],
       },
     });
     await expect(asUser.query(api.domains.reading.gloss_interface.listSavedTermIds, {

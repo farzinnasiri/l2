@@ -88,13 +88,7 @@ export function AddTermModal({ onTermAdded, learningActivityId, defaultOpen = fa
     };
 
     const handleApplySuggestions = () => {
-        // Convert selected suggestions to Meaning format
-        const newMeanings: Meaning[] = selectedSuggestions.map(s => ({
-            translation: s.translation,
-            grammaticalContext: s.grammaticalContext,
-            contextPhrase: s.contextPhrase,
-            contextTranslation: s.contextTranslation
-        }));
+        const newMeanings: Meaning[] = selectedSuggestions;
 
         // Merge with any manually added meanings
         setMeanings([...meanings, ...newMeanings]);
@@ -116,6 +110,7 @@ export function AddTermModal({ onTermAdded, learningActivityId, defaultOpen = fa
                 const translation = await translate({ term });
                 finalMeanings = [{
                     translation: translation.termTranslation,
+                    examples: [],
                 }];
             }
 

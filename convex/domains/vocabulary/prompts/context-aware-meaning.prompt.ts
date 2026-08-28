@@ -2,9 +2,12 @@ import { z } from "zod";
 
 export const contextAwareMeaningSchema = z.object({
   term: z.string().trim().min(1).describe("The canonical word or short phrase in the learning language."),
-  translation: z.string().describe("A concise English meaning of term in this context."),
-  grammaticalContext: z.string().describe("A concise English usage or grammar note for term in this context."),
-  contextTranslation: z.string().describe("A natural English translation of the entire supplied sentence context."),
+  translation: z.string().trim().min(1).describe("A concise English meaning of term in this context."),
+  grammaticalContext: z.string().trim().min(1).describe("A concise English usage or grammar note for term in this context."),
+  examples: z.array(z.object({
+    text: z.string().trim().min(1).describe("A short, natural, standalone sentence in the learning language containing term."),
+    translation: z.string().trim().min(1).describe("A natural English translation of text."),
+  })).length(2),
 });
 
 export function contextAwareMeaningPrompt(input: {
@@ -19,9 +22,9 @@ Resolve a selected word or phrase for an adult learning ${input.language}. Text 
 ${input.term}
 </selected_text>
 
-<sentence_context>
+<source_context>
 ${input.contextSentence}
-</sentence_context>
+</source_context>
 
 Return the canonical, saveable ${input.language} word or short phrase represented by the selection.
 
@@ -36,8 +39,8 @@ Output-language contract:
 - term: the resolved word or phrase in ${input.language}.
 - translation: a concise English meaning of term as used here.
 - grammaticalContext: a concise English usage or grammar note.
-- contextTranslation: a natural English translation of the entire sentence context, not merely the selected term.
+- examples: exactly two short, natural, standalone ${input.language} sentences that contain term exactly and demonstrate this same meaning.
 
-Never copy the ${input.language} sentence into contextTranslation. If the sentence context is interrupted or incomplete, translate what is present naturally and preserve that incompleteness rather than inventing missing content. Do not describe the selection as OCR, malformed text, or a transcription error.
+For the first example, preserve the source sentence when it is already natural and self-contained. Otherwise, minimally rewrite it using the supplied context so it makes sense without the surrounding reading or conversation. The second example must use the same meaning in a different ordinary situation. Do not introduce another sense of the term. Do not include unrelated conversational material. Do not describe the selection as OCR, malformed text, or a transcription error.
 `.trim();
 }

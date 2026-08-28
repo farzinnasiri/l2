@@ -16,6 +16,7 @@ interface RecallTaskProps {
     taskType: Exclude<TaskType, "sentence-scramble" | "audio-recall">;
     term: Term;
     meaningIndex: number;
+    exampleIndex: number;
     options?: string[];
     onComplete: (evidence: PracticeTaskEvidence) => Promise<void>;
     onCoachStateChange?: (state: {
@@ -24,20 +25,21 @@ interface RecallTaskProps {
     }) => void;
 }
 
-export function RecallTask({ taskType, term, meaningIndex, options = [], onComplete, onCoachStateChange }: RecallTaskProps) {
+export function RecallTask({ taskType, term, meaningIndex, exampleIndex, options = [], onComplete, onCoachStateChange }: RecallTaskProps) {
     const { playSound } = useSoundEffects();
     const reduceMotion = useReducedMotion();
     const [resolution, setResolution] = useState<{ option: string; evidence: PracticeTaskEvidence } | null>(null);
     const [feedback, setFeedback] = useState<PracticeTaskEvidence | null>(null);
     const meaning = term.meanings[meaningIndex];
-    const sentence = meaning.contextPhrase?.trim() || term.term;
+    const example = meaning.examples[exampleIndex];
+    const sentence = example?.text.trim() || term.term;
     const prompt = useMemo(
         () => createRecallPrompt({
-            context: taskType === "context-inference" ? meaning.contextPhrase : undefined,
+            context: taskType === "context-inference" ? example?.text : undefined,
             term: term.term,
             translation: meaning.translation,
         }),
-        [meaning.contextPhrase, meaning.translation, taskType, term.term],
+        [example?.text, meaning.translation, taskType, term.term],
     );
     const { continuePractice, isContinuing } = usePracticeContinue(feedback, onComplete);
 
@@ -88,14 +90,14 @@ export function RecallTask({ taskType, term, meaningIndex, options = [], onCompl
                         <div className="text-2xl text-muted-foreground">{meaning.translation}</div>
                     </div>
 
-                    {meaning.contextPhrase && (
+                    {example && (
                         <Card className="w-full max-w-md bg-secondary/20 p-6">
                             <div className="text-xl italic leading-relaxed text-muted-foreground/80">
                                 &quot;{sentence}&quot;
                             </div>
-                            {meaning.contextTranslation && (
+                            {example.translation && (
                                 <div className="mt-4 border-t border-border/50 pt-4 text-sm text-muted-foreground">
-                                    {meaning.contextTranslation}
+                                    {example.translation}
                                 </div>
                             )}
                         </Card>
@@ -151,7 +153,7 @@ export function RecallTask({ taskType, term, meaningIndex, options = [], onCompl
                         ))}
                     </div>
 
-                    {prompt.kind === "context" && meaning.contextTranslation && (
+                    {prompt.kind === "context" && example?.translation && (
                         <motion.div
                             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(8px)" }}
                             animate={{ opacity: 1, transform: "translateY(0px)" }}
@@ -159,7 +161,7 @@ export function RecallTask({ taskType, term, meaningIndex, options = [], onCompl
                             className="mt-6 rounded-xl border border-dashed bg-secondary/30 p-4 text-center"
                         >
                             <div className="text-sm italic text-muted-foreground">
-                                {meaning.contextTranslation}
+                                {example.translation}
                             </div>
                         </motion.div>
                     )}

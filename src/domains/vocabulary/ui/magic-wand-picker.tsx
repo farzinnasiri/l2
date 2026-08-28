@@ -161,7 +161,7 @@ export function MagicWandPicker({
                             {/* Context phrase */}
                             <div className="text-xs text-muted-foreground line-clamp-2">
                                 <span className="font-medium">Context:</span>{" "}
-                                {suggestion.contextPhrase}
+                                {suggestion.examples[0]?.text}
                             </div>
                         </button>
                     );

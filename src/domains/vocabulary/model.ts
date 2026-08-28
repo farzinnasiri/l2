@@ -6,14 +6,18 @@ export function termId(value: string): TermId {
   return value as TermId;
 }
 
+export interface MeaningExample {
+  text: string;
+  translation: string;
+}
+
 export interface Meaning {
   translation: string;
   grammaticalContext?: string;
-  contextPhrase?: string;
-  contextTranslation?: string;
+  examples: MeaningExample[];
 }
 
-export type MeaningSuggestion = Required<Meaning>;
+export type MeaningSuggestion = Meaning & { grammaticalContext: string };
 
 export interface Term {
   id: TermId;
@@ -30,7 +34,7 @@ export interface Term {
   catalogRank?: number;
   catalogOrder?: number;
   catalogStep?: number;
-  catalogExamples?: Meaning[];
+  catalogExamples?: MeaningExample[];
   createdAt: number;
   updatedAt: number;
 }
