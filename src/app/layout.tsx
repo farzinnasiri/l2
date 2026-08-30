@@ -19,6 +19,8 @@ import { PostHogObservability } from "@/platform/observability/posthog-observabi
 import { CoachAccessProvider } from "@/domains/coach-access/ui/coach-access-provider";
 import { PersistentL2Companion } from "@/shell/persistent-l2-companion";
 import { L2PresenceProvider } from "@/domains/l2-presence/client/presence-context";
+import { AutoOverlayProvider } from "@/platform/browser/auto-overlay-provider";
+import { DailyMoodCheckIn } from "@/domains/learner-state/ui/daily-mood-check-in";
 
 const inter = Inter({ subsets: ["latin"], preload: false });
 
@@ -58,6 +60,12 @@ export const viewport: Viewport = {
 import { OnboardingProvider } from "@/domains/learning-profile/ui/onboarding-provider";
 import { DevServiceWorkerCleanup } from "@/platform/browser/dev-service-worker-cleanup";
 
+const AUTOMATIC_OVERLAY_PRIORITIES = {
+  dailyMood: 100,
+  scheduleReview: 60,
+  everydayUnlock: 40,
+} as const;
+
 const themeColorScript = buildThemeColorBootstrapScript();
 
 export default function RootLayout({
@@ -90,16 +98,19 @@ export default function RootLayout({
                         <CoachAccessProvider>
                           <TTSProvider>
                             <SoundEffectsProvider>
-                              <ReadingProvider>
-                                <L2PresenceProvider>
-                                  <div className="min-h-screen relative">
-                                    {children}
-                                  </div>
-                                  <PersistentL2Companion />
-                                  <FloatingDock />
-                                  <Toaster />
-                                </L2PresenceProvider>
-                              </ReadingProvider>
+                              <AutoOverlayProvider priorities={AUTOMATIC_OVERLAY_PRIORITIES}>
+                                <ReadingProvider>
+                                  <L2PresenceProvider>
+                                    <div className="min-h-screen relative">
+                                      {children}
+                                    </div>
+                                    <PersistentL2Companion />
+                                    <FloatingDock />
+                                    <DailyMoodCheckIn />
+                                    <Toaster />
+                                  </L2PresenceProvider>
+                                </ReadingProvider>
+                              </AutoOverlayProvider>
                             </SoundEffectsProvider>
                           </TTSProvider>
                         </CoachAccessProvider>

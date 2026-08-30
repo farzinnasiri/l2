@@ -58,6 +58,7 @@ import {
   type ScheduleRecommendation,
 } from "../schedule-review-copy";
 import { CommitmentStep, TimeMatrixStep } from "./coach-schedule-steps";
+import { useAutoOverlay } from "@/platform/browser/auto-overlay-provider";
 
 export type ScheduleReviewData = Extract<
   FunctionReturnType<typeof api.domains.coach_access.schedule_review_interface.get>,
@@ -332,7 +333,9 @@ export function ScheduleReviewExperience({
     scheduleDraftFromCoachDraft(initialDraft, review.allowance),
   );
   const [pending, setPending] = useState(false);
+  const [autoEligible, setAutoEligible] = useState(false);
   const trackedAutoOpen = useRef(false);
+  const autoPresentation = useRef(false);
   const trackedStep = useRef<string | null>(null);
   const copy = scheduleReviewCopy(recommendation, learnerName);
   const presentation = useMemo(
@@ -355,6 +358,15 @@ export function ScheduleReviewExperience({
         daysPerWeek,
         presentation.complete,
       );
+  const {
+    granted: autoOverlayGranted,
+    consume: consumeAutoOverlay,
+    complete: completeAutoOverlay,
+  } = useAutoOverlay(
+    `schedule-review:${learningProfileId}:${review.recommendation.key}`,
+    autoEligible,
+    "scheduleReview",
+  );
 
   useEffect(() => {
     const dismissal = activeDismissal(
@@ -369,8 +381,15 @@ export function ScheduleReviewExperience({
       )
       .success()
       .emit();
-    if (review.autoOpen && !dismissal) setOpen(true);
+    setAutoEligible(review.autoOpen && !dismissal);
   }, [learningProfileId, review]);
+
+  useEffect(() => {
+    if (!autoOverlayGranted) return;
+    autoPresentation.current = true;
+    consumeAutoOverlay();
+    setOpen(true);
+  }, [autoOverlayGranted, consumeAutoOverlay]);
 
   useEffect(() => {
     if (!open || !review.autoOpen || trackedAutoOpen.current) return;
@@ -433,8 +452,16 @@ export function ScheduleReviewExperience({
     return { ttlMs, dismissedUntil };
   };
 
+  const finishAutoPresentation = () => {
+    if (!autoPresentation.current) return;
+    autoPresentation.current = false;
+    setAutoEligible(false);
+    completeAutoOverlay();
+  };
+
   const defer = () => {
     setOpen(false);
+    finishAutoPresentation();
     const dismissal = rememberDismissal(DISMISSAL_TTL.close);
     void recordDecision("deferred", "defer", dismissal).catch((error) => {
       clearDismissal(learningProfileId);
@@ -460,6 +487,7 @@ export function ScheduleReviewExperience({
     try {
       await recordDecision("temporary", "temporary", dismissal);
       setOpen(false);
+      finishAutoPresentation();
       toast.success("I’ll leave this week as it is and check again next week.");
     } catch (error) {
       clearDismissal(learningProfileId);
@@ -477,6 +505,7 @@ export function ScheduleReviewExperience({
     try {
       await recordDecision("kept", "keep", dismissal);
       setOpen(false);
+      finishAutoPresentation();
       toast.success("Your days with me stay the same.");
     } catch (error) {
       clearDismissal(learningProfileId);
@@ -593,6 +622,7 @@ export function ScheduleReviewExperience({
         .success()
         .emit();
       setOpen(false);
+      finishAutoPresentation();
       toast.success("Your new days with me start tomorrow.");
       playSound("notification.success");
     } catch (error) {

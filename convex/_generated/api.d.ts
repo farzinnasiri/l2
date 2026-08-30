@@ -61,6 +61,7 @@ import type * as domains_identity_settings_interface from "../domains/identity/s
 import type * as domains_learner_state_battery from "../domains/learner_state/battery.js";
 import type * as domains_learner_state_interface from "../domains/learner_state/interface.js";
 import type * as domains_learner_state_model from "../domains/learner_state/model.js";
+import type * as domains_learner_state_mood_interface from "../domains/learner_state/mood_interface.js";
 import type * as domains_learner_state_snapshot from "../domains/learner_state/snapshot.js";
 import type * as domains_learning_plan_activities from "../domains/learning_plan/activities.js";
 import type * as domains_learning_plan_activity_catalog from "../domains/learning_plan/activity_catalog.js";
@@ -217,6 +218,7 @@ declare const fullApi: ApiFromModules<{
   "domains/learner_state/battery": typeof domains_learner_state_battery;
   "domains/learner_state/interface": typeof domains_learner_state_interface;
   "domains/learner_state/model": typeof domains_learner_state_model;
+  "domains/learner_state/mood_interface": typeof domains_learner_state_mood_interface;
   "domains/learner_state/snapshot": typeof domains_learner_state_snapshot;
   "domains/learning_plan/activities": typeof domains_learning_plan_activities;
   "domains/learning_plan/activity_catalog": typeof domains_learning_plan_activity_catalog;

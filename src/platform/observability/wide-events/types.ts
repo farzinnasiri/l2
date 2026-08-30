@@ -15,6 +15,7 @@ export type WideEventType =
     | 'learning_profile_activated'
     | 'learning_profile_setup_completed'
     | 'learning_profile_updated'
+    | 'daily_mood_check_in'
     | 'learning_profile_preparation'
     | 'commitment_flow_view'
     | 'commitment_beat_view'

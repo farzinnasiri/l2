@@ -87,6 +87,7 @@ import {
   learningProfilePreparationStatusValidator,
   everydayJourneyStatusValidator,
   practiceScopeValidator,
+  dailyMoodResponseValidator,
 } from "./schemaValidators";
 
 export default defineSchema({
@@ -131,6 +132,17 @@ export default defineSchema({
   })
     .index("by_userId_and_language", ["userId", "language"])
     .index("by_userId_and_updatedAt", ["userId", "updatedAt"]),
+
+  dailyMoodCheckIns: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    localDate: v.string(),
+    timeZone: v.string(),
+    response: dailyMoodResponseValidator,
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_learningProfileId_and_localDate", ["learningProfileId", "localDate"])
+    .index("by_learningProfileId_and_updatedAt", ["learningProfileId", "updatedAt"]),
 
   learningProfilePreparations: defineTable({
     learningProfileId: v.id("learningProfiles"),

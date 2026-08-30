@@ -279,6 +279,18 @@ Conversation history owns its scroll position. Typing never moves it. New messag
 
 Dialogs scale from the viewport center because they are not anchored to a trigger. Popovers, selects, menus, and tooltips use the Radix transform origin so they emerge from their trigger. Entry uses 180 to 220ms ease-out timing; exit is faster at 100 to 150ms. The first tooltip waits 450ms, while adjacent tooltips may skip the delay for fluent exploration.
 
+The optional **Daily Mood check-in** is L2's first automatic dialog on an
+eligible app visit. It asks one rotating, time-aware human question and offers a
+single five-point response from a low day through high energy; it never asks the
+learner to configure teaching behavior. The five subdued cool-to-warm colors
+form one semantic spectrum and are the narrow exception to the single-accent
+rule: icon, text, focus, and selection remain sufficient without color. The
+middle response preserves L2's standard behavior. Selection is one tap, uses a
+routine interaction cue and brief resolved hold, and closes without a second
+confirmation. Dismissal is allowed. An arrival coordinator permits at most one
+automatic dialog per app visit so Schedule review and Journey unlock surfaces
+remain available inline instead of following it as a popup queue.
+
 ### Practice Feedback
 
 Practice tiles use short transform and opacity transitions, never `scale(0)`. An answered item remains in a brief resolved state before the feedback surface replaces it, so the learner can connect their action to the result; this perceptual hold is not removed with reduced motion. For choice tasks, the selected option's state carries that immediate result and must not be repeated in a separate status line that changes the card height. Correct feedback uses the success role. An incorrect answer uses the warning role rather than an error buzzer because mistakes are expected learning evidence. Reveals use the expand role. Session completion may use the complete hero role.

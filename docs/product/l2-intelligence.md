@@ -54,10 +54,17 @@ Awareness may include:
 - consistency and battery state;
 - recent conversation context;
 - current screen or feature capability.
+- the learner's optional Daily Mood for the current local day.
 
 Awareness should be explicit and inspectable. Future features should expose
 their relevant facts through domain-owned summaries instead of making prompt
 builders scrape implementation details.
+
+Daily Mood is direct self-report, not an inference. It may change the size,
+energy, expressive range, and pressure of L2's current General Conversation,
+but never proficiency, Coach Style, Learner Momentum, or durable learning
+policy. The neutral response supplies no extra instruction, and every other
+response expires at the end of the learner's local day.
 
 ### Product Surface Awareness
 

@@ -4,6 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { AutoOverlayProvider } from "@/platform/browser/auto-overlay-provider";
 
 vi.mock("convex/react", () => ({
   useMutation: () => vi.fn(),
@@ -47,10 +48,12 @@ describe("EverydayJourneyCard", () => {
 
   it("renders the Journey progress supplied by Home without a second loading phase", () => {
     render(
-      <EverydayJourneyCard
-        learningProfileId={"profile-1" as Id<"learningProfiles">}
-        journey={journey}
-      />,
+      <AutoOverlayProvider priorities={{ everydayUnlock: 40 }}>
+        <EverydayJourneyCard
+          learningProfileId={"profile-1" as Id<"learningProfiles">}
+          journey={journey}
+        />
+      </AutoOverlayProvider>,
     );
 
     expect(screen.getByText("Essential · 20/250 introduced")).toBeTruthy();

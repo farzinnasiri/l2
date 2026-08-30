@@ -33,6 +33,7 @@ describe("wide-event delivery boundary", () => {
     ).setUser("learner-1")
       .set("term.id", "term-1")
       .set("term.text", "private text")
+      .set("daily_mood.value", "good")
       .failure(new TypeError("private error details"))
       .build();
 
@@ -41,6 +42,7 @@ describe("wide-event delivery boundary", () => {
       "event.type": "term_add",
       "user.id": "learner-1",
       "term.id": "term-1",
+      "daily_mood.value": "good",
       "exception.slug": "term-add-failed",
     });
     expect(safe).not.toHaveProperty("term.text");

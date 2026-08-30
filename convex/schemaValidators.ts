@@ -354,6 +354,19 @@ export const coachAccessModeValidator = v.union(
   v.literal("unrestricted"),
 );
 
+export const dailyMoodValidator = v.union(
+  v.literal("very_low"),
+  v.literal("low"),
+  v.literal("okay"),
+  v.literal("good"),
+  v.literal("very_good"),
+);
+
+export const dailyMoodResponseValidator = v.union(
+  dailyMoodValidator,
+  v.literal("dismissed"),
+);
+
 export const coachCapabilityValidator = v.union(
   v.literal("general_conversation"),
   v.literal("conversation_focus"),

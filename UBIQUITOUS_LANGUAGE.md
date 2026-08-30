@@ -17,6 +17,7 @@
 | **L2 Character** | The stable AI character and teaching philosophy through which the product presents L2 across prompts, copy, notifications, and UI moments. | Persona, mascot, tutor personality |
 | **L2 Intelligence** | The cross-product system of presence, awareness, judgment, momentum, and continuity that lets L2 notice state and respond appropriately. | AI persona, chatbot memory, notification logic |
 | **Learner State** | The derived, inspectable L2 Intelligence snapshot used by product domains to adapt behavior without owning their decisions. | Signals, engagement state, user score |
+| **Daily Mood** | The learner's optional, self-reported feeling and energy for one local day. It may modulate L2's expression and pressure, but it is not proficiency, momentum, or a mental-health inference. | Learner posture, motivation score, wellness score |
 | **Learner Baseline** | The separate learning-activity and appointment expectations derived from a learning profile's stated Training Rhythm and Coach Schedule. | Global target, average learner |
 | **Learning Consistency** | Recent learning-activity follow-through interpreted relative to the Training Rhythm portion of the Learner Baseline. | Streak, compliance score |
 | **Learner Momentum** | An internal L2 Intelligence estimate of whether the learner's learning activity is moving, drifting, steady, or returning. | Streak, score, motivation level |
@@ -124,6 +125,9 @@
   **Learning Consistency**, **Learner Momentum**, and **Coach Schedule Fit**
   from domain-owned facts; consuming domains still own the decision to speak,
   wait, simplify, or reset.
+- One **Learning Profile** may report one **Daily Mood** per local day. A neutral
+  report preserves L2's standard behavior; non-neutral reports expire with that
+  local day and never change the learner's **Proficiency Level**.
 - **Learning Profile Preparation** runs after setup completes and persists
   initial **Terms**, then **Daily Delivery**, then the first **Learning Plan**.
 - A **Term**, **Reading**, **Practice Session**, **Learning Plan**, and **Coach

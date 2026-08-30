@@ -12,6 +12,8 @@ import { buildCoachSurfacePrompt } from "../../../src/domains/l2-presence/prompt
 import { buildSceneDescriptionCoachPrompt } from "../scene_description/prompts/coach.prompt";
 import type { SceneDescriptionSessionDirection } from "../../../src/domains/scene-description/policy";
 import { buildConversationRecallPrompt } from "../../../src/domains/coaching/prompts/conversation-recall.prompt";
+import { buildDailyMoodPrompt } from "../../../src/domains/coaching/prompts/daily-mood.prompt";
+import { FEATURES } from "../../../src/constants/features";
 
 function historyMessages(history: CoachMessage[]) {
   return history.map((message) => ({
@@ -37,6 +39,9 @@ export async function generateCoachReply(
     const questionCadencePrompt = isOrdinaryGeneralConversation
       ? buildQuestionCadencePrompt(context.history)
       : undefined;
+    const dailyMoodPrompt = FEATURES.DAILY_MOOD_CHECK_IN_ENABLED
+      ? buildDailyMoodPrompt(context.dailyMood, context.profile.displayName)
+      : undefined;
     const messages = buildCoachPromptStack({
       profile: context.profile,
       learningLanguage: context.learningLanguage,
@@ -54,6 +59,7 @@ export async function generateCoachReply(
         ...(context.quickAction ? [buildQuickActionPrompt(context.quickAction)] : []),
         ...(context.openingInstruction ? [context.openingInstruction] : []),
         ...(questionCadencePrompt ? [questionCadencePrompt] : []),
+        ...(dailyMoodPrompt ? [dailyMoodPrompt] : []),
         currentMomentPrompt(new Date()),
       ],
       history: historyMessages(context.history),

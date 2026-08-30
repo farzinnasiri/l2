@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runCoachTurn, runExpressiveCoachTurn } from "../../platform/ai/coach_turn";
 import { runGeneralConversationTurn } from "../../platform/ai/general_conversation";
 import { generateCoachReply } from "./reply";
+import { FEATURES } from "../../../src/constants/features";
 
 vi.mock("../../platform/ai/coach_turn", () => ({
   runCoachTurn: vi.fn(),
@@ -118,6 +119,67 @@ describe("generateCoachReply", () => {
     });
     const contextual = mockedRunGeneralConversationTurn.mock.calls[0]?.[0] ?? [];
     expect(contextual.some((message) => message.role === "system" && message.content.startsWith("PAST CONVERSATION EXCERPTS"))).toBe(false);
+  });
+
+  it("carries a non-neutral daily mood into focused General Conversation", async () => {
+    mockedRunGeneralConversationTurn.mockResolvedValue({ content: "Andiamo." });
+
+    await generateCoachReply({
+      profile: { ...profile, displayName: "John Smith" },
+      learningLanguage: "it",
+      flow: { kind: "general" },
+      history: [],
+      userMessage: "Parliamo di queste parole.",
+      dailyMood: "good",
+      conversationFocus: {
+        kind: "terms",
+        source: "library",
+        language: "it",
+        attachedAt: 1,
+        missingCount: 0,
+        available: true,
+        terms: [],
+      } as never,
+    });
+
+    const messages = mockedRunGeneralConversationTurn.mock.calls[0]?.[0] ?? [];
+    expect(messages.some((message) =>
+      message.role === "system" && message.content.startsWith("John is in a good mood today."),
+    )).toBe(true);
+  });
+
+  it("does not alter provider messages for a neutral mood or a disabled check-in", async () => {
+    mockedRunGeneralConversationTurn.mockResolvedValue({ content: "Certo." });
+
+    await generateCoachReply({
+      profile: { ...profile, displayName: "John Smith" },
+      learningLanguage: "it",
+      flow: { kind: "general" },
+      history: [],
+      userMessage: "Ciao",
+      dailyMood: "okay",
+    });
+    const neutralMessages = mockedRunGeneralConversationTurn.mock.calls[0]?.[0] ?? [];
+    expect(neutralMessages.some((message) => message.content.includes("mood today"))).toBe(false);
+
+    mockedRunGeneralConversationTurn.mockClear();
+    const mutableFeatures = FEATURES as { DAILY_MOOD_CHECK_IN_ENABLED: boolean };
+    const previous = mutableFeatures.DAILY_MOOD_CHECK_IN_ENABLED;
+    mutableFeatures.DAILY_MOOD_CHECK_IN_ENABLED = false;
+    try {
+      await generateCoachReply({
+        profile: { ...profile, displayName: "John Smith" },
+        learningLanguage: "it",
+        flow: { kind: "general" },
+        history: [],
+        userMessage: "Ciao",
+        dailyMood: "very_good",
+      });
+    } finally {
+      mutableFeatures.DAILY_MOOD_CHECK_IN_ENABLED = previous;
+    }
+    const disabledMessages = mockedRunGeneralConversationTurn.mock.calls[0]?.[0] ?? [];
+    expect(disabledMessages.some((message) => message.content.includes("mood today"))).toBe(false);
   });
 
   it("preserves the expression returned by the Scene Description coach", async () => {

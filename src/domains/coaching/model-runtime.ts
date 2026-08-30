@@ -4,6 +4,7 @@ import type { ConversationFocusSource } from "@/domains/coaching/model-focus";
 import type { LanguageCode } from "@/domains/learning-profile/languages";
 import type { ReadingLabSession } from "@/domains/reading/model";
 import type { CoachSurfaceContext } from "@/domains/l2-presence/model";
+import type { DailyMood } from "@/domains/learner-state/mood";
 
 export type CoachProfile = Doc<"users"> & {
     learningProfileId: Doc<"learningProfiles">["_id"];
@@ -101,4 +102,5 @@ export type CoachTurnContext = {
   coachBrief?: string;
   surfaceContext?: CoachSurfaceContext;
   conversationRecall?: ConversationRecallContext;
+  dailyMood?: DailyMood;
 };

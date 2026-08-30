@@ -21,6 +21,7 @@ import { coachQuickActionValidator, coachSurfaceRefValidator } from "../../schem
 import type { CoachSurfaceContext } from "../../../src/domains/l2-presence/model";
 import { verifiedReadingLabSelection } from "../reading/lab_session";
 import { retrieveConversationRecall } from "./recall/retrieval";
+import { FEATURES } from "../../../src/constants/features";
 
 type CoachReservation = {
   claimId: Id<"coachAccessClaims">;
@@ -198,6 +199,12 @@ const sendTurn = action({
       && launchContext.origin === "chat"
       && !conversationFocus;
     const recentLearningFocuses = coachBrief?.recentLearningActions ?? [];
+    const dailyMood = FEATURES.DAILY_MOOD_CHECK_IN_ENABLED
+      && (capability === "general_conversation" || capability === "conversation_focus")
+      ? await ctx.runQuery(internal.domains.learner_state.mood_interface.getCurrentForPrompt, {
+          learningProfileId: learningProfile._id,
+        })
+      : null;
     const reservation = await ctx.runMutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId: learningProfile._id,
       capability,
@@ -212,6 +219,9 @@ const sendTurn = action({
     const proficiencyLevel = profile.proficiencyLevel ?? 1;
     const coachStyle = profile.coachStyle ?? 1;
     event.setUser(String(profile._id), { proficiencyLevel, coachStyle });
+    event
+      .set("daily_mood.status", dailyMood ? "available" : "none")
+      .set("daily_mood.value", dailyMood?.mood ?? "none");
     if (isOrdinaryGeneralConversation) event.startTiming("conversation_recall");
     const conversationRecall = isOrdinaryGeneralConversation
       ? await retrieveConversationRecall(ctx, {
@@ -280,6 +290,8 @@ const sendTurn = action({
           "conversation_recall.excerpt_count": conversationRecall?.diagnostics.excerptCount ?? 0,
           "conversation_recall.characters": conversationRecall?.diagnostics.characters ?? 0,
           "conversation_recall.embedding_failed": conversationRecall?.diagnostics.embeddingFailed ?? false,
+          "daily_mood.status": dailyMood ? "available" : "none",
+          "daily_mood.value": dailyMood?.mood ?? "none",
           "scene.id": sceneDescriptionSession?._id ? String(sceneDescriptionSession._id) : "none",
           "scene.style": sceneDescriptionSession?.style ?? "none",
           "scene.difficulty": sceneDescriptionSession?.request.difficulty ?? "none",
@@ -315,6 +327,7 @@ const sendTurn = action({
           conversationRecall: conversationRecall?.excerpts.length
             ? { excerpts: conversationRecall.excerpts }
             : undefined,
+          dailyMood: dailyMood?.mood,
         });
       });
       event.endTiming("ai_call").set("ai_response.length", aiResponse.content.length);
@@ -434,12 +447,25 @@ const openFocusedGeneral = action({
       .set("focus.has_passage", focus.kind === "reading" && Boolean(focus.selectedText))
       .startTiming("total");
     try {
+      const dailyMood = FEATURES.DAILY_MOOD_CHECK_IN_ENABLED
+        ? await ctx.runQuery(internal.domains.learner_state.mood_interface.getCurrentForPrompt, {
+            learningProfileId: profile.learningProfileId,
+          })
+        : null;
+      event
+        .set("daily_mood.status", dailyMood ? "available" : "none")
+        .set("daily_mood.value", dailyMood?.mood ?? "none");
       const response = await withL2AiTrace({
         actorId: String(profile._id),
         feature: "general_chat_focus_opening",
         sessionId: String(generalConversationId),
         contentPolicy: "metadata_only",
-        properties: { "focus.kind": focus.kind, "focus.source": focus.source },
+        properties: {
+          "focus.kind": focus.kind,
+          "focus.source": focus.source,
+          "daily_mood.status": dailyMood ? "available" : "none",
+          "daily_mood.value": dailyMood?.mood ?? "none",
+        },
       }, async () => await generateCoachReply({
         profile,
         learningLanguage: focus.language,
@@ -448,6 +474,7 @@ const openFocusedGeneral = action({
         flow: { kind: "general" },
         conversationFocus: focus,
         openingInstruction: focusedOpeningInstruction(focus),
+        dailyMood: dailyMood?.mood,
       }));
       await ctx.runMutation(internal.domains.coaching.general_conversations_interface.appendFocusedOpening, {
         generalConversationId,
