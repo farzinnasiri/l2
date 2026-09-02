@@ -68,13 +68,3 @@ export type LearningActivityLaunch =
   | GuidedLearningActivityLaunch
   | SceneDescriptionActivityLaunch
   | CaptureActivityLaunch;
-
-export type LevelReadinessCriterion = {
-  id: "active" | "mastered" | "reading" | "rhythm";
-  label: string;
-  current: number;
-  target: number;
-  unit: string;
-  progress: number;
-  met: boolean;
-};

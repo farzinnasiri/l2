@@ -1,19 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { productionAssistanceAutoCheckCandidate } from "./production-assistance";
+import {
+  appendProductionContinuation,
+  extractProductionContinuation,
+  extractProductionSlotHint,
+  productionAssistanceAutoCheckCandidate,
+} from "./production-assistance";
 
 describe("production assistance auto-check", () => {
-  it("checks a short reply without terminal punctuation after the idle delay", () => {
+  it("normalizes eligible drafts while respecting the minimum useful length", () => {
     expect(productionAssistanceAutoCheckCandidate("Prendo il panino vegetariano, grazie"))
       .toBe("prendo il panino vegetariano grazie");
+    expect(productionAssistanceAutoCheckCandidate("Sì grazie")).toBe("");
+    expect(productionAssistanceAutoCheckCandidate("Donna mangiare", 2)).toBe("donna mangiare");
   });
 
-  it("does not check fragments that are too short to be useful", () => {
-    expect(productionAssistanceAutoCheckCandidate("Sì grazie"))
-      .toBe("");
-  });
-
-  it("supports a lower minimum for short production surfaces", () => {
-    expect(productionAssistanceAutoCheckCandidate("Donna mangiare", 2))
-      .toBe("donna mangiare");
+  it("keeps model suggestions append-only even when the model repeats learner text", () => {
+    expect(extractProductionContinuation(
+      "Poi dovevo aiutare il mio amico a",
+      "Poi dovevo aiutare il mio amico a preparare il pranzo",
+    )).toBe("preparare il pranzo");
+    expect(appendProductionContinuation("Vorrei", ", per favore.")).toBe("Vorrei, per favore.");
+    expect(extractProductionSlotHint(
+      "Mi piace andare al mercato perché",
+      "al mercato perché trovo ingredienti freschi",
+    )).toBe("trovo ingredienti freschi");
   });
 });

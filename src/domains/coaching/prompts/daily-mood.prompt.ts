@@ -5,10 +5,7 @@ export function buildDailyMoodPrompt(
   displayName?: string,
 ) {
   if (!mood || mood === "okay") return undefined;
-  const candidate = displayName?.includes("@")
-    ? ""
-    : displayName?.trim().split(/\s+/)[0].replace(/[^\p{L}\p{M}'’-]/gu, "").slice(0, 40);
-  const name = candidate || "The learner";
+  const name = dailyMoodLearnerName(displayName);
 
   if (mood === "very_low") {
     return `${name} is not in a good mood today. Do not say this back to ${name}, announce that you are adjusting, or turn it into a conversation about mood unless ${name} brings it up.
@@ -31,4 +28,11 @@ You can be a little more cheerful, expressive, curious, and expansive than usual
   return `${name} is in a great mood and full of energy today. Do not announce that you know this or explain that you are adjusting.
 
 Meet that energy with more play, expression, curiosity, and momentum while remaining recognizably L2. You may give fuller explanations, stretch the language a little further, invite stronger production, and offer one ambitious next move when it belongs. Do not turn energy into noise: never stack questions, overload the reply, force a lesson, or mistake enthusiasm for unlimited ability.`;
+}
+
+export function dailyMoodLearnerName(displayName?: string) {
+  const candidate = displayName?.includes("@")
+    ? ""
+    : displayName?.trim().split(/\s+/)[0].replace(/[^\p{L}\p{M}'’-]/gu, "").slice(0, 40);
+  return candidate || "The learner";
 }

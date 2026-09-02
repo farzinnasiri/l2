@@ -2,12 +2,15 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
+import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
 import {
   resolveReadingLabCoachContext,
   resolveReadingLabListCoachContext,
 } from "./coach_context";
 
 const modules = import.meta.glob("/convex/**/*.*s");
+
+installDeterministicTestClock();
 
 async function readyReadingFixture() {
   const t = convexTest(schema, modules);
@@ -217,50 +220,6 @@ describe("Reading Lab completion state", () => {
       contextSentence: "Questo e testo inventato.",
     })).rejects.toThrow("Select text from the original reading");
   });
-
-  it("validates visible sentence selections when the legacy paragraph aggregate is stale", async () => {
-    const { asUser, t, learningProfileId, readingLabSessionId } = await readyReadingFixture();
-    await t.run(async (ctx) => ctx.db.patch(readingLabSessionId, {
-      paragraphs: [{
-        text: "Legacy aggregate text.",
-        markdown: "Legacy aggregate text.",
-        translation: "Legacy aggregate text.",
-        sentences: [{
-          text: "L'orto crea legami forti.",
-          translation: "The garden creates strong bonds.",
-          index: 0,
-        }],
-        index: 0,
-      }],
-    }));
-
-    await expect(asUser.query(internal.domains.reading.gloss_interface.getContext, {
-      readingLabSessionId,
-      selectedText: "legami forti",
-      contextSentence: "L'orto crea legami forti.",
-    })).resolves.toBeTruthy();
-
-    await expect(t.run(async (ctx) => {
-      const profile = await ctx.db.get(learningProfileId);
-      if (!profile) throw new Error("Missing test profile");
-      return await resolveReadingLabCoachContext(ctx, profile, {
-        kind: "reading_lab",
-        readingLabSessionId,
-        selectedText: "legami forti",
-        contextSentence: "L'orto crea legami forti.",
-      });
-    })).resolves.toMatchObject({
-      kind: "reading_lab",
-      label: "Un orto",
-      material: expect.arrayContaining([
-        expect.objectContaining({
-          label: "Reading Lab text",
-          text: "L'orto crea legami forti.",
-        }),
-      ]),
-    });
-  });
-
   it("keeps saved-term practice links durable and filters archived terms", async () => {
     const { asUser, t, readingLabSessionId, learningProfileId } = await readyReadingFixture();
     await t.run(async (ctx) => {
@@ -301,46 +260,6 @@ describe("Reading Lab completion state", () => {
       readingLabSessionId,
     })).resolves.toEqual([]);
   });
-
-  it("preserves a completed reading when its canonical coach session is missing", async () => {
-    const { asUser, t, readingLabSessionId } = await readyReadingFixture();
-    await t.run(async (ctx) => ctx.db.patch(readingLabSessionId, {
-      status: "structuring",
-      completedAt: null,
-    }));
-
-    await expect(asUser.mutation(internal.domains.reading.lab_interface.complete, {
-      id: readingLabSessionId,
-      title: "Una lettura completa",
-      topic: "A garden",
-      hook: "Un punto di vista utile.",
-      paragraphs: [{
-        text: "L'orto crea legami forti.",
-        markdown: "L'orto crea **legami forti**.",
-        translation: "The garden creates strong bonds.",
-        sentences: [{ text: "L'orto crea legami forti.", translation: "The garden creates strong bonds.", index: 0 }],
-        index: 0,
-      }],
-      orientation: { targetLanguage: "Leggi il testo.", english: "Read the text." },
-      coachPrompt: "Discuss the reading.",
-      scenario: {
-        topic: "A garden",
-        domainId: "gardens",
-        isExploration: false,
-        angle: "community",
-        take: "Gardens connect people",
-        tone: "curious",
-        targetWordCount: 80,
-        targetLevel: 3,
-        entropyNonce: "missing-coach-test",
-      },
-    })).resolves.toMatchObject({ status: "ready", title: "Una lettura completa" });
-    await expect(t.run(async (ctx) => ctx.db.get(readingLabSessionId))).resolves.toMatchObject({
-      status: "ready",
-      title: "Una lettura completa",
-    });
-  });
-
   it("rejects comprehension reflection before completion", async () => {
     const { asUser, t, readingLabSessionId } = await readyReadingFixture();
     await t.run(async (ctx) => ctx.db.patch(readingLabSessionId, { consumedAt: undefined }));

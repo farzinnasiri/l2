@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
+import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
 
 const modules = import.meta.glob("/convex/**/*.*s");
+
+installDeterministicTestClock();
 
 function identity(name: string) {
   return { subject: name, tokenIdentifier: `test|${name}` };

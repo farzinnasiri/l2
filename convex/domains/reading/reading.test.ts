@@ -1,81 +1,14 @@
-import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "../../_generated/api";
-import schema from "../../schema";
+import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
+import { createReadingFixture, generatedReadingInput, READING_TEST_DATE } from "./reading.fixture";
 
-const modules = import.meta.glob("/convex/**/*.*s");
-const DATE = "2026-07-11";
-
-function generatedInput(index: number) {
-  return {
-    title: `Generated ${index}`,
-    topic: `Generated topic ${index}`,
-    paragraphs: [{
-      text: "Una frase.",
-      translation: "A sentence.",
-      sentences: [{ text: "Una frase.", translation: "A sentence.", index: 0 }],
-      index: 0,
-    }],
-    generatedForDate: DATE,
-  };
-}
-
-async function readingFixture(unfinishedCount: number, proficiency: 1 | 2 | 3 | 4 | 5 | 6 = 6) {
-  const t = convexTest(schema, modules);
-  const ids = await t.run(async (ctx) => {
-    const now = Date.now();
-    const id = await ctx.db.insert("users", {
-      role: "learner",
-      tokenIdentifier: `test|reading-${unfinishedCount}-${proficiency}`,
-      clerkUserId: `reading-${unfinishedCount}-${proficiency}`,
-      createdAt: now,
-      updatedAt: now,
-    });
-    const learningProfileId = await ctx.db.insert("learningProfiles", {
-      userId: id,
-      language: "it",
-      setupStatus: "completed",
-      proficiency,
-      domains: ["news_events", "tech_software"],
-      interests: ["formula_one", "physics", "geopolitics"],
-      persona: 2,
-      learningGoals: [4],
-      createdAt: now,
-      updatedAt: now,
-    });
-    await ctx.db.patch(id, { activeLearningProfileId: learningProfileId });
-    for (let index = 0; index < unfinishedCount; index++) {
-      await ctx.db.insert("digestItems", {
-        learningProfileId,
-        title: `Existing ${index}`,
-        topic: `Topic ${index}`,
-        paragraphs: [{
-          text: "Una frase.",
-          translation: "A sentence.",
-          sentences: [{ text: "Una frase.", translation: "A sentence.", index: 0 }],
-          index: 0,
-        }],
-        wordCount: 2,
-        estimatedReadTime: 60,
-        status: "unread",
-        readProgress: 0,
-        currentSentenceIndex: 0,
-        isBookmarked: false,
-        isDeleted: false,
-        generatedForDate: "2026-07-10",
-        lastReadAt: null,
-        completedAt: null,
-        createdAt: now + index,
-      });
-    }
-    return { userId: id, learningProfileId };
-  });
-  return { t, ...ids };
-}
+installDeterministicTestClock();
+const DATE = READING_TEST_DATE;
 
 describe("daily reading delivery claims", () => {
   it("claims only the remaining backlog capacity and deduplicates the date", async () => {
-    const { t, learningProfileId } = await readingFixture(3, 6);
+    const { t, learningProfileId } = await createReadingFixture(3, 6);
     const first = await t.mutation(internal.domains.reading.interface.prepareGeneration, { learningProfileId, date: DATE });
     expect(first.shouldGenerate).toBe(true);
     if (first.shouldGenerate) {
@@ -88,7 +21,7 @@ describe("daily reading delivery claims", () => {
   });
 
   it("uses the onboarding reading count and saved Terms as generation seeds", async () => {
-    const { t, learningProfileId } = await readingFixture(0, 6);
+    const { t, learningProfileId } = await createReadingFixture(0, 6);
     await t.run(async (ctx) => {
       const now = Date.now();
       for (const [index, term] of ["ciao", "avere", "forse"].entries()) {
@@ -122,7 +55,7 @@ describe("daily reading delivery claims", () => {
   });
 
   it("does not create a claim when the unfinished backlog is full", async () => {
-    const { t, learningProfileId } = await readingFixture(5, 3);
+    const { t, learningProfileId } = await createReadingFixture(5, 3);
     const result = await t.mutation(internal.domains.reading.interface.prepareGeneration, { learningProfileId, date: DATE });
     expect(result).toEqual({ shouldGenerate: false, reason: "backlog_full" });
     const logs = await t.run(async (ctx) => ctx.db.query("digestLogs").collect());
@@ -130,7 +63,7 @@ describe("daily reading delivery claims", () => {
   });
 
   it("lets one-time preparation create its promised Readings beyond an old backlog", async () => {
-    const { t, learningProfileId } = await readingFixture(5, 3);
+    const { t, learningProfileId } = await createReadingFixture(5, 3);
     const claim = await t.mutation(
       internal.domains.reading.interface.prepareGeneration,
       {
@@ -153,7 +86,7 @@ describe("daily reading delivery claims", () => {
         claimDate: claim.claimDate,
         attemptCount: claim.attemptCount,
         allowsBacklogOverflow: claim.allowsBacklogOverflow,
-        items: [generatedInput(1), generatedInput(2)],
+        items: [generatedReadingInput(1), generatedReadingInput(2)],
       },
     );
     expect(saved).toHaveLength(2);
@@ -176,7 +109,7 @@ describe("daily reading delivery claims", () => {
   });
 
   it("allows a failed claim to retry up to the configured limit", async () => {
-    const { t, learningProfileId } = await readingFixture(0, 1);
+    const { t, learningProfileId } = await createReadingFixture(0, 1);
     const first = await t.mutation(internal.domains.reading.interface.prepareGeneration, { learningProfileId, date: DATE });
     if (!first.shouldGenerate) throw new Error("Expected generation claim");
     await t.mutation(internal.domains.reading.interface.failGeneration, {
@@ -192,7 +125,7 @@ describe("daily reading delivery claims", () => {
   });
 
   it("reclaims an interrupted running job after its lease expires", async () => {
-    const { t, learningProfileId } = await readingFixture(0, 3);
+    const { t, learningProfileId } = await createReadingFixture(0, 3);
     await t.mutation(internal.domains.reading.interface.prepareGeneration, { learningProfileId, date: DATE });
     await t.run(async (ctx) => {
       const log = await ctx.db.query("digestLogs").unique();
@@ -203,7 +136,7 @@ describe("daily reading delivery claims", () => {
   });
 
   it("fences a stale attempt after a lease retry", async () => {
-    const { t, learningProfileId } = await readingFixture(0, 3);
+    const { t, learningProfileId } = await createReadingFixture(0, 3);
     const first = await t.mutation(internal.domains.reading.interface.prepareGeneration, { learningProfileId, date: DATE });
     if (!first.shouldGenerate) throw new Error("Expected first claim");
     await t.run(async (ctx) => {
@@ -225,7 +158,7 @@ describe("daily reading delivery claims", () => {
   });
 
   it("rechecks backlog capacity when generated items are committed", async () => {
-    const { t, learningProfileId } = await readingFixture(3, 6);
+    const { t, learningProfileId } = await createReadingFixture(3, 6);
     const claim = await t.mutation(internal.domains.reading.interface.prepareGeneration, { learningProfileId, date: DATE });
     if (!claim.shouldGenerate) throw new Error("Expected generation claim");
     await t.run(async (ctx) => {
@@ -234,7 +167,7 @@ describe("daily reading delivery claims", () => {
         learningProfileId,
         title: "Concurrent item",
         topic: "Concurrent topic",
-        paragraphs: generatedInput(9).paragraphs,
+        paragraphs: generatedReadingInput(9).paragraphs,
         wordCount: 2,
         estimatedReadTime: 60,
         status: "unread",
@@ -252,7 +185,7 @@ describe("daily reading delivery claims", () => {
       learningProfileId,
       date: DATE,
       attemptCount: claim.attemptCount,
-      items: [generatedInput(1), generatedInput(2)],
+      items: [generatedReadingInput(1), generatedReadingInput(2)],
     });
     expect(saved).toHaveLength(1);
   });
@@ -260,7 +193,7 @@ describe("daily reading delivery claims", () => {
 
 describe("reading titles", () => {
   it("lets only the owner rename a reading and trims the accepted title", async () => {
-    const { t, learningProfileId } = await readingFixture(1);
+    const { t, learningProfileId } = await createReadingFixture(1);
     const itemId = await t.run(async (ctx) => (await ctx.db.query("digestItems").unique())!._id);
     const asUser = t.withIdentity({ tokenIdentifier: `test|reading-1-6` });
 
@@ -279,7 +212,7 @@ describe("reading titles", () => {
 
 describe("reading progress", () => {
   it("reconciles a planned reading completed outside its activity link and does not rewrite an unchanged checkpoint", async () => {
-    const { t, learningProfileId } = await readingFixture(1);
+    const { t, learningProfileId } = await createReadingFixture(1);
     const itemId = await t.run(async (ctx) => (await ctx.db.query("digestItems").unique())!._id);
     const asUser = t.withIdentity({ tokenIdentifier: "test|reading-1-6" });
     const activityId = await t.run(async (ctx) => {
@@ -352,7 +285,7 @@ describe("reading progress", () => {
   });
 
   it("returns the lightweight navigation status for an explicit local date", async () => {
-    const { t, learningProfileId } = await readingFixture(1);
+    const { t, learningProfileId } = await createReadingFixture(1);
     const asUser = t.withIdentity({ tokenIdentifier: "test|reading-1-6" });
 
     const status = await asUser.query(api.domains.reading.interface.navigationStatus, { learningProfileId, localDate: DATE });
@@ -361,7 +294,7 @@ describe("reading progress", () => {
   });
 
   it("returns an empty navigation status while a language profile is being set up", async () => {
-    const { t, learningProfileId } = await readingFixture(0);
+    const { t, learningProfileId } = await createReadingFixture(0);
     const asUser = t.withIdentity({ tokenIdentifier: "test|reading-0-6" });
     await t.run(async (ctx) => {
       await ctx.db.patch(learningProfileId, { setupStatus: "pending_setup" });

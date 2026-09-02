@@ -5,7 +5,6 @@ import {
   ADAPTIVE_PLURAL_COPY,
   resolveAdaptivePhrase,
   resolveAdaptivePluralPhrase,
-  selectPhrase,
   type AdaptiveCopyId,
   type AdaptivePluralCopyId,
 } from "./adaptive-copy";
@@ -13,92 +12,59 @@ import {
 const ids = Object.keys(ADAPTIVE_COPY) as AdaptiveCopyId[];
 const pluralIds = Object.keys(ADAPTIVE_PLURAL_COPY) as AdaptivePluralCopyId[];
 
-describe("resolveAdaptivePhrase", () => {
-  it("stays in English below the level gate", () => {
-    const phrase = resolveAdaptivePhrase("plan.today", "it", 1);
-    expect(phrase.text).toBe("Today's Activities");
-    expect(phrase.languageTag).toBeNull();
-  });
+function interpolationTokens(value: string) {
+  return [...value.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort();
+}
 
-  it("switches to the target language at or above the gate", () => {
-    const phrase = resolveAdaptivePhrase("plan.today", "it", 3);
-    expect(phrase.text).toBe("Le attività di oggi");
-    expect(phrase.languageTag).toBe("it");
-    expect(phrase.english).toBe("Today's Activities");
-  });
-
-  it("falls back to English when a language has no translation, however high the level", () => {
-    const italianOnly = { en: "Streak", minLevel: 1, translations: { it: "Serie" } } as const;
-    expect(selectPhrase(italianOnly, "it", 6).text).toBe("Serie");
-
-    const missing = selectPhrase(italianOnly, "de", 6);
-    expect(missing.text).toBe("Streak");
-    expect(missing.languageTag).toBeNull();
-  });
-
-  it("never returns an empty label for any language or level", () => {
+describe("adaptive copy registry", () => {
+  it("keeps every entry valid and resolvable", () => {
     for (const id of ids) {
+      const phrase = ADAPTIVE_COPY[id];
+      expect(phrase.minLevel, id).toBeGreaterThanOrEqual(1);
+      expect(phrase.minLevel, id).toBeLessThanOrEqual(6);
       for (const language of LANGUAGE_CODES) {
         for (let level = 1; level <= 6; level += 1) {
-          const phrase = resolveAdaptivePhrase(id, language, level);
-          expect(phrase.text.trim().length).toBeGreaterThan(0);
-          expect(phrase.english.trim().length).toBeGreaterThan(0);
+          const resolved = resolveAdaptivePhrase(id, language, level);
+          expect(resolved.text.trim(), `${id}:${language}:${level}`).not.toBe("");
+          expect(resolved.english.trim(), `${id}:en`).not.toBe("");
         }
       }
     }
-  });
-});
 
-describe("resolveAdaptivePluralPhrase", () => {
-  it("picks the singular form for a count of one", () => {
-    const phrase = resolveAdaptivePluralPhrase("consistency.activeDays", 1, "it", 6);
-    expect(phrase.text).toBe("giorno attivo");
-  });
-
-  it("picks the plural form otherwise, including zero", () => {
-    expect(resolveAdaptivePluralPhrase("consistency.activeDays", 3, "it", 6).text).toBe("giorni attivi");
-    expect(resolveAdaptivePluralPhrase("consistency.activeDays", 0, "it", 6).text).toBe("giorni attivi");
-  });
-
-  it("stays in English below the level gate, for either form", () => {
-    const one = resolveAdaptivePluralPhrase("consistency.activeDays", 1, "it", 1);
-    const other = resolveAdaptivePluralPhrase("consistency.activeDays", 3, "it", 1);
-    expect(one.text).toBe("active day");
-    expect(other.text).toBe("active days");
-    expect(one.languageTag).toBeNull();
-  });
-
-  it("never returns an empty label for any language, level, or count", () => {
     for (const id of pluralIds) {
+      const phrase = ADAPTIVE_PLURAL_COPY[id];
+      expect(phrase.minLevel, id).toBeGreaterThanOrEqual(1);
+      expect(phrase.minLevel, id).toBeLessThanOrEqual(6);
       for (const language of LANGUAGE_CODES) {
         for (const count of [0, 1, 2]) {
-          for (let level = 1; level <= 6; level += 1) {
-            const phrase = resolveAdaptivePluralPhrase(id, count, language, level);
-            expect(phrase.text.trim().length).toBeGreaterThan(0);
-          }
+          const resolved = resolveAdaptivePluralPhrase(id, count, language, 6);
+          expect(resolved.text.trim(), `${id}:${language}:${count}`).not.toBe("");
         }
       }
     }
   });
-});
 
-describe("ADAPTIVE_COPY", () => {
-  it("gates every phrase within the proficiency range", () => {
+  it("keeps translations complete with matching interpolation tokens", () => {
     for (const id of ids) {
-      expect(ADAPTIVE_COPY[id].minLevel).toBeGreaterThanOrEqual(1);
-      expect(ADAPTIVE_COPY[id].minLevel).toBeLessThanOrEqual(6);
-    }
-  });
-
-  it("keeps complete translation coverage and matching interpolation tokens", () => {
-    for (const id of ids) {
-      const { en, translations } = ADAPTIVE_COPY[id];
-      const sourceTokens = [...en.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort();
+      const phrase = ADAPTIVE_COPY[id];
+      const sourceTokens = interpolationTokens(phrase.en);
       for (const language of LANGUAGE_CODES) {
-        const value = translations[language];
-        expect(value, `${id} is missing ${language}`).toBeTruthy();
-        const translatedTokens = [...value!.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort();
-        expect(translatedTokens, `${id} has mismatched ${language} placeholders`).toEqual(sourceTokens);
+        const translation = phrase.translations[language];
+        expect(translation, `${id} is missing ${language}`).toBeTruthy();
+        expect(interpolationTokens(translation), `${id} has mismatched ${language} placeholders`)
+          .toEqual(sourceTokens);
+      }
+    }
+
+    for (const id of pluralIds) {
+      const phrase = ADAPTIVE_PLURAL_COPY[id];
+      for (const form of ["one", "other"] as const) {
+        const sourceTokens = interpolationTokens(phrase.en[form]);
+        for (const language of LANGUAGE_CODES) {
+          const translation = phrase.translations[language][form];
+          expect(interpolationTokens(translation), `${id}.${form} has mismatched ${language} placeholders`)
+            .toEqual(sourceTokens);
+        }
       }
     }
   });

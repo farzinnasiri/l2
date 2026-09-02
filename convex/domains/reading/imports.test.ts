@@ -2,9 +2,12 @@ import { convexTest } from "convex-test";
 import { makeFunctionReference } from "convex/server";
 import { describe, expect, it } from "vitest";
 import schema from "../../schema";
+import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
 import type { Id } from "../../_generated/dataModel";
 
 const modules = import.meta.glob("/convex/**/*.*s");
+
+installDeterministicTestClock();
 
 const saveCanonicalReading = makeFunctionReference<
   "mutation",

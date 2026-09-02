@@ -6,12 +6,16 @@ function endsWithQuestion(content: string) {
   return /[?？]\s*(?:["'’”)}\]]+)?\s*$/u.test(content);
 }
 
-export function buildQuestionCadencePrompt(history: CoachMessage[]) {
+export function shouldInterveneInQuestionCadence(history: CoachMessage[]) {
   const recentCoachReplies = history
     .filter((message) => message.role === "assistant")
     .slice(-3);
   const questionEndings = recentCoachReplies.filter((message) => endsWithQuestion(message.content)).length;
-  if (questionEndings < 2) return undefined;
+  return questionEndings >= 2;
+}
+
+export function buildQuestionCadencePrompt(history: CoachMessage[]) {
+  if (!shouldInterveneInQuestionCadence(history)) return undefined;
 
   return `QUESTION CADENCE
 Two of your last three replies ended with a question. Let this reply land without a closing question. You may still answer, react, explain, or make an observation. Do not tack on a question just to keep the exchange going.`;

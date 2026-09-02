@@ -67,6 +67,9 @@ change build tooling casually.
   complexity.
 - Never create a Git commit unless the user explicitly asks for a commit in the
   current conversation. Leave completed changes uncommitted by default.
+- Before any authorized commit or push, audit every test added or changed in the
+  intended change set against Test discipline below, then prune the test set
+  before publication.
 - Prefer existing constants, helpers, components, and Convex functions over new
   one-off logic. Check installed dependencies' documentation and types before
   reimplementing common functionality or adding a package; prefer established,
@@ -163,6 +166,23 @@ npm run build
 Current lint has warnings in existing code. Do not expand the warning set. If a
 new dependency or framework rule creates a large unrelated lint refactor, prefer
 a scoped config decision over rewriting unrelated app flows.
+
+### Test discipline
+
+- A test earns its cost when it preserves distinct product behavior, a safety
+  boundary, a state transition, a persistence or concurrency invariant, or a
+  regression worth remembering. Delete it when a product owner would not care
+  about the change, a stronger test already protects the rule, or it only checks
+  prose, display copy, constants, types, or mocked output.
+- Test at the strongest practical boundary and describe behavior in domain
+  language. Hide incidental setup in small domain-local fixtures, keep policy
+  choices visible, and control time explicitly.
+- Merge cases that express the same rule. Keep them separate when their failures
+  teach different things or one longer scenario represents a coherent business
+  transaction.
+- Keep feedback fast and the test system simple. Add E2E coverage or new test
+  infrastructure only for an important gap cheaper tests cannot cover. Never
+  optimize for test count or coverage percentage.
 
 ## Documentation Discipline
 

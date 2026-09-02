@@ -2,9 +2,12 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
+import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
 import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
 
 const modules = import.meta.glob("/convex/**/*.*s");
+
+installDeterministicTestClock();
 
 async function account() {
   const t = convexTest(schema, modules);

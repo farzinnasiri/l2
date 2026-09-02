@@ -247,6 +247,8 @@ The compact phone-style language battery in the Home header and the full Consist
 
 Cards group one coherent object or task. Use the shared surface radius and moderate internal spacing. Nested cards are prohibited. When a simple divider, section, or spacing boundary communicates the relationship, do not introduce a card.
 
+Home groups its desktop entry points into one compact three-cell strip above Consistency: **Practice**, **Capture**, and **Add time**. The cells share one container and use dividers rather than three nested cards. They open the existing Practice, term-or-reading capture, and outside-L2 time flows. On phones the strip is absent, the floating capture `+` remains, and Practice does not become another floating action. Below 440px, Home places identity and header utilities on separate rows so the title, Battery, and controls never compete for the same width.
+
 An incomplete Today’s Activities card may use a learner-accent halo to direct the next action. It pulses only until the learner first engages with that day’s card, then remains still and fades as Activities are completed. The halo disappears when the day is complete, and reduced-motion mode never pulses it.
 
 Today’s Activities distinguishes the published plan from useful work completed elsewhere. Compatible work may satisfy an open capability row while naming the experience that actually fulfilled it. Other bounded completions appear in a quiet **Also completed today** group beneath the plan; they use the completed-row treatment but never increase the required denominator, add another call to action, or turn voluntary learning into more assigned work.

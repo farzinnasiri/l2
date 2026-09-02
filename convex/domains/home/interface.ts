@@ -80,12 +80,8 @@ const get = query({
     ]);
 
     return {
-      battery: learningPlan.languageBattery,
       todayActivity,
       daysSinceActivity: learningPlan.daysSinceActivity,
-      heatmap: learningPlan.heatmap,
-      activeVocabulary: activeTerms.filter((term) => term.status >= 1 || term.reviewCount > 0).length,
-      masteredPhrases: activeTerms.filter((term) => term.status >= 4).length,
       completedPieces: readings.filter((item) => item.status === "complete").length,
       termCount: activeTerms.length,
       unreadDelivered: unreadReadings.length,

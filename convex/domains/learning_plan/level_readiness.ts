@@ -13,25 +13,18 @@ export function calculateLevelReadiness(input: {
 }) {
   const currentLevel = Math.min(6, Math.max(1, input.proficiencyLevel));
   const target = LEVEL_TARGETS[currentLevel] ?? LEVEL_TARGETS[5];
-  const raw = [
-    { id: "active" as const, label: "Active vocabulary", current: input.activeTermCount, target: target.active, unit: "terms" },
-    { id: "mastered" as const, label: "Stable phrases", current: input.masteredTermCount, target: target.mastered, unit: "phrases" },
-    { id: "reading" as const, label: "Reading exposure", current: input.completedReadingCount, target: target.pieces, unit: "pieces" },
-    { id: "rhythm" as const, label: "Practice rhythm", current: input.activeDaysLast14, target: target.days, unit: "days" },
+  const progress = [
+    pct(input.activeTermCount, target.active),
+    pct(input.masteredTermCount, target.mastered),
+    pct(input.completedReadingCount, target.pieces),
+    pct(input.activeDaysLast14, target.days),
   ];
-  const criteria = raw.map((criterion) => ({
-    ...criterion,
-    progress: pct(criterion.current, criterion.target),
-    met: criterion.current >= criterion.target,
-  }));
-  const readiness = Math.round(criteria.reduce((sum, criterion) => sum + criterion.progress, 0) / criteria.length);
   const isMaxLevel = currentLevel >= 6;
   return {
     currentLevel,
     nextLevel: Math.min(6, currentLevel + 1),
-    criteria,
-    readiness,
+    readiness: Math.round(progress.reduce((sum, value) => sum + value, 0) / progress.length),
     isMaxLevel,
-    assessmentReady: !isMaxLevel && criteria.every((criterion) => criterion.met),
+    assessmentReady: !isMaxLevel && progress.every((value) => value === 100),
   };
 }

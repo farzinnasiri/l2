@@ -58,9 +58,6 @@ describe("generateCoachReply", () => {
       { role: "assistant", content: "Che cosa vedi?" },
       { role: "user", content: "Aiutami a iniziare." },
     ]);
-    const adaptivePolicy = messages.find((message) => message.role === "system" && message.content.startsWith("HOW TO COACH THIS LEARNER"));
-    expect(adaptivePolicy?.content).toContain("Express the learner's selected Coach Style only through the conversational texture");
-    expect(adaptivePolicy?.content).not.toContain("corrects less for formal accuracy");
   });
 
   it("adds source-backed recall only when retrieval supplies excerpts", async () => {

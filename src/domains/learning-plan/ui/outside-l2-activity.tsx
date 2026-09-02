@@ -4,6 +4,7 @@ import {
   useMemo,
   useState,
   type FormEvent,
+  type ReactElement,
   type ReactNode,
 } from "react";
 import { useMutation } from "convex/react";
@@ -167,7 +168,15 @@ function OptionalSection({
   );
 }
 
-export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summary; context: LogContext }) {
+export function OutsideL2Activity({
+  summary,
+  context,
+  trigger,
+}: {
+  summary: OutsideL2Summary;
+  context: LogContext;
+  trigger?: ReactElement;
+}) {
   const logExposure = useMutation(api.domains.learning_plan.exposure_interface.log);
   const removeExposure = useMutation(api.domains.learning_plan.exposure_interface.remove);
   const { playSound } = useSoundEffects();
@@ -276,38 +285,44 @@ export function OutsideL2Activity({ summary, context }: { summary: OutsideL2Summ
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <section className="mt-4" aria-labelledby="outside-l2-heading">
-        <div className="mb-3 flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
-          <span id="outside-l2-heading">{context.languageLabel} in your day</span>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-[0.08em]"><AdaptiveText id="plan.optional" /></span>
-        </div>
+      {trigger ? (
         <DialogTrigger asChild>
-          <button
-            type="button"
-            className="group flex min-h-16 w-full items-center gap-3 border-y border-border/60 px-3 py-2 text-left transition-[background-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:bg-muted/35 active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4"
-          >
-            <span className={cn(
-              "relative grid size-10 shrink-0 place-items-center rounded-full",
-              summary.completed ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary",
-            )}>
-              {summary.completed ? <Check className="size-5" /> : <Headphones className="size-5" />}
-              {!summary.completed && (
-                <svg className="absolute inset-0 -rotate-90" viewBox="0 0 40 40" aria-hidden="true">
-                  <circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" strokeOpacity="0.12" />
-                  <circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" strokeWidth="1.5" pathLength="1" strokeDasharray="1" strokeDashoffset={1 - summary.progress} strokeLinecap="round" />
-                </svg>
-              )}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">Spend time with {context.languageLabel}</span>
-              <span className="block truncate text-xs text-muted-foreground">{progressCopy(summary)}</span>
-            </span>
-            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
-              <Plus className="size-3.5" /> Add
-            </span>
-          </button>
+          {trigger}
         </DialogTrigger>
-      </section>
+      ) : (
+        <section className="mt-4" aria-labelledby="outside-l2-heading">
+          <div className="mb-3 flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
+            <span id="outside-l2-heading">{context.languageLabel} in your day</span>
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-[0.08em]"><AdaptiveText id="plan.optional" /></span>
+          </div>
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              className="group flex min-h-16 w-full items-center gap-3 border-y border-border/60 px-3 py-2 text-left transition-[background-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:bg-muted/35 active:scale-[0.99] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4"
+            >
+              <span className={cn(
+                "relative grid size-10 shrink-0 place-items-center rounded-full",
+                summary.completed ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary",
+              )}>
+                {summary.completed ? <Check className="size-5" /> : <Headphones className="size-5" />}
+                {!summary.completed && (
+                  <svg className="absolute inset-0 -rotate-90" viewBox="0 0 40 40" aria-hidden="true">
+                    <circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" strokeOpacity="0.12" />
+                    <circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" strokeWidth="1.5" pathLength="1" strokeDasharray="1" strokeDashoffset={1 - summary.progress} strokeLinecap="round" />
+                  </svg>
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">Spend time with {context.languageLabel}</span>
+                <span className="block truncate text-xs text-muted-foreground">{progressCopy(summary)}</span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
+                <Plus className="size-3.5" /> Add
+              </span>
+            </button>
+          </DialogTrigger>
+        </section>
+      )}
 
       <DialogContent className="max-h-[min(92dvh,52rem)] gap-0 overflow-y-auto p-0 sm:max-w-xl">
         <form onSubmit={submit}>

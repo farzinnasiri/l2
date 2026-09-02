@@ -2,8 +2,11 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { internal } from "../../_generated/api";
 import schema from "../../schema";
+import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
 
 const modules = import.meta.glob("/convex/**/*.*s");
+
+installDeterministicTestClock();
 
 describe("push reminder delivery retries", () => {
   it("reclaims a transiently failed delivery without creating a duplicate", async () => {

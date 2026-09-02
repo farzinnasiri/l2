@@ -3,7 +3,6 @@ import { internalMutation, query } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import {
   applyLearningFocusObservation,
-  listLearningFocuses,
   listLearningFocusesForReview,
 } from "./learning_focus";
 
@@ -23,14 +22,6 @@ const listForReviewer = query({
   },
 });
 
-const list = query({
-  args: { learningProfileId: v.id("learningProfiles") },
-  handler: async (ctx, args) => {
-    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    return await listLearningFocuses(ctx, learningProfile._id);
-  },
-});
-
 const applyReviewObservation = internalMutation({
   args: {
     roleplaySessionId: v.id("roleplaySessions"),
@@ -46,6 +37,5 @@ const applyReviewObservation = internalMutation({
 
 export {
   listForReviewer,
-  list,
   applyReviewObservation,
 };

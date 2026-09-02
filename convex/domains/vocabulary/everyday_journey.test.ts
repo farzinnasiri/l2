@@ -1,74 +1,23 @@
 /// <reference types="vite/client" />
 
-import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { defaultCoachSchedule } from "../../../src/domains/coach-access/policy";
 import { api } from "../../_generated/api";
-import schema from "../../schema";
+import { installDeterministicTestClock, TEST_LOCAL_DATE } from "../../platform/testing/test_clock.fixture";
+import { createEverydayJourneyFixture, insertEverydayCatalogBand } from "./everyday_journey.fixture";
 
-const modules = import.meta.glob("/convex/**/*.*s");
-
-async function fixture() {
-  const t = convexTest(schema, modules);
-  const learner = t.withIdentity({
-    tokenIdentifier: "test|everyday-journey",
-    subject: "test|everyday-journey",
-    email: "journey@example.com",
-  });
-  const created = await learner.mutation(api.domains.learning_profile.interface.create, {
-    learningLanguage: "it",
-  });
-  await learner.mutation(api.domains.learning_profile.interface.completeSetup, {
-    learningProfileId: created!.learningProfileId,
-    proficiencyLevel: 2,
-    interestAreas: [],
-    interests: [],
-    coachStyle: 1,
-    learningGoals: [1],
-    trainingRhythm: "flow",
-    exposureChannels: ["l2_only"],
-    coachSchedule: defaultCoachSchedule("flow", false),
-  });
-  return { t, learner, learningProfileId: created!.learningProfileId };
-}
-
-async function insertCatalogBand(
-  t: ReturnType<typeof convexTest>,
-  priority: 1 | 2 | 3 | 4,
-  count = 10,
-) {
-  await t.run(async (ctx) => {
-    for (let priorityOrder = 1; priorityOrder <= count; priorityOrder += 1) {
-      const rank = (priority - 1) * 250 + priorityOrder;
-      const term = `p${priority}-term-${priorityOrder}`;
-      await ctx.db.insert("termCatalogEntries", {
-        language: "it",
-        rank,
-        priority,
-        priorityOrder,
-        term,
-        termLower: term,
-        meaning: `Meaning ${rank}`,
-        examples: [{
-          contextPhrase: `${term} in context.`,
-          contextTranslation: `Meaning ${rank} in context.`,
-        }],
-      });
-    }
-  });
-}
+installDeterministicTestClock();
 
 describe("Everyday 1000 Journey", () => {
   it("does not enroll a learner through scoped Practice", async () => {
-    const { t, learner, learningProfileId } = await fixture();
-    await insertCatalogBand(t, 1);
+    const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
+    await insertEverydayCatalogBand(t, 1);
 
     await expect(learner.mutation(api.domains.practice.interface.startSession, {
       learningProfileId,
       sessionSize: 10,
       mode: "smart",
       scope: "everyday_1000",
-      localDate: new Date().toISOString().slice(0, 10),
+      localDate: TEST_LOCAL_DATE,
       timeZone: "UTC",
     })).rejects.toThrow("Start the Everyday 1000 Journey");
 
@@ -80,7 +29,7 @@ describe("Everyday 1000 Journey", () => {
   });
 
   it("does not expose the general library as Everyday Practice candidates", async () => {
-    const { t, learner, learningProfileId } = await fixture();
+    const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
     await t.run(async (ctx) => {
       const now = Date.now();
       await ctx.db.insert("terms", {
@@ -110,9 +59,9 @@ describe("Everyday 1000 Journey", () => {
   });
 
   it("adds one guaranteed Everyday Activity on top of the Mastery Engine plan", async () => {
-    const { t, learner, learningProfileId } = await fixture();
-    await insertCatalogBand(t, 1);
-    const localDate = new Date().toISOString().slice(0, 10);
+    const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
+    await insertEverydayCatalogBand(t, 1);
+    const localDate = TEST_LOCAL_DATE;
     await learner.mutation(api.domains.learning_plan.interface.ensureToday, {
       learningProfileId,
       localDate,
@@ -142,9 +91,9 @@ describe("Everyday 1000 Journey", () => {
   });
 
   it("rejects explicit Terms for the Everyday Activity without changing its state", async () => {
-    const { t, learner, learningProfileId } = await fixture();
-    await insertCatalogBand(t, 1);
-    const localDate = new Date().toISOString().slice(0, 10);
+    const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
+    await insertEverydayCatalogBand(t, 1);
+    const localDate = TEST_LOCAL_DATE;
     await learner.mutation(api.domains.learning_plan.interface.ensureToday, {
       learningProfileId,
       localDate,
@@ -178,8 +127,8 @@ describe("Everyday 1000 Journey", () => {
   });
 
   it("copies the first ten catalog entries and marks an existing mastered Term", async () => {
-    const { t, learner, learningProfileId } = await fixture();
-    await insertCatalogBand(t, 1);
+    const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
+    await insertEverydayCatalogBand(t, 1);
     await t.run(async (ctx) => {
       const now = Date.now();
       await ctx.db.insert("terms", {
@@ -216,9 +165,9 @@ describe("Everyday 1000 Journey", () => {
   });
 
   it("unlocks the next band at 200 of 250 Mastered, not at 199", async () => {
-    const { t, learner, learningProfileId } = await fixture();
-    await insertCatalogBand(t, 1);
-    await insertCatalogBand(t, 2);
+    const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
+    await insertEverydayCatalogBand(t, 1);
+    await insertEverydayCatalogBand(t, 2);
     await learner.mutation(api.domains.vocabulary.everyday_journey.activate, {
       learningProfileId,
     });
@@ -252,9 +201,9 @@ describe("Everyday 1000 Journey", () => {
   });
 
   it("advances one ten-Term step after a completed scoped session, at most once per local day", async () => {
-    const { t, learner, learningProfileId } = await fixture();
-    await insertCatalogBand(t, 1, 20);
-    const localDate = new Date().toISOString().slice(0, 10);
+    const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
+    await insertEverydayCatalogBand(t, 1, 20);
+    const localDate = TEST_LOCAL_DATE;
     await learner.mutation(api.domains.learning_plan.interface.ensureToday, {
       learningProfileId,
       localDate,
@@ -331,9 +280,9 @@ describe("Everyday 1000 Journey", () => {
   });
 
   it("does not advance or complete Today’s Activity with fewer than ten Journey Terms", async () => {
-    const { t, learner, learningProfileId } = await fixture();
-    await insertCatalogBand(t, 1, 20);
-    const localDate = new Date().toISOString().slice(0, 10);
+    const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
+    await insertEverydayCatalogBand(t, 1, 20);
+    const localDate = TEST_LOCAL_DATE;
     await learner.mutation(api.domains.learning_plan.interface.ensureToday, {
       learningProfileId,
       localDate,
@@ -382,9 +331,9 @@ describe("Everyday 1000 Journey", () => {
   });
 
   it("marks the exact review that completes the full Journey", async () => {
-    const { t, learner, learningProfileId } = await fixture();
-    await insertCatalogBand(t, 1);
-    const localDate = new Date().toISOString().slice(0, 10);
+    const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
+    await insertEverydayCatalogBand(t, 1);
+    const localDate = TEST_LOCAL_DATE;
     await learner.mutation(api.domains.learning_plan.interface.ensureToday, {
       learningProfileId,
       localDate,
@@ -454,7 +403,7 @@ describe("Everyday 1000 Journey", () => {
     });
     const journey = await learner.query(api.domains.vocabulary.everyday_journey.get, {
       learningProfileId,
-      localDate: new Date().toISOString().slice(0, 10),
+      localDate: TEST_LOCAL_DATE,
     });
 
     expect(result).toMatchObject({
@@ -488,9 +437,9 @@ describe("Everyday 1000 Journey", () => {
   });
 
   it("settles Today’s Activity when a manual Term update completes the Journey", async () => {
-    const { t, learner, learningProfileId } = await fixture();
-    await insertCatalogBand(t, 1);
-    const localDate = new Date().toISOString().slice(0, 10);
+    const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
+    await insertEverydayCatalogBand(t, 1);
+    const localDate = TEST_LOCAL_DATE;
     await learner.mutation(api.domains.learning_plan.interface.ensureToday, {
       learningProfileId,
       localDate,

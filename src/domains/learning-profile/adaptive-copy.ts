@@ -99,7 +99,7 @@ export const ADAPTIVE_COPY = {
   },
   "level.current": {
     en: "Current",
-    minLevel: 2,
+    minLevel: 3,
     translations: {
       it: "Adesso",
       de: "Aktuell",
@@ -107,34 +107,24 @@ export const ADAPTIVE_COPY = {
       fr: "Actuel",
     },
   },
-  "level.checkpoint": {
-    en: "Checkpoint",
+  "level.readiness": {
+    en: "Progress",
     minLevel: 3,
     translations: {
-      it: "Traguardo",
-      de: "Etappenziel",
-      es: "Meta",
-      fr: "Étape",
-    },
-  },
-  "level.exam": {
-    en: "Exam",
-    minLevel: 2,
-    translations: {
-      it: "Esame",
-      de: "Prüfung",
-      es: "Examen",
-      fr: "Examen",
+      it: "Progresso",
+      de: "Fortschritt",
+      es: "Progreso",
+      fr: "Progression",
     },
   },
   "level.next": {
-    en: "Next achievement",
-    minLevel: 4,
+    en: "Next",
+    minLevel: 3,
     translations: {
-      it: "Prossimo traguardo",
-      de: "Nächstes Ziel",
-      es: "Próximo logro",
-      fr: "Prochain objectif",
+      it: "Prossimo",
+      de: "Nächste",
+      es: "Siguiente",
+      fr: "Suivant",
     },
   },
   "level.assessmentLocked": {
@@ -167,27 +157,6 @@ export const ADAPTIVE_COPY = {
       fr: "Niveau terminé",
     },
   },
-  "level.met": {
-    en: "Met",
-    minLevel: 3,
-    translations: {
-      it: "Raggiunto",
-      de: "Erreicht",
-      es: "Cumplido",
-      fr: "Atteint",
-    },
-  },
-  "level.open": {
-    en: "Open",
-    minLevel: 3,
-    translations: {
-      it: "Aperto",
-      de: "Offen",
-      es: "Abierto",
-      fr: "Ouvert",
-    },
-  },
-
   // --- Home: consistency panel ---
   "consistency.title": {
     en: "Consistency",
@@ -227,58 +196,6 @@ export const ADAPTIVE_COPY = {
       de: "Jedes Quadrat steht für eine bedeutsame Lese-, Erfassungs- oder Abrufaktivität.",
       es: "Cada cuadro refleja una actividad significativa de lectura, captura o repaso.",
       fr: "Chaque carré reflète une activité significative de lecture, de capture ou de révision.",
-    },
-  },
-
-  // --- Home: learning focus ---
-  "focus.title": {
-    en: "Learning focus",
-    minLevel: 3,
-    translations: {
-      it: "Focus di apprendimento",
-      de: "Lernfokus",
-      es: "Foco de aprendizaje",
-      fr: "Axe d'apprentissage",
-    },
-  },
-  "focus.needsAttention": {
-    en: "Needs attention",
-    minLevel: 4,
-    translations: {
-      it: "Richiede attenzione",
-      de: "Braucht Aufmerksamkeit",
-      es: "Necesita atención",
-      fr: "Nécessite de l'attention",
-    },
-  },
-  "focus.recurring": {
-    en: "Recurring",
-    minLevel: 3,
-    translations: {
-      it: "Ricorrente",
-      de: "Wiederkehrend",
-      es: "Recurrente",
-      fr: "Récurrent",
-    },
-  },
-  "focus.inFocus": {
-    en: "In focus",
-    minLevel: 3,
-    translations: {
-      it: "In evidenza",
-      de: "Im Fokus",
-      es: "En foco",
-      fr: "En observation",
-    },
-  },
-  "focus.emptyTitle": {
-    en: "Nothing recurring yet.",
-    minLevel: 4,
-    translations: {
-      it: "Ancora nessuna ricorrenza.",
-      de: "Noch nichts Wiederkehrendes.",
-      es: "Aún no hay nada recurrente.",
-      fr: "Rien de récurrent pour l'instant.",
     },
   },
 

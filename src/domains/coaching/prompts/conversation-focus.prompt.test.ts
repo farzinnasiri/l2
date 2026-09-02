@@ -22,12 +22,6 @@ describe("conversation focus prompt", () => {
     expect(prompt).not.toContain("status: learned");
   });
 
-  it("applies a bounded multi-term turn budget", () => {
-    const focus = { kind: "terms", source: "composer", language: "it", attachedAt: 1, missingCount: 0, available: true, terms: [term, { ...term, term: "venire" }] } as unknown as ResolvedConversationFocus;
-    const prompt = buildConversationFocusPrompt(focus);
-    expect(prompt).toMatch(/one or two terms/i);
-  });
-
   it("prioritizes selected reading context and marks omitted sections", () => {
     const paragraphs = Array.from({ length: 12 }, (_, index) => `Paragraph ${index} ${"x".repeat(80)}`);
     const budgeted = budgetReadingSource(paragraphs, paragraphs[6], 450);

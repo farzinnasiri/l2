@@ -19,18 +19,14 @@ function readingWith(text: string): CanonicalImportedReading {
 }
 
 describe("reading import preservation", () => {
-  it("rejects schema-valid output that discards most of the source", () => {
+  it("rejects destructive imports while allowing normal cleanup", () => {
     const source = Array.from({ length: 100 }, (_, index) => `parola${index}`).join(" ");
-    const reading = readingWith("parola1 parola2 parola3");
+    const destructiveReading = readingWith("parola1 parola2 parola3");
 
-    expect(preservedWordRatio(source, reading)).toBe(0.03);
-    expect(() => assertImportPreserved(source, reading)).toThrow("discarded too much source text");
-  });
+    expect(preservedWordRatio(source, destructiveReading)).toBe(0.03);
+    expect(() => assertImportPreserved(source, destructiveReading)).toThrow("discarded too much source text");
 
-  it("allows normal cleanup without requiring byte-for-byte identity", () => {
-    const source = Array.from({ length: 100 }, (_, index) => `parola${index}`).join(" ");
-    const reading = readingWith(Array.from({ length: 80 }, (_, index) => `parola${index}`).join(" "));
-
-    expect(() => assertImportPreserved(source, reading)).not.toThrow();
+    const cleanedReading = readingWith(Array.from({ length: 80 }, (_, index) => `parola${index}`).join(" "));
+    expect(() => assertImportPreserved(source, cleanedReading)).not.toThrow();
   });
 });
