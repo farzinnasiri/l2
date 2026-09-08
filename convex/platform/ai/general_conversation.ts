@@ -26,7 +26,8 @@ export async function runGeneralConversationTurn(
       name: "chat_general_turn",
       model: workload,
       temperature: 0.78,
-      maxTokens: 240,
+      // Astra's completion budget includes reasoning as well as the short reply.
+      maxTokens: workload === "generalConversation" ? 2_048 : 240,
       accessPlanKey,
       telemetryProperties: coachPromptTelemetry(messages),
     },

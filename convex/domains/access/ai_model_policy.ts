@@ -72,15 +72,16 @@ const LUNA_HIGH = {
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 6,
+  version: 7,
   textFallback: {
     provider: "openai",
     model: "chat-latest",
   },
   workloads: {
     generalConversation: {
-      provider: "openrouter",
-      model: "x-ai/grok-4.6",
+      provider: "openai",
+      model: "gpt-6-astra",
+      reasoningEffort: "low",
     },
     contextualCoach: LUNA_LOW,
     productionAssistance: LUNA_INSTANT,

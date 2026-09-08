@@ -61,7 +61,7 @@ function getOpenRouterApiKey(): string {
 }
 
 function modelSupportsTemperature(model: string) {
-  return model !== "chat-latest" && !/^(gpt-5|o[134])(?:[.-]|$)/i.test(model);
+  return model !== "chat-latest" && !/^(gpt-[56]|o[134])(?:[.-]|$)/i.test(model);
 }
 
 function temperatureTelemetry(route: AiModelRoute, temperature: number) {
@@ -72,7 +72,7 @@ function temperatureTelemetry(route: AiModelRoute, temperature: number) {
 }
 
 function usesMaxCompletionTokens(model: string) {
-  return model === "chat-latest" || /^(gpt-5|o[134])(?:[.-]|$)/i.test(model);
+  return model === "chat-latest" || /^(gpt-[56]|o[134])(?:[.-]|$)/i.test(model);
 }
 
 function tokenLimitOptions(route: AiModelRoute, maxTokens?: number) {
@@ -97,13 +97,18 @@ function openAiModelOptions(
   reasoningEffort?: AiReasoningEffort,
 ) {
   const effort = reasoningEffort ?? route.reasoningEffort;
+  const tokenOptions = tokenLimitOptions(route, maxTokens);
   return {
     apiKey: getOpenAIApiKey(),
     model: route.model,
     ...(modelSupportsTemperature(route.model) && temperature !== undefined
       ? { temperature }
       : {}),
-    ...tokenLimitOptions(route, maxTokens),
+    ...tokenOptions,
+    // LangChain's reasoning-model detection does not yet recognize Astra.
+    ...(route.model === "gpt-6-astra" && effort
+      ? { modelKwargs: { ...tokenOptions.modelKwargs, reasoning_effort: effort } }
+      : {}),
     ...(effort ? { reasoning: { effort } } : {}),
   };
 }
