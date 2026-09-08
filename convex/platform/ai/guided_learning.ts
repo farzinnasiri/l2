@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { languageArchetypePrompt } from "@/domains/coaching/prompts/language-archetype.prompt";
 import { buildStableCoachContext, logCoachPromptStack, type CoachPromptMessage } from "@/domains/coaching/prompts/stack";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import { structuredOutput } from "./service";
@@ -173,8 +174,10 @@ ${openingInstruction}`;
 export async function generateGuidedLearningTurn(
   context: GuidedLearningRuntimeContext,
 ): Promise<GuidedLearningTurn> {
+  const expression = languageArchetypePrompt(context.request.language, context.profile.languageArchetype);
   const messages: CoachPromptMessage[] = [
     ...buildStableCoachContext(context.profile, context.request.language),
+    ...(expression ? [{ role: "system" as const, content: expression }] : []),
     { role: "system", content: buildGuidedLearningPrompt(context) },
     ...context.history,
     { role: "user", content: context.userMessage },

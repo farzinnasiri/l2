@@ -1,9 +1,13 @@
 import {
     COACH_STYLES,
     INTEREST_AREA_LABELS,
-    LEARNING_GOALS,
     PROFICIENCY_LEVELS,
 } from "@/domains/learning-profile/profile-options";
+import {
+    DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
+    DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
+    type DesiredLanguageSelf,
+} from "@/domains/learning-profile/desired-language-self";
 import {
     interestById,
     interestCategoryByInterestId,
@@ -31,7 +35,7 @@ export type GettingReadyInput = {
     interestAreas: string[];
     interests: string[];
     coachStyle: number;
-    learningGoals: number[];
+    desiredLanguageSelf: DesiredLanguageSelf;
     trainingRhythm: TrainingRhythm;
     exposureChannels: ExposureChannel[];
     coachDaysPerWeek: number | null;
@@ -79,15 +83,13 @@ export type GettingReadyPlan = {
     levelTitle: string;
     echoChips: EchoChip[];
     interestSentence: string;
-    goalAction: string;
-    goalIcon: string;
-    goalTitle: string;
+    desiredSelfIcon: string;
+    desiredSelfLabel: string;
     coachStyleTitle: string;
     coachEmoji: string;
     coachTone: string;
     coachDaysLabel: string;
     rhythmLabel: string;
-    identity: string;
     termCount: number;
     starterTerms: StarterTerm[];
     reading: {
@@ -230,22 +232,6 @@ function readingThemeFor(interests: string[], interestAreas: string[]): ReadingT
     return "food";
 }
 
-const GOAL_ACTIONS: Record<number, string> = {
-    1: "understand memes and group chats",
-    2: "handle meetings and real articles",
-    3: "talk with locals",
-    4: "read philosophy and the news",
-    5: "settle in and thrive",
-};
-
-const GOAL_IDENTITIES: Record<number, string> = {
-    1: "The Social Insider",
-    2: "The Sharp Professional",
-    3: "The Curious Explorer",
-    4: "The Quiet Intellectual",
-    5: "The Future Local",
-};
-
 const COACH_TONES: Record<number, string> = {
     1: "street-smart and relaxed",
     2: "precise and measured",
@@ -350,14 +336,10 @@ export function buildGettingReadyPlan(input: GettingReadyInput): GettingReadyPla
     const level = PROFICIENCY_LEVELS.find((item) => item.id === input.proficiencyLevel) ?? PROFICIENCY_LEVELS[2];
     const levelLabel = level.level.split(" - ")[0];
     const coachStyle = COACH_STYLES.find((item) => item.id === input.coachStyle) ?? COACH_STYLES[0];
-    const selectedGoals = input.learningGoals
-        .map((goalId) => LEARNING_GOALS.find((item) => item.id === goalId))
-        .filter((goal): goal is (typeof LEARNING_GOALS)[number] => Boolean(goal));
-    const goal = selectedGoals[0] ?? LEARNING_GOALS[2];
-    const displayGoals = selectedGoals.length ? selectedGoals : [goal];
-    const goalId = goal.id;
-    const goalAction = GOAL_ACTIONS[goalId] ?? "use it in real life";
-    const identity = GOAL_IDENTITIES[goalId] ?? "The Curious Explorer";
+    const primaryContext = DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID[input.desiredLanguageSelf.contexts[0]];
+    const selectedQualities = input.desiredLanguageSelf.qualities
+        .map((quality) => DESIRED_LANGUAGE_SELF_QUALITY_BY_ID[quality]);
+    const desiredSelfLabel = `${joinNaturally(selectedQualities.map((quality) => quality.label))} · ${primaryContext.label}`;
     const theme = readingThemeFor(input.interests, input.interestAreas);
     const firstSpecificInterest = input.interests.map(interestById).find(Boolean);
     const topicLabel = firstSpecificInterest?.label ?? READING_THEME_LABELS[theme];
@@ -394,7 +376,7 @@ export function buildGettingReadyPlan(input: GettingReadyInput): GettingReadyPla
     const echoChips: EchoChip[] = [
         { emoji: level.icon, label: `${level.title} · ${levelLabel}` },
         ...interestChips,
-        ...displayGoals.map((selectedGoal) => ({ emoji: selectedGoal.icon, label: selectedGoal.title })),
+        { emoji: primaryContext.emoji, label: desiredSelfLabel },
         RHYTHM_CHIPS[rhythm],
         exposureChip(input.exposureChannels),
         { emoji: coachStyle.icon, label: coachStyle.title },
@@ -435,7 +417,7 @@ export function buildGettingReadyPlan(input: GettingReadyInput): GettingReadyPla
             statusLines: [
                 `keeping every answer you gave me`,
                 `${levelLabel} ${language.label} — noted`,
-                `you want to ${goalAction} — noted`,
+                `your ${language.label} self — noted`,
             ],
         },
         {
@@ -499,15 +481,13 @@ export function buildGettingReadyPlan(input: GettingReadyInput): GettingReadyPla
         levelTitle: level.title,
         echoChips,
         interestSentence,
-        goalAction,
-        goalIcon: goal.icon,
-        goalTitle: goal.title,
+        desiredSelfIcon: primaryContext.emoji,
+        desiredSelfLabel,
         coachStyleTitle: coachStyle.title,
         coachEmoji: coachStyle.icon,
         coachTone: COACH_TONES[coachStyle.id] ?? "honest and direct",
         coachDaysLabel: scheduleLabel,
         rhythmLabel: RHYTHM_LABELS[rhythm],
-        identity,
         termCount,
         starterTerms: input.preparedTerms ?? STARTER_TERMS[languageCode],
         reading: {

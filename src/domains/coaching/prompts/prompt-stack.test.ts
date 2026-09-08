@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { CoachProfile } from "../model-runtime";
-import { buildGeneralConversationModePrompt } from "./general-conversation.prompt";
-import { buildCoachPromptStack, coachPromptTelemetry } from "./stack";
+import { buildCoachPromptStack, buildStableCoachContext, coachPromptTelemetry } from "./stack";
 
-function profile(): CoachProfile {
+function profile(languageArchetype?: string | null): CoachProfile {
   return {
     displayName: "Test learner",
     learningLanguage: "it",
@@ -11,7 +10,8 @@ function profile(): CoachProfile {
     interestAreas: ["social_life"],
     interests: ["formula_one"],
     coachStyle: 1,
-    learningGoals: [1],
+    desiredLanguageSelf: { contexts: ["friendships"], qualities: ["quick_witted"] },
+    languageArchetype,
     trainingRhythm: [],
     exposureChannels: [],
     accessPlanKey: "standard",
@@ -19,25 +19,40 @@ function profile(): CoachProfile {
 }
 
 describe("coach prompt stack", () => {
-  it("reports the assembled prompt layers in telemetry", () => {
+  it("adds the selected expression to direct turns while keeping stable context unchanged", () => {
+    const selectedProfile = profile("it-passionate");
     const messages = buildCoachPromptStack({
-      profile: profile(),
+      profile: selectedProfile,
       learningLanguage: "it",
       adaptivePosture: "open_conversation",
       flowPrompt: "CURRENT ACTIVITY: OPEN CONVERSATION",
-      extraSystemPrompts: [buildGeneralConversationModePrompt()],
       userMessage: "Ciao",
     });
+    const stableContext = buildStableCoachContext(selectedProfile, "it", "open_conversation");
 
-    expect(coachPromptTelemetry(messages)).toMatchObject({
-      "prompt.stack_version": 14,
-      "prompt.personality_version": 12,
-      "prompt.base_present": true,
-      "prompt.profile_present": true,
-      "prompt.adaptive_policy_present": true,
-      "prompt.personality_present": true,
-      "prompt.conversation_recall_present": false,
-      "prompt.daily_mood_present": false,
+    expect(messages.find((message) => message.content.startsWith("THE LEARNER'S CHOSEN EXPRESSION"))).toMatchObject({
+      role: "system",
     });
+    expect(coachPromptTelemetry(messages)).toMatchObject({
+      "prompt.language_archetype_present": true,
+    });
+    expect(stableContext.some((message) => message.content.startsWith("THE LEARNER'S CHOSEN EXPRESSION")))
+      .toBe(false);
+  });
+
+  it("leaves direct prompt layers unchanged when the expression is empty or for another language", () => {
+    for (const languageArchetype of [undefined, null, "", "fr-poetic"]) {
+      const messages = buildCoachPromptStack({
+        profile: profile(languageArchetype),
+        learningLanguage: "it",
+        adaptivePosture: "open_conversation",
+        flowPrompt: "CURRENT ACTIVITY: OPEN CONVERSATION",
+        userMessage: "Ciao",
+      });
+
+      expect(messages.some((message) => message.content.startsWith("THE LEARNER'S CHOSEN EXPRESSION")))
+        .toBe(false);
+      expect(coachPromptTelemetry(messages)["prompt.language_archetype_present"]).toBe(false);
+    }
   });
 });

@@ -1,3 +1,5 @@
+import { FEATURES } from "@/constants/features";
+
 export const ONBOARDING_STEPS = [
     "name",
     "birthYear",
@@ -6,7 +8,8 @@ export const ONBOARDING_STEPS = [
     "interestAreas",
     "interests",
     "coachStyle",
-    "goals",
+    "desiredLanguageSelf",
+    ...(FEATURES.LANGUAGE_ARCHETYPES_ENABLED ? ["languageArchetype" as const] : []),
     "life",
     "coachSchedule",
     "appearance",
@@ -24,7 +27,8 @@ export const PROFILE_EDIT_SECTIONS = [
     "proficiencyLevel",
     "interestAreas",
     "coachStyle",
-    "goals",
+    "desiredLanguageSelf",
+    ...(FEATURES.LANGUAGE_ARCHETYPES_ENABLED ? ["languageArchetype" as const] : []),
     "life",
     "coachSchedule",
 ] as const satisfies readonly OnboardingStep[];
@@ -38,7 +42,8 @@ export const PROFILE_EDIT_LABELS: Record<ProfileEditSection, string> = {
     proficiencyLevel: "Proficiency",
     interestAreas: "Interest areas",
     coachStyle: "Coach style",
-    goals: "Learning goals",
+    desiredLanguageSelf: "Your language self",
+    languageArchetype: "Your expression style",
     life: "Language life",
     coachSchedule: "Coach schedule",
 };
@@ -60,7 +65,8 @@ export const ADDITIONAL_LANGUAGE_FLOW: OnboardingFlow = {
         "interestAreas",
         "interests",
         "coachStyle",
-        "goals",
+        "desiredLanguageSelf",
+        ...(FEATURES.LANGUAGE_ARCHETYPES_ENABLED ? ["languageArchetype" as const] : []),
         "life",
         "coachSchedule",
         "voice",

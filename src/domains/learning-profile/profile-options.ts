@@ -111,14 +111,6 @@ export const COACH_STYLES = [
     },
 ];
 
-export const LEARNING_GOALS = [
-    { id: 1, title: "Social Ninja", desc: "I want to understand memes, tweets, and comments.", icon: "📱" },
-    { id: 2, title: "The Professional", desc: "I need to handle meetings and technical articles.", icon: "💼" },
-    { id: 3, title: "The Explorer", desc: "I want to navigate a city and talk to locals.", icon: "🗺️" },
-    { id: 4, title: "The Intellectual", desc: "I want to read philosophy and complex news.", icon: "📚" },
-    { id: 5, title: "The Resident", desc: "I’m moving there soon; I need to survive and thrive.", icon: "🏠" },
-];
-
 export const INTEREST_AREAS = [
     // CORE
     {

@@ -27,7 +27,7 @@ async function learnerAccount() {
       language: "it",
       setupStatus: "completed",
       proficiency: 2,
-      learningGoals: [3],
+      desiredLanguageSelf: { contexts: ["independence"], qualities: ["curious"] },
       trainingRhythm: "flow",
       exposureChannels: ["media"],
       createdAt: now,

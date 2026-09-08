@@ -5,6 +5,7 @@ import type { LanguageCode } from "@/domains/learning-profile/languages";
 import type { ReadingLabSession } from "@/domains/reading/model";
 import type { CoachSurfaceContext } from "@/domains/l2-presence/model";
 import type { DailyMood } from "@/domains/learner-state/mood";
+import type { DesiredLanguageSelf } from "@/domains/learning-profile/desired-language-self";
 
 export type CoachProfile = Doc<"users"> & {
     learningProfileId: Doc<"learningProfiles">["_id"];
@@ -13,7 +14,8 @@ export type CoachProfile = Doc<"users"> & {
     interestAreas: NonNullable<Doc<"learningProfiles">["domains"]>;
     interests: NonNullable<Doc<"learningProfiles">["interests"]>;
     coachStyle: NonNullable<Doc<"learningProfiles">["persona"]>;
-    learningGoals: NonNullable<Doc<"learningProfiles">["learningGoals"]>;
+    desiredLanguageSelf: DesiredLanguageSelf;
+    languageArchetype?: string | null;
     trainingRhythm: NonNullable<Doc<"learningProfiles">["trainingRhythm"]>;
     exposureChannels: NonNullable<Doc<"learningProfiles">["exposureChannels"]>;
     accessPlanKey: string;

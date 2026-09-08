@@ -18,6 +18,7 @@ import type {
 import { defaultExposure, defaultRhythm } from "./policy";
 import { preferenceMap } from "./preferences";
 import type { LearningPlanState } from "./state";
+import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
 
 export type { ActivityEvidenceSnapshot } from "./activity_history";
 
@@ -29,9 +30,9 @@ function daysSince(timestamp: number | null | undefined, now: number) {
   return timestamp ? Math.max(0, Math.floor((now - timestamp) / DAY_MS)) : null;
 }
 
-function profileGoals(profile: Doc<"learningProfiles">) {
+function profileConfiguration(profile: Doc<"learningProfiles">) {
   return {
-    learningGoals: profile.learningGoals ?? [],
+    desiredLanguageSelf: desiredLanguageSelfForCompletedProfile(profile),
     trainingRhythm: defaultRhythm(
       profile.trainingRhythm as TrainingRhythm | undefined,
     ),
@@ -67,7 +68,7 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   }
 
   const activeTerms = history.terms.filter((term) => !term.isArchived);
-  const profileConfig = profileGoals(profile);
+  const profileConfig = profileConfiguration(profile);
   const todayExposure = history.exposureByDate.get(input.localDate);
   const generatedTarget = dailyExposureTarget({
     proficiencyLevel: profile.proficiency ?? 1,
@@ -84,7 +85,7 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     localDate: input.localDate,
     timeZone: input.timeZone,
     proficiencyLevel: profile.proficiency ?? 1,
-    learningGoals: profileConfig.learningGoals,
+    desiredLanguageSelf: profileConfig.desiredLanguageSelf,
     interestAreas: profile.domains ?? [],
     trainingRhythm: profileConfig.trainingRhythm,
     exposureChannels: profileConfig.exposureChannels,

@@ -24,6 +24,7 @@ async function fixture() {
       setupStatus: "completed",
       proficiency: 2,
       persona: 1,
+      desiredLanguageSelf: { contexts: ["independence"], qualities: ["direct"] },
       createdAt: now,
       updatedAt: now,
     });
@@ -38,6 +39,7 @@ async function fixture() {
       userId: otherUserId,
       language: "it",
       setupStatus: "completed",
+      desiredLanguageSelf: { contexts: ["independence"], qualities: ["direct"] },
       createdAt: now,
       updatedAt: now,
     });

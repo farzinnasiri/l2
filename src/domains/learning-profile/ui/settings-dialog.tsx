@@ -28,8 +28,15 @@ import { toast } from "sonner";
 import { useTTS } from "@/platform/audio/tts-context";
 import { VOICES, DEFAULT_VOICE } from "@/platform/audio/tts-config";
 import { Speed } from "@/platform/audio/model";
-import { PROFICIENCY_LEVELS, COACH_STYLES, LEARNING_GOALS, INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
+import { PROFICIENCY_LEVELS, COACH_STYLES, INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
+import {
+    DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
+    DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
+    desiredLanguageSelfStatement,
+} from "@/domains/learning-profile/desired-language-self";
 import { cn } from "@/lib/utils";
+import { FEATURES } from "@/constants/features";
+import { languageArchetypeFor } from "@/domains/learning-profile/language-archetypes";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
@@ -373,20 +380,34 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
                                     </div>
                                     <div className="flex flex-col gap-2 py-1 border-b border-muted/30">
                                         <div className="flex items-center justify-between gap-3">
-                                            <span className="text-[10px] text-muted-foreground uppercase font-semibold">Learning goals</span>
-                                            <ProfileEditButton label="learning goals" onClick={() => openProfileEditor("goals")} />
+                                            <span className="text-[10px] text-muted-foreground uppercase font-semibold">Your {LANGUAGES[language].label} self</span>
+                                            <ProfileEditButton label="language self" onClick={() => openProfileEditor("desiredLanguageSelf")} />
                                         </div>
+                                        <p className="text-xs font-medium leading-5">
+                                            {desiredLanguageSelfStatement(LANGUAGES[language].label, learningProfile.desiredLanguageSelf)}
+                                        </p>
                                         <div className="flex flex-wrap gap-1.5">
-                                            {learningProfile.learningGoals.map(id => {
-                                                const goal = LEARNING_GOALS.find(m => m.id === id);
-                                                return goal ? (
-                                                    <div key={id} className="px-2.5 py-0.5 bg-primary/10 rounded-full text-[10px] border border-primary/20 font-medium text-primary">
-                                                        {goal.icon} {goal.title}
-                                                    </div>
-                                                ) : null;
-                                            })}
+                                            {learningProfile.desiredLanguageSelf.contexts.map((id) => (
+                                                <div key={id} className="px-2.5 py-0.5 bg-primary/10 rounded-full text-[10px] border border-primary/20 font-medium text-primary">
+                                                    {DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID[id].emoji} {DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID[id].label}
+                                                </div>
+                                            ))}
+                                            {learningProfile.desiredLanguageSelf.qualities.map((id) => (
+                                                <div key={id} className="px-2.5 py-0.5 bg-muted rounded-full text-[10px] border border-border font-medium">
+                                                    {DESIRED_LANGUAGE_SELF_QUALITY_BY_ID[id].label}
+                                                </div>
+                                            ))}
                                         </div>
                                     </div>
+                                    {FEATURES.LANGUAGE_ARCHETYPES_ENABLED && (
+                                        <div className="flex items-center justify-between gap-3 border-b border-muted/30 py-2">
+                                            <div>
+                                                <span className="block text-[10px] font-semibold uppercase text-muted-foreground">Your expression style</span>
+                                                <span className="text-sm font-medium">{languageArchetypeFor(language, learningProfile.languageArchetype)?.name ?? "Still discovering"}</span>
+                                            </div>
+                                            <ProfileEditButton label="expression style" onClick={() => openProfileEditor("languageArchetype")} />
+                                        </div>
+                                    )}
                                     <div className="flex items-center justify-between gap-3 py-1">
                                         <div>
                                             <span className="block text-[10px] text-muted-foreground uppercase font-semibold">Language life</span>

@@ -1,5 +1,11 @@
 const TRANSIENT_ACTION_ERROR = /network|failed to fetch|fetch failed|timeout|timed out|connection|server error|internal error|temporarily|overloaded/i;
 const NON_TRANSIENT_ACTION_ERROR = /ArgumentValidationError|COACH_TURN_CONFLICT|BUDGET_EXHAUSTED|DAILY_SESSION_BUDGET|unauthorized|forbidden|not found|no longer available|limit reached|too (?:large|long)|cannot be empty/i;
+const COACH_TURN_CONFLICT = /COACH_TURN_CONFLICT/;
+
+export function isCoachTurnConflict(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return COACH_TURN_CONFLICT.test(message);
+}
 
 export function isTransientActionError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);

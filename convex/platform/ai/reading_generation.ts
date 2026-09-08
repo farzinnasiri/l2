@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { LEARNING_GOALS, COACH_STYLES, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
+import { COACH_STYLES, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
+import {
+    DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
+    DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
+    type DesiredLanguageSelf,
+} from "@/domains/learning-profile/desired-language-self";
 import { STORY_LENGTH_CONFIG, type StoryLength } from "@/domains/reading/story-pipeline";
 import { getLanguagePolishInstructions } from "@/domains/reading/story-language-instructions";
 import { LANGUAGES, type LanguageCode } from "@/domains/learning-profile/languages";
@@ -33,7 +38,7 @@ export type ReadingGenerationProfile = {
     learningLanguage: LanguageCode;
     proficiencyLevel: 1 | 2 | 3 | 4 | 5 | 6;
     coachStyle: 1 | 2 | 3 | 4 | 5;
-    learningGoals: Array<1 | 2 | 3 | 4 | 5>;
+    desiredLanguageSelf: DesiredLanguageSelf;
     accessPlanKey: string;
 };
 
@@ -97,9 +102,11 @@ export async function generateDailyReading(input: {
     const language = LANGUAGES[profile.learningLanguage].label;
     const level = PROFICIENCY_LEVELS.find((entry) => entry.id === profile.proficiencyLevel);
     const coachStyle = COACH_STYLES.find((entry) => entry.id === profile.coachStyle);
-    const learningGoalLabels = profile.learningGoals
-        .map((id) => LEARNING_GOALS.find((goal) => goal.id === id)?.title)
-        .filter(Boolean)
+    const desiredContexts = profile.desiredLanguageSelf.contexts
+        .map((id) => DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID[id].label)
+        .join(", ");
+    const desiredQualities = profile.desiredLanguageSelf.qualities
+        .map((id) => DESIRED_LANGUAGE_SELF_QUALITY_BY_ID[id].label)
         .join(", ");
     const desiredMedium = READING_CONFIG.deliveryMediumRotation[itemIndex % READING_CONFIG.deliveryMediumRotation.length];
     const lengthConfig = STORY_LENGTH_CONFIG[length];
@@ -117,7 +124,8 @@ LEARNER:
 - Sentence guidance: ${level?.sentenceLength ?? "natural"}
 - Daily reading interests: ${interestLabels}
 - Primary interest for this piece: ${interest.label}
-- Learning goals: ${learningGoalLabels || "general fluency"}
+- Where the learner wants the language to matter: ${desiredContexts}
+- How the learner wants to sound: ${desiredQualities}
 - Preferred voice: ${coachStyle?.tone ?? "clear and engaging"}
 
 ASSIGNMENT:

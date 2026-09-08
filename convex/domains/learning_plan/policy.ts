@@ -17,7 +17,7 @@ export const RECOVERY_INACTIVE_DAYS = 3;
 export const SCORE_WEIGHTS = {
   need: 30,
   urgency: 25,
-  goalFit: 15,
+  contextFit: 15,
   levelFit: 10,
   variety: 2,
   continuity: 10,

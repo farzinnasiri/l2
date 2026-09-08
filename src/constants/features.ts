@@ -3,6 +3,8 @@
  * Toggle experimental or optional features on/off.
  */
 export const FEATURES = {
+    /** Optional learner expression preferences for direct conversations with L2 */
+    LANGUAGE_ARCHETYPES_ENABLED: true,
     /** Experimental animated L2 coach identity */
     COACH_FACE_ENABLED: true,
     /** Let the floating L2 coach answer with validated page context */
@@ -31,4 +33,6 @@ export const FEATURES = {
     DAILY_MOOD_CHECK_IN_ENABLED: true,
     /** Pace the shared Everyday 1000 catalog through learner-owned ten-Term steps */
     EVERYDAY_1000_ENABLED: true,
+    /** Coordinate saved goals through one agreed time budget and plan */
+    COORDINATED_LEARNING_PLAN_ENABLED: true,
 } as const;

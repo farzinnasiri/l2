@@ -26,6 +26,7 @@ async function account() {
       language: "it",
       setupStatus: "completed",
       proficiency: 2,
+      desiredLanguageSelf: { contexts: ["independence"], qualities: ["direct"] },
       createdAt: now,
       updatedAt: now,
     });

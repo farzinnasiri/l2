@@ -138,7 +138,7 @@ describe("guided learning", () => {
   });
 
   it("gives the reviewer whole-target memory and gives the next session prior evidence", () => {
-    const target = customLearningTarget("Say two-digit numbers", "Use unfamiliar two-digit numbers in both directions.");
+    const target = customLearningTarget("Say two-digit numbers");
     const memory = {
       coverage: 0.3,
       confidence: 1,
@@ -282,11 +282,15 @@ describe("guided learning", () => {
         verdict: "You used several time forms independently.",
         nextStep: "Test less familiar evening times next.",
       } as const;
-    const memoryUpdate = {
+    const memoryUpdate: {
+      coverageGain: number;
+      confidenceAdjustment: number;
+      evidence: string[];
+    } = {
       coverageGain: 0.3,
       confidenceAdjustment: 0.9,
       evidence: ["Independently produced whole and half-hour times."],
-    } as const;
+    };
     const finalized = await learner.mutation(internal.domains.guided_learning.interface.finalizeReview, {
       sessionId: session._id,
       review,

@@ -16,6 +16,7 @@ import {
   PREPARATION_MAX_ATTEMPTS,
 } from "./preparation";
 import { localDateAt } from "../../platform/time/local_calendar";
+import { desiredLanguageSelfForCompletedProfile } from "./desired_language_self";
 
 const ensure = mutation({
   args: { learningProfileId: v.id("learningProfiles") },
@@ -213,7 +214,7 @@ const claim = internalMutation({
         interestAreas: learningProfile.domains ?? [],
         interests: learningProfile.interests ?? [],
         coachStyle: learningProfile.persona ?? 1,
-        learningGoals: learningProfile.learningGoals ?? [],
+        desiredLanguageSelf: desiredLanguageSelfForCompletedProfile(learningProfile),
         trainingRhythm: learningProfile.trainingRhythm ?? "flow",
         exposureChannels: learningProfile.exposureChannels ?? ["l2_only"],
         accessPlanKey,

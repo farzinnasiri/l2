@@ -1,4 +1,5 @@
 import type { Id } from "../../../convex/_generated/dataModel";
+import type { DesiredLanguageSelf } from "@/domains/learning-profile/desired-language-self";
 
 export type LearningProfileSetupStatus = "completed" | "pending_setup";
 
@@ -24,7 +25,8 @@ export interface LearningProfile {
   interestAreas: string[];
   interests: string[];
   coachStyle: number;
-  learningGoals: number[];
+  desiredLanguageSelf: DesiredLanguageSelf;
+  languageArchetype?: string | null;
   trainingRhythm: TrainingRhythm;
   exposureChannels: ExposureChannel[];
   setupStatus: LearningProfileSetupStatus;

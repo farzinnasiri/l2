@@ -24,6 +24,7 @@ describe("learner state", () => {
           language: "it",
           setupStatus: "completed",
           trainingRhythm,
+          desiredLanguageSelf: { contexts: ["independence"], qualities: ["direct"] },
           createdAt: now,
           updatedAt: now,
         });

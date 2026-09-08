@@ -374,6 +374,7 @@ describe("coach access enforcement", () => {
         language: "fr",
         setupStatus: "completed",
         proficiency: 2,
+        desiredLanguageSelf: { contexts: ["independence"], qualities: ["direct"] },
         createdAt: now,
         updatedAt: now,
       });

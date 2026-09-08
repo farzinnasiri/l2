@@ -32,13 +32,34 @@ export const coachStyleValidator = v.union(
   v.literal(5),
 );
 
-export const learningGoalValidator = v.union(
-  v.literal(1),
-  v.literal(2),
-  v.literal(3),
-  v.literal(4),
-  v.literal(5),
+export const desiredLanguageSelfContextValidator = v.union(
+  v.literal("friendships"),
+  v.literal("closeness"),
+  v.literal("work"),
+  v.literal("independence"),
+  v.literal("heritage"),
+  v.literal("culture"),
 );
+
+export const desiredLanguageSelfQualityValidator = v.union(
+  v.literal("quick_witted"),
+  v.literal("direct"),
+  v.literal("warm"),
+  v.literal("reserved"),
+  v.literal("precise"),
+  v.literal("diplomatic"),
+  v.literal("expressive"),
+  v.literal("composed"),
+  v.literal("authoritative"),
+  v.literal("curious"),
+);
+
+export const languageArchetypeValidator = v.union(v.string(), v.null());
+
+export const desiredLanguageSelfValidator = v.object({
+  contexts: v.array(desiredLanguageSelfContextValidator),
+  qualities: v.array(desiredLanguageSelfQualityValidator),
+});
 
 export const termMeaningExampleValidator = v.object({
   text: v.string(),
@@ -513,7 +534,8 @@ export const coachProfileValidator = v.object({
   interestAreas: v.array(v.string()),
   interests: v.array(v.string()),
   coachStyle: coachStyleValidator,
-  learningGoals: v.array(learningGoalValidator),
+  desiredLanguageSelf: desiredLanguageSelfValidator,
+  languageArchetype: v.optional(languageArchetypeValidator),
   trainingRhythm: trainingRhythmValidator,
   exposureChannels: v.array(exposureChannelValidator),
   accessPlanKey: v.string(),

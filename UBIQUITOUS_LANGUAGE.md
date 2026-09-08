@@ -14,6 +14,8 @@
 | **Learning Language** | The language associated with a learning profile. | Target language, L2 language, profile language |
 | **Proficiency Level** | The learner's current self-reported ability in a learning language. | Level, proficiency, CEFR level |
 | **Coach Style** | The learner-selected conversational tone and correction posture used by L2. | Persona, personality, tutor persona |
+| **Desired Language Self** | The real-life contexts where a learner wants the Learning Language to matter, together with the personal qualities they want to express when using it. | Goal, persona, learner type |
+| **Language Archetype** | An optional, learning-language-specific expression style the learner wants to develop. It shades direct coaching suggestions, not L2 Character or Coach Style. | Tutor persona, personality type |
 | **L2 Character** | The stable AI character and teaching philosophy through which the product presents L2 across prompts, copy, notifications, and UI moments. | Persona, mascot, tutor personality |
 | **L2 Intelligence** | The cross-product system of presence, awareness, judgment, momentum, and continuity that lets L2 notice state and respond appropriately. | AI persona, chatbot memory, notification logic |
 | **Learner State** | The derived, inspectable L2 Intelligence snapshot used by product domains to adapt behavior without owning their decisions. | Signals, engagement state, user score |
@@ -22,7 +24,6 @@
 | **Learning Consistency** | Recent learning-activity follow-through interpreted relative to the Training Rhythm portion of the Learner Baseline. | Streak, compliance score |
 | **Learner Momentum** | An internal L2 Intelligence estimate of whether the learner's learning activity is moving, drifting, steady, or returning. | Streak, score, motivation level |
 | **Coach Schedule Fit** | Recent Coach Appointment attendance interpreted against the recurring Coach Schedule, kept separate from general learning activity. | Attendance score, learner momentum, compliance |
-| **Learning Goal** | A long-term outcome the learner wants from a learning language. | Mission, objective, use case |
 | **Training Rhythm** | The learner's preferred intensity and cadence for learning activity. | Pace, schedule, frequency |
 | **Exposure Channel** | A real-life setting in which the learner encounters the learning language. | Environment, context, source |
 | **Interest Area** | A broad subject area used to personalize learning material. | Domain, learning domain, category |
@@ -45,7 +46,10 @@
 
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
-| **Learning Plan** | The dated set of learning activities selected for one learning profile. | Mastery plan, daily plan, curriculum |
+| **Learning Goal** | A learner-owned real-world outcome, with its own priority, proof of success, and review point. | Moonshot, mission |
+| **Learning Plan** | The coordinated goals and activities for one learning profile, within one agreed time budget. Dated activity selections remain delivery records in the same domain. | Mastery plan, curriculum |
+| **Plan Agreement** | The learner’s explicit acceptance of proposed goals and target dates; supporting activity and capacity details remain part of the saved plan. | Automatic activation |
+| **Goal Attempt** | A learner-reported experience linked to one Learning Goal and the proof used at the time. It does not verify proficiency or complete a Learning Activity. | Verified assessment, automatic progress |
 | **Learning Activity** | One actionable item in a learning plan. | Mastery mission, mission, learning action |
 | **Learning Focus** | A recurring language issue identified from evidence and worth revisiting in later activities. | Learning action, recurring action, issue |
 | **Learning Focus Evidence** | A session-specific observation supporting one learning focus. A focus becomes active only after evidence from at least two distinct sessions. | Learning action, focus item |
@@ -119,8 +123,8 @@
   **Learning Language**.
 - One **Learning Profile** is the learner's **Active Learning Profile** at a
   time.
-- A **Learning Profile** has zero or more **Interest Areas**, **Interests**,
-  **Learning Goals**, and **Exposure Channels**.
+- A completed **Learning Profile** has one **Desired Language Self** and may have
+  zero or more **Interest Areas**, **Interests**, and **Exposure Channels**.
 - **Learner State** derives **Learner Baseline**, **Language Battery**,
   **Learning Consistency**, **Learner Momentum**, and **Coach Schedule Fit**
   from domain-owned facts; consuming domains still own the decision to speak,
@@ -134,9 +138,13 @@
   Session** belong to exactly one **Learning Profile**.
 - A **Term** has one or more **Meanings**; a **Meaning** may have up to three
   **Meaning Examples**.
-- A **Learning Plan** contains one or more **Learning Activities**; an activity
-  may be completed by a practice, reading, capture, guided-learning, or roleplay
-  outcome.
+- A **Learning Plan** coordinates multiple **Learning Goals** through one shared
+  weekly time budget. A proposed balance becomes active through a **Plan Agreement**.
+  Waiting goals have no current commitments and retain a reason and review point.
+- A **Learning Activity** can support several goals while consuming time once.
+  A dated app activity may be completed by a practice, reading, capture,
+  guided-learning, or roleplay outcome. A **Goal Attempt** remains separate
+  self-report and never grants completion or evidence to unrelated goals.
 - A **Learning Focus** belongs to one **Learning Profile** and may influence
   later learning-activity selection; it is supported by **Learning Focus
   Evidence** from distinct sessions and is not itself an activity.

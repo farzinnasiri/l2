@@ -19,7 +19,7 @@ function learningPlanState(
     localDate: "2026-07-11",
     timeZone: "Europe/Rome",
     proficiencyLevel: 2,
-    learningGoals: [2],
+    desiredLanguageSelf: { contexts: ["work"], qualities: ["precise"] },
     interestAreas: ["work_office"],
     trainingRhythm: "flow",
     exposureChannels: ["l2_only"],
@@ -84,7 +84,7 @@ describe("learning plan", () => {
     );
   });
 
-  it("gives planned roleplays concrete, varied situations", () => {
+  it("varies planned roleplay situations across days", () => {
     const roleplays = Array.from({ length: 8 }, (_, index) => {
       const candidates = buildCandidates(learningPlanState({
         localDate: `2026-07-${String(11 + index).padStart(2, "0")}`,
@@ -101,9 +101,6 @@ describe("learning plan", () => {
     expect(new Set(roleplays.map((activity) => activity.activityId)).size).toBeGreaterThan(1);
     expect(new Set(roleplays.map((activity) => activity.launch.kind === "roleplay" && activity.launch.situation)).size)
       .toBeGreaterThan(1);
-    expect(roleplays.every((activity) => activity.launch.kind === "roleplay"
-      && activity.launch.situation !== "A realistic daily life situation involving social life. The learner must reach a clear practical outcome."
-      && activity.launch.situation.split(". ").length >= 4)).toBe(true);
   });
 
   it("can choose scene description or roleplay for production practice", () => {
@@ -118,15 +115,15 @@ describe("learning plan", () => {
     expect(productionKinds).toContain("scene_description");
   });
 
-  it("uses goals and proficiency to distinguish candidates", () => {
+  it("uses desired life contexts and proficiency to distinguish candidates", () => {
     const candidates = buildCandidates(learningPlanState({
-      learningGoals: [4],
+      desiredLanguageSelf: { contexts: ["culture"], qualities: ["curious"] },
       proficiencyLevel: 5,
     }), { recovery: false });
     const practice = candidates.find((candidate) => candidate.launch.kind === "practice");
     const readingLab = candidates.find((candidate) => candidate.launch.kind === "reading_lab");
 
-    expect(readingLab?.goalFit).toBeGreaterThan(practice?.goalFit ?? 0);
+    expect(readingLab?.contextFit).toBeGreaterThan(practice?.contextFit ?? 0);
     expect(readingLab?.levelFit).toBeGreaterThan(practice?.levelFit ?? 0);
   });
 

@@ -31,9 +31,10 @@ import {
 } from "@/domains/coaching/ui/composer-parts";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { cn } from "@/lib/utils";
-import { MessageMarkdown } from "@/components/ui/message-markdown";
 import { api } from "../../../../convex/_generated/api";
 import styles from "./omnipresent-coach.module.css";
+import chatStyles from "@/domains/coaching/ui/compact-coach-chat.module.css";
+import { CompactCoachMessage } from "@/domains/coaching/ui/compact-coach-message";
 import { useSurfaceCoachSession } from "@/domains/l2-presence/client/use-surface-coach-session";
 import { createWideEvent } from "@/platform/observability/wide-events";
 import { setStoredCoachMode, setStoredCoachSession } from "@/domains/coaching/client/session-storage";
@@ -597,50 +598,26 @@ export function OmnipresentCoach({
               <div
                 ref={messagesRef}
                 onScroll={handleMessagesScroll}
-                className={cn(styles.messages, "min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-3")}
+                className={cn(chatStyles.messages, "min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-3")}
               >
                 <div ref={messagesContentRef} className="space-y-3" aria-live="polite">
                   {messages.map((message) => (
-                    <motion.div
+                    <CompactCoachMessage
                       key={message.id}
-                      layout
-                      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: reduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-                      className={cn(
-                        "w-fit max-w-[86%] rounded-2xl px-3.5 py-2.5 text-sm leading-5",
-                        message.speaker === "learner"
-                          ? "ml-auto rounded-br-md bg-primary text-primary-foreground"
-                          : "rounded-bl-md bg-muted text-foreground",
-                      )}
-                    >
-                      {message.pending ? (
-                        <div className="flex h-5 items-center gap-1" aria-label="L2 is thinking">
-                          {[0, 1, 2].map((dot) => (
-                            <motion.span
-                              key={dot}
-                              className="size-1.5 rounded-full bg-muted-foreground/65"
-                              animate={reduceMotion ? undefined : { y: [0, -3, 0] }}
-                              transition={{ duration: 0.8, repeat: Infinity, delay: dot * 0.12 }}
-                            />
-                          ))}
-                        </div>
-                      ) : message.speaker === "l2" ? (
-                        <MessageMarkdown>{message.text}</MessageMarkdown>
-                      ) : (
-                        <span className="whitespace-pre-wrap">{message.text}</span>
-                      )}
-                    </motion.div>
+                      speaker={message.speaker}
+                      text={message.text}
+                      pending={message.pending}
+                    />
                   ))}
                 </div>
               </div>
             )}
 
-            <form onSubmit={submitDraft} className={styles.composerDock}>
+            <form onSubmit={submitDraft} className={chatStyles.composerDock}>
               <AnimatePresence initial={false}>
                 {messages.length > 0 && !atLatest && (
                   <motion.div
-                    className={styles.latestButtonWrap}
+                    className={chatStyles.latestButtonWrap}
                     initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
@@ -666,7 +643,7 @@ export function OmnipresentCoach({
                   </motion.div>
                 )}
               </AnimatePresence>
-              <div className={cn(COMPOSER_SURFACE_CLASS, styles.composerSurface)}>
+              <div className={cn(COMPOSER_SURFACE_CLASS, chatStyles.composerSurface)}>
                 {isRecording && audioStream ? (
                   <div className="flex h-[54px] min-w-0 flex-1 items-center self-center px-4">
                     <LiveWaveform

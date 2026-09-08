@@ -8,6 +8,8 @@ import type { LearningProfileSetupDraft } from "@/domains/learning-profile/model
 import { LANGUAGES } from "@/domains/learning-profile/ui/language-context";
 import { CheckCircle2, ArrowLeft, ChevronDown, ChevronUp } from "lucide-react";
 import { INTEREST_AREA_LABELS, COACH_STYLES } from "@/domains/learning-profile/profile-options";
+import { FEATURES } from "@/constants/features";
+import { languageArchetypeFor } from "@/domains/learning-profile/language-archetypes";
 import { interestById } from "@/domains/learning-profile/interests";
 import type { CoachScheduleDraft } from "@/domains/coach-access/model";
 
@@ -34,6 +36,7 @@ export function SummaryStep({ data, variant, onBack, onContinue, coachSchedule }
         { id: "interestAreas", label: "Interest areas", value: data.interestAreas?.length ? `${data.interestAreas.length} topics` : "None", icon: "🌈" },
         { id: "interests", label: "Daily interests", value: interestPreview, icon: "🗞️" },
         { id: "coachStyle", label: "Coach style", value: coachStyleTitle, icon: "🎙️" },
+        ...(FEATURES.LANGUAGE_ARCHETYPES_ENABLED && data.languageArchetype ? [{ id: "languageArchetype", label: "Your expression", value: languageArchetypeFor(data.learningLanguage || "", data.languageArchetype)?.name, icon: "💬" }] : []),
         { id: "coachSchedule", label: "Coach schedule", value: `${coachDays} days · ${coachTimes} weekly ${coachTimes === 1 ? "time" : "times"}`, icon: "🕰️" },
     ];
     const sections = variant === "first_language"

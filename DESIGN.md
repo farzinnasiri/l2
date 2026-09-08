@@ -197,7 +197,13 @@ The shared interest picker at `src/domains/learning-profile/ui/interest-picker.t
 
 Settings edits to onboarding-backed profile data are focused: each row-level edit action opens only its existing onboarding editor with a compact title bar and Cancel/Save navigation. Saving patches only that profile section and returns home; it must not replay onboarding, mark completion, or resubmit unrelated profile values. Feature-specific data with its own editor and mutation, such as reading interests, stays inline in Settings.
 
+### Expression choice cards
+
+Optional Language Archetype choices reuse the onboarding transition, progress, and navigation shell. Show three portrait cards side by side on desktop and compact portrait rows on mobile, with a name, description, and translated example. Source portraits use 2:3 framing; mobile crops keep the face visible. A border, checkmark, and pressed state identify selection. Selecting a card does not advance. “I’m still discovering” clears the choice; the empty onboarding action is “Skip for now”. Settings reuses this single editor with Cancel/Save.
+
 ### Chat Composer
+
+Planning uses one stable, rounded dialog and a continuous conversation. Begin with quiet category tabs and aligned multi-select interests framed as possibilities, not commitments. The same picker lets the learner add up to five goals the suggestions missed; custom goals extend the selection rather than opening a replacement path. Require at least one suggested or custom goal before “Continue with L2” sends every choice as structured ambitions and as the opening learner message. Do not insert an extra deterministic context step. Keep earlier turns scrollable, preserve every selected ambition, and compact long learner lists behind an expandable bubble. L2 discusses grouping or reframing ambitions before proposing a few active capabilities with negotiable target dates. Render one concise current proposal inside the chat with a first checkpoint, readable date, inline date editor, covered ambitions and “Save goals.” Revisions update this proposal and never activate changes without confirmation. Saving closes the conversation and returns the learner to Home. Keep the composer anchored and the window dimensions stable. Make saved plan versions and earlier planning conversations available from the chat header. Without saved goals, keep the top Home planning entry. With saved goals, place a slim handle on the right edge of the consistency and language-level panel. On larger screens it opens an outward panel attached to that card without resizing it; on phones it opens below the card as a full-width bottom sheet. Show each goal's checkpoint and date plus Talk to L2 and Start over, with no separate practice action. Share an update opens the same conversation with the selected goal shown above the composer and a way to cancel that selection. Starting over creates a fresh conversation while keeping existing goals active until replacement is confirmed. Normal reading and practice remain visible. Avoid exposing budgets, priority enums, waiting-goal inventories or proposal/agreement tabs. Preserve those domain details only where needed for persistence and planning judgment.
 
 General chat and the roleplay coach share the composer surface, microphone action, and send reveal from `src/domains/coaching/ui/composer-parts.tsx`. Feature code owns recording and send behavior; the shared module owns only interaction styling and reveal motion. New conversational surfaces must reuse these parts before adding a local variant.
 
@@ -307,13 +313,13 @@ Sound uses the installed Sensory UI core under `src/platform/sensory/sensory-ui/
 
 Shared Dialog, AlertDialog, DropdownMenu, Select, Tabs, Switch, and pagination primitives own their structural sound. Feature code must not replay the same cue. Feature code owns meaning that primitives cannot know: save confirmation, learning outcomes, content navigation, reveals, and milestones. Generic Button sound is opt-in through its semantic `sound` prop; not every button deserves audio.
 
-| Category | Weight | Use |
-| --- | --- | --- |
-| Interaction | 40 to 90ms | Tap, subtle tile placement, toggle, confirm |
-| Overlay | 120 to 300ms | Open, close, expand, collapse |
-| Navigation | 100 to 250ms | Forward, backward, tab change |
-| Notification | 200 to 600ms | Info, success, warning, error |
-| Hero | 800 to 1800ms | Completed session or meaningful milestone |
+| Category     | Weight        | Use                                         |
+| ------------ | ------------- | ------------------------------------------- |
+| Interaction  | 40 to 90ms    | Tap, subtle tile placement, toggle, confirm |
+| Overlay      | 120 to 300ms  | Open, close, expand, collapse               |
+| Navigation   | 100 to 250ms  | Forward, backward, tab change               |
+| Notification | 200 to 600ms  | Info, success, warning, error               |
+| Hero         | 800 to 1800ms | Completed session or meaningful milestone   |
 
 Sound is globally optional and never used on hover, every keystroke, or decorative motion. Sensory UI follows `prefers-reduced-motion` by suppressing audio when the learner requests reduced sensory feedback. Hero roles are explicitly enabled for practice completion, completed reading imports, and onboarding completion.
 
@@ -351,3 +357,11 @@ Everyday 1000 uses milestone sound only for starting the Journey, unlocking a ne
 - **Don't** use manipulative streak pressure, artificial urgency, shame, or accidental consent.
 - **Don't** animate from `scale(0)`, use `transition: all`, bounce routine UI, or attach motion to frequent keyboard actions.
 - **Don't** use gradient text, decorative glass surfaces, colored side stripes, nested cards, or pure black and white neutrals.
+
+The consistency card, goals compartment and slim handle share one outer shell. That shell owns the sole outer border, shadow and fixed 16px corner radius. Its width expands to reveal the goals on the right while the main content keeps its width; this bounded width transition is deliberate so the border geometry stays continuous without scaling text. The handle remains inside the moving edge. Interior surfaces have no outer border or corner radius. One internal divider and the goal content fade in after expansion starts. Use an interruptible 220ms ease-out transition; reduced motion changes state immediately. When right-side space is insufficient, shift the assembly left without shrinking the main content.
+
+Goal titles disclose their meaning and rationale. Details scroll within the shared height, above icon-labelled Continue and Start over actions. Explicit expand/collapse and Escape use the existing aero overlay.expand/overlay.collapse cues once. The chat handoff relies on the Dialog’s own cue; provider settings govern mute and reduced motion.
+
+Planning chat keeps optimistic and saved exchanges under the same request identity. The thinking bubble remains until the saved response is visible, then fades into reply content. Suggestions belong below the latest reply in the scrollable conversation, not in the composer footer. Existing history does not replay entry animations. Incoming replies preserve a learner’s position when reading older messages and offer a Latest reply control. The composer remains available for drafting while L2 responds.
+
+The closed goals shell matches the dashboard column width: reserve the desktop handle gutter inside that width. Below 640px, the handle occupies a bottom gutter and the goals compartment expands downward in document flow, pushing later cards down. Mobile never shifts sideways. The same continuous shell and fixed outer radius apply on both layouts.

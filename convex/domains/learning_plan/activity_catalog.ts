@@ -1,5 +1,6 @@
 import type { ActivityFamily, LearningActivityLaunch } from "../../../src/domains/learning-plan/model";
 import type { LearningPlanState } from "./state";
+import type { DesiredLanguageSelfContext } from "../../../src/domains/learning-profile/desired-language-self";
 import { buildPlannedRoleplayLaunch } from "../roleplay/planning";
 import {
   learningActivityKey,
@@ -16,7 +17,7 @@ export type ActivityCandidate = {
   availability: "anytime" | "coach_window";
   need: number;
   urgency: number;
-  goalFit: number;
+  contextFit: number;
   levelFit: number;
   variety: number;
   continuity: number;
@@ -42,17 +43,17 @@ function bounded(value: number) {
   return Math.max(0, Math.min(1, value));
 }
 
-const GOAL_FIT: Record<number, Record<ActivityFamily, number>> = {
-  1: { retrieval: 0.75, input: 0.9, production: 1, repair: 0.7, capture: 0.75 },
-  2: { retrieval: 0.8, input: 1, production: 0.95, repair: 0.9, capture: 0.8 },
-  3: { retrieval: 0.9, input: 0.8, production: 1, repair: 0.75, capture: 0.85 },
-  4: { retrieval: 0.85, input: 1, production: 0.7, repair: 0.8, capture: 0.8 },
-  5: { retrieval: 0.95, input: 0.9, production: 1, repair: 0.9, capture: 0.9 },
+const CONTEXT_FIT: Record<DesiredLanguageSelfContext, Record<ActivityFamily, number>> = {
+  friendships: { retrieval: 0.75, input: 0.8, production: 1, repair: 0.9, capture: 0.8 },
+  closeness: { retrieval: 0.8, input: 0.8, production: 1, repair: 0.95, capture: 0.75 },
+  work: { retrieval: 0.85, input: 0.9, production: 1, repair: 0.95, capture: 0.85 },
+  independence: { retrieval: 0.95, input: 0.75, production: 1, repair: 0.95, capture: 0.95 },
+  heritage: { retrieval: 0.85, input: 0.9, production: 1, repair: 0.85, capture: 0.8 },
+  culture: { retrieval: 0.8, input: 1, production: 0.85, repair: 0.8, capture: 0.8 },
 };
 
-function goalFit(input: LearningPlanState, family: ActivityFamily) {
-  if (!input.learningGoals.length) return 0.45;
-  return Math.max(...input.learningGoals.map((goal) => GOAL_FIT[goal]?.[family] ?? 0.6));
+function contextFit(input: LearningPlanState, family: ActivityFamily) {
+  return Math.max(...input.desiredLanguageSelf.contexts.map((context) => CONTEXT_FIT[context][family]));
 }
 
 function levelFit(level: number, launchKind: ActivityEvidenceLaunchKind) {
@@ -96,7 +97,7 @@ function common(
   const externalSupply = family === "input" && input.exposureChannels.includes("media")
     || family === "production" && input.exposureChannels.includes("people");
   return {
-    goalFit: goalFit(input, family),
+    contextFit: contextFit(input, family),
     levelFit: levelFit(input.proficiencyLevel, launchKind),
     variety: repeated ? 0 : 1,
     continuity: externalSupply ? 0.45 : 1,

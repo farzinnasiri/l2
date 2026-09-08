@@ -85,6 +85,11 @@ export type WideEventType =
     | 'omnipresent_coach_continue'
     | 'proactive_l2_invitation'
     | 'production_assistance'
+    | 'learning_plan_agreed'
+    | 'learning_plan_target_date_changed'
+    | 'learning_plan_restarted'
+    | 'learning_goal_attempt_reported'
+    | 'plan_with_l2_interaction'
     // Roleplay
     | 'roleplay_scenario_generate'
     | 'roleplay_session_start'

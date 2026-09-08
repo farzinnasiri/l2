@@ -91,7 +91,7 @@ export default function GettingReadyPage() {
             interestAreas: learningProfile.interestAreas,
             interests: learningProfile.interests,
             coachStyle: learningProfile.coachStyle,
-            learningGoals: learningProfile.learningGoals,
+            desiredLanguageSelf: learningProfile.desiredLanguageSelf,
             trainingRhythm: learningProfile.trainingRhythm,
             exposureChannels: learningProfile.exposureChannels,
             coachDaysPerWeek: coachSchedule.schedule

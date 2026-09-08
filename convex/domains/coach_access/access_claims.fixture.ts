@@ -18,7 +18,7 @@ export async function createCoachAccessFixture(role: "learner" | "admin" = "lear
       createdAt: now,
       updatedAt: now,
     });
-    const learningProfileId = await ctx.db.insert("learningProfiles", { userId, language: "it", setupStatus: "completed", proficiency: 2, createdAt: now, updatedAt: now });
+    const learningProfileId = await ctx.db.insert("learningProfiles", { userId, language: "it", setupStatus: "completed", proficiency: 2, desiredLanguageSelf: { contexts: ["independence"], qualities: ["direct"] }, createdAt: now, updatedAt: now });
     await ctx.db.patch(userId, { activeLearningProfileId: learningProfileId });
     const definitionId = await ctx.db.insert("coachPolicyDefinitions", { policyKey: "base", version: 1, status: "active", settings: SAFE_COACH_POLICY, activatedAt: now, createdAt: now, updatedAt: now });
     await ctx.db.insert("coachPolicyHeads", { policyKey: "base", activeDefinitionId: definitionId, version: 1, updatedAt: now });

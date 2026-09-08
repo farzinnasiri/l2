@@ -21,7 +21,7 @@ export async function createEverydayJourneyFixture() {
     interestAreas: [],
     interests: [],
     coachStyle: 1,
-    learningGoals: [1],
+    desiredLanguageSelf: { contexts: ["friendships"], qualities: ["warm"] },
     trainingRhythm: "flow",
     exposureChannels: ["l2_only"],
     coachSchedule: defaultCoachSchedule("flow", false),

@@ -3,7 +3,8 @@ import { internalQuery, mutation, query } from "../../_generated/server";
 import {
   exposureChannelValidator,
   languageValidator,
-  learningGoalValidator,
+  desiredLanguageSelfValidator,
+  languageArchetypeValidator,
   coachStyleValidator,
   proficiencyLevelValidator,
   trainingRhythmValidator,
@@ -20,6 +21,8 @@ import {
 } from "./ownership";
 import { learningProfileView } from "./projection";
 import { selectLearningProfilePreparation } from "./preparation";
+import { validatedDesiredLanguageSelf } from "./desired_language_self";
+import { validatedLanguageArchetype } from "./language_archetype";
 
 export { requireCompletedLearningProfile, requireOwnedLearningProfile };
 
@@ -136,7 +139,8 @@ const completeSetup = mutation({
     interestAreas: v.array(v.string()),
     interests: v.array(v.string()),
     coachStyle: coachStyleValidator,
-    learningGoals: v.array(learningGoalValidator),
+    desiredLanguageSelf: desiredLanguageSelfValidator,
+    languageArchetype: v.optional(languageArchetypeValidator),
     trainingRhythm: trainingRhythmValidator,
     exposureChannels: v.array(exposureChannelValidator),
     voice: v.optional(v.string()),
@@ -154,6 +158,8 @@ const completeSetup = mutation({
       interestAreas,
       interests,
       coachStyle,
+      desiredLanguageSelf,
+      languageArchetype,
       coachSchedule,
       ...profile
     } = args;
@@ -164,6 +170,8 @@ const completeSetup = mutation({
       domains: interestAreas,
       interests: validatedInterests(interests),
       persona: coachStyle,
+      desiredLanguageSelf: validatedDesiredLanguageSelf(desiredLanguageSelf),
+      languageArchetype: validatedLanguageArchetype(learningProfile.language, languageArchetype),
       setupStatus: "completed",
       commitmentCompleted: true,
       updatedAt: Date.now(),
@@ -183,6 +191,7 @@ const completeSetup = mutation({
       "learning_profile.language": learningProfile.language,
       "learning_profile.proficiency": args.proficiencyLevel,
       "commitment.completed": true,
+      "learning_profile.language_archetype": languageArchetype ?? "none",
     });
     return completed ? learningProfileView(completed) : null;
   },
@@ -195,7 +204,8 @@ const update = mutation({
     interestAreas: v.optional(v.array(v.string())),
     interests: v.optional(v.array(v.string())),
     coachStyle: v.optional(coachStyleValidator),
-    learningGoals: v.optional(v.array(learningGoalValidator)),
+    desiredLanguageSelf: v.optional(desiredLanguageSelfValidator),
+    languageArchetype: v.optional(languageArchetypeValidator),
     trainingRhythm: v.optional(trainingRhythmValidator),
     exposureChannels: v.optional(v.array(exposureChannelValidator)),
     voice: v.optional(v.string()),
@@ -212,6 +222,8 @@ const update = mutation({
       interestAreas,
       interests,
       coachStyle,
+      desiredLanguageSelf,
+      languageArchetype,
       ...updates
     } = args;
     void _learningProfileId;
@@ -221,6 +233,12 @@ const update = mutation({
       ...(interestAreas === undefined ? {} : { domains: interestAreas }),
       ...(interests === undefined ? {} : { interests: validatedInterests(interests) }),
       ...(coachStyle === undefined ? {} : { persona: coachStyle }),
+      ...(languageArchetype === undefined ? {} : {
+        languageArchetype: validatedLanguageArchetype(learningProfile.language, languageArchetype),
+      }),
+      ...(desiredLanguageSelf === undefined ? {} : {
+        desiredLanguageSelf: validatedDesiredLanguageSelf(desiredLanguageSelf),
+      }),
       updatedAt: Date.now(),
     });
     await emitSuccess(ctx, "learning_profile_updated", String(userId), {

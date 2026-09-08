@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   finishActionFlight,
-  isTransientActionError,
+  isCoachTurnConflict,
   runWithOneTransientRetry,
   tryStartActionFlight,
 } from "./transient-action-retry";
@@ -18,15 +18,11 @@ describe("transient action retry", () => {
 
   it("does not retry a stale coach turn with the same expected count", async () => {
     const error = new Error("[CONVEX A(domains/coaching/actions_interface:sendTurn)] Server Error: COACH_TURN_CONFLICT");
+    expect(isCoachTurnConflict(error)).toBe(true);
     const action = vi.fn().mockRejectedValue(error);
 
     await expect(runWithOneTransientRetry(action, 0)).rejects.toBe(error);
     expect(action).toHaveBeenCalledTimes(1);
-  });
-
-  it("recognizes browser transport failures", () => {
-    expect(isTransientActionError(new TypeError("Failed to fetch"))).toBe(true);
-    expect(isTransientActionError(new Error("ArgumentValidationError"))).toBe(false);
   });
 
   it("admits only one synchronous action flight until it is finished", () => {

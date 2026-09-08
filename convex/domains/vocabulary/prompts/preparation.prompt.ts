@@ -4,9 +4,12 @@ import { interestById } from "../../../../src/domains/learning-profile/interests
 import { LANGUAGES } from "../../../../src/domains/learning-profile/languages";
 import {
   INTEREST_AREA_LABELS,
-  LEARNING_GOALS,
   PROFICIENCY_LEVELS,
 } from "../../../../src/domains/learning-profile/profile-options";
+import {
+  DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
+  DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
+} from "../../../../src/domains/learning-profile/desired-language-self";
 import type { PreparedTerm } from "../../../../src/domains/vocabulary/preparation";
 import { structuredOutput } from "../../../platform/ai/service";
 
@@ -17,7 +20,7 @@ export type TermPreparationProfile = Pick<
   | "interestAreas"
   | "interests"
   | "coachStyle"
-  | "learningGoals"
+  | "desiredLanguageSelf"
   | "accessPlanKey"
 >;
 
@@ -28,16 +31,6 @@ const preparedTermSchema = z.object({
   contextPhrase: z.string().describe("One short, natural sentence in the learning language that demonstrates the Term."),
   contextTranslation: z.string().describe("The English translation of contextPhrase."),
 });
-
-function labels<T extends { id: string | number; title?: string }>(
-  ids: Array<string | number>,
-  options: readonly T[],
-) {
-  return ids.flatMap((id) => {
-    const option = options.find((candidate) => candidate.id === id);
-    return option?.title ? [option.title] : [];
-  });
-}
 
 function buildPrompt(profile: TermPreparationProfile, count: number, excludedTerms: string[]) {
   const language = LANGUAGES[profile.learningLanguage];
@@ -50,7 +43,10 @@ function buildPrompt(profile: TermPreparationProfile, count: number, excludedTer
     const area = INTEREST_AREA_LABELS[id];
     return area ? [area.label] : [];
   });
-  const goals = labels(profile.learningGoals, LEARNING_GOALS);
+  const contexts = profile.desiredLanguageSelf.contexts
+    .map((id) => DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID[id].label);
+  const qualities = profile.desiredLanguageSelf.qualities
+    .map((id) => DESIRED_LANGUAGE_SELF_QUALITY_BY_ID[id].label);
   const proficiencyDescription = proficiency
     ? `${proficiency.level.split(" - ")[0]} — ${proficiency.desc}`
     : `level ${profile.proficiencyLevel}`;
@@ -69,7 +65,8 @@ Use an 80/20 principle: choose the smallest core with the greatest practical com
 The learner information should shape the selection without turning it into niche vocabulary:
 - Current ability estimate: ${proficiencyDescription}
 - Interests: ${[...interests, ...interestAreas].join(", ") || "general everyday life"}
-- Goals: ${goals.join(", ") || "practical communication"}
+- Where the language should matter: ${contexts.join(", ")}
+- How they want to sound: ${qualities.join(", ")}
 
 For a beginner, build the essential core. For an experienced learner, apply the same 80/20 principle at their current frontier and avoid elementary language they should already know.
 

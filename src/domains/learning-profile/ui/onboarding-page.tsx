@@ -21,8 +21,12 @@ import { useTheme } from "next-themes";
 import { DEFAULT_THEME_COLOR, isThemeColor, ThemeColor } from "@/platform/browser/theme-colors";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { MAX_READING_INTERESTS } from "@/domains/learning-profile/interests";
-import { isLanguageCode, type LanguageCode } from "@/domains/learning-profile/languages";
+import { isLanguageCode, LANGUAGES, type LanguageCode } from "@/domains/learning-profile/languages";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
+import {
+    isCompleteDesiredLanguageSelf,
+    type DesiredLanguageSelf,
+} from "@/domains/learning-profile/desired-language-self";
 import {
     ADDITIONAL_LANGUAGE_FLOW,
     PROFILE_EDIT_LABELS,
@@ -43,7 +47,8 @@ import { ProficiencyStep } from "@/domains/learning-profile/ui/onboarding/profic
 import { InterestAreaStep } from "@/domains/learning-profile/ui/onboarding/interest-area-step";
 import { InterestStep } from "@/domains/learning-profile/ui/onboarding/interest-step";
 import { CoachStyleStep } from "@/domains/learning-profile/ui/onboarding/coach-style-step";
-import { LearningGoalStep } from "@/domains/learning-profile/ui/onboarding/learning-goal-step";
+import { LanguageArchetypeStep } from "@/domains/learning-profile/ui/onboarding/language-archetype-step";
+import { DesiredLanguageSelfStep } from "@/domains/learning-profile/ui/onboarding/desired-language-self-step";
 import { LanguageLifeStep } from "@/domains/learning-profile/ui/onboarding/language-life-step";
 import { VoiceStep } from "@/domains/learning-profile/ui/onboarding/voice-step";
 import { AppearanceStep } from "@/domains/learning-profile/ui/onboarding/appearance-step";
@@ -59,7 +64,6 @@ import { CoachScheduleDesigner } from "@/domains/coach-access/ui/coach-schedule-
 
 type Proficiency = 1 | 2 | 3 | 4 | 5 | 6;
 type CoachStyle = 1 | 2 | 3 | 4 | 5;
-type LearningGoal = 1 | 2 | 3 | 4 | 5;
 
 function toProficiency(value: number | undefined): Proficiency {
     return value && value >= 1 && value <= 6 ? value as Proficiency : 1;
@@ -67,10 +71,6 @@ function toProficiency(value: number | undefined): Proficiency {
 
 function toCoachStyle(value: number | undefined): CoachStyle {
     return value && value >= 1 && value <= 5 ? value as CoachStyle : 1;
-}
-
-function toLearningGoals(values: number[] | undefined): LearningGoal[] {
-    return (values || []).filter((value): value is LearningGoal => value >= 1 && value <= 5);
 }
 
 const DEFAULT_FORM_DATA: Partial<LearningProfileSetupDraft> = {
@@ -81,7 +81,8 @@ const DEFAULT_FORM_DATA: Partial<LearningProfileSetupDraft> = {
     interestAreas: [],
     interests: [],
     coachStyle: 0,
-    learningGoals: [],
+    languageArchetype: null,
+    desiredLanguageSelf: { contexts: [], qualities: [] },
     trainingRhythm: "flow",
     exposureChannels: ["l2_only"],
 };
@@ -100,7 +101,8 @@ function profileToFormData(
         interestAreas: learningProfile?.interestAreas || [],
         interests: learningProfile?.interests || [],
         coachStyle: learningProfile?.coachStyle || 0,
-        learningGoals: learningProfile?.learningGoals || [],
+        languageArchetype: learningProfile?.languageArchetype ?? null,
+        desiredLanguageSelf: learningProfile?.desiredLanguageSelf || { contexts: [], qualities: [] },
         trainingRhythm: learningProfile?.trainingRhythm || "flow",
         exposureChannels: learningProfile?.exposureChannels?.length ? learningProfile.exposureChannels : ["l2_only"],
     };
@@ -273,7 +275,8 @@ export default function OnboardingPage() {
                         interestAreas: [],
                         interests: [],
                         coachStyle: 0,
-                        learningGoals: [],
+                        languageArchetype: null,
+                        desiredLanguageSelf: { contexts: [], qualities: [] },
                         trainingRhythm: "flow",
                         exposureChannels: ["l2_only"],
                     });
@@ -302,10 +305,19 @@ export default function OnboardingPage() {
                         coachStyle: toCoachStyle(formData.coachStyle),
                     });
                     break;
-                case "goals":
+                case "languageArchetype":
                     await updateLearningProfile({
                         learningProfileId: learningProfile!.learningProfileId,
-                        learningGoals: toLearningGoals(formData.learningGoals),
+                        languageArchetype: formData.languageArchetype ?? null,
+                    });
+                    break;
+                case "desiredLanguageSelf":
+                    if (!isCompleteDesiredLanguageSelf(formData.desiredLanguageSelf || { contexts: [], qualities: [] })) {
+                        throw new Error("Choose at least one life context and one personal quality");
+                    }
+                    await updateLearningProfile({
+                        learningProfileId: learningProfile!.learningProfileId,
+                        desiredLanguageSelf: formData.desiredLanguageSelf as DesiredLanguageSelf,
                     });
                     break;
                 case "life":
@@ -339,6 +351,9 @@ export default function OnboardingPage() {
         }
         setIsSaving(true);
         try {
+            if (!isCompleteDesiredLanguageSelf(formData.desiredLanguageSelf || { contexts: [], qualities: [] })) {
+                throw new Error("Choose at least one life context and one personal quality");
+            }
             let learningProfileId = activeLearningProfile?.learningProfileId;
             if (flow.kind === "first_language") {
                 await updateProfile({
@@ -360,7 +375,8 @@ export default function OnboardingPage() {
                 interestAreas: formData.interestAreas || [],
                 interests: formData.interests || [],
                 coachStyle: toCoachStyle(formData.coachStyle),
-                learningGoals: toLearningGoals(formData.learningGoals),
+                languageArchetype: formData.languageArchetype ?? null,
+                desiredLanguageSelf: formData.desiredLanguageSelf as DesiredLanguageSelf,
                 trainingRhythm: formData.trainingRhythm || "flow",
                 exposureChannels: formData.exposureChannels?.length ? formData.exposureChannels : ["l2_only"],
                 voice,
@@ -383,6 +399,10 @@ export default function OnboardingPage() {
     const isEditing = flow.kind === "profile_edit";
     const isAdditionalLanguage = flow.kind === "additional_language";
     const showCoachScheduleDesigner = currentStep === "coachSchedule";
+    const showDesiredLanguageSelf = currentStep === "desiredLanguageSelf";
+    const languageLabel = isLanguageCode(formData.learningLanguage || "")
+        ? LANGUAGES[formData.learningLanguage as LanguageCode].label
+        : "your new language";
 
     if (currentStep === "commitment") {
         return (
@@ -438,7 +458,7 @@ export default function OnboardingPage() {
     }
 
     return (
-        <div className={cn("flex w-full flex-col", showCoachScheduleDesigner ? "pb-0" : "pb-32")}>
+        <div className={cn("flex w-full flex-col", showDesiredLanguageSelf ? "pb-0" : "pb-32")}>
             {isEditing && editingSection ? (
                 !showCoachScheduleDesigner && <div className="fixed left-0 top-0 z-50 grid w-full grid-cols-[1fr_auto_1fr] items-center border-b border-border/60 bg-background/90 px-3 py-2.5 backdrop-blur-md supports-[backdrop-filter]:bg-background/75 sm:px-5">
                     <Button variant="ghost" size="sm" onClick={() => router.back()} className="w-fit text-muted-foreground">
@@ -446,10 +466,12 @@ export default function OnboardingPage() {
                         Cancel
                     </Button>
                     <span className="text-sm font-semibold">Edit {PROFILE_EDIT_LABELS[editingSection]}</span>
-                    <Button size="sm" onClick={() => void saveProfileEdit()} disabled={isSaving} className="ml-auto">
-                        <Save className="size-4" />
-                        {isSaving ? "Saving…" : "Save"}
-                    </Button>
+                    {showDesiredLanguageSelf ? <span /> : (
+                        <Button size="sm" onClick={() => void saveProfileEdit()} disabled={isSaving} className="ml-auto">
+                            <Save className="size-4" />
+                            {isSaving ? "Saving…" : "Save"}
+                        </Button>
+                    )}
                 </div>
             ) : (
                 <div className="fixed top-0 left-0 z-50 flex w-full items-center gap-3 bg-background/80 p-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
@@ -481,12 +503,23 @@ export default function OnboardingPage() {
                     >
                         {currentStep === "name" && <NameStep value={formData.displayName || ""} onChange={(v: string) => updateData({ displayName: v })} onNext={isEditing ? saveProfileEdit : nextStep} />}
                         {currentStep === "birthYear" && <AgeStep name={formData.displayName || ""} value={formData.birthYear || 2000} onChange={(v: number) => updateData({ birthYear: v })} onNext={nextStep} />}
-                        {currentStep === "language" && <LanguageStep name={formData.displayName || ""} value={formData.learningLanguage || ""} onChange={(v: string) => updateData({ learningLanguage: v })} />}
+                        {currentStep === "language" && <LanguageStep name={formData.displayName || ""} value={formData.learningLanguage || ""} onChange={(v: string) => updateData({ learningLanguage: v, languageArchetype: null })} />}
                         {currentStep === "proficiencyLevel" && <ProficiencyStep name={formData.displayName || ""} language={formData.learningLanguage || ""} value={formData.proficiencyLevel || 0} onChange={(v: number) => updateData({ proficiencyLevel: v })} onNext={nextStep} />}
                         {currentStep === "interestAreas" && <InterestAreaStep name={formData.displayName || ""} value={formData.interestAreas || []} onChange={(v: string[]) => updateData({ interestAreas: v })} />}
                         {currentStep === "interests" && <InterestStep name={formData.displayName || ""} value={formData.interests || []} onChange={(v: string[]) => updateData({ interests: v })} />}
                         {currentStep === "coachStyle" && <CoachStyleStep name={formData.displayName || ""} value={formData.coachStyle || 0} onChange={(v: number) => updateData({ coachStyle: v })} onNext={nextStep} />}
-                        {currentStep === "goals" && <LearningGoalStep name={formData.displayName || ""} value={formData.learningGoals || []} onChange={(v: number[]) => updateData({ learningGoals: v })} onNext={nextStep} />}
+                        {currentStep === "desiredLanguageSelf" && (
+                            <DesiredLanguageSelfStep
+                                name={formData.displayName || user?.displayName || "there"}
+                                languageLabel={languageLabel}
+                                value={formData.desiredLanguageSelf || { contexts: [], qualities: [] }}
+                                onChange={(desiredLanguageSelf) => updateData({ desiredLanguageSelf })}
+                                onBack={isEditing ? undefined : prevStep}
+                                onContinue={isEditing ? () => void saveProfileEdit() : nextStep}
+                                isSaving={isSaving}
+                            />
+                        )}
+                        {currentStep === "languageArchetype" && <LanguageArchetypeStep language={formData.learningLanguage || ""} value={formData.languageArchetype ?? null} onChange={(languageArchetype) => updateData({ languageArchetype })} />}
                         {currentStep === "life" && <LanguageLifeStep rhythm={formData.trainingRhythm || "flow"} exposure={formData.exposureChannels || ["l2_only"]} onRhythmChange={(value) => updateData({ trainingRhythm: value })} onExposureChange={(value) => updateData({ exposureChannels: value })} />}
                         {currentStep === "appearance" && <AppearanceStep theme={theme} themeColor={themeColor} onThemeChange={setTheme} onThemeColorChange={setThemeColor} />}
                         {currentStep === "voice" && <VoiceStep />}
@@ -496,7 +529,7 @@ export default function OnboardingPage() {
             </div>
 
             {/* Mobile/Desktop Navigation Bar */}
-            {!isEditing && <div className="fixed bottom-0 left-0 w-full p-6 sm:p-8 z-[100] flex justify-between items-end pointer-events-none">
+            {!isEditing && !showDesiredLanguageSelf && <div className="fixed bottom-0 left-0 w-full p-6 sm:p-8 z-[100] flex justify-between items-end pointer-events-none">
                 {/* Back Button */}
                 <div className="pointer-events-auto">
                     {stepIndex > 0 && currentStep !== "summary" && (
@@ -530,8 +563,7 @@ export default function OnboardingPage() {
                                         (currentStep === "proficiencyLevel" && !formData.proficiencyLevel) ||
                                         (currentStep === "interestAreas" && (formData.interestAreas?.length || 0) > 5) ||
                                         (currentStep === "interests" && (formData.interests?.length || 0) > MAX_READING_INTERESTS) ||
-                                        (currentStep === "coachStyle" && !formData.coachStyle) ||
-                                        (currentStep === "goals" && (formData.learningGoals?.length || 0) < 1)
+                                        (currentStep === "coachStyle" && !formData.coachStyle)
                                     }
                                     size="lg"
                                     className={cn(
@@ -544,7 +576,7 @@ export default function OnboardingPage() {
                                             currentStep === "interestAreas" ||
                                             currentStep === "interests" ||
                                             (currentStep === "coachStyle" && formData.coachStyle) ||
-                                            (currentStep === "goals" && (formData.learningGoals?.length || 0) >= 1) ||
+                                            currentStep === "languageArchetype" ||
                                             currentStep === "life" ||
                                             currentStep === "appearance" ||
                                             currentStep === "voice"
@@ -559,7 +591,7 @@ export default function OnboardingPage() {
                                             )
                                     )}
                                 >
-                                    Continue
+                                    {currentStep === "languageArchetype" && !formData.languageArchetype ? "Skip for now" : "Continue"}
                                     <ArrowRight className="ml-2 w-5 h-5" />
                                 </Button>
                             </motion.div>

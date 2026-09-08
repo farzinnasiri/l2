@@ -94,6 +94,7 @@ import { LanguageGlyphBackground } from "@/components/language-glyph-background"
 import { useConversationFocus } from "@/domains/coaching/client/use-conversation-focus";
 import {
     finishActionFlight,
+    isCoachTurnConflict,
     runWithOneTransientRetry,
     tryStartActionFlight,
 } from "@/domains/coaching/client/transient-action-retry";
@@ -953,7 +954,9 @@ export function CoachWorkspace() {
             playSound("notification.info");
             setTurnCount(completedTurn.turnCount);
         } catch (error) {
-            console.error('Failed to send message:', error);
+            if (!isCoachTurnConflict(error)) {
+                console.error('Failed to send message:', error);
+            }
 
             if (!isMountedRef.current) return;
 
@@ -1466,7 +1469,7 @@ export function CoachWorkspace() {
     }, [activeGuidedLearningSessionId, finishGuidedLearning, isFinishingGuidedLearning, isSending, requestGuidedLearningReview, stopTTS]);
 
     useEffect(() => {
-        if (activityResolvedRef.current || isLoadingSession) return;
+        if (activityResolvedRef.current || isLoadingSession || !learningProfileId) return;
         const activityId = new URLSearchParams(window.location.search).get("activity") as Id<"masteryMissions"> | null;
         if (!activityId) {
             activityResolvedRef.current = true;

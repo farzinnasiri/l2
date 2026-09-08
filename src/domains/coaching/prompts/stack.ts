@@ -1,5 +1,6 @@
 import { COACHING_CONFIG } from "@/domains/coaching/config";
 import { BASE_COACH_SYSTEM_PROMPT } from "./base.prompt";
+import { languageArchetypePrompt } from "./language-archetype.prompt";
 import { buildAdaptiveCoachPolicy } from "./adaptive-policy.prompt";
 import { buildCoachProfileBlock } from "./profile-block.prompt";
 import { GENERAL_CONVERSATION_PERSONALITY_VERSION } from "./general-conversation.prompt";
@@ -20,7 +21,7 @@ export type CoachPromptStackInput = {
   extraSystemPrompts?: string[];
 };
 
-const COACH_PROMPT_STACK_VERSION = 14;
+const COACH_PROMPT_STACK_VERSION = 15;
 
 export function coachPromptTelemetry(messages: CoachPromptMessage[]) {
   const systemMessages = messages.filter((message) => message.role === "system");
@@ -34,6 +35,7 @@ export function coachPromptTelemetry(messages: CoachPromptMessage[]) {
     "prompt.profile_present": hasSection("ABOUT THE LEARNER"),
     "prompt.adaptive_policy_present": hasSection("HOW TO COACH THIS LEARNER"),
     "prompt.personality_present": hasSection("OPEN CONVERSATION"),
+    "prompt.language_archetype_present": hasSection("THE LEARNER'S CHOSEN EXPRESSION"),
     "prompt.conversation_recall_present": hasSection("PAST CONVERSATION EXCERPTS"),
     "prompt.daily_mood_present": systemMessages.some((message) =>
       message.content.includes("today. Do not") && message.content.includes("announce that you are adjusting")),
@@ -55,8 +57,10 @@ export function buildStableCoachContext(
 }
 
 export function buildCoachPromptStack(input: CoachPromptStackInput): CoachPromptMessage[] {
+  const expression = languageArchetypePrompt(input.learningLanguage, input.profile.languageArchetype);
   return [
     ...buildStableCoachContext(input.profile, input.learningLanguage, input.adaptivePosture),
+    ...(expression ? [{ role: "system" as const, content: expression }] : []),
     { role: "system", content: input.flowPrompt },
     ...(input.extraSystemPrompts ?? []).map((content) => ({ role: "system" as const, content })),
     ...(input.history ?? []),

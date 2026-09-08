@@ -68,7 +68,7 @@ export function GettingReadyReveal({
         },
     ];
     const identityChips = [
-        { emoji: plan.goalIcon, label: plan.identity },
+        { emoji: plan.desiredSelfIcon, label: plan.desiredSelfLabel },
         { emoji: plan.levelIcon, label: plan.levelLabel },
         { emoji: plan.coachEmoji, label: plan.coachStyleTitle },
     ];

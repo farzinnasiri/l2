@@ -22,6 +22,7 @@ describe("coach appointment reminders", () => {
         userId,
         language: "it",
         setupStatus: "completed",
+        desiredLanguageSelf: { contexts: ["independence"], qualities: ["direct"] },
         createdAt: presentationNow,
         updatedAt: presentationNow,
       });
@@ -91,6 +92,7 @@ describe("coach appointment reminders", () => {
         language: "it",
         setupStatus: "completed",
         trainingRhythm: "flow",
+        desiredLanguageSelf: { contexts: ["independence"], qualities: ["direct"] },
         createdAt: presentationNow,
         updatedAt: presentationNow,
       });

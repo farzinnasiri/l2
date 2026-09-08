@@ -3,6 +3,7 @@ import { runCoachTurn, runExpressiveCoachTurn } from "../../platform/ai/coach_tu
 import { runGeneralConversationTurn } from "../../platform/ai/general_conversation";
 import { generateCoachReply } from "./reply";
 import { FEATURES } from "../../../src/constants/features";
+import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
 
 vi.mock("../../platform/ai/coach_turn", () => ({
   runCoachTurn: vi.fn(),
@@ -22,12 +23,12 @@ const profile = {
   proficiencyLevel: 2,
   interests: [],
   interestAreas: [],
-  learningGoals: [],
+  desiredLanguageSelf: { contexts: ["friendships"], qualities: ["warm"] },
   trainingRhythm: [],
   exposureChannels: [],
   coachStyle: 1,
   accessPlanKey: "standard",
-};
+} as unknown as CoachProfile;
 
 const history = [{
   id: "opening",

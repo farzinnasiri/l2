@@ -42,7 +42,7 @@ async function completedProfile() {
     interestAreas: ["news_events", "science"],
     interests: [],
     coachStyle: 2,
-    learningGoals: [4],
+    desiredLanguageSelf: { contexts: ["culture"], qualities: ["precise"] },
     trainingRhythm: "flow",
     exposureChannels: ["l2_only"],
     coachSchedule: defaultCoachSchedule("flow", false),
@@ -65,7 +65,7 @@ describe("learning profile", () => {
       interestAreas: [],
       interests: [],
       coachStyle: 1,
-      learningGoals: [1],
+      desiredLanguageSelf: { contexts: ["friendships"], qualities: ["warm"] },
       trainingRhythm: "flow",
       exposureChannels: ["l2_only"],
       coachSchedule: defaultCoachSchedule("flow", false),
@@ -76,6 +76,7 @@ describe("learning profile", () => {
     })).resolves.toMatchObject({
       setupStatus: "completed",
       commitmentCompleted: true,
+      languageArchetype: null,
     });
     const preparation = await t.run(async (ctx) =>
       ctx.db.query("learningProfilePreparations").unique(),
@@ -109,7 +110,7 @@ describe("learning profile", () => {
       interestAreas: [],
       interests: [],
       coachStyle: 1,
-      learningGoals: [1],
+      desiredLanguageSelf: { contexts: ["friendships"], qualities: ["warm"] },
       trainingRhythm: "flow",
       exposureChannels: ["l2_only"],
       coachSchedule: defaultCoachSchedule("flow", false),
@@ -483,5 +484,69 @@ describe("learning profile", () => {
       learningProfileId,
       interests: ["formula_one", "invented_topic"],
     })).rejects.toThrow("Choose interests from the available list");
+  });
+
+  it("persists, preserves, and clears an expression style through profile updates", async () => {
+    const { asUser, learningProfileId } = await completedProfile();
+
+    await asUser.mutation(api.domains.learning_profile.interface.update, {
+      learningProfileId,
+      languageArchetype: "it-passionate",
+    });
+    await expect(asUser.query(api.domains.learning_profile.interface.get, { learningProfileId }))
+      .resolves.toMatchObject({ languageArchetype: "it-passionate" });
+
+    await asUser.mutation(api.domains.learning_profile.interface.update, {
+      learningProfileId,
+      desiredLanguageSelf: { contexts: ["work"], qualities: ["diplomatic"] },
+    });
+    await expect(asUser.query(api.domains.learning_profile.interface.get, { learningProfileId }))
+      .resolves.toMatchObject({
+        languageArchetype: "it-passionate",
+        desiredLanguageSelf: { contexts: ["work"], qualities: ["diplomatic"] },
+      });
+
+    await asUser.mutation(api.domains.learning_profile.interface.update, {
+      learningProfileId,
+      interests: ["formula_one"],
+    });
+    await expect(asUser.query(api.domains.learning_profile.interface.get, { learningProfileId }))
+      .resolves.toMatchObject({
+        languageArchetype: "it-passionate",
+        interests: ["formula_one"],
+      });
+
+    await asUser.mutation(api.domains.learning_profile.interface.update, {
+      learningProfileId,
+      languageArchetype: null,
+    });
+    await expect(asUser.query(api.domains.learning_profile.interface.get, { learningProfileId }))
+      .resolves.toMatchObject({ languageArchetype: null });
+  });
+
+  it("rejects an expression style from another learning language", async () => {
+    const { asUser, learningProfileId } = await completedProfile();
+
+    await expect(asUser.mutation(api.domains.learning_profile.interface.update, {
+      learningProfileId,
+      languageArchetype: "fr-poetic",
+    })).rejects.toThrow("Choose an expression style for this learning language");
+  });
+
+  it("keeps expression style updates behind profile ownership", async () => {
+    const { t, learningProfileId } = await completedProfile();
+    const otherUser = t.withIdentity({
+      tokenIdentifier: "test|learning-profile-other",
+      subject: "test|learning-profile-other",
+      email: "other@example.com",
+    });
+    await otherUser.mutation(api.domains.learning_profile.interface.create, {
+      learningLanguage: "de",
+    });
+
+    await expect(otherUser.mutation(api.domains.learning_profile.interface.update, {
+      learningProfileId,
+      languageArchetype: "it-elegant",
+    })).rejects.toThrow("Learning profile not found");
   });
 });

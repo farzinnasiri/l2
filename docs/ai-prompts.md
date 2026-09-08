@@ -32,6 +32,7 @@ The coaching prompt stack is in `src/domains/coaching/prompts/`:
 - `daily-mood.prompt.ts` - same-day, learner-reported mood modulation for General Conversation; the middle response injects no prompt
 - `quick-action.prompt.ts` - focused instructions for learner-invoked coach actions
 - `conversation-focus.prompt.ts` - reading and term focus context
+- `language-archetype.prompt.ts` - optional learner expression aspiration; added only to direct L2 turns, guided-learning dialogue, Plan with L2, and learner-invoked Production Assistance. Missing/cleared selections add no text. The stable foundation used by background reviews excludes it.
 - `stack.ts` - prompt assembly and development logging
 
 Surface-aware General Conversations reuse the shared identity, profile, and
@@ -72,6 +73,10 @@ Roleplay prompt operations are in `convex/domains/roleplay/prompts/`:
 
 - `convex/platform/ai/guided_learning.ts` - live adaptive teaching-turn policy, structured evidence fields, and private target-memory injection
 - `convex/domains/guided_learning/prompts/review.prompt.ts` - completed-session score plus private semantic coverage, confidence, and evidence updates; the backend enforces accumulation bounds
+
+## Plan with L2
+
+- `convex/domains/learning_plan/prompts/plan-with-l2.prompt.ts` - planning-specific policy layered onto L2's base identity and learner profile. Includes Desired Language Self and planning-specific Coach Style guidance, with no adaptive teaching policy. Returns structured conversational text, suggested replies, and an optional complete plan using `src/domains/learning-plan/planning-draft.ts`. The Learning Plan domain saves captured goals and proposals. A separate agreement mutation activates the proposed balance. Goal-specific attempt reports are self-report, never proficiency evidence. Numeric capacity and goal relationships are validated outside the prompt.
 
 ## Reading
 

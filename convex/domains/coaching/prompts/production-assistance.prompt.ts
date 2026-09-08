@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { languageArchetypePrompt } from "../../../../src/domains/coaching/prompts/language-archetype.prompt";
 import { structuredOutput } from "../../../platform/ai/service";
 import { LANGUAGES } from "../../../../src/domains/learning-profile/languages";
 import {
@@ -74,8 +75,9 @@ type PromptInput = {
 function sharedContext(input: PromptInput, includeConversationContext = true) {
   const language = LANGUAGES[input.profile.learningLanguage].label;
   const level = LEVEL_GUIDANCE[input.profile.proficiencyLevel] ?? LEVEL_GUIDANCE[1];
+  const expression = languageArchetypePrompt(input.profile.learningLanguage, input.profile.languageArchetype);
   return {
-    system: `Help an adult learner produce one message in ${language}. ${level}
+    system: `Help an adult learner produce one message in ${language}. ${level}${expression ? `\n\n${expression}` : ""}
 
 Preserve the learner's authorship. When they ask for a next step, prefer a short continuation or a frame they still have to complete. When they state a meaning they want help expressing, preserve any existing draft and supply only the missing language unless they explicitly ask for a whole-message rewrite. When they ask you to check a draft, evaluate only what they wrote and change no more than is useful.
 

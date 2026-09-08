@@ -1,6 +1,7 @@
 import type { ExposureChannel, TrainingRhythm } from "../../../src/domains/learning-profile/model";
 import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
 import type { ActivityPreference } from "./preferences";
+import type { DesiredLanguageSelf } from "../../../src/domains/learning-profile/desired-language-self";
 
 export type LearningPlanState = {
   userId: string;
@@ -8,7 +9,7 @@ export type LearningPlanState = {
   localDate: string;
   timeZone: string;
   proficiencyLevel: number;
-  learningGoals: number[];
+  desiredLanguageSelf: DesiredLanguageSelf;
   interestAreas: string[];
   trainingRhythm: TrainingRhythm;
   exposureChannels: ExposureChannel[];

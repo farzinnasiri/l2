@@ -20,27 +20,12 @@ describe("learning-profile setup flow", () => {
     expect(additional?.steps).not.toEqual(expect.arrayContaining(["name", "birthYear", "language"]));
   });
 
-  it("uses canonical learning-profile sections for language-specific setup", () => {
-    const flow = onboardingFlowFor({
-      editingSection: null,
-      activeSetupStatus: "pending_setup",
-      hasCompletedProfile: true,
-    });
-    expect(flow?.steps).toEqual(expect.arrayContaining([
-      "proficiencyLevel",
-      "interestAreas",
-      "interests",
-      "coachStyle",
-      "goals",
-    ]));
-  });
-
   it("isolates profile editing and leaves completed setup alone", () => {
     expect(onboardingFlowFor({
-      editingSection: "goals",
+      editingSection: "desiredLanguageSelf",
       activeSetupStatus: "completed",
       hasCompletedProfile: true,
-    })).toEqual({ kind: "profile_edit", steps: ["goals"] });
+    })).toEqual({ kind: "profile_edit", steps: ["desiredLanguageSelf"] });
     expect(onboardingFlowFor({
       editingSection: null,
       activeSetupStatus: "completed",

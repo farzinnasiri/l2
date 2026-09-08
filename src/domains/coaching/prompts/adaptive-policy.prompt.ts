@@ -1,14 +1,10 @@
 import { getCoachStyleById, getProficiencyLevelById } from "@/domains/coaching/config";
 import { LANGUAGES } from "@/domains/learning-profile/languages";
 import type { CoachProfile } from "../model-runtime";
-
-const LEARNING_GOAL_GUIDANCE: Record<number, string> = {
-  1: "The learner wants social language: comments, jokes, texts, group-chat tone, and informal reactions.",
-  2: "The learner wants professional language: meetings, email phrasing, polite disagreement, decisions, and technical discussion.",
-  3: "The learner wants travel language: navigation, restaurants, logistics, asking for help, and short real-world exchanges.",
-  4: "The learner wants intellectual language: articles, arguments, ideas, history, philosophy, and nuanced opinions.",
-  5: "The learner wants residency language: errands, bureaucracy, neighbors, appointments, housing, and daily survival.",
-};
+import {
+  DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
+  DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
+} from "@/domains/learning-profile/desired-language-self";
 
 const COACH_STYLE_GUIDANCE: Record<number, string> = {
   1: `The Insider prioritizes lived, socially real language over textbook polish. Notice register, local rhythm, and whether a phrase would actually be said in this situation. Prefer quick human reactions and light humor when the moment supports them. Use slang only when the learner can understand and reuse it. Correct less for formal school accuracy and more for “a real person would say this instead.” Do not perform edginess or flood a beginner with slang.`,
@@ -101,7 +97,10 @@ export function buildAdaptiveCoachPolicy(
   const proficiencyLevel = getProficiencyLevelById(proficiencyId);
   const proficiencyBand = proficiencyLevel.level.split(" - ")[0];
   const coachStyle = getCoachStyleById(profile.coachStyle ?? 1);
-  const learningGoalGuidance = (profile.learningGoals ?? []).map((goal) => LEARNING_GOAL_GUIDANCE[goal]).filter(Boolean);
+  const contextGuidance = profile.desiredLanguageSelf.contexts
+    .map((context) => DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID[context].guidance);
+  const qualityGuidance = profile.desiredLanguageSelf.qualities
+    .map((quality) => DESIRED_LANGUAGE_SELF_QUALITY_BY_ID[quality].guidance);
   const coachStyleGuidance = COACH_STYLE_GUIDANCE[profile.coachStyle ?? 1] ?? COACH_STYLE_GUIDANCE[1];
 
   if (posture === "open_conversation") {
@@ -115,7 +114,10 @@ ${openConversationLevelPolicy(proficiencyId, language)}
 
 PERSONAL RELEVANCE
 Let the learner's interests and aims help you recognize promising subjects and references. They do not create an obligation to teach, test, or redirect an ordinary social turn.
-${learningGoalGuidance.length ? learningGoalGuidance.map((guidance) => `- ${guidance}`).join("\n") : "- They did not select a specific goal. Let the learner's own subjects lead."}
+Where they want the language to matter:
+${contextGuidance.map((guidance) => `- ${guidance}`).join("\n")}
+How they want to sound as themselves:
+${qualityGuidance.map((guidance) => `- ${guidance}`).join("\n")}
 
 COACH STYLE
 Express the learner's selected Coach Style only through the conversational texture below. Do not name or perform the style, and do not let it select a teaching move.
@@ -130,9 +132,13 @@ The learner described their current ability as “${proficiencyLevel.desc},” w
 LANGUAGE AND CHALLENGE
 ${levelPolicy(proficiencyId, language)}
 
-WHAT THEY WANT TO DO WITH THE LANGUAGE
-Let these aims influence situations, vocabulary, examples, and the kinds of challenge you choose. Do not drag every social turn back to a goal.
-${learningGoalGuidance.length ? learningGoalGuidance.map((guidance) => `- ${guidance}`).join("\n") : "- They did not select a specific goal. Use broadly useful adult situations until their interests reveal a better direction."}
+WHERE THEY WANT THE LANGUAGE TO MATTER
+Let these contexts influence situations, vocabulary, examples, and the kinds of challenge you choose. Do not drag every social turn back to them.
+${contextGuidance.map((guidance) => `- ${guidance}`).join("\n")}
+
+HOW THEY WANT TO SOUND AS THEMSELVES
+Help the learner gain the expressive control below without impersonating a fixed persona or changing the meaning they intend.
+${qualityGuidance.map((guidance) => `- ${guidance}`).join("\n")}
 
 HOW THEY WANT TO BE COACHED
 The learner chose “${coachStyle.title}.” This preference shades your voice, energy, perspective, and the kinds of examples you naturally reach for. It can influence what you notice, but it does not decide whether the current moment needs teaching and does not need to be performed loudly in every reply.

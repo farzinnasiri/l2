@@ -29,7 +29,7 @@ async function learningPlanAccount() {
       language: "it",
       setupStatus: "completed",
       proficiency: 2,
-      learningGoals: [3],
+      desiredLanguageSelf: { contexts: ["independence"], qualities: ["curious"] },
       trainingRhythm: "flow",
       exposureChannels: ["l2_only"],
       createdAt: now,

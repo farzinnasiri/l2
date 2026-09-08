@@ -14,6 +14,7 @@ import { completeReadingLearningActivity } from "../learning_plan/evidence";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { readingProgressChange } from "./progress";
 import { resolveCoachEntitlement } from "../coach_access/policy";
+import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
 import {
   currentDailyDeliveryState,
   insertDailyReading,
@@ -282,7 +283,7 @@ const prepareGeneration = internalMutation({
         interestAreas: learningProfile.domains ?? [],
         interests: learningProfile.interests ?? [],
         coachStyle: learningProfile.persona!,
-        learningGoals: learningProfile.learningGoals ?? [],
+        desiredLanguageSelf: desiredLanguageSelfForCompletedProfile(learningProfile),
         accessPlanKey: entitlement.planKey,
       },
     };

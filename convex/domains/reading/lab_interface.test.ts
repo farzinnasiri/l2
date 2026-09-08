@@ -31,7 +31,7 @@ async function readyReadingFixture() {
       domains: [],
       interests: [],
       persona: 1,
-      learningGoals: [],
+      desiredLanguageSelf: { contexts: ["culture"], qualities: ["curious"] },
       createdAt: now,
       updatedAt: now,
     });

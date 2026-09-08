@@ -4,7 +4,7 @@ install:
 	npm install
 
 dev:
-	portless l2 npm run dev
+	portless l2 --force npm run dev
 
 lint:
 	npm run lint

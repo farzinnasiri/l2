@@ -2,6 +2,14 @@
 
 This file is for coding agents. Keep it compact. The code is the source of truth.
 
+## Product Thesis
+
+People do not want to learn a language. They want access to a life that the
+language currently keeps them outside of.
+
+The winning language product will optimize for successful participation in
+that life, even when this means less time inside the app.
+
 ## Project Shape
 
 L2 is a Next.js App Router language-learning app backed by Convex and Clerk.

@@ -20,6 +20,7 @@ import {
 import { activeCoachAppointment } from "./appointments";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import type { CoachCapability } from "../../../src/domains/coach-access/model";
+import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
 
 const reservationValidator = v.object({
   claimId: v.id("coachAccessClaims"),
@@ -59,7 +60,8 @@ function coachProfile(
     interestAreas: profile.domains ?? [],
     interests: profile.interests ?? [],
     coachStyle: profile.persona ?? 1,
-    learningGoals: profile.learningGoals ?? [],
+    languageArchetype: profile.languageArchetype ?? null,
+    desiredLanguageSelf: desiredLanguageSelfForCompletedProfile(profile),
     trainingRhythm: profile.trainingRhythm ?? "flow",
     exposureChannels: profile.exposureChannels ?? ["l2_only"],
     accessPlanKey,

@@ -41,7 +41,7 @@ export async function createReadingFixture(
       domains: ["news_events", "tech_software"],
       interests: ["formula_one", "physics", "geopolitics"],
       persona: 2,
-      learningGoals: [4],
+      desiredLanguageSelf: { contexts: ["culture"], qualities: ["curious"] },
       createdAt: now,
       updatedAt: now,
     });

@@ -28,7 +28,7 @@ function score(candidate: ActivityCandidate, seed: string, explorationActivityId
   const tie = (hash(`${seed}:${candidate.activityId}`) % 1000) / 1_000_000;
   return candidate.need * SCORE_WEIGHTS.need
     + candidate.urgency * SCORE_WEIGHTS.urgency
-    + candidate.goalFit * SCORE_WEIGHTS.goalFit
+    + candidate.contextFit * SCORE_WEIGHTS.contextFit
     + candidate.levelFit * SCORE_WEIGHTS.levelFit
     + candidate.variety * SCORE_WEIGHTS.variety
     + candidate.continuity * SCORE_WEIGHTS.continuity

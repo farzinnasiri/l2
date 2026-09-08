@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { HomeProgressShell } from "./home-progress-shell";
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -62,6 +63,9 @@ import { Progress } from "@/components/ui/progress";
 import { PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { OutsideL2Activity } from "@/domains/learning-plan/ui/outside-l2-activity";
 import { localDateContext } from "@/platform/local-date";
+import {
+    PlanWithL2,
+} from "@/domains/learning-plan/ui/plan-with-l2";
 
 type DashboardData = {
     todayActivity: {
@@ -615,6 +619,8 @@ function HomeActionStrip({
 }
 
 export function HomeDashboard() {
+    const [goalsOpen, setGoalsOpen] = useState(false);
+    const [goalsContainer, setGoalsContainer] = useState<HTMLDivElement | null>(null);
     const { user, loading } = useAuth();
     const data = useDashboardData();
     const { language, learningProfileId } = useLanguage();
@@ -760,6 +766,18 @@ export function HomeDashboard() {
                             />
                         </section>
 
+                        {FEATURES.COORDINATED_LEARNING_PLAN_ENABLED && learningProfileId && (
+                            <PlanWithL2
+                                key={learningProfileId}
+                                learningProfileId={learningProfileId}
+                                language={language}
+                                languageLabel={LANGUAGES[language].label}
+                                goalsContainer={goalsContainer}
+                                goalsOpen={goalsOpen}
+                                onGoalsOpenChange={setGoalsOpen}
+                            />
+                        )}
+
                         {learningProfileId && scheduleReview && (
                             <ScheduleReviewExperience
                                 key={scheduleReview.recommendation.key}
@@ -777,13 +795,15 @@ export function HomeDashboard() {
                             />
                         )}
 
-                        <ConsistencyPanel
-                            charge={learningPlan.languageBattery}
-                            heatmap={learningPlan.heatmap}
-                            daysSinceActivity={data.daysSinceActivity}
-                            userId={user.id}
-                            level={learningPlan.level}
-                        />
+                        <HomeProgressShell open={goalsOpen} onContainerChange={setGoalsContainer}>
+                            <ConsistencyPanel
+                                charge={learningPlan.languageBattery}
+                                heatmap={learningPlan.heatmap}
+                                daysSinceActivity={data.daysSinceActivity}
+                                userId={user.id}
+                                level={learningPlan.level}
+                            />
+                        </HomeProgressShell>
 
                         {FEATURES.EVERYDAY_1000_ENABLED && learningProfileId && (
                             <EverydayJourneyCard

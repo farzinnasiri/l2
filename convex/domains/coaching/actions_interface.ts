@@ -219,6 +219,7 @@ const sendTurn = action({
     const proficiencyLevel = profile.proficiencyLevel ?? 1;
     const coachStyle = profile.coachStyle ?? 1;
     event.setUser(String(profile._id), { proficiencyLevel, coachStyle });
+    event.set("learner.language_archetype", profile.languageArchetype ?? "none");
     event
       .set("daily_mood.status", dailyMood ? "available" : "none")
       .set("daily_mood.value", dailyMood?.mood ?? "none");

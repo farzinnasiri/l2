@@ -100,6 +100,7 @@ const eslintConfig = defineConfig([
     "convex/_generated/**",
     "public/sw.js",
     "public/workbox-*.js",
+    "public/worker-*.js",
   ]),
 ]);
 
