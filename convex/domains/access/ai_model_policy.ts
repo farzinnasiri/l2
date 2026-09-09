@@ -3,6 +3,7 @@ export type AiReasoningEffort = "none" | "low" | "medium" | "high";
 
 export type AiTextWorkload =
   | "generalConversation"
+  | "learningPlan"
   | "contextualCoach"
   | "productionAssistance"
   | "guidedLearning"
@@ -70,19 +71,22 @@ const LUNA_HIGH = {
   reasoningEffort: "high",
 } as const satisfies AiModelRoute;
 
+const ASTRA_LOW = {
+  provider: "openai",
+  model: "gpt-6-astra",
+  reasoningEffort: "low",
+} as const satisfies AiModelRoute;
+
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 7,
+  version: 8,
   textFallback: {
     provider: "openai",
     model: "chat-latest",
   },
   workloads: {
-    generalConversation: {
-      provider: "openai",
-      model: "gpt-6-astra",
-      reasoningEffort: "low",
-    },
+    generalConversation: ASTRA_LOW,
+    learningPlan: ASTRA_LOW,
     contextualCoach: LUNA_LOW,
     productionAssistance: LUNA_INSTANT,
     guidedLearning: LUNA_MEDIUM,

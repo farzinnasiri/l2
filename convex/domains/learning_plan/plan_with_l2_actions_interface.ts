@@ -177,8 +177,7 @@ ${JSON.stringify({
           event.set("ai.trace_id", trace.traceId);
           return structuredOutput(planningReplySchema, messages, {
             name: "plan_with_l2_turn",
-            model: "contextualCoach",
-            reasoningEffort: "high",
+            model: "learningPlan",
             temperature: 0.65,
             maxTokens: 9_000,
             accessPlanKey: profile.accessPlanKey,
