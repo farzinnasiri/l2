@@ -1647,7 +1647,7 @@ export function CoachWorkspace() {
         handleStartFocusedGuidedLearning(customLearningTarget(focus));
     }, [handleStartFocusedGuidedLearning, sessionRoleplayReview]);
 
-    const handleInsertProductionText = useCallback((text: string) => {
+    const handleInsertProductionText = useCallback((text: string, separateWords = true) => {
         const editor = productionTemplate ? productionSlotRef.current : textareaRef.current;
         const templateOffset = productionTemplate
             ? input.length - productionTemplateSlotValue(productionTemplate, input).length
@@ -1657,7 +1657,8 @@ export function CoachWorkspace() {
         const renderedSelectionEnd = editor?.selectionEnd ?? renderedSelectionStart;
         const selectionStart = renderedSelectionStart + templateOffset;
         const selectionEnd = renderedSelectionEnd + templateOffset;
-        const leadingSpace = selectionStart > 0
+        const leadingSpace = separateWords
+            && selectionStart > 0
             && !/\s$/.test(input.slice(0, selectionStart))
             && !/^\s/.test(text)
             ? " "
@@ -2754,7 +2755,7 @@ export function CoachWorkspace() {
                             <ComposerLanguageCharacters
                                 language={effectiveLanguage}
                                 disabled={isProcessing || isSending || isLoadingSession || isRecording}
-                                onInsert={handleInsertProductionText}
+                                onInsert={(character) => handleInsertProductionText(character, false)}
                             />
                             {/* Mic button */}
                             <Button
