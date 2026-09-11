@@ -1,0 +1,119 @@
+export type SceneSubject = {
+  id: string;
+  label: string;
+  topic: string;
+  source: "interest" | "archetype";
+};
+
+export const SCENE_SUBJECT_ARCHETYPES: readonly SceneSubject[] = [
+  { id: "train-platform", label: "Train platform", topic: "A busy train platform as a departure is announced", source: "archetype" },
+  { id: "family-kitchen", label: "Family kitchen", topic: "A family cooking together in a small kitchen", source: "archetype" },
+  { id: "cafe-terrace", label: "Cafe terrace", topic: "A cafe terrace in late afternoon with a few tables occupied", source: "archetype" },
+  { id: "market-stall", label: "Market stall", topic: "A neighborhood market stall with a vendor serving customers", source: "archetype" },
+  { id: "living-room", label: "Living room", topic: "A living room after a small gathering, with dishes still on the table", source: "archetype" },
+  { id: "office-meeting", label: "Office meeting", topic: "An office meeting in progress around a shared table", source: "archetype" },
+  { id: "rainy-crossing", label: "Rainy street", topic: "People waiting at a rainy street crossing with umbrellas", source: "archetype" },
+  { id: "harbor", label: "Harbor", topic: "A quiet harbor at low tide with a few people on the quay", source: "archetype" },
+  { id: "park-picnic", label: "Park picnic", topic: "A picnic in a city park with a game happening nearby", source: "archetype" },
+  { id: "classroom", label: "Classroom", topic: "A classroom between lessons, with students packing up", source: "archetype" },
+];
+
+const INTEREST_SCENE_TOPICS: Record<string, ReadonlyArray<{ label: string; topic: string }>> = {
+  food_dining: [
+    { label: "Family kitchen", topic: "A family cooking together in a small kitchen" },
+    { label: "Market stall", topic: "A neighborhood market stall with a vendor serving customers" },
+    { label: "Lunch counter", topic: "Friends sharing a table at a busy lunch counter" },
+  ],
+  work_office: [
+    { label: "Office meeting", topic: "An office meeting in progress around a shared table" },
+    { label: "After a meeting", topic: "Two colleagues talking beside a printer after a meeting" },
+    { label: "Shared desk", topic: "A shared desk at the end of the workday" },
+  ],
+  tech_software: [
+    { label: "Studio laptop", topic: "A small team gathered around a laptop in a bright studio" },
+    { label: "Cafe screen", topic: "Someone explaining a screen to a colleague in a cafe" },
+  ],
+  social_life: [
+    { label: "Cafe terrace", topic: "A cafe terrace in late afternoon with a few tables occupied" },
+    { label: "Living room", topic: "A living room after a small gathering, with dishes still on the table" },
+    { label: "Park bench", topic: "Friends meeting on a park bench" },
+  ],
+  travel_nav: [
+    { label: "Train platform", topic: "A busy train platform as a departure is announced" },
+    { label: "Rainy street", topic: "People waiting at a rainy street crossing with umbrellas" },
+    { label: "Harbor", topic: "A quiet harbor at low tide with a few people on the quay" },
+  ],
+  news_events: [
+    { label: "Newsstand", topic: "People gathered around a newsstand on a city corner" },
+    { label: "Public square", topic: "A public square during a small outdoor event" },
+  ],
+  psychology: [
+    { label: "Park bench", topic: "Two people talking quietly on a park bench" },
+    { label: "Living room", topic: "A living room after a small gathering, with dishes still on the table" },
+  ],
+  history: [
+    { label: "Museum room", topic: "Visitors looking at objects in a quiet museum room" },
+    { label: "Old square", topic: "A neighborhood square with an old fountain and people passing through" },
+  ],
+  philosophy: [
+    { label: "Bookshop", topic: "Two people talking over coffee in a quiet bookshop corner" },
+    { label: "Cafe window", topic: "Someone writing at a cafe table by a window" },
+  ],
+  science: [
+    { label: "Workshop", topic: "A small workshop table covered with tools and a partly assembled object" },
+    { label: "Science hall", topic: "People looking at a display in a science museum hall" },
+  ],
+};
+
+function humanizeSubjectLabel(value: string) {
+  const cleaned = value.trim().replaceAll("_", " ").replace(/\s+/g, " ");
+  if (!cleaned) return cleaned;
+  return cleaned[0].toLocaleUpperCase("en-US") + cleaned.slice(1);
+}
+
+export function sceneSubjectsForLearner(input: {
+  interestAreas?: readonly string[];
+  interests?: readonly string[];
+  limit?: number;
+}): SceneSubject[] {
+  const limit = input.limit ?? 8;
+  const selected = new Set<string>();
+  const subjects: SceneSubject[] = [];
+  const archetypeReserve = Math.min(3, limit);
+
+  const add = (subject: SceneSubject, room = limit) => {
+    const key = subject.topic.toLocaleLowerCase("en-US");
+    if (selected.has(key) || subjects.length >= room) return;
+    selected.add(key);
+    subjects.push(subject);
+  };
+
+  const interestRoom = Math.max(0, limit - archetypeReserve);
+  for (const interest of (input.interests ?? []).slice(0, 3)) {
+    const label = humanizeSubjectLabel(interest);
+    if (!label) continue;
+    add({
+      id: `interest-${interest.toLocaleLowerCase("en-US").replace(/[^a-z0-9]+/g, "-")}`,
+      label: label.length > 28 ? `${label.slice(0, 27)}…` : label,
+      topic: label,
+      source: "interest",
+    }, interestRoom);
+  }
+
+  for (const areaId of input.interestAreas ?? []) {
+    for (const scene of INTEREST_SCENE_TOPICS[areaId] ?? []) {
+      add({
+        id: `area-${areaId}-${scene.label}`,
+        label: scene.label,
+        topic: scene.topic,
+        source: "interest",
+      }, interestRoom);
+    }
+  }
+
+  for (const archetype of SCENE_SUBJECT_ARCHETYPES) {
+    add(archetype);
+  }
+
+  return subjects;
+}

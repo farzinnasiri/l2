@@ -8,7 +8,7 @@ import { deriveLearningMeasures } from "../learner_state/snapshot";
 
 type HomeSurfaceRef = Extract<CoachSurfaceRef, { kind: "home" }>;
 
-export async function resolveHomeCoachContext(
+export async function resolveChatHomeCoachContext(
   ctx: QueryCtx,
   learningProfile: Doc<"learningProfiles">,
   surface: HomeSurfaceRef,

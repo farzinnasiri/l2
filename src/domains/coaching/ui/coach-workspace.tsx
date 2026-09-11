@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUp, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Eye, Flag, Image as ImageIcon, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ChatLearningActions } from "./chat-learning-actions";
+
+import { ChatLearningProgress } from "./chat-learning-progress";
 import {
     MessageScroller,
     MessageScrollerButton,
@@ -15,7 +18,6 @@ import {
     MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import { useLanguage, LANGUAGES, type LanguageCode } from "@/domains/learning-profile/ui/language-context";
-import { LanguageProfileSwitcher } from "@/domains/learning-profile/ui/language-profile-switcher";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
 import { useAudioRecorder } from "@/platform/audio/use-audio-recorder";
@@ -35,7 +37,7 @@ import {
     productionTemplateSlotValue,
     type ProductionDraftTemplate,
 } from "@/domains/coaching/production-assistance";
-import { ReadingLabEmptyEntry, ReadingLabSessionFlow } from "@/domains/reading/ui/reading-lab-session";
+import { ReadingLabSessionFlow } from "@/domains/reading/ui/reading-lab-session";
 import { ReadingLabDock } from "@/domains/reading/ui/reading-lab-dock";
 import { RoleplayFlow } from "@/domains/roleplay/ui/roleplay-flow";
 import { RoleplayTurnDock } from "@/domains/roleplay/ui/roleplay-turn-dock";
@@ -62,12 +64,13 @@ import { api } from "../../../../convex/_generated/api";
 import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { coachMessageFromDoc, coachSessionFromView } from "@/domains/coaching/client/projections";
 import { roleplayMessageFromDoc } from "@/domains/roleplay/client/projections";
-import { APP_HEADER, SURFACE_CARD } from "@/constants/ui";
+import { SURFACE_CARD } from "@/constants/ui";
 import {
     COMPOSER_MIC_CLASS,
     COMPOSER_ATTACH_CLASS,
     COMPOSER_SEND_CLASS,
     COMPOSER_SURFACE_CLASS,
+    ComposerIdlePrompt,
     ComposerLanguageCharacters,
     ComposerSendReveal,
 } from "@/domains/coaching/ui/composer-parts";
@@ -114,6 +117,23 @@ import { capabilityDecisionAllowed } from "@/domains/coach-access/model";
 import { shouldClearStructuredSessionAfterAccessChange } from "@/domains/coaching/structured-session-access";
 import { getReviewScoreBand, normalizeReviewScore, ReviewScoreGauge } from "@/domains/coaching/ui/review-score-gauge";
 import { useReviewPresentationStage } from "@/domains/coaching/ui/use-review-presentation-stage";
+import { useProactiveHomeInvitation } from "@/domains/l2-presence/client/use-proactive-home-invitation";
+import { selectHomeCompanionExpression } from "@/domains/coaching/chat-home-model";
+import { createWideEvent } from "@/platform/observability/wide-events";
+
+import Image from "next/image";
+import { firstName, useDashboardData } from "@/domains/coaching/ui/chat-home-data";
+import { ChatPracticeOptions, ChatWelcome } from "./chat-welcome";
+import { ChatHomeHeader } from "./chat-home-header";
+import { useHomeProgressSheet } from "./use-home-progress-sheet";
+import { usePlanCommitmentLink } from "./use-plan-commitment-link";
+import { composerIdlePromptPool, shuffleIdlePrompts } from "@/domains/coaching/composer-idle-prompts";
+import { useComposerTypewriter } from "@/domains/coaching/ui/use-composer-typewriter";
+import welcomeStyles from "./chat-welcome.module.css";
+import { TriggerMorph } from "@/components/ui/trigger-morph";
+import { ScheduleReviewSurface } from "@/domains/coach-access/ui/schedule-review-experience";
+import { localDateContext } from "@/platform/local-date";
+import { LearningPlanCompletionCelebration } from "@/domains/learning-plan/ui/learning-plan-completion-celebration";
 
 // =============================================================================
 // Types
@@ -152,16 +172,59 @@ const MESSAGE_COMPOSER_GAP_PX = 32;
 
 export function CoachWorkspace() {
     const reduceMotion = useReducedMotion();
+    const dashboardData = useDashboardData();
+    const [welcomeInteractionExpression, setWelcomeInteractionExpression] = useState<L2Expression | null>(null);
+    const [dismissedInvitationId, setDismissedInvitationId] = useState<string | null>(null);
+    const [proactiveStarting, setProactiveStarting] = useState(false);
+    const [welcomeSurfaceActive, setWelcomeSurfaceActive] = useState(false);
+    const [scheduleNeedsReview, setScheduleNeedsReview] = useState(false);
+    const [scheduleReviewContainer, setScheduleReviewContainer] = useState<HTMLDivElement | null>(null);
+    const trackedInvitationRef = useRef<string | null>(null);
     const router = useRouter();
-    const { language, learningProfileId } = useLanguage();
+    const { commitmentRequest, openCommitment, onCommitmentRequestHandled } = usePlanCommitmentLink();
+    const { language, learningProfileId, profile } = useLanguage();
     const langConfig = LANGUAGES[language];
-    const { user } = useAuth();
-    const { learningProfile } = useOnboarding();
+    const { user, logout } = useAuth();
+    const { learningProfile, learner } = useOnboarding();
     const { playSound } = useSoundEffects();
     const { availability: coachAvailability } = useCoachAccess();
     const fullCoachAccess = coachAvailability === undefined
         || coachAvailability.accessMode === "unrestricted"
         || coachAvailability.state === "available";
+    const proactiveInvitation = useProactiveHomeInvitation({
+        enabled: FEATURES.PROACTIVE_HOME_INVITATIONS_ENABLED && welcomeSurfaceActive,
+        learningProfileId,
+        language,
+        proficiencyLevel: profile?.proficiencyLevel ?? 1,
+        learnerName: learner?.displayName ?? user?.displayName,
+    });
+    const activeProactiveInvitation = proactiveInvitation?.templateId === dismissedInvitationId
+        ? null
+        : proactiveInvitation;
+
+
+    const welcomeSettledExpression: L2Expression = scheduleNeedsReview
+        ? "thinking"
+        : !fullCoachAccess
+        ? "sleepy"
+        : dashboardData
+            ? selectHomeCompanionExpression({
+                battery: dashboardData.learningPlan.languageBattery,
+                todayActivity: dashboardData.todayActivity,
+                daysSinceActivity: dashboardData.daysSinceActivity,
+                termCount: dashboardData.termCount,
+                completedPieces: dashboardData.completedPieces,
+                unreadDelivered: dashboardData.unreadDelivered,
+                localHour: new Date().getHours(),
+            })
+            : "happy";
+    const sequencedWelcomeExpression = useL2ExpressionSequence({
+        target: "chat-welcome",
+        initialEvent: "home_arrival",
+        settleExpression: welcomeSettledExpression,
+    });
+    const welcomeExpression = welcomeInteractionExpression
+        ?? (activeProactiveInvitation ? "happy" : sequencedWelcomeExpression);
     const sceneDescriptionStartAllowed = capabilityDecisionAllowed(
         coachAvailability?.capabilities,
         "scene_description_start",
@@ -182,6 +245,7 @@ export function CoachWorkspace() {
     const finishSceneDescription = useMutation(api.domains.scene_description.interface.finish);
     const retrySceneDescription = useMutation(api.domains.scene_description.interface.retry);
     const openLearningActivity = useMutation(api.domains.learning_plan.interface.openActivity);
+    const createProactiveGeneral = useMutation(api.domains.coaching.interface.createProactiveGeneral);
     const translateCoachText = useAction(api.platform.ai.interface.translateCoachText);
     const transcribeAudio = useAction(api.platform.ai.interface.transcribe);
 
@@ -191,6 +255,7 @@ export function CoachWorkspace() {
     const [turnCount, setTurnCount] = useState(0);
     const [selectedSessionId, setSelectedSessionId] = useState<Id<"coachSessions"> | null>(null);
     const [focusPickerOpen, setFocusPickerOpen] = useState(false);
+    const [progressOpen, setProgressOpen] = useState(false);
     const [openedFocusReadingId, setOpenedFocusReadingId] = useState<Id<"digestItems"> | null>(null);
     const focusTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -254,6 +319,8 @@ export function CoachWorkspace() {
     const [readingDockPassage, setReadingDockPassage] = useState<SelectedReadingPassage | null>(null);
     const [quickActionsOpen, setQuickActionsOpen] = useState(true);
     const [historyOpen, setHistoryOpen] = useState(false);
+    const historyTriggerRef = useRef<HTMLButtonElement>(null);
+    const historyMorphAnchorRef = useRef<HTMLElement>(null);
     const [composerClearance, setComposerClearance] = useState(320);
     const [shouldResumeSessionArtifact, setShouldResumeSessionArtifact] = useState(false);
     const [hydratedModeSessionId, setHydratedModeSessionId] = useState<string | null>(null);
@@ -261,9 +328,11 @@ export function CoachWorkspace() {
     const [openedReadingLabSession, setOpenedReadingLabSession] = useState<Doc<"readingLabPieces"> | null>(null);
     const sessionProfileRef = useRef<string | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const idleSendRef = useRef("");
     const productionSlotRef = useRef<HTMLInputElement>(null);
     const previousProductionTemplateRef = useRef<ProductionDraftTemplate | null>(null);
     const composerAreaRef = useRef<HTMLDivElement>(null);
+    const landingRef = useRef<HTMLDivElement>(null);
     const composerClearanceTimerRef = useRef<number | null>(null);
     const messageViewportRef = useRef<HTMLDivElement>(null);
     const followLatestMessagesRef = useRef(true);
@@ -523,6 +592,54 @@ export function CoachWorkspace() {
     const createSession = useMutation(api.domains.coaching.interface.createGeneral);
     const startRoleplay = useMutation(api.domains.roleplay.interface.start);
 
+    const trackProactiveInvitation = useCallback((
+        action: "shown" | "dismissed" | "superseded" | "accepted" | "accept_failed",
+        source?: "dismiss_button" | "mascot_open",
+    ) => {
+        const event = createWideEvent("proactive_l2_invitation")
+            .set("proactive_invitation.action", action)
+            .set("proactive_invitation.template_id", activeProactiveInvitation?.templateId ?? proactiveInvitation?.templateId ?? "none")
+            .set("surface.kind", "chat");
+        if (source) event.set("proactive_invitation.disposition_source", source);
+        if (learningProfileId) event.setUser(learningProfileId);
+        if (action === "accept_failed") event.failure("Proactive conversation could not start");
+        else event.success();
+        event.emit();
+    }, [activeProactiveInvitation?.templateId, learningProfileId, proactiveInvitation?.templateId]);
+
+    useEffect(() => {
+        if (!activeProactiveInvitation || trackedInvitationRef.current === activeProactiveInvitation.templateId) return;
+        let timer: number | null = null;
+        const show = () => {
+            if (document.visibilityState !== "visible") return;
+            document.removeEventListener("visibilitychange", show);
+            trackedInvitationRef.current = activeProactiveInvitation.templateId;
+            trackProactiveInvitation("shown");
+            playSound("notification.companion");
+        };
+        timer = window.setTimeout(() => {
+            timer = null;
+            if (document.visibilityState === "visible") show();
+            else document.addEventListener("visibilitychange", show);
+        }, reduceMotion ? 0 : 260);
+        return () => {
+            if (timer !== null) window.clearTimeout(timer);
+            document.removeEventListener("visibilitychange", show);
+        };
+    }, [activeProactiveInvitation, playSound, reduceMotion, trackProactiveInvitation]);
+
+    const dismissProactiveInvitation = useCallback(() => {
+        if (!activeProactiveInvitation) return;
+        setDismissedInvitationId(activeProactiveInvitation.templateId);
+        trackProactiveInvitation("dismissed", "dismiss_button");
+    }, [activeProactiveInvitation, trackProactiveInvitation]);
+
+    const supersedeProactiveInvitation = useCallback(() => {
+        if (!activeProactiveInvitation) return;
+        setDismissedInvitationId(activeProactiveInvitation.templateId);
+        trackProactiveInvitation("superseded", "mascot_open");
+    }, [activeProactiveInvitation, trackProactiveInvitation]);
+
     // ==========================================================================
     // Session Initialization
     // ==========================================================================
@@ -628,6 +745,47 @@ export function CoachWorkspace() {
         setTurnCount(nextSession.turnCount);
         return nextSession;
     }, [createSession, learningProfileId, session, sessionBelongsToActiveProfile, setHydratedModeSessionId]);
+
+    const startProactiveConversation = useCallback(async () => {
+        if (!learningProfileId || !activeProactiveInvitation || proactiveStarting) return;
+        setProactiveStarting(true);
+        try {
+            const sessionView = await createProactiveGeneral({
+                learningProfileId,
+                templateId: activeProactiveInvitation.templateId,
+            });
+            const nextSession = coachSessionFromView(sessionView);
+            trackProactiveInvitation("accepted");
+            setDismissedInvitationId(activeProactiveInvitation.templateId);
+            syncedMessageSessionIdRef.current = null;
+            setStoredCoachSession(nextSession.id);
+            setStoredCoachMode("general");
+            setHydratedModeSessionId(nextSession.id);
+            setSelectedSessionId(nextSession.id);
+            setSession(nextSession);
+            setMessages([]);
+            setTurnCount(nextSession.turnCount);
+            setShouldResumeSessionArtifact(false);
+            setIsChooserHandoffActive(false);
+            setChatSettledExpression("happy");
+            setIsReadingLabActive(false);
+            setIsRoleplayActive(false);
+            setIsGuidedLearningActive(false);
+            setIsSceneDescriptionActive(false);
+            setActiveRoleplaySessionId(null);
+            setActiveGuidedLearningSessionId(null);
+            setActiveSceneDescriptionSessionId(null);
+            setOpenedReadingLabSession(null);
+            setHistoryOpen(false);
+            setIsLoadingSession(false);
+        } catch (error) {
+            console.error("Failed to start proactive conversation:", error);
+            trackProactiveInvitation("accept_failed");
+            toast.error("Could not start that conversation. Try again.");
+        } finally {
+            if (isMountedRef.current) setProactiveStarting(false);
+        }
+    }, [activeProactiveInvitation, createProactiveGeneral, learningProfileId, proactiveStarting, setHydratedModeSessionId, trackProactiveInvitation]);
 
     const clearLearningActivityEntry = useCallback(() => {
         setLearningActivityId(null);
@@ -910,6 +1068,9 @@ export function CoachWorkspace() {
                     expectedTurnCount: turnCount,
                     content: trimmedMessage,
                     ...(quickAction ? { quickAction } : {}),
+                    ...(quickAction === "home_next" || quickAction === "home_minimum"
+                        ? { homeContext: localDateContext() }
+                        : {}),
                     ...(readingDockPassage ? {
                         readingLabSelection: {
                             text: readingDockPassage.text,
@@ -991,7 +1152,7 @@ export function CoachWorkspace() {
     }, [input.length, isGuidedLearningConversationActive, isReadingLabActive, productionTemplate]);
 
     const handleSend = useCallback(async () => {
-        const messageText = input.trim();
+        const messageText = input.trim() || idleSendRef.current;
         if (!messageText) return;
         if (productionSendBlocked) {
             playSound("interaction.tap");
@@ -1469,13 +1630,14 @@ export function CoachWorkspace() {
     }, [activeGuidedLearningSessionId, finishGuidedLearning, isFinishingGuidedLearning, isSending, requestGuidedLearningReview, stopTTS]);
 
     useEffect(() => {
-        if (activityResolvedRef.current || isLoadingSession || !learningProfileId) return;
+        if (activityResolvedRef.current || isLoadingSession) return;
         const activityId = new URLSearchParams(window.location.search).get("activity") as Id<"masteryMissions"> | null;
         if (!activityId) {
             activityResolvedRef.current = true;
             setActivityEntryChecked(true);
             return;
         }
+        if (!learningProfileId) return;
         activityResolvedRef.current = true;
         void (async () => {
             try {
@@ -1853,8 +2015,27 @@ export function CoachWorkspace() {
         && !isReadingLabSurfaceActive
         && !isRoleplayActive
         && !isGuidedLearningActive
-        && !isSceneDescriptionActive
-        && fullCoachAccess;
+        && !isSceneDescriptionActive;
+    const isWelcome = showPracticeChooser && messages.length === 0 && !isSending;
+    const idlePrompts = useMemo(
+        () => shuffleIdlePrompts(composerIdlePromptPool({
+            name: firstName(learner?.displayName) ?? firstName(user?.displayName),
+            language,
+        })),
+        [language, learner?.displayName, user?.displayName],
+    );
+    const idlePrompt = useComposerTypewriter(idlePrompts, isWelcome && !input.trim());
+    useLayoutEffect(() => {
+        idleSendRef.current = isWelcome && idlePrompt.complete ? idlePrompt.full : "";
+    }, [idlePrompt.complete, idlePrompt.full, isWelcome]);
+    useEffect(() => {
+        setWelcomeSurfaceActive(isWelcome);
+    }, [isWelcome]);
+
+    const { openProgress } = useHomeProgressSheet(isWelcome, landingRef);
+    useEffect(() => {
+        if (commitmentRequest && !isWelcome && !isLoadingSession && activityEntryChecked) setProgressOpen(true);
+    }, [activityEntryChecked, commitmentRequest, isLoadingSession, isWelcome]);
     const shouldShowChatMessages = activityEntryChecked
         && !isReadingLabSurfaceActive
         && !isRoleplayActive
@@ -1863,13 +2044,13 @@ export function CoachWorkspace() {
         && sessionRoleplay?.status === "active"
         && typeof sessionRoleplay.maxTurns === "number"
         && sessionRoleplay.turnCount >= sessionRoleplay.maxTurns;
-    const isStructuredSetupSurface = isReadingLabSurfaceActive
+    const isFocusedStructuredSetup = (isReadingLabSurfaceActive && !readingLabDockActive)
         || (isRoleplayActive && !activeRoleplaySessionId)
         || (isGuidedLearningActive && !activeGuidedLearningSessionId)
-        || (isSceneDescriptionActive && !activeSceneDescriptionSessionId);
-    const suppressComposerForSetup = (isReadingLabSurfaceActive && !readingLabDockActive)
-        || (isRoleplayActive && !activeRoleplaySessionId)
-        || (isGuidedLearningActive && !activeGuidedLearningSessionId)
+        || (isSceneDescriptionActive && !sceneDescriptionSurfaceActive);
+    const isStructuredSetupSurface = isFocusedStructuredSetup;
+    const suppressComposerForSetup = isFocusedStructuredSetup
+        || (isReadingLabSurfaceActive && !readingLabDockActive)
         || (isSceneDescriptionActive && !sceneDescriptionDockActive);
 
     const measureComposerClearance = useCallback(() => {
@@ -1963,23 +2144,61 @@ export function CoachWorkspace() {
     ]);
 
     return (
-        <div className="relative isolate flex h-screen flex-col overflow-hidden bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background)_34rem)]">
+        <div ref={landingRef} data-chat-landing={isWelcome ? "" : undefined} className={cn("relative isolate flex h-dvh flex-col overflow-hidden bg-background", isWelcome && welcomeStyles.landing)}>
             <LanguageGlyphBackground />
-            {/* Header */}
-            <header data-app-header className={`fixed left-0 right-0 top-0 z-[100] px-4 py-4 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] ${APP_HEADER}`}>
-              <div className="relative mx-auto flex min-h-18 w-full max-w-2xl items-center gap-3">
-                <div className="flex flex-col flex-1">
-                    <h1 className="text-base font-bold leading-none text-foreground">L2</h1>
-                    <span className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-primary">
-                        {langConfig.label}
-                    </span>
-                </div>
-
-                <LanguageProfileSwitcher />
-
-                {/* Turn Counter */}
-                {!isLoadingSession && session && (
-                    <div className="flex items-center gap-2">
+            <LearningPlanCompletionCelebration plan={dashboardData?.learningPlan.plan ?? null} expressionTarget="chat-welcome" />
+            <AnimatePresence>
+                {isWelcome && <motion.div key={language} className={welcomeStyles.art} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+                    <Image src={`/images/chat/${language}-village.png`} alt="" width={1536} height={1024} sizes="(max-width: 639px) 70vw, 34vw" className="h-auto w-full" priority />
+                </motion.div>}
+            </AnimatePresence>
+            <ScheduleReviewSurface
+                learningProfileId={learningProfileId}
+                learnerName={firstName(learner?.displayName) ?? firstName(user?.displayName)}
+                enabled={Boolean(user)}
+                cueContainer={scheduleReviewContainer}
+                onRecommendationChange={setScheduleNeedsReview}
+            />
+            {isWelcome && (
+                <section id="chat-learning-progress" className={welcomeStyles.progressPage} data-progress-page="" aria-label="Learning progress" aria-hidden="true" inert>
+                    <div className={welcomeStyles.progressSheetGrabber} data-progress-grabber="" tabIndex={0}>
+                        <span className={welcomeStyles.progressHandleBar} />
+                    </div>
+                    <div className={welcomeStyles.progressBody} data-progress-body="">
+                        <div className={welcomeStyles.progressAnchor}>
+                            <ChatLearningProgress data={dashboardData} commitmentRequest={commitmentRequest} onCommitmentRequestHandled={onCommitmentRequestHandled} showScheduleReview={false} onScheduleReviewContainer={setScheduleReviewContainer} />
+                        </div>
+                    </div>
+                </section>
+            )}
+            <ChatHomeHeader
+                dashboardData={dashboardData}
+                identity={{
+                    imageUrl: user?.imageUrl,
+                    name: learner?.displayName ?? user?.displayName,
+                    email: user?.email,
+                }}
+                coachAvailable={fullCoachAccess}
+                nextCoachAt={coachAvailability?.nextAppointment?.startAt}
+                isWelcome={isWelcome}
+                isLoadingSession={isLoadingSession}
+                onReportCommitment={(goalId, commitmentId) => openCommitment(goalId, commitmentId, "check_in")}
+                onAdjustCommitment={(goalId, commitmentId) => openCommitment(goalId, commitmentId, "adjust")}
+                onHistory={(anchor) => {
+                    historyMorphAnchorRef.current = anchor;
+                    setHistoryOpen(true);
+                }}
+                onToggleHistory={() => {
+                    historyMorphAnchorRef.current = historyTriggerRef.current;
+                    setHistoryOpen((open) => !open);
+                }}
+                onNewChat={fullCoachAccess ? handleNewGeneralConversation : undefined}
+                onProgress={() => setProgressOpen(true)}
+                onSignOut={() => void logout()}
+                historyOpen={historyOpen}
+                historyTriggerRef={historyTriggerRef}
+                sessionStatus={!isLoadingSession && session ? (
+                    <div className={cn("flex items-center gap-2", welcomeStyles.headerSessionStatus)}>
                         {activityEntryChecked && isReadingLabSurfaceActive && (
                             <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
                                 <BookOpen className="size-3.5" />
@@ -1992,7 +2211,7 @@ export function CoachWorkspace() {
                                 <span className="hidden sm:inline">Roleplay</span>
                             </div>
                         )}
-                            {activityEntryChecked && isGuidedLearningActive && (
+                        {activityEntryChecked && isGuidedLearningActive && (
                             <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
                                 <BrainCircuit className="size-3.5" />
                                 <span className="hidden sm:inline">Learn with L2</span>
@@ -2004,39 +2223,13 @@ export function CoachWorkspace() {
                             </div>
                         )}
                     </div>
-                )}
-
-                <Button
-                    onClick={() => {
-                        playSound(historyOpen ? "overlay.collapse" : "overlay.expand");
-                        setHistoryOpen((open) => !open);
-                    }}
-                    variant="ghost"
-                    size="icon"
-                    className="h-10 w-10 rounded-full"
-                    disabled={isLoadingSession}
-                >
-                    <Clock3 className="h-5 w-5" />
-                    <span className="sr-only">Session history</span>
-                </Button>
-
-                {/* New conversation */}
-                {fullCoachAccess && <Button
-                    onClick={handleNewGeneralConversation}
-                    variant="ghost"
-                    size="icon"
-                    className="h-10 w-10 rounded-full"
-                    disabled={isLoadingSession}
-                >
-                    <Plus className="h-5 w-5" />
-                    <span className="sr-only">New conversation</span>
-                </Button>}
-              </div>
-            </header>
+                ) : null}
+            />
 
             <AnimatePresence>
                 {historyOpen && (
                     <SessionHistoryDialog
+                        anchor={historyMorphAnchorRef}
                         items={sessionHistory.results}
                         status={sessionHistory.status}
                         currentLanguage={language}
@@ -2047,9 +2240,71 @@ export function CoachWorkspace() {
                 )}
             </AnimatePresence>
 
+            {isFocusedStructuredSetup && (
+                <div className="relative z-10 flex h-full min-h-0 flex-1 flex-col overflow-hidden px-4 pb-32 pt-36 sm:px-6 sm:pt-40">
+                    {activityEntryChecked && isSceneDescriptionActive && !sceneDescriptionSurfaceActive && session && (
+                        <SceneDescriptionFlow
+                            coachSessionId={session.id}
+                            preset={learningActivityLaunch?.kind === "scene_description" ? learningActivityLaunch : undefined}
+                            learningActivityId={learningActivityId ?? undefined}
+                            interestAreas={learningProfile?.interestAreas}
+                            interests={learningProfile?.interests}
+                            generationSession={sceneDescriptionSession}
+                            onExit={handleExitSceneDescription}
+                            onStarted={(sceneDescriptionSessionId) => {
+                                setStoredCoachMode("scene_description");
+                                setShouldResumeSessionArtifact(true);
+                                setActiveSceneDescriptionSessionId(sceneDescriptionSessionId);
+                            }}
+                            onRetryGeneration={() => setActiveSceneDescriptionSessionId(null)}
+                        />
+                    )}
+                    {activityEntryChecked && isGuidedLearningActive && !activeGuidedLearningSessionId && session && (
+                        <GuidedLearningFlow
+                            coachSessionId={session.id}
+                            initialTarget={pendingGuidedLearningTarget ?? undefined}
+                            learningActivityId={learningActivityId ?? undefined}
+                            onExit={handleExitGuidedLearning}
+                            onStarted={(guidedLearningSessionId, coachSessionId) => {
+                                setStoredCoachSession(coachSessionId);
+                                setSelectedSessionId(coachSessionId);
+                                setShouldResumeSessionArtifact(true);
+                                setActiveGuidedLearningSessionId(guidedLearningSessionId);
+                            }}
+                        />
+                    )}
+                    {activityEntryChecked && isRoleplayActive && !activeRoleplaySessionId && session && (
+                        <RoleplayFlow
+                            coachSessionId={session.id}
+                            preset={learningActivityLaunch?.kind === "roleplay" ? learningActivityLaunch : undefined}
+                            learningActivityId={learningActivityId ?? undefined}
+                            initialLearningFocus={pendingRoleplayLearningFocus ?? undefined}
+                            onExit={handleExitRoleplay}
+                            onStarted={(roleplaySessionId, coachSessionId) => {
+                                setStoredCoachSession(coachSessionId);
+                                setSelectedSessionId(coachSessionId);
+                                setShouldResumeSessionArtifact(true);
+                                setActiveRoleplaySessionId(roleplaySessionId);
+                            }}
+                        />
+                    )}
+                    {!isLoadingSession && activityEntryChecked && session?.generalConversationId && isReadingLabSurfaceActive && !readingLabDockActive && (
+                        <ReadingLabSessionFlow
+                            generalConversationId={session.generalConversationId}
+                            profile={learningProfile}
+                            onExit={handleExitReadingLab}
+                            onAskAI={handleSelectionAskAI}
+                            initialSession={activeReadingLabSession}
+                            preset={learningActivityLaunch?.kind === "reading_lab" ? learningActivityLaunch : undefined}
+                            learningActivityId={learningActivityId ?? undefined}
+                        />
+                    )}
+                </div>
+            )}
+
             {/* Chat Area */}
-            <MessageScrollerProvider autoScroll defaultScrollPosition="end" scrollEdgeThreshold={32}>
-                <MessageScroller className="relative z-10 h-full w-full flex-1">
+            <MessageScrollerProvider autoScroll={!isFocusedStructuredSetup} defaultScrollPosition="end" scrollEdgeThreshold={32}>
+                <MessageScroller className={cn("relative z-10 h-full w-full flex-1", (isWelcome || isFocusedStructuredSetup) && "hidden")}>
                     <MessageScrollerViewport
                         ref={messageViewportRef}
                         onScroll={handleMessageScroll}
@@ -2062,7 +2317,7 @@ export function CoachWorkspace() {
                             data-reading-workspace-content={readingLabDockActive ? "true" : undefined}
                             style={{ paddingBottom: composerClearance }}
                             className={cn(
-                                "gap-6 px-4 sm:px-6 min-h-full mx-auto pt-28 before:block before:min-h-0 before:flex-1 before:content-['']",
+                                "gap-6 px-4 sm:px-6 min-h-full mx-auto pt-36 sm:pt-28 before:block before:min-h-0 before:flex-1 before:content-['']",
                                 readingLabDockActive || sceneDescriptionDockActive ? "max-w-3xl before:hidden" : "max-w-2xl",
                             )}
                         >
@@ -2083,19 +2338,6 @@ export function CoachWorkspace() {
                                 </MessageScrollerItem>
                             )}
 
-                            {/* Empty State / Local Flow Entry */}
-                            {showPracticeChooser && (
-                                <MessageScrollerItem key="practice-chooser">
-                                    <ReadingLabEmptyEntry
-                                        isLeaving={messages.length > 0}
-                                        onStart={handleStartReadingLab}
-                                        onStartRoleplay={handleStartRoleplay}
-                                        onStartGuidedLearning={handleStartGuidedLearning}
-                                        onStartSceneDescription={FEATURES.SCENE_DESCRIPTION_ENABLED && sceneDescriptionStartAllowed ? handleStartSceneDescription : undefined}
-                                    />
-                                </MessageScrollerItem>
-                            )}
-
                             {!isLoadingSession && activityEntryChecked && messages.length === 0 && activeConversationFocus && !isReadingLabSurfaceActive && !isRoleplayActive && !isGuidedLearningActive && (
                                 <MessageScrollerItem>
                                     <div className="mx-auto w-full max-w-md py-10 text-center">
@@ -2112,92 +2354,13 @@ export function CoachWorkspace() {
                                 </MessageScrollerItem>
                             )}
 
-                            {activityEntryChecked && isSceneDescriptionActive && !activeSceneDescriptionSessionId && session && (
-                                <MessageScrollerItem>
-                                        <SceneDescriptionFlow
-                                            coachSessionId={session.id}
-                                            preset={learningActivityLaunch?.kind === "scene_description" ? learningActivityLaunch : undefined}
-                                            learningActivityId={learningActivityId ?? undefined}
-                                            onExit={handleExitSceneDescription}
-                                        onStarted={(sceneDescriptionSessionId) => {
-                                            setStoredCoachMode("scene_description");
-                                            setShouldResumeSessionArtifact(true);
-                                            setActiveSceneDescriptionSessionId(sceneDescriptionSessionId);
-                                        }}
-                                    />
-                                </MessageScrollerItem>
-                            )}
-
-                            {activityEntryChecked && isSceneDescriptionActive && activeSceneDescriptionSessionId && !sceneDescriptionSurfaceActive && (
-                                <MessageScrollerItem>
-                                    <div className={cn(SURFACE_CARD, "mx-auto w-full max-w-md rounded-[1.75rem] px-5 py-8 text-center")}>
-                                        {sceneDescriptionSession?.status === "failed" ? (
-                                            <>
-                                                <ImageIcon className="mx-auto size-7 text-muted-foreground" />
-                                                <h2 className="mt-3 text-lg font-semibold">The scene could not be created</h2>
-                                                <p className="mt-1 text-sm text-muted-foreground">Try a new scene setup. You won&apos;t be charged for this failed attempt.</p>
-                                                <div className="mt-5 flex justify-center gap-2">
-                                                    <Button variant="ghost" className="rounded-full" onClick={handleExitSceneDescription}>Back</Button>
-                                                    <Button className="rounded-full" onClick={() => setActiveSceneDescriptionSessionId(null)}>Try again</Button>
-                                                </div>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Loader2 className="mx-auto size-7 animate-spin text-primary" />
-                                                <h2 className="mt-3 text-lg font-semibold">Creating your scene…</h2>
-                                                <p className="mt-1 text-sm text-muted-foreground">L2 is composing one useful moment to explore.</p>
-                                            </>
-                                        )}
-                                    </div>
-                                </MessageScrollerItem>
-                            )}
-
                             {sceneDescriptionSurfaceActive && sceneDescriptionSession && (
                                 <MessageScrollerItem>
                                     <SceneDescriptionCanvas session={sceneDescriptionSession} />
                                 </MessageScrollerItem>
                             )}
 
-                            {activityEntryChecked && isGuidedLearningActive && !activeGuidedLearningSessionId && (
-                                <MessageScrollerItem>
-                                    {session ? (
-                                        <GuidedLearningFlow
-                                            coachSessionId={session.id}
-                                            initialTarget={pendingGuidedLearningTarget ?? undefined}
-                                            learningActivityId={learningActivityId ?? undefined}
-                                            onExit={handleExitGuidedLearning}
-                                            onStarted={(guidedLearningSessionId, coachSessionId) => {
-                                                setStoredCoachSession(coachSessionId);
-                                                setSelectedSessionId(coachSessionId);
-                                                setShouldResumeSessionArtifact(true);
-                                                setActiveGuidedLearningSessionId(guidedLearningSessionId);
-                                            }}
-                                        />
-                                    ) : null}
-                                </MessageScrollerItem>
-                            )}
-
-                            {activityEntryChecked && isRoleplayActive && !activeRoleplaySessionId && (
-                                <MessageScrollerItem>
-                                    {session ? (
-                                        <RoleplayFlow
-                                            coachSessionId={session.id}
-                                            preset={learningActivityLaunch?.kind === "roleplay" ? learningActivityLaunch : undefined}
-                                            learningActivityId={learningActivityId ?? undefined}
-                                            initialLearningFocus={pendingRoleplayLearningFocus ?? undefined}
-                                            onExit={handleExitRoleplay}
-                                            onStarted={(roleplaySessionId, coachSessionId) => {
-                                                setStoredCoachSession(coachSessionId);
-                                                setSelectedSessionId(coachSessionId);
-                                                setShouldResumeSessionArtifact(true);
-                                                setActiveRoleplaySessionId(roleplaySessionId);
-                                            }}
-                                        />
-                                    ) : null}
-                                </MessageScrollerItem>
-                            )}
-
-                            {!isLoadingSession && activityEntryChecked && session?.generalConversationId && isReadingLabSurfaceActive && (
+                            {!isLoadingSession && activityEntryChecked && session?.generalConversationId && readingLabDockActive && (
                                 <MessageScrollerItem>
                                     <ReadingLabSessionFlow
                                         generalConversationId={session.generalConversationId}
@@ -2408,7 +2571,7 @@ export function CoachWorkspace() {
                             </AnimatePresence>
                         </MessageScrollerContent>
                     </MessageScrollerViewport>
-                    {!isReadingLabSurfaceActive && (
+                    {!isReadingLabSurfaceActive && !isFocusedStructuredSetup && (
                         <MessageScrollerButton
                             style={{ bottom: Math.max(144, composerClearance - 16) }}
                             onClick={() => {
@@ -2420,19 +2583,43 @@ export function CoachWorkspace() {
                 </MessageScroller>
             </MessageScrollerProvider>
 
+            <Dialog open={progressOpen} onOpenChange={setProgressOpen}><DialogContent aria-describedby={undefined} className="max-h-[85dvh] overflow-y-auto sm:max-w-4xl"><DialogTitle className="sr-only">Your learning progress</DialogTitle><ChatLearningProgress data={dashboardData} commitmentRequest={commitmentRequest} onCommitmentRequestHandled={onCommitmentRequestHandled} showScheduleReview={false} onScheduleReviewContainer={setScheduleReviewContainer} /></DialogContent></Dialog>
+
             {/* Input Area */}
             <motion.div
+                layout={reduceMotion ? false : "position"}
+                layoutDependency={isWelcome}
+                initial={false}
                 aria-hidden={suppressComposerForSetup}
                 inert={suppressComposerForSetup}
                 animate={suppressComposerForSetup
                     ? { opacity: 0, transform: reduceMotion ? "translateY(0px)" : "translateY(12px)" }
                     : { opacity: 1, transform: "translateY(0px)" }}
-                transition={{ duration: suppressComposerForSetup ? 0.14 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: suppressComposerForSetup ? 0.14 : 0.2, ease: [0.22, 1, 0.36, 1], layout: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
                 className={cn(
                 "fixed bottom-32 left-0 right-0 z-[60] px-4 pointer-events-none",
+                isWelcome && welcomeStyles.composerLanding,
                 suppressComposerForSetup && "pointer-events-none",
             )}>
-                <div ref={composerAreaRef} className={cn("max-w-2xl mx-auto relative pointer-events-auto", suppressComposerForSetup && "pointer-events-none")}>
+                <div ref={composerAreaRef} className={cn("mx-auto max-w-3xl relative pointer-events-auto", suppressComposerForSetup && "pointer-events-none")}>
+                    {isWelcome && <ChatWelcome
+                        data={dashboardData}
+                        expression={welcomeExpression}
+                        proactiveInvitation={activeProactiveInvitation}
+                        proactiveStarting={proactiveStarting}
+                        onAcceptProactive={() => void startProactiveConversation()}
+                        onDismissProactive={dismissProactiveInvitation}
+                        onSupersedeProactive={supersedeProactiveInvitation}
+                        onPrompt={(message, quickAction) => void sendGeneralTurn(message, quickAction)}
+                    />}
+                    {isWelcome && fullCoachAccess && <ChatPracticeOptions
+                        onStart={handleStartReadingLab}
+                        onStartRoleplay={handleStartRoleplay}
+                        onStartGuidedLearning={handleStartGuidedLearning}
+                        onStartSceneDescription={FEATURES.SCENE_DESCRIPTION_ENABLED && sceneDescriptionStartAllowed ? handleStartSceneDescription : undefined}
+                        onOpenProgress={openProgress}
+                        onExpressionChange={setWelcomeInteractionExpression}
+                    />}
                     {/* Limit Reached Notification */}
                     {hasReachedLimit && !isRoleplayConversationActive && !isSceneDescriptionActive && (
                         <motion.div
@@ -2687,7 +2874,9 @@ export function CoachWorkspace() {
                                 showNextStepAction={false}
                             />
                         )}
-                        <div className={cn(
+                        <motion.div layout={reduceMotion ? false : "position"} layoutDependency={isWelcome}
+                            transition={{ layout: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
+                            className={cn(
                             COMPOSER_SURFACE_CLASS,
                             (showAdaptiveProductionDock || isRoleplayConversationActive || readingLabDockActive || sceneDescriptionDockActive) && "!rounded-none !border-0 !bg-transparent !shadow-none !backdrop-blur-none hover:!shadow-none focus-within:!ring-0",
                             hasReachedLimit && "pointer-events-none opacity-50",
@@ -2705,13 +2894,13 @@ export function CoachWorkspace() {
                             <>
                             {FEATURES.CONVERSATION_FOCUS_ENABLED && fullCoachAccess && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !isSceneDescriptionActive && (
                                 <Button
+                                    onClick={() => void ensureSession().then((active) => active && setFocusPickerOpen(true))}
                                     ref={focusTriggerRef}
                                     type="button"
                                     variant="ghost"
                                     size="icon"
                                     className={COMPOSER_ATTACH_CLASS}
                                     disabled={isProcessing || isSending || isLoadingSession || hasReachedLimit}
-                                    onClick={() => void ensureSession().then((active) => active && setFocusPickerOpen(true))}
                                 >
                                     <Plus className="size-5" />
                                     <span className="sr-only">Bring something into the conversation</span>
@@ -2730,9 +2919,11 @@ export function CoachWorkspace() {
                                     onSend={handleSend}
                                 />
                             ) : (
+                                <div className="relative min-w-0 flex-1 self-center">
                                 <textarea
                                     ref={textareaRef}
-                                    placeholder={isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : sceneDescriptionDockActive ? `Describe what you notice in ${langConfig.label}…` : isReadingLabSurfaceActive ? "Talk with L2 about this reading…" : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Say anything in ${effectiveLangConfig.label}…`}
+                                    placeholder={isWelcome ? "" : isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : sceneDescriptionDockActive ? `Describe what you notice in ${langConfig.label}…` : isReadingLabSurfaceActive ? "Talk with L2 about this reading…" : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Say anything in ${effectiveLangConfig.label}…`}
+                                    aria-label={isWelcome && idlePrompt.complete ? idlePrompt.full : "Message L2"}
                                     value={input}
                                     onChange={(e) => {
                                         setInput(e.target.value);
@@ -2744,8 +2935,10 @@ export function CoachWorkspace() {
                                         }
                                     }}
                                     disabled={isProcessing || isSending || isLoadingSession}
-                                    className="flex-1 bg-transparent dark:bg-transparent border-0 shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 appearance-none min-h-[54px] max-h-[200px] py-[15px] px-6 text-[16px] placeholder:text-muted-foreground/60 resize-none overflow-y-hidden w-full self-center"
+                                    className="flex-1 bg-transparent dark:bg-transparent border-0 shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 appearance-none min-h-[54px] max-h-[200px] py-[15px] px-2 sm:px-6 min-w-0 text-[16px] placeholder:text-muted-foreground/60 resize-none overflow-y-hidden w-full self-center"
                                 />
+                                {isWelcome && !input && <ComposerIdlePrompt text={idlePrompt.displayed} complete={idlePrompt.complete} />}
+                                </div>
                             )}
                             </>
                         )}
@@ -2781,9 +2974,15 @@ export function CoachWorkspace() {
                             </Button>
 
                             {/* Send button */}
-                            <ComposerSendReveal visible={Boolean(input.trim())}>
+                            <ComposerSendReveal visible={Boolean(input.trim()) || Boolean(isWelcome && idlePrompt.complete)}>
                                         <Button
-                                            onClick={handleSend}
+                                            onClick={() => {
+                                                if (!input.trim() && idlePrompt.complete && idlePrompt.full) {
+                                                    void sendGeneralTurn(idlePrompt.full);
+                                                    return;
+                                                }
+                                                handleSend();
+                                            }}
                                             size="icon"
                                             disabled={isProcessing || isRecording || isSending || productionSendBlocked}
                                             className={`${COMPOSER_SEND_CLASS} ${langConfig.primaryColor}`}
@@ -2797,8 +2996,9 @@ export function CoachWorkspace() {
                                         </Button>
                             </ComposerSendReveal>
                         </div>
-                        </div>
+                        </motion.div>
                     </ConversationDockSurface>
+                    {isWelcome && <ChatLearningActions data={dashboardData} />}
                 </div>
             </motion.div>
             <AnimatePresence>
@@ -3490,6 +3690,7 @@ function ReviewActionButton({
 
 
 function SessionHistoryDialog({
+    anchor,
     items,
     status,
     currentLanguage,
@@ -3497,6 +3698,7 @@ function SessionHistoryDialog({
     onClose,
     onOpenItem,
 }: {
+    anchor: React.RefObject<HTMLElement | null>;
     items: CoachSessionHistoryItem[];
     status: "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted";
     currentLanguage: LanguageCode;
@@ -3507,21 +3709,25 @@ function SessionHistoryDialog({
     const groups = groupSessionHistory(items);
 
     return (
-        <motion.div
-            className="fixed inset-0 z-[140] flex items-start justify-center bg-background/35 px-4 pt-24 backdrop-blur-sm"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+        <div
+            className="fixed inset-0 z-[140]"
             onMouseDown={onClose}
         >
-            <motion.section
-                className={cn(SURFACE_CARD, "flex h-[min(78vh,42rem)] w-full max-w-lg flex-col overflow-hidden rounded-[1.75rem] bg-background/95 shadow-2xl")}
-                initial={{ opacity: 0, y: -10, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.98 }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            <motion.div
+                aria-hidden="true"
+                className="absolute inset-0 bg-black/[0.13]"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+            />
+            <TriggerMorph anchor={anchor} anchorPosition="end" responsiveSheet
+                role="dialog"
+                aria-label="Session history"
+                className={cn(SURFACE_CARD, "fixed bottom-0 left-0 h-[min(88dvh,42rem)] w-full overflow-hidden rounded-b-none rounded-t-3xl border-x-0 border-b-0 bg-card shadow-2xl sm:bottom-auto sm:left-auto sm:h-[min(78vh,42rem)] sm:w-[min(32rem,calc(100vw-2rem))] sm:rounded-[1.75rem] sm:border [&>div]:flex [&>div]:h-full [&>div]:flex-col")}
                 onMouseDown={(event) => event.stopPropagation()}
             >
+                <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/25 sm:hidden" aria-hidden="true" />
                 <div className="flex items-center justify-between border-b border-border/60 px-5 py-4">
                     <div>
                         <h2 className="text-base font-bold tracking-tight">Session history</h2>
@@ -3596,8 +3802,8 @@ function SessionHistoryDialog({
                         )}
                     </div>
                 </div>
-            </motion.section>
-        </motion.div>
+            </TriggerMorph>
+        </div>
     );
 }
 

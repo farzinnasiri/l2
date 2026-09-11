@@ -3,7 +3,7 @@ import type { Doc } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import type { CoachSurfaceContext, CoachSurfaceRef } from "../../../src/domains/l2-presence/model";
 import { finalizeCoachSurfaceContext } from "../../../src/domains/l2-presence/context";
-import { resolveHomeCoachContext } from "../home/coach_context";
+import { resolveChatHomeCoachContext } from "./home_surface_context";
 import { resolvePracticeCoachContext } from "../practice/coach_context";
 import {
   resolveReadingCoachContext,
@@ -24,7 +24,7 @@ export async function resolveCoachSurfaceContext(
   let draft;
   switch (surface.kind) {
     case "home":
-      draft = await resolveHomeCoachContext(ctx, learningProfile, surface);
+      draft = await resolveChatHomeCoachContext(ctx, learningProfile, surface);
       break;
     case "reading_list":
       draft = await resolveReadingListCoachContext(ctx, learningProfile, surface);

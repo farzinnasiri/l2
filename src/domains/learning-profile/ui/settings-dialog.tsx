@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -79,7 +79,7 @@ function ProfileEditButton({ label, onClick }: { label: string; onClick: () => v
     );
 }
 
-export function SettingsDialog({ triggerClassName }: { triggerClassName?: string }) {
+export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName?: string; trigger?: ReactNode }) {
     const { theme, setTheme } = useTheme();
     const { language, learningProfileId, profile: activeLearningProfile, profiles, setLanguage } = useLanguage();
     const { voice, setVoice, speed, setSpeed, play, clearCache, getCacheStats } = useTTS();
@@ -228,12 +228,12 @@ export function SettingsDialog({ triggerClassName }: { triggerClassName?: string
             else setOpen(true);
             }}>
             <DialogTrigger asChild>
-                <Button variant="ghost" size="icon" className={cn("rounded-full", triggerClassName)}>
+                {trigger ?? <Button variant="ghost" size="icon" className={cn("rounded-full", triggerClassName)}>
                     <Settings className="h-5 w-5" />
                     <span className="sr-only">Settings</span>
-                </Button>
+                </Button>}
             </DialogTrigger>
-            <DialogContent className="flex h-[min(680px,calc(100dvh-2rem))] max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-md">
+            <DialogContent overlayClassName="max-sm:z-[152]" className="top-auto bottom-0 left-0 z-[153] flex h-[min(680px,92dvh)] max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-3xl border-x-0 border-b-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:z-50 sm:h-[min(680px,calc(100dvh-2rem))] sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:border">
                 <DialogHeader>
                     <DialogTitle>{editingInterests ? "Reading interests" : "Settings"}</DialogTitle>
                 </DialogHeader>

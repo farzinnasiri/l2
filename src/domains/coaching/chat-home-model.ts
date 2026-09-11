@@ -1,4 +1,4 @@
-import type { HomeGreetingCopyId } from "@/domains/learning-profile/adaptive-copy/home";
+import type { ChatHomeGreetingCopyId } from "@/domains/coaching/chat-home-greeting-copy";
 import type { LanguageCode } from "@/domains/learning-profile/languages";
 
 export type ConsistencyMessageInput = {
@@ -32,7 +32,7 @@ export type HomeCompanionStateInput = {
   localHour: number;
 };
 
-function named(firstName: string | null, withNameId: HomeGreetingCopyId, withoutNameId: HomeGreetingCopyId) {
+function named(firstName: string | null, withNameId: ChatHomeGreetingCopyId, withoutNameId: ChatHomeGreetingCopyId) {
   return firstName ? withNameId : withoutNameId;
 }
 
@@ -43,7 +43,7 @@ function stableIndex(seed: string, length: number) {
 }
 
 export type HomeGreetingSelection = {
-  copyId: HomeGreetingCopyId;
+  copyId: ChatHomeGreetingCopyId;
   name: string | null;
   language: LanguageCode;
 };
@@ -56,7 +56,7 @@ export type HomeGreetingSelection = {
  * `{lang}` in afterward, so the same variant pool works in every language.
  */
 export function selectHomeGreeting(input: HomeGreetingInput): HomeGreetingSelection {
-  const greetings: HomeGreetingCopyId[] = [];
+  const greetings: ChatHomeGreetingCopyId[] = [];
   const { firstName, localHour } = input;
   const timeOfDay = localHour < 12 ? "morning" : localHour < 18 ? "afternoon" : localHour < 21 ? "evening" : "night";
   const activeToday = input.todayActivity.reviewedTerms > 0

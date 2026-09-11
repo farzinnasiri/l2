@@ -76,6 +76,7 @@ html[data-theme-color-pending="true"] body {
   --radius: 0.625rem;
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out-quint: cubic-bezier(0.83, 0, 0.17, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --duration-press: 120ms;
   --duration-fast: 160ms;
   --duration-ui: 220ms;

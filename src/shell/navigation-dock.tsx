@@ -3,14 +3,14 @@
 import React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Home, Library, MessageCircle, BookOpen, type LucideIcon } from "lucide-react";
+import { Home, Library, BookOpen, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useReadingNavigation } from "@/domains/reading/ui/reading-context";
 import { READING_CONFIG } from "@/domains/reading/config";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { useAuth } from "@/domains/identity/ui/auth-context";
-import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider";
 import { shouldShowFloatingDock } from "@/shell/navigation-visibility";
+import { beginCompanionFlightFromHome } from "@/platform/sensory/l2-face/companion-flight";
 
 type NavItem = {
     name: string;
@@ -21,20 +21,15 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
     {
-        name: "Home",
-        path: "/home",
-        icon: Home,
-    },
-    {
-        name: "Coach",
-        path: "/chat",
-        icon: MessageCircle,
-    },
-    {
         name: READING_CONFIG.featureName,
         path: READING_CONFIG.featureRoute,
         icon: BookOpen,
         hasBadge: true,
+    },
+    {
+        name: "Home",
+        path: "/home",
+        icon: Home,
     },
     {
         name: "Library",
@@ -81,9 +76,6 @@ export function FloatingDock() {
     const router = useRouter();
     const { playSound } = useSoundEffects();
     const { user, loading: authLoading } = useAuth();
-    const { availability } = useCoachAccess();
-    const coachAvailable = availability?.accessMode === "available"
-        || availability?.accessMode === "unrestricted";
 
     // Safely try to use content context (may not be available yet)
     let unreadCount = 0;
@@ -101,7 +93,7 @@ export function FloatingDock() {
     }
 
     return (
-        <div data-navigation-dock className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 transition-opacity duration-[var(--duration-ui)] sm:bottom-6">
+        <div data-navigation-dock className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] transition-opacity duration-[var(--duration-ui)] sm:bottom-6">
             <motion.div
                 layout
                 className="flex items-center gap-2.5 rounded-full border bg-card/95 p-2.5 shadow-lg ring-1 ring-border/50 backdrop-blur-md"
@@ -111,7 +103,6 @@ export function FloatingDock() {
             >
                 {NAV_ITEMS.map((item) => {
                     const isActive = pathname === item.path;
-                    const isCoach = item.path === "/chat";
                     const Icon = item.icon;
 
                     return (
@@ -119,14 +110,15 @@ export function FloatingDock() {
                             key={item.path}
                             onClick={() => {
                                 if (pathname !== item.path) playSound("navigation.tab");
+                                if ((pathname === "/home" || pathname === "/chat") && item.path !== "/home" && item.path !== "/chat") {
+                                    beginCompanionFlightFromHome();
+                                    window.requestAnimationFrame(() => router.push(item.path));
+                                    return;
+                                }
                                 router.push(item.path);
                             }}
                             className="group relative flex size-14 items-center justify-center rounded-full transition-[color,background-color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] active:scale-[0.96] motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                            aria-label={
-                                isCoach
-                                    ? `${item.name}, ${coachAvailable ? "available now" : "away"}`
-                                    : item.name
-                            }
+                            aria-label={item.name}
                             aria-current={isActive ? "page" : undefined}
                         >
                             {isActive && (
@@ -144,16 +136,6 @@ export function FloatingDock() {
                                     )}
                                 />
                             ) : null}
-                            {isCoach && (
-                                <span
-                                    aria-hidden="true"
-                                    className={cn(
-                                        "absolute right-2 top-2 z-20 size-2 rounded-full ring-2",
-                                        isActive ? "ring-primary" : "ring-card",
-                                        coachAvailable ? "bg-success" : "bg-muted-foreground/45",
-                                    )}
-                                />
-                            )}
                             {/* Badge for unread readings. */}
                             {item.hasBadge && (
                                 <UnreadBadge count={unreadCount} hasStale={hasStale} />

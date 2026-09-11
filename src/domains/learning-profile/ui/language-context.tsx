@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useCallback, useContext, type ReactNode } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -18,6 +18,7 @@ interface LanguageState {
     profiles: LearningProfile[];
     loading: boolean;
     setLanguage: (language: LanguageCode) => Promise<LearningProfile | null>;
+    activateLearningProfile: (learningProfileId: Id<"learningProfiles">) => Promise<LearningProfile | null>;
 }
 
 const LanguageContext = createContext<LanguageState | undefined>(undefined);
@@ -38,6 +39,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         return await createProfile({ learningLanguage: language });
     };
 
+    const activateLearningProfile = useCallback(async (learningProfileId: Id<"learningProfiles">) => {
+        const existing = profiles?.find((profile) => profile.learningProfileId === learningProfileId);
+        if (!existing) return null;
+        await setActiveProfile({ learningProfileId });
+        return existing;
+    }, [profiles, setActiveProfile]);
+
     return (
         <LanguageContext.Provider
             value={{
@@ -47,6 +55,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
                 profiles: profiles ?? [],
                 loading: !!user && (profiles === undefined || activeProfile === undefined),
                 setLanguage,
+                activateLearningProfile,
             }}
         >
             {children}

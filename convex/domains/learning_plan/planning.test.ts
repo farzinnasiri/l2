@@ -18,7 +18,8 @@ vi.mock("../../platform/ai/service", () => ({ structuredOutput: vi.fn() }));
 const modules = import.meta.glob("/convex/**/*.*s");
 const planning = api.domains.learning_plan.planning_interface;
 const claimTurn = internal.domains.learning_plan.planning_interface.claimTurn;
-const releaseTurn = internal.domains.learning_plan.planning_interface.releaseTurn;
+const releaseTurn =
+  internal.domains.learning_plan.planning_interface.releaseTurn;
 const finishTurn = internal.domains.learning_plan.planning_interface.finishTurn;
 
 async function account() {
@@ -55,18 +56,28 @@ async function saveTurn(
 ) {
   const token = crypto.randomUUID();
   const saved = await learner.mutation(claimTurn, {
-    learningProfileId: args.learningProfileId, expectedRevision: args.expectedRevision,
-    requestId: args.requestId, token, reportedGoalId: args.reportedGoalId,
+    learningProfileId: args.learningProfileId,
+    expectedRevision: args.expectedRevision,
+    requestId: args.requestId,
+    token,
+    reportedGoalId: args.reportedGoalId,
+    reportedCommitmentId: args.reportedCommitmentId,
   });
   if (saved) return saved;
   try {
     return await learner.mutation(finishTurn, { ...args, token });
   } finally {
-    await learner.mutation(releaseTurn, { learningProfileId: args.learningProfileId, token });
+    await learner.mutation(releaseTurn, {
+      learningProfileId: args.learningProfileId,
+      token,
+    });
   }
 }
 
-afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
 
 describe("Coordinated learning goals", () => {
   it("keeps all goals and shared time through proposal, agreement, and rebalancing", async () => {
@@ -81,11 +92,15 @@ describe("Coordinated learning goals", () => {
       });
     await propose(0, "capture", planningReply(null));
     expect(
-      (await learner.query(planning.get, { learningProfileId })).agreement
+      (await learner.query(planning.get, { learningProfileId, includeConversation: true })).agreement
         ?.reply.understanding.goals,
     ).toHaveLength(3);
     await propose(1, "first");
-    let saved = await learner.query(planning.get, { learningProfileId });
+    let saved = await learner.query(planning.get, { learningProfileId, includeConversation: true });
+    const summary = await learner.query(planning.get, { learningProfileId, includeConversation: false });
+    expect(summary).toEqual({ ...saved, turns: [] });
+    expect(saved.turns).toHaveLength(2);
+    expect(await learner.query(planning.get, { learningProfileId })).toEqual(saved);
     expect(saved.agreement?.agreed).toBeNull();
     expect(
       saved.agreement?.reply.understanding.goals.map((goal) => goal.id),
@@ -110,7 +125,7 @@ describe("Coordinated learning goals", () => {
       revisitWhen: "After the presentation",
     });
     await propose(3, "rebalance", planningReply(revised));
-    saved = await learner.query(planning.get, { learningProfileId });
+    saved = await learner.query(planning.get, { learningProfileId, includeConversation: true });
     expect(saved.agreement?.agreed?.weeklyMinutes).toBe(60);
     expect(saved.agreement?.proposal?.weeklyMinutes).toBe(30);
     await expect(
@@ -123,7 +138,7 @@ describe("Coordinated learning goals", () => {
       learningProfileId,
       expectedRevision: 4,
     });
-    saved = await learner.query(planning.get, { learningProfileId });
+    saved = await learner.query(planning.get, { learningProfileId, includeConversation: true });
     expect(saved.agreement?.agreed?.goals).toHaveLength(4);
     expect(plannedWeeklyMinutes(saved.agreement!.agreed!)).toBe(30);
     expect(
@@ -134,7 +149,7 @@ describe("Coordinated learning goals", () => {
     );
     await propose(0, "first"); // Retried delivery cannot duplicate a turn or roll back the plan.
     expect(
-      (await learner.query(planning.get, { learningProfileId })).turns,
+      (await learner.query(planning.get, { learningProfileId, includeConversation: true })).turns,
     ).toHaveLength(3);
   });
 
@@ -154,7 +169,7 @@ describe("Coordinated learning goals", () => {
       targetDate: "2026-10-02",
     };
     await learner.mutation(planning.changeDate, edit);
-    let saved = await learner.query(planning.get, { learningProfileId });
+    let saved = await learner.query(planning.get, { learningProfileId, includeConversation: true });
     expect(
       saved.agreement?.proposal?.goals.find((goal) => goal.id === "work")
         ?.targetDate,
@@ -174,6 +189,13 @@ describe("Coordinated learning goals", () => {
       learner.mutation(planning.changeDate, {
         ...edit,
         expectedRevision: 2,
+        targetDate: "2026-09-19",
+      }),
+    ).rejects.toThrow("after its goal date");
+    await expect(
+      learner.mutation(planning.changeDate, {
+        ...edit,
+        expectedRevision: 2,
         goalId: "missing",
       }),
     ).rejects.toThrow("current proposal");
@@ -186,7 +208,7 @@ describe("Coordinated learning goals", () => {
       learningProfileId,
       expectedRevision: 2,
     });
-    saved = await learner.query(planning.get, { learningProfileId });
+    saved = await learner.query(planning.get, { learningProfileId, includeConversation: true });
     expect(
       saved.agreement?.agreed?.goals.find((goal) => goal.id === "work")
         ?.targetDate,
@@ -213,6 +235,7 @@ describe("Coordinated learning goals", () => {
       requestId: "attempt",
       content: "I answered one question, but froze on the next.",
       reportedGoalId: "work",
+      reportedCommitmentId: "answer-live-question",
       reply: planningReply(null),
     });
     await t.run(async (ctx) => {
@@ -226,20 +249,27 @@ describe("Coordinated learning goals", () => {
       expect((await ctx.db.get(learningProfileId))?.proficiency).toBe(2);
       expect(await ctx.db.query("activityEvidence").take(1)).toHaveLength(0);
     });
-    const saved = await learner.query(planning.get, { learningProfileId });
+    const saved = await learner.query(planning.get, { learningProfileId, includeConversation: true });
     expect(saved.attempts).toMatchObject([
       {
         goalId: "work",
+        commitmentId: "answer-live-question",
+        commitmentTitle:
+          "Ask a colleague for one unprepared presentation question",
         proof: coordinatedPlan().goals[0].proof,
         report: "I answered one question, but froze on the next.",
       },
     ]);
+    expect(saved.turns.at(-1)).toMatchObject({
+      reportedGoalId: "work",
+      reportedCommitmentId: "answer-live-question",
+    });
     expect(saved.agreement?.agreed).toEqual(coordinatedPlan());
     expect(saved.agreement?.proposal).toBeNull();
     await expect(
       t
         .withIdentity({ subject: "stranger", tokenIdentifier: "test|stranger" })
-        .query(planning.get, { learningProfileId }),
+        .query(planning.get, { learningProfileId, includeConversation: true }),
     ).rejects.toThrow();
     await expect(
       t
@@ -257,7 +287,7 @@ describe("Coordinated learning goals", () => {
       }),
     ).rejects.toThrow();
     expect(
-      (await learner.query(planning.get, { learningProfileId })).attempts,
+      (await learner.query(planning.get, { learningProfileId, includeConversation: true })).attempts,
     ).toHaveLength(1);
   });
 
@@ -278,7 +308,7 @@ describe("Coordinated learning goals", () => {
       learningProfileId,
       expectedRevision: 2,
     });
-    const restarted = await learner.query(planning.get, { learningProfileId });
+    const restarted = await learner.query(planning.get, { learningProfileId, includeConversation: true });
     expect(restarted.agreement?.agreed).toEqual(coordinatedPlan());
     expect(restarted.agreement?.proposal).toBeNull();
     expect(restarted.agreement?.reply.understanding.goals).toEqual([]);
@@ -316,7 +346,7 @@ describe("Coordinated learning goals", () => {
       reply: replacement,
     });
     expect(
-      (await learner.query(planning.get, { learningProfileId })).agreement
+      (await learner.query(planning.get, { learningProfileId, includeConversation: true })).agreement
         ?.agreed,
     ).toEqual(coordinatedPlan());
     await learner.mutation(planning.agree, {
@@ -324,7 +354,7 @@ describe("Coordinated learning goals", () => {
       expectedRevision: 4,
     });
     expect(
-      (await learner.query(planning.get, { learningProfileId })).agreement
+      (await learner.query(planning.get, { learningProfileId, includeConversation: true })).agreement
         ?.agreed?.title,
     ).toBe("A new direction");
     const newHistory = await learner.query(planning.conversation, {
@@ -359,6 +389,21 @@ describe("Coordinated learning goals", () => {
     badGrouping.plan!.goals[0].supportsGoalIds = ["missing"];
     expect(() => validatePlanningReply(badGrouping)).toThrow(
       "other saved goals",
+    );
+    const invalidCommitment = planningReply();
+    invalidCommitment.plan!.commitments![0].targetDate = "2026-02-30";
+    expect(() => validatePlanningReply(invalidCommitment)).toThrow(
+      "valid calendar dates",
+    );
+    const waitingCommitment = planningReply();
+    waitingCommitment.plan!.commitments!.push({
+      ...waitingCommitment.plan!.commitments![1],
+      id: "waiting-step",
+      goalId: "films",
+      targetDate: "2026-09-21",
+    });
+    expect(() => validatePlanningReply(waitingCommitment)).toThrow(
+      "active goals",
     );
   });
 
@@ -415,58 +460,120 @@ describe("Coordinated learning goals", () => {
       entered.resolve();
       return generated.promise;
     });
-    const args = { learningProfileId, expectedRevision: 0, requestId: "overlap", content: "My goals" };
-    const action = api.domains.learning_plan.plan_with_l2_actions_interface.sendDraftTurn;
+    const args = {
+      learningProfileId,
+      expectedRevision: 0,
+      requestId: "overlap",
+      content: "My goals",
+    };
+    const action =
+      api.domains.learning_plan.plan_with_l2_actions_interface.sendDraftTurn;
     const first = learner.action(action, args);
     await entered.promise;
-    await expect(learner.action(action, args)).rejects.toThrow("PLANNING_TURN_IN_PROGRESS");
+    await expect(learner.action(action, args)).rejects.toThrow(
+      "PLANNING_TURN_IN_PROGRESS",
+    );
     generated.resolve(planningReply());
     await first;
     for (let revision = 1; revision <= 11; revision++) {
-      await saveTurn(learner, { ...args, expectedRevision: revision, requestId: `later-${revision}`, reply: planningReply() });
+      await saveTurn(learner, {
+        ...args,
+        expectedRevision: revision,
+        requestId: `later-${revision}`,
+        reply: planningReply(),
+      });
     }
-    await expect(learner.action(action, args)).resolves.toEqual(planningReply());
+    await expect(learner.action(action, args)).resolves.toEqual(
+      planningReply(),
+    );
     expect(structuredOutput).toHaveBeenCalledTimes(1);
     await t.run(async (ctx) => {
       expect((await ctx.db.query("aiUsage").unique())?.count).toBe(1);
-      expect(await ctx.db.query("learningPlanTurns").collect()).toHaveLength(12);
+      expect(await ctx.db.query("learningPlanTurns").collect()).toHaveLength(
+        12,
+      );
       expect(await ctx.db.query("learningPlanTurnClaims").unique()).toBeNull();
     });
   });
 
   it("keeps the saved plan intact on an incomplete AI reply and releases the claim for a retry", async () => {
     const { t, learner, learningProfileId } = await account();
-    await saveTurn(learner, { learningProfileId, expectedRevision: 0, requestId: "initial", content: "My goals", reply: planningReply() });
-    await learner.mutation(planning.agree, { learningProfileId, expectedRevision: 1 });
+    await saveTurn(learner, {
+      learningProfileId,
+      expectedRevision: 0,
+      requestId: "initial",
+      content: "My goals",
+      reply: planningReply(),
+    });
+    await learner.mutation(planning.agree, {
+      learningProfileId,
+      expectedRevision: 1,
+    });
     const incomplete = planningReply();
-    incomplete.plan!.goals = incomplete.plan!.goals.filter((goal) => goal.id !== "work");
+    incomplete.plan!.goals = incomplete.plan!.goals.filter(
+      (goal) => goal.id !== "work",
+    );
     incomplete.plan!.activities[0].goalIds = ["friends"];
     incomplete.plan!.checkIn.goalId = "friends";
-    vi.mocked(structuredOutput).mockResolvedValueOnce(incomplete).mockResolvedValueOnce(planningReply());
-    const args = { learningProfileId, expectedRevision: 2, requestId: "retry", content: "Review my plan" };
-    const action = api.domains.learning_plan.plan_with_l2_actions_interface.sendDraftTurn;
-    await expect(learner.action(action, args)).rejects.toThrow("omitted a saved goal");
-    const saved = await learner.query(planning.get, { learningProfileId });
+    vi.mocked(structuredOutput)
+      .mockResolvedValueOnce(incomplete)
+      .mockResolvedValueOnce(planningReply());
+    const args = {
+      learningProfileId,
+      expectedRevision: 2,
+      requestId: "retry",
+      content: "Review my plan",
+    };
+    const action =
+      api.domains.learning_plan.plan_with_l2_actions_interface.sendDraftTurn;
+    await expect(learner.action(action, args)).rejects.toThrow(
+      "omitted a saved goal",
+    );
+    const saved = await learner.query(planning.get, { learningProfileId, includeConversation: true });
     expect(saved.agreement?.agreed).toEqual(coordinatedPlan());
     expect(saved.agreement?.revision).toBe(2);
     expect(saved.turns).toHaveLength(1);
-    expect(await t.run((ctx) => ctx.db.query("learningPlanTurnClaims").unique())).toBeNull();
+    expect(
+      await t.run((ctx) => ctx.db.query("learningPlanTurnClaims").unique()),
+    ).toBeNull();
     await learner.action(action, args);
-    expect((await learner.query(planning.get, { learningProfileId })).agreement?.revision).toBe(3);
+    expect(
+      (await learner.query(planning.get, { learningProfileId, includeConversation: true })).agreement
+        ?.revision,
+    ).toBe(3);
   });
 
   it("recovers an abandoned claim without letting its worker save or release the replacement", async () => {
     const { t, learner, learningProfileId } = await account();
-    const args = { learningProfileId, expectedRevision: 0, requestId: "abandoned" };
+    const args = {
+      learningProfileId,
+      expectedRevision: 0,
+      requestId: "abandoned",
+    };
     await learner.mutation(claimTurn, { ...args, token: "old" });
     vi.setSystemTime(Date.now() + 16 * 60 * 1000);
     await learner.mutation(claimTurn, { ...args, token: "replacement" });
-    await expect(learner.mutation(finishTurn, { ...args, token: "old", content: "Old reply", reply: planningReply() }))
-      .rejects.toThrow("PLANNING_CLAIM_EXPIRED");
+    await expect(
+      learner.mutation(finishTurn, {
+        ...args,
+        token: "old",
+        content: "Old reply",
+        reply: planningReply(),
+      }),
+    ).rejects.toThrow("PLANNING_CLAIM_EXPIRED");
     await learner.mutation(releaseTurn, { learningProfileId, token: "old" });
-    expect((await t.run((ctx) => ctx.db.query("learningPlanTurnClaims").unique()))?.token).toBe("replacement");
-    await learner.mutation(finishTurn, { ...args, token: "replacement", content: "Current reply", reply: planningReply() });
-    expect((await learner.query(planning.get, { learningProfileId })).turns).toHaveLength(1);
+    expect(
+      (await t.run((ctx) => ctx.db.query("learningPlanTurnClaims").unique()))
+        ?.token,
+    ).toBe("replacement");
+    await learner.mutation(finishTurn, {
+      ...args,
+      token: "replacement",
+      content: "Current reply",
+      reply: planningReply(),
+    });
+    expect(
+      (await learner.query(planning.get, { learningProfileId, includeConversation: true })).turns,
+    ).toHaveLength(1);
   });
-
 });

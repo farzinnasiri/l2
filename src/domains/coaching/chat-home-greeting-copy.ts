@@ -1,9 +1,9 @@
-import type { AdaptivePhrase } from "../adaptive-copy";
-import { selectPhrase } from "../adaptive-copy";
-import type { LanguageCode } from "../languages";
+import type { AdaptivePhrase } from "@/domains/learning-profile/adaptive-copy";
+import { selectPhrase } from "@/domains/learning-profile/adaptive-copy";
+import type { LanguageCode } from "@/domains/learning-profile/languages";
 
-/** Home-only authored greeting variants, kept out of the shared chrome bundle. */
-export const HOME_GREETING_COPY = {
+/** Chat Home-only authored greeting variants, kept out of shared chrome. */
+export const CHAT_HOME_GREETING_COPY = {
   "greeting.morning.heyyyNamed": {
     en: "Heyyy, {name}. Good morning ☀️",
     minLevel: 3,
@@ -296,14 +296,14 @@ export const HOME_GREETING_COPY = {
   },
 } satisfies Record<string, AdaptivePhrase>;
 
-export type HomeGreetingCopyId = keyof typeof HOME_GREETING_COPY;
+export type ChatHomeGreetingCopyId = keyof typeof CHAT_HOME_GREETING_COPY;
 
-export function resolveHomeGreeting(
-  id: HomeGreetingCopyId,
+export function resolveChatHomeGreeting(
+  id: ChatHomeGreetingCopyId,
   language: LanguageCode,
   proficiencyLevel: number,
 ) {
-  return selectPhrase(HOME_GREETING_COPY[id], language, proficiencyLevel);
+  return selectPhrase(CHAT_HOME_GREETING_COPY[id], language, proficiencyLevel);
 }
 
 export function fillGreetingPlaceholders(

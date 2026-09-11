@@ -1,29 +1,27 @@
 "use client";
 
-import { useState } from "react";
-import type { ReactNode } from "react";
+import { forwardRef, useState } from "react";
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Loader2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CONTROL_PILL } from "@/constants/ui";
+import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
 import { cn } from "@/lib/utils";
 
 export const SESSION_SETUP_STAGE_VARIANTS = {
   enter: (direction: number) => ({
     opacity: 0,
     transform: direction === 0 ? "translateX(0px)" : `translateX(${direction > 0 ? 16 : -16}px)`,
-    filter: direction === 0 ? "blur(0px)" : "blur(2px)",
   }),
-  center: { opacity: 1, transform: "translateX(0px)", filter: "blur(0px)" },
+  center: { opacity: 1, transform: "translateX(0px)" },
   exit: (direction: number) => ({
     opacity: 0,
     transform: direction === 0 ? "translateX(0px)" : `translateX(${direction > 0 ? -12 : 12}px)`,
-    filter: direction === 0 ? "blur(0px)" : "blur(1.5px)",
   }),
 };
 
 export const SESSION_SETUP_STAGE_TRANSITION = {
-  duration: 0.2,
+  duration: 0.22,
   ease: [0.22, 1, 0.36, 1] as [number, number, number, number],
 };
 
@@ -41,35 +39,37 @@ export function useSessionSetupDirection<T extends string>(stage: T, stages: rea
 
 export function SessionSetupShell({
   children,
-  onBack,
-  backDisabled = false,
+  onExit,
+  exitDisabled = false,
+  progress,
   className,
 }: {
   children: ReactNode;
-  onBack: () => void;
-  backDisabled?: boolean;
+  onExit: () => void;
+  exitDisabled?: boolean;
+  progress?: { steps: readonly string[]; activeStep: number } | null;
   className?: string;
 }) {
-  const reduceMotion = useReducedMotion();
   return (
-    <motion.div
-      layout="position"
-      transition={{ layout: { duration: reduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] } }}
-      className={cn("mx-auto flex w-full max-w-2xl flex-col gap-5", className)}
-    >
-      <div className="flex min-h-11 items-center px-1">
+    <div className={cn("mx-auto flex h-full min-h-0 w-full max-w-2xl flex-1 flex-col gap-4", className)}>
+      <div className="flex min-h-11 shrink-0 items-center px-1">
         <button
           type="button"
-          onClick={onBack}
-          disabled={backDisabled}
+          onClick={onExit}
+          disabled={exitDisabled}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-40"
         >
           <ArrowLeft className="size-4" />
-          Back
+          Back to Home
         </button>
       </div>
-      {children}
-    </motion.div>
+      {progress ? (
+        <div className="shrink-0">
+          <SessionSetupProgress steps={progress.steps} activeStep={progress.activeStep} />
+        </div>
+      ) : null}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">{children}</div>
+    </div>
   );
 }
 
@@ -81,19 +81,64 @@ export function SessionSetupProgress({
   activeStep: number;
 }) {
   return (
-    <div className="grid gap-1.5 px-1" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
-      {steps.map((step, index) => (
-        <div key={step} className="min-w-0">
-          <div className={cn("h-1 rounded-full transition-colors", index <= activeStep ? "bg-primary" : "bg-muted")} />
-          <span className={cn(
-            "mt-1.5 hidden truncate text-[10px] font-medium sm:block",
-            index === activeStep ? "text-foreground" : index < activeStep ? "text-primary" : "text-muted-foreground/55",
-          )}>
-            {step}
-          </span>
-        </div>
-      ))}
-    </div>
+    <nav aria-label="Setup progress" className="px-1">
+      <ol className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+        {steps.map((step, index) => {
+          const isCurrent = index === activeStep;
+          const isComplete = index < activeStep;
+          return (
+            <li key={step} className="min-w-0">
+              <div
+                className={cn("h-1 rounded-full transition-colors", isCurrent || isComplete ? "bg-primary" : "bg-muted")}
+                aria-hidden="true"
+              />
+              <span
+                className={cn(
+                  "mt-1.5 block truncate text-[10px] font-medium",
+                  isCurrent ? "text-foreground" : isComplete ? "text-primary" : "text-muted-foreground/55",
+                )}
+                aria-current={isCurrent ? "step" : undefined}
+              >
+                {step}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+export const SessionSetupStage = forwardRef<
+  HTMLElement,
+  Omit<ComponentPropsWithoutRef<typeof motion.section>, "custom"> & {
+    direction: number;
+  }
+>(function SessionSetupStage({ children, className, direction, ...props }, ref) {
+  return (
+    <motion.section
+      ref={ref}
+      custom={direction}
+      variants={SESSION_SETUP_STAGE_VARIANTS}
+      initial="enter"
+      animate="center"
+      exit="exit"
+      transition={SESSION_SETUP_STAGE_TRANSITION}
+      tabIndex={-1}
+      className={cn(SURFACE_CARD, "overflow-hidden p-5 outline-none", className)}
+      {...props}
+    >
+      {children}
+    </motion.section>
+  );
+});
+SessionSetupStage.displayName = "SessionSetupStage";
+
+export function SessionSetupHeading({ children }: { children: ReactNode }) {
+  return (
+    <h2 autoFocus tabIndex={-1} className="text-xl font-bold tracking-tight outline-none">
+      {children}
+    </h2>
   );
 }
 
@@ -102,23 +147,109 @@ export function SessionSetupActions({
   onContinue,
   continueLabel = "Continue",
   continueDisabled = false,
+  showBack = true,
   busy = false,
 }: {
-  onBack: () => void;
+  onBack?: () => void;
   onContinue: () => void;
   continueLabel?: string;
   continueDisabled?: boolean;
+  showBack?: boolean;
   busy?: boolean;
 }) {
   return (
     <div className="mt-6 flex gap-2 border-t border-border/60 pt-4">
-      <Button type="button" variant="outline" className="h-11 flex-1 rounded-full" onClick={onBack} disabled={busy}>
-        Back
-      </Button>
+      {showBack && onBack ? (
+        <Button type="button" variant="outline" className="h-11 flex-1 rounded-full" onClick={onBack} disabled={busy}>
+          Back
+        </Button>
+      ) : null}
       <Button type="button" className="h-11 flex-1 rounded-full" onClick={onContinue} disabled={busy || continueDisabled}>
         {continueLabel}
       </Button>
     </div>
+  );
+}
+
+export function SessionSetupStatus({
+  title,
+  detail,
+  error,
+  steps,
+  activeStep = 0,
+  onBack,
+  onRetry,
+}: {
+  title: string;
+  detail?: string;
+  error?: string | null;
+  steps?: ReadonlyArray<{ id: string; label: string }>;
+  activeStep?: number;
+  onBack?: () => void;
+  onRetry?: () => void;
+}) {
+  return (
+    <section className={cn(SURFACE_CARD, "p-5")}>
+      <div className="flex items-start gap-3">
+        <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-soft-foreground">
+          {error ? <TriangleAlert className="size-5 text-destructive" /> : <Loader2 className="size-5 animate-spin" />}
+        </div>
+        <div className="min-w-0">
+          <p className="font-semibold">{title}</p>
+          {detail ? <p className="mt-0.5 truncate text-sm text-muted-foreground">{detail}</p> : null}
+        </div>
+      </div>
+
+      {error ? (
+        <p role="alert" className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+
+      {steps && !error ? (
+        <ol className="mt-5 space-y-2">
+          {steps.map((step, index) => {
+            const isDone = index < activeStep;
+            const isCurrent = index === activeStep;
+            return (
+              <li
+                key={step.id}
+                className={cn(
+                  "flex items-center gap-3 text-sm transition-colors",
+                  isDone || isCurrent ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
+                <span className="grid size-5 shrink-0 place-items-center">
+                  {isDone ? (
+                    <Check className="size-3.5 text-primary" strokeWidth={2.5} />
+                  ) : isCurrent ? (
+                    <span className="size-1.5 animate-pulse rounded-full bg-primary" />
+                  ) : (
+                    <span className="size-1.5 rounded-full bg-border" />
+                  )}
+                </span>
+                {step.label}
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+
+      {error && (onBack || onRetry) ? (
+        <div className="mt-6 flex gap-2">
+          {onBack ? (
+            <Button type="button" variant="outline" className="h-11 flex-1 rounded-full" onClick={onBack}>
+              Back
+            </Button>
+          ) : null}
+          {onRetry ? (
+            <Button type="button" className="h-11 flex-1 rounded-full" onClick={onRetry}>
+              Try again
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }
 

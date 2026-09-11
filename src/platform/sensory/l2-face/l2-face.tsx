@@ -147,7 +147,7 @@ function randomBlinkDelay(firstBlink: boolean) {
 
 export type L2FaceColors = { outer: string; inner: string; surface: string };
 
-function expressionStyle(expression: L2Expression, colors?: L2FaceColors): FaceStyle {
+function expressionStyle(expression: L2Expression, colors?: L2FaceColors, gaze?: { x: number; y: number }): FaceStyle {
   const state = states[expression];
   const palette = colors ?? state.colors;
   return {
@@ -165,6 +165,8 @@ function expressionStyle(expression: L2Expression, colors?: L2FaceColors): FaceS
     "--face-rotation-x": `${state.face.rotationX}deg`,
     "--face-rotation-y": `${state.face.rotationY}deg`,
     "--face-rotation-z": `${state.face.rotationZ}deg`,
+    "--gaze-x": `${(gaze?.x ?? 0) * 8}%`,
+    "--gaze-y": `${(gaze?.y ?? 0) * 8}%`,
   };
 }
 
@@ -175,6 +177,7 @@ export function L2Face({
   size = "card",
   className,
   colors,
+  gaze,
   onExpressionChange,
 }: {
   expression?: L2Expression;
@@ -183,6 +186,7 @@ export function L2Face({
   size?: "dock" | "guide" | "header" | "presence" | "companion" | "card";
   className?: string;
   colors?: L2FaceColors;
+  gaze?: { x: number; y: number };
   onExpressionChange?: (expression: L2Expression, index: number) => void;
 }) {
   const [index, setIndex] = useState(0);
@@ -246,7 +250,7 @@ export function L2Face({
       className={cn(styles.face, styles[size], className)}
       data-expression={expression}
       data-blink={blinkPattern ?? undefined}
-      style={expressionStyle(expression, colors)}
+      style={expressionStyle(expression, colors, gaze)}
       role="img"
       aria-label={`L2 looks ${L2_EXPRESSION_LABELS[expression].toLowerCase()}`}
     >

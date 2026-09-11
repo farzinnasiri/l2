@@ -49,7 +49,7 @@
   grid-template-areas: "left . right";
   justify-content: center;
   padding-bottom: 12%;
-  transform: rotateX(var(--face-rotation-x)) rotateY(var(--face-rotation-y)) rotateZ(var(--face-rotation-z));
+  transform: translate3d(var(--gaze-x), var(--gaze-y), 0) rotateX(var(--face-rotation-x)) rotateY(var(--face-rotation-y)) rotateZ(var(--face-rotation-z));
   transition: transform 700ms var(--ease-expression);
 }
 

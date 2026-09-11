@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { animate, motion, type PanInfo, useMotionValue, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
+
 
 const EDGE_GAP = 16;
 const DEFAULT_TOP_RATIO = 0.28;
@@ -37,6 +38,18 @@ export type L2CompanionAnchor = {
   top: number;
   size: number;
 };
+
+export function companionEdgePlacement(width: number, height: number, preference = readStoredPosition()) {
+  const availableWidth = Math.max(0, window.innerWidth - width - EDGE_GAP * 2);
+  const availableSideHeight = Math.max(0, maxSideTop(height) - EDGE_GAP);
+  const left = preference.edge === "top"
+    ? EDGE_GAP + availableWidth * preference.offsetRatio
+    : preference.edge === "left"
+      ? EDGE_GAP
+      : EDGE_GAP + availableWidth;
+  const top = preference.edge === "top" ? EDGE_GAP : EDGE_GAP + availableSideHeight * preference.offsetRatio;
+  return { left, top, edge: preference.edge, size: width };
+}
 
 function readStoredPosition(): StoredPosition {
   try {
@@ -87,13 +100,13 @@ export function DraggableL2Companion({
   const [settling, setSettling] = useState(false);
   const hiddenWhileExpanded = Boolean(expanded && !dragEnabled);
 
-  const moveTo = useCallback((nextX: number, nextY: number) => {
+  const moveTo = useCallback((nextX: number, nextY: number, duration = 0.16) => {
     const movementSequence = ++movementSequenceRef.current;
     x.stop();
     y.stop();
     setSettling(true);
 
-    if (reduceMotion) {
+    if (reduceMotion || duration <= 0) {
       x.set(nextX);
       y.set(nextY);
       setSettling(false);
@@ -101,35 +114,30 @@ export function DraggableL2Companion({
     }
 
     void Promise.all([
-      animate(x, nextX, { duration: 0.16, ease: [0.22, 1, 0.36, 1] }),
-      animate(y, nextY, { duration: 0.16, ease: [0.22, 1, 0.36, 1] }),
+      animate(x, nextX, { duration, ease: [0.22, 1, 0.36, 1] }),
+      animate(y, nextY, { duration, ease: [0.22, 1, 0.36, 1] }),
     ]).then(() => {
       if (movementSequenceRef.current === movementSequence) setSettling(false);
     });
   }, [reduceMotion, x, y]);
 
-  const placeFromPreference = useCallback((preference: StoredPosition) => {
+  const placeFromPreference = useCallback((preference: StoredPosition, duration = 0.16) => {
     const width = companionRef.current?.offsetWidth ?? 82;
     const height = companionRef.current?.offsetHeight ?? 82;
-    const availableWidth = Math.max(0, window.innerWidth - width - EDGE_GAP * 2);
-    const availableSideHeight = Math.max(0, maxSideTop(height) - EDGE_GAP);
-    const x = preference.edge === "top"
-      ? EDGE_GAP + availableWidth * preference.offsetRatio
-      : preference.edge === "left"
-        ? EDGE_GAP
-        : EDGE_GAP + availableWidth;
-    const y = preference.edge === "top" ? EDGE_GAP : EDGE_GAP + availableSideHeight * preference.offsetRatio;
-    moveTo(x, y);
-    onAnchorChange?.({ edge: preference.edge, left: x, top: y, size: width });
+    const next = companionEdgePlacement(width, height, preference);
+    moveTo(next.left, next.top, duration);
+    onAnchorChange?.({ edge: next.edge, left: next.left, top: next.top, size: next.size });
   }, [moveTo, onAnchorChange]);
 
-  useEffect(() => {
-    const preference = readStoredPosition();
-    placeFromPreference(preference);
+  useLayoutEffect(() => {
     setDragEnabled(window.innerWidth >= 640);
+    placeFromPreference(readStoredPosition(), 0);
     setReady(true);
+  }, [placeFromPreference]);
+
+  useEffect(() => {
     const handleResize = () => {
-      placeFromPreference(readStoredPosition());
+      placeFromPreference(readStoredPosition(), 0);
       setDragEnabled(window.innerWidth >= 640);
     };
     window.addEventListener("resize", handleResize);
@@ -227,6 +235,7 @@ export function DraggableL2Companion({
         onTap={activateFromTap}
         onKeyDown={activateFromKeyboard}
         style={{ x, y }}
+        initial={false}
         animate={{ opacity: ready && !hiddenWhileExpanded ? 1 : 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
         className={cn(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAction, useMutation } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -17,6 +17,9 @@ import {
   LEARNING_TARGET_CATEGORIES,
 } from "@/domains/guided-learning/learning-target-catalog";
 import { pickSituationVariation, pickSurpriseSituation } from "@/domains/roleplay/surprise-situations";
+import { createLatestRequestGate } from "@/domains/coaching/client/latest-request";
+
+export type RoleplaySuggestionResult = { ok: true } | { ok: false; stale?: boolean };
 
 type SituationBucket = {
   id: string;
@@ -65,7 +68,7 @@ export function useRoleplaySetup({
   const [showAdjust, setShowAdjust] = useState(false);
   const [suggestionAction, setSuggestionAction] = useState<SituationSuggestionAction>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sceneBuildingStep, setSceneBuildingStep] = useState(0);
+  const suggestionGateRef = useRef(createLatestRequestGate());
   const selectedBucket = situationBuckets.find((bucket) => bucket.id === bucketId) ?? situationBuckets[1];
   const selectedScene = selectedBucket.scenes.find((scene) => scene.id === selectedSceneId) ?? selectedBucket.scenes[0];
   const selectedDifficulty = difficultyOptions.find((option) => option.id === difficulty) ?? difficultyOptions[1];
@@ -88,29 +91,23 @@ export function useRoleplaySetup({
   const situationLabel = learningFocus?.label ?? (trimmedCustomSituation || selectedScene.title);
   const setupSummary = `${selectedDifficulty.label} · ${explicitCast ? selectedCast.label : "Auto scene shape"}`;
 
-  useEffect(() => {
-    if (stage !== "generating") {
-      setSceneBuildingStep(0);
-      return;
-    }
-    const timers = [
-      window.setTimeout(() => setSceneBuildingStep(1), 3_000),
-      window.setTimeout(() => setSceneBuildingStep(2), 7_500),
-      window.setTimeout(() => setSceneBuildingStep(3), 12_500),
-    ];
-    return () => timers.forEach(window.clearTimeout);
-  }, [stage]);
+  useEffect(() => () => suggestionGateRef.current.invalidate(), []);
+
+  const cancelSuggestions = () => {
+    suggestionGateRef.current.invalidate();
+    setSuggestionAction(null);
+  };
 
   const selectBucket = (nextBucketId: string) => {
     const nextBucket = situationBuckets.find((bucket) => bucket.id === nextBucketId);
     if (!nextBucket) return;
+    cancelSuggestions();
     setBucketId(nextBucket.id);
     setSelectedSceneId(nextBucket.scenes[0]?.id ?? "");
     setCustomSituation("");
   };
 
   const start = async () => {
-    setSceneBuildingStep(0);
     setStage("generating");
     setError(null);
     try {
@@ -137,22 +134,28 @@ export function useRoleplaySetup({
   const requestSituation = async (
     action: Exclude<SituationSuggestionAction, null>,
     request: { bucket?: string; baseSituation: string; variation?: { timing: string; socialContext: string; friction: string } },
-  ) => {
+  ): Promise<RoleplaySuggestionResult> => {
+    const pending = suggestionGateRef.current.start();
     setSuggestionAction(action);
     setError(null);
     try {
-      setCustomSituation(await suggestSituation({
+      const nextSituation = await suggestSituation({
         clientRequestId: crypto.randomUUID(),
         coachSessionId,
         mode: action,
         bucket: request.bucket,
         baseSituation: request.baseSituation,
         variation: request.variation,
-      }));
+      });
+      if (!pending.isCurrent()) return { ok: false, stale: true };
+      setCustomSituation(nextSituation);
+      return { ok: true };
     } catch (suggestionError) {
+      if (!pending.isCurrent()) return { ok: false, stale: true };
       setError(suggestionError instanceof Error ? suggestionError.message : "Could not shape this roleplay moment.");
+      return { ok: false };
     } finally {
-      setSuggestionAction(null);
+      if (pending.isCurrent()) setSuggestionAction(null);
     }
   };
 
@@ -179,13 +182,13 @@ export function useRoleplaySetup({
     setShowAdjust,
     suggestionAction,
     error,
-    sceneBuildingStep,
     selectedBucket,
     selectedSkillCategory,
     trimmedCustomSituation,
     isSuggesting,
     situationLabel,
     setupSummary,
+    cancelSuggestions,
     selectBucket,
     start,
     surprise: () => {

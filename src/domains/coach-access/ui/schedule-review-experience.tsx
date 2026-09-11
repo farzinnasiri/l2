@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useMutation } from "convex/react";
+import { createPortal } from "react-dom";
+import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import {
   ArrowLeft,
@@ -59,6 +60,7 @@ import {
 } from "../schedule-review-copy";
 import { CommitmentStep, TimeMatrixStep } from "./coach-schedule-steps";
 import { useAutoOverlay } from "@/platform/browser/auto-overlay-provider";
+import { FEATURES } from "@/constants/features";
 
 export type ScheduleReviewData = Extract<
   FunctionReturnType<typeof api.domains.coach_access.schedule_review_interface.get>,
@@ -296,14 +298,109 @@ function L2SpeechBubble({
   );
 }
 
+function ScheduleReviewCue({ container, children }: { container?: HTMLElement | null; children: React.ReactNode }) {
+  if (container === undefined) return children;
+  return container ? createPortal(children, container) : null;
+}
+
+export function ScheduleReviewSurface({
+  learningProfileId,
+  learnerName,
+  enabled = true,
+  showCue = true,
+  onRecommendationChange,
+  cueContainer,
+}: {
+  learningProfileId: Id<"learningProfiles"> | null;
+  learnerName?: string | null;
+  enabled?: boolean;
+  showCue?: boolean;
+  onRecommendationChange?: (recommended: boolean) => void;
+  cueContainer?: HTMLElement | null;
+}) {
+  const [presentationNow] = useState(() => Date.now());
+  const trackedEvaluation = useRef<string | null>(null);
+  const result = useQuery(
+    api.domains.coach_access.schedule_review_interface.get,
+    FEATURES.COACH_SCHEDULE_REVIEW_ENABLED && enabled && learningProfileId
+      ? { learningProfileId, presentationNow }
+      : "skip",
+  );
+
+  useEffect(() => {
+    if (!learningProfileId || !result) return;
+    const evaluationKey = [
+      learningProfileId,
+      result.status,
+      result.status === "recommended" ? result.recommendation.key : result.reason,
+      presentationNow,
+    ].join(":");
+    if (trackedEvaluation.current === evaluationKey) return;
+    trackedEvaluation.current = evaluationKey;
+
+    const diagnostics = result.diagnostics;
+    if (!diagnostics) return;
+    const event = createWideEvent("coach_schedule_review")
+      .set("coach_schedule_review.action", "evaluated")
+      .set("coach_schedule_review.eligible", result.status === "recommended")
+      .set(
+        "coach_schedule_review.reason",
+        result.status === "recommended" ? "recommended" : result.reason,
+      )
+      .set("coach_schedule_review.policy_version", diagnostics.policyVersion)
+      .set("coach_schedule.revision", diagnostics.scheduleRevision)
+      .set("coach_schedule_review.considered_outcomes", diagnostics.consideredOutcomes)
+      .set(
+        "coach_schedule_review.reused_historical_outcomes",
+        diagnostics.reusedHistoricalOutcomes,
+      )
+      .set("coach_schedule_fit.score", diagnostics.scheduleFitScore)
+      .set("coach_schedule_fit.observed_appointments", diagnostics.observedAppointments)
+      .set("coach_schedule_fit.attended_appointments", diagnostics.attendedAppointments)
+      .set("coach_schedule_fit.missed_appointments", diagnostics.missedAppointments)
+      .set("coach_schedule_fit.consecutive_misses", diagnostics.consecutiveMisses)
+      .set("coach_schedule_fit.observed_days", diagnostics.observedDays)
+      .set("coach_schedule_fit.missed_days", diagnostics.missedDays)
+      .set("coach_schedule.learning_profile_id", String(learningProfileId));
+    if (result.status === "recommended") {
+      event
+        .set("coach_schedule_review.kind", result.recommendation.kind)
+        .set("coach_schedule_review.recommendation_key", result.recommendation.key);
+    }
+    event.success().emit();
+  }, [learningProfileId, presentationNow, result]);
+
+  useEffect(() => {
+    if (!result) return;
+    onRecommendationChange?.(result.status === "recommended");
+  }, [onRecommendationChange, result]);
+
+  if (!learningProfileId || result?.status !== "recommended") return null;
+
+  return (
+    <ScheduleReviewExperience
+      key={result.recommendation.key}
+      learningProfileId={learningProfileId}
+      review={result}
+      learnerName={learnerName}
+      showCue={showCue}
+      cueContainer={cueContainer}
+    />
+  );
+}
+
 export function ScheduleReviewExperience({
   learningProfileId,
   review,
   learnerName,
+  showCue = true,
+  cueContainer,
 }: {
   learningProfileId: Id<"learningProfiles">;
   review: ScheduleReviewData;
   learnerName?: string | null;
+  showCue?: boolean;
+  cueContainer?: HTMLElement | null;
 }) {
   const respond = useMutation(api.domains.coach_access.schedule_review_interface.respond);
   const saveSchedule = useMutation(api.domains.coach_access.availability_interface.saveRecurringSchedule);
@@ -647,28 +744,30 @@ export function ScheduleReviewExperience({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      {!open && (
-        <section className="flex items-center gap-3 rounded-2xl border border-primary/25 bg-primary-surface px-4 py-3.5">
-          <L2Face expression="thinking" size="card" className="!size-14 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">
-              I think the days we planned together may need an adjustment.
-            </p>
-            <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
-              My suggestion is ready whenever you want to review it.
-            </p>
-          </div>
-          <DialogTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="shrink-0 bg-background"
-            >
-              Review
-            </Button>
-          </DialogTrigger>
-        </section>
+      {showCue && !open && (
+        <ScheduleReviewCue container={cueContainer}>
+          <section className="flex items-center gap-3 rounded-2xl border border-primary/25 bg-primary-surface px-4 py-3.5">
+            <L2Face expression="thinking" size="card" className="!size-14 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">
+                I think the days we planned together may need an adjustment.
+              </p>
+              <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                My suggestion is ready whenever you want to review it.
+              </p>
+            </div>
+            <DialogTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="shrink-0 bg-background"
+              >
+                Review
+              </Button>
+            </DialogTrigger>
+          </section>
+        </ScheduleReviewCue>
       )}
 
       <DialogContent

@@ -1,9 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from "react";
 import { useAuth } from "@/domains/identity/ui/auth-context";
-import { useConvexAuth, useConvex } from "convex/react";
-import { usePathname } from "next/navigation";
+import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
@@ -58,54 +57,33 @@ export function ReadingProvider({ children }: ReadingProviderProps) {
     const { user } = useAuth();
     const { learningProfileId } = useLanguage();
     const { isAuthenticated, isLoading: convexAuthLoading } = useConvexAuth();
-    const convex = useConvex();
-    const pathname = usePathname();
     const shouldQuery = !!user && isAuthenticated && !!learningProfileId;
-    const [navigationStatus, setNavigationStatus] = useState<{
-        unreadCount: number;
-        hasStale: boolean;
-    } | null>();
-    const requestId = useRef(0);
-    const inFlightRefresh = useRef<{ key: string; request: Promise<void> } | null>(null);
+    const [localDate, setLocalDate] = useState(getToday);
+    const navigationStatus = useQuery(
+        api.domains.reading.interface.navigationStatus,
+        shouldQuery ? { learningProfileId: learningProfileId!, localDate } : "skip",
+    );
 
     // State
     const [staleAcknowledged, setStaleAcknowledged] = useState(false);
 
-    const refreshUnreadCount = useCallback(() => {
-        if (!shouldQuery) {
-            requestId.current += 1;
-            inFlightRefresh.current = null;
-            setNavigationStatus(null);
-            return Promise.resolve();
-        }
-        const key = String(learningProfileId);
-        if (inFlightRefresh.current?.key === key) return inFlightRefresh.current.request;
-
-        const currentRequest = ++requestId.current;
-        const request = convex.query(api.domains.reading.interface.navigationStatus, {
-            learningProfileId: learningProfileId!,
-            localDate: getToday(),
-        })
-            .then((status) => {
-                if (currentRequest !== requestId.current) return;
-                setStaleAcknowledged(isStaleAcknowledgedToday(learningProfileId));
-                setNavigationStatus(status);
-            })
-            .catch((error) => {
-                if (currentRequest !== requestId.current) return;
-                console.error("Could not refresh reading status", error);
-                setNavigationStatus(null);
-            })
-            .finally(() => {
-                if (inFlightRefresh.current?.request === request) inFlightRefresh.current = null;
-            });
-        inFlightRefresh.current = { key, request };
-        return request;
-    }, [convex, learningProfileId, shouldQuery]);
+    // Convex keeps the count current after reading mutations. Refresh only the
+    // browser-owned date and dismissal; focus/navigation need no extra request.
+    const refreshUnreadCount = useCallback(async () => {
+        setLocalDate(getToday());
+        setStaleAcknowledged(isStaleAcknowledgedToday(learningProfileId));
+    }, [learningProfileId]);
 
     useEffect(() => {
         void refreshUnreadCount();
-    }, [pathname, refreshUnreadCount]);
+    }, [refreshUnreadCount]);
+
+    useEffect(() => {
+        const midnight = new Date();
+        midnight.setHours(24, 0, 0, 0);
+        const timer = window.setTimeout(() => void refreshUnreadCount(), midnight.getTime() - Date.now() + 100);
+        return () => window.clearTimeout(timer);
+    }, [localDate, refreshUnreadCount]);
 
     useEffect(() => {
         const handleFocus = () => void refreshUnreadCount();
@@ -115,7 +93,7 @@ export function ReadingProvider({ children }: ReadingProviderProps) {
 
     const unreadCount = navigationStatus?.unreadCount ?? 0;
     const hasStale = !!navigationStatus?.hasStale && !staleAcknowledged;
-    const isLoading = user ? convexAuthLoading || navigationStatus === undefined : false;
+    const isLoading = !!user && (convexAuthLoading || (shouldQuery && navigationStatus === undefined));
 
     // Acknowledge stale content (dismiss prompt)
     const acknowledgeStale = useCallback(() => {

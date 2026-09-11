@@ -6,6 +6,10 @@ import type { LanguageCode } from "../../../src/domains/learning-profile/languag
 import type { AppointmentEmailCopy } from "../../domains/coach_access/reminder_copy";
 import type { CoachEmailKind } from "../../domains/coach_access/reminder_policy";
 import { coachAppointmentReminderEmail } from "./coach_appointment_email";
+import {
+  learningPlanReminderEmail,
+  type LearningPlanReminderKind,
+} from "./learning_plan_reminder_email";
 
 const resend = new Resend(components.resend, {
   apiKey: env.RESEND_API_KEY,
@@ -34,5 +38,35 @@ export async function sendCoachAppointmentEmail(
     html: email.html,
     text: email.text,
     headers: [{ name: "X-Entity-Ref-ID", value: String(input.appointmentId) }],
+  });
+}
+
+export async function sendLearningPlanReminderEmail(
+  ctx: MutationCtx,
+  input: {
+    learningProfileId: Id<"learningProfiles">;
+    recipient: string;
+    kind: LearningPlanReminderKind;
+    displayName?: string;
+    language: LanguageCode;
+    goalId: string;
+    commitmentId: string;
+    commitmentTitle: string;
+    targetDate: string;
+  },
+) {
+  const email = learningPlanReminderEmail(input);
+  return await resend.sendEmail(ctx, {
+    from: env.COACH_REMINDER_FROM_EMAIL,
+    to: input.recipient,
+    subject: email.subject,
+    html: email.html,
+    text: email.text,
+    headers: [
+      {
+        name: "X-Entity-Ref-ID",
+        value: `${input.learningProfileId}:${input.commitmentId}:${input.targetDate}:${input.kind}`,
+      },
+    ],
   });
 }

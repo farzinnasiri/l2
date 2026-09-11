@@ -3,36 +3,38 @@
  * Toggle experimental or optional features on/off.
  */
 export const FEATURES = {
-    /** Optional learner expression preferences for direct conversations with L2 */
-    LANGUAGE_ARCHETYPES_ENABLED: true,
-    /** Experimental animated L2 coach identity */
-    COACH_FACE_ENABLED: true,
-    /** Let the floating L2 coach answer with validated page context */
-    OMNIPRESENT_COACH_AI_ENABLED: true,
-    /** Let L2 occasionally invite the learner into a Home conversation */
-    PROACTIVE_HOME_INVITATIONS_ENABLED: true,
-    /** Text-to-Speech functionality for terms and sentences */
-    TTS_ENABLED: true,
-    /** Import user-provided material into the shared reading experience */
-    READING_IMPORT_ENABLED: true,
-    /** Bring saved terms or a reading into a general coach conversation */
-    CONVERSATION_FOCUS_ENABLED: true,
-    /** Add L2's adaptive production assistance to supported chat composers */
-    ADAPTIVE_PRODUCTION_DOCK_ENABLED: true,
-    /** Generate a bounded visual prompt for supported scene-description practice */
-    SCENE_DESCRIPTION_ENABLED: true,
-    /** Wide event logging - only active in development */
-    WIDE_EVENTS_ENABLED: process.env.NODE_ENV === 'development',
-    /** Clerk owns email verification for email/password signups */
-    EMAIL_VERIFICATION_REQUIRED: false,
-    /** Let Learner State adapt appointment email tone and pause repeated reminders */
-    ADAPTIVE_COACH_EMAILS_ENABLED: true,
-    /** Let L2 recommend recurring Coach Schedule changes from attendance patterns */
-    COACH_SCHEDULE_REVIEW_ENABLED: true,
-    /** Ask once per local day how the learner feels and adapt L2 for that day */
-    DAILY_MOOD_CHECK_IN_ENABLED: true,
-    /** Pace the shared Everyday 1000 catalog through learner-owned ten-Term steps */
-    EVERYDAY_1000_ENABLED: true,
-    /** Coordinate saved goals through one agreed time budget and plan */
-    COORDINATED_LEARNING_PLAN_ENABLED: true,
+  /** Optional learner expression preferences for direct conversations with L2 */
+  LANGUAGE_ARCHETYPES_ENABLED: true,
+  /** Experimental animated L2 coach identity */
+  COACH_FACE_ENABLED: true,
+  /** Let the floating L2 coach answer with validated page context */
+  OMNIPRESENT_COACH_AI_ENABLED: true,
+  /** Let L2 occasionally invite the learner into a Home conversation */
+  PROACTIVE_HOME_INVITATIONS_ENABLED: true,
+  /** Text-to-Speech functionality for terms and sentences */
+  TTS_ENABLED: true,
+  /** Import user-provided material into the shared reading experience */
+  READING_IMPORT_ENABLED: true,
+  /** Bring saved terms or a reading into a general coach conversation */
+  CONVERSATION_FOCUS_ENABLED: true,
+  /** Add L2's adaptive production assistance to supported chat composers */
+  ADAPTIVE_PRODUCTION_DOCK_ENABLED: true,
+  /** Generate a bounded visual prompt for supported scene-description practice */
+  SCENE_DESCRIPTION_ENABLED: true,
+  /** Wide event logging - only active in development */
+  WIDE_EVENTS_ENABLED: process.env.NODE_ENV === "development",
+  /** Clerk owns email verification for email/password signups */
+  EMAIL_VERIFICATION_REQUIRED: false,
+  /** Let Learner State adapt appointment email tone and pause repeated reminders */
+  ADAPTIVE_COACH_EMAILS_ENABLED: true,
+  /** Let L2 recommend recurring Coach Schedule changes from attendance patterns */
+  COACH_SCHEDULE_REVIEW_ENABLED: true,
+  /** Ask once per local day how the learner feels and adapt L2 for that day */
+  DAILY_MOOD_CHECK_IN_ENABLED: true,
+  /** Pace the shared Everyday 1000 catalog through learner-owned ten-Term steps */
+  EVERYDAY_1000_ENABLED: true,
+  /** Coordinate saved goals through one agreed time budget and plan */
+  COORDINATED_LEARNING_PLAN_ENABLED: true,
+  /** Bring due real-world commitments back through Home and opted-in email */
+  LEARNING_PLAN_FOLLOW_UP_ENABLED: true,
 } as const;

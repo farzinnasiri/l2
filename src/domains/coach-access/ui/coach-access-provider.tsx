@@ -26,7 +26,7 @@ function nextInvalidationAt(availability: CoachAccessView) {
 export function CoachAccessProvider({ children }: { children: ReactNode }) {
   const { learningProfileId, profile } = useLanguage();
   const profileKey = learningProfileId ? String(learningProfileId) : null;
-  const [clock, setClock] = useState(() => ({ profileKey: null as string | null, presentationNow: Date.now() }));
+  const [clock, setClock] = useState(() => ({ profileKey: null as string | null, presentationNow: 0 }));
   const queryEnabled = Boolean(learningProfileId && profile?.setupStatus === "completed");
   const queryReady = queryEnabled && clock.profileKey === profileKey;
   const availability = useQuery(
@@ -35,7 +35,10 @@ export function CoachAccessProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    setClock({ profileKey, presentationNow: Date.now() });
+    // Appointments and local-day resets fall on minute boundaries. Refreshes
+    // within that minute can reuse a query result; exact transitions below
+    // still invalidate immediately, including access-grant expiry.
+    setClock({ profileKey, presentationNow: Math.floor(Date.now() / 60_000) * 60_000 });
   }, [profileKey]);
 
   const invalidationAt = availability ? nextInvalidationAt(availability) : null;

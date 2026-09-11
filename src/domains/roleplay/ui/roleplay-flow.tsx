@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import {
   BriefcaseBusiness,
   Building2,
@@ -22,7 +22,6 @@ import {
   Wand2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { SURFACE_CARD } from "@/constants/ui";
 import { cn } from "@/lib/utils";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { RoleplayCastMode, RoleplayDifficulty, RoleplayPressure } from "@/domains/roleplay/model";
@@ -32,13 +31,13 @@ import type { LearningTarget } from "@/domains/guided-learning/learning-target";
 import type { SituationBucketSeed } from "@/domains/roleplay/surprise-situations";
 import { useRoleplaySetup } from "@/domains/roleplay/client/use-roleplay-setup";
 import {
-  SESSION_SETUP_STAGE_TRANSITION,
-  SESSION_SETUP_STAGE_VARIANTS,
   SessionSetupActions,
   SessionSetupChoice,
-  SessionSetupProgress,
+  SessionSetupHeading,
   SessionSetupSegmentedControl,
   SessionSetupShell,
+  SessionSetupStage,
+  SessionSetupStatus,
   useSessionSetupDirection,
 } from "@/domains/coaching/ui/session-setup";
 
@@ -450,25 +449,6 @@ const castOptions: Array<{ id: RoleplayCastMode; label: string; detail: string }
   { id: "moving", label: "Moving scene", detail: "sequence" },
 ];
 
-const sceneBuildingSteps = [
-  {
-    title: "Placing you in the moment",
-    detail: "The setting, stakes, and why this moment matters.",
-  },
-  {
-    title: "Meeting the people in it",
-    detail: "Their motives, pace, and way of speaking.",
-  },
-  {
-    title: "Finding the turn in the conversation",
-    detail: "A real problem to navigate, not a scripted exercise.",
-  },
-  {
-    title: "Opening the exchange",
-    detail: "Your first moment is nearly ready.",
-  },
-];
-
 export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learningActivityId, initialLearningFocus }: RoleplayFlowProps) {
   const {
     stage,
@@ -491,13 +471,13 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
     setExplicitCast,
     suggestionAction,
     error,
-    sceneBuildingStep,
     selectedBucket,
     selectedSkillCategory,
     trimmedCustomSituation,
     isSuggesting,
     situationLabel,
     setupSummary,
+    cancelSuggestions,
     selectBucket: handleSelectBucket,
     start: handleGenerateAndStart,
     surprise: handleSurpriseSituation,
@@ -519,59 +499,39 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
   const stepOrder = roleplayStepOrder(entryPath);
   const direction = useSessionSetupDirection(setupStep, stepOrder);
   const progressSteps = entryPath === "skill"
-    ? ["Family", "Skill", "Difficulty", "People", "Review"]
-    : ["Setting", "Moment", "Difficulty", "People", "Review"];
+    ? ["Family", "Skill", "Support", "People", "Review"]
+    : ["Setting", "Moment", "Support", "People", "Review"];
   const progressIndex = Math.max(0, stepOrder.indexOf(setupStep) - 1);
-
-  const handleSetupBack = () => {
-    if (stage === "generating") return;
-    if (preset || setupStep === "path") return onExit();
-    const index = stepOrder.indexOf(setupStep);
-    setSetupStep(stepOrder[Math.max(0, index - 1)] ?? "path");
-  };
+  const showProgress = !preset && setupStep !== "path" && stage !== "generating";
 
   return (
-    <SessionSetupShell onBack={handleSetupBack} backDisabled={stage === "generating"}>
-      {!preset && setupStep !== "path" && stage !== "generating" && (
-        <SessionSetupProgress steps={progressSteps} activeStep={progressIndex} />
-      )}
+    <SessionSetupShell
+      onExit={onExit}
+      exitDisabled={stage === "generating"}
+      progress={showProgress ? { steps: progressSteps, activeStep: progressIndex } : null}
+    >
 
+      {stage === "generating" ? (
+        <SessionSetupStatus title="Building your moment" detail={`${situationLabel} · ${setupSummary}`} />
+      ) : (
       <AnimatePresence mode="wait" custom={direction}>
-        {stage === "choose" && preset && (
-          <motion.section
-            key="prescribed"
-            custom={direction}
-            variants={SESSION_SETUP_STAGE_VARIANTS}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={SESSION_SETUP_STAGE_TRANSITION}
-            className={cn(SURFACE_CARD, "p-5")}
-          >
-            <h2 className="text-xl font-bold tracking-tight">Your prescribed roleplay</h2>
+        {preset && (
+          <SessionSetupStage key="prescribed" direction={direction}>
+            <SessionSetupHeading>Your prescribed roleplay</SessionSetupHeading>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">{preset.situation}</p>
             <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-sm">
-              <dt className="text-muted-foreground">Difficulty</dt><dd className="text-right font-medium capitalize">{preset.difficulty}</dd>
+              <dt className="text-muted-foreground">Support</dt><dd className="text-right font-medium capitalize">{preset.difficulty}</dd>
               <dt className="text-muted-foreground">Pressure</dt><dd className="text-right font-medium capitalize">{preset.pressure}</dd>
               <dt className="text-muted-foreground">People</dt><dd className="text-right font-medium capitalize">{preset.castMode}</dd>
             </dl>
             {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
-            <SessionSetupActions onBack={onExit} onContinue={handleGenerateAndStart} continueLabel="Start roleplay" />
-          </motion.section>
+            <SessionSetupActions showBack={false} onContinue={handleGenerateAndStart} continueLabel="Start roleplay" />
+          </SessionSetupStage>
         )}
 
-        {stage === "choose" && !preset && setupStep === "path" && (
-          <motion.section
-            key="path"
-            custom={direction}
-            variants={SESSION_SETUP_STAGE_VARIANTS}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={SESSION_SETUP_STAGE_TRANSITION}
-            className={cn(SURFACE_CARD, "p-5")}
-          >
-            <h2 className="text-xl font-bold tracking-tight">New roleplay</h2>
+        {!preset && setupStep === "path" && (
+          <SessionSetupStage key="path" direction={direction}>
+            <SessionSetupHeading>New roleplay</SessionSetupHeading>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">Start from a real moment or a skill you want to use.</p>
             <div className="mt-5 space-y-2">
               <SessionSetupChoice
@@ -582,13 +542,16 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
                 disabled={isSuggesting}
                 onClick={() => {
                   setEntryPath("situation");
-                  void handleSurpriseSituation().then(() => setSetupStep("situation"));
+                  void handleSurpriseSituation().then((result) => {
+                    if (result.ok) setSetupStep("situation");
+                  });
                 }}
               />
               <SessionSetupChoice
                 icon={<Store className="size-4" />}
                 title="Choose a situation"
                 description="Pick a setting, then a challenge"
+                disabled={isSuggesting}
                 onClick={() => {
                   setEntryPath("situation");
                   setSetupStep("situation_family");
@@ -598,6 +561,7 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
                 icon={<Target className="size-4" />}
                 title="Train a skill"
                 description="Choose what you want to handle"
+                disabled={isSuggesting}
                 onClick={() => {
                   setEntryPath("skill");
                   setSetupStep("skill_family");
@@ -605,21 +569,15 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
               />
             </div>
             {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
-          </motion.section>
+          </SessionSetupStage>
         )}
 
         {stage === "choose" && !preset && setupStep === "situation_family" && (
-          <motion.section
+          <SessionSetupStage
             key="situation-family"
-            custom={direction}
-            variants={SESSION_SETUP_STAGE_VARIANTS}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={SESSION_SETUP_STAGE_TRANSITION}
-            className={cn(SURFACE_CARD, "p-5")}
+            direction={direction}
           >
-            <h2 className="text-xl font-bold tracking-tight">Where are you?</h2>
+            <SessionSetupHeading>Where are you?</SessionSetupHeading>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">Choose the kind of real-life setting.</p>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
               {situationBuckets.map((bucket) => {
@@ -645,23 +603,17 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
               })}
             </div>
             <SessionSetupActions onBack={() => setSetupStep("path")} onContinue={() => setSetupStep("situation")} />
-          </motion.section>
+          </SessionSetupStage>
         )}
 
         {stage === "choose" && !preset && setupStep === "situation" && (
-          <motion.section
+          <SessionSetupStage
             key="situation"
-            custom={direction}
-            variants={SESSION_SETUP_STAGE_VARIANTS}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={SESSION_SETUP_STAGE_TRANSITION}
-            className={cn(SURFACE_CARD, "p-5")}
+            direction={direction}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-xl font-bold tracking-tight">What happens?</h2>
+                <SessionSetupHeading>What happens?</SessionSetupHeading>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">Pick one challenge in {selectedBucket.label.toLowerCase()}, or describe your own.</p>
               </div>
               <button
@@ -682,6 +634,7 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
                     key={scene.id}
                     type="button"
                     onClick={() => {
+                      cancelSuggestions();
                       setSelectedSceneId(scene.id);
                       setCustomSituation("");
                     }}
@@ -700,7 +653,10 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
               <CustomSituationField
                 value={customSituation}
                 selected={trimmedCustomSituation.length > 0}
-                onChange={setCustomSituation}
+                onChange={(value) => {
+                  cancelSuggestions();
+                  setCustomSituation(value);
+                }}
                 onClear={() => setCustomSituation("")}
                 onShape={handleShapeCustomSituation}
                 isShaping={suggestionAction === "shape"}
@@ -708,22 +664,16 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
               />
             </div>
             {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
-            <SessionSetupActions onBack={() => setSetupStep("situation_family")} onContinue={() => setSetupStep("difficulty")} />
-          </motion.section>
+            <SessionSetupActions onBack={() => setSetupStep("situation_family")} onContinue={() => setSetupStep("difficulty")} busy={isSuggesting} />
+          </SessionSetupStage>
         )}
 
         {stage === "choose" && !preset && setupStep === "skill_family" && (
-          <motion.section
+          <SessionSetupStage
             key="skill-family"
-            custom={direction}
-            variants={SESSION_SETUP_STAGE_VARIANTS}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={SESSION_SETUP_STAGE_TRANSITION}
-            className={cn(SURFACE_CARD, "p-5")}
+            direction={direction}
           >
-            <h2 className="text-xl font-bold tracking-tight">What kind of skill?</h2>
+            <SessionSetupHeading>What kind of skill?</SessionSetupHeading>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">Choose one family. You’ll pick the exact outcome next.</p>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
               {LEARNING_TARGET_CATEGORIES.map((category) => {
@@ -753,21 +703,15 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
               })}
             </div>
             <SessionSetupActions onBack={() => setSetupStep("path")} onContinue={() => setSetupStep("skill")} />
-          </motion.section>
+          </SessionSetupStage>
         )}
 
         {stage === "choose" && !preset && setupStep === "skill" && (
-          <motion.section
+          <SessionSetupStage
             key="skill"
-            custom={direction}
-            variants={SESSION_SETUP_STAGE_VARIANTS}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={SESSION_SETUP_STAGE_TRANSITION}
-            className={cn(SURFACE_CARD, "p-5")}
+            direction={direction}
           >
-            <h2 className="text-xl font-bold tracking-tight">What do you want to handle?</h2>
+            <SessionSetupHeading>What do you want to handle?</SessionSetupHeading>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">Choose one useful outcome from {selectedSkillCategory.label.toLowerCase()}.</p>
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
               {selectedSkillCategory.targets.map((skill) => {
@@ -802,21 +746,15 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
               />
             </label>
             <SessionSetupActions onBack={() => setSetupStep("skill_family")} onContinue={() => setSetupStep("difficulty")} />
-          </motion.section>
+          </SessionSetupStage>
         )}
 
         {stage === "choose" && !preset && setupStep === "difficulty" && (
-          <motion.section
+          <SessionSetupStage
             key="difficulty"
-            custom={direction}
-            variants={SESSION_SETUP_STAGE_VARIANTS}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={SESSION_SETUP_STAGE_TRANSITION}
-            className={cn(SURFACE_CARD, "p-5")}
+            direction={direction}
           >
-            <h2 className="text-xl font-bold tracking-tight">How demanding?</h2>
+            <SessionSetupHeading>How demanding?</SessionSetupHeading>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">This changes the language, pace, and amount of pressure.</p>
             <div className="mt-6">
               <SessionSetupSegmentedControl
@@ -830,21 +768,15 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
               onBack={() => setSetupStep(entryPath === "skill" ? "skill" : "situation")}
               onContinue={() => setSetupStep("cast")}
             />
-          </motion.section>
+          </SessionSetupStage>
         )}
 
         {stage === "choose" && !preset && setupStep === "cast" && (
-          <motion.section
+          <SessionSetupStage
             key="cast"
-            custom={direction}
-            variants={SESSION_SETUP_STAGE_VARIANTS}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={SESSION_SETUP_STAGE_TRANSITION}
-            className={cn(SURFACE_CARD, "p-5")}
+            direction={direction}
           >
-            <h2 className="text-xl font-bold tracking-tight">Who is in the scene?</h2>
+            <SessionSetupHeading>Who is in the scene?</SessionSetupHeading>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">Let L2 decide, or choose the social shape yourself.</p>
             <div className="mt-6">
               <SessionSetupSegmentedControl
@@ -858,81 +790,30 @@ export function RoleplayFlow({ coachSessionId, onExit, onStarted, preset, learni
               />
             </div>
             <SessionSetupActions onBack={() => setSetupStep("difficulty")} onContinue={() => setSetupStep("review")} continueLabel="Review" />
-          </motion.section>
+          </SessionSetupStage>
         )}
 
         {stage === "choose" && !preset && setupStep === "review" && (
-          <motion.section
+          <SessionSetupStage
             key="review"
-            custom={direction}
-            variants={SESSION_SETUP_STAGE_VARIANTS}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={SESSION_SETUP_STAGE_TRANSITION}
-            className={cn(SURFACE_CARD, "p-5")}
+            direction={direction}
           >
-            <h2 className="text-xl font-bold tracking-tight">{situationLabel}</h2>
+            <SessionSetupHeading>{situationLabel}</SessionSetupHeading>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">L2 will build a real exchange around this moment.</p>
             <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-sm">
               <dt className="text-muted-foreground">Starting point</dt>
               <dd className="truncate text-right font-medium">{entryPath === "skill" ? "Skill" : selectedBucket.label}</dd>
-              <dt className="text-muted-foreground">Difficulty</dt>
+              <dt className="text-muted-foreground">Support</dt>
               <dd className="text-right font-medium capitalize">{difficulty}</dd>
               <dt className="text-muted-foreground">People</dt>
               <dd className="text-right font-medium">{explicitCast ? castOptions.find((option) => option.id === explicitCast)?.label : "L2 chooses"}</dd>
             </dl>
             {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
             <SessionSetupActions onBack={() => setSetupStep("cast")} onContinue={handleGenerateAndStart} continueLabel="Start roleplay" />
-          </motion.section>
-        )}
-
-        {stage === "generating" && (
-          <motion.section
-            key="generating"
-            custom={direction}
-            variants={SESSION_SETUP_STAGE_VARIANTS}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={SESSION_SETUP_STAGE_TRANSITION}
-            className={cn(SURFACE_CARD, "p-5")}
-          >
-            <div className="flex items-start gap-3">
-              <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary-soft-foreground">
-                <ClipboardList className="size-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-semibold">Building your moment</p>
-                <p className="mt-0.5 truncate text-sm text-muted-foreground">{situationLabel} · {setupSummary}</p>
-              </div>
-            </div>
-            <ul className="mt-6 space-y-4">
-              {sceneBuildingSteps.map((step, index) => {
-                const isDone = index < sceneBuildingStep;
-                const isCurrent = index === sceneBuildingStep;
-                return (
-                  <li
-                    key={step.title}
-                    className={cn(
-                      "grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 transition-colors",
-                      isDone || isCurrent ? "text-foreground" : "text-muted-foreground/40",
-                    )}
-                  >
-                    <span className="mt-0.5 grid size-5 place-items-center">
-                      {isDone ? <Check className="size-3.5 text-primary" strokeWidth={2.5} /> : isCurrent ? <span className="size-2 animate-pulse rounded-full bg-primary" /> : <span className="size-1.5 rounded-full bg-border" />}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium leading-5">{step.title}</span>
-                      <span className="mt-0.5 block text-sm leading-5 text-muted-foreground">{step.detail}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </motion.section>
+          </SessionSetupStage>
         )}
       </AnimatePresence>
+      )}
     </SessionSetupShell>
   );
 }

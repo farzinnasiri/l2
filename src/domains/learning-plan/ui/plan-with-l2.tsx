@@ -14,22 +14,18 @@ import {
   useQuery,
 } from "convex/react";
 import {
-  CalendarDays,
   ChevronRight,
   History,
-  MessageCircle,
   RotateCcw,
   ArrowUp,
+  CheckCircle2,
   Loader2,
   Mic,
   Square,
   Target,
 } from "lucide-react";
-import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import panelStyles from "./planning-goals-panel.module.css";
+import { useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
-import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
@@ -56,7 +52,7 @@ import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import { convertBlobToBase64 } from "@/platform/audio/encoding";
 import { LiveWaveform } from "@/platform/audio/live-waveform";
 import { useAudioRecorder } from "@/platform/audio/use-audio-recorder";
-import { PlanningDraftView, formatGoalDate } from "./planning-draft-view";
+import { PlanningDraftView } from "./planning-draft-view";
 import { PlanningIdeas } from "./planning-ideas";
 import { PlanningHistory } from "./planning-history";
 
@@ -64,25 +60,34 @@ type Props = {
   learningProfileId: Id<"learningProfiles">;
   language: LanguageCode;
   languageLabel: string;
-  goalsContainer: HTMLElement | null;
-  goalsOpen: boolean;
-  onGoalsOpenChange: (open: boolean) => void;
+  commitmentRequest?: PlanningCommitmentRequest | null;
+  onCommitmentRequestHandled?: () => void;
+};
+
+export type PlanningCommitmentRequest = {
+  key: string;
+  learningProfileId: Id<"learningProfiles">;
+  goalId: string;
+  commitmentId: string;
+  intent: "check_in" | "report" | "adjust";
 };
 
 export function PlanWithL2({
   learningProfileId,
   language,
   languageLabel,
-  goalsContainer,
-  goalsOpen: drawerOpen,
-  onGoalsOpenChange,
+  commitmentRequest,
+  onCommitmentRequestHandled,
 }: Props) {
+  const [open, setOpen] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const snapshot = useQuery(api.domains.learning_plan.planning_interface.get, {
     learningProfileId,
+    includeConversation: false,
   });
   const history = usePaginatedQuery(
     api.domains.learning_plan.planning_interface.conversation,
-    snapshot === undefined
+    !open || snapshot === undefined
       ? "skip"
       : {
           learningProfileId,
@@ -92,12 +97,12 @@ export function PlanWithL2({
   );
   const previousHistory = usePaginatedQuery(
     api.domains.learning_plan.planning_interface.previousConversations,
-    { learningProfileId },
+    open && showHistory ? { learningProfileId } : "skip",
     { initialNumItems: 30 },
   );
   const planHistory = useQuery(
     api.domains.learning_plan.planning_interface.planHistory,
-    { learningProfileId },
+    open && showHistory ? { learningProfileId } : "skip",
   );
   const turns = [...history.results].reverse();
   const sendTurn = useAction(
@@ -111,25 +116,32 @@ export function PlanWithL2({
     api.domains.learning_plan.planning_interface.restart,
   );
 
-  const { playSound } = useSoundEffects();
-  function toggleGoalsPanel(next: boolean) {
-    onGoalsOpenChange(next);
-    playSound(next ? "overlay.expand" : "overlay.collapse");
-  }
   const reduceMotion = useReducedMotion();
   const transcribe = useAction(api.platform.ai.interface.transcribe);
   const { profile } = useLanguage();
-  const [open, setOpen] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
   const [draft, setDraft] = useState("");
   const [reportedGoalId, setReportedGoalId] = useState<string | undefined>();
+  const [reportedCommitmentId, setReportedCommitmentId] = useState<
+    string | undefined
+  >();
+  const [checkInCommitmentId, setCheckInCommitmentId] = useState<
+    string | undefined
+  >();
+  const [savedCheckInTitle, setSavedCheckInTitle] = useState<
+    string | undefined
+  >();
+  const [focusedCommitmentId, setFocusedCommitmentId] = useState<
+    string | undefined
+  >();
   const [openingStep, setOpeningStep] = useState<"choose" | "add">("choose");
   const [selectedIdeas, setSelectedIdeas] = useState<string[]>([]);
   const [customGoals, setCustomGoals] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [pendingRequestId, setPendingRequestId] = useState<string | null>(null);
-  const [pendingAmbitions, setPendingAmbitions] = useState<string[] | undefined>();
+  const [pendingAmbitions, setPendingAmbitions] = useState<
+    string[] | undefined
+  >();
   const [error, setError] = useState<string | null>(null);
   const [transcribing, setTranscribing] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -144,8 +156,10 @@ export function PlanWithL2({
     content: string;
     selectedAmbitions?: string[];
     reportedGoalId?: string;
+    reportedCommitmentId?: string;
     id: string;
   } | null>(null);
+  const handledCommitmentRequest = useRef<string | null>(null);
   const recording = useAudioRecorder();
   const agreement = snapshot?.agreement;
   const reply = agreement?.reply;
@@ -168,11 +182,46 @@ export function PlanWithL2({
       setPendingRequestId(null);
     }
   }, [history.results, pendingRequestId]);
-  const activeGoals =
-    agreed?.goals.filter(
-      (goal) => goal.priority === "focus" || goal.priority === "maintain",
-    ) ?? [];
   const startingGoals = [...selectedIdeas, ...customGoals];
+
+  useEffect(() => {
+    if (
+      !commitmentRequest ||
+      snapshot === undefined ||
+      handledCommitmentRequest.current === commitmentRequest.key
+    ) {
+      return;
+    }
+    if (commitmentRequest.learningProfileId !== learningProfileId) return;
+    handledCommitmentRequest.current = commitmentRequest.key;
+    const commitment = agreed?.commitments?.find(
+      (item) =>
+        item.id === commitmentRequest.commitmentId &&
+        item.goalId === commitmentRequest.goalId,
+    );
+    if (commitment) {
+      setShowHistory(false);
+      setOpen(true);
+      setFocusedCommitmentId(commitment.id);
+      setCheckInCommitmentId(
+        commitmentRequest.intent === "adjust" ? undefined : commitment.id,
+      );
+      if (commitmentRequest.intent === "adjust") {
+        setReportedGoalId(undefined);
+        setReportedCommitmentId(undefined);
+        setDraft(
+          `I didn’t get to this step: ${commitment.title} Help me choose a better date or a smaller step.`,
+        );
+      } else {
+        setReportedGoalId(undefined);
+        setReportedCommitmentId(undefined);
+        setDraft("");
+      }
+    } else {
+      toast.error("That step is no longer on this plan.");
+    }
+    onCommitmentRequestHandled?.();
+  }, [agreed, commitmentRequest, learningProfileId, onCommitmentRequestHandled, snapshot]);
 
   useEffect(() => {
     if (recording.error) toast.error(recording.error);
@@ -245,11 +294,16 @@ export function PlanWithL2({
       );
       return;
     }
-    if (request.current?.content !== content || request.current?.reportedGoalId !== reportedGoalId) {
+    if (
+      request.current?.content !== content ||
+      request.current?.reportedGoalId !== reportedGoalId ||
+      request.current?.reportedCommitmentId !== reportedCommitmentId
+    ) {
       request.current = {
         content,
         selectedAmbitions,
         reportedGoalId,
+        reportedCommitmentId,
         id: crypto.randomUUID(),
       };
     }
@@ -263,6 +317,12 @@ export function PlanWithL2({
     followsLatest.current = true;
     setHasNewReply(false);
     setDraft("");
+    const submittedCommitment = request.current.reportedCommitmentId
+      ? agreed?.commitments?.find(
+          (commitment) =>
+            commitment.id === request.current?.reportedCommitmentId,
+        )
+      : undefined;
     try {
       await sendTurn({
         learningProfileId,
@@ -271,9 +331,15 @@ export function PlanWithL2({
         requestId: request.current.id,
         selectedAmbitions: request.current.selectedAmbitions,
         reportedGoalId: request.current.reportedGoalId,
+        reportedCommitmentId: request.current.reportedCommitmentId,
       });
       request.current = null;
       setReportedGoalId(undefined);
+      setReportedCommitmentId(undefined);
+      setFocusedCommitmentId(undefined);
+      if (submittedCommitment) {
+        setSavedCheckInTitle(submittedCommitment.title);
+      }
     } catch (failure) {
       setDraft((current) => current || answer);
       if (selectedAmbitions?.length) setOpeningStep("choose");
@@ -284,9 +350,9 @@ export function PlanWithL2({
           ? "Your plan changed in another window. Review the latest version, then send again."
           : message.includes("PLANNING_TURN_IN_PROGRESS")
             ? "L2 is still saving a reply. Wait for it to finish before trying again."
-          : message.includes("AI_DAILY_LIMIT")
-            ? "Planning is unavailable for today. Your saved goals and plan are still here."
-            : "L2 could not save that reply. Your message is here to try again.",
+            : message.includes("AI_DAILY_LIMIT")
+              ? "Planning is unavailable for today. Your saved goals and plan are still here."
+              : "L2 could not save that reply. Your message is here to try again.",
       );
     } finally {
       setBusy(false);
@@ -364,177 +430,101 @@ export function PlanWithL2({
     else void send(undefined, suggestion);
   }
 
+  function openConversation() {
+    setShowHistory(false);
+    setOpen(true);
+  }
+
+  function reportCommitment(goalId: string, commitmentId?: string) {
+    setCheckInCommitmentId(undefined);
+    setFocusedCommitmentId(commitmentId);
+    setReportedGoalId(goalId);
+    setReportedCommitmentId(commitmentId);
+    setShowHistory(false);
+    setOpen(true);
+  }
+
+  function checkInCommitment(goalId: string, commitmentId?: string) {
+    setSavedCheckInTitle(undefined);
+    setFocusedCommitmentId(commitmentId);
+    setCheckInCommitmentId(commitmentId);
+    setReportedGoalId(undefined);
+    setReportedCommitmentId(undefined);
+    setDraft("");
+    setShowHistory(false);
+    setOpen(true);
+  }
+
+  function askForHelp(goalId: string, commitmentId?: string) {
+    const commitment = agreed?.commitments?.find(
+      (item) => item.id === commitmentId,
+    );
+    const goal = agreed?.goals.find((item) => item.id === goalId);
+    const action = commitment?.title ?? goal?.title;
+    setReportedGoalId(undefined);
+    setReportedCommitmentId(undefined);
+    setCheckInCommitmentId(undefined);
+    setFocusedCommitmentId(undefined);
+    setDraft(
+      (current) =>
+        current ||
+        (action
+          ? `I need help with this step: ${action}`
+          : "I need help with my next step."),
+    );
+    setShowHistory(false);
+    setOpen(true);
+  }
+
+  async function startOver() {
+    if (!agreement || busy) return;
+    setBusy(true);
+    try {
+      await restartPlanning({
+        learningProfileId,
+        expectedRevision: agreement.revision,
+      });
+      setDraft("");
+      setReportedGoalId(undefined);
+      setReportedCommitmentId(undefined);
+      setSelectedIdeas([]);
+      setCustomGoals([]);
+      setOpeningStep("choose");
+      setPending(null);
+      setPendingRequestId(null);
+      request.current = null;
+      setError(null);
+      setShowHistory(false);
+      setOpen(true);
+    } catch (failure) {
+      toast.error(
+        failure instanceof Error
+          ? failure.message
+          : "Could not start over. Please try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       {agreed ? (
-        goalsContainer &&
-        createPortal(
-          <>
-            <motion.button
-              type="button"
-              title={drawerOpen ? "Close goals" : "Your goals"}
-              aria-label={drawerOpen ? "Close goals" : "Open goals"}
-              aria-expanded={drawerOpen}
-              aria-controls="saved-goals-panel"
-              className={panelStyles.handle}
-              onClick={() => toggleGoalsPanel(!drawerOpen)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && drawerOpen)
-                  toggleGoalsPanel(false);
-              }}
-            >
-              <ChevronRight
-                className={cn(
-                  "size-3.5 transition-transform motion-reduce:transition-none",
-                  drawerOpen && "rotate-180",
-                )}
-              />
-            </motion.button>
-            <AnimatePresence>
-              {drawerOpen && (
-                <motion.aside
-                  id="saved-goals-panel"
-                  aria-labelledby="saved-goals-title"
-                  aria-hidden={!drawerOpen}
-                  inert={!drawerOpen}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{
-                    opacity: 0,
-                    transition: { duration: reduceMotion ? 0.1 : 0.16 },
-                  }}
-                  transition={{
-                    duration: reduceMotion ? 0 : 0.22,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                  className={panelStyles.panel}
-                  style={{ pointerEvents: drawerOpen ? "auto" : "none" }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape") {
-                      toggleGoalsPanel(false);
-                      goalsContainer
-                        .querySelector<HTMLButtonElement>("button")
-                        ?.focus();
-                    }
-                  }}
-                >
-                  <motion.div
-                    className={panelStyles.content}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{
-                      duration: reduceMotion ? 0 : 0.12,
-                      delay: reduceMotion ? 0 : 0.06,
-                    }}
-                  >
-                    <header className="flex items-center justify-between border-b border-border/60 px-4 py-3 text-left">
-                      <h2
-                        id="saved-goals-title"
-                        className="text-base font-semibold"
-                      >
-                        Your goals
-                      </h2>
-                    </header>
-                    <div className="overflow-y-auto overscroll-contain px-4">
-                      {activeGoals.map((goal) => (
-                        <article
-                          key={goal.id}
-                          className="space-y-2.5 border-b border-border/60 py-4 last:border-0"
-                        >
-                          <h3 className="text-sm font-semibold leading-5">
-                            {goal.title}
-                          </h3>
-                          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <CalendarDays className="size-3.5" />
-                            {formatGoalDate(goal.targetDate)}
-                          </p>
-                          <p className="text-sm leading-5 text-muted-foreground">
-                            {goal.proof}
-                          </p>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={busy}
-                            onClick={() => {
-                              setReportedGoalId(goal.id);
-                              toggleGoalsPanel(false);
-                              setShowHistory(false);
-                              setOpen(true);
-                            }}
-                          >
-                            Share an update
-                          </Button>
-                        </article>
-                      ))}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 border-t border-border/60 p-3">
-                      <Button
-                        className="flex-1"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => {
-                          toggleGoalsPanel(false);
-                          setShowHistory(false);
-                          setOpen(true);
-                        }}
-                      >
-                        <MessageCircle className="size-4" />
-                        Talk to L2
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        className="shrink-0"
-                        size="sm"
-                        disabled={busy}
-                        onClick={async () => {
-                          if (!agreement) return;
-                          setBusy(true);
-                          try {
-                            await restartPlanning({
-                              learningProfileId,
-                              expectedRevision: agreement.revision,
-                            });
-                            setDraft("");
-                            setReportedGoalId(undefined);
-                            setSelectedIdeas([]);
-                            setCustomGoals([]);
-                            setOpeningStep("choose");
-                            setPending(null);
-                            setPendingRequestId(null);
-                            request.current = null;
-                            setError(null);
-                            setShowHistory(false);
-                            toggleGoalsPanel(false);
-                            setOpen(true);
-                          } catch (failure) {
-                            toast.error(
-                              failure instanceof Error
-                                ? failure.message
-                                : "Could not start over. Please try again.",
-                            );
-                          } finally {
-                            setBusy(false);
-                          }
-                        }}
-                      >
-                        <RotateCcw className="size-4" />
-                        Start over
-                      </Button>
-                    </div>
-                  </motion.div>
-                </motion.aside>
-              )}
-            </AnimatePresence>
-          </>,
-          goalsContainer,
-        )
+        <PlanningDraftView
+          plan={agreed}
+          mode="home"
+          busy={busy}
+          onReport={checkInCommitment}
+          onNeedHelp={askForHelp}
+          onTalk={openConversation}
+          attempts={snapshot?.attempts ?? []}
+        />
       ) : (
-        <section className="space-y-3 rounded-2xl border border-border/70 bg-card p-4">
+        <section className="border-t border-border/60 px-4 py-4 sm:px-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <Target className="size-4 text-muted-foreground" />
-              {`What do you want ${languageLabel} to make possible?`}
+              <Target className="size-4 text-primary" />
+              {`What should ${languageLabel} make possible?`}
             </h2>
             <Button
               size="sm"
@@ -554,7 +544,12 @@ export function PlanWithL2({
         onOpenChange={(next) => {
           if (!recording.isRecording && !transcribing && !busy) {
             setOpen(next);
-            if (!next) setReportedGoalId(undefined);
+            if (!next) {
+              setReportedGoalId(undefined);
+              setReportedCommitmentId(undefined);
+              setCheckInCommitmentId(undefined);
+              setFocusedCommitmentId(undefined);
+            }
           }
         }}
       >
@@ -593,16 +588,32 @@ export function PlanWithL2({
                 </DialogTitle>
               </div>
               {!showHistory && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="mr-5 text-muted-foreground"
-                  onClick={() => setShowHistory(true)}
-                >
-                  <History className="size-4" />
-                  History
-                </Button>
+                <div className="mr-5 flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground"
+                    onClick={() => setShowHistory(true)}
+                  >
+                    <History className="size-4" />
+                    History
+                  </Button>
+                  {agreement && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-muted-foreground"
+                      aria-label="Start a new planning conversation"
+                      title="Start over"
+                      disabled={busy}
+                      onClick={() => void startOver()}
+                    >
+                      <RotateCcw className="size-4" />
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
             <DialogDescription className="sr-only">
@@ -642,7 +653,7 @@ export function PlanWithL2({
                 }
                 turns={previousHistory.results}
                 canLoadMore={previousHistory.status === "CanLoadMore"}
-                loading={previousHistory.status === "LoadingMore"}
+                loading={planHistory === undefined || previousHistory.status === "LoadingFirstPage" || previousHistory.status === "LoadingMore"}
                 onLoadMore={() => previousHistory.loadMore(30)}
               />
             ) : (
@@ -763,11 +774,25 @@ export function PlanWithL2({
                 {agreement?.proposal && !pending && (
                   <PlanningDraftView
                     plan={agreement.proposal}
+                    mode="proposal"
                     busy={busy || recording.isRecording || transcribing}
                     onAgree={() => void accept()}
                     onChangeDate={updateDate}
                   />
                 )}
+                {!agreement?.proposal &&
+                  agreed &&
+                  !pending &&
+                  !focusedCommitmentId && (
+                    <PlanningDraftView
+                      plan={agreed}
+                      mode="agreed"
+                      busy={busy || recording.isRecording || transcribing}
+                      onReport={checkInCommitment}
+                      onNeedHelp={askForHelp}
+                      attempts={snapshot?.attempts ?? []}
+                    />
+                  )}
               </div>
             )}
           </div>
@@ -790,10 +815,91 @@ export function PlanWithL2({
                 </Button>
               </div>
             )}
+            {checkInCommitmentId && (
+              <div className="mb-3 rounded-xl bg-muted/60 px-3 py-3">
+                <p className="text-sm font-medium">
+                  Did you get a chance to try this step?
+                </p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  {
+                    agreed?.commitments?.find(
+                      (commitment) => commitment.id === checkInCommitmentId,
+                    )?.title
+                  }
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      const commitment = agreed?.commitments?.find(
+                        (item) => item.id === checkInCommitmentId,
+                      );
+                      if (commitment) {
+                        reportCommitment(commitment.goalId, commitment.id);
+                        window.requestAnimationFrame(() =>
+                          input.current?.focus(),
+                        );
+                      }
+                    }}
+                  >
+                    Yes, I did
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      const commitment = agreed?.commitments?.find(
+                        (item) => item.id === checkInCommitmentId,
+                      );
+                      if (!commitment) return;
+                      setCheckInCommitmentId(undefined);
+                      setDraft(
+                        `I didn’t get to this step: ${commitment.title} Help me choose a better date or a smaller step.`,
+                      );
+                    }}
+                  >
+                    Not yet · Adjust plan
+                  </Button>
+                </div>
+              </div>
+            )}
+            {savedCheckInTitle && !checkInCommitmentId && !reportedGoalId && (
+              <div
+                role="status"
+                className="mb-3 flex items-start gap-2 rounded-xl bg-primary/10 px-3 py-3 text-sm"
+              >
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
+                <div className="min-w-0">
+                  <p className="font-medium">Check-in saved</p>
+                  <p className="mt-0.5 text-xs leading-5 text-muted-foreground">
+                    {savedCheckInTitle}
+                  </p>
+                </div>
+              </div>
+            )}
             {reportedGoalId && (
               <div className="mb-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>Update on {agreed?.goals.find((goal) => goal.id === reportedGoalId)?.title}</span>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => setReportedGoalId(undefined)}>
+                <span>
+                  <span className="font-medium text-foreground">
+                    How did it go?
+                  </span>{" "}
+                  {reportedCommitmentId
+                    ? agreed?.commitments?.find(
+                        (commitment) => commitment.id === reportedCommitmentId,
+                      )?.title
+                    : agreed?.goals.find((goal) => goal.id === reportedGoalId)
+                        ?.title}
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    setReportedGoalId(undefined);
+                    setReportedCommitmentId(undefined);
+                    setFocusedCommitmentId(undefined);
+                  }}
+                >
                   Cancel update
                 </Button>
               </div>
@@ -808,7 +914,8 @@ export function PlanWithL2({
                 <ChevronRight className="size-4 rotate-180" />
                 Back to conversation
               </Button>
-            ) : isNewConversation && openingStep === "choose" ? (
+            ) : checkInCommitmentId ? null : isNewConversation &&
+              openingStep === "choose" ? (
               <div className="flex flex-wrap items-center justify-between gap-3 px-2">
                 <p className="text-xs text-muted-foreground" role="status">
                   {startingGoals.length
@@ -856,9 +963,11 @@ export function PlanWithL2({
                       disabled={transcribing}
                       aria-label="Message L2 about your goals"
                       placeholder={
-                        agreed
-                          ? "Talk to L2 about your goals…"
-                          : "Tell me what you have in mind…"
+                        reportedCommitmentId
+                          ? "Tell L2 what happened…"
+                          : agreed
+                            ? "Talk to L2 about your goals…"
+                            : "Tell me what you have in mind…"
                       }
                       onChange={(event) => setDraft(event.target.value)}
                       onKeyDown={(event) => {

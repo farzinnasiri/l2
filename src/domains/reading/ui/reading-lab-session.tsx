@@ -2,31 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import {
-  BrainCircuit,
-  BookOpen,
   Check,
-  ChevronRight,
   FileText,
-  Images,
-  Loader2,
   MessageSquareText,
   Newspaper,
   PenLine,
   Sparkles,
   Type,
-  TriangleAlert,
 } from "lucide-react";
 import { INTEREST_AREA_LABELS, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
-import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
-import { L2Face } from "@/platform/sensory/l2-face/l2-face";
-import type { L2Expression } from "@/platform/sensory/model";
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
 import { clearSelectionHighlight, showSelectionHighlight } from "@/domains/reading/ui/selection-highlight";
 import { ReadingLabReader } from "@/domains/reading/ui/reading-lab-reader";
-import { Button } from "@/components/ui/button";
-import { ADJACENT_TOPICS } from "@/domains/reading/lab/topics";
 import { cn } from "@/lib/utils";
 import { extractSentenceSelectionContext } from "@/domains/reading/selection";
 import type { LearningProfile } from "@/domains/learning-profile/model";
@@ -35,16 +24,29 @@ import type { ReadingActivityLaunch } from "@/domains/learning-plan/model";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { useRouter } from "next/navigation";
 import { captureReadingLabInteraction } from "@/domains/reading/client/reading-lab-observability";
-import { SessionSetupChoice, SessionSetupShell } from "@/domains/coaching/ui/session-setup";
+import { ADJACENT_TOPICS } from "@/domains/reading/lab/topics";
+import {
+  readingLabPreviousStage,
+  readingLabProgress,
+  READING_LAB_SETUP_STAGES,
+  type ReadingLabSetupStage,
+} from "@/domains/reading/lab/setup";
+import {
+  SessionSetupActions,
+  SessionSetupChoice,
+  SessionSetupHeading,
+  SessionSetupSegmentedControl,
+  SessionSetupShell,
+  SessionSetupStage,
+  SessionSetupStatus,
+  useSessionSetupDirection,
+} from "@/domains/coaching/ui/session-setup";
 
 type ReadingFormat = "essay" | "article" | "dialogue" | "letter";
 type ReadingLength = "short" | "medium" | "long";
 type DifficultyMode = "simple" | "adaptive" | "challenge";
-type WizardStage = "choice" | "customize" | "review" | "generating" | "ready";
-type CustomizeStep = "format" | "topic" | "length" | "difficulty";
 
 type TopicOption = {
   id: string;
@@ -112,16 +114,6 @@ const generationSteps: Array<{ status: NonNullable<ReadingLabSession["status"]>;
 
 const MAX_SELECTION_WORDS = 8;
 const CUSTOM_TOPIC_ID = "custom-topic";
-const WIZARD_STEPS: WizardStage[] = ["choice", "customize", "review", "generating", "ready"];
-const CUSTOMIZE_STEPS: CustomizeStep[] = ["format", "topic", "length", "difficulty"];
-const FLOW_STEPS: Array<{ id: CustomizeStep | "review" | "create"; label: string }> = [
-  { id: "format", label: "Format" },
-  { id: "topic", label: "Topic" },
-  { id: "length", label: "Length" },
-  { id: "difficulty", label: "Difficulty" },
-  { id: "review", label: "Review" },
-  { id: "create", label: "Create" },
-];
 
 function articleFor(word: string) {
   return /^[aeiou]/i.test(word) ? "An" : "A";
@@ -166,114 +158,6 @@ function seededShuffle<T>(items: T[], seed: number): T[] {
   return shuffled;
 }
 
-function ReadingLabEmptyEntry({
-  isLeaving = false,
-  onStart,
-  onStartRoleplay,
-  onStartGuidedLearning,
-  onStartSceneDescription,
-}: {
-  isLeaving?: boolean;
-  onStart: () => void;
-  onStartRoleplay?: () => void;
-  onStartGuidedLearning?: () => void;
-  onStartSceneDescription?: () => void;
-}) {
-  const [coachExpression, setCoachExpression] = useState<L2Expression>("happy");
-  const flows = [
-    { label: "Reading Lab", descriptionId: "practice.writeReading" as const, icon: BookOpen, active: true, onClick: onStart },
-    { label: "Roleplay", descriptionId: "practice.actOutScene" as const, icon: MessageSquareText, active: Boolean(onStartRoleplay), onClick: onStartRoleplay },
-    { label: "Learn with L2", descriptionId: "practice.buildSkill" as const, icon: BrainCircuit, active: Boolean(onStartGuidedLearning), onClick: onStartGuidedLearning },
-    { label: "Describe a Scene", description: "Turn what you notice into language.", icon: Images, active: Boolean(onStartSceneDescription), onClick: onStartSceneDescription },
-    { label: "Practice Terms", descriptionId: "practice.useWords" as const, icon: Check },
-  ];
-
-  return (
-    <div className={cn("mx-auto flex w-full max-w-xl flex-col items-center px-1 py-2", isLeaving && "pointer-events-none")}>
-      <div
-        className={cn(
-          "flex flex-col items-center text-center motion-reduce:animate-none",
-          isLeaving && "animate-out fade-out-0 slide-out-to-top-2 duration-150 [animation-fill-mode:forwards]",
-        )}
-      >
-        <div className="mb-3 grid min-h-28 place-items-center">
-          <L2Face expression={coachExpression} size="companion" />
-        </div>
-        <h2 className="text-2xl font-bold tracking-tight">Practice</h2>
-      </div>
-
-      <div className="mt-5 grid w-full grid-cols-2 gap-3">
-        {flows.map((flow, index) => {
-          const Icon = flow.icon;
-          const transitionClass = isLeaving
-            ? "animate-out fade-out-0 slide-out-to-top-3 duration-150 [animation-fill-mode:forwards] motion-reduce:animate-none"
-            : undefined;
-          const transitionStyle = isLeaving
-            ? { animationDelay: `${(flows.length - index - 1) * 25}ms` }
-            : undefined;
-          if (flow.active) {
-            return (
-              <button
-                key={flow.label}
-                type="button"
-                style={transitionStyle}
-                onPointerEnter={() => setCoachExpression("excited")}
-                onPointerLeave={() => setCoachExpression("happy")}
-                onPointerDown={() => setCoachExpression("excited")}
-                onFocus={() => setCoachExpression("excited")}
-                onBlur={() => setCoachExpression("happy")}
-                onClick={() => {
-                  setCoachExpression("excited");
-                  flow.onClick?.();
-                }}
-                className={cn(
-                  SURFACE_CARD,
-                  transitionClass,
-                  "group flex min-h-36 flex-col rounded-[2rem] p-4 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:scale-[0.99]",
-                )}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
-                    <Icon className="size-6" strokeWidth={1.9} />
-                  </div>
-                  <ChevronRight className="mt-1 size-5 text-muted-foreground transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] group-hover:translate-x-0.5 group-hover:text-primary" />
-                </div>
-                <div className="mt-auto pt-3">
-                  <span className="block text-lg font-bold tracking-tight">{flow.label}</span>
-                  <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground">
-                    {"description" in flow ? flow.description : <AdaptiveText id={flow.descriptionId} />}
-                  </p>
-                </div>
-              </button>
-            );
-          }
-
-          return (
-            <div
-              key={flow.label}
-              style={transitionStyle}
-              className={cn("flex min-h-36 flex-col rounded-[2rem] border border-dashed border-border/60 bg-background/45 p-4 opacity-45", transitionClass)}
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-                  <Icon className="size-6" strokeWidth={1.75} />
-                </div>
-                <span className="pt-1 text-[0.6875rem] font-bold uppercase text-muted-foreground">Soon</span>
-              </div>
-              <div className="mt-auto pt-3">
-                <span className="block text-lg font-bold tracking-tight text-muted-foreground">{flow.label}</span>
-                <p className="mt-1 text-sm font-medium leading-5 text-muted-foreground/80">
-                  {"description" in flow ? flow.description : <AdaptiveText id={flow.descriptionId} />}
-                </p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 export function ReadingLabSessionFlow({
   generalConversationId,
   profile,
@@ -288,13 +172,13 @@ export function ReadingLabSessionFlow({
   const markRead = useMutation(api.domains.reading.lab_interface.markRead);
   const [relatedSeed, setRelatedSeed] = useState(1);
   const topicOptions = useMemo(() => makeTopicOptions(profile, relatedSeed), [profile, relatedSeed]);
-  const [stage, setStage] = useState<WizardStage>(initialSession ? "ready" : preset ? "review" : "choice");
+  const [stage, setStage] = useState<ReadingLabSetupStage>(initialSession ? "ready" : preset ? "review" : "choice");
   const [format, setFormat] = useState<ReadingFormat>(preset?.format ?? "essay");
   const [topicId, setTopicId] = useState(preset ? CUSTOM_TOPIC_ID : topicOptions[0]?.id ?? "interest-philosophy");
   const [customTopic, setCustomTopic] = useState(preset?.topic ?? "");
   const [length, setLength] = useState<ReadingLength>(preset?.length ?? "medium");
   const [difficulty, setDifficulty] = useState<DifficultyMode>(preset?.difficulty ?? "adaptive");
-  const [customizeStep, setCustomizeStep] = useState<CustomizeStep>("format");
+  const direction = useSessionSetupDirection(stage, READING_LAB_SETUP_STAGES);
   const [generationStartedAt, setGenerationStartedAt] = useState<number | null>(null);
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [completedSession, setCompletedPiece] = useState<ReadingLabSession | null>(initialSession);
@@ -348,17 +232,7 @@ export function ReadingLabSessionFlow({
 
   const interestTopics = topicOptions.filter((topic) => topic.source === "interest");
   const adjacentTopics = topicOptions.filter((topic) => topic.source === "adjacent");
-  const wizardIndex = WIZARD_STEPS.indexOf(stage);
-  const customizeIndex = CUSTOMIZE_STEPS.indexOf(customizeStep);
-  const activeFlowStep =
-    stage === "customize"
-      ? customizeStep
-      : stage === "review"
-        ? "review"
-        : stage === "generating" || stage === "ready"
-          ? "create"
-          : "format";
-  const activeFlowStepIndex = FLOW_STEPS.findIndex((step) => step.id === activeFlowStep);
+  const progress = readingLabProgress(stage);
 
   useEffect(() => {
     if (topicId === CUSTOM_TOPIC_ID && trimmedCustomTopic.length > 0) return;
@@ -502,6 +376,15 @@ export function ReadingLabSessionFlow({
     setStage("review");
   };
 
+  const goToPreviousSetupStage = () => {
+    const previous = readingLabPreviousStage(stage);
+    if (previous === "exit") {
+      onExit();
+      return;
+    }
+    setStage(previous);
+  };
+
   const startGeneration = async () => {
     if (!profile) {
       setGenerationError("Complete onboarding first.");
@@ -542,390 +425,208 @@ export function ReadingLabSessionFlow({
   };
 
   return (
-    <SessionSetupShell onBack={onExit} className={stage === "ready" ? "max-w-3xl" : "max-w-2xl"}>
-
-      {wizardIndex >= 1 && wizardIndex <= 3 && (
-        <div className="flex items-center justify-center gap-1.5 overflow-x-auto px-1 pb-1">
-          {FLOW_STEPS.map((step, index) => {
-            const isActive = activeFlowStepIndex === index;
-            const isComplete = activeFlowStepIndex > index;
-            return (
-              <div key={step.id} className="flex shrink-0 items-center gap-1.5">
-                {index > 0 && <span className="h-px w-6 bg-border" />}
-                <span
-                  className={cn(
-                    "text-xs font-medium transition-colors",
-                    isActive ? "text-foreground" : isComplete ? "text-primary" : "text-muted-foreground/50",
-                  )}
-                >
-                  {step.label}
-                </span>
-              </div>
-            );
-          })}
+    <SessionSetupShell
+      onExit={onExit}
+      exitDisabled={stage === "generating" && !generationError}
+      progress={progress}
+      className={stage === "ready" ? "max-w-3xl" : "max-w-2xl"}
+    >
+      {stage === "generating" ? (
+        <SessionSetupStatus
+          title={generationError ? "Could not create reading" : generationSteps[currentGenerationStep]?.label ?? "Creating"}
+          detail={`${selectedFormat.label} · ${selectedTopicLabel} · ${selectedDifficulty.label}`}
+          error={generationError ? `We couldn’t finish this reading. Your choices are still here. ${generationError}` : null}
+          steps={generationError ? undefined : generationSteps.map((step) => ({ id: step.status, label: step.label }))}
+          activeStep={currentGenerationStep}
+          onBack={generationError ? () => setStage("review") : undefined}
+          onRetry={generationError ? startGeneration : undefined}
+        />
+      ) : stage === "ready" ? (
+        <div className="space-y-4">
+          {readingLabSession?.status === "ready" && (
+            <ReadingLabReader
+              session={readingLabSession}
+              readerContentRef={readerContentRef}
+              markedRead={Boolean(readingLabSession.consumedAt || markedReadSessionId === readingLabSession._id)}
+              markingRead={markingRead}
+              markReadError={markReadError}
+              onMarkRead={handleMarkRead}
+              onExit={onExit}
+              proficiencyLevel={profile?.proficiencyLevel}
+              savedTermIds={savedTermIds}
+              onPracticeSavedTerms={() => {
+                if (!readingLabSession || savedTermIds.length === 0) return;
+                captureReadingLabInteraction(readingLabSession._id, "practice_saved_terms", {
+                  "practice.term_count": savedTermIds.length,
+                });
+                router.push(`/practice?terms=${savedTermIds.slice(0, 5).join(",")}`);
+              }}
+            />
+          )}
+          <AnimatePresence>
+            {selection && (
+              <ReadingSelectionPopover
+                selectedText={selection.text}
+                contextSentence={selection.context}
+                position={selection.position}
+                onClose={clearSelection}
+                onAskAI={onAskAI}
+                readingLabSessionId={readingLabSession?._id}
+              />
+            )}
+          </AnimatePresence>
         </div>
-      )}
-
-      <AnimatePresence mode="wait">
-        {stage === "choice" && (
-          <motion.section
-            key="choice"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className={cn(SURFACE_CARD, "p-5")}
-          >
-            <h2 className="text-xl font-bold tracking-tight">New reading</h2>
-
-            <div className="mt-5 space-y-2">
-              <SessionSetupChoice
-                onClick={startSurprise}
-                emphasis="primary"
-                icon={<Sparkles className="size-4" />}
-                title="Surprise me"
-              />
-
-              <SessionSetupChoice
-                onClick={() => {
-                  setRelatedSeed(Math.floor(Math.random() * 4294967296));
-                  setCustomizeStep("format");
-                  setStage("customize");
-                }}
-                icon={<PenLine className="size-4" />}
-                title="I'll choose"
-                description="You pick everything"
-              />
-            </div>
-          </motion.section>
-        )}
-
-        {stage === "customize" && (
-          <motion.section
-            key="customize"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="space-y-4"
-          >
-            <section className={cn(SURFACE_CARD, "overflow-hidden p-5")}>
-              <h2 className="mb-5 text-xl font-bold tracking-tight capitalize">{customizeStep}</h2>
-
-              <div className="mb-5 grid grid-cols-4 gap-1.5">
-                {CUSTOMIZE_STEPS.map((step, index) => (
-                  <div
-                    key={step}
-                    className={cn(
-                      "h-1.5 rounded-full transition-colors",
-                      index <= customizeIndex ? "bg-primary" : "bg-muted",
-                    )}
-                  />
-                ))}
-              </div>
-
-              <AnimatePresence mode="wait">
-                {customizeStep === "format" && (
-                  <motion.div
-                    key="format"
-                    initial={{ opacity: 0, x: 14 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -14 }}
-                    transition={{ duration: 0.18 }}
-                  >
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {formatOptions.map((option) => {
-                        const Icon = option.icon;
-                        const selected = format === option.id;
-                        return (
-                          <ChoiceButton key={option.id} selected={selected} onClick={() => setFormat(option.id)}>
-                            <Icon className={cn("size-4 shrink-0", selected ? "text-primary" : "text-muted-foreground")} />
-                            <span>
-                              <span className="block font-medium">{option.label}</span>
-                              <span className="block text-xs text-muted-foreground">{option.description}</span>
-                            </span>
-                          </ChoiceButton>
-                        );
-                      })}
-                    </div>
-                  </motion.div>
-                )}
-
-                {customizeStep === "topic" && (
-                  <motion.div
-                    key="topic"
-                    initial={{ opacity: 0, x: 14 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -14 }}
-                    transition={{ duration: 0.18 }}
-                  >
-                    <TopicGroup label="Interests" topics={interestTopics} selectedId={topicId} onSelect={setTopicId} />
-                    {adjacentTopics.length > 0 && (
-                      <TopicGroup
-                        label="Related"
-                        topics={adjacentTopics}
-                        selectedId={topicId}
-                        onSelect={setTopicId}
-                        className="mt-4"
-                      />
-                    )}
-                    <CustomTopicField
-                      value={customTopic}
-                      selected={isCustomTopicSelected}
-                      onChange={(value) => {
-                        setCustomTopic(value);
-                        if (value.trim().length > 0) {
-                          setTopicId(CUSTOM_TOPIC_ID);
-                        } else if (topicId === CUSTOM_TOPIC_ID) {
-                          setTopicId(topicOptions[0]?.id ?? "interest-philosophy");
-                        }
-                      }}
-                      onSelect={() => {
-                        if (trimmedCustomTopic.length > 0) {
-                          setTopicId(CUSTOM_TOPIC_ID);
-                        }
-                      }}
-                    />
-                  </motion.div>
-                )}
-
-                {customizeStep === "length" && (
-                  <motion.div
-                    key="length"
-                    initial={{ opacity: 0, x: 14 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -14 }}
-                    transition={{ duration: 0.18 }}
-                  >
-                    <SegmentedControl
-                      layoutId="reading-length"
-                      options={lengthOptions.map((option) => ({
-                        id: option.id,
-                        label: option.label,
-                        detail: option.detail,
-                      }))}
-                      value={length}
-                      onChange={(value) => setLength(value as ReadingLength)}
-                    />
-                  </motion.div>
-                )}
-
-                {customizeStep === "difficulty" && (
-                  <motion.div
-                    key="difficulty"
-                    initial={{ opacity: 0, x: 14 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -14 }}
-                    transition={{ duration: 0.18 }}
-                  >
-                    <SegmentedControl
-                      layoutId="reading-difficulty"
-                      options={difficultyOptions.map((option) => ({
-                        id: option.id,
-                        label: option.label,
-                        detail: option.adjustment,
-                      }))}
-                      value={difficulty}
-                      onChange={(value) => setDifficulty(value as DifficultyMode)}
-                      compact
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </section>
-
-            <div className="flex gap-2 px-1">
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 flex-1 rounded-full"
-                onClick={() => {
-                  if (customizeIndex === 0) {
-                    setStage("choice");
-                    return;
-                  }
-                  setCustomizeStep(CUSTOMIZE_STEPS[customizeIndex - 1]);
-                }}
-              >
-                Back
-              </Button>
-              <Button
-                type="button"
-                className="h-11 flex-1 rounded-full"
-                onClick={() => {
-                  if (customizeIndex >= CUSTOMIZE_STEPS.length - 1) {
-                    setStage("review");
-                    return;
-                  }
-                  setCustomizeStep(CUSTOMIZE_STEPS[customizeIndex + 1]);
-                }}
-              >
-                {customizeIndex >= CUSTOMIZE_STEPS.length - 1 ? "Review" : "Next"}
-              </Button>
-            </div>
-          </motion.section>
-        )}
-
-        {stage === "review" && (
-          <motion.section
-            key="review"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className={cn(SURFACE_CARD, "p-5")}
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h2 className="text-xl font-bold tracking-tight text-balance">
-                  {articleFor(selectedFormat.label)} {selectedFormat.label.toLowerCase()} on {selectedTopicLabel}
-                </h2>
-              </div>
-            </div>
-
-            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-sm">
-              <ReviewItem label="Format" value={selectedFormat.label} />
-              <ReviewItem
-                label="Topic"
-                value={selectedTopicSource ? `${selectedTopicSource} · ${selectedTopicLabel}` : selectedTopicLabel}
-              />
-              <ReviewItem label="Length" value={`${selectedLength.label} · ${selectedLength.detail}`} />
-              <ReviewItem label="Difficulty" value={selectedDifficulty.label} />
-              <ReviewItem label="Level" value={proficiency?.level ?? "From profile"} />
-            </dl>
-
-            <div className="mt-6 flex gap-2">
-              {!preset && <Button type="button" variant="outline" className="h-11 flex-1 rounded-full" onClick={() => setStage("customize")}>Back</Button>}
-              <Button type="button" className="h-11 flex-1 rounded-full" onClick={startGeneration}>
-                Start
-              </Button>
-            </div>
-          </motion.section>
-        )}
-
-        {stage === "generating" && (
-          <motion.section
-            key="generating"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className={cn(SURFACE_CARD, "p-5")}
-          >
-            <div className="flex items-center gap-3">
-              <div className="grid size-11 place-items-center rounded-xl bg-primary-soft text-primary-soft-foreground">
-                {generationError
-                  ? <TriangleAlert className="size-5 text-destructive" />
-                  : <Loader2 className="size-5 animate-spin" />}
-              </div>
-              <div className="min-w-0">
-                <p className="font-semibold">
-                  {generationError
-                    ? "Could not create reading"
-                    : generationSteps[currentGenerationStep]?.label ?? "Creating"}
-                </p>
-                <p className="mt-0.5 truncate text-sm text-muted-foreground">
-                  {selectedFormat.label} · {selectedTopicLabel} · {selectedDifficulty.label}
-                </p>
-              </div>
-            </div>
-
-            {generationError && (
-              <p className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                <span className="block font-medium">We couldn&apos;t finish this reading. Your choices are still here.</span>
-                <span className="mt-1 block text-xs opacity-85">{generationError}</span>
-              </p>
-            )}
-
-            <ul className="mt-5 space-y-2">
-              {generationSteps.map((step, index) => {
-                const isDone = !generationError && index < currentGenerationStep;
-                const isCurrent = !generationError && index === currentGenerationStep;
-                return (
-                  <li
-                    key={step.status}
-                    className={cn(
-                      "flex items-center gap-3 text-sm transition-colors",
-                      isDone || isCurrent ? "text-foreground" : "text-muted-foreground",
-                    )}
-                  >
-                    <span className="grid size-5 shrink-0 place-items-center">
-                      {isDone ? (
-                        <Check className="size-3.5 text-primary" strokeWidth={2.5} />
-                      ) : isCurrent ? (
-                        <span className="size-1.5 rounded-full bg-primary animate-pulse" />
-                      ) : (
-                        <span className="size-1.5 rounded-full bg-border" />
-                      )}
-                    </span>
-                    {step.label}
-                  </li>
-                );
-              })}
-            </ul>
-
-            {generationError && (
-              <div className="mt-6 flex gap-2">
-                <Button type="button" variant="outline" className="h-11 flex-1 rounded-full" onClick={() => setStage("review")}>
-                  Back
-                </Button>
-                <Button type="button" className="h-11 flex-1 rounded-full" onClick={startGeneration}>
-                  Try again
-                </Button>
-              </div>
-            )}
-          </motion.section>
-        )}
-
-        {stage === "ready" && (
-          <motion.section
-            key="ready"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="space-y-4"
-          >
-            {readingLabSession?.status === "ready" && (
-              <ReadingLabReader
-                session={readingLabSession}
-                readerContentRef={readerContentRef}
-                markedRead={Boolean(readingLabSession.consumedAt || markedReadSessionId === readingLabSession._id)}
-                markingRead={markingRead}
-                markReadError={markReadError}
-                onMarkRead={handleMarkRead}
-                onExit={onExit}
-                proficiencyLevel={profile?.proficiencyLevel}
-                savedTermIds={savedTermIds}
-                onPracticeSavedTerms={() => {
-                  if (!readingLabSession || savedTermIds.length === 0) return;
-                  captureReadingLabInteraction(readingLabSession._id, "practice_saved_terms", {
-                    "practice.term_count": savedTermIds.length,
-                  });
-                  router.push(`/practice?terms=${savedTermIds.slice(0, 5).join(",")}`);
-                }}
-              />
-            )}
-            <AnimatePresence>
-              {selection && (
-                <ReadingSelectionPopover
-                  selectedText={selection.text}
-                  contextSentence={selection.context}
-                  position={selection.position}
-                  onClose={clearSelection}
-                  onAskAI={onAskAI}
-                  readingLabSessionId={readingLabSession?._id}
+      ) : (
+        <AnimatePresence mode="wait" custom={direction}>
+          {stage === "choice" && (
+            <SessionSetupStage key="choice" direction={direction}>
+              <SessionSetupHeading>New reading</SessionSetupHeading>
+              <div className="mt-5 space-y-2">
+                <SessionSetupChoice
+                  onClick={startSurprise}
+                  emphasis="primary"
+                  icon={<Sparkles className="size-4" />}
+                  title="Surprise me"
                 />
-              )}
-            </AnimatePresence>
-          </motion.section>
-        )}
-      </AnimatePresence>
+                <SessionSetupChoice
+                  onClick={() => {
+                    setRelatedSeed(Math.floor(Math.random() * 4294967296));
+                    setStage("format");
+                  }}
+                  icon={<PenLine className="size-4" />}
+                  title="I'll choose"
+                  description="You pick everything"
+                />
+              </div>
+            </SessionSetupStage>
+          )}
+
+          {stage === "format" && (
+            <SessionSetupStage key="format" direction={direction}>
+              <SessionSetupHeading>Format</SessionSetupHeading>
+              <div className="mt-5 grid gap-2 sm:grid-cols-2">
+                {formatOptions.map((option) => {
+                  const Icon = option.icon;
+                  const selected = format === option.id;
+                  return (
+                    <ChoiceButton key={option.id} selected={selected} onClick={() => setFormat(option.id)}>
+                      <Icon className={cn("size-4 shrink-0", selected ? "text-primary" : "text-muted-foreground")} />
+                      <span>
+                        <span className="block font-medium">{option.label}</span>
+                        <span className="block text-xs text-muted-foreground">{option.description}</span>
+                      </span>
+                    </ChoiceButton>
+                  );
+                })}
+              </div>
+              <SessionSetupActions onBack={goToPreviousSetupStage} onContinue={() => setStage("topic")} />
+            </SessionSetupStage>
+          )}
+
+          {stage === "topic" && (
+            <SessionSetupStage key="topic" direction={direction}>
+              <SessionSetupHeading>Topic</SessionSetupHeading>
+              <div className="mt-5">
+                <TopicGroup label="Interests" topics={interestTopics} selectedId={topicId} onSelect={setTopicId} />
+                {adjacentTopics.length > 0 && (
+                  <TopicGroup
+                    label="Related"
+                    topics={adjacentTopics}
+                    selectedId={topicId}
+                    onSelect={setTopicId}
+                    className="mt-4"
+                  />
+                )}
+                <CustomTopicField
+                  value={customTopic}
+                  selected={isCustomTopicSelected}
+                  onChange={(value) => {
+                    setCustomTopic(value);
+                    if (value.trim().length > 0) {
+                      setTopicId(CUSTOM_TOPIC_ID);
+                    } else if (topicId === CUSTOM_TOPIC_ID) {
+                      setTopicId(topicOptions[0]?.id ?? "interest-philosophy");
+                    }
+                  }}
+                  onSelect={() => {
+                    if (trimmedCustomTopic.length > 0) {
+                      setTopicId(CUSTOM_TOPIC_ID);
+                    }
+                  }}
+                />
+              </div>
+              <SessionSetupActions onBack={goToPreviousSetupStage} onContinue={() => setStage("length")} />
+            </SessionSetupStage>
+          )}
+
+          {stage === "length" && (
+            <SessionSetupStage key="length" direction={direction}>
+              <SessionSetupHeading>Length</SessionSetupHeading>
+              <div className="mt-6">
+                <SessionSetupSegmentedControl
+                  layoutId="reading-length"
+                  options={lengthOptions.map((option) => ({
+                    id: option.id,
+                    label: option.label,
+                    detail: option.detail,
+                  }))}
+                  value={length}
+                  onChange={setLength}
+                />
+              </div>
+              <SessionSetupActions onBack={goToPreviousSetupStage} onContinue={() => setStage("support")} />
+            </SessionSetupStage>
+          )}
+
+          {stage === "support" && (
+            <SessionSetupStage key="support" direction={direction}>
+              <SessionSetupHeading>Support</SessionSetupHeading>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">How far should this reading stretch your current level?</p>
+              <div className="mt-6">
+                <SessionSetupSegmentedControl
+                  layoutId="reading-difficulty"
+                  options={difficultyOptions.map((option) => ({
+                    id: option.id,
+                    label: option.label,
+                    detail: option.adjustment,
+                  }))}
+                  value={difficulty}
+                  onChange={setDifficulty}
+                />
+              </div>
+              <SessionSetupActions onBack={goToPreviousSetupStage} onContinue={() => setStage("review")} continueLabel="Review" />
+            </SessionSetupStage>
+          )}
+
+          {stage === "review" && (
+            <SessionSetupStage key="review" direction={direction}>
+              <SessionSetupHeading>
+                {articleFor(selectedFormat.label)} {selectedFormat.label.toLowerCase()} on {selectedTopicLabel}
+              </SessionSetupHeading>
+              <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-sm">
+                <ReviewItem label="Format" value={selectedFormat.label} />
+                <ReviewItem
+                  label="Topic"
+                  value={selectedTopicSource ? `${selectedTopicSource} · ${selectedTopicLabel}` : selectedTopicLabel}
+                />
+                <ReviewItem label="Length" value={`${selectedLength.label} · ${selectedLength.detail}`} />
+                <ReviewItem label="Support" value={selectedDifficulty.label} />
+                <ReviewItem label="Level" value={proficiency?.level ?? "From profile"} />
+              </dl>
+              <SessionSetupActions
+                onBack={goToPreviousSetupStage}
+                showBack={!preset}
+                onContinue={startGeneration}
+                continueLabel="Start"
+              />
+            </SessionSetupStage>
+          )}
+        </AnimatePresence>
+      )}
     </SessionSetupShell>
   );
 }
 
-export { ReadingLabEmptyEntry };
 
 function ChoiceButton({
   selected,
@@ -1049,58 +750,6 @@ function CustomTopicField({
           </button>
         </div>
       </div>
-    </div>
-  );
-}
-
-function SegmentedControl({
-  layoutId,
-  options,
-  value,
-  onChange,
-  compact,
-}: {
-  layoutId: string;
-  options: Array<{ id: string; label: string; detail: string }>;
-  value: string;
-  onChange: (value: string) => void;
-  compact?: boolean;
-}) {
-  return (
-    <div className={cn(CONTROL_PILL, "grid w-full", compact ? "grid-cols-3" : "grid-cols-3")}>
-      {options.map((option) => {
-        const selected = value === option.id;
-        return (
-          <button
-            key={option.id}
-            type="button"
-            onClick={() => onChange(option.id)}
-            className={cn(
-              "relative rounded-full px-2 py-2.5 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-              compact ? "py-2" : "py-2.5",
-            )}
-          >
-            {selected && (
-              <motion.div
-                layoutId={layoutId}
-                className="absolute inset-0 rounded-full bg-primary shadow-sm"
-                transition={{ type: "spring", stiffness: 400, damping: 30 }}
-              />
-            )}
-            <span className={cn("relative z-10 block text-sm font-medium", selected ? "text-primary-foreground" : "text-muted-foreground")}>
-              {option.label}
-            </span>
-            <span
-              className={cn(
-                "relative z-10 mt-0.5 block text-[10px] font-medium uppercase tracking-wide",
-                selected ? "text-primary-foreground/70" : "text-muted-foreground/70",
-              )}
-            >
-              {option.detail}
-            </span>
-          </button>
-        );
-      })}
     </div>
   );
 }

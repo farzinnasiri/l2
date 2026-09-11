@@ -41,6 +41,24 @@ export function coordinatedPlan(): PlanningDraft {
         supportsGoalIds: [],
       },
     ],
+    commitments: [
+      {
+        id: "ask-one-question",
+        goalId: "friends",
+        title: "Ask one Italian speaker a follow-up question about their day",
+        targetDate: "2026-09-07",
+        proof: "Report what you asked and how they answered",
+        ifStuck: "Ask the question in a short message instead",
+      },
+      {
+        id: "answer-live-question",
+        goalId: "work",
+        title: "Ask a colleague for one unprepared presentation question",
+        targetDate: "2026-09-20",
+        proof: "Answer without reading a prepared response",
+        ifStuck: "Ask for the question in writing and answer aloud",
+      },
+    ],
     activities: [
       {
         id: "opinions",

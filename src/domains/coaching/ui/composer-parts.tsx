@@ -23,6 +23,30 @@ export const COMPOSER_ATTACH_CLASS = cn(
   "ml-2 mb-[7px] size-10 shrink-0 rounded-full transition-transform duration-[var(--duration-press)] ease-[var(--ease-out-quint)] active:scale-[0.97]",
 );
 
+export function ComposerIdlePrompt({
+  text,
+  complete,
+}: {
+  text: string;
+  complete: boolean;
+}) {
+  if (!text) return null;
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute inset-0 flex items-center px-2 text-[16px] sm:px-6",
+        complete ? "text-muted-foreground/80" : "text-muted-foreground/60",
+      )}
+    >
+      <span className="truncate">
+        {text}
+        {!complete && <span className="ml-px inline-block h-[1.05em] w-px translate-y-px animate-pulse bg-current align-middle motion-reduce:animate-none" />}
+      </span>
+    </div>
+  );
+}
+
 export const COMPOSER_SEND_CLASS =
   "h-12 w-12 rounded-full shadow-sm transition-[background-color,color,box-shadow,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:scale-[1.03]";
 

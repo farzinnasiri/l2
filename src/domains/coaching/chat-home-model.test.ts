@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { selectHomeGreeting, type HomeGreetingInput } from "./model";
+import { selectHomeGreeting, type HomeGreetingInput } from "./chat-home-model";
 
 function baseInput(overrides: Partial<HomeGreetingInput> = {}): HomeGreetingInput {
   return {

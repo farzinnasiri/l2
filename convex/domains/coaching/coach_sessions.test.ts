@@ -23,6 +23,7 @@ async function fixture() {
       language: "it",
       setupStatus: "completed",
       proficiency: 3,
+      desiredLanguageSelf: { contexts: ["work"], qualities: ["curious"] },
       persona: 2,
       createdAt: now,
       updatedAt: now,
@@ -153,6 +154,26 @@ async function fixture() {
 }
 
 describe("coach sessions", () => {
+  it("resolves today's planning context for an owned chat without changing its origin", async () => {
+    const { learner, other, learningProfileId } = await fixture();
+    const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
+    const args = { coachSessionId: session.id, localDate: new Date().toISOString().slice(0, 10), timeZone: "UTC" };
+    const context = await learner.query(internal.domains.coaching.surface_turn_prep_interface.homeContext, args);
+    expect(context.kind).toBe("home");
+    expect(context.facts.some(fact => fact.startsWith("Language Battery:"))).toBe(true);
+    await expect(other.query(internal.domains.coaching.surface_turn_prep_interface.homeContext, args)).rejects.toThrow("Coach session not found");
+    const surface = await learner.mutation(api.domains.coaching.interface.createSurfaceGeneral, { learningProfileId });
+    const previousContext = await learner.query(internal.domains.coaching.surface_turn_prep_interface.prepare, {
+      coachSessionId: surface.id,
+      clientTurnId: "planning-context-comparison",
+      surface: { kind: "home", localDate: args.localDate, timeZone: args.timeZone, now: Date.now() },
+    });
+    expect(context.facts).toEqual(previousContext.surfaceContext.facts);
+    await expect(learner.query(internal.domains.coaching.surface_turn_prep_interface.homeContext, { ...args, coachSessionId: surface.id })).rejects.toThrow("ordinary General Conversation");
+    const resolved = await learner.query(api.domains.coaching.interface.get, { coachSessionId: session.id, learningProfileId });
+    expect(resolved?.origin).toBe("chat");
+  });
+
   it("creates one top-level general session with a compatibility conversation", async () => {
     const { learner, learningProfileId } = await fixture();
     const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });

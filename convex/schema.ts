@@ -117,6 +117,8 @@ export default defineSchema({
     selectedAmbitions: v.optional(v.array(v.string())),
     requestId: v.string(),
     content: v.string(),
+    reportedGoalId: v.optional(v.string()),
+    reportedCommitmentId: v.optional(v.string()),
     reply: planningReplyValidator,
     createdAt: v.number(),
   })
@@ -140,9 +142,37 @@ export default defineSchema({
     goalId: v.string(),
     goalTitle: v.string(),
     proof: v.string(),
+    commitmentId: v.optional(v.string()),
+    commitmentTitle: v.optional(v.string()),
     report: v.string(),
     createdAt: v.number(),
-  }).index("by_learningProfileId", ["learningProfileId"]),
+  })
+    .index("by_learningProfileId", ["learningProfileId"])
+    .index("by_learningProfileId_and_commitmentId", [
+      "learningProfileId",
+      "commitmentId",
+    ]),
+  learningPlanReminderDeliveries: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    userId: v.id("users"),
+    commitmentId: v.string(),
+    goalId: v.string(),
+    targetDate: v.string(),
+    kind: v.union(v.literal("due"), v.literal("overdue")),
+    recipient: v.string(),
+    resendEmailId: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_learningProfileId_and_commitmentId_and_targetDate_and_kind", [
+      "learningProfileId",
+      "commitmentId",
+      "targetDate",
+      "kind",
+    ])
+    .index("by_learningProfileId_and_createdAt", [
+      "learningProfileId",
+      "createdAt",
+    ]),
   users: defineTable({
     tokenIdentifier: v.string(),
     clerkUserId: v.string(),

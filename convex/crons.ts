@@ -34,6 +34,14 @@ crons.interval(
 );
 
 crons.interval(
+  "send learning plan commitment reminders",
+  { hours: 1 },
+  internal.domains.learning_plan.commitment_reminder_actions_interface
+    .dispatchDue,
+  {},
+);
+
+crons.interval(
   "clean up delivered coach reminder emails",
   { hours: 24 },
   internal.domains.coach_access.reminders_interface.cleanupDeliveredEmails,

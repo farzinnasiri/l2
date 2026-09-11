@@ -4,15 +4,22 @@ import * as React from "react"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 
+import { AnimatePresence } from "framer-motion"
+import { TriggerMorph } from "@/components/ui/trigger-morph"
+
 import { cn } from "@/lib/utils"
 import { useOptionalSensoryUI } from "@/platform/sensory/sensory-ui/config/provider"
 import type { SoundRole } from "@/platform/sensory/sensory-ui/config/sound-roles"
+
+const MorphContext = React.createContext<{ open: boolean; anchor: React.RefObject<HTMLElement | null>; setAnchor: (node: HTMLElement | null) => void } | null>(null)
 
 function DropdownMenu({
   sound = "overlay.open",
   closeSound = "overlay.close",
   soundVolume,
   onOpenChange,
+  open: controlledOpen,
+  defaultOpen = false,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root> & {
   sound?: SoundRole | false
@@ -20,13 +27,18 @@ function DropdownMenu({
   soundVolume?: number
 }) {
   const sensoryUI = useOptionalSensoryUI()
+  const [internalOpen, setInternalOpen] = React.useState(defaultOpen)
+  const anchor = React.useRef<HTMLElement | null>(null)
+  const setAnchor = React.useCallback((node: HTMLElement | null) => { anchor.current = node }, [])
+  const open = controlledOpen ?? internalOpen
   const handleOpenChange = React.useCallback((open: boolean) => {
     const role = open ? sound : closeSound
     if (role) void sensoryUI?.playSound(role, { volume: soundVolume })
+    setInternalOpen(open)
     onOpenChange?.(open)
   }, [closeSound, onOpenChange, sensoryUI, sound, soundVolume])
 
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" onOpenChange={handleOpenChange} {...props} />
+  return <MorphContext.Provider value={{ open, anchor, setAnchor }}><DropdownMenuPrimitive.Root data-slot="dropdown-menu" open={open} onOpenChange={handleOpenChange} {...props} /></MorphContext.Provider>
 }
 
 function DropdownMenuPortal({
@@ -38,10 +50,17 @@ function DropdownMenuPortal({
 }
 
 function DropdownMenuTrigger({
+  ref: forwardedRef,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
+  const morph = React.useContext(MorphContext)
   return (
     <DropdownMenuPrimitive.Trigger
+      ref={node => {
+        morph?.setAnchor(node)
+        if (typeof forwardedRef === "function") forwardedRef(node)
+        else if (forwardedRef) forwardedRef.current = node
+      }}
       data-slot="dropdown-menu-trigger"
       {...props}
     />
@@ -51,8 +70,20 @@ function DropdownMenuTrigger({
 function DropdownMenuContent({
   className,
   sideOffset = 4,
+  morphFromTrigger = false,
+  children,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Content> & { morphFromTrigger?: boolean }) {
+  const morph = React.useContext(MorphContext)
+  if (morphFromTrigger && morph) return <AnimatePresence>
+    {morph.open && <DropdownMenuPrimitive.Portal forceMount>
+      <DropdownMenuPrimitive.Content {...props} forceMount asChild sideOffset={sideOffset}>
+        <TriggerMorph anchor={morph.anchor} className={cn("z-[111] max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] rounded-3xl border bg-card p-2 text-popover-foreground shadow-xl outline-none", className)}>
+          {children}
+        </TriggerMorph>
+      </DropdownMenuPrimitive.Content>
+    </DropdownMenuPrimitive.Portal>}
+  </AnimatePresence>
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
@@ -63,7 +94,7 @@ function DropdownMenuContent({
           className
         )}
         {...props}
-      />
+      >{children}</DropdownMenuPrimitive.Content>
     </DropdownMenuPrimitive.Portal>
   )
 }

@@ -11,12 +11,22 @@ const planningGoalSchema = goalIdentitySchema.extend({
   // Older saved plans predate explicit support mappings.
   supportsGoalIds: z.array(text(80)).max(20).optional(),
 });
+const planningCommitmentSchema = z.object({
+  id: text(80),
+  goalId: text(80),
+  title: text(160),
+  targetDate: text(10),
+  proof: text(400),
+  ifStuck: text(250),
+});
 
 export const planningDraftSchema = z.object({
   title: text(160),
   weeklyMinutes: z.number().int().min(0).max(10_080),
   weeklyRhythm: text(600),
   goals: z.array(planningGoalSchema).min(1),
+  // Older saved plans predate dated real-world commitments.
+  commitments: z.array(planningCommitmentSchema).max(24).optional(),
   activities: z.array(
     z.object({
       id: text(80),
@@ -45,6 +55,7 @@ const generatedPlanningDraftSchema = planningDraftSchema.extend({
       }),
     )
     .min(1),
+  commitments: z.array(planningCommitmentSchema).max(24),
 });
 
 export const planningReplySchema = z.object({
@@ -196,9 +207,13 @@ export function validatePlanningReply(
   if (!plan) return;
   const goals = new Map(plan.goals.map((goal) => [goal.id, goal]));
   const activityIds = new Set(plan.activities.map((activity) => activity.id));
+  const commitmentIds = new Set(
+    plan.commitments?.map((commitment) => commitment.id) ?? [],
+  );
   if (
     goals.size !== plan.goals.length ||
     activityIds.size !== plan.activities.length ||
+    commitmentIds.size !== (plan.commitments?.length ?? 0) ||
     goals.size !== captured.size ||
     [...captured].some((id) => !goals.has(id))
   ) {
@@ -235,6 +250,35 @@ export function validatePlanningReply(
     ) {
       throw new Error("Every active goal needs time in the shared plan");
     }
+    if (
+      plan.commitments &&
+      (goal.priority === "focus" || goal.priority === "maintain") &&
+      !plan.commitments.some((commitment) => commitment.goalId === goal.id)
+    ) {
+      throw new Error("Every active goal needs a dated real-world commitment");
+    }
+  }
+  for (const [index, commitment] of (plan.commitments ?? []).entries()) {
+    const goal = goals.get(commitment.goalId);
+    const parsed = new Date(`${commitment.targetDate}T12:00:00Z`);
+    if (!goal || goal.priority === "waiting" || goal.priority === "achieved")
+      throw new Error("Commitments must serve active goals");
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(commitment.targetDate) ||
+      Number.isNaN(parsed.getTime()) ||
+      parsed.toISOString().slice(0, 10) !== commitment.targetDate
+    )
+      throw new Error("Commitments need valid calendar dates");
+    if (
+      index > 0 &&
+      plan.commitments![index - 1].targetDate > commitment.targetDate
+    )
+      throw new Error("Commitments must be ordered by date");
+    if (
+      goal.targetDate?.match(/^\d{4}-\d{2}-\d{2}$/) &&
+      commitment.targetDate > goal.targetDate
+    )
+      throw new Error("A commitment cannot fall after its goal date");
   }
   const first = plan.activities.find(
     (activity) => activity.id === plan.firstActivityId,

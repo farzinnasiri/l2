@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildThemeColorBootstrapScript } from "./theme-color-bootstrap";
 
-function runBootstrap(cachedColor: string | null, pathname = "/chat") {
+function runBootstrap(cachedColor: string | null, pathname = "/home") {
   const dataset: Record<string, string> = {};
   const window = { location: { pathname }, localStorage: { getItem: () => cachedColor } };
   const document = { documentElement: { dataset } };
@@ -12,9 +12,9 @@ function runBootstrap(cachedColor: string | null, pathname = "/chat") {
 describe("theme color bootstrap", () => {
   it("handles valid, missing, invalid, and public-page color state", () => {
     const cases = [
-      ["valid cache", "orange", "/chat", { themeColor: "orange" }],
-      ["missing cache", null, "/chat", { themeColor: "blue", themeColorPending: "true" }],
-      ["invalid cache", "purple", "/chat", { themeColor: "blue", themeColorPending: "true" }],
+      ["valid cache", "orange", "/home", { themeColor: "orange" }],
+      ["missing cache", null, "/home", { themeColor: "blue", themeColorPending: "true" }],
+      ["invalid cache", "purple", "/home", { themeColor: "blue", themeColorPending: "true" }],
       ["public page", null, "/", { themeColor: "blue" }],
     ] as const;
 

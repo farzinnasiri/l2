@@ -347,7 +347,7 @@ export function OmnipresentCoach({
       trackProactiveInvitation("accepted");
       setStoredCoachSession(session.id);
       setStoredCoachMode("general");
-      router.push("/chat");
+      router.push("/home");
     } catch {
       trackProactiveInvitation("accept_failed");
       toast.error("Could not start that conversation. Try again.");
@@ -362,7 +362,7 @@ export function OmnipresentCoach({
       const session = await continueSurfaceGeneral({ coachSessionId });
       setStoredCoachSession(session.id);
       setStoredCoachMode("general");
-      router.push("/chat");
+      router.push("/home");
     } catch {
       toast.error("Could not move this conversation to chat. Try again.");
       setContinuingConversation(false);

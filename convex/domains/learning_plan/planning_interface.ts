@@ -28,12 +28,14 @@ async function agreementFor(
 }
 
 export const get = query({
-  args: { learningProfileId: v.id("learningProfiles") },
-  handler: async (ctx, { learningProfileId }) => {
+  args: { learningProfileId: v.id("learningProfiles"), includeConversation: v.optional(v.boolean()) },
+  // Existing deployed clients request the full snapshot. Home opts out of the
+  // conversation explicitly; AI turns still need it for their prompt context.
+  handler: async (ctx, { learningProfileId, includeConversation = true }) => {
     await requireCompletedLearningProfile(ctx, learningProfileId);
     const agreement = await agreementFor(ctx, learningProfileId);
     const [turns, attempts] = await Promise.all([
-      ctx.db
+      includeConversation ? ctx.db
         .query("learningPlanTurns")
         .withIndex("by_learningProfileId_and_conversationId", (q) =>
           q
@@ -41,7 +43,7 @@ export const get = query({
             .eq("conversationId", agreement?.conversationId),
         )
         .order("desc")
-        .take(10),
+        .take(10) : [],
       ctx.db
         .query("learningGoalAttempts")
         .withIndex("by_learningProfileId", (q) =>
@@ -65,6 +67,7 @@ export const claimTurn = internalMutation({
     requestId: v.string(),
     token: v.string(),
     reportedGoalId: v.optional(v.string()),
+    reportedCommitmentId: v.optional(v.string()),
   },
   returns: v.union(v.null(), planningReplyValidator),
   handler: async (ctx, args) => {
@@ -79,6 +82,13 @@ export const claimTurn = internalMutation({
       throw new ConvexError("PLANNING_REVISION_CONFLICT");
     if (args.reportedGoalId && !current?.agreed?.goals.some((goal) => goal.id === args.reportedGoalId))
       throw new ConvexError("PLANNING_UNKNOWN_GOAL");
+    if (args.reportedCommitmentId) {
+      const commitment = current?.agreed?.commitments?.find(
+        (item) => item.id === args.reportedCommitmentId,
+      );
+      if (!commitment || commitment.goalId !== args.reportedGoalId)
+        throw new ConvexError("PLANNING_UNKNOWN_COMMITMENT");
+    }
     const claim = await ctx.db.query("learningPlanTurnClaims")
       .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", args.learningProfileId))
       .unique();
@@ -119,6 +129,7 @@ export const finishTurn = internalMutation({
     selectedAmbitions: v.optional(v.array(v.string())),
     reply: planningReplyValidator,
     reportedGoalId: v.optional(v.string()),
+    reportedCommitmentId: v.optional(v.string()),
   },
   returns: planningReplyValidator,
   handler: async (ctx, args) => {
@@ -156,17 +167,29 @@ export const finishTurn = internalMutation({
         throw new ConvexError(
           "Choose a goal from your agreed plan before reporting an attempt",
         );
+      const commitment = args.reportedCommitmentId
+        ? current?.agreed?.commitments?.find(
+            (item) => item.id === args.reportedCommitmentId,
+          )
+        : undefined;
+      if (args.reportedCommitmentId && (!commitment || commitment.goalId !== goal.id))
+        throw new ConvexError(
+          "Choose a commitment from the selected goal before reporting an attempt",
+        );
       await ctx.db.insert("learningGoalAttempts", {
         learningProfileId: args.learningProfileId,
         goalId: goal.id,
         goalTitle: goal.title,
         proof: goal.proof,
+        commitmentId: commitment?.id,
+        commitmentTitle: commitment?.title,
         report: args.content,
         createdAt: now,
       });
       await emitSuccess(ctx, "learning_goal_attempt_reported", String(userId), {
         "learning_profile.id": String(args.learningProfileId),
         "plan.goal_id": goal.id,
+        ...(commitment ? { "plan.commitment_id": commitment.id } : {}),
         "plan.evidence_kind": "self_report",
       });
     }
@@ -186,6 +209,8 @@ export const finishTurn = internalMutation({
       conversationId: current?.conversationId,
       requestId: args.requestId,
       content: args.content,
+      reportedGoalId: args.reportedGoalId,
+      reportedCommitmentId: args.reportedCommitmentId,
       selectedAmbitions: args.selectedAmbitions,
       reply: args.reply,
       createdAt: now,
@@ -272,6 +297,7 @@ export const changeDate = mutation({
           : item,
       ),
     };
+    validatePlanningReply({ ...current.reply, plan: updated });
     await ctx.db.patch(current._id, {
       proposal: updated,
       reply: { ...current.reply, plan: updated },

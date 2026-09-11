@@ -25,7 +25,7 @@ export function useStartFocusedConversation() {
       if (!session) throw new Error("Focused conversation was not created");
       setStoredCoachSession(session.id);
       setStoredCoachMode("general");
-      router.push("/chat");
+      router.push("/home");
       return true;
     } catch (error) {
       console.error("Could not start focused conversation", error);

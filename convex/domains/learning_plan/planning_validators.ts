@@ -21,6 +21,18 @@ export const planningDraftValidator = v.object({
       supportsGoalIds: v.optional(v.array(v.string())),
     }),
   ),
+  commitments: v.optional(
+    v.array(
+      v.object({
+        id: v.string(),
+        goalId: v.string(),
+        title: v.string(),
+        targetDate: v.string(),
+        proof: v.string(),
+        ifStuck: v.string(),
+      }),
+    ),
+  ),
   activities: v.array(
     v.object({
       id: v.string(),

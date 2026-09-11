@@ -2,9 +2,9 @@
 
 import { Fragment, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
-import { fillGreetingPlaceholders, resolveHomeGreeting } from "@/domains/learning-profile/adaptive-copy/home";
-import type { HomeGreetingSelection } from "@/domains/home/model";
-import styles from "./home-greeting.module.css";
+import { fillGreetingPlaceholders, resolveChatHomeGreeting } from "@/domains/coaching/chat-home-greeting-copy";
+import type { HomeGreetingSelection } from "@/domains/coaching/chat-home-model";
+import styles from "./chat-greeting.module.css";
 import { LANGUAGES } from "@/domains/learning-profile/languages";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
@@ -35,7 +35,7 @@ export function HomeGreeting({ greeting, className }: { greeting: HomeGreetingSe
     }
   });
 
-  const phrase = resolveHomeGreeting(greeting.copyId, learningLanguage, profile?.proficiencyLevel ?? 1);
+  const phrase = resolveChatHomeGreeting(greeting.copyId, learningLanguage, profile?.proficiencyLevel ?? 1);
   const language = LANGUAGES[greeting.language];
   const text = fillGreetingPlaceholders(phrase.text, {
     name: greeting.name,

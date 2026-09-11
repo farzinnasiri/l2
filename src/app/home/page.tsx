@@ -1,5 +1,10 @@
-import { HomeDashboard } from "@/domains/home/ui/home-dashboard";
+import { Suspense } from "react";
+import { CoachWorkspace } from "@/domains/coaching/ui/coach-workspace";
 
-export default function HomeFivePage() {
-    return <HomeDashboard />;
+export default function HomePage() {
+    return (
+        <Suspense>
+            <CoachWorkspace />
+        </Suspense>
+    );
 }

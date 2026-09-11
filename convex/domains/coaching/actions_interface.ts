@@ -64,6 +64,7 @@ const sendTurn = action({
       context: v.string(),
     })),
     surface: v.optional(coachSurfaceRefValidator),
+    homeContext: v.optional(v.object({ localDate: v.string(), timeZone: v.string() })),
   },
   handler: async (ctx, args): Promise<CoachTurnResult> => {
     const surfacePreparationStartedAt = Date.now();
@@ -154,7 +155,12 @@ const sendTurn = action({
         // divergent selection should lose passage priority, not brick chat.
       }
     }
-    const surfaceContext = surfacePreparation?.surfaceContext as CoachSurfaceContext | undefined;
+    const surfaceContext: CoachSurfaceContext | undefined = args.homeContext
+      ? await ctx.runQuery(internal.domains.coaching.surface_turn_prep_interface.homeContext, {
+          coachSessionId: args.coachSessionId,
+          ...args.homeContext,
+        })
+      : surfacePreparation?.surfaceContext as CoachSurfaceContext | undefined;
     const surfaceContextCharacters = surfaceContext?.diagnostics.characters ?? 0;
     const capability = sceneDescriptionSession?.status === "ready"
       ? "scene_description_turn" as const

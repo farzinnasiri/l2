@@ -34,9 +34,10 @@ import { useAutoOverlay } from "@/platform/browser/auto-overlay-provider";
 
 type EverydayJourney = FunctionReturnType<typeof api.domains.vocabulary.everyday_journey.get>;
 
-export function EverydayJourneyCard({ learningProfileId, journey }: {
+export function EverydayJourneyCard({ learningProfileId, journey, embedded = false }: {
   learningProfileId: Id<"learningProfiles">;
   journey: EverydayJourney;
+  embedded?: boolean;
 }) {
   const unlockNextPriority = useMutation(api.domains.vocabulary.everyday_journey.unlockNextPriority);
   const [working, setWorking] = useState(false);
@@ -188,7 +189,7 @@ export function EverydayJourneyCard({ learningProfileId, journey }: {
 
   return (
     <>
-      <section className={cn("overflow-hidden rounded-2xl border border-border/70 bg-card", cardSurface, daylightShadow)}>
+      <section className={cn("overflow-hidden", !embedded && ["rounded-2xl border border-border/70 bg-card", cardSurface, daylightShadow])}>
         <div className="p-5">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">

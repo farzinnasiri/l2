@@ -218,8 +218,10 @@ function ReducedMotionConfirmation({ kind }: { kind: Celebration["kind"] }) {
 
 export function LearningPlanCompletionCelebration({
   plan,
+  expressionTarget = "home-coach",
 }: {
   plan: LearningPlan | null;
+  expressionTarget?: string;
 }) {
   const { playSound } = useSoundEffects();
   const reducedMotion = useReducedMotion();
@@ -296,12 +298,12 @@ export function LearningPlanCompletionCelebration({
 
     if (celebration.kind === "activity") {
       playSound("notification.success");
-      triggerL2Expression("activity_completed", { target: "home-coach" });
+      triggerL2Expression("activity_completed", { target: expressionTarget });
     } else {
       playSound("hero.complete");
-      triggerL2Expression("day_completed", { target: "home-coach" });
+      triggerL2Expression("day_completed", { target: expressionTarget });
     }
-  }, [celebration, playSound]);
+  }, [celebration, expressionTarget, playSound]);
 
   return (
     <>

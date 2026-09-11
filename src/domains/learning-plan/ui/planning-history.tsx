@@ -33,7 +33,7 @@ export function PlanningHistory({
     conversations.set(key, [...(conversations.get(key) ?? []), turn]);
   }
 
-  if (!plans.length && !turns.length && !canLoadMore) {
+  if (!plans.length && !turns.length && !canLoadMore && !loading) {
     return (
       <div className="mx-auto flex min-h-56 w-full max-w-2xl items-center justify-center text-center">
         <div className="space-y-1">
