@@ -256,6 +256,23 @@ export function CoachWorkspace() {
     const [selectedSessionId, setSelectedSessionId] = useState<Id<"coachSessions"> | null>(null);
     const [focusPickerOpen, setFocusPickerOpen] = useState(false);
     const [progressOpen, setProgressOpen] = useState(false);
+    const [planningStatus, setPlanningStatus] = useState<{
+        profileId: Id<"learningProfiles">;
+        hasPlan: boolean | undefined;
+    } | null>(null);
+    const handlePlanStatusChange = useCallback(
+        (profileId: Id<"learningProfiles">, hasPlan: boolean | undefined) => {
+            setPlanningStatus({ profileId, hasPlan });
+        },
+        [],
+    );
+    const [planningLaunchRequest, setPlanningLaunchRequest] = useState<
+        Id<"learningProfiles"> | undefined
+    >(undefined);
+    const handlePlanningLaunchHandled = useCallback(
+        () => setPlanningLaunchRequest(undefined),
+        [],
+    );
     const [openedFocusReadingId, setOpenedFocusReadingId] = useState<Id<"digestItems"> | null>(null);
     const focusTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -2166,7 +2183,16 @@ export function CoachWorkspace() {
                     </div>
                     <div className={welcomeStyles.progressBody} data-progress-body="">
                         <div className={welcomeStyles.progressAnchor}>
-                            <ChatLearningProgress data={dashboardData} commitmentRequest={commitmentRequest} onCommitmentRequestHandled={onCommitmentRequestHandled} showScheduleReview={false} onScheduleReviewContainer={setScheduleReviewContainer} />
+                            <ChatLearningProgress
+                                data={dashboardData}
+                                planningLaunchRequest={planningLaunchRequest}
+                                onPlanningLaunchHandled={handlePlanningLaunchHandled}
+                                onPlanStatusChange={handlePlanStatusChange}
+                                commitmentRequest={commitmentRequest}
+                                onCommitmentRequestHandled={onCommitmentRequestHandled}
+                                showScheduleReview={false}
+                                onScheduleReviewContainer={setScheduleReviewContainer}
+                            />
                         </div>
                     </div>
                 </section>
@@ -2610,6 +2636,13 @@ export function CoachWorkspace() {
                         onAcceptProactive={() => void startProactiveConversation()}
                         onDismissProactive={dismissProactiveInvitation}
                         onSupersedeProactive={supersedeProactiveInvitation}
+                        showPlanningInvitation={Boolean(dashboardData)
+                            && FEATURES.COORDINATED_LEARNING_PLAN_ENABLED
+                            && planningStatus?.profileId === learningProfileId
+                            && planningStatus.hasPlan === false}
+                        onOpenPlanning={() => {
+                            setPlanningLaunchRequest(learningProfileId ?? undefined);
+                        }}
                         onPrompt={(message, quickAction) => void sendGeneralTurn(message, quickAction)}
                     />}
                     {isWelcome && fullCoachAccess && <ChatPracticeOptions

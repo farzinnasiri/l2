@@ -119,6 +119,44 @@ afterEach(() => {
   server.subscriptions.clear();
 });
 
+it("opens the planning conversation from a homepage invitation", async () => {
+  const onPlanStatusChange = vi.fn();
+  const onLaunchHandled = vi.fn();
+  const view = openPlanning({
+    launchRequest: "profile" as Id<"learningProfiles">,
+    onPlanStatusChange,
+    onLaunchHandled,
+  });
+
+  expect(
+    screen.getByRole("textbox", { name: "Message L2 about your goals" }),
+  ).toBeTruthy();
+  expect(onLaunchHandled).toHaveBeenCalled();
+  view.rerender(
+    <PlanWithL2
+      learningProfileId={"profile" as Id<"learningProfiles">}
+      language="it"
+      languageLabel="Italian"
+      onPlanStatusChange={onPlanStatusChange}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /^Close$/ }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await waitFor(() =>
+    expect(onPlanStatusChange).toHaveBeenCalledWith("profile", false),
+  );
+});
+
+it("does not open a planning request belonging to another language profile", () => {
+  const onLaunchHandled = vi.fn();
+  openPlanning({
+    launchRequest: "other-profile" as Id<"learningProfiles">,
+    onLaunchHandled,
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(onLaunchHandled).toHaveBeenCalled();
+});
+
 it("loads planning conversations only when opened and archives only on history", () => {
   openPlanning();
   expect(server.subscriptions.get("get")).toMatchObject({ includeConversation: false });

@@ -15,6 +15,7 @@ import { rememberCompanionOrigin } from "@/platform/sensory/l2-face/companion-fl
 import type { L2Expression } from "@/platform/sensory/model";
 import type { ProactiveInvitation } from "@/domains/l2-presence/model";
 import type { CoachQuickAction } from "@/domains/coaching/model-runtime";
+import { createWideEvent } from "@/platform/observability/wide-events";
 import styles from "./chat-welcome.module.css";
 
 const HOME_PROMPTS = [
@@ -76,6 +77,8 @@ export function ChatWelcome({
   onAcceptProactive,
   onDismissProactive,
   onSupersedeProactive,
+  showPlanningInvitation,
+  onOpenPlanning,
   onPrompt,
 }: {
   data: DashboardData | null | undefined;
@@ -85,12 +88,15 @@ export function ChatWelcome({
   onAcceptProactive?: () => void;
   onDismissProactive?: () => void;
   onSupersedeProactive?: () => void;
+  showPlanningInvitation?: boolean;
+  onOpenPlanning?: () => void;
   onPrompt: (message: string, quickAction: CoachQuickAction) => void;
 }) {
-  const { language } = useLanguage();
+  const { language, learningProfileId } = useLanguage();
   const { user } = useAuth();
   const { learner } = useOnboarding();
   const [coachOpen, setCoachOpen] = useState(false);
+  const trackedPlanningInvitation = useRef<string | null>(null);
   const { faceRef, gaze, watching } = useMascotGaze();
   useEffect(() => () => rememberCompanionOrigin(faceRef.current), [faceRef]);
   const now = new Date();
@@ -104,6 +110,33 @@ export function ChatWelcome({
     localDay: now.getDay(),
     localHour: now.getHours(),
   }) : null;
+
+  useEffect(() => {
+    if (
+      !showPlanningInvitation ||
+      !learningProfileId ||
+      trackedPlanningInvitation.current === learningProfileId
+    ) return;
+    trackedPlanningInvitation.current = learningProfileId;
+    createWideEvent("plan_with_l2_interaction")
+      .setUser(learningProfileId)
+      .set("plan.interaction", "home_invitation_shown")
+      .set("surface.kind", "chat_home")
+      .success()
+      .emit();
+  }, [learningProfileId, showPlanningInvitation]);
+
+  const openPlanning = () => {
+    if (learningProfileId) {
+      createWideEvent("plan_with_l2_interaction")
+        .setUser(learningProfileId)
+        .set("plan.interaction", "home_invitation_opened")
+        .set("surface.kind", "chat_home")
+        .success()
+        .emit();
+    }
+    onOpenPlanning?.();
+  };
 
   return (
     <div className={styles.welcome}>
@@ -142,6 +175,18 @@ export function ChatWelcome({
         </AnimatePresence>
       </div>
       {greeting ? <HomeGreeting greeting={greeting} className={styles.greeting} /> : <h2 className={styles.greeting}>A little {LANGUAGES[language].label}?</h2>}
+      {showPlanningInvitation && onOpenPlanning && (
+        <button type="button" className={styles.planInvitation} onClick={openPlanning}>
+          <span className={styles.planInvitationCopy}>
+            <strong>Not sure what to practice?</strong>
+            <span>Let’s figure it out together.</span>
+          </span>
+          <span className={styles.planInvitationAction}>
+            Find my next step
+            <ArrowRight className="size-3.5" />
+          </span>
+        </button>
+      )}
     </div>
   );
 }

@@ -12,10 +12,14 @@ import { FEATURES } from "@/constants/features";
 import styles from "./chat-welcome.module.css";
 import { ScheduleReviewSurface } from "@/domains/coach-access/ui/schedule-review-experience";
 import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
+import type { Id } from "../../../../convex/_generated/dataModel";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 
 export function ChatLearningProgress({
   data,
+  planningLaunchRequest,
+  onPlanningLaunchHandled,
+  onPlanStatusChange,
   commitmentRequest,
   onCommitmentRequestHandled,
   showScheduleReview = true,
@@ -23,6 +27,12 @@ export function ChatLearningProgress({
   onScheduleReviewContainer,
 }: {
   data: DashboardData | null | undefined;
+  planningLaunchRequest?: Id<"learningProfiles">;
+  onPlanningLaunchHandled?: () => void;
+  onPlanStatusChange?: (
+    learningProfileId: Id<"learningProfiles">,
+    hasAgreedPlan: boolean | undefined,
+  ) => void;
   commitmentRequest?: PlanningCommitmentRequest | null;
   onCommitmentRequestHandled?: () => void;
   showScheduleReview?: boolean;
@@ -52,6 +62,9 @@ export function ChatLearningProgress({
         learningProfileId={learningProfileId}
         language={language}
         languageLabel={LANGUAGES[language].label}
+        launchRequest={planningLaunchRequest}
+        onLaunchHandled={onPlanningLaunchHandled}
+        onPlanStatusChange={onPlanStatusChange}
         commitmentRequest={commitmentRequest}
         onCommitmentRequestHandled={onCommitmentRequestHandled}
       />

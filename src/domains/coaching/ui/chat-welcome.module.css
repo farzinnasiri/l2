@@ -78,6 +78,28 @@
   line-height: 1.12;
   text-wrap: balance;
 }
+.planInvitation {
+  display: flex;
+  max-width: min(560px, calc(100vw - 32px));
+  min-height: 44px;
+  align-items: center;
+  gap: 18px;
+  margin-top: 18px;
+  border: 1px solid color-mix(in oklch, var(--primary) 24%, var(--border));
+  border-radius: 16px;
+  background: color-mix(in oklch, var(--primary-surface) 72%, var(--card));
+  padding: 12px 14px;
+  text-align: left;
+  transition: background-color var(--duration-fast) var(--ease-out-quint), border-color var(--duration-fast) var(--ease-out-quint), transform var(--duration-fast) var(--ease-out-quint);
+}
+.planInvitationCopy { display: grid; gap: 3px; color: var(--muted-foreground); font-size: 13px; line-height: 1.4; }
+.planInvitationCopy strong { color: var(--foreground); font-weight: 600; }
+.planInvitationAction { display: flex; flex: none; align-items: center; gap: 5px; border-radius: 999px; background: var(--primary); padding: 7px 11px; color: var(--primary-foreground); font-size: 12px; font-weight: 600; }
+.planInvitation:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.planInvitation:active { transform: scale(.985); }
+@media (hover: hover) and (pointer: fine) {
+  .planInvitation:hover { border-color: color-mix(in oklch, var(--primary) 42%, var(--border)); background: var(--primary-surface); transform: translateY(-1px); }
+}
 
 .composerLanding {
   position: absolute;
@@ -132,6 +154,9 @@
   .coachBubble { top:calc(100% + 10px); left:50%; width:min(280px,calc(100vw - 32px)); translate:-50% 0; }
   .coachBubble::before { display:none; }
   .greeting { font-size: 1.8rem; }
+  .planInvitation { gap: 10px; margin-top: 14px; padding: 10px 12px; }
+  .planInvitationAction { padding: 8px; font-size: 11px; }
+  .planInvitationCopy { font-size: 12px; }
   .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .choice { min-height: 100px; padding: 13px; gap: 6px; border-radius: 16px; }
   .options { top: calc(100% + 20px); }
@@ -139,7 +164,7 @@
   .art img { opacity: 0.22; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .choice, .choice:hover:not(:disabled), .choice:active:not(:disabled) { transform: none; }
+  .choice, .choice:hover:not(:disabled), .choice:active:not(:disabled), .planInvitation, .planInvitation:hover, .planInvitation:active { transform: none; }
 }
 
 .headerGrid { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px 20px; max-width:920px; margin:auto; }

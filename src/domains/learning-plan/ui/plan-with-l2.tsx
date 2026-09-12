@@ -60,6 +60,12 @@ type Props = {
   learningProfileId: Id<"learningProfiles">;
   language: LanguageCode;
   languageLabel: string;
+  launchRequest?: Id<"learningProfiles">;
+  onLaunchHandled?: () => void;
+  onPlanStatusChange?: (
+    learningProfileId: Id<"learningProfiles">,
+    hasAgreedPlan: boolean | undefined,
+  ) => void;
   commitmentRequest?: PlanningCommitmentRequest | null;
   onCommitmentRequestHandled?: () => void;
 };
@@ -76,6 +82,9 @@ export function PlanWithL2({
   learningProfileId,
   language,
   languageLabel,
+  launchRequest,
+  onLaunchHandled,
+  onPlanStatusChange,
   commitmentRequest,
   onCommitmentRequestHandled,
 }: Props) {
@@ -163,6 +172,8 @@ export function PlanWithL2({
   const recording = useAudioRecorder();
   const agreement = snapshot?.agreement;
   const reply = agreement?.reply;
+  const hasAgreedPlan =
+    snapshot === undefined ? undefined : Boolean(snapshot.agreement?.agreed);
   const isNewConversation =
     !agreement ||
     Boolean(
@@ -173,6 +184,17 @@ export function PlanWithL2({
   const agreed = agreement?.agreed;
   const showPending =
     pending && !turns.some((turn) => turn.requestId === pendingRequestId);
+  useEffect(() => {
+    onPlanStatusChange?.(learningProfileId, hasAgreedPlan);
+  }, [hasAgreedPlan, learningProfileId, onPlanStatusChange]);
+  useEffect(() => {
+    if (launchRequest === undefined || snapshot === undefined) return;
+    if (launchRequest === learningProfileId && !agreed) {
+      setShowHistory(false);
+      setOpen(true);
+    }
+    onLaunchHandled?.();
+  }, [agreed, launchRequest, learningProfileId, onLaunchHandled, snapshot]);
   useEffect(() => {
     if (
       pendingRequestId &&
