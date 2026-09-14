@@ -3018,7 +3018,7 @@ export function CoachWorkspace() {
                                         }
                                     }}
                                     disabled={isProcessing || isSending || isLoadingSession}
-                                    className="flex-1 bg-transparent dark:bg-transparent border-0 shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 appearance-none min-h-[54px] max-h-[200px] py-[15px] px-2 sm:px-6 min-w-0 text-[16px] placeholder:text-muted-foreground/60 resize-none overflow-y-hidden w-full self-center"
+                                    className="block flex-1 bg-transparent dark:bg-transparent border-0 shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 appearance-none min-h-[54px] max-h-[200px] py-[15px] px-2 sm:px-6 min-w-0 text-[16px] leading-6 placeholder:text-muted-foreground/60 resize-none overflow-y-hidden w-full self-center"
                                 />
                                 {isWelcome && !input && <ComposerIdlePrompt text={idlePrompt.displayed} complete={idlePrompt.complete} />}
                                 </div>

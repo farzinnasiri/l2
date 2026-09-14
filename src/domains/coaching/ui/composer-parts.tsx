@@ -35,13 +35,13 @@ export function ComposerIdlePrompt({
     <div
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute inset-0 flex items-center px-2 text-[16px] sm:px-6",
+        "pointer-events-none absolute inset-0 flex items-center px-2 text-[16px] leading-6 sm:px-6",
         complete ? "text-muted-foreground/80" : "text-muted-foreground/60",
       )}
     >
       <span className="truncate">
         {text}
-        {!complete && <span className="ml-px inline-block h-[1.05em] w-px translate-y-px animate-pulse bg-current align-middle motion-reduce:animate-none" />}
+        {!complete && <span className="ml-px inline-block h-[1.05em] w-px animate-pulse bg-current align-middle motion-reduce:animate-none" />}
       </span>
     </div>
   );
