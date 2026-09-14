@@ -10,6 +10,10 @@ const server = vi.hoisted(() => ({
   end: vi.fn().mockResolvedValue(null),
 }));
 
+vi.mock("@/platform/sensory/sound-effects", () => ({
+  useSoundEffects: () => ({ playSound: vi.fn() }),
+}));
+
 vi.mock("convex/react", () => ({
   useAction: () => vi.fn(),
   useMutation: (reference: Parameters<typeof getFunctionName>[0]) =>

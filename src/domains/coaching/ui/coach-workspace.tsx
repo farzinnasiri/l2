@@ -3031,6 +3031,7 @@ export function CoachWorkspace() {
                             {FEATURES.SPEAKING_ENABLED && language === "it" && learningProfileId && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !isSceneDescriptionActive && (
                                 <Button
                                     type="button"
+                                    sound="interaction.tap"
                                     variant="ghost"
                                     className="h-10 rounded-full px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground sm:px-3"
                                     disabled={isProcessing || isSending || isLoadingSession}

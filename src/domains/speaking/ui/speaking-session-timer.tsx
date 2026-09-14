@@ -72,6 +72,7 @@ export function SpeakingSessionTimer({
         >
           <Button
             type="button"
+            sound="interaction.confirm"
             variant="outline"
             aria-label={`Add ${formatSpeakingDuration(extraSeconds)} of speaking time`}
             className="h-10 rounded-full border-primary/20 bg-card/90 px-3 text-xs font-semibold shadow-sm"

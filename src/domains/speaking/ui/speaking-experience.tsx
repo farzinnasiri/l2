@@ -26,6 +26,7 @@ import {
 } from "@/domains/speaking/start-attempt";
 import { SpeakingHistory } from "@/domains/speaking/ui/speaking-history";
 import { SpeakingSessionTimer } from "@/domains/speaking/ui/speaking-session-timer";
+import { useSoundEffects } from "@/platform/sensory/sound-effects";
 
 type Phase = "permission" | "creating" | "connecting" | "connected" | "ending" | "complete" | "incomplete" | "error";
 
@@ -103,6 +104,7 @@ export function SpeakingExperience({
   onExit: () => void;
 }) {
   const reduceMotion = useReducedMotion();
+  const { playSound } = useSoundEffects();
   const [now, setNow] = useState(() => Date.now());
   const availability = useQuery(api.domains.speaking.interface.availability, {
     learningProfileId,
@@ -144,6 +146,15 @@ export function SpeakingExperience({
   const hiddenTimerRef = useRef<number | null>(null);
   const speakingReleaseTimerRef = useRef<number | null>(null);
   const remoteSpeakingRef = useRef(false);
+  const userEndingRef = useRef(false);
+  const connectedSoundPlayedRef = useRef(false);
+  const terminalSoundPlayedRef = useRef(false);
+
+  const playConnectionWarning = useCallback(() => {
+    if (terminalSoundPlayedRef.current) return;
+    terminalSoundPlayedRef.current = true;
+    playSound("notification.warning");
+  }, [playSound]);
 
   useEffect(() => {
     setCaptionsVisible(window.localStorage.getItem("l2-speaking-captions") !== "hidden");
@@ -216,6 +227,9 @@ export function SpeakingExperience({
       || (useCycleAllowance && canUseCycleAllowance);
     if (!audioRef.current || !canStart || transportRef.current || startAttemptRef.current) return;
     setError(null);
+    userEndingRef.current = false;
+    connectedSoundPlayedRef.current = false;
+    terminalSoundPlayedRef.current = false;
     setPhase("permission");
     const audioElement = audioRef.current;
     const attempt = createSpeakingStartAttempt({
@@ -227,6 +241,7 @@ export function SpeakingExperience({
         },
         onConnectionState: (state) => {
           if (attempt.cancelled || (state !== "failed" && state !== "disconnected")) return;
+          if (!userEndingRef.current) playConnectionWarning();
           setError("The audio connection was lost.");
           setPhase("ending");
           const current = sessionIdRef.current;
@@ -273,9 +288,10 @@ export function SpeakingExperience({
       setError(denied
         ? "Microphone access is off. Allow it in your browser settings, then try again."
         : reason instanceof Error ? reason.message : "Could not start speaking.");
+      playConnectionWarning();
       setPhase("error");
     }
-  }, [admit, availability?.canStart, canUseCycleAllowance, endSession, learningActivityId, learningProfileId, onProviderEvent, onRemoteLevel, voice]);
+  }, [admit, availability?.canStart, canUseCycleAllowance, endSession, learningActivityId, learningProfileId, onProviderEvent, onRemoteLevel, playConnectionWarning, voice]);
 
   useEffect(() => {
     if (existingSessionId || availability === undefined || startAttemptedRef.current) return;
@@ -297,22 +313,32 @@ export function SpeakingExperience({
       .then(() => acknowledgeAnswer({ speakingSessionId: session.id }))
       .catch((reason: unknown) => {
         setError(reason instanceof Error ? reason.message : "Could not connect the audio session.");
+        playConnectionWarning();
         setPhase("error");
         void endSession({ speakingSessionId: session.id });
       });
-  }, [acknowledgeAnswer, endSession, existingSessionId, session]);
+  }, [acknowledgeAnswer, endSession, existingSessionId, playConnectionWarning, session]);
 
   useEffect(() => {
     if (!session) return;
     if (session.lifecycle === "active" && providerStarted) {
+      if (!connectedSoundPlayedRef.current) {
+        connectedSoundPlayedRef.current = true;
+        playSound("interaction.confirm");
+      }
       setPhase("connected");
     } else if (session.lifecycle === "closed") {
+      if (!terminalSoundPlayedRef.current) {
+        terminalSoundPlayedRef.current = true;
+        playSound("overlay.close");
+      }
       transportRef.current?.cleanup();
       transportRef.current = null;
       setPhase("complete");
     } else if (session.lifecycle === "failed") {
       transportRef.current?.cleanup();
       transportRef.current = null;
+      playConnectionWarning();
       setError("L2 couldn’t start this conversation. No speaking time was used.");
       setPhase("error");
     } else if (session.lifecycle === "reconciling" || session.lifecycle === "quarantined") {
@@ -321,7 +347,7 @@ export function SpeakingExperience({
       setError("The call ended while L2 was confirming the final time.");
       setPhase("incomplete");
     }
-  }, [providerStarted, session]);
+  }, [playConnectionWarning, playSound, providerStarted, session]);
 
   useEffect(() => {
     if (existingSessionId || (phase !== "complete" && phase !== "incomplete")) return;
@@ -372,6 +398,8 @@ export function SpeakingExperience({
   }, [endSession, existingSessionId]);
 
   const end = () => {
+    userEndingRef.current = true;
+    terminalSoundPlayedRef.current = true;
     startAttemptRef.current?.cancel();
     startAttemptRef.current = null;
     if (!sessionId) {
@@ -515,9 +543,9 @@ export function SpeakingExperience({
 
         {phase === "error" ? (
           <div className="flex flex-wrap justify-center gap-2 pb-2 text-center">
-            <Button variant="outline" className="min-h-11 rounded-full" onClick={onExit}>Back to Chat</Button>
+            <Button sound="overlay.close" variant="outline" className="min-h-11 rounded-full" onClick={onExit}>Back to Chat</Button>
             {availability?.reason === "daily_budget" && availability.canUseCycleAllowance && (
-              <Button className="min-h-11 rounded-full" onClick={() => void start(true)}>
+              <Button sound="interaction.confirm" className="min-h-11 rounded-full" onClick={() => void start(true)}>
                 Use 30-day time
                 <span className="text-primary-foreground/70">
                   {formatSpeakingDuration(availability.cycleRemainingSeconds)} left
@@ -528,19 +556,19 @@ export function SpeakingExperience({
         ) : (
           <div className="w-full shrink-0 space-y-2.5">
             <div className="flex flex-wrap justify-center gap-2">
-              <Button variant="outline" className="min-h-11 active:scale-[.97]" disabled={!interactive} onClick={() => requestHelp("slower")}>Slower</Button>
-              <Button variant="outline" className="min-h-11 active:scale-[.97]" disabled={!interactive} onClick={() => requestHelp("repeat")}>Repeat</Button>
-              <Button variant="outline" className="min-h-11 active:scale-[.97]" disabled={!interactive} onClick={() => requestHelp("help_me_start")}>Help me start</Button>
+              <Button sound="interaction.subtle" variant="outline" className="min-h-11 active:scale-[.97]" disabled={!interactive} onClick={() => requestHelp("slower")}>Slower</Button>
+              <Button sound="interaction.subtle" variant="outline" className="min-h-11 active:scale-[.97]" disabled={!interactive} onClick={() => requestHelp("repeat")}>Repeat</Button>
+              <Button sound="interaction.subtle" variant="outline" className="min-h-11 active:scale-[.97]" disabled={!interactive} onClick={() => requestHelp("help_me_start")}>Help me start</Button>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
-              {audioBlocked && <Button variant="outline" className="min-h-11" onClick={() => void transportRef.current?.enableRemoteAudio().then(() => setAudioBlocked(false))}><Volume2 className="size-4" /> Enable audio</Button>}
+              {audioBlocked && <Button sound="interaction.confirm" variant="outline" className="min-h-11" onClick={() => void transportRef.current?.enableRemoteAudio().then(() => setAudioBlocked(false))}><Volume2 className="size-4" /> Enable audio</Button>}
               <Button variant="ghost" size="icon" className="size-11 rounded-full" aria-label={captionsVisible ? "Hide captions" : "Show captions"} onClick={() => {
                 const next = !captionsVisible;
                 setCaptionsVisible(next);
                 window.localStorage.setItem("l2-speaking-captions", next ? "visible" : "hidden");
               }}><Captions className="size-4" /></Button>
-              <Button variant="outline" size="icon" className="size-11 rounded-full" aria-label={muted ? "Unmute microphone" : "Mute microphone"} disabled={!interactive} onClick={setMute}>{muted ? <MicOff className="size-4" /> : <Mic className="size-4" />}</Button>
-              <Button variant="destructive" className="min-h-11 rounded-full px-5" disabled={phase === "ending" || phase === "complete" || phase === "incomplete"} onClick={end}>
+              <Button sound="interaction.toggle" variant="outline" size="icon" className="size-11 rounded-full" aria-label={muted ? "Unmute microphone" : "Mute microphone"} disabled={!interactive} onClick={setMute}>{muted ? <MicOff className="size-4" /> : <Mic className="size-4" />}</Button>
+              <Button sound="overlay.close" variant="destructive" className="min-h-11 rounded-full px-5" disabled={phase === "ending" || phase === "complete" || phase === "incomplete"} onClick={end}>
                 {phase === "ending" ? <Loader2 className="size-4 animate-spin" /> : <PhoneOff className="size-4" />} End
               </Button>
             </div>
