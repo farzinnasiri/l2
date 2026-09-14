@@ -39,6 +39,7 @@ export type LearningPlanState = {
   averageCreditsPerActiveDay?: number;
   fixedCommitmentFamilies?: ActivityFamily[];
   previousDeepPulseCompleted: boolean;
+  speakingCapacitySeconds?: number;
   outsideInput: {
     durationMinutes: number;
     effectiveMinutes: number;

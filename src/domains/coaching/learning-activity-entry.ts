@@ -2,7 +2,7 @@ import type { LearningActivityLaunch } from "@/domains/learning-plan/model";
 
 export type CoachLearningActivityLaunch = Extract<
   LearningActivityLaunch,
-  { kind: "reading_lab" | "roleplay" | "guided_learning" | "scene_description" }
+  { kind: "reading_lab" | "roleplay" | "guided_learning" | "scene_description" | "speaking" }
 >;
 
 export function resolveCoachLearningActivityEntry(
@@ -13,6 +13,7 @@ export function resolveCoachLearningActivityEntry(
     && launch.kind !== "roleplay"
     && launch.kind !== "guided_learning"
     && launch.kind !== "scene_description"
+    && launch.kind !== "speaking"
   ) {
     return null;
   }

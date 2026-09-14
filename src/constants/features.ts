@@ -37,4 +37,6 @@ export const FEATURES = {
   COORDINATED_LEARNING_PLAN_ENABLED: true,
   /** Bring due real-world commitments back through Home and opted-in email */
   LEARNING_PLAN_FOLLOW_UP_ENABLED: true,
+  /** Pilot the bounded, appointment-only Speak with L2 experience */
+  SPEAKING_ENABLED: process.env.NEXT_PUBLIC_SPEAKING_ENABLED === "true",
 } as const;

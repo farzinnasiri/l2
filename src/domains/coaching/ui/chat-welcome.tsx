@@ -141,9 +141,11 @@ export function ChatWelcome({
   return (
     <div className={styles.welcome}>
       <div className={styles.coachPresence}>
-        <button
+        <motion.button
           ref={faceRef}
           type="button"
+          layoutId="l2-speaking-face"
+          transition={{ type: "spring", duration: 0.46, bounce: 0.14 }}
           data-l2-home-face=""
           className={styles.faceButton}
           aria-label="Ask L2 about today"
@@ -154,7 +156,7 @@ export function ChatWelcome({
           }}
         >
           <L2Face expression={watching ? "wideEyed" : expression} gaze={gaze} size="companion" className={styles.face} />
-        </button>
+        </motion.button>
         <AnimatePresence initial={false}>
           {proactiveInvitation ? (
             <motion.aside key="invitation" className={styles.coachBubble} aria-label="Conversation invitation from L2" initial={{ opacity: 0, transform: "translate3d(0,8px,0) scale(.97)" }} animate={{ opacity: 1, transform: "translate3d(0,0,0) scale(1)" }} exit={{ opacity: 0, transform: "translate3d(0,5px,0) scale(.98)" }} transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}>

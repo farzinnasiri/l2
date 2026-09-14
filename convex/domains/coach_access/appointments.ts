@@ -47,6 +47,30 @@ export async function activeCoachAppointment(
   return appointment && now < appointment.endAt ? appointment : null;
 }
 
+export async function markCoachAppointmentArrival(
+  ctx: MutationCtx,
+  appointmentId: Id<"coachAppointmentOccurrences">,
+  learningProfileId: Id<"learningProfiles">,
+  now: number,
+) {
+  const appointment = await ctx.db.get(appointmentId);
+  if (
+    !appointment
+    || appointment.learningProfileId !== learningProfileId
+    || (appointment.status !== "scheduled" && appointment.status !== "attended")
+    || appointment.startAt > now
+    || appointment.endAt <= now
+  ) return null;
+  if (!appointment.arrivedAt) {
+    await ctx.db.patch(appointment._id, {
+      status: "attended",
+      arrivedAt: now,
+      updatedAt: now,
+    });
+  }
+  return appointment;
+}
+
 export async function nextCoachAppointment(
   ctx: ReadCtx,
   learningProfileId: Id<"learningProfiles">,

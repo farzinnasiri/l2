@@ -93,6 +93,12 @@ import {
   everydayJourneyStatusValidator,
   practiceScopeValidator,
   dailyMoodResponseValidator,
+  speakingEvidenceStatusValidator,
+  speakingFinalizationStatusValidator,
+  speakingReviewStatusValidator,
+  speakingSessionLifecycleValidator,
+  speakingTranscriptSpeakerValidator,
+  speakingVoiceValidator,
 } from "./schemaValidators";
 
 export default defineSchema({
@@ -1086,6 +1092,7 @@ export default defineSchema({
     roleplaySessionId: v.optional(v.id("roleplaySessions")),
     guidedLearningSessionId: v.optional(v.id("guidedLearningSessions")),
     sceneDescriptionSessionId: v.optional(v.id("sceneDescriptionSessions")),
+    speakingSessionId: v.optional(v.id("speakingSessions")),
     appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
     accessLeaseExpiresAt: v.optional(v.number()),
     status: v.optional(v.union(v.literal("active"), v.literal("completed"))),
@@ -1106,7 +1113,128 @@ export default defineSchema({
     .index("by_readingLabSessionId", ["readingLabSessionId"])
     .index("by_roleplaySessionId", ["roleplaySessionId"])
     .index("by_guidedLearningSessionId", ["guidedLearningSessionId"])
-    .index("by_sceneDescriptionSessionId", ["sceneDescriptionSessionId"]),
+    .index("by_sceneDescriptionSessionId", ["sceneDescriptionSessionId"])
+    .index("by_speakingSessionId", ["speakingSessionId"]),
+
+  speakingUsageWindows: defineTable({
+    userId: v.id("users"),
+    kind: v.union(v.literal("day"), v.literal("cycle")),
+    startAt: v.number(),
+    endAt: v.number(),
+    timeZone: v.string(),
+    policyVersion: v.string(),
+    consumedSeconds: v.number(),
+    reservedSeconds: v.number(),
+    startAttempts: v.number(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_userId_and_kind_and_startAt", ["userId", "kind", "startAt"])
+    .index("by_kind_and_endAt", ["kind", "endAt"]),
+
+  speakingSessions: defineTable({
+    userId: v.id("users"),
+    learningProfileId: v.id("learningProfiles"),
+    coachSessionId: v.optional(v.id("coachSessions")),
+    learningActivityId: v.optional(v.id("masteryMissions")),
+    appointmentOccurrenceId: v.id("coachAppointmentOccurrences"),
+    requestId: v.string(),
+    requestFingerprint: v.string(),
+    activeKey: v.optional(v.string()),
+    lifecycle: speakingSessionLifecycleValidator,
+    providerSessionId: v.optional(v.string()),
+    clientOfferSdp: v.optional(v.string()),
+    providerAnswerSdp: v.optional(v.string()),
+    answerExpiresAt: v.optional(v.number()),
+    providerExpiresAt: v.optional(v.number()),
+    requestedSeconds: v.number(),
+    reservedSeconds: v.number(),
+    dayWindowId: v.id("speakingUsageWindows"),
+    cycleWindowId: v.id("speakingUsageWindows"),
+    startsAt: v.number(),
+    conversationCutoffAt: v.number(),
+    hardDeadlineAt: v.number(),
+    policyVersion: v.string(),
+    promptVersion: v.string(),
+    modelVersion: v.string(),
+    voice: speakingVoiceValidator,
+    mode: v.union(v.literal("open_conversation"), v.literal("planned_practice")),
+    contextJson: v.string(),
+    creationStartedAt: v.optional(v.number()),
+    observerReadyAt: v.optional(v.number()),
+    providerStartedAt: v.optional(v.number()),
+    providerTerminalAt: v.optional(v.number()),
+    providerTerminalUsageSeconds: v.optional(v.number()),
+    providerTerminalReason: v.optional(v.string()),
+    observationCompletedAt: v.optional(v.number()),
+    openingSentAt: v.optional(v.number()),
+    openingAcknowledgedAt: v.optional(v.number()),
+    windDownSentAt: v.optional(v.number()),
+    windDownAcknowledgedAt: v.optional(v.number()),
+    lastHelpAcknowledgedAt: v.optional(v.number()),
+    instructionFailureCode: v.optional(v.string()),
+    lastObservedUsageSeconds: v.number(),
+    delegatedSpendUsd: v.optional(v.number()),
+    delegatedResponseCount: v.optional(v.number()),
+    delegatedSpendGuardTriggeredAt: v.optional(v.number()),
+    finalUsageSeconds: v.optional(v.number()),
+    finalizationStatus: speakingFinalizationStatusValidator,
+    finalReason: v.optional(v.string()),
+    transcriptComplete: v.boolean(),
+    transcriptGapReason: v.optional(v.string()),
+    observationGapReason: v.optional(v.string()),
+    reviewStatus: speakingReviewStatusValidator,
+    evidenceStatus: speakingEvidenceStatusValidator,
+    closeRequestedAt: v.optional(v.number()),
+    lastHelpAt: v.optional(v.number()),
+    helpCount: v.optional(v.number()),
+    closedAt: v.optional(v.number()),
+    failureCode: v.optional(v.string()),
+    reconciliationAttempts: v.optional(v.number()),
+    nextReconciliationAt: v.optional(v.number()),
+    quarantinedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_userId_and_requestId", ["userId", "requestId"])
+    .index("by_userId_and_activeKey", ["userId", "activeKey"])
+    .index("by_activeKey_and_updatedAt", ["activeKey", "updatedAt"])
+    .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"])
+    .index("by_providerSessionId", ["providerSessionId"]),
+
+  speakingTranscriptBatches: defineTable({
+    speakingSessionId: v.id("speakingSessions"),
+    batchId: v.string(),
+    sequence: v.number(),
+    fragments: v.array(v.object({
+      speaker: speakingTranscriptSpeakerValidator,
+      eventId: v.string(),
+      delta: v.string(),
+      startMs: v.number(),
+      endMs: v.number(),
+      receiverSequence: v.number(),
+    })),
+    createdAt: v.number(),
+  })
+    .index("by_speakingSessionId_and_sequence", ["speakingSessionId", "sequence"])
+    .index("by_speakingSessionId_and_batchId", ["speakingSessionId", "batchId"]),
+
+  speakingBackendUsage: defineTable({
+    speakingSessionId: v.id("speakingSessions"),
+    responseId: v.string(),
+    model: v.string(),
+    serviceTier: v.optional(v.string()),
+    inputTokens: v.number(),
+    cachedInputTokens: v.number(),
+    outputTokens: v.number(),
+    reasoningTokens: v.number(),
+    outcome: v.string(),
+    estimatedCostUsd: v.number(),
+    pricingVersion: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_speakingSessionId_and_responseId", ["speakingSessionId", "responseId"])
+    .index("by_speakingSessionId", ["speakingSessionId"]),
 
   chatMessages: defineTable({
     sessionId: v.id("chatSessions"),

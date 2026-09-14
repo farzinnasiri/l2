@@ -67,6 +67,7 @@ function levelFit(level: number, launchKind: ActivityEvidenceLaunchKind) {
       scene_description: 0.95,
       capture: 1,
       exposure: 0.9,
+      speaking: 0.95,
     }[launchKind];
   }
   if (level >= 4) {
@@ -79,6 +80,7 @@ function levelFit(level: number, launchKind: ActivityEvidenceLaunchKind) {
       scene_description: 0.95,
       capture: 0.8,
       exposure: 0.9,
+      speaking: 1,
     }[launchKind];
   }
   return 0.95;
@@ -253,6 +255,27 @@ export function buildCandidates(input: LearningPlanState, options: {
     urgency: 0.7,
     ...common(input, plannedRoleplay.activityId, "production", "roleplay"),
   });
+
+  if ((input.speakingCapacitySeconds ?? 0) >= 180) {
+    const speakingActivityId = `speak_${selectedFocus.interestAreaId ?? "daily_life"}`;
+    candidates.push({
+      activityId: speakingActivityId,
+      family: "production",
+      title: `Talk with L2 about ${selectedFocus.topic}`,
+      detail: `Say what matters to you and work through one difficulty in a three-minute conversation.`,
+      reasonCode: "production_gap",
+      launch: {
+        kind: "speaking",
+        topic: selectedFocus.topic,
+        communicationAim: `Express one idea about ${selectedFocus.topic} and get through one moment of difficulty.`,
+        plannedSeconds: 180,
+      },
+      availability: "coach_window",
+      need: bounded((input.daysSinceProduction ?? 7) / 7),
+      urgency: 0.72,
+      ...common(input, speakingActivityId, "production", "speaking"),
+    });
+  }
 
   const sceneDescriptionActivityId = `describe_scene_${selectedFocus.interestAreaId ?? "daily_life"}`;
   candidates.push({

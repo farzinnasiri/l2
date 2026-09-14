@@ -116,6 +116,13 @@ export type WideEventType =
   | "guided_learning_start"
   | "guided_learning_turn"
   | "guided_learning_review_generate"
+  // Speaking
+  | "speaking_session_admission"
+  | "speaking_session_final"
+  | "speaking_session_observation_recovered"
+  | "speaking_session_failure"
+  | "speaking_session_admission_denied"
+  | "speaking_delegated_response_observed"
   // Learning plan compatibility events
   | "mastery_plan_create"
   | "mastery_mission_open"

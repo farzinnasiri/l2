@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { internalMutation, mutation, query, type MutationCtx } from "../../_generated/server";
+import { env, internalMutation, mutation, query, type MutationCtx } from "../../_generated/server";
 import type { Doc } from "../../_generated/dataModel";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { collectLearningPlanState } from "./evidence";
@@ -419,10 +419,13 @@ const openActivity = mutation({
       throw new ConvexError("This learning activity is no longer available");
     }
     if (activity.status === "blocked") throw new ConvexError("This learning activity needs to be swapped");
+    if (activity.launch.kind === "speaking" && env.SPEAKING_ENABLED !== "true") {
+      throw new ConvexError("Speaking is not available");
+    }
     const availability = learningActivityAvailability(activity);
     if (availability === "coach_window") {
       const entitlement = await resolveCoachEntitlement(ctx, userId);
-      if (!entitlement.unrestricted) {
+      if (activity.launch.kind === "speaking" || !entitlement.unrestricted) {
         const now = Date.now();
         if (!await activeCoachAppointment(ctx, learningProfile._id, now)) {
           throw new ConvexError({ code: "COACH_CAPABILITY_UNAVAILABLE" });

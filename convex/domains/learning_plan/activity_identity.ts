@@ -11,7 +11,8 @@ export type ActivityEvidenceLaunchKind =
   | "guided_learning"
   | "scene_description"
   | "capture"
-  | "exposure";
+  | "exposure"
+  | "speaking";
 
 export type ActivityEvidenceSourceKind =
   | "practice_session"
@@ -21,7 +22,8 @@ export type ActivityEvidenceSourceKind =
   | "guided_learning_session"
   | "scene_description_session"
   | "term"
-  | "exposure_entry";
+  | "exposure_entry"
+  | "speaking_session";
 
 export function evidenceLaunchKind(
   launch: Doc<"masteryMissions">["launch"],
@@ -46,5 +48,6 @@ export function learningActivityLabel(kind: ActivityEvidenceLaunchKind) {
     case "scene_description": return "Scene Description";
     case "capture": return "Term capture";
     case "exposure": return "Italian in your day";
+    case "speaking": return "Speak with L2";
   }
 }

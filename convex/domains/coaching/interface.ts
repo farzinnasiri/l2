@@ -283,18 +283,21 @@ const listHistory = query({
         const generalConversation = coachSession.generalConversationId
           ? await ctx.db.get(coachSession.generalConversationId)
           : null;
-        if (!generalConversation || generalConversation.learningProfileId !== learningProfile._id) return null;
-        const [reading, roleplay, guidedLearning, sceneDescription] = await Promise.all([
+        if (generalConversation && generalConversation.learningProfileId !== learningProfile._id) return null;
+        const [reading, roleplay, guidedLearning, sceneDescription, speaking] = await Promise.all([
           coachSession.readingLabSessionId ? ctx.db.get(coachSession.readingLabSessionId) : null,
           coachSession.roleplaySessionId ? ctx.db.get(coachSession.roleplaySessionId) : null,
           coachSession.guidedLearningSessionId ? ctx.db.get(coachSession.guidedLearningSessionId) : null,
           coachSession.sceneDescriptionSessionId ? ctx.db.get(coachSession.sceneDescriptionSessionId) : null,
+          coachSession.speakingSessionId ? ctx.db.get(coachSession.speakingSessionId) : null,
         ]);
         const view = coachSessionView(coachSession, generalConversation);
         if (!view) return null;
         return {
           coachSession: view,
-          conversationFocusPreview: await conversationFocusPreview(ctx, generalConversation),
+          conversationFocusPreview: generalConversation
+            ? await conversationFocusPreview(ctx, generalConversation)
+            : null,
           readingLabSession: reading ? {
             _id: reading._id,
             title: reading.title,
@@ -324,6 +327,15 @@ const listHistory = query({
             difficulty: sceneDescription.request.difficulty,
             complexity: sceneDescription.request.complexity,
             createdAt: sceneDescription.createdAt,
+          } : null,
+          speakingSession: speaking ? {
+            _id: speaking._id,
+            mode: speaking.mode,
+            voice: speaking.voice,
+            finalUsageSeconds: speaking.finalUsageSeconds,
+            finalizationStatus: speaking.finalizationStatus,
+            evidenceStatus: speaking.evidenceStatus,
+            createdAt: speaking.createdAt,
           } : null,
         };
       })).then((items) => items.filter((item) => item !== null)),

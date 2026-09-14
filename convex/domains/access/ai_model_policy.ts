@@ -29,7 +29,8 @@ export type AiTextWorkload =
   | "readingImport"
   | "sceneDescriptionPlanner"
   | "sceneDescriptionCoach"
-  | "sceneDescriptionReviewer";
+  | "sceneDescriptionReviewer"
+  | "speakingDelegation";
 
 export type AiImageWorkload = "sceneDescriptionImage";
 
@@ -119,6 +120,7 @@ export const STANDARD_AI_MODEL_POLICY = {
     sceneDescriptionPlanner: LUNA_MEDIUM,
     sceneDescriptionCoach: LUNA_LOW,
     sceneDescriptionReviewer: LUNA_HIGH,
+    speakingDelegation: LUNA_MEDIUM,
   },
   imageWorkloads: {
     sceneDescriptionImage: {

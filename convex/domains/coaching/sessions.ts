@@ -73,6 +73,55 @@ export async function createGeneralCoachSession(
   return { coachSessionId, generalConversationId };
 }
 
+export async function createSpeakingCoachSession(
+  ctx: MutationCtx,
+  input: {
+    learningProfileId: Id<"learningProfiles">;
+    speakingSessionId: Id<"speakingSessions">;
+    appointmentOccurrenceId: Id<"coachAppointmentOccurrences">;
+    now: number;
+  },
+) {
+  return await ctx.db.insert("coachSessions", {
+    learningProfileId: input.learningProfileId,
+    mode: "speaking",
+    origin: "chat",
+    historyVisible: false,
+    speakingSessionId: input.speakingSessionId,
+    appointmentOccurrenceId: input.appointmentOccurrenceId,
+    status: "active",
+    turnCount: 0,
+    createdAt: input.now,
+    updatedAt: input.now,
+  });
+}
+
+export async function markSpeakingCoachSessionStarted(
+  ctx: MutationCtx,
+  coachSessionId: Id<"coachSessions"> | undefined,
+  now: number,
+) {
+  if (!coachSessionId) return;
+  await ctx.db.patch(coachSessionId, { historyVisible: true, updatedAt: now });
+}
+
+export async function completeSpeakingCoachSession(
+  ctx: MutationCtx,
+  input: {
+    coachSessionId?: Id<"coachSessions">;
+    historyVisible: boolean;
+    now: number;
+  },
+) {
+  if (!input.coachSessionId) return;
+  await ctx.db.patch(input.coachSessionId, {
+    historyVisible: input.historyVisible,
+    status: "completed",
+    completedAt: input.now,
+    updatedAt: input.now,
+  });
+}
+
 export function coachSessionView(
   coachSession: Doc<"coachSessions">,
   generalConversation?: Doc<"chatSessions"> | null,
@@ -98,6 +147,7 @@ export function coachSessionView(
     roleplaySessionId: coachSession.roleplaySessionId,
     guidedLearningSessionId: coachSession.guidedLearningSessionId,
     sceneDescriptionSessionId: coachSession.sceneDescriptionSessionId,
+    speakingSessionId: coachSession.speakingSessionId,
     appointmentId: coachSession.appointmentOccurrenceId,
     accessLeaseExpiresAt: coachSession.accessLeaseExpiresAt,
     createdAt: coachSession.createdAt,

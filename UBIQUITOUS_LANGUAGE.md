@@ -97,6 +97,7 @@
 | **Scene Description Session**     | A coach-session mode in which the learner describes one generated visual with L2's support.                                                       | Image mode, picture exercise, visual chat       |
 | **Generated Scene**               | The persisted image and generation plan owned by a scene-description session.                                                                     | AI image, picture prompt, scene card            |
 | **Scene Description Review**      | The evidence-based assessment produced after a completed Scene Description Session.                                                               | Picture score, scene summary, image feedback    |
+| **Speaking Session**              | A timestamped, full-duplex coach-session mode in which the learner and L2 speak and may interrupt each other.                                      | Voice chat, call, audio chat                     |
 
 ## Coach access and time
 
@@ -159,7 +160,7 @@
   selection but does not establish **Level Readiness**.
 - A **Coach Session** has exactly one mode: **General Conversation**, **Reading
   Lab Session**, **Guided Learning Session**, **Roleplay Session**, or **Scene
-  Description Session**.
+  Description Session**, or **Speaking Session**.
 - A **Guided Learning Session** develops exactly one **Learning Target** and
   emits **Activity Evidence** through the learning-plan interface; it does not
   own a learning activity.
@@ -170,6 +171,9 @@
   Coach Session's shared conversation stream for learner and L2 turns, and may
   produce one **Scene Description Review** plus **Activity Evidence** through
   the learning-plan interface.
+- A **Speaking Session** owns its live-audio lifecycle, usage ledger, and
+  timestamped transcript, and may produce **Activity Evidence** through the
+  learning-plan interface after sufficient learner production.
 - A **Conversation Focus** belongs to a **General Conversation** and refers to
   terms or one reading owned by the same learning profile.
 - A **General Conversation** may begin in the primary coach workspace or as a

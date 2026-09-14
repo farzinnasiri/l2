@@ -1,5 +1,5 @@
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import { env, type MutationCtx, type QueryCtx } from "../../_generated/server";
 import type {
   ExposureChannel,
   TrainingRhythm,
@@ -19,6 +19,7 @@ import { defaultExposure, defaultRhythm } from "./policy";
 import { preferenceMap } from "./preferences";
 import type { LearningPlanState } from "./state";
 import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
+import { speakingBudgetProjection } from "../coach_access/speaking_budget";
 
 export type { ActivityEvidenceSnapshot } from "./activity_history";
 
@@ -50,8 +51,12 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   now: number;
   evidence?: ActivityEvidenceSnapshot;
 }): Promise<LearningPlanState> {
-  const [profile, actions, everydayJourney, activityPreferences, history] = await Promise.all([
+  const [profile, user, schedule, actions, everydayJourney, activityPreferences, history] = await Promise.all([
     ctx.db.get(input.learningProfileId),
+    ctx.db.get(input.userId),
+    ctx.db.query("coachSchedules")
+      .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", input.learningProfileId))
+      .unique(),
     ctx.db.query("learningActions")
       .withIndex("by_learningProfileId_and_lastSeenAt", (q) =>
         q.eq("learningProfileId", input.learningProfileId))
@@ -78,6 +83,12 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   });
   const targetEffectiveMinutes = todayExposure?.targetEffectiveMinutes
     ?? generatedTarget.targetEffectiveMinutes;
+  const speakingBudget = env.SPEAKING_ENABLED === "true"
+    && profile.language === "it"
+    && user
+    && schedule?.status === "active"
+    ? await speakingBudgetProjection(ctx, { user, schedule, now: input.now })
+    : null;
 
   return {
     userId: String(input.userId),
@@ -142,6 +153,9 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
       ? ["retrieval"]
       : [],
     previousDeepPulseCompleted: history.previousDeepPulseCompleted,
+    speakingCapacitySeconds: speakingBudget
+      ? Math.min(speakingBudget.dailyRemainingSeconds, speakingBudget.cycleRemainingSeconds)
+      : 0,
     outsideInput: {
       durationMinutes: todayExposure?.durationMinutes ?? 0,
       effectiveMinutes: todayExposure?.effectiveMinutes ?? 0,

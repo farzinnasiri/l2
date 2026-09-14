@@ -78,6 +78,11 @@ Roleplay prompt operations are in `convex/domains/roleplay/prompts/`:
 
 - `convex/domains/learning_plan/prompts/plan-with-l2.prompt.ts` - planning-specific policy layered onto L2's base identity and learner profile. Includes Desired Language Self and planning-specific Coach Style guidance, with no adaptive teaching policy. Returns structured conversational text, suggested replies, and an optional complete plan using `src/domains/learning-plan/planning-draft.ts`. The Learning Plan domain saves captured goals and proposals. A separate agreement mutation activates the proposed balance. Goal-specific attempt reports are self-report, never proficiency evidence. Numeric capacity and goal relationships are validated outside the prompt.
 
+## Speaking
+
+- `convex/domains/speaking/prompts/live-voice.prompt.ts` - live, full-duplex Speaking Session policy and the short opening or wind-down instructions appended through the provider sideband connection.
+- `convex/domains/speaking/prompts/delegated-reasoning.prompt.ts` - private reasoning policy for bounded live-session help delegated through the Responses API; model routing and provider execution remain in `convex/platform/ai/`.
+
 ## Reading
 
 - `convex/domains/reading/prompts/reading-lab.prompt.ts` owns every human-editable Reading Lab generation prompt: planning, drafting, review, finalization, proficiency audit, repair, optional natural Markdown, and the separately generated before-you-read orientation.

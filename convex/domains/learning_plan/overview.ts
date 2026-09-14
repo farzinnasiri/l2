@@ -111,6 +111,13 @@ async function learningPlanView(
           item.sourceId as Id<"sceneDescriptionSessions">,
         );
         detail = session?.plan?.title ?? session?.request.topic ?? null;
+      } else if (item.sourceKind === "speaking_session") {
+        const session = await ctx.db.get(
+          item.sourceId as Id<"speakingSessions">,
+        );
+        detail = session?.mode === "planned_practice"
+          ? "Planned speaking practice"
+          : "Open conversation";
       }
       return {
         id: item._id,

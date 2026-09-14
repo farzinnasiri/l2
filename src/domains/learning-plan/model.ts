@@ -60,6 +60,13 @@ export type CaptureActivityLaunch = {
   interestAreaId?: string;
 };
 
+export type SpeakingActivityLaunch = {
+  kind: "speaking";
+  topic: string | null;
+  communicationAim: string;
+  plannedSeconds: 180 | 300;
+};
+
 export type LearningActivityLaunch =
   | PracticeActivityLaunch
   | DailyDeliveryActivityLaunch
@@ -67,4 +74,5 @@ export type LearningActivityLaunch =
   | RoleplayActivityLaunch
   | GuidedLearningActivityLaunch
   | SceneDescriptionActivityLaunch
+  | SpeakingActivityLaunch
   | CaptureActivityLaunch;

@@ -1,7 +1,7 @@
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { L2Expression } from "@/platform/sensory/model";
 
-export type CoachSessionMode = "general" | "reading_lab" | "roleplay" | "guided_learning" | "scene_description";
+export type CoachSessionMode = "general" | "reading_lab" | "roleplay" | "guided_learning" | "scene_description" | "speaking";
 export type CoachSessionStatus = "active" | "completed";
 
 export type CoachSession = {
@@ -16,6 +16,7 @@ export type CoachSession = {
   roleplaySessionId?: Id<"roleplaySessions">;
   guidedLearningSessionId?: Id<"guidedLearningSessions">;
   sceneDescriptionSessionId?: Id<"sceneDescriptionSessions">;
+  speakingSessionId?: Id<"speakingSessions">;
   appointmentId?: Id<"coachAppointmentOccurrences">;
   accessLeaseExpiresAt?: number;
   createdAt: Date;

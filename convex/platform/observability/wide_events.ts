@@ -38,3 +38,15 @@ export async function emitSuccess(
   for (const [key, value] of Object.entries(properties)) event.set(key, value);
   await scheduleWideEvent(ctx, event.success());
 }
+
+export async function emitFailure(
+  ctx: EventContext,
+  eventType: WideEventType,
+  userId: string,
+  code: string,
+  properties: Record<string, EventProperty> = {},
+) {
+  const event = createConvexWideEvent(eventType).setUser(userId);
+  for (const [key, value] of Object.entries(properties)) event.set(key, value);
+  await scheduleWideEvent(ctx, event.failure(code, code.toLowerCase().replaceAll("_", "-")));
+}

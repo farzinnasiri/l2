@@ -33,6 +33,7 @@ type Env = {
   readonly POSTHOG_HOST: string | undefined;
   readonly POSTHOG_PROJECT_TOKEN: string | undefined;
   readonly RESEND_API_KEY: string;
+  readonly SPEAKING_ENABLED: string | undefined;
   readonly TTS_FEMALE_VOICE: string | undefined;
   readonly TTS_MALE_VOICE: string | undefined;
   readonly WEB_PUSH_VAPID_PRIVATE_KEY: string | undefined;

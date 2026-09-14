@@ -13,6 +13,7 @@ type CoachSessionView = {
   roleplaySessionId?: CoachSession["roleplaySessionId"];
   guidedLearningSessionId?: CoachSession["guidedLearningSessionId"];
   sceneDescriptionSessionId?: CoachSession["sceneDescriptionSessionId"];
+  speakingSessionId?: CoachSession["speakingSessionId"];
   appointmentId?: CoachSession["appointmentId"];
   accessLeaseExpiresAt?: number;
   createdAt: number;

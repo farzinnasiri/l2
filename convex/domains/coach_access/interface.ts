@@ -17,7 +17,7 @@ import {
   coachCapabilityDefinition,
   structuredContinuationMode,
 } from "./capabilities";
-import { activeCoachAppointment } from "./appointments";
+import { activeCoachAppointment, markCoachAppointmentArrival } from "./appointments";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import type { CoachCapability } from "../../../src/domains/coach-access/model";
 import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
@@ -220,8 +220,13 @@ const reserve = internalMutation({
       }
     }
 
-    if (appointment && !appointment.arrivedAt) {
-      await ctx.db.patch(appointment._id, { status: "attended", arrivedAt: now, updatedAt: now });
+    if (appointment) {
+      await markCoachAppointmentArrival(
+        ctx,
+        appointment._id,
+        learningProfile._id,
+        now,
+      );
     }
     if (appointment) {
       leaseExpiresAt ??= appointment.endAt + entitlement.settings.structuredFlowGraceMinutes * 60_000;

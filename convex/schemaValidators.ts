@@ -240,6 +240,7 @@ export const activityEvidenceLaunchKindValidator = v.union(
   v.literal("scene_description"),
   v.literal("capture"),
   v.literal("exposure"),
+  v.literal("speaking"),
 );
 
 export const activityEvidenceSourceKindValidator = v.union(
@@ -251,6 +252,7 @@ export const activityEvidenceSourceKindValidator = v.union(
   v.literal("scene_description_session"),
   v.literal("term"),
   v.literal("exposure_entry"),
+  v.literal("speaking_session"),
 );
 
 export const activityEvidenceAttributionValidator = v.union(
@@ -338,6 +340,12 @@ export const learningActivityLaunchValidator = v.union(
     topic: v.string(),
     difficulty: v.union(v.literal("simple"), v.literal("adaptive"), v.literal("challenge")),
     complexity: v.union(v.literal("focused"), v.literal("layered"), v.literal("bustling")),
+  }),
+  v.object({
+    kind: v.literal("speaking"),
+    topic: v.union(v.string(), v.null()),
+    communicationAim: v.string(),
+    plannedSeconds: v.union(v.literal(180), v.literal(300)),
   }),
   v.object({
     kind: v.literal("capture"),
@@ -621,6 +629,54 @@ export const coachSessionModeValidator = v.union(
   v.literal("roleplay"),
   v.literal("guided_learning"),
   v.literal("scene_description"),
+  v.literal("speaking"),
+);
+
+export const speakingVoiceValidator = v.union(
+  v.literal("meridian"),
+  v.literal("gleam"),
+);
+
+export const speakingSessionLifecycleValidator = v.union(
+  v.literal("reserved"),
+  v.literal("creating"),
+  v.literal("active"),
+  v.literal("closing"),
+  v.literal("closed"),
+  v.literal("failed"),
+  v.literal("reconciling"),
+  v.literal("quarantined"),
+);
+
+export const speakingFinalizationStatusValidator = v.union(
+  v.literal("pending"),
+  v.literal("confirmed"),
+  v.literal("incomplete"),
+);
+
+export const speakingReviewStatusValidator = v.union(
+  v.literal("not_requested"),
+  v.literal("pending"),
+  v.literal("complete"),
+  v.literal("failed"),
+);
+
+export const speakingEvidenceStatusValidator = v.union(
+  v.literal("pending"),
+  v.literal("awarded"),
+  v.literal("not_earned"),
+);
+
+export const speakingTranscriptSpeakerValidator = v.union(
+  v.literal("learner"),
+  v.literal("l2"),
+);
+
+export const speakingHelpIntentValidator = v.union(
+  v.literal("slower"),
+  v.literal("repeat"),
+  v.literal("help_me_start"),
+  v.literal("continue"),
 );
 
 export const coachSessionOriginValidator = v.union(

@@ -35,6 +35,7 @@ import type * as domains_coach_access_schedule from "../domains/coach_access/sch
 import type * as domains_coach_access_schedule_review from "../domains/coach_access/schedule_review.js";
 import type * as domains_coach_access_schedule_review_interface from "../domains/coach_access/schedule_review_interface.js";
 import type * as domains_coach_access_setup from "../domains/coach_access/setup.js";
+import type * as domains_coach_access_speaking_budget from "../domains/coach_access/speaking_budget.js";
 import type * as domains_coaching_actions_interface from "../domains/coaching/actions_interface.js";
 import type * as domains_coaching_briefs from "../domains/coaching/briefs.js";
 import type * as domains_coaching_briefs_interface from "../domains/coaching/briefs_interface.js";
@@ -91,6 +92,8 @@ import type * as domains_learning_plan_planning_interface from "../domains/learn
 import type * as domains_learning_plan_planning_validators from "../domains/learning_plan/planning_validators.js";
 import type * as domains_learning_plan_policy from "../domains/learning_plan/policy.js";
 import type * as domains_learning_plan_preferences from "../domains/learning_plan/preferences.js";
+import type * as domains_learning_plan_speaking_activity from "../domains/learning_plan/speaking_activity.js";
+import type * as domains_learning_plan_speaking_participation from "../domains/learning_plan/speaking_participation.js";
 import type * as domains_learning_plan_state from "../domains/learning_plan/state.js";
 import type * as domains_learning_profile_commitment_narration_actions_interface from "../domains/learning_profile/commitment_narration_actions_interface.js";
 import type * as domains_learning_profile_commitment_narration_interface from "../domains/learning_profile/commitment_narration_interface.js";
@@ -132,6 +135,12 @@ import type * as domains_roleplay_sessions from "../domains/roleplay/sessions.js
 import type * as domains_scene_description_actions_interface from "../domains/scene_description/actions_interface.js";
 import type * as domains_scene_description_interface from "../domains/scene_description/interface.js";
 import type * as domains_scene_description_sessions from "../domains/scene_description/sessions.js";
+import type * as domains_speaking_actions_interface from "../domains/speaking/actions_interface.js";
+import type * as domains_speaking_interface from "../domains/speaking/interface.js";
+import type * as domains_speaking_live_session_configuration from "../domains/speaking/live_session_configuration.js";
+import type * as domains_speaking_model from "../domains/speaking/model.js";
+import type * as domains_speaking_observer_work from "../domains/speaking/observer_work.js";
+import type * as domains_speaking_sessions from "../domains/speaking/sessions.js";
 import type * as domains_vocabulary_chat_home_summary from "../domains/vocabulary/chat_home_summary.js";
 import type * as domains_vocabulary_coach_context from "../domains/vocabulary/coach_context.js";
 import type * as domains_vocabulary_everyday_journey from "../domains/vocabulary/everyday_journey.js";
@@ -149,6 +158,7 @@ import type * as platform_ai_general_conversation from "../platform/ai/general_c
 import type * as platform_ai_guided_learning from "../platform/ai/guided_learning.js";
 import type * as platform_ai_image_generation from "../platform/ai/image_generation.js";
 import type * as platform_ai_interface from "../platform/ai/interface.js";
+import type * as platform_ai_live from "../platform/ai/live.js";
 import type * as platform_ai_models from "../platform/ai/models.js";
 import type * as platform_ai_reading_generation from "../platform/ai/reading_generation.js";
 import type * as platform_ai_reading_import from "../platform/ai/reading_import.js";
@@ -205,6 +215,7 @@ declare const fullApi: ApiFromModules<{
   "domains/coach_access/schedule_review": typeof domains_coach_access_schedule_review;
   "domains/coach_access/schedule_review_interface": typeof domains_coach_access_schedule_review_interface;
   "domains/coach_access/setup": typeof domains_coach_access_setup;
+  "domains/coach_access/speaking_budget": typeof domains_coach_access_speaking_budget;
   "domains/coaching/actions_interface": typeof domains_coaching_actions_interface;
   "domains/coaching/briefs": typeof domains_coaching_briefs;
   "domains/coaching/briefs_interface": typeof domains_coaching_briefs_interface;
@@ -261,6 +272,8 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_plan/planning_validators": typeof domains_learning_plan_planning_validators;
   "domains/learning_plan/policy": typeof domains_learning_plan_policy;
   "domains/learning_plan/preferences": typeof domains_learning_plan_preferences;
+  "domains/learning_plan/speaking_activity": typeof domains_learning_plan_speaking_activity;
+  "domains/learning_plan/speaking_participation": typeof domains_learning_plan_speaking_participation;
   "domains/learning_plan/state": typeof domains_learning_plan_state;
   "domains/learning_profile/commitment_narration_actions_interface": typeof domains_learning_profile_commitment_narration_actions_interface;
   "domains/learning_profile/commitment_narration_interface": typeof domains_learning_profile_commitment_narration_interface;
@@ -302,6 +315,12 @@ declare const fullApi: ApiFromModules<{
   "domains/scene_description/actions_interface": typeof domains_scene_description_actions_interface;
   "domains/scene_description/interface": typeof domains_scene_description_interface;
   "domains/scene_description/sessions": typeof domains_scene_description_sessions;
+  "domains/speaking/actions_interface": typeof domains_speaking_actions_interface;
+  "domains/speaking/interface": typeof domains_speaking_interface;
+  "domains/speaking/live_session_configuration": typeof domains_speaking_live_session_configuration;
+  "domains/speaking/model": typeof domains_speaking_model;
+  "domains/speaking/observer_work": typeof domains_speaking_observer_work;
+  "domains/speaking/sessions": typeof domains_speaking_sessions;
   "domains/vocabulary/chat_home_summary": typeof domains_vocabulary_chat_home_summary;
   "domains/vocabulary/coach_context": typeof domains_vocabulary_coach_context;
   "domains/vocabulary/everyday_journey": typeof domains_vocabulary_everyday_journey;
@@ -319,6 +338,7 @@ declare const fullApi: ApiFromModules<{
   "platform/ai/guided_learning": typeof platform_ai_guided_learning;
   "platform/ai/image_generation": typeof platform_ai_image_generation;
   "platform/ai/interface": typeof platform_ai_interface;
+  "platform/ai/live": typeof platform_ai_live;
   "platform/ai/models": typeof platform_ai_models;
   "platform/ai/reading_generation": typeof platform_ai_reading_generation;
   "platform/ai/reading_import": typeof platform_ai_reading_import;
