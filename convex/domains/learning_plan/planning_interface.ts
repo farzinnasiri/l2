@@ -339,30 +339,6 @@ export const conversation = query({
   },
 });
 
-export const previousConversations = query({
-  args: {
-    learningProfileId: v.id("learningProfiles"),
-    paginationOpts: paginationOptsValidator,
-  },
-  handler: async (ctx, { learningProfileId, paginationOpts }) => {
-    await requireCompletedLearningProfile(ctx, learningProfileId);
-    const current = await agreementFor(ctx, learningProfileId);
-    const page = await ctx.db
-      .query("learningPlanTurns")
-      .withIndex("by_learningProfileId", (q) =>
-        q.eq("learningProfileId", learningProfileId),
-      )
-      .order("desc")
-      .paginate(paginationOpts);
-    return {
-      ...page,
-      page: page.page.filter(
-        (turn) => turn.conversationId !== current?.conversationId,
-      ),
-    };
-  },
-});
-
 export const planHistory = query({
   args: { learningProfileId: v.id("learningProfiles") },
   handler: async (ctx, { learningProfileId }) => {

@@ -13,9 +13,11 @@ import { getFunctionName } from "convex/server";
 import type { ComponentProps } from "react";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { PlanWithL2 } from "./plan-with-l2";
+import { PlanningOverview } from "./planning-overview";
 
 const server = vi.hoisted(() => ({
   send: vi.fn(),
+  restart: vi.fn(),
   agreed: false,
   subscriptions: new Map<string, unknown>(),
 }));
@@ -32,7 +34,10 @@ const turns = [
 ];
 vi.mock("convex/react", () => ({
   useAction: () => server.send,
-  useMutation: () => vi.fn(),
+  useMutation: (reference: Parameters<typeof getFunctionName>[0]) =>
+    getFunctionName(reference).endsWith(":restart")
+      ? server.restart
+      : vi.fn(),
   useQuery: (reference: Parameters<typeof getFunctionName>[0], args: unknown) => {
     server.subscriptions.set(getFunctionName(reference).split(":")[1], args);
     return args === "skip" ? undefined : getFunctionName(reference).endsWith(":get")
@@ -108,6 +113,8 @@ function openPlanning(props: Partial<ComponentProps<typeof PlanWithL2>> = {}) {
       language="it"
       languageLabel="Italian"
       {...props}
+      open={props.open ?? true}
+      onOpenChange={props.onOpenChange ?? vi.fn()}
     />,
   );
 }
@@ -116,71 +123,132 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   server.agreed = false;
+  server.restart.mockReset();
   server.subscriptions.clear();
 });
 
-it("opens the planning conversation from a homepage invitation", async () => {
-  const onPlanStatusChange = vi.fn();
-  const onLaunchHandled = vi.fn();
-  const view = openPlanning({
-    launchRequest: "profile" as Id<"learningProfiles">,
-    onPlanStatusChange,
-    onLaunchHandled,
-  });
+it("launches the planning conversation from the saved plan summary", () => {
+  server.agreed = true;
+  const onOpen = vi.fn();
+  render(
+    <PlanningOverview
+      learningProfileId={"profile" as Id<"learningProfiles">}
+      languageLabel="Italian"
+      onOpen={onOpen}
+    />,
+  );
+
+  const plan = screen.getByRole("article", { name: "Your plan" });
+  fireEvent.click(within(plan).getByRole("button", { name: "Need help" }));
+
+  expect(onOpen).toHaveBeenCalledWith(
+    expect.objectContaining({
+      learningProfileId: "profile",
+      goalId: "work",
+      commitmentId: "answer-live-question",
+      intent: "help",
+    }),
+  );
+});
+
+it("renders planning as an inline conversation and returns to chat", () => {
+  const onOpenChange = vi.fn();
+  openPlanning({ onOpenChange });
 
   expect(
     screen.getByRole("textbox", { name: "Message L2 about your goals" }),
   ).toBeTruthy();
-  expect(onLaunchHandled).toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Close planning" }));
+  expect(onOpenChange).toHaveBeenCalledWith(false);
+});
+
+it("does not consume a planning request belonging to another language profile", () => {
+  const onRequestHandled = vi.fn();
+  openPlanning({
+    request: {
+      key: "other-profile",
+      learningProfileId: "other-profile" as Id<"learningProfiles">,
+      intent: "conversation",
+    },
+    onRequestHandled,
+  });
+  expect(onRequestHandled).not.toHaveBeenCalled();
+});
+
+it("loads the current conversation only when opened and saved plans on demand", () => {
+  const view = openPlanning({ open: false });
+  expect(server.subscriptions.get("get")).toBe("skip");
+  expect(server.subscriptions.get("conversation")).toBe("skip");
+  expect(server.subscriptions.get("planHistory")).toBe("skip");
   view.rerender(
     <PlanWithL2
       learningProfileId={"profile" as Id<"learningProfiles">}
       language="it"
       languageLabel="Italian"
-      onPlanStatusChange={onPlanStatusChange}
+      open
+      onOpenChange={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: /^Close$/ }));
-  expect(screen.queryByRole("dialog")).toBeNull();
-  await waitFor(() =>
-    expect(onPlanStatusChange).toHaveBeenCalledWith("profile", false),
-  );
-});
-
-it("does not open a planning request belonging to another language profile", () => {
-  const onLaunchHandled = vi.fn();
-  openPlanning({
-    launchRequest: "other-profile" as Id<"learningProfiles">,
-    onLaunchHandled,
-  });
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(onLaunchHandled).toHaveBeenCalled();
-});
-
-it("loads planning conversations only when opened and archives only on history", () => {
-  openPlanning();
-  expect(server.subscriptions.get("get")).toMatchObject({ includeConversation: false });
-  expect(server.subscriptions.get("conversation")).toBe("skip");
-  expect(server.subscriptions.get("previousConversations")).toBe("skip");
-  expect(server.subscriptions.get("planHistory")).toBe("skip");
-  fireEvent.click(screen.getByRole("button", { name: "Continue planning" }));
   expect(server.subscriptions.get("conversation")).not.toBe("skip");
   expect(screen.getByRole("log").textContent).toContain(multiline);
-  expect(server.subscriptions.get("previousConversations")).toBe("skip");
-  fireEvent.click(screen.getByRole("button", { name: /^History$/ }));
-  expect(server.subscriptions.get("previousConversations")).not.toBe("skip");
+  fireEvent.click(screen.getByRole("button", { name: "Saved plans" }));
   expect(server.subscriptions.get("planHistory")).not.toBe("skip");
-  fireEvent.click(screen.getByRole("button", { name: /^Close$/ }));
-  expect(server.subscriptions.get("conversation")).toBe("skip");
-  expect(server.subscriptions.get("previousConversations")).toBe("skip");
-  expect(server.subscriptions.get("planHistory")).toBe("skip");
+});
+
+it("keeps start over local until the learner chooses goals and continues", async () => {
+  server.agreed = true;
+  server.restart.mockResolvedValue(null);
+  server.send.mockResolvedValue(reply);
+  const onOpenChange = vi.fn();
+  const view = openPlanning({ onOpenChange });
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Start a new planning conversation",
+    }),
+  );
+  expect(server.restart).not.toHaveBeenCalled();
+  expect(screen.queryByRole("article", { name: "Current plan" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Close planning" }));
+  expect(server.restart).not.toHaveBeenCalled();
+  view.rerender(
+    <PlanWithL2
+      learningProfileId={"profile" as Id<"learningProfiles">}
+      language="it"
+      languageLabel="Italian"
+      open
+      onOpenChange={onOpenChange}
+    />,
+  );
+  expect(screen.getByRole("article", { name: "Current plan" })).toBeTruthy();
+
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Start a new planning conversation",
+    }),
+  );
+  fireEvent.click(
+    screen.getByRole("checkbox", {
+      name: "Try something completely different",
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Continue with L2" }));
+
+  await waitFor(() => expect(server.restart).toHaveBeenCalledOnce());
+  expect(server.send).toHaveBeenCalledWith(
+    expect.objectContaining({
+      expectedRevision: 2,
+      selectedAmbitions: ["Try something completely different"],
+    }),
+  );
 });
 
 it("preserves literal messages and the learner's next draft when an earlier send fails", async () => {
   const pending = Promise.withResolvers<unknown>();
   server.send.mockReturnValueOnce(pending.promise);
   openPlanning();
-  fireEvent.click(screen.getByRole("button", { name: "Continue planning" }));
   expect(screen.getByRole("log").textContent).toContain(multiline);
   const input = screen.getByRole("textbox", {
     name: "Message L2 about your goals",
@@ -196,9 +264,15 @@ it("preserves literal messages and the learner's next draft when an earlier send
 it("attaches an update to the exact dated commitment", async () => {
   server.agreed = true;
   server.send.mockResolvedValueOnce(reply);
-  openPlanning();
-  const plan = screen.getByRole("article", { name: "Your plan" });
-  fireEvent.click(within(plan).getByRole("button", { name: "Check in" }));
+  openPlanning({
+    request: {
+      key: "check-in",
+      learningProfileId: "profile" as Id<"learningProfiles">,
+      goalId: "work",
+      commitmentId: "answer-live-question",
+      intent: "check_in",
+    },
+  });
   expect(screen.queryByRole("article", { name: "Current plan" })).toBeNull();
   expect(
     screen.queryByRole("textbox", { name: "Message L2 about your goals" }),
@@ -228,9 +302,15 @@ it("attaches an update to the exact dated commitment", async () => {
 
 it("keeps the latest agreed plan in the planning conversation", () => {
   server.agreed = true;
-  openPlanning();
-  const homePlan = screen.getByRole("article", { name: "Your plan" });
-  fireEvent.click(within(homePlan).getByRole("button", { name: "Need help" }));
+  openPlanning({
+    request: {
+      key: "help",
+      learningProfileId: "profile" as Id<"learningProfiles">,
+      goalId: "work",
+      commitmentId: "answer-live-question",
+      intent: "help",
+    },
+  });
   expect(screen.getByRole("article", { name: "Current plan" })).toBeTruthy();
   expect(
     (
@@ -246,7 +326,7 @@ it("keeps the latest agreed plan in the planning conversation", () => {
 it("replaces the next action with an explicitly collapsible plan", async () => {
   server.agreed = true;
   openPlanning();
-  const plan = screen.getByRole("article", { name: "Your plan" });
+  const plan = screen.getByRole("article", { name: "Current plan" });
   fireEvent.click(within(plan).getByRole("button", { name: "View plan" }));
   await waitFor(() =>
     expect(within(plan).getByRole("button", { name: "Collapse" })).toBeTruthy(),
@@ -265,14 +345,14 @@ it("opens an emailed commitment as a check-in before proposing an adjustment", (
   server.agreed = true;
   const handled = vi.fn();
   openPlanning({
-    commitmentRequest: {
+    request: {
       key: "email:answer-live-question",
       learningProfileId: "profile" as Id<"learningProfiles">,
       goalId: "work",
       commitmentId: "answer-live-question",
       intent: "check_in",
     },
-    onCommitmentRequestHandled: handled,
+    onRequestHandled: handled,
   });
 
   expect(
@@ -304,14 +384,14 @@ it("waits until the requested Learning Profile is active", async () => {
   server.agreed = true;
   const handled = vi.fn();
   openPlanning({
-    commitmentRequest: {
+    request: {
       key: "email:other-profile",
       learningProfileId: "other-profile" as Id<"learningProfiles">,
       goalId: "work",
       commitmentId: "answer-live-question",
       intent: "check_in",
     },
-    onCommitmentRequestHandled: handled,
+    onRequestHandled: handled,
   });
   expect(handled).not.toHaveBeenCalled();
   expect(toast.error).not.toHaveBeenCalled();
@@ -325,14 +405,14 @@ it("makes a missing emailed commitment visible instead of silently consuming it"
   server.agreed = true;
   const handled = vi.fn();
   openPlanning({
-    commitmentRequest: {
+    request: {
       key: "email:missing",
       learningProfileId: "profile" as Id<"learningProfiles">,
       goalId: "work",
       commitmentId: "missing-step",
       intent: "check_in",
     },
-    onCommitmentRequestHandled: handled,
+    onRequestHandled: handled,
   });
   expect(toast.error).toHaveBeenCalled();
   expect(handled).toHaveBeenCalledOnce();

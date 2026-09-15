@@ -317,16 +317,6 @@ describe("Coordinated learning goals", () => {
       paginationOpts: { numItems: 20, cursor: null },
     });
     expect(history.page).toEqual([]);
-    const previousHistory = await learner.query(
-      planning.previousConversations,
-      {
-        learningProfileId,
-        paginationOpts: { numItems: 20, cursor: null },
-      },
-    );
-    expect(previousHistory.page.map((turn) => turn.requestId)).toEqual([
-      "original",
-    ]);
     await expect(
       saveTurn(learner, {
         learningProfileId,

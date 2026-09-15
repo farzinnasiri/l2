@@ -3,10 +3,8 @@
 import { firstName, type DashboardData } from "@/domains/coaching/ui/chat-home-data";
 import { LevelJourneySummary } from "@/domains/learning-plan/ui/learning-progress-details";
 import { LANGUAGES, useLanguage } from "@/domains/learning-profile/ui/language-context";
-import {
-  PlanWithL2,
-  type PlanningCommitmentRequest,
-} from "@/domains/learning-plan/ui/plan-with-l2";
+import type { PlanningConversationRequest } from "@/domains/learning-plan/ui/plan-with-l2";
+import { PlanningOverview } from "@/domains/learning-plan/ui/planning-overview";
 import { EverydayJourneyCard } from "@/domains/vocabulary/ui/everyday-journey-card";
 import { FEATURES } from "@/constants/features";
 import styles from "./chat-welcome.module.css";
@@ -17,24 +15,18 @@ import { useAuth } from "@/domains/identity/ui/auth-context";
 
 export function ChatLearningProgress({
   data,
-  planningLaunchRequest,
-  onPlanningLaunchHandled,
+  onOpenPlanning,
   onPlanStatusChange,
-  commitmentRequest,
-  onCommitmentRequestHandled,
   showScheduleReview = true,
   onScheduleReviewChange,
   onScheduleReviewContainer,
 }: {
   data: DashboardData | null | undefined;
-  planningLaunchRequest?: Id<"learningProfiles">;
-  onPlanningLaunchHandled?: () => void;
+  onOpenPlanning: (request: PlanningConversationRequest) => void;
   onPlanStatusChange?: (
     learningProfileId: Id<"learningProfiles">,
     hasAgreedPlan: boolean | undefined,
   ) => void;
-  commitmentRequest?: PlanningCommitmentRequest | null;
-  onCommitmentRequestHandled?: () => void;
   showScheduleReview?: boolean;
   onScheduleReviewChange?: (recommended: boolean) => void;
   onScheduleReviewContainer?: (container: HTMLDivElement | null) => void;
@@ -57,16 +49,12 @@ export function ChatLearningProgress({
       />
     )}
     {FEATURES.COORDINATED_LEARNING_PLAN_ENABLED && learningProfileId && <div className={styles.progressPlan}>
-      <PlanWithL2
+      <PlanningOverview
         key={learningProfileId}
         learningProfileId={learningProfileId}
-        language={language}
         languageLabel={LANGUAGES[language].label}
-        launchRequest={planningLaunchRequest}
-        onLaunchHandled={onPlanningLaunchHandled}
+        onOpen={onOpenPlanning}
         onPlanStatusChange={onPlanStatusChange}
-        commitmentRequest={commitmentRequest}
-        onCommitmentRequestHandled={onCommitmentRequestHandled}
       />
     </div>}
     <div className={styles.progressFoundations}>

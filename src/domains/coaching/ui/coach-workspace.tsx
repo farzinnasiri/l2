@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, AudioLines, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Eye, Flag, Image as ImageIcon, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
+import { ArrowUp, AudioLines, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Eye, Flag, Image as ImageIcon, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Target, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -135,6 +135,10 @@ import { ScheduleReviewSurface } from "@/domains/coach-access/ui/schedule-review
 import { localDateContext } from "@/platform/local-date";
 import { LearningPlanCompletionCelebration } from "@/domains/learning-plan/ui/learning-plan-completion-celebration";
 import { SpeakingExperience } from "@/domains/speaking/ui/speaking-experience";
+import {
+    PlanWithL2,
+    type PlanningConversationRequest,
+} from "@/domains/learning-plan/ui/plan-with-l2";
 
 // =============================================================================
 // Types
@@ -257,6 +261,7 @@ export function CoachWorkspace() {
     const [selectedSessionId, setSelectedSessionId] = useState<Id<"coachSessions"> | null>(null);
     const [focusPickerOpen, setFocusPickerOpen] = useState(false);
     const [progressOpen, setProgressOpen] = useState(false);
+    const [planningOpen, setPlanningOpen] = useState(false);
     const [planningStatus, setPlanningStatus] = useState<{
         profileId: Id<"learningProfiles">;
         hasPlan: boolean | undefined;
@@ -267,13 +272,27 @@ export function CoachWorkspace() {
         },
         [],
     );
-    const [planningLaunchRequest, setPlanningLaunchRequest] = useState<
-        Id<"learningProfiles"> | undefined
-    >(undefined);
-    const handlePlanningLaunchHandled = useCallback(
-        () => setPlanningLaunchRequest(undefined),
-        [],
-    );
+    const [planningRequest, setPlanningRequest] = useState<PlanningConversationRequest | null>(null);
+    const openPlanning = useCallback((request: PlanningConversationRequest) => {
+        setProgressOpen(false);
+        setPlanningRequest(request);
+        setPlanningOpen(true);
+    }, []);
+    const openPlanningConversation = useCallback(() => {
+        if (!learningProfileId) return;
+        openPlanning({
+            key: crypto.randomUUID(),
+            learningProfileId,
+            intent: "conversation",
+        });
+    }, [learningProfileId, openPlanning]);
+    const activePlanningRequest = planningRequest ?? commitmentRequest;
+    const handlePlanningRequestHandled = useCallback(() => {
+        setPlanningRequest(null);
+        if (commitmentRequest?.key === activePlanningRequest?.key) {
+            onCommitmentRequestHandled();
+        }
+    }, [activePlanningRequest?.key, commitmentRequest?.key, onCommitmentRequestHandled]);
     const [openedFocusReadingId, setOpenedFocusReadingId] = useState<Id<"digestItems"> | null>(null);
     const focusTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -388,6 +407,8 @@ export function CoachWorkspace() {
             activityResolvedRef.current = false;
             setActivityEntryChecked(false);
             setHistoryOpen(false);
+            setPlanningOpen(false);
+            setPlanningRequest(null);
             setShouldResumeSessionArtifact(false);
             setIsLoadingSession(false);
         }
@@ -2084,10 +2105,16 @@ export function CoachWorkspace() {
         setWelcomeSurfaceActive(isWelcome && !speakingOpen);
     }, [isWelcome, speakingOpen]);
 
-    const { openProgress } = useHomeProgressSheet(isWelcome && !speakingOpen, landingRef);
+    const { openProgress } = useHomeProgressSheet(
+        isWelcome && !speakingOpen && !planningOpen,
+        landingRef,
+    );
     useEffect(() => {
-        if (commitmentRequest && !isWelcome && !isLoadingSession && activityEntryChecked) setProgressOpen(true);
-    }, [activityEntryChecked, commitmentRequest, isLoadingSession, isWelcome]);
+        if (commitmentRequest && !isLoadingSession && activityEntryChecked) {
+            setProgressOpen(false);
+            setPlanningOpen(true);
+        }
+    }, [activityEntryChecked, commitmentRequest, isLoadingSession]);
     const shouldShowChatMessages = activityEntryChecked
         && !isReadingLabSurfaceActive
         && !isRoleplayActive
@@ -2197,11 +2224,11 @@ export function CoachWorkspace() {
     ]);
 
     return (
-        <div ref={landingRef} data-chat-landing={isWelcome && !speakingOpen ? "" : undefined} className={cn("relative isolate flex h-dvh flex-col overflow-hidden bg-background", isWelcome && !speakingOpen && welcomeStyles.landing)}>
+        <div ref={landingRef} data-chat-landing={isWelcome && !speakingOpen && !planningOpen ? "" : undefined} className={cn("relative isolate flex h-dvh flex-col overflow-hidden bg-background", isWelcome && !speakingOpen && !planningOpen && welcomeStyles.landing)}>
             <LanguageGlyphBackground />
             <LearningPlanCompletionCelebration plan={dashboardData?.learningPlan.plan ?? null} expressionTarget="chat-welcome" />
             <AnimatePresence>
-                {isWelcome && !speakingOpen && <motion.div key={language} className={welcomeStyles.art} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+                {isWelcome && !speakingOpen && !planningOpen && <motion.div key={language} className={welcomeStyles.art} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
                     <Image src={`/images/chat/${language}-village.png`} alt="" width={1536} height={1024} sizes="(max-width: 639px) 70vw, 34vw" className="h-auto w-full" priority />
                 </motion.div>}
             </AnimatePresence>
@@ -2212,7 +2239,7 @@ export function CoachWorkspace() {
                 cueContainer={scheduleReviewContainer}
                 onRecommendationChange={setScheduleNeedsReview}
             />
-            {isWelcome && !speakingOpen && (
+            {isWelcome && !speakingOpen && !planningOpen && (
                 <section id="chat-learning-progress" className={welcomeStyles.progressPage} data-progress-page="" aria-label="Learning progress" aria-hidden="true" inert>
                     <div className={welcomeStyles.progressSheetGrabber} data-progress-grabber="" tabIndex={0}>
                         <span className={welcomeStyles.progressHandleBar} />
@@ -2221,11 +2248,8 @@ export function CoachWorkspace() {
                         <div className={welcomeStyles.progressAnchor}>
                             <ChatLearningProgress
                                 data={dashboardData}
-                                planningLaunchRequest={planningLaunchRequest}
-                                onPlanningLaunchHandled={handlePlanningLaunchHandled}
+                                onOpenPlanning={openPlanning}
                                 onPlanStatusChange={handlePlanStatusChange}
-                                commitmentRequest={commitmentRequest}
-                                onCommitmentRequestHandled={onCommitmentRequestHandled}
                                 showScheduleReview={false}
                                 onScheduleReviewContainer={setScheduleReviewContainer}
                             />
@@ -2254,12 +2278,19 @@ export function CoachWorkspace() {
                     historyMorphAnchorRef.current = historyTriggerRef.current;
                     setHistoryOpen((open) => !open);
                 }}
-                onNewChat={fullCoachAccess ? handleNewGeneralConversation : undefined}
+                onNewChat={fullCoachAccess && !planningOpen ? handleNewGeneralConversation : undefined}
                 onProgress={() => setProgressOpen(true)}
                 onSignOut={() => void logout()}
                 historyOpen={historyOpen}
                 historyTriggerRef={historyTriggerRef}
-                sessionStatus={!isLoadingSession && session ? (
+                sessionStatus={planningOpen ? (
+                    <div className={cn("flex items-center gap-2", welcomeStyles.headerSessionStatus)}>
+                        <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
+                            <Target className="size-3.5" />
+                            <span>Planning</span>
+                        </div>
+                    </div>
+                ) : !isLoadingSession && session ? (
                     <div className={cn("flex items-center gap-2", welcomeStyles.headerSessionStatus)}>
                         {activityEntryChecked && isReadingLabSurfaceActive && (
                             <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
@@ -2287,6 +2318,18 @@ export function CoachWorkspace() {
                     </div>
                 ) : null}
             />
+
+            {learningProfileId && (
+                <PlanWithL2
+                    learningProfileId={learningProfileId}
+                    language={language}
+                    languageLabel={langConfig.label}
+                    open={planningOpen}
+                    onOpenChange={setPlanningOpen}
+                    request={activePlanningRequest}
+                    onRequestHandled={handlePlanningRequestHandled}
+                />
+            )}
 
             <AnimatePresence>
                 {historyOpen && (
@@ -2316,7 +2359,7 @@ export function CoachWorkspace() {
                 )}
             </AnimatePresence>
 
-            {isFocusedStructuredSetup && (
+            {isFocusedStructuredSetup && !planningOpen && (
                 <div className="relative z-10 flex h-full min-h-0 flex-1 flex-col overflow-hidden px-4 pb-32 pt-36 sm:px-6 sm:pt-40">
                     {activityEntryChecked && isSceneDescriptionActive && !sceneDescriptionSurfaceActive && session && (
                         <SceneDescriptionFlow
@@ -2380,7 +2423,7 @@ export function CoachWorkspace() {
 
             {/* Chat Area */}
             <MessageScrollerProvider autoScroll={!isFocusedStructuredSetup} defaultScrollPosition="end" scrollEdgeThreshold={32}>
-                <MessageScroller className={cn("relative z-10 h-full w-full flex-1", (isWelcome || isFocusedStructuredSetup || speakingOpen) && "hidden")}>
+                <MessageScroller className={cn("relative z-10 h-full w-full flex-1", (isWelcome || isFocusedStructuredSetup || speakingOpen || planningOpen) && "hidden")}>
                     <MessageScrollerViewport
                         ref={messageViewportRef}
                         onScroll={handleMessageScroll}
@@ -2659,25 +2702,25 @@ export function CoachWorkspace() {
                 </MessageScroller>
             </MessageScrollerProvider>
 
-            <Dialog open={progressOpen} onOpenChange={setProgressOpen}><DialogContent aria-describedby={undefined} className="max-h-[85dvh] overflow-y-auto sm:max-w-4xl"><DialogTitle className="sr-only">Your learning progress</DialogTitle><ChatLearningProgress data={dashboardData} commitmentRequest={commitmentRequest} onCommitmentRequestHandled={onCommitmentRequestHandled} showScheduleReview={false} onScheduleReviewContainer={setScheduleReviewContainer} /></DialogContent></Dialog>
+            <Dialog open={progressOpen} onOpenChange={setProgressOpen}><DialogContent aria-describedby={undefined} className="max-h-[85dvh] overflow-y-auto sm:max-w-4xl"><DialogTitle className="sr-only">Your learning progress</DialogTitle><ChatLearningProgress data={dashboardData} onOpenPlanning={openPlanning} onPlanStatusChange={handlePlanStatusChange} showScheduleReview={false} onScheduleReviewContainer={setScheduleReviewContainer} /></DialogContent></Dialog>
 
             {/* Input Area */}
             <motion.div
                 layout={reduceMotion ? false : "position"}
                 layoutDependency={isWelcome}
                 initial={false}
-                aria-hidden={suppressComposerForSetup}
-                inert={suppressComposerForSetup}
-                animate={suppressComposerForSetup
+                aria-hidden={suppressComposerForSetup || planningOpen}
+                inert={suppressComposerForSetup || planningOpen}
+                animate={suppressComposerForSetup || planningOpen
                     ? { opacity: 0, transform: reduceMotion ? "translateY(0px)" : "translateY(12px)" }
                     : { opacity: 1, transform: "translateY(0px)" }}
                 transition={{ duration: suppressComposerForSetup ? 0.14 : 0.2, ease: [0.22, 1, 0.36, 1], layout: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
                 className={cn(
                 "fixed bottom-32 left-0 right-0 z-[60] px-4 pointer-events-none",
                 isWelcome && welcomeStyles.composerLanding,
-                suppressComposerForSetup && "pointer-events-none",
+                (suppressComposerForSetup || planningOpen) && "pointer-events-none",
             )}>
-                <div ref={composerAreaRef} className={cn("mx-auto max-w-3xl relative pointer-events-auto", suppressComposerForSetup && "pointer-events-none")}>
+                <div ref={composerAreaRef} className={cn("mx-auto max-w-3xl relative pointer-events-auto", (suppressComposerForSetup || planningOpen) && "pointer-events-none")}>
                     {isWelcome && !speakingOpen && <ChatWelcome
                         data={dashboardData}
                         expression={welcomeExpression}
@@ -2690,9 +2733,7 @@ export function CoachWorkspace() {
                             && FEATURES.COORDINATED_LEARNING_PLAN_ENABLED
                             && planningStatus?.profileId === learningProfileId
                             && planningStatus.hasPlan === false}
-                        onOpenPlanning={() => {
-                            setPlanningLaunchRequest(learningProfileId ?? undefined);
-                        }}
+                        onOpenPlanning={openPlanningConversation}
                         onPrompt={(message, quickAction) => void sendGeneralTurn(message, quickAction)}
                     />}
                     {isWelcome && !speakingOpen && fullCoachAccess && <ChatPracticeOptions

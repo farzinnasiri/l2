@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type WheelEvent,
 } from "react";
 import {
   useAction,
@@ -15,27 +16,20 @@ import {
 } from "convex/react";
 import {
   ChevronRight,
-  History,
+  Layers3,
   RotateCcw,
   ArrowUp,
   CheckCircle2,
   Loader2,
   Mic,
   Square,
-  Target,
+  X,
 } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { LanguageCode } from "@/domains/learning-profile/languages";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
@@ -48,31 +42,32 @@ import {
 } from "@/domains/coaching/ui/composer-parts";
 import { CompactCoachMessage } from "@/domains/coaching/ui/compact-coach-message";
 import chatStyles from "@/domains/coaching/ui/compact-coach-chat.module.css";
-import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import { convertBlobToBase64 } from "@/platform/audio/encoding";
 import { LiveWaveform } from "@/platform/audio/live-waveform";
 import { useAudioRecorder } from "@/platform/audio/use-audio-recorder";
 import { PlanningDraftView } from "./planning-draft-view";
 import { PlanningIdeas } from "./planning-ideas";
-import { PlanningHistory } from "./planning-history";
+import { SavedPlanHistory } from "./saved-plan-history";
 
 type Props = {
   learningProfileId: Id<"learningProfiles">;
   language: LanguageCode;
   languageLabel: string;
-  launchRequest?: Id<"learningProfiles">;
-  onLaunchHandled?: () => void;
-  onPlanStatusChange?: (
-    learningProfileId: Id<"learningProfiles">,
-    hasAgreedPlan: boolean | undefined,
-  ) => void;
-  commitmentRequest?: PlanningCommitmentRequest | null;
-  onCommitmentRequestHandled?: () => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  request?: PlanningConversationRequest | null;
+  onRequestHandled?: () => void;
 };
 
-export type PlanningCommitmentRequest = {
+export type PlanningConversationRequest = {
   key: string;
   learningProfileId: Id<"learningProfiles">;
+  goalId?: string;
+  commitmentId?: string;
+  intent: "conversation" | "check_in" | "report" | "adjust" | "help";
+};
+
+export type PlanningCommitmentRequest = PlanningConversationRequest & {
   goalId: string;
   commitmentId: string;
   intent: "check_in" | "report" | "adjust";
@@ -82,18 +77,21 @@ export function PlanWithL2({
   learningProfileId,
   language,
   languageLabel,
-  launchRequest,
-  onLaunchHandled,
-  onPlanStatusChange,
-  commitmentRequest,
-  onCommitmentRequestHandled,
+  open,
+  onOpenChange,
+  request: conversationRequest,
+  onRequestHandled,
 }: Props) {
-  const [open, setOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const snapshot = useQuery(api.domains.learning_plan.planning_interface.get, {
-    learningProfileId,
-    includeConversation: false,
-  });
+  const snapshot = useQuery(
+    api.domains.learning_plan.planning_interface.get,
+    open
+      ? {
+          learningProfileId,
+          includeConversation: false,
+        }
+      : "skip",
+  );
   const history = usePaginatedQuery(
     api.domains.learning_plan.planning_interface.conversation,
     !open || snapshot === undefined
@@ -103,11 +101,6 @@ export function PlanWithL2({
           conversationId: snapshot.agreement?.conversationId,
         },
     { initialNumItems: 20 },
-  );
-  const previousHistory = usePaginatedQuery(
-    api.domains.learning_plan.planning_interface.previousConversations,
-    open && showHistory ? { learningProfileId } : "skip",
-    { initialNumItems: 30 },
   );
   const planHistory = useQuery(
     api.domains.learning_plan.planning_interface.planHistory,
@@ -143,6 +136,7 @@ export function PlanWithL2({
     string | undefined
   >();
   const [openingStep, setOpeningStep] = useState<"choose" | "add">("choose");
+  const [restartPending, setRestartPending] = useState(false);
   const [selectedIdeas, setSelectedIdeas] = useState<string[]>([]);
   const [customGoals, setCustomGoals] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -172,29 +166,15 @@ export function PlanWithL2({
   const recording = useAudioRecorder();
   const agreement = snapshot?.agreement;
   const reply = agreement?.reply;
-  const hasAgreedPlan =
-    snapshot === undefined ? undefined : Boolean(snapshot.agreement?.agreed);
-  const isNewConversation =
-    !agreement ||
-    Boolean(
-      agreement.conversationId &&
-      !reply?.understanding.goals.length &&
-      !turns.length,
-    );
+  // A stored agreement with an empty current conversation can be left by an
+  // older restart. Only a truly new planner should reopen the goal picker.
+  const isNewConversation = !agreement;
   const agreed = agreement?.agreed;
+  const isChoosingGoals =
+    (restartPending || isNewConversation) && openingStep === "choose";
+  const visibleTurns = restartPending ? [] : turns;
   const showPending =
     pending && !turns.some((turn) => turn.requestId === pendingRequestId);
-  useEffect(() => {
-    onPlanStatusChange?.(learningProfileId, hasAgreedPlan);
-  }, [hasAgreedPlan, learningProfileId, onPlanStatusChange]);
-  useEffect(() => {
-    if (launchRequest === undefined || snapshot === undefined) return;
-    if (launchRequest === learningProfileId && !agreed) {
-      setShowHistory(false);
-      setOpen(true);
-    }
-    onLaunchHandled?.();
-  }, [agreed, launchRequest, learningProfileId, onLaunchHandled, snapshot]);
   useEffect(() => {
     if (
       pendingRequestId &&
@@ -208,27 +188,42 @@ export function PlanWithL2({
 
   useEffect(() => {
     if (
-      !commitmentRequest ||
+      !conversationRequest ||
       snapshot === undefined ||
-      handledCommitmentRequest.current === commitmentRequest.key
+      handledCommitmentRequest.current === conversationRequest.key
     ) {
       return;
     }
-    if (commitmentRequest.learningProfileId !== learningProfileId) return;
-    handledCommitmentRequest.current = commitmentRequest.key;
+    if (conversationRequest.learningProfileId !== learningProfileId) return;
+    handledCommitmentRequest.current = conversationRequest.key;
+    setRestartPending(false);
+    setShowHistory(false);
+    if (conversationRequest.intent === "conversation") {
+      onRequestHandled?.();
+      return;
+    }
     const commitment = agreed?.commitments?.find(
       (item) =>
-        item.id === commitmentRequest.commitmentId &&
-        item.goalId === commitmentRequest.goalId,
+        item.id === conversationRequest.commitmentId &&
+        item.goalId === conversationRequest.goalId,
     );
-    if (commitment) {
-      setShowHistory(false);
-      setOpen(true);
+    const goal = agreed?.goals.find(
+      (item) => item.id === conversationRequest.goalId,
+    );
+    if (conversationRequest.intent === "help" && (commitment || goal)) {
+      setFocusedCommitmentId(undefined);
+      setCheckInCommitmentId(undefined);
+      setReportedGoalId(undefined);
+      setReportedCommitmentId(undefined);
+      setDraft(
+        `I need help with this step: ${commitment?.title ?? goal?.title}`,
+      );
+    } else if (commitment) {
       setFocusedCommitmentId(commitment.id);
       setCheckInCommitmentId(
-        commitmentRequest.intent === "adjust" ? undefined : commitment.id,
+        conversationRequest.intent === "adjust" ? undefined : commitment.id,
       );
-      if (commitmentRequest.intent === "adjust") {
+      if (conversationRequest.intent === "adjust") {
         setReportedGoalId(undefined);
         setReportedCommitmentId(undefined);
         setDraft(
@@ -242,19 +237,40 @@ export function PlanWithL2({
     } else {
       toast.error("That step is no longer on this plan.");
     }
-    onCommitmentRequestHandled?.();
-  }, [agreed, commitmentRequest, learningProfileId, onCommitmentRequestHandled, snapshot]);
+    onRequestHandled?.();
+  }, [agreed, conversationRequest, learningProfileId, onRequestHandled, snapshot]);
 
   useEffect(() => {
     if (recording.error) toast.error(recording.error);
   }, [recording.error]);
+  useEffect(() => {
+    if (open) return;
+    setRestartPending(false);
+    setSelectedIdeas([]);
+    setCustomGoals([]);
+    setOpeningStep("choose");
+  }, [open]);
   useLayoutEffect(() => {
     if (!input.current) return;
     input.current.style.height = "0px";
     input.current.style.height = `${Math.min(input.current.scrollHeight, 160)}px`;
   }, [draft, open, openingStep]);
+  useEffect(() => {
+    if (
+      !open ||
+      showHistory ||
+      checkInCommitmentId ||
+      isChoosingGoals
+    ) {
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      input.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [checkInCommitmentId, isChoosingGoals, open, showHistory]);
 
-  const latestTurnId = turns.at(-1)?._id;
+  const latestTurnId = visibleTurns.at(-1)?._id;
   useEffect(() => {
     if (!open) {
       chatWasOpen.current = false;
@@ -346,10 +362,19 @@ export function PlanWithL2({
         )
       : undefined;
     try {
+      let expectedRevision = agreement?.revision ?? 0;
+      if (restartPending) {
+        await restartPlanning({
+          learningProfileId,
+          expectedRevision,
+        });
+        expectedRevision += 1;
+        setRestartPending(false);
+      }
       await sendTurn({
         learningProfileId,
         content,
-        expectedRevision: agreement?.revision ?? 0,
+        expectedRevision,
         requestId: request.current.id,
         selectedAmbitions: request.current.selectedAmbitions,
         reportedGoalId: request.current.reportedGoalId,
@@ -392,7 +417,7 @@ export function PlanWithL2({
     try {
       await agree({ learningProfileId, expectedRevision: agreement.revision });
       toast.success("Your goals are saved.");
-      setOpen(false);
+      onOpenChange(false);
     } catch {
       setError(
         "The plan could not be agreed. Review the latest proposal and try again.",
@@ -452,18 +477,12 @@ export function PlanWithL2({
     else void send(undefined, suggestion);
   }
 
-  function openConversation() {
-    setShowHistory(false);
-    setOpen(true);
-  }
-
   function reportCommitment(goalId: string, commitmentId?: string) {
     setCheckInCommitmentId(undefined);
     setFocusedCommitmentId(commitmentId);
     setReportedGoalId(goalId);
     setReportedCommitmentId(commitmentId);
     setShowHistory(false);
-    setOpen(true);
   }
 
   function checkInCommitment(goalId: string, commitmentId?: string) {
@@ -474,7 +493,6 @@ export function PlanWithL2({
     setReportedCommitmentId(undefined);
     setDraft("");
     setShowHistory(false);
-    setOpen(true);
   }
 
   function askForHelp(goalId: string, commitmentId?: string) {
@@ -495,171 +513,140 @@ export function PlanWithL2({
           : "I need help with my next step."),
     );
     setShowHistory(false);
-    setOpen(true);
   }
 
-  async function startOver() {
+  function startOver() {
     if (!agreement || busy) return;
-    setBusy(true);
-    try {
-      await restartPlanning({
-        learningProfileId,
-        expectedRevision: agreement.revision,
-      });
-      setDraft("");
-      setReportedGoalId(undefined);
-      setReportedCommitmentId(undefined);
-      setSelectedIdeas([]);
-      setCustomGoals([]);
-      setOpeningStep("choose");
-      setPending(null);
-      setPendingRequestId(null);
-      request.current = null;
-      setError(null);
-      setShowHistory(false);
-      setOpen(true);
-    } catch (failure) {
-      toast.error(
-        failure instanceof Error
-          ? failure.message
-          : "Could not start over. Please try again.",
-      );
-    } finally {
-      setBusy(false);
+    setRestartPending(true);
+    setDraft("");
+    setReportedGoalId(undefined);
+    setReportedCommitmentId(undefined);
+    setSelectedIdeas([]);
+    setCustomGoals([]);
+    setOpeningStep("choose");
+    setPending(null);
+    setPendingRequestId(null);
+    request.current = null;
+    setError(null);
+    setShowHistory(false);
+  }
+
+  if (!open) return null;
+
+  function closeConversation() {
+    if (recording.isRecording || transcribing || busy) return;
+    setRestartPending(false);
+    setSelectedIdeas([]);
+    setCustomGoals([]);
+    setOpeningStep("choose");
+    setReportedGoalId(undefined);
+    setReportedCommitmentId(undefined);
+    setCheckInCommitmentId(undefined);
+    setFocusedCommitmentId(undefined);
+    onOpenChange(false);
+  }
+
+  function forwardScrollToConversation(event: WheelEvent<HTMLElement>) {
+    const conversation = messages.current;
+    const target = event.target as HTMLElement;
+    if (!conversation || conversation.contains(target)) return;
+
+    const textarea = target.closest("textarea");
+    if (textarea) {
+      const canScrollUp = textarea.scrollTop > 0;
+      const canScrollDown =
+        textarea.scrollTop + textarea.clientHeight < textarea.scrollHeight;
+      if (
+        (event.deltaY < 0 && canScrollUp) ||
+        (event.deltaY > 0 && canScrollDown)
+      ) {
+        return;
+      }
     }
+
+    conversation.scrollTop += event.deltaY;
   }
 
   return (
-    <>
-      {agreed ? (
-        <PlanningDraftView
-          plan={agreed}
-          mode="home"
-          busy={busy}
-          onReport={checkInCommitment}
-          onNeedHelp={askForHelp}
-          onTalk={openConversation}
-          attempts={snapshot?.attempts ?? []}
-        />
-      ) : (
-        <section className="border-t border-border/60 px-4 py-4 sm:px-5">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-sm font-semibold">
-              <Target className="size-4 text-primary" />
-              {`What should ${languageLabel} make possible?`}
-            </h2>
+    <section
+      aria-label="Plan with L2"
+      className="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden pt-24 sm:pt-20"
+      onWheel={forwardScrollToConversation}
+    >
+      <header className="mx-auto flex w-full max-w-2xl items-center justify-end gap-3 px-4 py-3 sm:px-6">
+        {showHistory ? (
+          <div className="flex w-full items-center justify-between gap-3">
+            <h1 className="text-sm font-semibold">Saved plans</h1>
             <Button
+              type="button"
+              variant="ghost"
               size="sm"
-              disabled={!snapshot}
-              onClick={() => {
-                setShowHistory(false);
-                setOpen(true);
-              }}
+              className="text-muted-foreground"
+              onClick={() => setShowHistory(false)}
             >
-              {agreement ? "Continue planning" : "Plan with L2"}
+              <ChevronRight className="size-4 rotate-180" />
+              Back to conversation
             </Button>
           </div>
-        </section>
-      )}
-      <Dialog
-        open={open}
-        onOpenChange={(next) => {
-          if (!recording.isRecording && !transcribing && !busy) {
-            setOpen(next);
-            if (!next) {
-              setReportedGoalId(undefined);
-              setReportedCommitmentId(undefined);
-              setCheckInCommitmentId(undefined);
-              setFocusedCommitmentId(undefined);
-            }
-          }
-        }}
-      >
-        <DialogContent
-          overlayClassName="z-[69] bg-background/60 backdrop-blur-md"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            requestAnimationFrame(() => {
-              const container = messages.current;
-              const exchange = latestExchange.current;
-              if (container) {
-                const top = exchange
-                  ? exchange.getBoundingClientRect().top -
-                    container.getBoundingClientRect().top +
-                    container.scrollTop
-                  : 0;
-                container.scrollTo({ top, behavior: "instant" });
-              }
-              followsLatest.current = true;
-              setHasNewReply(false);
-              input.current?.focus({ preventScroll: true });
-            });
-          }}
-          className="z-[70] grid h-[min(40rem,calc(100dvh-2rem))] max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-3xl sm:max-w-3xl grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl p-0"
-        >
-          <DialogHeader className="border-b border-border/60 px-5 py-4 pr-14 text-left">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <L2Face
-                  expression={busy ? "thinking" : "happy"}
-                  size="card"
-                  className="!size-10"
-                />
-                <DialogTitle>
-                  {showHistory ? "Planning history" : "Plan with L2"}
-                </DialogTitle>
-              </div>
-              {!showHistory && (
-                <div className="mr-5 flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground"
-                    onClick={() => setShowHistory(true)}
-                  >
-                    <History className="size-4" />
-                    History
-                  </Button>
-                  {agreement && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-muted-foreground"
-                      aria-label="Start a new planning conversation"
-                      title="Start over"
-                      disabled={busy}
-                      onClick={() => void startOver()}
-                    >
-                      <RotateCcw className="size-4" />
-                    </Button>
-                  )}
-                </div>
+        ) : (
+          <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground"
+                onClick={() => setShowHistory(true)}
+              >
+                <Layers3 className="size-4" />
+                Saved plans
+              </Button>
+              {agreement && !isChoosingGoals && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-muted-foreground"
+                  aria-label="Start a new planning conversation"
+                  title="Start over"
+                  disabled={busy}
+                  onClick={startOver}
+                >
+                  <RotateCcw className="size-4" />
+                </Button>
               )}
-            </div>
-            <DialogDescription className="sr-only">
-              Talk through what matters to you and agree on goals and dates.
-            </DialogDescription>
-          </DialogHeader>
-          <div
-            ref={messages}
-            role="log"
-            aria-label="Planning conversation"
-            aria-live="polite"
-            onScroll={(event) => {
-              const node = event.currentTarget;
-              followsLatest.current =
-                node.scrollHeight - node.scrollTop - node.clientHeight < 96;
-              if (followsLatest.current) setHasNewReply(false);
-            }}
-            className={cn(
-              chatStyles.messages,
-              "min-h-0 overflow-y-auto px-5 py-4",
-            )}
-          >
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground"
+                aria-label="Close planning"
+                disabled={busy || transcribing || recording.isRecording}
+                onClick={closeConversation}
+              >
+                <X className="size-4" />
+              </Button>
+          </div>
+        )}
+      </header>
+      <div
+        ref={messages}
+        role="log"
+        aria-label="Planning conversation"
+        aria-live="polite"
+        onScroll={(event) => {
+          const node = event.currentTarget;
+          followsLatest.current =
+            node.scrollHeight - node.scrollTop - node.clientHeight < 96;
+          if (followsLatest.current) setHasNewReply(false);
+        }}
+        className={cn(
+          chatStyles.messages,
+          "min-h-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto px-5 pt-4",
+          showHistory ? "pb-32" : "pb-64",
+        )}
+      >
             {showHistory ? (
-              <PlanningHistory
+              <SavedPlanHistory
                 plans={
                   planHistory?.length
                     ? planHistory
@@ -673,14 +660,11 @@ export function PlanWithL2({
                         ]
                       : []
                 }
-                turns={previousHistory.results}
-                canLoadMore={previousHistory.status === "CanLoadMore"}
-                loading={planHistory === undefined || previousHistory.status === "LoadingFirstPage" || previousHistory.status === "LoadingMore"}
-                onLoadMore={() => previousHistory.loadMore(30)}
+                loading={planHistory === undefined}
               />
             ) : (
               <div className="mx-auto w-full max-w-2xl space-y-5">
-                {isNewConversation && openingStep === "choose" && (
+                {isChoosingGoals && (
                   <>
                     <div className="space-y-1">
                       <h3 className="text-base font-medium">
@@ -722,6 +706,26 @@ export function PlanWithL2({
                         }
                       }}
                     />
+                    <div className="flex items-center justify-between gap-3 border-t border-border/60 pt-4">
+                      <p className="text-xs text-muted-foreground" role="status">
+                        {startingGoals.length
+                          ? `${startingGoals.length} ${startingGoals.length === 1 ? "goal" : "goals"} selected`
+                          : "Choose at least one starting point"}
+                      </p>
+                      <Button
+                        disabled={!startingGoals.length || busy}
+                        onClick={() =>
+                          void send(
+                            undefined,
+                            `I’d like to work on:\n${startingGoals.map((goal) => `• ${goal}`).join("\n")}`,
+                            startingGoals,
+                          )
+                        }
+                      >
+                        Continue with L2
+                        <ChevronRight className="size-4" />
+                      </Button>
+                    </div>
                   </>
                 )}
                 {history.status === "CanLoadMore" && (
@@ -734,7 +738,7 @@ export function PlanWithL2({
                   </Button>
                 )}
                 {[
-                  ...turns.map((turn) => ({
+                  ...visibleTurns.map((turn) => ({
                     id: turn.requestId,
                     content: turn.content,
                     selectedAmbitions: turn.selectedAmbitions,
@@ -772,7 +776,7 @@ export function PlanWithL2({
                     />
                   </div>
                 ))}
-                {!busy && !showPending && reply && !agreement?.proposal && (
+                {!isChoosingGoals && !busy && !showPending && reply && !agreement?.proposal && (
                   <div className="flex flex-wrap items-center gap-2 pl-1">
                     {reply.suggestions.map((suggestion) => (
                       <Button
@@ -793,7 +797,7 @@ export function PlanWithL2({
                     )}
                   </div>
                 )}
-                {agreement?.proposal && !pending && (
+                {!isChoosingGoals && agreement?.proposal && !pending && (
                   <PlanningDraftView
                     plan={agreement.proposal}
                     mode="proposal"
@@ -805,6 +809,7 @@ export function PlanWithL2({
                 {!agreement?.proposal &&
                   agreed &&
                   !pending &&
+                  !isChoosingGoals &&
                   !focusedCommitmentId && (
                     <PlanningDraftView
                       plan={agreed}
@@ -818,7 +823,9 @@ export function PlanWithL2({
               </div>
             )}
           </div>
-          <div className="relative z-[2] min-w-0 bg-background px-3 pb-3 pt-3">
+      {!showHistory && !isChoosingGoals && (
+        <div className="pointer-events-none fixed bottom-32 left-0 right-0 z-[60] px-4">
+          <div className="pointer-events-auto relative mx-auto min-w-0 max-w-3xl">
             {hasNewReply && (
               <div className="absolute -top-10 inset-x-0 flex justify-center">
                 <Button
@@ -931,34 +938,7 @@ export function PlanWithL2({
                 {error}
               </p>
             )}
-            {showHistory ? (
-              <Button variant="ghost" onClick={() => setShowHistory(false)}>
-                <ChevronRight className="size-4 rotate-180" />
-                Back to conversation
-              </Button>
-            ) : checkInCommitmentId ? null : isNewConversation &&
-              openingStep === "choose" ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 px-2">
-                <p className="text-xs text-muted-foreground" role="status">
-                  {startingGoals.length
-                    ? `${startingGoals.length} ${startingGoals.length === 1 ? "goal" : "goals"} selected`
-                    : ""}
-                </p>
-                <Button
-                  disabled={!startingGoals.length || busy}
-                  onClick={() =>
-                    void send(
-                      undefined,
-                      `I’d like to work on:\n${startingGoals.map((goal) => `• ${goal}`).join("\n")}`,
-                      startingGoals,
-                    )
-                  }
-                >
-                  Continue with L2
-                  <ChevronRight className="size-4" />
-                </Button>
-              </div>
-            ) : (
+            {checkInCommitmentId ? null : (
               <>
                 <form
                   onSubmit={send}
@@ -1065,9 +1045,9 @@ export function PlanWithL2({
               </>
             )}
           </div>
-        </DialogContent>
-      </Dialog>
-    </>
+        </div>
+      )}
+    </section>
   );
 }
 
