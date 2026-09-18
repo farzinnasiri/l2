@@ -212,6 +212,77 @@ describe("learning plan", () => {
     );
   });
 
+  it("turns the next curriculum step into an exact Learn with L2 activity", () => {
+    const result = planDailyActivities(learningPlanState({
+      guidedLearningRecommendation: {
+        track: "essentials",
+        target: {
+          id: "it.a2.future-plans",
+          categoryId: "language_essentials",
+          label: "Future plans",
+          outcome: "State intentions, predictions, and arrangements.",
+          strategy: "systems",
+        },
+        selection: {
+          mode: "lesson",
+          topicId: "it.a2.future-plans",
+          practiceSlotId: null,
+        },
+        retry: false,
+        continuity: false,
+        lastEngagedAt: 0,
+      },
+    }));
+    const activity = result.activities.find((item) =>
+      item.launch.kind === "guided_learning"
+      && item.launch.selection?.topicId === "it.a2.future-plans"
+    );
+    expect(activity).toMatchObject({
+      family: "input",
+      title: "Learn Future plans",
+      reasonCode: "guided_learning_next_essential",
+      launch: {
+        kind: "guided_learning",
+        selection: {
+          mode: "lesson",
+          topicId: "it.a2.future-plans",
+          practiceSlotId: null,
+        },
+      },
+    });
+  });
+
+  it("makes failed Learn with L2 practice a required repair", () => {
+    const result = planDailyActivities(learningPlanState({
+      guidedLearningRecommendation: {
+        track: "communication",
+        target: {
+          id: "it.communication.repair.repeat.l2",
+          categoryId: "repair",
+          label: "Ask for repetition",
+          outcome: "Recover when you miss a word or sentence.",
+          strategy: "communication",
+        },
+        selection: {
+          mode: "practice",
+          topicId: "it.communication.repair.repeat.l2",
+          practiceSlotId: null,
+          familyId: "repair",
+          targetId: "repeat",
+        },
+        retry: true,
+        continuity: false,
+        lastEngagedAt: 100,
+      },
+      recentFamilyCompletions: { retrieval: 1, input: 1, production: 1, repair: 0 },
+    }));
+    expect(result.activities).toContainEqual(expect.objectContaining({
+      family: "repair",
+      title: "Continue Ask for repetition",
+      reasonCode: "guided_learning_retry",
+    }));
+  });
+
   it("does not repeat existing activities or exceed the daily limit", () => {
     const plannedRoleplayId = planDailyActivities(learningPlanState()).activities
       .find((activity) => activity.family === "production")?.activityId;

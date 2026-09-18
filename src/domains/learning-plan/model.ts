@@ -3,6 +3,7 @@ import type {
   SceneDescriptionComplexity,
   SceneDescriptionDifficulty,
 } from "@/domains/scene-description/model";
+import type { GuidedLearningSelectionInput } from "@/domains/guided-learning/topic";
 
 export type ActivityFamily = "retrieval" | "input" | "production" | "repair" | "capture";
 export type LearningActivityStatus = "pending" | "in_progress" | "completed" | "replaced" | "blocked";
@@ -45,6 +46,7 @@ export type GuidedLearningActivityLaunch = {
     strategy: "systems" | "communication";
   };
   difficulty: "simple" | "adaptive" | "challenge";
+  selection?: GuidedLearningSelectionInput;
 };
 
 export type SceneDescriptionActivityLaunch = {

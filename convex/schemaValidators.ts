@@ -334,6 +334,13 @@ export const learningActivityLaunchValidator = v.union(
       strategy: v.union(v.literal("systems"), v.literal("communication")),
     }),
     difficulty: v.union(v.literal("simple"), v.literal("adaptive"), v.literal("challenge")),
+    selection: v.optional(v.object({
+      mode: v.union(v.literal("lesson"), v.literal("practice")),
+      topicId: v.string(),
+      practiceSlotId: v.union(v.string(), v.null()),
+      familyId: v.optional(v.string()),
+      targetId: v.optional(v.string()),
+    })),
   }),
   v.object({
     kind: v.literal("scene_description"),
@@ -812,16 +819,105 @@ export const learningTargetValidator = v.object({
   strategy: learningTargetStrategyValidator,
 });
 
+export const guidedLearningRequirementValidator = v.object({
+  id: v.string(),
+  outcome: v.string(),
+  focus: v.array(v.string()),
+  examples: v.array(v.object({
+    target: v.string(),
+    english: v.string(),
+  })),
+  commonErrors: v.array(v.string()),
+  acceptableEvidence: v.string(),
+  evidenceMode: v.union(
+    v.literal("text"),
+    v.literal("listening"),
+    v.literal("speech"),
+  ),
+});
+
+export const guidedLearningPracticeSlotValidator = v.object({
+  id: v.string(),
+  index: v.number(),
+  requirementIds: v.array(v.string()),
+  transferBrief: v.string(),
+});
+
+export const guidedLearningTopicValidator = v.object({
+  id: v.string(),
+  version: v.string(),
+  kind: v.union(v.literal("chapter"), v.literal("communication_target")),
+  languageCode: v.union(
+    v.literal("it"),
+    v.literal("es"),
+    v.literal("fr"),
+    v.literal("de"),
+  ),
+  languageName: v.string(),
+  levelId: v.number(),
+  levelLabel: v.string(),
+  cefr: v.string(),
+  title: v.string(),
+  outcome: v.string(),
+  familyId: v.union(v.string(), v.null()),
+  prerequisites: v.array(v.string()),
+  requirements: v.array(guidedLearningRequirementValidator),
+  exclude: v.array(v.string()),
+  practices: v.array(guidedLearningPracticeSlotValidator),
+});
+
+export const guidedLearningSelectionInputValidator = v.object({
+  mode: v.union(v.literal("lesson"), v.literal("practice")),
+  topicId: v.string(),
+  practiceSlotId: v.union(v.string(), v.null()),
+  familyId: v.optional(v.string()),
+  targetId: v.optional(v.string()),
+});
+
+export const guidedLearningTaskValidator = v.object({
+  id: v.string(),
+  instruction: v.string(),
+  requirementIds: v.array(v.string()),
+  contextKey: v.string(),
+  contextFamily: learningContextFamilyValidator,
+  answerRevealing: v.boolean(),
+});
+
+export const guidedLearningAssistanceValidator = v.object({
+  kind: v.union(
+    v.literal("hint"),
+    v.literal("template"),
+    v.literal("generated_answer"),
+    v.literal("translation"),
+    v.literal("correction"),
+  ),
+  depth: v.union(v.literal("partial"), v.literal("full")),
+  source: v.union(v.literal("production_dock"), v.literal("teacher")),
+});
+
+export const guidedLearningAudioEvidenceValidator = v.object({
+  kind: v.union(v.literal("listening_stimulus"), v.literal("learner_speech")),
+  audioId: v.string(),
+  script: v.union(v.string(), v.null()),
+});
+
 export const guidedLearningRequestValidator = v.object({
   target: learningTargetValidator,
   difficulty: guidedLearningDifficultyValidator,
   language: v.string(),
+  mode: v.optional(v.union(v.literal("lesson"), v.literal("practice"))),
+  topic: v.optional(guidedLearningTopicValidator),
+  practiceSlotId: v.optional(v.union(v.string(), v.null())),
+  attemptNumber: v.optional(v.number()),
 });
 
 export const guidedLearningStatusValidator = v.union(
   v.literal("starting"),
   v.literal("active"),
+  v.literal("paused"),
+  v.literal("reviewing"),
   v.literal("completed"),
+  v.literal("ended_incomplete"),
   v.literal("failed"),
 );
 
@@ -846,6 +942,12 @@ export const guidedLearningEvidenceValidator = v.union(
   v.literal("independent"),
 );
 
+export const guidedLearningRequirementAssessmentValidator = v.object({
+  requirementId: v.string(),
+  result: guidedLearningEvidenceValidator,
+  observation: v.string(),
+});
+
 export const guidedLearningMessageRoleValidator = v.union(
   v.literal("user"),
   v.literal("assistant"),
@@ -857,10 +959,47 @@ export const guidedLearningReviewStatusValidator = v.union(
   v.literal("failed"),
 );
 
+export const guidedLearningReviewCoverageValidator = v.object({
+  requirementId: v.string(),
+  taught: v.boolean(),
+  attempted: v.boolean(),
+  understoodWithSupport: v.boolean(),
+  independentSuccess: v.boolean(),
+  unresolvedError: v.union(v.string(), v.null()),
+  modelMessageIds: v.array(v.string()),
+  evidence: v.array(v.object({
+    learnerMessageId: v.string(),
+    taskMessageId: v.string(),
+    excerpt: v.string(),
+    result: v.union(
+      v.literal("struggling"),
+      v.literal("supported"),
+      v.literal("independent"),
+    ),
+    modalityObserved: v.union(
+      v.literal("text"),
+      v.literal("listening"),
+      v.literal("speech"),
+    ),
+  })),
+});
+
 export const guidedLearningReviewCoreValidator = v.object({
-  score: v.number(),
+  score: v.union(v.number(), v.null()),
   verdict: v.string(),
+  verdictEnglish: v.optional(v.string()),
   nextStep: v.string(),
+  nextStepEnglish: v.optional(v.string()),
+  passed: v.optional(v.boolean()),
+  kind: v.optional(v.union(v.literal("lesson"), v.literal("practice"))),
+  assessable: v.optional(v.boolean()),
+  coverage: v.optional(v.array(guidedLearningReviewCoverageValidator)),
+  missingRequirementIds: v.optional(v.array(v.string())),
+  repairRequirementIds: v.optional(v.array(v.string())),
+  transferEvidence: v.optional(v.array(v.object({
+    learnerMessageId: v.string(),
+    taskMessageId: v.string(),
+  }))),
 });
 
 export const guidedLearningReviewValidator = guidedLearningReviewCoreValidator;
@@ -898,6 +1037,7 @@ export const guidedLearningSessionValidator = v.object({
   _id: v.id("guidedLearningSessions"),
   _creationTime: v.number(),
   learningProfileId: v.id("learningProfiles"),
+  topicId: v.optional(v.string()),
   chatSessionId: v.id("chatSessions"),
   clientRequestId: v.optional(v.string()),
   coachSessionId: v.optional(v.id("coachSessions")),
@@ -908,10 +1048,14 @@ export const guidedLearningSessionValidator = v.object({
   support: guidedLearningSupportValidator,
   challengeLevel: v.number(),
   turnCount: v.number(),
+  substantiveAttemptCount: v.optional(v.number()),
+  segmentTurnCount: v.optional(v.number()),
+  segmentNumber: v.optional(v.number()),
   softTurnTarget: v.number(),
   hardTurnLimit: v.number(),
   independentSuccesses: v.number(),
   independentContextFamilies: v.optional(v.array(learningContextFamilyValidator)),
+  independentContextKeys: v.optional(v.array(v.string())),
   nextGoal: v.string(),
   review: v.optional(guidedLearningReviewValidator),
   reviewStatus: v.optional(guidedLearningReviewStatusValidator),
@@ -921,6 +1065,13 @@ export const guidedLearningSessionValidator = v.object({
   createdAt: v.number(),
   updatedAt: v.number(),
   completedAt: v.union(v.number(), v.null()),
+  endedEarly: v.optional(v.boolean()),
+  completionReason: v.optional(v.union(
+    v.literal("evidence_ready"),
+    v.literal("learner_ended"),
+    v.literal("segment_checkpoint"),
+    v.literal("legacy_turn_limit"),
+  )),
 });
 
 export const guidedLearningMessageValidator = v.object({
@@ -931,11 +1082,61 @@ export const guidedLearningMessageValidator = v.object({
   content: v.string(),
   sequence: v.number(),
   clientTurnId: v.optional(v.string()),
+  substantiveAttempt: v.optional(v.boolean()),
+  respondingToTaskMessageId: v.optional(v.id("guidedLearningMessages")),
+  inputMode: v.optional(v.union(v.literal("text"), v.literal("audio"), v.literal("mixed"))),
+  assistance: v.optional(v.array(guidedLearningAssistanceValidator)),
+  audioEvidence: v.optional(v.array(guidedLearningAudioEvidenceValidator)),
   evidence: v.optional(guidedLearningEvidenceValidator),
   evidenceObservation: v.optional(v.string()),
   evidenceContextKey: v.optional(v.string()),
   evidenceContextFamily: v.optional(learningContextFamilyValidator),
+  assessments: v.optional(v.array(guidedLearningRequirementAssessmentValidator)),
+  nextTask: v.optional(v.union(guidedLearningTaskValidator, v.null())),
   createdAt: v.number(),
+});
+
+export const guidedLearningLessonNotesValidator = v.object({
+  _id: v.id("guidedLearningLessonNotes"),
+  _creationTime: v.number(),
+  learningProfileId: v.id("learningProfiles"),
+  guidedLearningSessionId: v.id("guidedLearningSessions"),
+  topicId: v.string(),
+  topicVersion: v.string(),
+  status: v.union(v.literal("generating"), v.literal("ready"), v.literal("failed")),
+  lessonStatus: v.optional(v.union(v.literal("completed"), v.literal("ended_incomplete"))),
+  title: v.optional(v.string()),
+  summary: v.optional(v.string()),
+  keyPoints: v.optional(v.array(v.object({
+    rule: v.string(),
+    example: v.string(),
+    english: v.string(),
+  }))),
+  takeaways: v.optional(v.array(v.object({
+    requirementId: v.string(),
+    heading: v.string(),
+    explanation: v.string(),
+    examples: v.array(v.object({ target: v.string(), english: v.string(), adapted: v.boolean() })),
+    sourceMessageIds: v.array(v.string()),
+  }))),
+  corrections: v.optional(v.array(v.object({
+    learnerAttempt: v.string(),
+    corrected: v.string(),
+    explanation: v.string(),
+    sourceMessageIds: v.array(v.string()),
+  }))),
+  reminder: v.optional(v.array(v.object({
+    requirementId: v.string(),
+    rule: v.string(),
+    example: v.string(),
+    english: v.string(),
+  }))),
+  remainingRequirementIds: v.optional(v.array(v.string())),
+  remainingDifficulties: v.optional(v.array(v.string())),
+  unsupportedRequirementIds: v.optional(v.array(v.string())),
+  error: v.optional(v.string()),
+  createdAt: v.number(),
+  updatedAt: v.number(),
 });
 
 export const guidedLearningCompletedTurnValidator = v.object({

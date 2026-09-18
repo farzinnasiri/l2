@@ -9,11 +9,20 @@ import {
   advanceIndependentEvidence,
   clampChallengeLevel,
   shouldCompleteGuidedLearning,
+  guidedLearningTurnBudget,
 } from "../../../src/domains/guided-learning/policy";
 import { customLearningTarget } from "../../../src/domains/guided-learning/learning-target-catalog";
 import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
 import { buildGuidedLearningPrompt } from "../../platform/ai/guided_learning";
 import { buildGuidedLearningReviewInstructions } from "./prompts/review.prompt";
+import { findLanguageEssentialTopic, LANGUAGE_ESSENTIAL_TOPICS } from "../../../src/domains/guided-learning/essentials-catalog";
+import type { GuidedLearningRequest } from "../../../src/domains/guided-learning/model";
+import {
+  assertValidGuidedLearningTopic,
+  guidedLearningTopicRequiresAudio,
+  resolveGuidedLearningTopicEvidence,
+} from "../../../src/domains/guided-learning/topic";
+import { computePracticeReviewDecision } from "./scoped_review";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 
@@ -60,7 +69,7 @@ async function fixture() {
   };
 }
 
-async function activeSession() {
+async function activeSession(request?: GuidedLearningRequest) {
   const setup = await fixture();
   const base = await setup.learner.mutation(api.domains.coaching.interface.createGeneral, {
     learningProfileId: setup.learningProfileId,
@@ -68,7 +77,7 @@ async function activeSession() {
   if (!base.generalConversationId) throw new Error("Missing compatibility conversation");
   const created = await setup.learner.mutation(internal.domains.guided_learning.interface.create, {
     coachSessionId: base.id,
-    request: {
+    request: request ?? {
       target: customLearningTarget("tell time naturally"),
       difficulty: "adaptive",
       language: "Italian",
@@ -89,6 +98,24 @@ async function activeSession() {
 }
 
 describe("guided learning", () => {
+  it("keeps the complete essentials catalog structurally valid", () => {
+    expect(LANGUAGE_ESSENTIAL_TOPICS).toHaveLength(240);
+    const topicIds = new Set<string>();
+    const nestedIds = new Set<string>();
+    for (const topic of LANGUAGE_ESSENTIAL_TOPICS) {
+      expect(() => assertValidGuidedLearningTopic(topic)).not.toThrow();
+      expect(topicIds.has(topic.id)).toBe(false);
+      topicIds.add(topic.id);
+      for (const id of [
+        ...topic.requirements.map((item) => item.id),
+        ...topic.practices.map((item) => item.id),
+      ]) {
+        expect(nestedIds.has(id)).toBe(false);
+        nestedIds.add(id);
+      }
+    }
+  });
+
   it("keeps challenge, evidence, and completion within deterministic bounds", () => {
     expect(clampChallengeLevel(2, 5)).toBe(3);
     expect(advanceIndependentEvidence({
@@ -114,6 +141,60 @@ describe("guided learning", () => {
       independentSuccesses: 0,
       modelCompleted: false,
     })).toBe(true);
+  });
+
+  it("derives scoped turn budgets from requirement count without auto-completing", () => {
+    expect(guidedLearningTurnBudget("lesson", 4)).toEqual({
+      minimumAttempts: 12,
+      softTarget: 24,
+      initialSegmentAllowance: 48,
+    });
+    expect(guidedLearningTurnBudget("practice", 8)).toEqual({
+      minimumAttempts: 10,
+      softTarget: 20,
+      initialSegmentAllowance: 40,
+    });
+  });
+
+  it("marks sound chapters as requiring real audio evidence", () => {
+    const topic = findLanguageEssentialTopic("it.a1.sounds-and-spelling");
+    if (!topic) throw new Error("Missing sound chapter seed");
+    expect(guidedLearningTopicRequiresAudio(topic.id)).toBe(true);
+    expect(resolveGuidedLearningTopicEvidence(topic).requirements.every(
+      (requirement) => requirement.evidenceMode === "speech",
+    )).toBe(true);
+  });
+
+  it("applies the practice pass boundary and caps scores without required evidence", () => {
+    const base = {
+      assessable: true,
+      minimumAttemptsMet: true,
+      scopeAttempted: true,
+      endedEarly: false,
+      evidenceSufficient: true,
+      everyRequirementIndependent: true,
+      distinctTransferTurns: true,
+      requiredModalitiesAvailable: true,
+    } as const;
+    const components = (score: number) => ({
+      targetControl: Math.min(4, score),
+      communicativeOutcome: Math.min(3, Math.max(0, score - 4)),
+      independentUse: Math.min(2, Math.max(0, score - 7)),
+      transfer: Math.min(1, Math.max(0, score - 9)),
+    });
+    expect(computePracticeReviewDecision({ ...base, components: components(6) }))
+      .toEqual({ score: 6, passed: false });
+    for (const score of [7, 8, 9, 10]) {
+      expect(computePracticeReviewDecision({ ...base, components: components(score) }))
+        .toEqual({ score, passed: true });
+    }
+    expect(computePracticeReviewDecision({
+      ...base,
+      evidenceSufficient: false,
+      components: components(10),
+    })).toEqual({ score: 6, passed: false });
+    expect(computePracticeReviewDecision({ ...base, assessable: false, components: null }))
+      .toEqual({ score: null, passed: false });
   });
 
   it("keeps coverage monotonic while allowing confidence to move both ways", () => {
@@ -214,6 +295,92 @@ describe("guided learning", () => {
     expect(messages).toHaveLength(3);
     expect(first.session).toMatchObject({ turnCount: 1, challengeLevel: 3, independentSuccesses: 1 });
     expect(coachSession).toMatchObject({ mode: "guided_learning", turnCount: 1, status: "active" });
+  });
+
+  it("persists Production Dock provenance and does not count assisted work as independent", async () => {
+    const topic = findLanguageEssentialTopic("it.a1.nouns-and-articles");
+    if (!topic) throw new Error("Missing chapter seed");
+    const { t, learner, session } = await activeSession({
+      target: { id: topic.id, categoryId: "language_essentials", label: topic.title, outcome: topic.outcome, strategy: "systems" },
+      difficulty: "adaptive", language: "Italian", mode: "lesson", topic, practiceSlotId: null, attemptNumber: 1,
+    });
+    await t.run(async (ctx) => {
+      const opening = await ctx.db.query("guidedLearningMessages")
+        .withIndex("by_guidedLearningSessionId_and_sequence", (q) => q.eq("guidedLearningSessionId", session._id))
+        .first();
+      if (!opening) throw new Error("Missing opening task");
+      await ctx.db.patch(opening._id, {
+        nextTask: {
+          id: "opening-nouns",
+          instruction: "Choose the correct articles.",
+          requirementIds: ["it.a1.nouns-and-articles.r1"],
+          contextKey: "identify objects",
+          contextFamily: "other",
+          answerRevealing: false,
+        },
+      });
+    });
+    const result = await learner.mutation(internal.domains.guided_learning.interface.appendTurn, {
+      sessionId: session._id,
+      clientTurnId: "assisted-turn",
+      expectedTurnCount: 0,
+      userContent: "La mano e il problema.",
+      assistantContent: "Now try two different nouns.",
+      phase: "try",
+      support: "low",
+      challengeLevel: 2,
+      evidence: "independent",
+      evidenceObservation: "Used two article and noun pairs.",
+      evidenceContextKey: "identify objects",
+      evidenceContextFamily: "other",
+      nextGoal: "Test the same distinction without a model.",
+      modelCompleted: false,
+      completionProposal: "continue",
+      inputMode: "text",
+      assistance: [{ kind: "generated_answer", depth: "full", source: "production_dock" }],
+      audioEvidence: [],
+      assessments: [{
+        requirementId: "it.a1.nouns-and-articles.r1",
+        result: "independent",
+        observation: "Used the pairs correctly.",
+      }],
+      nextTask: {
+        id: "fresh-nouns",
+        instruction: "Choose articles for two new nouns.",
+        requirementIds: ["it.a1.nouns-and-articles.r1"],
+        contextKey: "identify new objects",
+        contextFamily: "other",
+        answerRevealing: false,
+      },
+    });
+    expect(result.userMessage).toMatchObject({
+      substantiveAttempt: true,
+      assistance: [{ kind: "generated_answer", depth: "full", source: "production_dock" }],
+    });
+    expect(result.assistantMessage).toMatchObject({
+      evidence: "supported",
+      assessments: [{ requirementId: "it.a1.nouns-and-articles.r1", result: "supported" }],
+    });
+    expect(result.session).toMatchObject({ independentSuccesses: 0, substantiveAttemptCount: 1 });
+  });
+
+  it("pauses, resumes, and explicitly ends the old attempt when starting over", async () => {
+    const topic = findLanguageEssentialTopic("it.a1.nouns-and-articles");
+    if (!topic) throw new Error("Missing chapter seed");
+    const { learner, session } = await activeSession({
+      target: { id: topic.id, categoryId: "language_essentials", label: topic.title, outcome: topic.outcome, strategy: "systems" },
+      difficulty: "adaptive", language: "Italian", mode: "lesson", topic, practiceSlotId: null, attemptNumber: 1,
+    });
+    const paused = await learner.mutation(api.domains.guided_learning.interface.pause, { sessionId: session._id });
+    expect(paused).toMatchObject({ status: "paused", segmentNumber: 1 });
+    const resumed = await learner.mutation(api.domains.guided_learning.interface.resume, { sessionId: session._id });
+    expect(resumed).toMatchObject({ status: "active", segmentNumber: 2, segmentTurnCount: 0 });
+    const ended = await learner.mutation(api.domains.guided_learning.interface.startOver, { sessionId: session._id });
+    expect(ended).toMatchObject({
+      status: "ended_incomplete",
+      endedEarly: true,
+      completionReason: "learner_ended",
+    });
   });
 
   it("completes both the guided workflow and coach session at the hard limit", async () => {
@@ -318,5 +485,214 @@ describe("guided learning", () => {
     expect(memory[0].evidence).toMatchObject([
       { text: "Independently produced whole and half-hour times.", sourceSessionId: session._id },
     ]);
+  });
+
+  it("records lesson completion and unlocks one chapter practice slot only after a passing review", async () => {
+    const topic = findLanguageEssentialTopic("it.a1.nouns-and-articles");
+    if (!topic) throw new Error("Missing chapter seed");
+    const request: GuidedLearningRequest = {
+      target: { id: topic.id, categoryId: "language_essentials", label: topic.title, outcome: topic.outcome, strategy: "systems" },
+      difficulty: "adaptive",
+      language: "Italian",
+      mode: "lesson",
+      topic,
+      practiceSlotId: null,
+      attemptNumber: 1,
+    };
+    const { t, learner, session, learningProfileId } = await activeSession(request);
+    await t.run(async (ctx) => ctx.db.patch(session._id, { status: "completed", completedAt: Date.now() }));
+    await learner.mutation(internal.domains.guided_learning.interface.finalizeReview, {
+      sessionId: session._id,
+      review: { score: null, verdict: "Lezione completata.", nextStep: "Prova il primo esercizio.", passed: true, kind: "lesson" },
+      memoryUpdate: { coverageGain: 0, confidenceAdjustment: 0, evidence: ["Lesson readiness reviewed."] },
+    });
+    const progress = await t.run(async (ctx) => ctx.db.query("guidedLearningChapterProgress")
+      .withIndex("by_learningProfileId_and_topicId", (q) => q.eq("learningProfileId", learningProfileId).eq("topicId", topic.id))
+      .unique());
+    expect(progress).toMatchObject({ lessonSessionId: session._id, passedPracticeSlotIds: [] });
+    expect(progress?.lessonCompletedAt).toBeTypeOf("number");
+    expect(await t.run(async (ctx) => ctx.db.query("guidedLearningMemories").collect())).toHaveLength(0);
+  });
+
+  it("assigns attempt numbers from durable chapter progress", async () => {
+    const topic = findLanguageEssentialTopic("it.a1.nouns-and-articles");
+    if (!topic) throw new Error("Missing chapter seed");
+    const setup = await fixture();
+    const base = await setup.learner.mutation(api.domains.coaching.interface.createGeneral, {
+      learningProfileId: setup.learningProfileId,
+    });
+    const request: GuidedLearningRequest = {
+      target: { id: topic.id, categoryId: "language_essentials", label: topic.title, outcome: topic.outcome, strategy: "systems" },
+      difficulty: "adaptive",
+      language: "Italian",
+      mode: "lesson",
+      topic,
+      practiceSlotId: null,
+    };
+    const first = await setup.learner.mutation(internal.domains.guided_learning.interface.create, {
+      coachSessionId: base.id,
+      request,
+      clientRequestId: "lesson-attempt-1",
+    });
+    const second = await setup.learner.mutation(internal.domains.guided_learning.interface.create, {
+      coachSessionId: base.id,
+      request,
+      clientRequestId: "lesson-attempt-2",
+    });
+    expect(first.session?.request.attemptNumber).toBe(1);
+    expect(second.session?.request.attemptNumber).toBe(2);
+    const progress = await setup.t.run(async (ctx) => ctx.db
+      .query("guidedLearningChapterProgress")
+      .withIndex("by_learningProfileId_and_topicId", (q) => q
+        .eq("learningProfileId", setup.learningProfileId)
+        .eq("topicId", topic.id))
+      .unique());
+    expect(progress?.attemptCounts).toContainEqual({ sessionKey: "lesson", count: 2 });
+  });
+
+  it("keeps a lesson open when the independent reviewer finds missing evidence", async () => {
+    const topic = findLanguageEssentialTopic("it.a1.nouns-and-articles");
+    if (!topic) throw new Error("Missing chapter seed");
+    const { t, learner, session } = await activeSession({
+      target: { id: topic.id, categoryId: "language_essentials", label: topic.title, outcome: topic.outcome, strategy: "systems" },
+      difficulty: "adaptive", language: "Italian", mode: "lesson", topic, practiceSlotId: null, attemptNumber: 1,
+    });
+    await t.run(async (ctx) => ctx.db.patch(session._id, { status: "completed", completedAt: Date.now() }));
+    const reopened = await learner.mutation(internal.domains.guided_learning.interface.finalizeReview, {
+      sessionId: session._id,
+      review: { score: null, verdict: "Serve ancora un esempio.", nextStep: "Prova con un oggetto nuovo.", passed: false, kind: "lesson" },
+      memoryUpdate: { coverageGain: 0, confidenceAdjustment: 0, evidence: ["One requirement remains."] },
+    });
+    expect(reopened).toMatchObject({ status: "active", phase: "use", nextGoal: "Prova con un oggetto nuovo.", completedAt: null });
+    expect(reopened?.review).toBeUndefined();
+  });
+
+  it("does not complete the daily activity until the independent review passes", async () => {
+    const topic = findLanguageEssentialTopic("it.a1.nouns-and-articles");
+    if (!topic) throw new Error("Missing chapter seed");
+    const { t, learner, session, learningProfileId } = await activeSession({
+      target: { id: topic.id, categoryId: "language_essentials", label: topic.title, outcome: topic.outcome, strategy: "systems" },
+      difficulty: "adaptive", language: "Italian", mode: "lesson", topic, practiceSlotId: null, attemptNumber: 1,
+    });
+    const activityId = await t.run(async (ctx) => {
+      const profile = await ctx.db.get(learningProfileId);
+      if (!profile) throw new Error("Missing learning profile");
+      const now = Date.now();
+      const planId = await ctx.db.insert("masteryPlans", {
+        learningProfileId,
+        language: profile.language,
+        localDate: "2026-09-18",
+        timeZone: "UTC",
+        status: "active",
+        policyVersion: "guided-learning-review-test",
+        cycle: 0,
+        swapUsed: false,
+        supplementalAdded: false,
+        createdAt: now,
+        updatedAt: now,
+      });
+      const id = await ctx.db.insert("masteryMissions", {
+        planId,
+        learningProfileId,
+        language: profile.language,
+        ordinal: 0,
+        cycle: 0,
+        activityId: `guided:${topic.id}:lesson`,
+        family: "input",
+        title: `Learn ${topic.title}`,
+        detail: topic.outcome,
+        reasonCode: "guided_learning_next_essential",
+        status: "in_progress",
+        launch: {
+          kind: "guided_learning",
+          target: { id: topic.id, categoryId: "language_essentials", label: topic.title, outcome: topic.outcome, strategy: "systems" },
+          difficulty: "adaptive",
+          selection: { mode: "lesson", topicId: topic.id, practiceSlotId: null },
+        },
+        availability: "coach_window",
+        selectionScore: 1,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await ctx.db.patch(session._id, {
+        masteryMissionId: id,
+        status: "reviewing",
+        completedAt: now,
+      });
+      return id;
+    });
+
+    await learner.mutation(internal.domains.guided_learning.interface.finalizeReview, {
+      sessionId: session._id,
+      review: { score: null, verdict: "Serve ancora un esempio.", nextStep: "Prova ancora.", passed: false, kind: "lesson" },
+      memoryUpdate: { coverageGain: 0, confidenceAdjustment: 0, evidence: [] },
+    });
+    expect(await t.run(async (ctx) => ctx.db.get(activityId))).toMatchObject({
+      status: "in_progress",
+    });
+    expect(await t.run(async (ctx) => ctx.db.query("activityEvidence").collect())).toHaveLength(0);
+
+    await t.run(async (ctx) => ctx.db.patch(session._id, {
+      status: "reviewing",
+      completedAt: Date.now(),
+    }));
+    await learner.mutation(internal.domains.guided_learning.interface.finalizeReview, {
+      sessionId: session._id,
+      review: { score: null, verdict: "Lezione completata.", nextStep: "Passa alla pratica.", passed: true, kind: "lesson" },
+      memoryUpdate: { coverageGain: 0, confidenceAdjustment: 0, evidence: [] },
+    });
+    expect(await t.run(async (ctx) => ctx.db.get(activityId))).toMatchObject({
+      status: "completed",
+    });
+    expect(await t.run(async (ctx) => ctx.db.query("activityEvidence").collect())).toMatchObject([
+      { family: "input", launchKind: "guided_learning", sourceId: String(session._id) },
+    ]);
+  });
+
+  it("does not turn a scoped lesson segment limit into false completion", async () => {
+    const topic = findLanguageEssentialTopic("it.a1.nouns-and-articles");
+    if (!topic) throw new Error("Missing chapter seed");
+    const { t, learner, session } = await activeSession({
+      target: { id: topic.id, categoryId: "language_essentials", label: topic.title, outcome: topic.outcome, strategy: "systems" },
+      difficulty: "adaptive", language: "Italian", mode: "lesson", topic, practiceSlotId: null, attemptNumber: 1,
+    });
+    await t.run(async (ctx) => ctx.db.patch(session._id, {
+      turnCount: session.hardTurnLimit - 1,
+    }));
+    const result = await learner.mutation(internal.domains.guided_learning.interface.appendTurn, {
+      sessionId: session._id,
+      clientTurnId: "segment-edge",
+      expectedTurnCount: session.hardTurnLimit - 1,
+      userContent: "La mano, il problema.",
+      assistantContent: "Bene. Continuiamo con gli articoli davanti a vocale.",
+      phase: "use",
+      support: "medium",
+      challengeLevel: 2,
+      evidence: "supported",
+      evidenceObservation: "One part remains supported.",
+      evidenceContextKey: "identify objects",
+      evidenceContextFamily: "other",
+      nextGoal: "Test articles before vowels.",
+      modelCompleted: false,
+      completionProposal: "continue",
+      assessments: [{
+        requirementId: "it.a1.nouns-and-articles.r1",
+        result: "supported",
+        observation: "Used two noun and article pairs after a model.",
+      }],
+      nextTask: {
+        id: "articles-vowels",
+        instruction: "Name two things that begin with a vowel.",
+        requirementIds: ["it.a1.nouns-and-articles.r3"],
+        contextKey: "identify vowel objects",
+        contextFamily: "other",
+        answerRevealing: false,
+      },
+    });
+    expect(result.session).toMatchObject({
+      status: "active",
+      turnCount: session.hardTurnLimit,
+      completedAt: null,
+    });
   });
 });

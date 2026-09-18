@@ -66,6 +66,10 @@ import {
   guidedLearningEvidenceValidator,
   guidedLearningMemoryEvidenceValidator,
   guidedLearningMessageRoleValidator,
+  guidedLearningRequirementAssessmentValidator,
+  guidedLearningTaskValidator,
+  guidedLearningAssistanceValidator,
+  guidedLearningAudioEvidenceValidator,
   guidedLearningPhaseValidator,
   guidedLearningRequestValidator,
   guidedLearningReviewStatusValidator,
@@ -1071,6 +1075,9 @@ export default defineSchema({
     conversationFocus: v.optional(conversationFocusValidator),
     appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
     turnCount: v.number(),
+    substantiveAttemptCount: v.optional(v.number()),
+    segmentTurnCount: v.optional(v.number()),
+    segmentNumber: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -1276,6 +1283,7 @@ export default defineSchema({
 
   guidedLearningSessions: defineTable({
     learningProfileId: v.id("learningProfiles"),
+    topicId: v.optional(v.string()),
     chatSessionId: v.id("chatSessions"),
     clientRequestId: v.optional(v.string()),
     coachSessionId: v.optional(v.id("coachSessions")),
@@ -1286,12 +1294,16 @@ export default defineSchema({
     support: guidedLearningSupportValidator,
     challengeLevel: v.number(),
     turnCount: v.number(),
+    substantiveAttemptCount: v.optional(v.number()),
+    segmentTurnCount: v.optional(v.number()),
+    segmentNumber: v.optional(v.number()),
     softTurnTarget: v.number(),
     hardTurnLimit: v.number(),
     independentSuccesses: v.number(),
     independentContextFamilies: v.optional(
       v.array(learningContextFamilyValidator),
     ),
+    independentContextKeys: v.optional(v.array(v.string())),
     nextGoal: v.string(),
     review: v.optional(guidedLearningReviewValidator),
     reviewStatus: v.optional(guidedLearningReviewStatusValidator),
@@ -1301,10 +1313,26 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
     completedAt: v.union(v.number(), v.null()),
+    endedEarly: v.optional(v.boolean()),
+    completionReason: v.optional(v.union(
+      v.literal("evidence_ready"),
+      v.literal("learner_ended"),
+      v.literal("segment_checkpoint"),
+      v.literal("legacy_turn_limit"),
+    )),
   })
     .index("by_learningProfileId_and_status_and_updatedAt", [
       "learningProfileId",
       "status",
+      "updatedAt",
+    ])
+    .index("by_learningProfileId_and_updatedAt", [
+      "learningProfileId",
+      "updatedAt",
+    ])
+    .index("by_learningProfileId_and_topicId_and_updatedAt", [
+      "learningProfileId",
+      "topicId",
       "updatedAt",
     ])
     .index("by_coachSessionId", ["coachSessionId"])
@@ -1320,10 +1348,17 @@ export default defineSchema({
     content: v.string(),
     sequence: v.number(),
     clientTurnId: v.optional(v.string()),
+    substantiveAttempt: v.optional(v.boolean()),
+    respondingToTaskMessageId: v.optional(v.id("guidedLearningMessages")),
+    inputMode: v.optional(v.union(v.literal("text"), v.literal("audio"), v.literal("mixed"))),
+    assistance: v.optional(v.array(guidedLearningAssistanceValidator)),
+    audioEvidence: v.optional(v.array(guidedLearningAudioEvidenceValidator)),
     evidence: v.optional(guidedLearningEvidenceValidator),
     evidenceObservation: v.optional(v.string()),
     evidenceContextKey: v.optional(v.string()),
     evidenceContextFamily: v.optional(learningContextFamilyValidator),
+    assessments: v.optional(v.array(guidedLearningRequirementAssessmentValidator)),
+    nextTask: v.optional(v.union(guidedLearningTaskValidator, v.null())),
     createdAt: v.number(),
   })
     .index("by_guidedLearningSessionId_and_sequence", [
@@ -1356,6 +1391,89 @@ export default defineSchema({
     .index("by_learningProfileId_and_updatedAt", [
       "learningProfileId",
       "updatedAt",
+    ]),
+
+  guidedLearningChapterProgress: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    topicId: v.string(),
+    topicVersion: v.string(),
+    lessonCompletedAt: v.optional(v.number()),
+    lessonSessionId: v.optional(v.id("guidedLearningSessions")),
+    passedPracticeSlotIds: v.array(v.string()),
+    attemptCounts: v.optional(v.array(v.object({
+      sessionKey: v.string(),
+      count: v.number(),
+    }))),
+    latestLessonPassed: v.optional(v.boolean()),
+    lastLessonReviewedAt: v.optional(v.number()),
+    latestPracticePassed: v.optional(v.boolean()),
+    latestPracticeScore: v.optional(v.union(v.number(), v.null())),
+    latestPracticeSlotId: v.optional(v.union(v.string(), v.null())),
+    lastPracticedAt: v.optional(v.number()),
+    lastPassedAt: v.optional(v.number()),
+    repairRequirementIds: v.optional(v.array(v.string())),
+    updatedAt: v.number(),
+  }).index("by_learningProfileId_and_topicId", ["learningProfileId", "topicId"]),
+
+  guidedLearningLessonNotes: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    guidedLearningSessionId: v.id("guidedLearningSessions"),
+    topicId: v.string(),
+    topicVersion: v.string(),
+    status: v.union(v.literal("generating"), v.literal("ready"), v.literal("failed")),
+    lessonStatus: v.optional(v.union(
+      v.literal("completed"),
+      v.literal("ended_incomplete"),
+    )),
+    title: v.optional(v.string()),
+    summary: v.optional(v.string()),
+    keyPoints: v.optional(v.array(v.object({
+      rule: v.string(),
+      example: v.string(),
+      english: v.string(),
+    }))),
+    takeaways: v.optional(v.array(v.object({
+      requirementId: v.string(),
+      heading: v.string(),
+      explanation: v.string(),
+      examples: v.array(v.object({
+        target: v.string(),
+        english: v.string(),
+        adapted: v.boolean(),
+      })),
+      sourceMessageIds: v.array(v.string()),
+    }))),
+    corrections: v.optional(v.array(v.object({
+      learnerAttempt: v.string(),
+      corrected: v.string(),
+      explanation: v.string(),
+      sourceMessageIds: v.array(v.string()),
+    }))),
+    reminder: v.optional(v.array(v.object({
+      requirementId: v.string(),
+      rule: v.string(),
+      example: v.string(),
+      english: v.string(),
+    }))),
+    remainingRequirementIds: v.optional(v.array(v.string())),
+    remainingDifficulties: v.optional(v.array(v.string())),
+    unsupportedRequirementIds: v.optional(v.array(v.string())),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_guidedLearningSessionId", ["guidedLearningSessionId"])
+    .index("by_learningProfileId_and_topicId", ["learningProfileId", "topicId"])
+    .index("by_learningProfileId_and_topicId_and_status", [
+      "learningProfileId",
+      "topicId",
+      "status",
+    ])
+    .index("by_learningProfileId_and_topicId_and_status_and_lessonStatus", [
+      "learningProfileId",
+      "topicId",
+      "status",
+      "lessonStatus",
     ]),
 
   readingLabPieces: defineTable({

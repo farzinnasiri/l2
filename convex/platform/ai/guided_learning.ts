@@ -3,11 +3,22 @@ import { languageArchetypePrompt } from "@/domains/coaching/prompts/language-arc
 import { buildStableCoachContext, logCoachPromptStack, type CoachPromptMessage } from "@/domains/coaching/prompts/stack";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import { structuredOutput } from "./service";
-import { GUIDED_LEARNING_HARD_TURN_LIMIT, GUIDED_LEARNING_MINIMUM_TURNS, GUIDED_LEARNING_SOFT_TURN_TARGET } from "@/domains/guided-learning/policy";
+import {
+  GUIDED_LEARNING_HARD_TURN_LIMIT,
+  GUIDED_LEARNING_MINIMUM_TURNS,
+  GUIDED_LEARNING_SOFT_TURN_TARGET,
+  guidedLearningSegmentLimit,
+  guidedLearningTurnBudget,
+} from "@/domains/guided-learning/policy";
 import { formatTeachingBrief } from "@/domains/guided-learning/curriculum";
+import { GUIDED_LEARNING_SESSION_PROMPT } from "../../domains/guided_learning/prompts/session.prompt";
+import { GUIDED_LEARNING_LESSON_PROMPT } from "../../domains/guided_learning/prompts/lesson.prompt";
+import { GUIDED_LEARNING_PRACTICE_PROMPT } from "../../domains/guided_learning/prompts/practice.prompt";
 import type {
   GuidedLearningDifficulty,
   GuidedLearningMemoryContext,
+  GuidedLearningLessonReminder,
+  GuidedLearningPracticeReminder,
   GuidedLearningPhase,
   GuidedLearningRequest,
   GuidedLearningSupport,
@@ -25,13 +36,35 @@ const guidedLearningTurnSchema = z.object({
     contextKey: z.string(),
     contextFamily: z.enum(["transaction", "schedule", "personal", "work", "travel", "social", "service", "narrative", "instruction", "comparison", "other"]),
   }),
+  assessments: z.array(z.object({
+    requirementId: z.string(),
+    result: z.enum(["not_assessed", "struggling", "supported", "independent"]),
+    observation: z.string(),
+  })).optional(),
+  nextTask: z.object({
+    id: z.string(),
+    instruction: z.string(),
+    requirementIds: z.array(z.string()),
+    contextKey: z.string(),
+    contextFamily: z.enum(["transaction", "schedule", "personal", "work", "travel", "social", "service", "narrative", "instruction", "comparison", "other"]),
+    answerRevealing: z.boolean(),
+  }).nullable().optional(),
   nextGoal: z.string(),
   completed: z.boolean(),
+  completionProposal: z.enum(["continue", "completion_check", "pause", "end_incomplete"]).optional(),
 });
 
+export const GUIDED_LEARNING_TEACHING_PROMPT_VERSION = "2026-09-16.1";
+
 export type GuidedLearningRuntimeMessage = {
+  id?: string;
   role: "user" | "assistant";
   content: string;
+  substantiveAttempt?: boolean;
+  respondingToTaskMessageId?: string;
+  assistance?: Array<{ kind: string; depth: string; source: string }>;
+  assessments?: Array<{ requirementId: string; result: string; observation: string }>;
+  nextTask?: unknown;
 };
 
 export type GuidedLearningRuntimeContext = {
@@ -41,11 +74,17 @@ export type GuidedLearningRuntimeContext = {
   support: GuidedLearningSupport;
   challengeLevel: number;
   turnCount: number;
+  substantiveAttemptCount?: number;
+  segmentTurnCount?: number;
+  segmentNumber?: number;
   independentSuccesses: number;
   history: GuidedLearningRuntimeMessage[];
   userMessage: string;
   opening?: boolean;
   memory?: GuidedLearningMemoryContext;
+  lessonReminder?: GuidedLearningLessonReminder;
+  practiceReminder?: GuidedLearningPracticeReminder;
+  usedContextKeys?: string[];
 };
 
 function formatCapabilityMemory(memory?: GuidedLearningMemoryContext) {
@@ -90,6 +129,61 @@ function strategyPolicy(request: GuidedLearningRequest) {
 }
 
 export function buildGuidedLearningPrompt(context: GuidedLearningRuntimeContext) {
+  if (context.request.mode && context.request.topic) {
+    const topic = context.request.topic;
+    const slot = topic.practices.find((item) => item.id === context.request.practiceSlotId);
+    const requiredRequirementIds = slot?.requirementIds
+      ?? topic.requirements.map((item) => item.id);
+    const budget = guidedLearningTurnBudget(context.request.mode, requiredRequirementIds.length);
+    const segmentTurnLimit = guidedLearningSegmentLimit(
+      budget.initialSegmentAllowance,
+      context.segmentTurnCount ?? 0,
+    );
+    const sessionContext = {
+      topic,
+      mode: context.request.mode,
+      event: context.opening ? "opening" : "learner_turn",
+      learner: { difficulty: context.request.difficulty },
+      practice: context.request.mode === "practice" ? {
+        slotId: context.request.practiceSlotId ?? null,
+        attemptNumber: context.request.attemptNumber ?? 1,
+        requiredRequirementIds,
+        transferBrief: slot?.transferBrief ?? "Use fresh situations and require an adapted response.",
+      } : null,
+      control: {
+        completedLearnerTurns: context.turnCount,
+        substantiveAttemptTurns: context.substantiveAttemptCount ?? context.turnCount,
+        segmentLearnerTurns: context.segmentTurnCount ?? context.turnCount,
+        segmentNumber: context.segmentNumber ?? 1,
+        minimumAttemptTurns: budget.minimumAttempts,
+        softTargetTurns: budget.softTarget,
+        segmentTurnLimit,
+        phase: context.phase,
+        support: context.support,
+        challengeLevel: context.challengeLevel,
+        independentSuccesses: context.independentSuccesses,
+      },
+      previousEvidence: context.memory ?? null,
+      previousLesson: context.lessonReminder ?? null,
+      previousPractice: context.practiceReminder ?? null,
+      usedContextKeys: (context.usedContextKeys ?? []).slice(-8),
+      attemptLedger: context.history.map((message) => ({
+        id: message.id,
+        role: message.role,
+        substantiveAttempt: message.substantiveAttempt ?? false,
+        respondingToTaskMessageId: message.respondingToTaskMessageId ?? null,
+        assistance: message.assistance ?? [],
+        assessments: message.assessments ?? [],
+        task: message.nextTask ?? null,
+      })),
+      responseContract: {
+        assessments: "Assess only the latest learner reply, once per relevant requirement.",
+        nextTask: "Describe the task introduced by this assistant message, or null when closing.",
+        completionProposal: "Use completion_check only when the selected mode's evidence gates are met.",
+      },
+    };
+    return `${GUIDED_LEARNING_SESSION_PROMPT}\n\n${context.request.mode === "lesson" ? GUIDED_LEARNING_LESSON_PROMPT : GUIDED_LEARNING_PRACTICE_PROMPT}\n\nSESSION_CONTEXT\n${JSON.stringify(sessionContext)}`;
+  }
   const remaining = Math.max(0, GUIDED_LEARNING_HARD_TURN_LIMIT - context.turnCount);
   const openingInstruction = context.opening
     ? `This is the opening. Welcome the learner in one short sentence, state the useful outcome naturally, and immediately give one tiny diagnostic task. Do not teach the answer before the diagnostic.`
@@ -179,11 +273,11 @@ export async function generateGuidedLearningTurn(
     ...buildStableCoachContext(context.profile, context.request.language),
     ...(expression ? [{ role: "system" as const, content: expression }] : []),
     { role: "system", content: buildGuidedLearningPrompt(context) },
-    ...context.history,
+    ...context.history.slice(-24).map((message) => ({ role: message.role, content: message.content })),
     { role: "user", content: context.userMessage },
   ];
   logCoachPromptStack("guided_learning", messages);
-  return await structuredOutput(
+  const turn = await structuredOutput(
     guidedLearningTurnSchema,
     messages,
     {
@@ -193,4 +287,20 @@ export async function generateGuidedLearningTurn(
       accessPlanKey: context.profile.accessPlanKey,
     },
   );
+  if (context.request.mode && context.request.topic) {
+    if (!turn.assessments || !turn.completionProposal) {
+      throw new Error("The guided-learning response omitted scoped control fields.");
+    }
+    const requirementIds = new Set(context.request.topic.requirements.map((item) => item.id));
+    if (turn.assessments.some((item) => !requirementIds.has(item.requirementId))) {
+      throw new Error("The guided-learning response assessed an unknown requirement.");
+    }
+    if (turn.nextTask?.requirementIds.some((id) => !requirementIds.has(id))) {
+      throw new Error("The guided-learning response assigned an unknown requirement.");
+    }
+    if (turn.completionProposal === "continue" && !turn.nextTask) {
+      throw new Error("The guided-learning response continued without a next task.");
+    }
+  }
+  return turn;
 }

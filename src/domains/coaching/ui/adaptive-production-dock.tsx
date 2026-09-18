@@ -20,6 +20,7 @@ import { useProductionAssistance } from "@/domains/coaching/client/use-productio
 import type {
   ProductionAssistanceIntent,
   ProductionAssistanceSurface,
+  ProductionAssistanceUsage,
   ProductionDraftTemplate,
   ProductionSuggestion,
 } from "@/domains/coaching/production-assistance";
@@ -126,6 +127,7 @@ export function AdaptiveProductionDock({
   onReplaceDraft,
   onActiveTemplateChange,
   onSendBlockedChange,
+  onAssistanceUsed,
   additionalAction,
   conversationAction,
   conversationCue,
@@ -149,6 +151,7 @@ export function AdaptiveProductionDock({
   onReplaceDraft: (text: string, selection?: DraftSelection) => void;
   onActiveTemplateChange: (template: ProductionDraftTemplate | null) => void;
   onSendBlockedChange: (blocked: boolean) => void;
+  onAssistanceUsed?: (usage: ProductionAssistanceUsage) => void;
   additionalAction?: ProductionDockAdditionalAction;
   conversationAction?: ProductionDockConversationAction;
   conversationCue?: string;
@@ -653,6 +656,7 @@ export function AdaptiveProductionDock({
       ? appendProductionContinuation(draftRef.current, normalizedContinuation)
       : option.text.trim();
     if (option.completion === "requires_input") {
+      onAssistanceUsed?.({ kind: "template", depth: "partial" });
       clearActiveTemplate("replaced_by_template");
       const nextTemplate: ProductionDraftTemplate = {
         intent,
@@ -670,6 +674,7 @@ export function AdaptiveProductionDock({
         "assistance.depth": option.assistanceDepth,
       });
     } else {
+      onAssistanceUsed?.({ kind: "generated_answer", depth: "full" });
       clearActiveTemplate("replaced_by_ready");
       trustedGeneratedDraftKey.current = productionAssistanceCheckKey(fixedDraft);
       onReplaceDraft(fixedDraft);
@@ -781,6 +786,7 @@ export function AdaptiveProductionDock({
               playSound("interaction.confirm");
               track("select_replacement", "check");
               trustedGeneratedDraftKey.current = productionAssistanceCheckKey(replacement);
+              onAssistanceUsed?.({ kind: "correction", depth: "full" });
               onReplaceDraft(replacement);
               setActivePanel(null);
             }}

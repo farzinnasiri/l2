@@ -116,6 +116,8 @@ export type WideEventType =
   | "guided_learning_start"
   | "guided_learning_turn"
   | "guided_learning_review_generate"
+  | "guided_learning_lesson_notes"
+  | "guided_learning_lifecycle"
   // Speaking
   | "speaking_session_admission"
   | "speaking_session_final"

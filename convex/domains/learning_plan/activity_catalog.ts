@@ -143,6 +143,53 @@ export function buildCandidates(input: LearningPlanState, options: {
     castMode: options.recovery ? "one" : input.trainingRhythm === "immersion" ? "moving" : "multi",
   });
 
+  const guided = input.guidedLearningRecommendation;
+  if (guided) {
+    const family: ActivityFamily = guided.retry
+      ? "repair"
+      : guided.selection.mode === "lesson"
+        ? "input"
+        : "production";
+    const sessionLabel = guided.selection.mode === "lesson"
+      ? "lesson"
+      : guided.track === "communication"
+        ? "communication practice"
+        : `practice ${guided.selection.practiceSlotId?.split("practice-").at(-1) ?? ""}`.trim();
+    const activityId = [
+      "guided",
+      guided.selection.topicId,
+      guided.selection.mode,
+      guided.selection.practiceSlotId ?? "whole-target",
+    ].join(":");
+    candidates.push({
+      activityId,
+      family,
+      title: guided.retry
+        ? `Continue ${guided.target.label}`
+        : guided.selection.mode === "lesson"
+          ? `Learn ${guided.target.label}`
+          : `Practice ${guided.target.label}`,
+      detail: guided.retry
+        ? `Return to the ${sessionLabel} and resolve the parts that still need independent use.`
+        : guided.target.outcome,
+      reasonCode: guided.retry
+        ? "guided_learning_retry"
+        : guided.track === "essentials"
+          ? "guided_learning_next_essential"
+          : "guided_learning_communication_coverage",
+      launch: {
+        kind: "guided_learning",
+        target: guided.target,
+        difficulty: "adaptive",
+        selection: guided.selection,
+      },
+      availability: "coach_window",
+      need: guided.retry ? 1 : 0.92,
+      urgency: guided.retry ? 1 : 0.92,
+      ...common(input, activityId, family, "guided_learning"),
+    });
+  }
+
   if (input.totalTermCount === 0) {
     candidates.push({
       activityId: "capture_first_term",

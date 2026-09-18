@@ -2,7 +2,7 @@ import type { ExposureChannel, TrainingRhythm } from "../../../src/domains/learn
 import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
 import type { LearningStateMeasures } from "../learner_state/model";
 
-export const LEARNING_PLAN_POLICY_VERSION = "learning_plan_v5_capability_preferences";
+export const LEARNING_PLAN_POLICY_VERSION = "learning_plan_v6_guided_progression";
 export const LEARNING_PLAN_MAX_PLANNED_ACTIVITIES = 8;
 export const LEARNING_PLAN_MAX_DAILY_ACTIVITIES = 9;
 export const LEARNING_PLAN_BASE_LIMITS: Record<TrainingRhythm, number> = {

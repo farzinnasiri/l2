@@ -19,12 +19,16 @@ export function calculateLevelReadiness(input: {
     pct(input.completedReadingCount, target.pieces),
     pct(input.activeDaysLast14, target.days),
   ];
+  const targetsMet = input.activeTermCount >= target.active
+    && input.masteredTermCount >= target.mastered
+    && input.completedReadingCount >= target.pieces
+    && input.activeDaysLast14 >= target.days;
   const isMaxLevel = currentLevel >= 6;
   return {
     currentLevel,
     nextLevel: Math.min(6, currentLevel + 1),
     readiness: Math.round(progress.reduce((sum, value) => sum + value, 0) / progress.length),
     isMaxLevel,
-    assessmentReady: !isMaxLevel && progress.every((value) => value === 100),
+    assessmentReady: !isMaxLevel && targetsMet,
   };
 }

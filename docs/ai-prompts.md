@@ -71,8 +71,15 @@ Roleplay prompt operations are in `convex/domains/roleplay/prompts/`:
 
 ## Learn with L2
 
-- `convex/platform/ai/guided_learning.ts` - live adaptive teaching-turn policy, structured evidence fields, and private target-memory injection
-- `convex/domains/guided_learning/prompts/review.prompt.ts` - completed-session score plus private semantic coverage, confidence, and evidence updates; the backend enforces accumulation bounds
+- `convex/domains/guided_learning/prompts/session.prompt.ts` - fixed teaching, level-language, evidence, and completion policy layered onto the shared L2 identity and learner context
+- `convex/domains/guided_learning/prompts/lesson.prompt.ts` - complete chapter teaching and integrated-use contract
+- `convex/domains/guided_learning/prompts/practice.prompt.ts` - retrieval, transfer, assistance, and practice completion contract
+- `convex/domains/guided_learning/prompts/session-review.prompt.ts` - independent lesson-readiness and scored-practice review; it does not inherit the live L2 persona
+- `convex/domains/guided_learning/prompts/lesson-notes.prompt.ts` - economical background lesson-log writer; it does not inherit the live L2 persona
+- `convex/domains/guided_learning/prompts/review.prompt.ts` - legacy target-memory review for sessions created before the chapter and communication-skill catalogue
+- `convex/platform/ai/guided_learning.ts` - structured live-turn schema, prompt assembly, and authoritative serialized session context
+
+Model routing remains in `convex/domains/access/ai_model_policy.ts`. Chapter progress, practice pass state, and lesson notes are persisted by the guided-learning domain.
 
 ## Plan with L2
 

@@ -9,8 +9,42 @@ import type {
 export const GUIDED_LEARNING_SOFT_TURN_TARGET = 12;
 export const GUIDED_LEARNING_HARD_TURN_LIMIT = 22;
 export const GUIDED_LEARNING_MINIMUM_TURNS = 10;
+export const GUIDED_LEARNING_LESSON_SOFT_TURN_TARGET = 18;
+export const GUIDED_LEARNING_LESSON_HARD_TURN_LIMIT = 32;
+export const GUIDED_LEARNING_LESSON_MINIMUM_TURNS = 12;
+export const GUIDED_LEARNING_PRACTICE_SOFT_TURN_TARGET = 10;
+export const GUIDED_LEARNING_PRACTICE_HARD_TURN_LIMIT = 20;
+export const GUIDED_LEARNING_PRACTICE_MINIMUM_TURNS = 7;
 export const GUIDED_LEARNING_MEMORY_MAX_EVIDENCE = 20;
 export const GUIDED_LEARNING_MAX_CONFIDENCE_ADJUSTMENT = 0.99;
+
+export function guidedLearningTurnBudget(
+  mode: "lesson" | "practice",
+  requirementCount: number,
+) {
+  const requirements = Math.max(1, requirementCount);
+  if (mode === "lesson") {
+    return {
+      minimumAttempts: Math.max(12, 2 * requirements),
+      softTarget: Math.max(24, 4 * requirements),
+      initialSegmentAllowance: Math.max(48, 6 * requirements),
+    };
+  }
+  return {
+    minimumAttempts: Math.max(8, requirements + 2),
+    softTarget: Math.max(14, 2 * requirements + 4),
+    initialSegmentAllowance: Math.max(28, 4 * requirements + 8),
+  };
+}
+
+export function guidedLearningSegmentLimit(
+  initialSegmentAllowance: number,
+  segmentTurnCount: number,
+) {
+  if (segmentTurnCount < initialSegmentAllowance) return initialSegmentAllowance;
+  const extensions = Math.ceil((segmentTurnCount - initialSegmentAllowance + 1) / 12);
+  return Math.min(96, initialSegmentAllowance + extensions * 12);
+}
 
 export function applyGuidedLearningMemoryAdjustment(input: {
   previousCoverage: number;
@@ -72,10 +106,16 @@ export function shouldCompleteGuidedLearning(input: {
   nextTurnCount: number;
   independentSuccesses: number;
   modelCompleted: boolean;
+  minimumTurns?: number;
+  hardTurnLimit?: number;
+  autoCompleteAtHardLimit?: boolean;
 }) {
-  if (input.nextTurnCount >= GUIDED_LEARNING_HARD_TURN_LIMIT) return true;
+  if (
+    input.autoCompleteAtHardLimit !== false
+    && input.nextTurnCount >= (input.hardTurnLimit ?? GUIDED_LEARNING_HARD_TURN_LIMIT)
+  ) return true;
   return input.modelCompleted
-    && input.nextTurnCount >= GUIDED_LEARNING_MINIMUM_TURNS
+    && input.nextTurnCount >= (input.minimumTurns ?? GUIDED_LEARNING_MINIMUM_TURNS)
     && input.independentSuccesses >= requiredIndependentSuccesses(input.difficulty);
 }
 

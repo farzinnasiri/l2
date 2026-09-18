@@ -20,6 +20,7 @@ import { preferenceMap } from "./preferences";
 import type { LearningPlanState } from "./state";
 import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
 import { speakingBudgetProjection } from "../coach_access/speaking_budget";
+import { nextGuidedLearningRecommendation } from "../../../src/domains/guided-learning/recommendation";
 
 export type { ActivityEvidenceSnapshot } from "./activity_history";
 
@@ -51,7 +52,16 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   now: number;
   evidence?: ActivityEvidenceSnapshot;
 }): Promise<LearningPlanState> {
-  const [profile, user, schedule, actions, everydayJourney, activityPreferences, history] = await Promise.all([
+  const [
+    profile,
+    user,
+    schedule,
+    actions,
+    everydayJourney,
+    activityPreferences,
+    history,
+    guidedLearningProgress,
+  ] = await Promise.all([
     ctx.db.get(input.learningProfileId),
     ctx.db.get(input.userId),
     ctx.db.query("coachSchedules")
@@ -67,6 +77,10 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
       .unique(),
     preferenceMap(ctx, input.learningProfileId, input.now),
     collectActivityHistory(ctx, input),
+    ctx.db.query("guidedLearningChapterProgress")
+      .withIndex("by_learningProfileId_and_topicId", (q) =>
+        q.eq("learningProfileId", input.learningProfileId))
+      .take(500),
   ]);
   if (!profile || profile.userId !== input.userId) {
     throw new Error("Learning profile not found");
@@ -144,6 +158,11 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
       detail: action.detail,
       count: action.occurrenceCount,
     })),
+    guidedLearningRecommendation: nextGuidedLearningRecommendation({
+      languageCode: profile.language,
+      levelId: profile.proficiency ?? 1,
+      progress: guidedLearningProgress,
+    }) ?? undefined,
     recentActivityIds: history.recentActivityIds,
     recentActivityKeys: history.recentActivityKeys,
     recentFamilyCompletions: history.recentFamilyCompletions,

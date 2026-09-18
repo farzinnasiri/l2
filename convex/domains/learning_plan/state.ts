@@ -2,6 +2,7 @@ import type { ExposureChannel, TrainingRhythm } from "../../../src/domains/learn
 import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
 import type { ActivityPreference } from "./preferences";
 import type { DesiredLanguageSelf } from "../../../src/domains/learning-profile/desired-language-self";
+import type { GuidedLearningRecommendation } from "../../../src/domains/guided-learning/recommendation";
 
 export type LearningPlanState = {
   userId: string;
@@ -32,6 +33,7 @@ export type LearningPlanState = {
   daysSinceInput: number | null;
   daysSinceProduction: number | null;
   learningFocuses: Array<{ id: string; title: string; detail: string; count: number }>;
+  guidedLearningRecommendation?: GuidedLearningRecommendation;
   recentActivityIds: string[];
   recentActivityKeys?: string[];
   recentFamilyCompletions?: Partial<Record<ActivityFamily, number>>;

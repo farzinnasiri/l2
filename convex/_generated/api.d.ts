@@ -55,8 +55,11 @@ import type * as domains_coaching_surface_context from "../domains/coaching/surf
 import type * as domains_coaching_surface_turn_prep_interface from "../domains/coaching/surface_turn_prep_interface.js";
 import type * as domains_coaching_turns from "../domains/coaching/turns.js";
 import type * as domains_guided_learning_actions_interface from "../domains/guided_learning/actions_interface.js";
+import type * as domains_guided_learning_communication_topic from "../domains/guided_learning/communication_topic.js";
 import type * as domains_guided_learning_interface from "../domains/guided_learning/interface.js";
+import type * as domains_guided_learning_lesson_notes from "../domains/guided_learning/lesson_notes.js";
 import type * as domains_guided_learning_memory from "../domains/guided_learning/memory.js";
+import type * as domains_guided_learning_scoped_review from "../domains/guided_learning/scoped_review.js";
 import type * as domains_guided_learning_sessions from "../domains/guided_learning/sessions.js";
 import type * as domains_identity_interface from "../domains/identity/interface.js";
 import type * as domains_identity_settings_interface from "../domains/identity/settings_interface.js";
@@ -235,8 +238,11 @@ declare const fullApi: ApiFromModules<{
   "domains/coaching/surface_turn_prep_interface": typeof domains_coaching_surface_turn_prep_interface;
   "domains/coaching/turns": typeof domains_coaching_turns;
   "domains/guided_learning/actions_interface": typeof domains_guided_learning_actions_interface;
+  "domains/guided_learning/communication_topic": typeof domains_guided_learning_communication_topic;
   "domains/guided_learning/interface": typeof domains_guided_learning_interface;
+  "domains/guided_learning/lesson_notes": typeof domains_guided_learning_lesson_notes;
   "domains/guided_learning/memory": typeof domains_guided_learning_memory;
+  "domains/guided_learning/scoped_review": typeof domains_guided_learning_scoped_review;
   "domains/guided_learning/sessions": typeof domains_guided_learning_sessions;
   "domains/identity/interface": typeof domains_identity_interface;
   "domains/identity/settings_interface": typeof domains_identity_settings_interface;

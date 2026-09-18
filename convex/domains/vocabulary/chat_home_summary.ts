@@ -11,8 +11,7 @@ export async function vocabularyChatHomeSummary(
     .withIndex("by_learningProfileId_and_createdAt", (q) =>
       q.eq("learningProfileId", learningProfileId),
     )
-    .order("desc")
-    .take(500);
+    .collect();
   const activeTerms = terms.filter((term) => !term.isArchived);
   return {
     terms,

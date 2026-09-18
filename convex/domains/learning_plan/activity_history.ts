@@ -57,6 +57,15 @@ function familyCount(
   ).length;
 }
 
+function completedGuidedLearningFamily(
+  session: Doc<"guidedLearningSessions">,
+): ActivityFamily | null {
+  if (session.endedEarly) return null;
+  if (!session.request.mode) return "repair";
+  if (!session.review?.passed) return null;
+  return session.request.mode === "lesson" ? "input" : "production";
+}
+
 export async function collectActivityHistory(ctx: ReadCtx, input: {
   learningProfileId: Id<"learningProfiles">;
   localDate: string;
@@ -82,7 +91,7 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
     input.evidence?.terms ?? ctx.db.query("terms")
       .withIndex("by_learningProfileId_and_createdAt", (q) =>
         q.eq("learningProfileId", input.learningProfileId))
-      .order("desc").take(500),
+      .collect(),
     input.evidence?.deliveryReadings ?? ctx.db.query("digestItems")
       .withIndex("by_learningProfileId_and_isDeleted_and_createdAt", (q) => q
         .eq("learningProfileId", input.learningProfileId)
@@ -205,6 +214,7 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
   for (const session of guidedLearningSessions) {
     if (
       session.completedAt
+      && completedGuidedLearningFamily(session)
       && !recordedSources.has(`guided_learning_session:${session._id}`)
     ) {
       activityCredits.push({
@@ -328,16 +338,26 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
       + readingLabPieces.filter((item) => (item.consumedAt ?? 0) >= recentCutoff
         && !recordedSources.has(`reading_lab_session:${item._id}`)).length
       + exposureEntries.filter((entry) => entry.createdAt >= recentCutoff
-        && !recordedSources.has(`exposure_entry:${entry._id}`)).length,
+        && !recordedSources.has(`exposure_entry:${entry._id}`)).length
+      + guidedLearningSessions.filter((item) =>
+        completedGuidedLearningFamily(item) === "input"
+        && (item.completedAt ?? 0) >= recentCutoff
+        && !recordedSources.has(`guided_learning_session:${item._id}`)).length,
     production: familyCount(recordedEvidence, "production", recentCutoff)
       + roleplays.filter((item) => item.review
         && (item.completedAt ?? 0) >= recentCutoff
         && !recordedSources.has(`roleplay_session:${item._id}`)).length
       + sceneDescriptionSessions.filter((item) =>
         (item.completedAt ?? 0) >= recentCutoff
-        && !recordedSources.has(`scene_description_session:${item._id}`)).length,
+        && !recordedSources.has(`scene_description_session:${item._id}`)).length
+      + guidedLearningSessions.filter((item) =>
+        completedGuidedLearningFamily(item) === "production"
+        && (item.completedAt ?? 0) >= recentCutoff
+        && !recordedSources.has(`guided_learning_session:${item._id}`)).length,
     repair: familyCount(recordedEvidence, "repair", recentCutoff)
       + guidedLearningSessions.filter((item) =>
+        completedGuidedLearningFamily(item) === "repair"
+        &&
         (item.completedAt ?? 0) >= recentCutoff
         && !recordedSources.has(`guided_learning_session:${item._id}`)).length,
     capture: familyCount(recordedEvidence, "capture", recentCutoff)

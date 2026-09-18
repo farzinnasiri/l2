@@ -27,4 +27,24 @@ describe("level readiness summary", () => {
       activeDaysLast14: 9,
     }).assessmentReady).toBe(true);
   });
+
+  it("does not let rounded display progress unlock assessment early", () => {
+    expect(calculateLevelReadiness({
+      proficiencyLevel: 4,
+      activeTermCount: 419,
+      masteredTermCount: 180,
+      completedReadingCount: 42,
+      activeDaysLast14: 10,
+    })).toMatchObject({ readiness: 100, assessmentReady: false });
+  });
+
+  it("unlocks the highest assessment target from the true active-term count", () => {
+    expect(calculateLevelReadiness({
+      proficiencyLevel: 5,
+      activeTermCount: 700,
+      masteredTermCount: 320,
+      completedReadingCount: 70,
+      activeDaysLast14: 11,
+    }).assessmentReady).toBe(true);
+  });
 });

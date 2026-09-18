@@ -84,6 +84,7 @@ import type { L2Expression } from "@/platform/sensory/model";
 import type { ReadingSelection, SelectedReadingPassage } from "@/domains/reading/model";
 import type { LearningTarget } from "@/domains/guided-learning/learning-target";
 import type { GuidedLearningReview } from "@/domains/guided-learning/model";
+import type { GuidedLearningAssistance } from "@/domains/guided-learning/topic";
 import { customLearningTarget } from "@/domains/guided-learning/learning-target-catalog";
 import { clearStoredCoachMode, clearStoredCoachSession, getStoredCoachMode, getStoredCoachSession, setStoredCoachMode, setStoredCoachSession, shouldHydrateCoachSessionMode } from "@/domains/coaching/client/session-storage";
 import { FEATURES } from "@/constants/features";
@@ -247,6 +248,9 @@ export function CoachWorkspace() {
     const generateRoleplayScenario = useAction(api.domains.roleplay.actions_interface.generateScenario);
     const finishRoleplay = useMutation(api.domains.roleplay.interface.finish);
     const finishGuidedLearning = useMutation(api.domains.guided_learning.interface.finish);
+    const pauseGuidedLearning = useMutation(api.domains.guided_learning.interface.pause);
+    const resumeGuidedLearning = useMutation(api.domains.guided_learning.interface.resume);
+    const startOverGuidedLearning = useMutation(api.domains.guided_learning.interface.startOver);
     const finishSceneDescription = useMutation(api.domains.scene_description.interface.finish);
     const retrySceneDescription = useMutation(api.domains.scene_description.interface.retry);
     const openLearningActivity = useMutation(api.domains.learning_plan.interface.openActivity);
@@ -321,6 +325,7 @@ export function CoachWorkspace() {
     const [input, setInput] = useState("");
     const [productionSendBlocked, setProductionSendBlocked] = useState(false);
     const [productionTemplate, setProductionTemplate] = useState<ProductionDraftTemplate | null>(null);
+    const [guidedLearningAssistance, setGuidedLearningAssistance] = useState<GuidedLearningAssistance[]>([]);
     const [isReadingLabActive, setIsReadingLabActive] = useState(false);
     const [isRoleplayActive, setIsRoleplayActive] = useState(false);
     const [isGuidedLearningActive, setIsGuidedLearningActive] = useState(false);
@@ -583,7 +588,9 @@ export function CoachWorkspace() {
         : undefined;
     const guidedReviewPresentationStage = useReviewPresentationStage(
         activeGuidedLearningSessionId ? String(activeGuidedLearningSessionId) : null,
-        guidedLearningStatus,
+        guidedLearningStatus && ["reviewing", "completed", "ended_incomplete"].includes(guidedLearningStatus)
+            ? "completed"
+            : guidedLearningStatus,
     );
     const sceneReviewPresentationStage = useReviewPresentationStage(
         activeSceneDescriptionSessionId ? String(activeSceneDescriptionSessionId) : null,
@@ -969,7 +976,9 @@ export function CoachWorkspace() {
     }, [generateGuidedLearningReview]);
 
     useEffect(() => {
-        if (!activeGuidedLearningSessionId || guidedLearningSession?.status !== "completed" || guidedLearningReview) return;
+        if (!activeGuidedLearningSessionId
+            || !["reviewing", "completed", "ended_incomplete"].includes(guidedLearningSession?.status ?? "")
+            || guidedLearningReview) return;
         const reviewStatus = (guidedLearningSession as { reviewStatus?: string }).reviewStatus;
         if (reviewStatus === "failed" || guidedReviewGenerationSessionRef.current === activeGuidedLearningSessionId) return;
         void requestGuidedLearningReview(activeGuidedLearningSessionId);
@@ -1240,7 +1249,11 @@ export function CoachWorkspace() {
                     clientTurnId: crypto.randomUUID(),
                     expectedTurnCount: guidedLearningSession.turnCount,
                     content: messageText,
+                    inputMode: "text",
+                    assistance: guidedLearningAssistance,
+                    audioEvidence: [],
                 });
+                setGuidedLearningAssistance([]);
                 playSound("notification.info");
             } catch (error) {
                 console.error("Failed to send guided learning turn:", error);
@@ -1312,7 +1325,7 @@ export function CoachWorkspace() {
         }
         setInput("");
         void sendGeneralTurn(messageText);
-    }, [input, productionSendBlocked, productionTemplate, trackProductionTemplateInteraction, isGuidedLearningActive, activeGuidedLearningSessionId, guidedLearningSession, isSending, playSound, sendGuidedLearningTurn, isRoleplayActive, activeRoleplaySessionId, sessionRoleplay, sendRoleplayTurn, sendGeneralTurn, captureRoleplayPace, resumeRoleplayPace]);
+    }, [input, productionSendBlocked, productionTemplate, trackProductionTemplateInteraction, isGuidedLearningActive, activeGuidedLearningSessionId, guidedLearningSession, guidedLearningAssistance, isSending, playSound, sendGuidedLearningTurn, isRoleplayActive, activeRoleplaySessionId, sessionRoleplay, sendRoleplayTurn, sendGeneralTurn, captureRoleplayPace, resumeRoleplayPace]);
 
     const handleGeneralConversationQuickAction = useCallback((action: GeneralConversationQuickAction) => {
         void sendGeneralTurn(GENERAL_CONVERSATION_QUICK_ACTION_MESSAGES[action], action);
@@ -1670,7 +1683,10 @@ export function CoachWorkspace() {
         setOptimisticGuidedLearningMessages([]);
         setIsLoadingSession(false);
         clearLearningActivityEntry();
-    }, [clearLearningActivityEntry, playSound, setHydratedModeSessionId, stopTTS]);
+        if (activeGuidedLearningSessionId && guidedLearningSession?.status === "active") {
+            void pauseGuidedLearning({ sessionId: activeGuidedLearningSessionId });
+        }
+    }, [activeGuidedLearningSessionId, clearLearningActivityEntry, guidedLearningSession?.status, pauseGuidedLearning, playSound, setHydratedModeSessionId, stopTTS]);
 
     const handleFinishGuidedLearning = useCallback(async () => {
         if (!activeGuidedLearningSessionId || isFinishingGuidedLearning || isSending) return;
@@ -1687,6 +1703,24 @@ export function CoachWorkspace() {
             setIsFinishingGuidedLearning(false);
         }
     }, [activeGuidedLearningSessionId, finishGuidedLearning, isFinishingGuidedLearning, isSending, requestGuidedLearningReview, stopTTS]);
+
+    const handleStartOverGuidedLearning = useCallback(async () => {
+        if (!activeGuidedLearningSessionId || isFinishingGuidedLearning || isSending) return;
+        setIsFinishingGuidedLearning(true);
+        try {
+            await startOverGuidedLearning({ sessionId: activeGuidedLearningSessionId });
+            void requestGuidedLearningReview(activeGuidedLearningSessionId);
+            setActiveGuidedLearningSessionId(null);
+            setOptimisticGuidedLearningMessages([]);
+            setGuidedLearningAssistance([]);
+            setGuidedLearningFinishDialogOpen(false);
+        } catch (error) {
+            console.error("Failed to restart guided learning:", error);
+            toast.error("Could not start over. Please try again.");
+        } finally {
+            setIsFinishingGuidedLearning(false);
+        }
+    }, [activeGuidedLearningSessionId, isFinishingGuidedLearning, isSending, requestGuidedLearningReview, startOverGuidedLearning]);
 
     useEffect(() => {
         if (activityResolvedRef.current || isLoadingSession) return;
@@ -1947,7 +1981,13 @@ export function CoachWorkspace() {
 
     const handleProductionTemplateHintsShown = useCallback(() => {
         trackProductionTemplateInteraction("slot_hints_reveal");
-    }, [trackProductionTemplateInteraction]);
+        if (isGuidedLearningConversationActive) {
+            setGuidedLearningAssistance((current) => [
+                ...current,
+                { kind: "hint", depth: "partial", source: "production_dock" },
+            ]);
+        }
+    }, [isGuidedLearningConversationActive, trackProductionTemplateInteraction]);
 
     const handleReplaceProductionDraft = useCallback((
         draft: string,
@@ -2023,7 +2063,7 @@ export function CoachWorkspace() {
         || (!isRoleplayActive && coachAvailability?.accessMode === "limited")
     );
     const hasReachedLimit = isGuidedLearningActive
-        ? guidedLearningSession?.status === "completed"
+        ? guidedLearningSession?.status !== "active"
         : hasRoleplayTurnLimit
         ? sessionRoleplay.status === "completed"
         : isSceneDescriptionActive
@@ -2382,6 +2422,8 @@ export function CoachWorkspace() {
                         <GuidedLearningFlow
                             coachSessionId={session.id}
                             initialTarget={pendingGuidedLearningTarget ?? undefined}
+                            initialSelection={learningActivityLaunch?.kind === "guided_learning" ? learningActivityLaunch.selection : undefined}
+                            initialDifficulty={learningActivityLaunch?.kind === "guided_learning" ? learningActivityLaunch.difficulty : undefined}
                             learningActivityId={learningActivityId ?? undefined}
                             onExit={handleExitGuidedLearning}
                             onStarted={(guidedLearningSessionId, coachSessionId) => {
@@ -2609,9 +2651,13 @@ export function CoachWorkspace() {
                                     </MessageScrollerItem>
                                 ))}
 
-                                {isGuidedLearningConversationActive && guidedLearningSession?.status === "completed" && guidedReviewPresentationStage !== "hidden" && (
+                                {isGuidedLearningConversationActive
+                                    && guidedLearningSession
+                                    && ["reviewing", "completed", "ended_incomplete"].includes(guidedLearningSession.status)
+                                    && guidedReviewPresentationStage !== "hidden" && (
                                     <MessageScrollerItem scrollAnchor>
                                         <GuidedLearningReviewCard
+                                            sessionId={guidedLearningSession._id}
                                             review={guidedReviewPresentationStage === "ready" ? guidedLearningReview : undefined}
                                             failed={(guidedLearningSession as { reviewStatus?: string }).reviewStatus === "failed"}
                                             retrying={isGeneratingGuidedLearningReview}
@@ -2843,6 +2889,17 @@ export function CoachWorkspace() {
                             </TooltipProvider>
                         </div>
                     )}
+                    {isGuidedLearningConversationActive && guidedLearningSession?.status === "paused" && (
+                        <div className="mb-2 flex justify-end">
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => void resumeGuidedLearning({ sessionId: guidedLearningSession._id })}
+                            >
+                                Continue session
+                            </Button>
+                        </div>
+                    )}
                     {sceneDescriptionDockActive && sceneDescriptionSession && (
                         <div className="mb-2 flex justify-end">
                             <TooltipProvider delayDuration={300}>
@@ -2922,6 +2979,13 @@ export function CoachWorkspace() {
                                 onReplaceDraft={handleReplaceProductionDraft}
                                 onActiveTemplateChange={setProductionTemplate}
                                 onSendBlockedChange={setProductionSendBlocked}
+                                onAssistanceUsed={(usage) => {
+                                    if (!isGuidedLearningConversationActive) return;
+                                    setGuidedLearningAssistance((current) => [
+                                        ...current,
+                                        { ...usage, source: "production_dock" },
+                                    ]);
+                                }}
                             />
                         )}
                         {isRoleplayConversationActive && (
@@ -3194,10 +3258,18 @@ export function CoachWorkspace() {
                     <DialogHeader>
                         <DialogTitle>Finish this learning session?</DialogTitle>
                         <DialogDescription>
-                            Finish now to close the session and build a review from what you practiced, or leave for now and keep it active.
+                            Finish now to close the session and review what you practiced, or leave for now and resume this same session later.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={isFinishingGuidedLearning}
+                            onClick={() => void handleStartOverGuidedLearning()}
+                        >
+                            Start over
+                        </Button>
                         <Button
                             type="button"
                             variant="ghost"

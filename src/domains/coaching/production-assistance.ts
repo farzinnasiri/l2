@@ -7,6 +7,11 @@ export type ProductionAssistanceIntent =
 
 export type ProductionAssistanceDepth = "chunk" | "frame" | "rescue";
 
+export type ProductionAssistanceUsage = {
+  kind: "hint" | "template" | "generated_answer" | "correction";
+  depth: "partial" | "full";
+};
+
 export type ProductionSuggestionSlot = {
   prompt: string;
   instruction: string;

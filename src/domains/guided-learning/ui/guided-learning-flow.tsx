@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useAction, useQuery } from "convex/react";
+import { api } from "../../../../convex/_generated/api";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BriefcaseBusiness,
@@ -33,14 +35,18 @@ import type { GuidedLearningSetupStage } from "@/domains/guided-learning/client/
 import { LEARNING_TARGET_CATEGORIES } from "@/domains/guided-learning/learning-target-catalog";
 import type { GuidedLearningDifficulty, GuidedLearningPhase, GuidedLearningReview } from "@/domains/guided-learning/model";
 import type { LearningTarget } from "@/domains/guided-learning/learning-target";
+import type { GuidedLearningSelectionInput } from "@/domains/guided-learning/topic";
 import { cn } from "@/lib/utils";
 import { getReviewScoreBand, normalizeReviewScore, ReviewScoreGauge } from "@/domains/coaching/ui/review-score-gauge";
+import { LearnWithL2Setup } from "@/domains/guided-learning/ui/learn-with-l2-setup";
 
 type GuidedLearningFlowProps = {
   coachSessionId: Id<"coachSessions">;
   onExit: () => void;
   onStarted: (sessionId: Id<"guidedLearningSessions">, coachSessionId: Id<"coachSessions">) => void;
   initialTarget?: LearningTarget;
+  initialSelection?: GuidedLearningSelectionInput;
+  initialDifficulty?: GuidedLearningDifficulty;
   learningActivityId?: Id<"masteryMissions">;
 };
 
@@ -68,6 +74,8 @@ export function GuidedLearningFlow({
   onExit,
   onStarted,
   initialTarget,
+  initialSelection,
+  initialDifficulty,
   learningActivityId,
 }: GuidedLearningFlowProps) {
   const {
@@ -88,6 +96,10 @@ export function GuidedLearningFlow({
   } = useGuidedLearningSetup({ coachSessionId, initialTarget, learningActivityId, onStarted });
   const direction = useSessionSetupDirection(stage, GUIDED_SETUP_STAGES);
   const activeProgressStep = Math.min(GUIDED_PROGRESS_STEPS.length - 1, GUIDED_SETUP_STAGES.indexOf(stage));
+
+  if (!initialTarget || initialSelection) {
+    return <LearnWithL2Setup coachSessionId={coachSessionId} learningActivityId={learningActivityId} onExit={onExit} onStarted={onStarted} initialSelection={initialSelection} initialDifficulty={initialDifficulty} />;
+  }
 
   return (
     <SessionSetupShell
@@ -257,6 +269,7 @@ export function GuidedLearningSessionBanner({
 }
 
 export function GuidedLearningReviewCard({
+  sessionId,
   review,
   failed,
   retrying,
@@ -264,6 +277,7 @@ export function GuidedLearningReviewCard({
   onRetry,
   onTranslate,
 }: {
+  sessionId: Id<"guidedLearningSessions">;
   review?: GuidedLearningReview;
   failed: boolean;
   retrying: boolean;
@@ -271,6 +285,13 @@ export function GuidedLearningReviewCard({
   onRetry: () => void;
   onTranslate: (text: string) => Promise<string>;
 }) {
+  const lessonNotes = useQuery(
+    api.domains.guided_learning.interface.getLessonNotes,
+    { sessionId },
+  );
+  const retryLessonNotes = useAction(
+    api.domains.guided_learning.actions_interface.retryLessonNotes,
+  );
   if (!review) {
     return (
       <div className={cn(SURFACE_CARD, "mx-auto w-full max-w-2xl rounded-[1.5rem] bg-card/85 p-5")}>
@@ -299,22 +320,71 @@ export function GuidedLearningReviewCard({
     );
   }
 
-  const score = normalizeReviewScore(review.score);
-  const scoreBand = getReviewScoreBand(score);
-  const scoreLabel = score >= 9 ? "Excellent session" : score >= 7 ? "Strong session" : score >= 5 ? "Useful progress" : "Keep building";
+  const score = review.score === null ? null : normalizeReviewScore(review.score);
+  const scoreBand = score === null ? null : getReviewScoreBand(score);
+  const scoreLabel = review.assessable === false ? "Session ended" : review.kind === "lesson" ? review.passed ? "Lesson complete" : "Continue this lesson" : review.passed ? "Practice passed" : "Practice again";
 
   return (
     <div className={cn(SURFACE_CARD, "mx-auto w-full max-w-2xl overflow-hidden rounded-[1.5rem] bg-card/90 p-5 sm:p-7")}>
       <div className="flex flex-col items-center gap-5 sm:flex-row sm:gap-7">
-        <ReviewScoreGauge score={score} tone={scoreBand.tone} size="lg" />
+        {review.kind !== "lesson" && review.assessable !== false && score !== null && scoreBand && (
+          <ReviewScoreGauge score={score} tone={scoreBand.tone} size="lg" />
+        )}
         <div className="min-w-0 flex-1 text-center sm:text-left">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Learning review</p>
           <h3 className="mt-1 text-2xl font-black tracking-tight">{scoreLabel}</h3>
-          <GuidedLearningReviewText text={review.verdict} onTranslate={onTranslate} />
+          <GuidedLearningReviewText
+            text={review.verdict}
+            providedTranslation={review.verdictEnglish}
+            onTranslate={onTranslate}
+          />
           <div className="mt-4 rounded-2xl bg-primary-soft/70 px-4 py-3 text-sm leading-relaxed text-primary-soft-foreground">
             <span className="font-bold">Next:</span>{" "}
-            <GuidedLearningReviewText text={review.nextStep} onTranslate={onTranslate} compact />
+            <GuidedLearningReviewText
+              text={review.nextStep}
+              providedTranslation={review.nextStepEnglish}
+              onTranslate={onTranslate}
+              compact
+            />
           </div>
+          {review.kind === "lesson" && lessonNotes?.status === "generating" && (
+            <p className="mt-4 border-t border-border/60 pt-4 text-sm text-muted-foreground">
+              Writing your lesson notes…
+            </p>
+          )}
+          {review.kind === "lesson" && lessonNotes?.status === "failed" && (
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/60 pt-4 text-left">
+              <p className="text-sm text-muted-foreground">Your lesson is saved, but the notes need another try.</p>
+              <button
+                type="button"
+                className="shrink-0 rounded-full border border-border px-3 py-2 text-xs font-semibold hover:bg-muted"
+                onClick={() => void retryLessonNotes({ sessionId })}
+              >
+                Try notes again
+              </button>
+            </div>
+          )}
+          {review.kind === "lesson" && lessonNotes?.status === "ready" && (
+            <div className="mt-4 border-t border-border/60 pt-4 text-left">
+              <p className="text-sm leading-6 text-muted-foreground">{lessonNotes.summary}</p>
+              <ul className="mt-4 space-y-3 text-sm">
+                {lessonNotes.takeaways?.map((item) => (
+                  <li key={item.requirementId}>
+                    <span className="font-semibold">{item.heading}</span>
+                    <span className="mt-0.5 block text-muted-foreground">{item.explanation}</span>
+                    {item.examples[0] && (
+                      <span className="mt-1 block">{item.examples[0].target} · {item.examples[0].english}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {lessonNotes.remainingDifficulties && lessonNotes.remainingDifficulties.length > 0 && (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  Next time: {lessonNotes.remainingDifficulties.join(" ")}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -323,14 +393,18 @@ export function GuidedLearningReviewCard({
 
 function GuidedLearningReviewText({
   text,
+  providedTranslation,
   onTranslate,
   compact = false,
 }: {
   text: string;
+  providedTranslation?: string;
   onTranslate: (text: string) => Promise<string>;
   compact?: boolean;
 }) {
-  const [translation, setTranslation] = useState<string | null>(null);
+  const [translation, setTranslation] = useState<string | null>(
+    providedTranslation ?? null,
+  );
   const [translationOpen, setTranslationOpen] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
 

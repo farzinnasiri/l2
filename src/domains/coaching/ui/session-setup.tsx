@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Check, ChevronRight, Loader2, TriangleAlert } from "lucide-react";
@@ -43,13 +43,27 @@ export function SessionSetupShell({
   exitDisabled = false,
   progress,
   className,
+  scrollKey,
 }: {
   children: ReactNode;
   onExit: () => void;
   exitDisabled?: boolean;
   progress?: { steps: readonly string[]; activeStep: number } | null;
   className?: string;
+  scrollKey?: string;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const scrollRegion = scrollRef.current;
+    if (!scrollRegion) return;
+    if (typeof scrollRegion.scrollTo === "function") {
+      scrollRegion.scrollTo({ top: 0 });
+    } else {
+      scrollRegion.scrollTop = 0;
+    }
+  }, [scrollKey]);
+
   return (
     <div className={cn("mx-auto flex h-full min-h-0 w-full max-w-2xl flex-1 flex-col gap-4", className)}>
       <div className="flex min-h-11 shrink-0 items-center px-1">
@@ -68,7 +82,7 @@ export function SessionSetupShell({
           <SessionSetupProgress steps={progress.steps} activeStep={progress.activeStep} />
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">{children}</div>
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">{children}</div>
     </div>
   );
 }

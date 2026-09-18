@@ -82,7 +82,10 @@ export function planDailyActivities(input: LearningPlanState, options?: {
 }) {
   const cycle = options?.cycle ?? 0;
   const learning = deriveLearningMeasures(input);
-  const repairCoverageDue = input.learningFocuses.length > 0
+  const repairCoverageDue = (
+    input.learningFocuses.length > 0
+    || input.guidedLearningRecommendation?.retry === true
+  )
     && (input.recentFamilyCompletions?.repair ?? 0) === 0;
   const shape = baseActivityCount({
     trainingRhythm: input.trainingRhythm,

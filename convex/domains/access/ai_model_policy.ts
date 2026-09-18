@@ -8,6 +8,7 @@ export type AiTextWorkload =
   | "productionAssistance"
   | "guidedLearning"
   | "guidedLearningReviewer"
+  | "guidedLearningLessonNotes"
   | "readingCoach"
   | "roleplayLive"
   | "roleplayCoach"
@@ -92,6 +93,7 @@ export const STANDARD_AI_MODEL_POLICY = {
     productionAssistance: LUNA_INSTANT,
     guidedLearning: LUNA_MEDIUM,
     guidedLearningReviewer: LUNA_HIGH,
+    guidedLearningLessonNotes: LUNA_LOW,
     readingCoach: LUNA_LOW,
     roleplayLive: LUNA_LOW,
     roleplayCoach: LUNA_LOW,
