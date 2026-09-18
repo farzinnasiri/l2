@@ -42,6 +42,26 @@ describe("generateCoachReply", () => {
     vi.clearAllMocks();
   });
 
+  it("puts local time and UTC in the same current-moment block", async () => {
+    mockedRunGeneralConversationTurn.mockResolvedValue({ content: "Certo." });
+
+    await generateCoachReply({
+      profile,
+      learningLanguage: "it",
+      flow: { kind: "general" },
+      history: [],
+      userMessage: "Ciao",
+      timeZone: "Europe/Rome",
+    });
+
+    const moment = mockedRunGeneralConversationTurn.mock.calls[0]?.[0]
+      .find((message) => message.role === "system" && message.content.startsWith("CURRENT MOMENT"))
+      ?.content ?? "";
+    expect(moment).toContain("Europe/Rome");
+    expect(moment).toContain("UTC is");
+    expect(moment).toContain("timestamped in UTC");
+  });
+
   it("keeps timestamps out of conversational message content", async () => {
     mockedRunGeneralConversationTurn.mockResolvedValue({ content: "Certo." });
 
@@ -178,6 +198,60 @@ describe("generateCoachReply", () => {
     }
     const disabledMessages = mockedRunGeneralConversationTurn.mock.calls[0]?.[0] ?? [];
     expect(disabledMessages.some((message) => message.content.includes("mood today"))).toBe(false);
+  });
+
+  it("adds agreed-plan awareness only to open Home conversation", async () => {
+    mockedRunGeneralConversationTurn.mockResolvedValue({ content: "Certo." });
+
+    await generateCoachReply({
+      profile,
+      learningLanguage: "it",
+      flow: { kind: "general" },
+      history: [],
+      userMessage: "Ciao",
+      planAwareness: {
+        localDate: "2026-09-18",
+        goals: [{ title: "Flirt without freezing in simple social situations", targetDate: "2026-12-02" }],
+        nearest: {
+          title: "Make a first social contact in Italian",
+          targetDate: "2026-09-18",
+          goalTitle: "Flirt without freezing in simple social situations",
+          proof: "Say hello and ask one follow-up.",
+          timing: "due",
+        },
+        later: [],
+      },
+    });
+    const home = mockedRunGeneralConversationTurn.mock.calls[0]?.[0] ?? [];
+    expect(home.some((message) =>
+      message.role === "system" && message.content.startsWith("THE LEARNER'S CURRENT PLAN"),
+    )).toBe(true);
+
+    mockedRunGeneralConversationTurn.mockClear();
+    await generateCoachReply({
+      profile,
+      learningLanguage: "it",
+      flow: { kind: "general" },
+      history: [],
+      userMessage: "Cosa significa?",
+      planAwareness: {
+        localDate: "2026-09-18",
+        goals: [{ title: "Flirt without freezing in simple social situations", targetDate: "2026-12-02" }],
+        nearest: null,
+        later: [],
+      },
+      conversationFocus: {
+        kind: "terms",
+        source: "library",
+        language: "it",
+        attachedAt: 1,
+        missingCount: 0,
+        available: true,
+        terms: [],
+      } as never,
+    });
+    const focused = mockedRunGeneralConversationTurn.mock.calls[0]?.[0] ?? [];
+    expect(focused.some((message) => message.content.startsWith("THE LEARNER'S CURRENT PLAN"))).toBe(false);
   });
 
   it("preserves the expression returned by the Scene Description coach", async () => {

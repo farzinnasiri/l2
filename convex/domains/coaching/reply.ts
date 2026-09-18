@@ -13,6 +13,7 @@ import { buildSceneDescriptionCoachPrompt } from "../scene_description/prompts/c
 import type { SceneDescriptionSessionDirection } from "../../../src/domains/scene-description/policy";
 import { buildConversationRecallPrompt } from "../../../src/domains/coaching/prompts/conversation-recall.prompt";
 import { buildDailyMoodPrompt } from "../../../src/domains/coaching/prompts/daily-mood.prompt";
+import { buildPlanAwarenessPrompt } from "../../../src/domains/coaching/prompts/plan-awareness.prompt";
 import { FEATURES } from "../../../src/constants/features";
 
 function historyMessages(history: CoachMessage[]) {
@@ -26,8 +27,30 @@ export function promptTimestamp(date: Date) {
   return `${date.toISOString().slice(0, 19).replace("T", " ")} UTC`;
 }
 
-function currentMomentPrompt(date: Date) {
-  return `CURRENT MOMENT\nThe current UTC time is ${promptTimestamp(date)}. Use this only when time is genuinely relevant. Never expose or reproduce this timestamp in a reply.`;
+export function formatLocalMoment(date: Date, timeZone: string) {
+  try {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(date);
+  } catch {
+    return promptTimestamp(date);
+  }
+}
+
+function currentMomentPrompt(date: Date, timeZone = "UTC") {
+  return [
+    "CURRENT MOMENT",
+    `The learner's local time is ${formatLocalMoment(date, timeZone)} (${timeZone}).`,
+    `UTC is ${promptTimestamp(date)}. Earlier messages in this chat are timestamped in UTC; local time is what now means for the learner.`,
+    "Use these only when time is genuinely relevant. Never expose or reproduce these timestamps in a reply.",
+  ].join("\n");
 }
 
 export async function generateCoachReply(
@@ -41,6 +64,9 @@ export async function generateCoachReply(
       : undefined;
     const dailyMoodPrompt = FEATURES.DAILY_MOOD_CHECK_IN_ENABLED
       ? buildDailyMoodPrompt(context.dailyMood, context.profile.displayName)
+      : undefined;
+    const planAwarenessPrompt = isOpenConversation && !context.conversationFocus
+      ? buildPlanAwarenessPrompt(context.planAwareness)
       : undefined;
     const messages = buildCoachPromptStack({
       profile: context.profile,
@@ -60,7 +86,8 @@ export async function generateCoachReply(
         ...(context.openingInstruction ? [context.openingInstruction] : []),
         ...(questionCadencePrompt ? [questionCadencePrompt] : []),
         ...(dailyMoodPrompt ? [dailyMoodPrompt] : []),
-        currentMomentPrompt(new Date()),
+        ...(planAwarenessPrompt ? [planAwarenessPrompt] : []),
+        currentMomentPrompt(new Date(), context.timeZone),
       ],
       history: historyMessages(context.history),
       userMessage: context.userMessage,

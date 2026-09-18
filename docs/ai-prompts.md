@@ -30,6 +30,7 @@ The coaching prompt stack is in `src/domains/coaching/prompts/`:
 - `general-conversation.prompt.ts` - general chat personality adjustments
 - `conversation-recall.prompt.ts` - relevant, source-backed excerpts from earlier ordinary General Conversations
 - `daily-mood.prompt.ts` - same-day, learner-reported mood modulation for General Conversation; the middle response injects no prompt
+- `plan-awareness.prompt.ts` - compact agreed-plan facts for ordinary Home conversation; L2 may answer if asked and may use a quiet language affordance, but must not steer onto the plan
 - `quick-action.prompt.ts` - focused instructions for learner-invoked coach actions
 - `conversation-focus.prompt.ts` - reading and term focus context
 - `language-archetype.prompt.ts` - optional learner expression aspiration; added only to direct L2 turns, guided-learning dialogue, Plan with L2, and learner-invoked Production Assistance. Missing/cleared selections add no text. The stable foundation used by background reviews excludes it.

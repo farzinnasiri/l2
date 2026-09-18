@@ -54,7 +54,8 @@ Awareness may include:
 - consistency and battery state;
 - recent conversation context;
 - current screen or feature capability.
-- the learner's optional Daily Mood for the current local day.
+- the learner's optional Daily Mood for the current local day;
+- the current agreed Plan with L2 projection for ordinary Home conversation.
 
 Awareness should be explicit and inspectable. Future features should expose
 their relevant facts through domain-owned summaries instead of making prompt

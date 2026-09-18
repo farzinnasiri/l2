@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAction, useQuery } from "convex/react";
 import { AnimatePresence } from "framer-motion";
 import {
@@ -30,10 +30,12 @@ import {
   guidedLearningTopicRequiresAudio,
   type GuidedLearningSelectionInput,
 } from "@/domains/guided-learning/topic";
+import { LANGUAGES } from "@/domains/learning-profile/languages";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import {
-  LANGUAGES,
-  type LanguageCode,
-} from "@/domains/learning-profile/languages";
+  readGuidedLearningSetupCache,
+  writeGuidedLearningSetupCache,
+} from "@/domains/guided-learning/client/setup-context-cache";
 import {
   SessionSetupActions,
   SessionSetupChoice,
@@ -128,16 +130,30 @@ export function LearnWithL2Setup({
   initialSelection?: GuidedLearningSelectionInput;
   initialDifficulty?: GuidedLearningDifficulty;
 }) {
-  const context = useQuery(
+  const { language, learningProfileId, profile } = useLanguage();
+  const cacheKey = learningProfileId ?? language;
+  const liveContext = useQuery(
     api.domains.guided_learning.interface.getSetupContext,
     { coachSessionId },
   ) as
     | {
-        languageCode: LanguageCode;
+        languageCode: typeof language;
         proficiencyLevel: number;
         progress: Progress[];
       }
     | undefined;
+  const [cachedContext, setCachedContext] = useState(
+    () => readGuidedLearningSetupCache(cacheKey),
+  );
+  useEffect(() => {
+    setCachedContext(readGuidedLearningSetupCache(cacheKey));
+  }, [cacheKey]);
+  useEffect(() => {
+    if (!liveContext) return;
+    writeGuidedLearningSetupCache(cacheKey, liveContext);
+    setCachedContext(liveContext);
+  }, [cacheKey, liveContext]);
+  const context = liveContext ?? cachedContext;
   const startSession = useAction(
     api.domains.guided_learning.actions_interface.start,
   );
@@ -164,8 +180,9 @@ export function LearnWithL2Setup({
   const [difficulty, setDifficulty] =
     useState<GuidedLearningDifficulty>(initialDifficulty ?? "adaptive");
   const [error, setError] = useState<string | null>(null);
-  const languageCode = context?.languageCode ?? "it";
-  const currentLevel = Math.max(1, Math.min(6, context?.proficiencyLevel ?? 1));
+  const languageCode = context?.languageCode ?? language;
+  const currentLevel = Math.max(1, Math.min(6, context?.proficiencyLevel ?? profile?.proficiencyLevel ?? 1));
+  const chapterProgress = context?.progress ?? [];
   const topics = useMemo(
     () =>
       LANGUAGE_ESSENTIAL_INDEX.filter(
@@ -177,7 +194,7 @@ export function LearnWithL2Setup({
   const topic = topics.find((item) => item.id === chapterId)
     ?? topics.find((item) => !guidedLearningTopicRequiresAudio(item.id))
     ?? topics[0];
-  const topicProgress = context?.progress.find(
+  const topicProgress = chapterProgress.find(
     (item) => item.topicId === topic?.id,
   );
   const family =
@@ -260,15 +277,6 @@ export function LearnWithL2Setup({
     }
   }
 
-  if (!context)
-    return (
-      <SessionSetupShell onExit={onExit}>
-        <SessionSetupStatus
-          title="Opening Learn with L2"
-          detail="Loading your chapters"
-        />
-      </SessionSetupShell>
-    );
   return (
     <SessionSetupShell
       onExit={onExit}
@@ -325,7 +333,7 @@ export function LearnWithL2Setup({
                         item.levelId === id,
                     );
                     const complete = levelTopics.filter((item) => {
-                      const p = context.progress.find(
+                      const p = chapterProgress.find(
                         (entry) => entry.topicId === item.id,
                       );
                       return (
@@ -373,7 +381,7 @@ export function LearnWithL2Setup({
                 </p>
                 <div className="mt-5 grid gap-2 sm:grid-cols-2">
                   {topics.map((item) => {
-                    const p = context.progress.find(
+                    const p = chapterProgress.find(
                       (entry) => entry.topicId === item.id,
                     );
                     const done =

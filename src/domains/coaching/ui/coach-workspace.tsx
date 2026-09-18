@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, AudioLines, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Eye, Flag, Image as ImageIcon, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Target, Volume2, VolumeX, Wrench, X } from "lucide-react";
+import { ArrowUp, AudioLines, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Eye, Flag, Image as ImageIcon, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -260,7 +260,7 @@ export function CoachWorkspace() {
 
     // Session state
     const [session, setSession] = useState<CoachSession | null>(null);
-    const [isLoadingSession, setIsLoadingSession] = useState(true);
+    const [isLoadingSession, setIsLoadingSession] = useState(false);
     const [turnCount, setTurnCount] = useState(0);
     const [selectedSessionId, setSelectedSessionId] = useState<Id<"coachSessions"> | null>(null);
     const [focusPickerOpen, setFocusPickerOpen] = useState(false);
@@ -734,7 +734,6 @@ export function CoachWorkspace() {
             return;
         }
         if (selectedSessionDoc === undefined) {
-            setIsLoadingSession(true);
             return;
         }
 
@@ -1018,52 +1017,49 @@ export function CoachWorkspace() {
     // New Session
     // ==========================================================================
 
-    const handleNewGeneralConversation = async () => {
+    const handleNewGeneralConversation = useCallback(async () => {
         if (!user?.uid) return;
 
-        // Cancel any pending request
         abortControllerRef.current?.abort();
         stopTTS();
-
-        setIsLoadingSession(true);
+        playSound("interaction.tap");
+        syncedMessageSessionIdRef.current = null;
+        if (chooserHandoffTimerRef.current) window.clearTimeout(chooserHandoffTimerRef.current);
+        chooserHandoffTimerRef.current = null;
+        setHydratedModeSessionId(null);
+        setStoredCoachMode("general");
+        setShouldResumeSessionArtifact(false);
+        setSelectedSessionId(null);
+        setSession(null);
+        setMessages([]);
+        setIsChooserHandoffActive(false);
+        setChatSettledExpression("happy");
+        setTurnCount(0);
+        setIsReadingLabActive(false);
+        setIsRoleplayActive(false);
+        setIsGuidedLearningActive(false);
+        setIsSceneDescriptionActive(false);
+        setActiveRoleplaySessionId(null);
+        setActiveGuidedLearningSessionId(null);
+        setActiveSceneDescriptionSessionId(null);
+        setOpenedReadingLabSession(null);
+        setHistoryOpen(false);
+        setPlanningOpen(false);
+        setIsLoadingSession(false);
+        if (!learningProfileId) return;
         try {
-            playSound("interaction.tap");
-            if (!learningProfileId) return;
             const created = await createSession({ learningProfileId });
-            if (!created) return;
+            if (!created || !isMountedRef.current) return;
             const newSession = coachSessionFromView(created);
-            if (!isMountedRef.current) return;
-
-            syncedMessageSessionIdRef.current = null;
             setHydratedModeSessionId(newSession.id);
             setStoredCoachSession(newSession.id);
-            setStoredCoachMode("general");
-            setShouldResumeSessionArtifact(false);
             setSelectedSessionId(newSession.id);
             setSession(newSession);
-            setMessages([]);
-            if (chooserHandoffTimerRef.current) window.clearTimeout(chooserHandoffTimerRef.current);
-            chooserHandoffTimerRef.current = null;
-            setIsChooserHandoffActive(false);
-            setChatSettledExpression("happy");
-            setTurnCount(0);
-            setIsReadingLabActive(false);
-            setIsRoleplayActive(false);
-            setIsGuidedLearningActive(false);
-            setIsSceneDescriptionActive(false);
-            setActiveRoleplaySessionId(null);
-            setActiveGuidedLearningSessionId(null);
-            setActiveSceneDescriptionSessionId(null);
-            setOpenedReadingLabSession(null);
-            setHistoryOpen(false);
+            setTurnCount(newSession.turnCount);
         } catch (error) {
             console.error('Failed to create new session:', error);
-        } finally {
-            if (isMountedRef.current) {
-                setIsLoadingSession(false);
-            }
         }
-    };
+    }, [createSession, learningProfileId, playSound, setHydratedModeSessionId, stopTTS, user?.uid]);
 
     // ==========================================================================
     // CoachMessageBubble Action Handlers
@@ -1858,6 +1854,48 @@ export function CoachWorkspace() {
         clearLearningActivityEntry();
     }, [clearLearningActivityEntry, playSound, setHydratedModeSessionId, stopTTS]);
 
+    const handleBackToHome = useCallback(() => {
+        if (planningOpen) {
+            setPlanningOpen(false);
+            setPlanningRequest(null);
+            return;
+        }
+        if (speakingOpen) {
+            handleExitSpeaking();
+            return;
+        }
+        if (isGuidedLearningActive) {
+            handleExitGuidedLearning();
+            return;
+        }
+        if (isRoleplayActive) {
+            handleExitRoleplay();
+            return;
+        }
+        if (isReadingLabActive) {
+            handleExitReadingLab();
+            return;
+        }
+        if (isSceneDescriptionActive) {
+            handleExitSceneDescription();
+            return;
+        }
+        void handleNewGeneralConversation();
+    }, [
+        handleExitGuidedLearning,
+        handleExitReadingLab,
+        handleExitRoleplay,
+        handleExitSceneDescription,
+        handleExitSpeaking,
+        handleNewGeneralConversation,
+        isGuidedLearningActive,
+        isReadingLabActive,
+        isRoleplayActive,
+        isSceneDescriptionActive,
+        planningOpen,
+        speakingOpen,
+    ]);
+
     const handleRetryWeakMoment = useCallback(async () => {
         if (!session || !sessionRoleplay || !sessionRoleplayReview || isSending) return;
         const review = sessionRoleplayReview;
@@ -2121,8 +2159,7 @@ export function CoachWorkspace() {
         setProductionTemplate(null);
         setProductionSendBlocked(false);
     }, [productionTemplate, readingLabDockActive, roleplayProductionDockActive, sceneDescriptionDockActive, showAdaptiveProductionDock]);
-    const showPracticeChooser = !isLoadingSession
-        && activityEntryChecked
+    const showPracticeChooser = activityEntryChecked
         && (messages.length === 0 || isChooserHandoffActive)
         && !activeConversationFocus
         && !isReadingLabSurfaceActive
@@ -2318,43 +2355,22 @@ export function CoachWorkspace() {
                     historyMorphAnchorRef.current = historyTriggerRef.current;
                     setHistoryOpen((open) => !open);
                 }}
-                onNewChat={fullCoachAccess && !planningOpen ? handleNewGeneralConversation : undefined}
+                homeAction={
+                    speakingOpen || planningOpen || isReadingLabActive || isRoleplayActive || isGuidedLearningActive || isSceneDescriptionActive
+                        ? { kind: "home", onClick: handleBackToHome }
+                        : !isWelcome && fullCoachAccess
+                            ? { kind: "new-chat", onClick: handleNewGeneralConversation }
+                            : undefined
+                }
                 onProgress={() => setProgressOpen(true)}
                 onSignOut={() => void logout()}
                 historyOpen={historyOpen}
                 historyTriggerRef={historyTriggerRef}
-                sessionStatus={planningOpen ? (
+                sessionStatus={showTurnCounter ? (
                     <div className={cn("flex items-center gap-2", welcomeStyles.headerSessionStatus)}>
-                        <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-                            <Target className="size-3.5" />
-                            <span>Planning</span>
+                        <div className={`hidden rounded-full px-3 py-1 text-xs font-semibold sm:block ${hasReachedLimit ? 'bg-destructive/10 text-destructive' : 'bg-primary-soft text-primary-soft-foreground'}`}>
+                            {displayedTurnCount}/{maxTurns}
                         </div>
-                    </div>
-                ) : !isLoadingSession && session ? (
-                    <div className={cn("flex items-center gap-2", welcomeStyles.headerSessionStatus)}>
-                        {activityEntryChecked && isReadingLabSurfaceActive && (
-                            <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-                                <BookOpen className="size-3.5" />
-                                <span className="hidden sm:inline">Reading Lab</span>
-                            </div>
-                        )}
-                        {activityEntryChecked && isRoleplayActive && (
-                            <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-                                <MessageCircle className="size-3.5" />
-                                <span className="hidden sm:inline">Roleplay</span>
-                            </div>
-                        )}
-                        {activityEntryChecked && isGuidedLearningActive && (
-                            <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-                                <BrainCircuit className="size-3.5" />
-                                <span className="hidden sm:inline">Learn with L2</span>
-                            </div>
-                        )}
-                        {showTurnCounter && (
-                            <div className={`hidden rounded-full px-3 py-1 text-xs font-semibold sm:block ${hasReachedLimit ? 'bg-destructive/10 text-destructive' : 'bg-primary-soft text-primary-soft-foreground'}`}>
-                                {displayedTurnCount}/{maxTurns}
-                            </div>
-                        )}
                     </div>
                 ) : null}
             />
@@ -2482,23 +2498,6 @@ export function CoachWorkspace() {
                                 readingLabDockActive || sceneDescriptionDockActive ? "max-w-3xl before:hidden" : "max-w-2xl",
                             )}
                         >
-                            {/* Loading Session */}
-                            {isLoadingSession && !isRoleplayActive && (
-                                <MessageScrollerItem>
-                                    <div className="flex justify-center py-8">
-                                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                                    </div>
-                                </MessageScrollerItem>
-                            )}
-
-                            {!isLoadingSession && !activityEntryChecked && (
-                                <MessageScrollerItem>
-                                    <div className="flex justify-center py-8">
-                                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                                    </div>
-                                </MessageScrollerItem>
-                            )}
-
                             {!isLoadingSession && activityEntryChecked && messages.length === 0 && activeConversationFocus && !isReadingLabSurfaceActive && !isRoleplayActive && !isGuidedLearningActive && (
                                 <MessageScrollerItem>
                                     <div className="mx-auto w-full max-w-md py-10 text-center">

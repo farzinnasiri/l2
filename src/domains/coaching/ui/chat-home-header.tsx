@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode, type RefObject } from "react";
-import { BarChart3, ChevronRight, Clock3, Loader2, LogOut, Plus, Settings, X } from "lucide-react";
+import { BarChart3, ChevronRight, Clock3, House, Loader2, LogOut, Plus, Settings, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,7 @@ export function ChatHomeHeader({
     onAdjustCommitment,
     onHistory,
     onToggleHistory,
-    onNewChat,
+    homeAction,
     onProgress,
     onSignOut,
     historyOpen,
@@ -47,7 +47,7 @@ export function ChatHomeHeader({
     onAdjustCommitment: (goalId: string, commitmentId: string) => void;
     onHistory: (anchor: HTMLElement) => void;
     onToggleHistory: () => void;
-    onNewChat?: () => void;
+    homeAction?: { kind: "new-chat" | "home"; onClick: () => void };
     onProgress: () => void;
     onSignOut: () => void;
     historyOpen: boolean;
@@ -81,7 +81,7 @@ export function ChatHomeHeader({
                     level={dashboardData?.learningPlan.level}
                     historyDisabled={isLoadingSession}
                     onHistory={onHistory}
-                    onNewChat={onNewChat}
+                    homeAction={homeAction}
                     onProgress={onProgress}
                     onSignOut={onSignOut}
                 />
@@ -120,15 +120,18 @@ export function ChatHomeHeader({
                     </Button>
                     <SettingsDialog triggerClassName={welcomeStyles.headerControl} />
                     {sessionStatus}
-                    {onNewChat && <Button
-                        onClick={onNewChat}
+                    {homeAction && <Button
+                        onClick={homeAction.onClick}
                         variant="outline"
-                        className={cn("h-11 gap-2 rounded-full border-primary/25 bg-background px-4 font-semibold text-primary", welcomeStyles.newChat)}
-                        aria-label="New conversation"
-                        disabled={isLoadingSession}
+                        className={cn(
+                            "h-[50px] gap-2 rounded-[17px] border-border bg-card px-4 font-semibold text-primary shadow-[0_3px_10px_#1118270b]",
+                            welcomeStyles.newChat,
+                        )}
+                        aria-label={homeAction.kind === "home" ? "Home" : "New conversation"}
+                        disabled={homeAction.kind === "new-chat" && isLoadingSession}
                     >
-                        <Plus className="size-5" />
-                        <span className={welcomeStyles.newChatLabel}>New chat</span>
+                        {homeAction.kind === "home" ? <House className="size-5" /> : <Plus className="size-5" />}
+                        <span className={welcomeStyles.newChatLabel}>{homeAction.kind === "home" ? "Home" : "New chat"}</span>
                     </Button>}
                 </div>
             </div>
@@ -143,7 +146,7 @@ function MobileProfileMenu({
     level,
     historyDisabled,
     onHistory,
-    onNewChat,
+    homeAction,
     onProgress,
     onSignOut,
 }: {
@@ -153,7 +156,7 @@ function MobileProfileMenu({
     level?: LearningPlanOverview["level"];
     historyDisabled: boolean;
     onHistory: (anchor: HTMLElement) => void;
-    onNewChat?: () => void;
+    homeAction?: { kind: "new-chat" | "home"; onClick: () => void };
     onProgress: () => void;
     onSignOut: () => void;
 }) {
@@ -198,7 +201,7 @@ function MobileProfileMenu({
             </DialogHeader>
             <div className="space-y-2 px-4 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
                 {level && <div className="rounded-2xl bg-primary-surface px-4 py-3 text-sm"><span className="font-semibold">Language level {level.currentLevel}</span><span className="ml-2 text-xs text-muted-foreground">{level.readiness}% toward the next level</span></div>}
-                {onNewChat && <MobileProfileAction icon={<Plus className="size-5" />} label="New conversation" onClick={() => closeThen(onNewChat)} />}
+                {homeAction && <MobileProfileAction icon={homeAction.kind === "home" ? <House className="size-5" /> : <Plus className="size-5" />} label={homeAction.kind === "home" ? "Home" : "New conversation"} onClick={() => closeThen(homeAction.onClick)} />}
                 <MobileProfileAction icon={<Clock3 className="size-5" />} label="Session history" disabled={historyDisabled} onClick={() => {
                     const anchor = trigger.current;
                     if (anchor) closeThen(() => onHistory(anchor));

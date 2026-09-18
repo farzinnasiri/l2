@@ -5,6 +5,7 @@ import type { LanguageCode } from "@/domains/learning-profile/languages";
 import type { ReadingLabSession } from "@/domains/reading/model";
 import type { CoachSurfaceContext } from "@/domains/l2-presence/model";
 import type { DailyMood } from "@/domains/learner-state/mood";
+import type { PlanAwareness } from "@/domains/learning-plan/plan-awareness";
 import type { DesiredLanguageSelf } from "@/domains/learning-profile/desired-language-self";
 
 export type CoachProfile = Doc<"users"> & {
@@ -105,4 +106,6 @@ export type CoachTurnContext = {
   surfaceContext?: CoachSurfaceContext;
   conversationRecall?: ConversationRecallContext;
   dailyMood?: DailyMood;
+  planAwareness?: PlanAwareness | null;
+  timeZone?: string;
 };

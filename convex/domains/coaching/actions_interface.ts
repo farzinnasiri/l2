@@ -211,6 +211,15 @@ const sendTurn = action({
           learningProfileId: learningProfile._id,
         })
       : null;
+    const clockAndPlan = capability === "general_conversation"
+      ? await ctx.runQuery(internal.domains.learning_plan.plan_awareness.getForPrompt, {
+          learningProfileId: learningProfile._id,
+        })
+      : null;
+    const planAwareness = FEATURES.COORDINATED_LEARNING_PLAN_ENABLED
+      && !conversationFocus
+      ? clockAndPlan?.awareness ?? null
+      : null;
     const reservation = await ctx.runMutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId: learningProfile._id,
       capability,
@@ -335,6 +344,8 @@ const sendTurn = action({
             ? { excerpts: conversationRecall.excerpts }
             : undefined,
           dailyMood: dailyMood?.mood,
+          planAwareness,
+          timeZone: clockAndPlan?.timeZone,
         });
       });
       event.endTiming("ai_call").set("ai_response.length", aiResponse.content.length);
@@ -459,6 +470,9 @@ const openFocusedGeneral = action({
             learningProfileId: profile.learningProfileId,
           })
         : null;
+      const clock = await ctx.runQuery(internal.domains.learning_plan.plan_awareness.getForPrompt, {
+        learningProfileId: profile.learningProfileId,
+      });
       event
         .set("daily_mood.status", dailyMood ? "available" : "none")
         .set("daily_mood.value", dailyMood?.mood ?? "none");
@@ -482,6 +496,7 @@ const openFocusedGeneral = action({
         conversationFocus: focus,
         openingInstruction: focusedOpeningInstruction(focus),
         dailyMood: dailyMood?.mood,
+        timeZone: clock.timeZone,
       }));
       await ctx.runMutation(internal.domains.coaching.general_conversations_interface.appendFocusedOpening, {
         generalConversationId,
