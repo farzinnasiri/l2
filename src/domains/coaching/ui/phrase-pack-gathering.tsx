@@ -10,13 +10,16 @@ const STAGES = [
   "Putting the set together",
 ];
 
+const STAGE_PROGRESS = [0.3, 0.62, 0.9];
+
 export function PhrasePackGathering({ place }: { place?: string }) {
   const [stage, setStage] = useState(0);
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setStage((current) => Math.min(STAGES.length - 1, current + 1));
-    }, 1700);
-    return () => window.clearInterval(timer);
+    const timers = STAGES.slice(1).map((_, index) => window.setTimeout(
+      () => setStage(index + 1),
+      (index + 1) * 1700,
+    ));
+    return () => timers.forEach(window.clearTimeout);
   }, []);
 
   return (
@@ -45,8 +48,9 @@ export function PhrasePackGathering({ place }: { place?: string }) {
       <div className="h-1 overflow-hidden rounded-full bg-muted">
         <motion.div
           className="h-full origin-left rounded-full bg-primary/80"
-          animate={{ scaleX: [0.12, 0.55, 0.38, 0.82, 0.6] }}
-          transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+          initial={{ scaleX: 0.08 }}
+          animate={{ scaleX: STAGE_PROGRESS[stage] }}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         />
       </div>
     </div>
