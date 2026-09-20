@@ -2,8 +2,10 @@ import type { SpeakingTranscriptFragment } from "../speaking/model";
 
 const MAX_CREDITABLE_INTERACTION_GAP_MS = 30_000;
 const MAX_CREDITABLE_FRAGMENT_MS = 30_000;
-const MIN_PLANNED_INTERACTION_MS = 90_000;
-const MIN_OPEN_CONVERSATION_INTERACTION_MS = 120_000;
+const MIN_INTERACTION_MS = 30_000;
+const FULL_CREDIT_INTERACTION_MS = 240_000;
+const MIN_ACTIVITY_CREDITS = 0.75;
+const MAX_ACTIVITY_CREDITS = 2.5;
 const MIN_LEARNER_SPEECH_MS = 4_000;
 const MIN_MEANINGFUL_GROUPS = 3;
 const MIN_MEANINGFUL_WORDS = 8;
@@ -81,6 +83,19 @@ function observedInteractionMs(fragments: SpeakingTranscriptFragment[]) {
   return observed;
 }
 
+export function speakingActivityCredits(observedInteractionMs: number) {
+  if (observedInteractionMs < MIN_INTERACTION_MS) return 0;
+  const progress = Math.min(
+    1,
+    (observedInteractionMs - MIN_INTERACTION_MS)
+      / (FULL_CREDIT_INTERACTION_MS - MIN_INTERACTION_MS),
+  );
+  return Math.round(
+    (MIN_ACTIVITY_CREDITS
+      + progress * (MAX_ACTIVITY_CREDITS - MIN_ACTIVITY_CREDITS)) * 100,
+  ) / 100;
+}
+
 export function speakingActivityParticipation(input: {
   mode: "open_conversation" | "planned_practice";
   hasLinkedActivity: boolean;
@@ -108,16 +123,13 @@ export function speakingActivityParticipation(input: {
     0,
   );
   const observedMs = observedInteractionMs(fragments);
-  const minimumInteractionMs = input.mode === "open_conversation"
-    ? MIN_OPEN_CONVERSATION_INTERACTION_MS
-    : MIN_PLANNED_INTERACTION_MS;
   return {
     qualifies: (input.mode === "open_conversation" || input.hasLinkedActivity)
       && input.transcriptComplete
       && meaningfulGroups.length >= MIN_MEANINGFUL_GROUPS
       && meaningfulWordsTotal >= MIN_MEANINGFUL_WORDS
       && learnerSpeechMs >= MIN_LEARNER_SPEECH_MS
-      && observedMs >= minimumInteractionMs,
+      && observedMs >= MIN_INTERACTION_MS,
     meaningfulGroups: meaningfulGroups.length,
     meaningfulWords: meaningfulWordsTotal,
     learnerSpeechMs,

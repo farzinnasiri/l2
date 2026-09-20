@@ -12,7 +12,10 @@ import {
   speakingBudgetProjection,
 } from "../coach_access/speaking_budget";
 import { recordActivityEvidence } from "../learning_plan/activity_evidence";
-import { speakingActivityParticipation } from "../learning_plan/speaking_participation";
+import {
+  speakingActivityCredits,
+  speakingActivityParticipation,
+} from "../learning_plan/speaking_participation";
 import {
   markSpeakingLearningActivityStarted,
   resolveSpeakingLearningActivity,
@@ -606,8 +609,9 @@ async function speakingEvidence(
     sourceId: String(session._id),
     family: "production",
     launchKind: "speaking",
-    credits: 3,
+    credits: speakingActivityCredits(participation.observedInteractionMs),
     occurredAt: session.providerStartedAt ?? session.startsAt,
+    allowPlanReconciliation: Boolean(session.learningActivityId),
   });
   return {
     evidenceStatus: evidence ? "awarded" as const : "not_earned" as const,

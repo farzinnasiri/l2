@@ -199,4 +199,94 @@ describe("Activity Evidence", () => {
 
     expect(state.lastMeaningfulActivityAt).toBe(ids.newestOccurredAt);
   });
+
+  it("keeps voluntary open conversation separate from today's suggestions", async () => {
+    const t = convexTest(schema, modules);
+    const ids = await t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", {
+        role: "learner",
+        tokenIdentifier: "test|voluntary-speaking",
+        clerkUserId: "voluntary-speaking",
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+      const learningProfileId = await ctx.db.insert("learningProfiles", {
+        userId,
+        language: "it",
+        setupStatus: "completed",
+        proficiency: 2,
+        desiredLanguageSelf: { contexts: ["independence"], qualities: ["curious"] },
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+      const planId = await ctx.db.insert("masteryPlans", {
+        learningProfileId,
+        language: "it",
+        localDate: LOCAL_DATE,
+        timeZone: "UTC",
+        status: "active",
+        policyVersion: LEARNING_PLAN_POLICY_VERSION,
+        cycle: 0,
+        swapUsed: false,
+        supplementalAdded: false,
+        publishedAt: NOW,
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+      const activityId = await ctx.db.insert("masteryMissions", {
+        planId,
+        learningProfileId,
+        language: "it",
+        ordinal: 0,
+        cycle: 0,
+        activityId: "suggested_roleplay",
+        family: "production",
+        title: "Roleplay at a café",
+        detail: "Order and pay.",
+        reasonCode: "production_gap",
+        status: "pending",
+        launch: {
+          kind: "roleplay",
+          situation: "At a café",
+          pressure: "gentle",
+          castMode: "one",
+          difficulty: "simple",
+        },
+        selectionScore: 1,
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+      return { userId, learningProfileId, activityId };
+    });
+
+    await t.run((ctx) => recordActivityEvidence(ctx, {
+      userId: ids.userId,
+      learningProfileId: ids.learningProfileId,
+      sourceKind: "speaking_session",
+      sourceId: "open-speaking-1",
+      family: "production",
+      launchKind: "speaking",
+      credits: 1.5,
+      occurredAt: NOW,
+      allowPlanReconciliation: false,
+    }));
+
+    const result = await t.run(async (ctx) => ({
+      activity: await ctx.db.get(ids.activityId),
+      evidence: await ctx.db.query("activityEvidence").unique(),
+      overview: await learningPlanOverview(ctx, {
+        userId: ids.userId,
+        learningProfileId: ids.learningProfileId,
+        localDate: LOCAL_DATE,
+        timeZone: "UTC",
+        now: NOW,
+      }),
+    }));
+
+    expect(result.activity?.status).toBe("pending");
+    expect(result.evidence).toMatchObject({ attribution: "unplanned", credits: 1.5 });
+    expect(result.overview.plan?.alsoCompleted).toEqual([
+      expect.objectContaining({ title: "Speak with L2", detail: "Open conversation" }),
+    ]);
+  });
 });

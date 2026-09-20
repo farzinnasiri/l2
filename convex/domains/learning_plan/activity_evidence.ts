@@ -89,6 +89,7 @@ export async function recordActivityEvidence(
     launchKind: ActivityEvidenceLaunchKind;
     credits: number;
     occurredAt: number;
+    allowPlanReconciliation?: boolean;
   },
 ) {
   const existing = await ctx.db
@@ -108,7 +109,10 @@ export async function recordActivityEvidence(
     explicitActivity,
   });
   const activities = plan ? await liveLearningPlanActivities(ctx, plan._id) : [];
-  const activity = explicitActivity ?? compatibleActivity(activities, input);
+  const activity = explicitActivity
+    ?? (input.allowPlanReconciliation === false
+      ? null
+      : compatibleActivity(activities, input));
   const attribution: EvidenceAttribution = explicitActivity
     ? "explicit"
     : activity
