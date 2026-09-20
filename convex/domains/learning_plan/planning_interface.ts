@@ -34,7 +34,7 @@ export const get = query({
   handler: async (ctx, { learningProfileId, includeConversation = true }) => {
     await requireCompletedLearningProfile(ctx, learningProfileId);
     const agreement = await agreementFor(ctx, learningProfileId);
-    const [turns, attempts] = await Promise.all([
+    const [turns, attempts, latestPlanVersion] = await Promise.all([
       includeConversation ? ctx.db
         .query("learningPlanTurns")
         .withIndex("by_learningProfileId_and_conversationId", (q) =>
@@ -51,8 +51,24 @@ export const get = query({
         )
         .order("desc")
         .take(20),
+      agreement?.agreed
+        ? ctx.db
+            .query("learningPlanVersions")
+            .withIndex("by_learningProfileId", (q) =>
+              q.eq("learningProfileId", learningProfileId),
+            )
+            .order("desc")
+            .first()
+        : Promise.resolve(null),
     ]);
-    return { agreement, turns: turns.reverse(), attempts };
+    return {
+      agreement,
+      turns: turns.reverse(),
+      attempts,
+      // The conversation that last saved a plan. A later Start over increments
+      // agreement.conversationId without replacing the active goals.
+      agreedPlanConversationId: latestPlanVersion?.conversationId ?? null,
+    };
   },
 });
 

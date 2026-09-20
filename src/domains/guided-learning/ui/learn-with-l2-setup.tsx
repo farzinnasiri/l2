@@ -96,19 +96,30 @@ const communicationIcons: Record<string, LucideIcon> = {
 function Choice(
   props: React.ComponentProps<"button"> & { selected?: boolean },
 ) {
-  const { selected, className, ...buttonProps } = props;
+  const { selected, className, children, ...buttonProps } = props;
   return (
     <button
       {...buttonProps}
       aria-pressed={selected}
       className={cn(
-        "min-w-0 rounded-2xl border p-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-45",
+        "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border p-3 text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 enabled:active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:enabled:active:scale-100",
         selected
-          ? "border-primary bg-primary-soft ring-1 ring-primary/20"
-          : "border-border/60 bg-muted/25 enabled:hover:bg-muted/40",
+          ? "border-primary/40 bg-primary-soft text-primary-soft-foreground shadow-sm ring-1 ring-primary/15"
+          : "border-border/60 bg-background enabled:hover:border-border enabled:hover:bg-muted/35",
         className,
       )}
-    />
+    >
+      <span className="min-w-0">{children}</span>
+      {selected ? (
+        <span
+          data-selection-indicator
+          aria-hidden="true"
+          className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm"
+        >
+          <Check className="size-3.5" strokeWidth={2.75} />
+        </span>
+      ) : null}
+    </button>
   );
 }
 

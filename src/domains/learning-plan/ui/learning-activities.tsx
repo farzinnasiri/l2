@@ -10,13 +10,24 @@ import {
 import Link from "next/link";
 import {
   ArrowRight,
+  BookOpenText,
+  Brain,
   Check,
   ChevronDown,
   Circle,
   Flag,
+  Headphones,
+  Image,
+  LibraryBig,
   Loader2,
+  LockKeyhole,
+  MessageCircle,
+  Mic2,
+  Plus,
   RefreshCw,
   RotateCcw,
+  ScanText,
+  type LucideIcon,
 } from "lucide-react";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -51,6 +62,28 @@ export type LearningPlanOverview = FunctionReturnType<
 
 const ENGAGED_PLAN_KEY_PREFIX = "l2:daily-activities-engaged:";
 const COLLAPSED_COMPLETED_GROUPS = 3;
+
+function activityIcon(kind: string): LucideIcon {
+  switch (kind) {
+    case "practice":
+      return Brain;
+    case "reading":
+    case "reading_lab":
+      return BookOpenText;
+    case "roleplay":
+      return MessageCircle;
+    case "guided_learning":
+      return LibraryBig;
+    case "scene_description":
+      return Image;
+    case "capture":
+      return ScanText;
+    case "speaking":
+      return Mic2;
+    default:
+      return Brain;
+  }
+}
 
 export function TodayActivitiesCard({
   overview,
@@ -136,6 +169,7 @@ export function LearningActivities({
   onAdjustCommitment,
   className,
   showOutsideActivity = true,
+  presentation = "default",
 }: {
   overview: LearningPlanOverview;
   coachAvailable?: boolean;
@@ -144,6 +178,7 @@ export function LearningActivities({
   onAdjustCommitment?: (goalId: string, commitmentId: string) => void;
   className?: string;
   showOutsideActivity?: boolean;
+  presentation?: "default" | "island";
 }) {
   const { learningProfileId, language } = useLanguage();
   const args = useMemo(
@@ -160,6 +195,7 @@ export function LearningActivities({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showAllCompleted, setShowAllCompleted] = useState(false);
+  const inIsland = presentation === "island";
 
   // Only activities that complete while you are watching earn the moment.
   // Anything already done when the card mounts is seeded in silently.
@@ -284,14 +320,21 @@ export function LearningActivities({
           !(activity.availability === "coach_window" && !coachAvailable),
       )?.id ?? null;
   return (
-    <div className={cn("mt-5 min-w-0", className)}>
-      <div className="mb-2 flex items-center justify-between gap-3">
+    <div className={cn("mt-5 min-w-0", inIsland && styles.island, className)}>
+      <div
+        className={cn(
+          "mb-2 flex items-center justify-between gap-3",
+          inIsland && styles.planHeading,
+        )}
+      >
         <h3 className="text-sm font-bold">
-          <AdaptiveText id="plan.today" />
+          {inIsland ? "Today’s plan" : <AdaptiveText id="plan.today" />}
         </h3>
-        <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-          <RollingNumber value={plan.completedCount} /> of {plan.totalCount}
-        </span>
+        {!inIsland && (
+          <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+            <RollingNumber value={plan.completedCount} /> of {plan.totalCount}
+          </span>
+        )}
       </div>
       {commitment && (
         <div className="mb-4">
@@ -344,8 +387,16 @@ export function LearningActivities({
         </div>
       )}
       {groups.map((group) => (
-        <div key={group.key} className="mb-3">
-          <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
+        <div
+          key={group.key}
+          className={cn("mb-3", inIsland && styles.activityGroup)}
+        >
+          <div
+            className={cn(
+              "mb-1 flex items-center justify-between text-[11px] font-semibold text-muted-foreground",
+              inIsland && styles.groupLabel,
+            )}
+          >
             <span>
               {group.copyId ? <AdaptiveText id={group.copyId} /> : group.label}
             </span>
@@ -357,7 +408,12 @@ export function LearningActivities({
               </span>
             )}
           </div>
-          <ul className="divide-y divide-border/60 border-y border-border/60">
+          <ul
+            className={cn(
+              "divide-y divide-border/60 border-y border-border/60",
+              inIsland && styles.activityList,
+            )}
+          >
             {group.activities.map((activity) => {
               const completed = activity.status === "completed";
               const completing = celebratingIds.includes(String(activity.id));
@@ -366,6 +422,7 @@ export function LearningActivities({
                 !coachAvailable &&
                 !completed;
               const href = activity.href ?? "#";
+              const ActivityIcon = activityIcon(activity.launchKind);
               const activityText = (
                 <>
                   <span
@@ -388,6 +445,7 @@ export function LearningActivities({
                   key={activity.id}
                   className={cn(
                     "group relative flex min-h-14 items-center gap-3 py-2",
+                    inIsland && styles.activityRow,
                     completed && styles.activityRowCompleted,
                     completing && styles.rowCompleting,
                   )}
@@ -396,6 +454,7 @@ export function LearningActivities({
                   <span
                     className={cn(
                       "relative grid size-7 shrink-0 place-items-center overflow-hidden rounded-full border",
+                      inIsland && styles.completionMarker,
                       completed
                         ? "border-primary text-primary-foreground"
                         : activity.id === nextActivityId
@@ -417,14 +476,29 @@ export function LearningActivities({
                       )}
                     </span>
                   </span>
+                  {inIsland && (
+                    <span className={styles.activityIcon} aria-hidden="true">
+                      <ActivityIcon className="size-4" />
+                    </span>
+                  )}
                   {completed ? (
-                    <span className="min-w-0 flex-1 py-1">{activityText}</span>
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 py-1",
+                        inIsland && styles.activityText,
+                      )}
+                    >
+                      {activityText}
+                    </span>
                   ) : (
                     <Link
                       href={locked ? "#" : href}
                       aria-disabled={locked}
                       onClick={(event) => locked && event.preventDefault()}
-                      className="min-w-0 flex-1 rounded-sm py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={cn(
+                        "min-w-0 flex-1 rounded-sm py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        inIsland && styles.activityText,
+                      )}
                     >
                       {activityText}
                     </Link>
@@ -445,7 +519,10 @@ export function LearningActivities({
                             activityId: activity.id as Id<"masteryMissions">,
                           }).finally(() => setBusyId(null));
                         }}
-                        className="group/swap inline-flex min-h-11 items-center gap-1 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className={cn(
+                          "group/swap inline-flex min-h-11 items-center gap-1 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          inIsland && styles.swapButton,
+                        )}
                       >
                         <RotateCcw
                           className={cn(
@@ -468,9 +545,16 @@ export function LearningActivities({
                           ? `${activity.title} opens during a coach availability window`
                           : `Open ${activity.title}`
                       }
-                      className="group/open grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className={cn(
+                        "group/open grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        inIsland && styles.openActivity,
+                      )}
                     >
-                      <ArrowRight className="size-4 transition-transform duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] group-hover/open:translate-x-0.5" />
+                      {locked ? (
+                        <LockKeyhole className="size-4" />
+                      ) : (
+                        <ArrowRight className="size-4 transition-transform duration-[var(--duration-ui)] ease-[var(--ease-out-quint)] group-hover/open:translate-x-0.5" />
+                      )}
                     </Link>
                   )}
                 </li>
@@ -480,39 +564,60 @@ export function LearningActivities({
         </div>
       ))}
       {alsoCompleted.length > 0 && (
-        <div className="mb-3">
-          <div className="mb-1 text-[11px] font-semibold text-muted-foreground">
+        <div className={cn("mb-3", inIsland && styles.activityGroup)}>
+          <div
+            className={cn(
+              "mb-1 text-[11px] font-semibold text-muted-foreground",
+              inIsland && styles.groupLabel,
+            )}
+          >
             Also completed today
           </div>
-          <ul className="divide-y divide-border/60 border-y border-border/60">
-            {visibleAlsoCompleted.map((activity) => (
-              <li
-                key={activity.id}
-                className="flex min-h-14 items-center gap-3 py-2"
-              >
-                <span className="grid size-7 shrink-0 place-items-center rounded-full border border-primary bg-primary text-primary-foreground">
-                  <Check className="size-4" />
-                </span>
-                <span className="min-w-0 flex-1 py-1">
-                  <span className="block truncate text-sm font-semibold">
-                    {activity.title}
+          <ul
+            className={cn(
+              "divide-y divide-border/60 border-y border-border/60",
+              inIsland && styles.activityList,
+            )}
+          >
+            {visibleAlsoCompleted.map((activity) => {
+              const ActivityIcon = activityIcon(activity.launchKind);
+              return (
+                <li
+                  key={activity.id}
+                  className={cn(
+                    "flex min-h-14 items-center gap-3 py-2",
+                    inIsland && styles.activityRow,
+                  )}
+                >
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full border border-primary bg-primary text-primary-foreground">
+                    <Check className="size-4" />
                   </span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {activity.detail ??
-                      (activity.launchKind === "capture"
-                        ? `${activity.count} ${activity.count === 1 ? "term" : "terms"} captured`
-                        : activity.count === 1
-                          ? "1 completed activity"
-                          : `${activity.count} completed activities`)}
+                  {inIsland && (
+                    <span className={styles.activityIcon} aria-hidden="true">
+                      <ActivityIcon className="size-4" />
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1 py-1">
+                    <span className="block truncate text-sm font-semibold">
+                      {activity.title}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {activity.detail ??
+                        (activity.launchKind === "capture"
+                          ? `${activity.count} ${activity.count === 1 ? "term" : "terms"} captured`
+                          : activity.count === 1
+                            ? "1 completed activity"
+                            : `${activity.count} completed activities`)}
+                    </span>
                   </span>
-                </span>
-                {activity.count > 1 && activity.launchKind !== "capture" && (
-                  <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
-                    {activity.count}
-                  </span>
-                )}
-              </li>
-            ))}
+                  {activity.count > 1 && activity.launchKind !== "capture" && (
+                    <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
+                      {activity.count}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           {groupedAlsoCompleted.length > COLLAPSED_COMPLETED_GROUPS && (
             <button
@@ -534,6 +639,25 @@ export function LearningActivities({
           )}
         </div>
       )}
+      {inIsland && plan.baseComplete && !plan.supplementalAdded && (
+        <div className={styles.addMoreRow}>
+          <Button
+            size="sm"
+            variant="ghost"
+            className={styles.addMoreButton}
+            onClick={() =>
+              learningProfileId &&
+              void addMore({
+                learningProfileId,
+                planId: plan.id as Id<"masteryPlans">,
+              })
+            }
+          >
+            <Plus className="size-4" /> Add another activity
+          </Button>
+          <span>Only if you want more today.</span>
+        </div>
+      )}
       {showOutsideActivity && learningProfileId && args && (
         <OutsideL2Activity
           summary={overview.outsideL2}
@@ -543,26 +667,64 @@ export function LearningActivities({
             timeZone: args.timeZone,
             languageLabel: LANGUAGES[language].label,
           }}
+          trigger={
+            inIsland ? (
+              <button
+                type="button"
+                className={styles.outsideCard}
+                aria-label={`Add time spent with ${LANGUAGES[language].label}`}
+              >
+                <span className={styles.outsideIcon}>
+                  <Headphones className="size-5" />
+                </span>
+                <span className={styles.outsideContent}>
+                  <strong>Spend time with {LANGUAGES[language].label}</strong>
+                  <small>
+                    {overview.outsideL2.durationMinutes > 0
+                      ? `${overview.outsideL2.durationMinutes} min added today`
+                      : overview.outsideL2.suggestedMinutes > 0
+                        ? `About ${overview.outsideL2.suggestedMinutes} min today`
+                        : "Bring the language into your day"}
+                  </small>
+                  <span className={styles.exposureProgress} aria-hidden="true">
+                    {Array.from({ length: 8 }, (_, index) => (
+                      <i
+                        key={index}
+                        data-filled={
+                          index < Math.round(overview.outsideL2.progress * 8)
+                        }
+                      />
+                    ))}
+                  </span>
+                </span>
+                <span className={styles.outsideAdd}>
+                  <Plus className="size-4" /> Add
+                </span>
+              </button>
+            ) : undefined
+          }
         />
       )}
-      <div className="mt-2 flex items-center justify-between gap-3">
-        <span />
-        {plan.baseComplete && !plan.supplementalAdded && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() =>
-              learningProfileId &&
-              void addMore({
-                learningProfileId,
-                planId: plan.id as Id<"masteryPlans">,
-              })
-            }
-          >
-            Add more
-          </Button>
-        )}
-      </div>
+      {!inIsland && (
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <span />
+          {plan.baseComplete && !plan.supplementalAdded && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                learningProfileId &&
+                void addMore({
+                  learningProfileId,
+                  planId: plan.id as Id<"masteryPlans">,
+                })
+              }
+            >
+              Add more
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

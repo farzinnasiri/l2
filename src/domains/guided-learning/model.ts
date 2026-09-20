@@ -46,11 +46,11 @@ export type GuidedLearningTurn = {
     contextKey: string;
     contextFamily: GuidedLearningContextFamily;
   };
-  assessments?: GuidedLearningRequirementAssessment[];
-  nextTask?: GuidedLearningTask | null;
+  assessments: GuidedLearningRequirementAssessment[];
+  nextTask: GuidedLearningTask | null;
   nextGoal: string;
   completed: boolean;
-  completionProposal?: GuidedLearningCompletionProposal;
+  completionProposal: GuidedLearningCompletionProposal;
 };
 
 export type GuidedLearningReview = {

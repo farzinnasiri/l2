@@ -19,6 +19,8 @@ const server = vi.hoisted(() => ({
   send: vi.fn(),
   restart: vi.fn(),
   agreed: false,
+  conversationId: undefined as number | undefined,
+  agreedPlanConversationId: null as number | null,
   subscriptions: new Map<string, unknown>(),
 }));
 const multiline =
@@ -44,6 +46,7 @@ vi.mock("convex/react", () => ({
       ? {
           agreement: {
             revision: 1,
+            conversationId: server.conversationId,
             reply,
             proposal: null,
             agreed: server.agreed
@@ -87,6 +90,7 @@ vi.mock("convex/react", () => ({
           },
           turns,
           attempts: [],
+          agreedPlanConversationId: server.agreedPlanConversationId,
         }
       : [];
   },
@@ -123,6 +127,8 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   server.agreed = false;
+  server.conversationId = undefined;
+  server.agreedPlanConversationId = null;
   server.restart.mockReset();
   server.subscriptions.clear();
 });
@@ -198,7 +204,10 @@ it("loads the current conversation only when opened and saved plans on demand", 
 
 it("keeps start over local until the learner chooses goals and continues", async () => {
   server.agreed = true;
-  server.restart.mockResolvedValue(null);
+  server.restart.mockImplementation(async () => {
+    server.conversationId = (server.conversationId ?? 0) + 1;
+    return null;
+  });
   server.send.mockResolvedValue(reply);
   const onOpenChange = vi.fn();
   const view = openPlanning({ onOpenChange });
@@ -243,6 +252,7 @@ it("keeps start over local until the learner chooses goals and continues", async
       selectedAmbitions: ["Try something completely different"],
     }),
   );
+  expect(screen.queryByRole("article", { name: "Current plan" })).toBeNull();
 });
 
 it("preserves literal messages and the learner's next draft when an earlier send fails", async () => {
@@ -298,6 +308,37 @@ it("attaches an update to the exact dated commitment", async () => {
   expect(savedStatus?.textContent).toContain(
     "Ask a colleague for one unprepared question",
   );
+});
+
+it("does not pin the current plan in a replacement conversation", () => {
+  server.agreed = true;
+  server.conversationId = 1;
+  openPlanning();
+  expect(screen.queryByRole("article", { name: "Current plan" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Saved plans" })).toBeTruthy();
+});
+
+it("still shows the current plan when asking for help after starting over", () => {
+  server.agreed = true;
+  server.conversationId = 1;
+  openPlanning({
+    request: {
+      key: "help-after-restart",
+      learningProfileId: "profile" as Id<"learningProfiles">,
+      goalId: "work",
+      commitmentId: "answer-live-question",
+      intent: "help",
+    },
+  });
+  expect(screen.getByRole("article", { name: "Current plan" })).toBeTruthy();
+});
+
+it("keeps the current plan when this conversation produced it", () => {
+  server.agreed = true;
+  server.conversationId = 1;
+  server.agreedPlanConversationId = 1;
+  openPlanning();
+  expect(screen.getByRole("article", { name: "Current plan" })).toBeTruthy();
 });
 
 it("keeps the latest agreed plan in the planning conversation", () => {

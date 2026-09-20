@@ -25,7 +25,7 @@ import type {
   GuidedLearningTurn,
 } from "@/domains/guided-learning/model";
 
-const guidedLearningTurnSchema = z.object({
+export const guidedLearningTurnSchema = z.object({
   message: z.string().min(1),
   phase: z.enum(["check", "show", "try", "use", "takeaway"]),
   support: z.enum(["high", "medium", "low"]),
@@ -40,7 +40,7 @@ const guidedLearningTurnSchema = z.object({
     requirementId: z.string(),
     result: z.enum(["not_assessed", "struggling", "supported", "independent"]),
     observation: z.string(),
-  })).optional(),
+  })),
   nextTask: z.object({
     id: z.string(),
     instruction: z.string(),
@@ -48,13 +48,13 @@ const guidedLearningTurnSchema = z.object({
     contextKey: z.string(),
     contextFamily: z.enum(["transaction", "schedule", "personal", "work", "travel", "social", "service", "narrative", "instruction", "comparison", "other"]),
     answerRevealing: z.boolean(),
-  }).nullable().optional(),
+  }).nullable(),
   nextGoal: z.string(),
   completed: z.boolean(),
-  completionProposal: z.enum(["continue", "completion_check", "pause", "end_incomplete"]).optional(),
+  completionProposal: z.enum(["continue", "completion_check", "pause", "end_incomplete"]),
 });
 
-export const GUIDED_LEARNING_TEACHING_PROMPT_VERSION = "2026-09-16.1";
+export const GUIDED_LEARNING_TEACHING_PROMPT_VERSION = "2026-09-20.1";
 
 export type GuidedLearningRuntimeMessage = {
   id?: string;
@@ -261,6 +261,7 @@ HOW TO FILL THE EVIDENCE FIELDS
 - After an independent success, check the capability in a different context family so that success is not based on one rehearsed situation.
 - Set completed true only when this teaching session should end. The app will separately verify whether enough evidence exists.
 - nextGoal is a private, concise description of what the next turn should test or reinforce.
+- Legacy sessions have no requirement scope. For them, return an empty assessments array, set nextTask to null, and use completionProposal "continue" until completed is true, then use "completion_check".
 
 ${openingInstruction}`;
 }

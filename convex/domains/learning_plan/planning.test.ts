@@ -312,6 +312,8 @@ describe("Coordinated learning goals", () => {
     expect(restarted.agreement?.agreed).toEqual(coordinatedPlan());
     expect(restarted.agreement?.proposal).toBeNull();
     expect(restarted.agreement?.reply.understanding.goals).toEqual([]);
+    expect(restarted.agreement?.conversationId).toBe(1);
+    expect(restarted.agreedPlanConversationId).toBeNull();
     const history = await learner.query(planning.conversation, {
       learningProfileId,
       paginationOpts: { numItems: 20, cursor: null },
@@ -343,10 +345,13 @@ describe("Coordinated learning goals", () => {
       learningProfileId,
       expectedRevision: 4,
     });
-    expect(
-      (await learner.query(planning.get, { learningProfileId, includeConversation: true })).agreement
-        ?.agreed?.title,
-    ).toBe("A new direction");
+    const replaced = await learner.query(planning.get, {
+      learningProfileId,
+      includeConversation: true,
+    });
+    expect(replaced.agreement?.agreed?.title).toBe("A new direction");
+    expect(replaced.agreement?.conversationId).toBe(1);
+    expect(replaced.agreedPlanConversationId).toBe(1);
     const newHistory = await learner.query(planning.conversation, {
       learningProfileId,
       paginationOpts: { numItems: 20, cursor: null },

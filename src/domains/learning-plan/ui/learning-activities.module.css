@@ -28,18 +28,19 @@
   opacity: 0;
   /* Ambient light only — no zero-blur spread, which would read as a hard outline. */
   box-shadow:
-    0 0 var(--daily-activities-glow-radius) color-mix(
-      in oklch,
-      var(--daily-activities-glow-color) var(--daily-activities-glow-strength),
-      transparent
-    ),
-    calc(var(--daylight-x) * -6px)
-    calc(4px + var(--daylight-elevation) * 6px)
-    calc(var(--daily-activities-glow-radius) * 1.6) color-mix(
-      in oklch,
-      var(--daily-activities-glow-color) var(--daily-activities-glow-strength),
-      transparent
-    );
+    0 0 var(--daily-activities-glow-radius)
+      color-mix(
+        in oklch,
+        var(--daily-activities-glow-color) var(--daily-activities-glow-strength),
+        transparent
+      ),
+    calc(var(--daylight-x) * -6px) calc(4px + var(--daylight-elevation) * 6px)
+      calc(var(--daily-activities-glow-radius) * 1.6)
+      color-mix(
+        in oklch,
+        var(--daily-activities-glow-color) var(--daily-activities-glow-strength),
+        transparent
+      );
   transition:
     opacity var(--duration-ui) var(--ease-out-quint),
     box-shadow var(--duration-surface) var(--ease-out-quint);
@@ -54,8 +55,13 @@
 }
 
 @keyframes daily-activities-attention {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.68; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.68;
+  }
 }
 
 /* After the bounded arrival pulse, this carries the persistent "do this one" signal. */
@@ -143,6 +149,207 @@
   animation: activity-row-settle 420ms var(--ease-out-quint);
 }
 
+.island {
+  --activity-row-gutter: 12px;
+}
+
+.planHeading {
+  margin-bottom: 7px;
+  padding-inline: 2px;
+}
+
+.planHeading h3 {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.activityGroup {
+  margin-bottom: 16px;
+}
+
+.groupLabel {
+  min-height: 20px;
+  margin-bottom: 3px;
+  padding-inline: 2px;
+}
+
+.activityList {
+  overflow: hidden;
+  border: 1px solid var(--today-structure, var(--border));
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.activityList > li + li {
+  border-color: var(--today-structure, var(--border));
+}
+
+.activityRow {
+  min-height: 68px;
+  gap: 11px;
+  padding: 9px var(--activity-row-gutter);
+}
+
+.completionMarker {
+  width: 24px;
+  height: 24px;
+}
+
+.activityIcon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--primary-surface);
+  color: var(--primary);
+}
+
+.activityText {
+  min-width: 0;
+}
+
+.swapButton {
+  min-height: 34px;
+  border: 1px solid var(--today-structure, var(--border));
+  border-radius: 999px;
+  background: var(--card);
+  padding-inline: 10px;
+}
+
+.swapButton:hover:not(:disabled) {
+  border-color: color-mix(in oklch, var(--primary) 30%, var(--border));
+  background: var(--primary-surface);
+}
+
+.openActivity {
+  width: 36px;
+  height: 36px;
+}
+
+.addMoreRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 16px;
+  border-top: 1px solid var(--today-structure, var(--border));
+  padding: 12px 2px 0;
+}
+
+.addMoreRow > span {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.addMoreButton {
+  gap: 6px;
+  padding-inline: 8px;
+  color: var(--primary);
+}
+
+.outsideCard {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  width: 100%;
+  min-height: 116px;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid var(--today-structure, var(--border));
+  border-radius: 16px;
+  background: var(--card);
+  padding: 18px;
+  text-align: left;
+  transition:
+    border-color var(--duration-fast) var(--ease-out-quint),
+    transform var(--duration-fast) var(--ease-out-quint);
+}
+
+.outsideCard:hover {
+  border-color: color-mix(in oklch, var(--primary) 48%, var(--border));
+}
+
+.outsideCard:active {
+  transform: scale(0.99);
+}
+
+.outsideCard:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.outsideIcon {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--primary) 14%, var(--card));
+  color: var(--primary);
+}
+
+.outsideContent {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+
+.outsideContent strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.outsideContent small {
+  margin-top: 3px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.exposureProgress {
+  display: flex;
+  gap: 5px;
+  margin-top: 12px;
+}
+
+.exposureProgress i {
+  width: 7px;
+  height: 18px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--muted-foreground) 12%, transparent);
+}
+
+.exposureProgress i[data-filled="true"] {
+  background: var(--primary);
+}
+
+.outsideAdd {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  min-height: 36px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 @keyframes activity-row-settle {
   0%,
   100% {
@@ -161,6 +368,61 @@
   .titleCompleting::after,
   .rowCompleting {
     animation: none;
+  }
+
+  .outsideCard {
+    transition: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .island {
+    --activity-row-gutter: 10px;
+  }
+
+  .activityRow {
+    min-height: 64px;
+    gap: 9px;
+  }
+
+  .activityIcon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .outsideCard {
+    min-height: 108px;
+    gap: 10px;
+    padding: 15px 13px;
+  }
+
+  .outsideIcon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .outsideAdd {
+    padding-inline: 11px;
+  }
+
+  .addMoreRow {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .activityIcon {
+    display: none;
+  }
+
+  .outsideIcon {
+    display: none;
+  }
+
+  .outsideContent strong {
+    font-size: 13px;
   }
 }
 

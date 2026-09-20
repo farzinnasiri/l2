@@ -135,6 +135,7 @@ export function PlanWithL2({
   const [focusedCommitmentId, setFocusedCommitmentId] = useState<
     string | undefined
   >();
+  const [revisingAgreedPlan, setRevisingAgreedPlan] = useState(false);
   const [openingStep, setOpeningStep] = useState<"choose" | "add">("choose");
   const [restartPending, setRestartPending] = useState(false);
   const [selectedIdeas, setSelectedIdeas] = useState<string[]>([]);
@@ -172,6 +173,16 @@ export function PlanWithL2({
   const agreed = agreement?.agreed;
   const isChoosingGoals =
     (restartPending || isNewConversation) && openingStep === "choose";
+  const currentPlanIsFromThisConversation =
+    (agreement?.conversationId ?? null) ===
+    (snapshot?.agreedPlanConversationId ?? null);
+  const showCurrentPlan =
+    !agreement?.proposal &&
+    Boolean(agreed) &&
+    !pending &&
+    !isChoosingGoals &&
+    !focusedCommitmentId &&
+    (currentPlanIsFromThisConversation || revisingAgreedPlan);
   const visibleTurns = restartPending ? [] : turns;
   const showPending =
     pending && !turns.some((turn) => turn.requestId === pendingRequestId);
@@ -198,6 +209,7 @@ export function PlanWithL2({
     handledCommitmentRequest.current = conversationRequest.key;
     setRestartPending(false);
     setShowHistory(false);
+    setRevisingAgreedPlan(conversationRequest.intent === "help");
     if (conversationRequest.intent === "conversation") {
       onRequestHandled?.();
       return;
@@ -249,6 +261,7 @@ export function PlanWithL2({
     setSelectedIdeas([]);
     setCustomGoals([]);
     setOpeningStep("choose");
+    setRevisingAgreedPlan(false);
   }, [open]);
   useLayoutEffect(() => {
     if (!input.current) return;
@@ -438,9 +451,17 @@ export function PlanWithL2({
         targetDate,
         expectedRevision: agreement.revision,
       });
-    } catch {
+    } catch (failure) {
+      const message =
+        failure instanceof Error ? failure.message : String(failure);
       setError(
-        "The date could not be saved. Please try again with the latest proposal.",
+        message.includes("PLANNING_REVISION_CONFLICT")
+          ? "Your plan changed in another window. Review the latest version, then try again."
+          : message.includes("after its goal date")
+            ? "That date is earlier than a step on this goal. Choose a date on or after the last step, or ask L2 to adjust the steps."
+            : message.includes("calendar date")
+              ? "Choose a valid calendar date."
+              : "The date could not be saved. Please try again with the latest proposal.",
       );
     } finally {
       setBusy(false);
@@ -505,6 +526,7 @@ export function PlanWithL2({
     setReportedCommitmentId(undefined);
     setCheckInCommitmentId(undefined);
     setFocusedCommitmentId(undefined);
+    setRevisingAgreedPlan(true);
     setDraft(
       (current) =>
         current ||
@@ -529,6 +551,7 @@ export function PlanWithL2({
     request.current = null;
     setError(null);
     setShowHistory(false);
+    setRevisingAgreedPlan(false);
   }
 
   if (!open) return null;
@@ -543,6 +566,7 @@ export function PlanWithL2({
     setReportedCommitmentId(undefined);
     setCheckInCommitmentId(undefined);
     setFocusedCommitmentId(undefined);
+    setRevisingAgreedPlan(false);
     onOpenChange(false);
   }
 
@@ -806,20 +830,16 @@ export function PlanWithL2({
                     onChangeDate={updateDate}
                   />
                 )}
-                {!agreement?.proposal &&
-                  agreed &&
-                  !pending &&
-                  !isChoosingGoals &&
-                  !focusedCommitmentId && (
-                    <PlanningDraftView
-                      plan={agreed}
-                      mode="agreed"
-                      busy={busy || recording.isRecording || transcribing}
-                      onReport={checkInCommitment}
-                      onNeedHelp={askForHelp}
-                      attempts={snapshot?.attempts ?? []}
-                    />
-                  )}
+                {showCurrentPlan && agreed && (
+                  <PlanningDraftView
+                    plan={agreed}
+                    mode="agreed"
+                    busy={busy || recording.isRecording || transcribing}
+                    onReport={checkInCommitment}
+                    onNeedHelp={askForHelp}
+                    attempts={snapshot?.attempts ?? []}
+                  />
+                )}
               </div>
             )}
           </div>

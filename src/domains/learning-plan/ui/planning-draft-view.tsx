@@ -268,6 +268,20 @@ export function PlanningDraftView({
                 const goalCommitments = commitments.filter(
                   (commitment) => commitment.goalId === goal.id,
                 );
+                const latestStepDate = goalCommitments.reduce<string | null>(
+                  (latest, commitment) => {
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(commitment.targetDate)) {
+                      return latest;
+                    }
+                    return !latest || commitment.targetDate > latest
+                      ? commitment.targetDate
+                      : latest;
+                  },
+                  null,
+                );
+                const dateTooSoon = Boolean(
+                  date && latestStepDate && date < latestStepDate,
+                );
                 return (
                   <section key={goal.id}>
                     <button
@@ -387,6 +401,7 @@ export function PlanningDraftView({
                                   type="date"
                                   aria-label={`Target date for ${goal.title}`}
                                   value={date}
+                                  min={latestStepDate ?? undefined}
                                   required
                                   disabled={busy}
                                   onChange={(event) =>
@@ -398,11 +413,25 @@ export function PlanningDraftView({
                                   type="submit"
                                   size="sm"
                                   disabled={
-                                    busy || !date || date === goal.targetDate
+                                    busy ||
+                                    !date ||
+                                    date === goal.targetDate ||
+                                    dateTooSoon
                                   }
                                 >
                                   Save date
                                 </Button>
+                                {dateTooSoon && latestStepDate && (
+                                  <p className="basis-full text-xs text-muted-foreground">
+                                    The last step is{" "}
+                                    {formatGoalDate(latestStepDate).replace(
+                                      /^By /,
+                                      "",
+                                    )}
+                                    . Pick that day or later, or ask L2 to
+                                    adjust the steps.
+                                  </p>
+                                )}
                               </form>
                             )}
                           </div>
