@@ -6,7 +6,7 @@ describe("phrase-pack consent", () => {
     const request = { place: "Saturday's produce stalls near home", count: 10, label: "Market" };
     const history = [{ role: "assistant", content: "Ne vuoi altre?", phrasePackOffer: request }];
     for (const reply of ["siii", "ja", "oui", "ok do it"]) expect(inferPhrasePackRequest(history, reply)).toEqual(request);
-    for (const reply of ["nein", "why?", "just practice", "save them", ""]) expect(inferPhrasePackRequest(history, reply)).toBeUndefined();
+    for (const reply of ["nein", "why?", "just practice", "save them", "", "I had something else in mind", "Not for now", "No, I had a different situation in mind."]) expect(inferPhrasePackRequest(history, reply)).toBeUndefined();
     expect(inferPhrasePackRequest([{ role: "assistant", content: "Would you like to practice?" }], "yes")).toBeUndefined();
   });
 

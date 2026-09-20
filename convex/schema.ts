@@ -1260,6 +1260,7 @@ export default defineSchema({
     expression: v.optional(l2ExpressionValidator),
     ui: v.optional(chatMessageUiValidator),
     phrasePackOffer: v.optional(phrasePackRequestValidator),
+    suggestions: v.optional(v.array(v.string())),
     sequence: v.optional(v.number()),
     clientTurnId: v.optional(v.string()),
     quickAction: v.optional(coachQuickActionValidator),

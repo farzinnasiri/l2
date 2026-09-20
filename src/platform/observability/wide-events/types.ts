@@ -79,6 +79,7 @@ export type WideEventType =
   | "chat_session_create"
   | "chat_message_send"
   | "chat_quick_action"
+  | "chat_suggestion_select"
   | "chat_focus_attach"
   | "chat_focus_remove"
   | "chat_focus_opening"

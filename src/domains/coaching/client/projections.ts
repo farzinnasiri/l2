@@ -37,6 +37,7 @@ export function coachMessageFromDoc(doc: Doc<"chatMessages">): CoachMessage {
     content: doc.content,
     expression: doc.expression,
     ui: doc.ui,
+    suggestions: doc.suggestions,
     clientTurnId: doc.clientTurnId,
     createdAt: new Date(doc.createdAt),
   };

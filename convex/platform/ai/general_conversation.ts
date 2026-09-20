@@ -10,6 +10,7 @@ import { normalizeTermLabel } from "../../../src/domains/vocabulary/labels";
 const generalConversationReplySchema = z.object({
   message: z.string().min(1).describe("The conversational reply shown to the learner. Never include JSON, phrase lists, or expression metadata in this text."),
   expression: z.enum(L2_EXPRESSIONS).nullable().describe("A new visible L2 face expression, or null when the face should remain unchanged."),
+  suggestions: z.array(z.string().trim().min(1).max(100)).min(2).max(4).nullable().describe("Optional 2-4 distinct short replies the learner can tap to send verbatim when choosing or authorizing a next action. Include a defer or change-direction option. Null for ordinary conversation, practice answers, or while gathering. Never include tool instructions, hidden actions, or claims on the learner's behalf."),
   phrasePack: z.object({
     place: z.string().min(1).describe("The place or situation the learner named."),
     count: z.number().int().min(6).max(16).describe("How many phrases to gather."),
@@ -23,6 +24,7 @@ export type GeneralConversationReply = {
   expression?: L2Expression;
   phrasePack?: PhrasePackRequest;
   phrasePackOffer?: PhrasePackRequest;
+  suggestions?: string[];
 };
 
 export async function runGeneralConversationTurn(
@@ -51,8 +53,10 @@ export async function runGeneralConversationTurn(
         label: normalizeTermLabel(response.phrasePack.label) ?? response.phrasePack.place.trim().slice(0, 24),
       }
     : undefined;
+  const suggestions = [...new Set(response.suggestions ?? [])];
   return {
     content: response.message.trim(),
+    suggestions: response.phrasePack || suggestions.length < 2 ? undefined : suggestions,
     phrasePackOffer: response.phrasePackOffer ?? undefined,
     expression: response.expression ?? undefined,
     phrasePack: phrasePack?.place ? phrasePack : undefined,

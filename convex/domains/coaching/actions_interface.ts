@@ -439,7 +439,9 @@ const sendTurn = action({
           ].join("\n"),
         }, phraseTools);
       });
-      event.endTiming("ai_call").set("ai_response.length", aiResponse.content.length);
+      event.endTiming("ai_call")
+        .set("ai_response.length", aiResponse.content.length)
+        .set("chat.suggestion_count", args.surface ? 0 : aiResponse.suggestions?.length ?? 0);
 
       const phrasePackRequest = !args.surface
         ? aiResponse.phrasePack
@@ -474,6 +476,7 @@ const sendTurn = action({
               } : undefined,
               coachUi: retrievedPack && !phrasePackRequest ? { kind: "phrase_pack", pack: retrievedPack } : undefined,
               phrasePackOffer: aiResponse.phrasePackOffer,
+              suggestions: args.surface ? undefined : aiResponse.suggestions,
               quickAction: args.quickAction,
               accessClaimId: reservation.claimId,
               showInHistory: args.surface ? false : undefined,

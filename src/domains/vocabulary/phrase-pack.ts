@@ -95,6 +95,7 @@ function collapsed(value: string) {
 function isRefusal(value: string) { return REFUSAL.test(collapsed(value)); }
 function acceptedOffer(value: string) {
   if (!value.trim() || isRefusal(value) || /[?？]/.test(value) || /\b(practice|save|library|praticare|esercitare|salva|salvare|üben|speichern|pratiquer|enregistrer)\b/i.test(value)) return false;
+  if (/\b(something else|different|instead|not for now)\b/i.test(value)) return false;
   if (/^(what|why|how|quando|pourquoi|warum|come|was|comment)\b/i.test(value.trim())) return false;
   return value.trim().split(/\s+/).length <= 8;
 }

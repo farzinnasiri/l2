@@ -130,6 +130,8 @@ import { usePlanCommitmentLink } from "./use-plan-commitment-link";
 import { composerIdlePromptPool, shuffleIdlePrompts } from "@/domains/coaching/composer-idle-prompts";
 import { useComposerTypewriter } from "@/domains/coaching/ui/use-composer-typewriter";
 import welcomeStyles from "./chat-welcome.module.css";
+import { homeChatSuggestions, latestChatSuggestions } from "../chat-suggestions";
+import { ChatSuggestions } from "./chat-suggestions";
 import { TriggerMorph } from "@/components/ui/trigger-morph";
 import { ScheduleReviewSurface } from "@/domains/coach-access/ui/schedule-review-experience";
 import { localDateContext } from "@/platform/local-date";
@@ -154,6 +156,7 @@ interface DisplayMessage {
     clientTurnId?: string;
     expression?: L2Expression;
     ui?: CoachMessage["ui"];
+    suggestions?: string[];
 }
 
 type RoleplayCanvasMessage = {
@@ -879,6 +882,7 @@ export function CoachWorkspace() {
             content: m.content,
             expression: m.expression,
             ui: m.ui,
+            suggestions: m.suggestions,
             clientTurnId: m.clientTurnId,
         }));
         const lastExpression = [...existingMessages].reverse().find((message) => message.role === "assistant" && message.expression)?.expression;
@@ -894,6 +898,7 @@ export function CoachWorkspace() {
                     message.role === prev[index]?.role &&
                     message.content === prev[index]?.content
                     && message.ui === prev[index]?.ui
+                    && message.suggestions === prev[index]?.suggestions
                 ));
             return isSame ? prev : nextMessages;
         });
@@ -1177,6 +1182,7 @@ export function CoachWorkspace() {
                         isLoading: false,
                         expression: aiMessage.expression,
                         ui: aiMessage.ui,
+                        suggestions: aiMessage.suggestions,
                     };
                 }
                 return m;
@@ -2180,6 +2186,25 @@ export function CoachWorkspace() {
         && !isGuidedLearningActive
         && !isSceneDescriptionActive;
     const isWelcome = showPracticeChooser && messages.length === 0 && !isSending;
+    const homeSuggestions = useMemo(
+        () => homeChatSuggestions(learningProfile?.interests),
+        [learningProfile?.interests],
+    );
+    const canShowSuggestions = activityEntryChecked && !isRoleplayActive
+        && !isGuidedLearningActive && !isReadingLabSurfaceActive && !isSceneDescriptionActive
+        && !speakingOpen && !planningOpen && !input.trim() && !productionTemplate
+        && !isSending && !isProcessing && !isRecording && !isLoadingSession && !hasReachedLimit;
+    const replySuggestions = canShowSuggestions && !isWelcome ? latestChatSuggestions(messages) : [];
+    const selectChatSuggestion = (message: string, index: number) => {
+        if (!canShowSuggestions || generalTurnFlightRef.current) return;
+        const event = createWideEvent("chat_suggestion_select")
+            .set("suggestion.source", isWelcome ? "home" : "reply")
+            .set("suggestion.index", index)
+            .set("coach.session_id", session?.id ?? "new");
+        if (learningProfileId) event.setUser(learningProfileId);
+        event.success().emit();
+        void sendGeneralTurn(message);
+    };
     const idlePrompts = useMemo(
         () => shuffleIdlePrompts(composerIdlePromptPool({
             name: firstName(learner?.displayName) ?? firstName(user?.displayName),
@@ -2972,6 +2997,12 @@ export function CoachWorkspace() {
                             )}
                         </>
                     )}
+                    <ChatSuggestions
+                        suggestions={isWelcome && canShowSuggestions ? homeSuggestions : replySuggestions}
+                        home={isWelcome}
+                        disabled={!canShowSuggestions}
+                        onSelect={selectChatSuggestion}
+                    />
                     <ConversationDockSurface
                         active={showAdaptiveProductionDock || isRoleplayConversationActive || readingLabDockActive || sceneDescriptionDockActive}
                         ariaLabel={isRoleplayConversationActive ? "Roleplay conversation" : readingLabDockActive ? "Reading Lab conversation" : sceneDescriptionDockActive ? "Scene Description conversation" : "Production help"}

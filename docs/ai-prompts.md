@@ -27,7 +27,7 @@ The coaching prompt stack is in `src/domains/coaching/prompts/`:
 - `profile-block.prompt.ts` - learner profile context
 - `adaptive-policy.prompt.ts` - proficiency and learner-specific policy
 - `flow.prompt.ts` - feature and session-specific coaching instructions
-- `general-conversation.prompt.ts` - general chat personality adjustments
+- `general-conversation.prompt.ts` - general chat personality, phrase-pack tool policy, and optional structured suggested replies for action decisions
 - `conversation-recall.prompt.ts` - relevant, source-backed excerpts from earlier ordinary General Conversations
 - `daily-mood.prompt.ts` - same-day, learner-reported mood modulation for General Conversation; the middle response injects no prompt
 - `plan-awareness.prompt.ts` - compact agreed-plan facts for ordinary Home conversation; L2 may answer if asked and may use a quiet language affordance, but must not steer onto the plan

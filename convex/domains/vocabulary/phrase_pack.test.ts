@@ -56,6 +56,29 @@ describe("saving phrases from a conversation", () => {
       }));
       expect(state.messages.filter((message) => message.ui?.kind === "phrase_pack_gathering")).toHaveLength(1);
       expect(state.jobs.filter((job) => job.name.includes("completePhrasePack"))).toHaveLength(1);
+      const gathering = state.messages.find((message) => message.ui?.kind === "phrase_pack_gathering")!;
+      const packMessage = state.messages.find((message) => message.ui?.kind === "phrase_pack")!;
+      if (packMessage.ui?.kind !== "phrase_pack") throw new Error("Expected phrase card");
+      await t.mutation(internal.domains.coaching.interface.resolvePhrasePackMessage, {
+        messageId: gathering._id,
+        pack: packMessage.ui.pack,
+        followUp: "Save these, practice here, or both?",
+      });
+      const completed = await t.run((ctx) => ctx.db.query("chatMessages")
+        .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", gathering.sessionId))
+        .order("desc").first());
+      expect(completed?.suggestions).toHaveLength(3);
+      await learner.mutation(internal.domains.coaching.interface.appendTurn, {
+        coachSessionId, clientTurnId: "practice-choice", expectedTurnCount: 2,
+        learnerContent: "Not now.", coachContent: "We can leave them here.",
+        suggestions: ["Let's talk about something else.", "Let's pause here."],
+      });
+      const turn = await learner.query(internal.domains.coaching.interface.getTurnByClientId, {
+        coachSessionId, clientTurnId: "practice-choice",
+      });
+      expect(turn?.assistantMessage?.suggestions).toEqual([
+        "Let's talk about something else.", "Let's pause here.",
+      ]);
     } finally { vi.useRealTimers(); }
   });
 

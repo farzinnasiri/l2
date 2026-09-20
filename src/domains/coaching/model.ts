@@ -34,6 +34,7 @@ export type CoachMessage = {
   expression?: L2Expression;
   ui?: ChatMessageUi;
   phrasePackOffer?: PhrasePackRequest;
+  suggestions?: string[];
 };
 
 export type CoachTurn = {

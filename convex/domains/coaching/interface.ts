@@ -1,4 +1,5 @@
 import { savedPhrasePackTerms, savePhrasePackTerms } from "../vocabulary/interface";
+import { PHRASE_PACK_SAVE_SUGGESTIONS } from "../../../src/domains/coaching/chat-suggestions";
 import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { internalMutation, internalQuery, mutation, query } from "../../_generated/server";
@@ -472,6 +473,7 @@ const resolvePhrasePackMessage = internalMutation({
       sessionId: message.sessionId,
       role: "assistant",
       content: args.followUp,
+      suggestions: PHRASE_PACK_SAVE_SUGGESTIONS,
       sequence: (latest?.sequence ?? message.sequence ?? 0) + 1,
       createdAt: Date.now(),
     });
@@ -489,6 +491,7 @@ const appendTurn = internalMutation({
     coachExpression: v.optional(l2ExpressionValidator),
     coachUi: v.optional(chatMessageUiValidator),
     phrasePackOffer: v.optional(phrasePackRequestValidator),
+    suggestions: v.optional(v.array(v.string())),
     coachFollowUp: v.optional(v.string()),
     phrasePackGeneration: v.optional(v.object({
       request: phrasePackRequestValidator,

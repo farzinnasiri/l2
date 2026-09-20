@@ -36,6 +36,7 @@ export async function appendCoachTurn(
     coachExpression?: Doc<"chatMessages">["expression"];
     coachUi?: ChatMessageUi;
     phrasePackOffer?: PhrasePackRequest;
+    suggestions?: string[];
     coachFollowUp?: string;
     coachGatheringPlace?: string;
     accessClaimId?: Id<"coachAccessClaims">;
@@ -77,6 +78,7 @@ export async function appendCoachTurn(
     expression: input.coachExpression,
     ui: input.coachUi,
     phrasePackOffer: input.phrasePackOffer,
+    suggestions: input.suggestions,
     sequence: sequence + 1,
     createdAt: now,
   });
