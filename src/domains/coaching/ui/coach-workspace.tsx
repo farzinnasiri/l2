@@ -130,7 +130,8 @@ import { usePlanCommitmentLink } from "./use-plan-commitment-link";
 import { composerIdlePromptPool, shuffleIdlePrompts } from "@/domains/coaching/composer-idle-prompts";
 import { useComposerTypewriter } from "@/domains/coaching/ui/use-composer-typewriter";
 import welcomeStyles from "./chat-welcome.module.css";
-import { homeChatSuggestions, latestChatSuggestions } from "../chat-suggestions";
+import { latestChatSuggestions } from "../chat-suggestions";
+import { useHomeChatSuggestions } from "@/domains/coaching/client/use-home-chat-suggestions";
 import { ChatSuggestions } from "./chat-suggestions";
 import { TriggerMorph } from "@/components/ui/trigger-morph";
 import { ScheduleReviewSurface } from "@/domains/coach-access/ui/schedule-review-experience";
@@ -2186,10 +2187,10 @@ export function CoachWorkspace() {
         && !isGuidedLearningActive
         && !isSceneDescriptionActive;
     const isWelcome = showPracticeChooser && messages.length === 0 && !isSending;
-    const homeSuggestions = useMemo(
-        () => homeChatSuggestions(learningProfile?.interests),
-        [learningProfile?.interests],
-    );
+    const homeSuggestions = useHomeChatSuggestions({
+        learningProfileId,
+        interests: learningProfile?.interests,
+    });
     const canShowSuggestions = activityEntryChecked && !isRoleplayActive
         && !isGuidedLearningActive && !isReadingLabSurfaceActive && !isSceneDescriptionActive
         && !speakingOpen && !planningOpen && !input.trim() && !productionTemplate
@@ -2812,21 +2813,33 @@ export function CoachWorkspace() {
                 (suppressComposerForSetup || planningOpen) && "pointer-events-none",
             )}>
                 <div ref={composerAreaRef} className={cn("mx-auto max-w-3xl relative pointer-events-auto", (suppressComposerForSetup || planningOpen) && "pointer-events-none")}>
-                    {isWelcome && !speakingOpen && <ChatWelcome
-                        data={dashboardData}
-                        expression={welcomeExpression}
-                        proactiveInvitation={activeProactiveInvitation}
-                        proactiveStarting={proactiveStarting}
-                        onAcceptProactive={() => void startProactiveConversation()}
-                        onDismissProactive={dismissProactiveInvitation}
-                        onSupersedeProactive={supersedeProactiveInvitation}
-                        showPlanningInvitation={Boolean(dashboardData)
-                            && FEATURES.COORDINATED_LEARNING_PLAN_ENABLED
-                            && planningStatus?.profileId === learningProfileId
-                            && planningStatus.hasPlan === false}
-                        onOpenPlanning={openPlanningConversation}
-                        onPrompt={(message, quickAction) => void sendGeneralTurn(message, quickAction)}
-                    />}
+                    {isWelcome && !speakingOpen && (
+                        <div className={welcomeStyles.welcomeLead}>
+                            <ChatWelcome
+                                data={dashboardData}
+                                expression={welcomeExpression}
+                                proactiveInvitation={activeProactiveInvitation}
+                                proactiveStarting={proactiveStarting}
+                                onAcceptProactive={() => void startProactiveConversation()}
+                                onDismissProactive={dismissProactiveInvitation}
+                                onSupersedeProactive={supersedeProactiveInvitation}
+                                showPlanningInvitation={Boolean(dashboardData)
+                                    && FEATURES.COORDINATED_LEARNING_PLAN_ENABLED
+                                    && planningStatus?.profileId === learningProfileId
+                                    && planningStatus.hasPlan === false}
+                                onOpenPlanning={openPlanningConversation}
+                                onPrompt={(message, quickAction) => void sendGeneralTurn(message, quickAction)}
+                            />
+                            {canShowSuggestions && (
+                                <ChatSuggestions
+                                    suggestions={homeSuggestions.map((suggestion) => suggestion.message)}
+                                    home
+                                    disabled={false}
+                                    onSelect={selectChatSuggestion}
+                                />
+                            )}
+                        </div>
+                    )}
                     {isWelcome && !speakingOpen && fullCoachAccess && <ChatPracticeOptions
                         onStart={handleStartReadingLab}
                         onStartRoleplay={handleStartRoleplay}
@@ -2997,12 +3010,13 @@ export function CoachWorkspace() {
                             )}
                         </>
                     )}
-                    <ChatSuggestions
-                        suggestions={isWelcome && canShowSuggestions ? homeSuggestions : replySuggestions}
-                        home={isWelcome}
-                        disabled={!canShowSuggestions}
-                        onSelect={selectChatSuggestion}
-                    />
+                    {!isWelcome && (
+                        <ChatSuggestions
+                            suggestions={replySuggestions}
+                            disabled={!canShowSuggestions}
+                            onSelect={selectChatSuggestion}
+                        />
+                    )}
                     <ConversationDockSurface
                         active={showAdaptiveProductionDock || isRoleplayConversationActive || readingLabDockActive || sceneDescriptionDockActive}
                         ariaLabel={isRoleplayConversationActive ? "Roleplay conversation" : readingLabDockActive ? "Reading Lab conversation" : sceneDescriptionDockActive ? "Scene Description conversation" : "Production help"}

@@ -55,6 +55,18 @@
   pointer-events: auto;
 }
 
+.welcomeLead {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 16px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.welcomeLead .welcome { position: static; }
+.welcomeLead > :last-child { margin-bottom: 0; }
+
 .coachPresence { position:relative; margin-bottom:24px; }
 .faceButton { display:grid; border-radius:50%; cursor:pointer; }
 .faceButton:focus-visible { outline:2px solid var(--primary); outline-offset:6px; }

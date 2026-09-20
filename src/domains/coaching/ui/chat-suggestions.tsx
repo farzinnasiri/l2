@@ -2,9 +2,9 @@
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ArrowUpRight, MapPin, MessagesSquare, ShoppingBasket } from "lucide-react";
+import { ArrowUpRight, MapPin, MessagesSquare, Sparkles } from "lucide-react";
 
-const HOME_ICONS = [MapPin, ShoppingBasket, MessagesSquare];
+const HOME_ICONS = [MapPin, MessagesSquare, Sparkles];
 const HOME_TONES = [
   "border-sky-200/80 bg-sky-50/90 text-sky-950 hover:border-sky-300 hover:bg-sky-100/90 dark:border-sky-800/70 dark:bg-sky-950/45 dark:text-sky-100 dark:hover:bg-sky-900/55 [&_[data-suggestion-icon]]:bg-sky-100 [&_[data-suggestion-icon]]:text-sky-700 dark:[&_[data-suggestion-icon]]:bg-sky-900/70 dark:[&_[data-suggestion-icon]]:text-sky-200",
   "border-amber-200/80 bg-amber-50/90 text-amber-950 hover:border-amber-300 hover:bg-amber-100/90 dark:border-amber-800/70 dark:bg-amber-950/45 dark:text-amber-100 dark:hover:bg-amber-900/55 [&_[data-suggestion-icon]]:bg-amber-100 [&_[data-suggestion-icon]]:text-amber-700 dark:[&_[data-suggestion-icon]]:bg-amber-900/70 dark:[&_[data-suggestion-icon]]:text-amber-200",
