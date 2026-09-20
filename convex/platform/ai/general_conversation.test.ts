@@ -14,7 +14,7 @@ it("sends the requested reasoning effort and completion budget to Astra without 
       id: "chatcmpl-test", object: "chat.completion", created: 0,
       model: "gpt-6-astra",
       choices: [{ index: 0, finish_reason: "stop", message: {
-        role: "assistant", content: JSON.stringify({ message: "Ciao!", expression: null }),
+        role: "assistant", content: JSON.stringify({ message: "Ciao!", expression: null, phrasePack: null, phrasePackOffer: null }),
       } }],
       usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
     }), { status: 200, headers: { "content-type": "application/json" } });

@@ -1,25 +1,37 @@
 import { z } from "zod";
 import { L2_EXPRESSIONS, type L2Expression } from "@/platform/sensory/model";
-import { structuredOutput } from "./service";
+import { structuredOutput, conversationToolOutput, type ConversationTool } from "./service";
 import { coachPromptTelemetry, type CoachPromptMessage } from "../../../src/domains/coaching/prompts/stack";
 import type { AiTextWorkload } from "../../domains/access/ai_model_policy";
+import type { PhrasePackRequest } from "../../../src/domains/vocabulary/phrase-pack";
+import { clampPhrasePackCount } from "../../../src/domains/vocabulary/phrase-pack";
+import { normalizeTermLabel } from "../../../src/domains/vocabulary/labels";
 
 const generalConversationReplySchema = z.object({
-  message: z.string().min(1).describe("The conversational reply shown to the learner. Never include JSON or expression metadata in this text."),
+  message: z.string().min(1).describe("The conversational reply shown to the learner. Never include JSON, phrase lists, or expression metadata in this text."),
   expression: z.enum(L2_EXPRESSIONS).nullable().describe("A new visible L2 face expression, or null when the face should remain unchanged."),
+  phrasePack: z.object({
+    place: z.string().min(1).describe("The place or situation the learner named."),
+    count: z.number().int().min(6).max(16).describe("How many phrases to gather."),
+    label: z.string().min(1).max(24).describe("Short library label such as Gym or Restaurant."),
+  }).nullable().describe("Set only after the learner clearly asked for language for a place and confirmed they want you to gather it. Otherwise null."),
+  phrasePackOffer: z.object({ place: z.string(), count: z.number().int().min(6).max(16), label: z.string().max(24) }).nullable().describe("Set when this reply asks for confirmation to generate phrases. Reuse the exact label returned by lookup_phrase_pack. Not for practice or save questions."),
 });
 
 export type GeneralConversationReply = {
   content: string;
   expression?: L2Expression;
+  phrasePack?: PhrasePackRequest;
+  phrasePackOffer?: PhrasePackRequest;
 };
 
 export async function runGeneralConversationTurn(
   messages: CoachPromptMessage[],
   accessPlanKey?: string,
   workload: Extract<AiTextWorkload, "generalConversation" | "contextualCoach"> = "generalConversation",
+  tools?: ConversationTool[],
 ): Promise<GeneralConversationReply> {
-  const response = await structuredOutput(
+  const response = tools ? await conversationToolOutput(generalConversationReplySchema, messages, tools, { model: workload, accessPlanKey, telemetryProperties: coachPromptTelemetry(messages) }) : await structuredOutput(
     generalConversationReplySchema,
     messages,
     {
@@ -32,8 +44,17 @@ export async function runGeneralConversationTurn(
       telemetryProperties: coachPromptTelemetry(messages),
     },
   );
+  const phrasePack = response.phrasePack
+    ? {
+        place: response.phrasePack.place.trim(),
+        count: clampPhrasePackCount(response.phrasePack.count),
+        label: normalizeTermLabel(response.phrasePack.label) ?? response.phrasePack.place.trim().slice(0, 24),
+      }
+    : undefined;
   return {
     content: response.message.trim(),
+    phrasePackOffer: response.phrasePackOffer ?? undefined,
     expression: response.expression ?? undefined,
+    phrasePack: phrasePack?.place ? phrasePack : undefined,
   };
 }

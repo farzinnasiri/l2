@@ -31,7 +31,8 @@ export type AiTextWorkload =
   | "sceneDescriptionPlanner"
   | "sceneDescriptionCoach"
   | "sceneDescriptionReviewer"
-  | "speakingDelegation";
+  | "speakingDelegation"
+  | "phrasePack";
 
 export type AiImageWorkload = "sceneDescriptionImage";
 
@@ -81,7 +82,7 @@ const ASTRA_LOW = {
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 8,
+  version: 9,
   textFallback: {
     provider: "openai",
     model: "chat-latest",
@@ -123,6 +124,7 @@ export const STANDARD_AI_MODEL_POLICY = {
     sceneDescriptionCoach: LUNA_LOW,
     sceneDescriptionReviewer: LUNA_HIGH,
     speakingDelegation: LUNA_MEDIUM,
+    phrasePack: LUNA_MEDIUM,
   },
   imageWorkloads: {
     sceneDescriptionImage: {

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowUp, AudioLines, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Eye, Flag, Image as ImageIcon, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
@@ -62,7 +62,7 @@ import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider"
 import { useAction, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { Doc, Id } from "../../../../convex/_generated/dataModel";
-import { coachMessageFromDoc, coachSessionFromView } from "@/domains/coaching/client/projections";
+import { coachMessageFromDoc, coachSessionFromView, shouldKeepLocalCoachMessages } from "@/domains/coaching/client/projections";
 import { roleplayMessageFromDoc } from "@/domains/roleplay/client/projections";
 import { SURFACE_CARD } from "@/constants/ui";
 import {
@@ -90,8 +90,10 @@ import { clearStoredCoachMode, clearStoredCoachSession, getStoredCoachMode, getS
 import { FEATURES } from "@/constants/features";
 import type { ConversationFocusPreview } from "@/domains/coaching/model-focus";
 import { ConversationFocusBar } from "@/domains/coaching/ui/conversation-focus-bar";
-import { resolveCoachLearningActivityEntry } from "@/domains/coaching/learning-activity-entry";
+import { learningActivityEntryDecision, resolveCoachLearningActivityEntry } from "@/domains/coaching/learning-activity-entry";
 import { ConversationFocusPicker } from "@/domains/coaching/ui/conversation-focus-picker";
+import { PhrasePackCard } from "@/domains/coaching/ui/phrase-pack-card";
+import { PhrasePackGathering } from "@/domains/coaching/ui/phrase-pack-gathering";
 import { ReadingReader } from "@/domains/reading/ui/reader";
 import { readingFromDoc } from "@/domains/reading/client/projections";
 import { LanguageGlyphBackground } from "@/components/language-glyph-background";
@@ -103,13 +105,10 @@ import {
     tryStartActionFlight,
 } from "@/domains/coaching/client/transient-action-retry";
 import {
-    FOCUS_QUICK_ACTION_MESSAGES,
     GENERAL_CONVERSATION_QUICK_ACTION_MESSAGES,
     GENERAL_CONVERSATION_QUICK_ACTIONS,
-    READING_QUICK_ACTIONS,
     SCENE_DESCRIPTION_QUICK_ACTION_MESSAGES,
     sceneDescriptionQuickActionState,
-    type FocusQuickAction,
     type GeneralConversationQuickAction,
     type SceneDescriptionQuickAction,
 } from "@/domains/coaching/quick-actions";
@@ -152,7 +151,9 @@ interface DisplayMessage {
     content: string;
     isError?: boolean;
     isLoading?: boolean;
+    clientTurnId?: string;
     expression?: L2Expression;
+    ui?: CoachMessage["ui"];
 }
 
 type RoleplayCanvasMessage = {
@@ -187,6 +188,8 @@ export function CoachWorkspace() {
     const [scheduleReviewContainer, setScheduleReviewContainer] = useState<HTMLDivElement | null>(null);
     const trackedInvitationRef = useRef<string | null>(null);
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const requestedLearningActivityId = searchParams.get("activity") as Id<"masteryMissions"> | null;
     const { commitmentRequest, openCommitment, onCommitmentRequestHandled } = usePlanCommitmentLink();
     const { language, learningProfileId, profile } = useLanguage();
     const langConfig = LANGUAGES[language];
@@ -335,7 +338,7 @@ export function CoachWorkspace() {
     const [learningActivityId, setLearningActivityId] = useState<Id<"masteryMissions"> | null>(null);
     const [learningActivityLaunch, setLearningActivityLaunch] = useState<LearningActivityLaunch | null>(null);
     const [activityEntryChecked, setActivityEntryChecked] = useState(false);
-    const activityResolvedRef = useRef(false);
+    const resolvedLearningActivityIdRef = useRef<string | null>(null);
     const [isFinishingRoleplay, setIsFinishingRoleplay] = useState(false);
     const [isFinishingGuidedLearning, setIsFinishingGuidedLearning] = useState(false);
     const [isFinishingSceneDescription, setIsFinishingSceneDescription] = useState(false);
@@ -409,7 +412,7 @@ export function CoachWorkspace() {
             setOpenedReadingLabSession(null);
             setLearningActivityId(null);
             setLearningActivityLaunch(null);
-            activityResolvedRef.current = false;
+            resolvedLearningActivityIdRef.current = null;
             setActivityEntryChecked(false);
             setHistoryOpen(false);
             setPlanningOpen(false);
@@ -839,14 +842,14 @@ export function CoachWorkspace() {
     const clearLearningActivityEntry = useCallback(() => {
         setLearningActivityId(null);
         setLearningActivityLaunch(null);
-        activityResolvedRef.current = true;
+        resolvedLearningActivityIdRef.current = requestedLearningActivityId;
         setActivityEntryChecked(true);
 
         const url = new URL(window.location.href);
         if (!url.searchParams.has("activity")) return;
         url.searchParams.delete("activity");
         router.replace(`${url.pathname}${url.search}${url.hash}`, { scroll: false });
-    }, [router]);
+    }, [requestedLearningActivityId, router]);
 
     const handleOpenSpeaking = useCallback(() => {
         abortControllerRef.current?.abort();
@@ -875,12 +878,13 @@ export function CoachWorkspace() {
             role: m.role === 'user' ? 'user' as const : 'ai' as const,
             content: m.content,
             expression: m.expression,
+            ui: m.ui,
+            clientTurnId: m.clientTurnId,
         }));
         const lastExpression = [...existingMessages].reverse().find((message) => message.role === "assistant" && message.expression)?.expression;
         if (lastExpression) setChatSettledExpression(lastExpression);
         setMessages((prev) => {
-            const hasInFlightOptimisticReply = prev.some((message) => message.id.startsWith("temp-") && message.isLoading);
-            if (!isDifferentSession && (hasInFlightOptimisticReply || nextMessages.length < prev.length)) {
+            if (shouldKeepLocalCoachMessages(prev, nextMessages, isDifferentSession)) {
                 return prev;
             }
             const isSame =
@@ -889,6 +893,7 @@ export function CoachWorkspace() {
                     message.id === prev[index]?.id &&
                     message.role === prev[index]?.role &&
                     message.content === prev[index]?.content
+                    && message.ui === prev[index]?.ui
                 ));
             return isSame ? prev : nextMessages;
         });
@@ -1114,8 +1119,14 @@ export function CoachWorkspace() {
         }
         setMessages(prev => [
             ...prev,
-            { id: tempUserId, renderKey: tempUserId, role: 'user', content: trimmedMessage },
-            { id: tempAiId, renderKey: tempAiId, role: 'ai', content: '', isLoading: true },
+            { id: tempUserId, renderKey: tempUserId, role: 'user', content: trimmedMessage, clientTurnId },
+            {
+                id: tempAiId,
+                renderKey: tempAiId,
+                role: 'ai',
+                content: '',
+                isLoading: true,
+            },
         ]);
 
         // Create new abort controller for this request
@@ -1165,6 +1176,7 @@ export function CoachWorkspace() {
                         content: aiMessage.content,
                         isLoading: false,
                         expression: aiMessage.expression,
+                        ui: aiMessage.ui,
                     };
                 }
                 return m;
@@ -1325,10 +1337,6 @@ export function CoachWorkspace() {
 
     const handleGeneralConversationQuickAction = useCallback((action: GeneralConversationQuickAction) => {
         void sendGeneralTurn(GENERAL_CONVERSATION_QUICK_ACTION_MESSAGES[action], action);
-    }, [sendGeneralTurn]);
-
-    const handleFocusQuickAction = useCallback((action: FocusQuickAction) => {
-        void sendGeneralTurn(FOCUS_QUICK_ACTION_MESSAGES[action], action);
     }, [sendGeneralTurn]);
 
     const handleSceneQuickAction = useCallback((action: SceneDescriptionQuickAction) => {
@@ -1719,15 +1727,21 @@ export function CoachWorkspace() {
     }, [activeGuidedLearningSessionId, isFinishingGuidedLearning, isSending, requestGuidedLearningReview, startOverGuidedLearning]);
 
     useEffect(() => {
-        if (activityResolvedRef.current || isLoadingSession) return;
-        const activityId = new URLSearchParams(window.location.search).get("activity") as Id<"masteryMissions"> | null;
-        if (!activityId) {
-            activityResolvedRef.current = true;
+        const decision = learningActivityEntryDecision({
+            requestedActivityId: requestedLearningActivityId,
+            resolvedActivityId: resolvedLearningActivityIdRef.current,
+            loading: isLoadingSession,
+        });
+        if (decision.kind === "wait" || decision.kind === "handled") return;
+        if (decision.kind === "idle") {
+            resolvedLearningActivityIdRef.current = null;
             setActivityEntryChecked(true);
             return;
         }
+        const activityId = decision.resolvedActivityId as Id<"masteryMissions">;
         if (!learningProfileId) return;
-        activityResolvedRef.current = true;
+        resolvedLearningActivityIdRef.current = activityId;
+        setActivityEntryChecked(false);
         void (async () => {
             try {
                 if (!learningProfileId) throw new Error("No active learning profile");
@@ -1763,7 +1777,7 @@ export function CoachWorkspace() {
                 setActivityEntryChecked(true);
             }
         })();
-    }, [cancelRecording, clearLearningActivityEntry, ensureSession, isLoadingSession, isRecording, learningProfileId, openLearningActivity, session, stopTTS]);
+    }, [cancelRecording, clearLearningActivityEntry, ensureSession, isLoadingSession, isRecording, learningProfileId, openLearningActivity, requestedLearningActivityId, session, stopTTS]);
 
     const handleExitRoleplay = useCallback(() => {
         playSound("navigation.backward");
@@ -2161,7 +2175,6 @@ export function CoachWorkspace() {
     }, [productionTemplate, readingLabDockActive, roleplayProductionDockActive, sceneDescriptionDockActive, showAdaptiveProductionDock]);
     const showPracticeChooser = activityEntryChecked
         && (messages.length === 0 || isChooserHandoffActive)
-        && !activeConversationFocus
         && !isReadingLabSurfaceActive
         && !isRoleplayActive
         && !isGuidedLearningActive
@@ -2498,22 +2511,6 @@ export function CoachWorkspace() {
                                 readingLabDockActive || sceneDescriptionDockActive ? "max-w-3xl before:hidden" : "max-w-2xl",
                             )}
                         >
-                            {!isLoadingSession && activityEntryChecked && messages.length === 0 && activeConversationFocus && !isReadingLabSurfaceActive && !isRoleplayActive && !isGuidedLearningActive && (
-                                <MessageScrollerItem>
-                                    <div className="mx-auto w-full max-w-md py-10 text-center">
-                                        <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full border bg-card shadow-sm">
-                                            {activeConversationFocus.openingStatus === "pending" ? <Loader2 className="size-5 animate-spin text-primary" /> : <MessageCircle className="size-5 text-primary" />}
-                                        </div>
-                                        <h2 className="text-lg font-semibold">
-                                            {activeConversationFocus.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Explore “${activeConversationFocus.terms[0]?.term}”` : "Explore these terms with L2" : activeConversationFocus.hasPassage ? "Explore this passage with L2" : "Explore this reading with L2"}
-                                        </h2>
-                                        <p className="mt-2 text-sm text-muted-foreground">
-                                            {activeConversationFocus.openingStatus === "pending" ? "L2 is finding a useful place to begin…" : "Choose a prompt below or start in your own words."}
-                                        </p>
-                                    </div>
-                                </MessageScrollerItem>
-                            )}
-
                             {sceneDescriptionSurfaceActive && sceneDescriptionSession && (
                                 <MessageScrollerItem>
                                     <SceneDescriptionCanvas session={sceneDescriptionSession} />
@@ -2690,7 +2687,29 @@ export function CoachWorkspace() {
                                                     </div>
                                                 )}
 
-                                                {/* Message Bubble */}
+                                                <div className="min-w-0">
+                                                {msg.ui?.kind === "phrase_pack_gathering" || msg.ui?.kind === "phrase_pack" ? (
+                                                    <>
+                                                    {msg.content && (
+                                                        <div className="mb-3">
+                                                            <CoachMessageBubble content={msg.content} role="ai" />
+                                                        </div>
+                                                    )}
+                                                    <motion.div
+                                                        layout
+                                                        initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                                                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                                                        className="w-full max-w-md rounded-2xl border border-border bg-card p-4 shadow-[0_3px_10px_#1118270b]"
+                                                    >
+                                                        {msg.ui.kind === "phrase_pack_gathering" ? (
+                                                            <PhrasePackGathering place={msg.ui.place} />
+                                                        ) : (
+                                                            <PhrasePackCard pack={msg.ui.pack} messageId={msg.id as Id<"chatMessages">} />
+                                                        )}
+                                                    </motion.div>
+                                                    </>
+                                                ) : (
                                                 <CoachMessageBubble
                                                     content={msg.content}
                                                     role={msg.role === "user" ? "user" : "ai"}
@@ -2706,6 +2725,8 @@ export function CoachWorkspace() {
                                                         .join("\n")}
                                                     onTextSelection={!msg.isLoading && !msg.isError ? setChatTextSelection : undefined}
                                                 />
+                                                )}
+                                                </div>
                                             </div>
                                         </div>
                                     </MessageScrollerItem>
@@ -2820,15 +2841,6 @@ export function CoachWorkspace() {
                                 </>
                             )}
                         </motion.div>
-                    )}
-                    {!isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !hasReachedLimit && activeConversationFocus && (
-                        <FocusQuickActionDock
-                            focus={activeConversationFocus}
-                            open={quickActionsOpen}
-                            disabled={isSending || isProcessing || isLoadingSession || !activeConversationFocus.available}
-                            onToggle={() => setQuickActionsOpen((open) => !open)}
-                            onAction={handleFocusQuickAction}
-                        />
                     )}
                     {!FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !activeConversationFocus && !hasReachedLimit && messages.some((message) => message.role === "ai" && !message.isLoading) && (
                         <GeneralConversationQuickActionDock
@@ -4062,21 +4074,6 @@ function sessionHistorySubtitle(item: CoachSessionHistoryItem, currentLanguage: 
     const topic = readingLabSession.topic || readingLabSession.title;
     const minutes = readingLabSession.estimatedReadTime ? Math.max(1, Math.round(readingLabSession.estimatedReadTime / 60)) : null;
     return [format, topic, minutes ? `${minutes} min read` : null].filter(Boolean).join(" · ");
-}
-
-function FocusQuickActionDock({ focus, open, disabled, onToggle, onAction }: {
-    focus: ConversationFocusPreview;
-    open: boolean;
-    disabled: boolean;
-    onToggle: () => void;
-    onAction: (action: FocusQuickAction) => void;
-}) {
-    const actions: Array<{ id: FocusQuickAction; label: string }> = focus.kind === "reading"
-        ? READING_QUICK_ACTIONS
-        : focus.terms.length === 1
-            ? [{ id: "term_nuance", label: "Understand the nuance" }, { id: "term_memory", label: "Make it memorable" }, { id: "term_use", label: "Help me use it" }]
-            : [{ id: "terms_connect", label: "Connect these terms" }, { id: "terms_compare", label: "Compare them" }, { id: "terms_use", label: "Use them in conversation" }];
-    return <CoachActionDock open={open} disabled={disabled} actions={actions} closedIcon={Wrench} openLabel="Hide focus actions" closedLabel="Show focus actions" onToggle={onToggle} onAction={onAction} />;
 }
 
 function groupSessionHistory(items: CoachSessionHistoryItem[]) {

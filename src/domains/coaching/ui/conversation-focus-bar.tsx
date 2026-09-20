@@ -1,7 +1,6 @@
 "use client";
 
-import { BookOpen, MessageCircle, Pencil, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BookOpen, MessageCircle, X } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { ConversationFocusPreview } from "@/domains/coaching/model-focus";
 
@@ -14,29 +13,39 @@ export function ConversationFocusBar({ focus, onChange, onRemove, onOpenReading,
 }) {
   const reduceMotion = useReducedMotion();
   const labels = focus.kind === "terms" ? focus.terms.map((term) => term.term) : [];
+  const title = focus.kind === "terms"
+    ? labels.length === 1
+      ? labels[0]
+      : `${labels.slice(0, 2).join(" · ")}${labels.length > 2 ? ` +${labels.length - 2}` : ""}`
+    : focus.hasPassage
+      ? `Passage from ${focus.title}`
+      : focus.title;
+
   return (
-    <motion.div initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? 0.1 : 0.18, ease: [0.22, 1, 0.36, 1] }} className="mb-2 flex min-h-11 items-center gap-2 border-b border-border/60 px-2 py-2">
-      <div className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-        {focus.kind === "terms" ? <MessageCircle className="size-4" /> : <BookOpen className="size-4" />}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Talking about</p>
-        {focus.kind === "terms" ? (
-          <p className="truncate text-sm font-medium">
-            {labels.slice(0, 3).join(" · ")}{labels.length > 3 ? ` +${labels.length - 3}` : ""}
-          </p>
-        ) : (
-          <button type="button" className="max-w-full truncate text-left text-sm font-medium transition-[color,transform] duration-[var(--duration-press)] hover:text-primary active:scale-[0.97]" onClick={onOpenReading}>
-            {focus.hasPassage ? `Passage from ${focus.title}` : focus.title}
-          </button>
-        )}
-      </div>
-      <Button type="button" variant="ghost" size="icon" className="size-8 rounded-full" onClick={onChange} disabled={busy}>
-        <Pencil className="size-3.5" /><span className="sr-only">Change conversation focus</span>
-      </Button>
-      <Button type="button" variant="ghost" size="icon" className="size-8 rounded-full" onClick={onRemove} disabled={busy}>
-        <X className="size-4" /><span className="sr-only">Remove conversation focus</span>
-      </Button>
+    <motion.div
+      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduceMotion ? 0.1 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+      className="mb-2 flex items-center gap-2 px-1"
+    >
+      <button
+        type="button"
+        onClick={focus.kind === "reading" ? onOpenReading : onChange}
+        disabled={busy}
+        className="inline-flex h-9 min-w-0 max-w-full items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-medium shadow-[0_3px_10px_#1118270b] transition-[color,transform] duration-[var(--duration-press)] hover:text-primary active:scale-[0.98] disabled:opacity-50"
+      >
+        {focus.kind === "terms" ? <MessageCircle className="size-3.5 shrink-0 text-primary" /> : <BookOpen className="size-3.5 shrink-0 text-primary" />}
+        <span className="truncate">{title}</span>
+      </button>
+      <button
+        type="button"
+        onClick={onRemove}
+        disabled={busy}
+        className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+        aria-label="Remove from this talk"
+      >
+        <X className="size-4" />
+      </button>
     </motion.div>
   );
 }

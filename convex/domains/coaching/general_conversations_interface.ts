@@ -155,7 +155,13 @@ const listMessages = internalQuery({
       .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", args.generalConversationId))
       .order("desc")
       .take(limit);
-    return messages.reverse();
+    // Keep the working material available after its card leaves the recent-turn window.
+    const cards = await ctx.db.query("chatMessages")
+      .withIndex("by_sessionId_and_ui_kind", (q) => q.eq("sessionId", args.generalConversationId).eq("ui.kind", "phrase_pack"))
+      .order("desc")
+      .take(12);
+    const byId = new Map([...cards, ...messages].map((message) => [message._id, message]));
+    return [...byId.values()].sort((left, right) => (left.sequence ?? left.createdAt) - (right.sequence ?? right.createdAt));
   },
 });
 

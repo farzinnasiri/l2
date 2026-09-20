@@ -150,6 +150,7 @@ import type * as domains_vocabulary_coach_context from "../domains/vocabulary/co
 import type * as domains_vocabulary_everyday_journey from "../domains/vocabulary/everyday_journey.js";
 import type * as domains_vocabulary_interface from "../domains/vocabulary/interface.js";
 import type * as domains_vocabulary_meanings from "../domains/vocabulary/meanings.js";
+import type * as domains_vocabulary_phrase_pack_actions_interface from "../domains/vocabulary/phrase_pack_actions_interface.js";
 import type * as domains_vocabulary_policy from "../domains/vocabulary/policy.js";
 import type * as domains_vocabulary_preparation from "../domains/vocabulary/preparation.js";
 import type * as domains_vocabulary_review from "../domains/vocabulary/review.js";
@@ -164,6 +165,7 @@ import type * as platform_ai_image_generation from "../platform/ai/image_generat
 import type * as platform_ai_interface from "../platform/ai/interface.js";
 import type * as platform_ai_live from "../platform/ai/live.js";
 import type * as platform_ai_models from "../platform/ai/models.js";
+import type * as platform_ai_phrase_pack from "../platform/ai/phrase_pack.js";
 import type * as platform_ai_reading_generation from "../platform/ai/reading_generation.js";
 import type * as platform_ai_reading_import from "../platform/ai/reading_import.js";
 import type * as platform_ai_reading_lab from "../platform/ai/reading_lab.js";
@@ -334,6 +336,7 @@ declare const fullApi: ApiFromModules<{
   "domains/vocabulary/everyday_journey": typeof domains_vocabulary_everyday_journey;
   "domains/vocabulary/interface": typeof domains_vocabulary_interface;
   "domains/vocabulary/meanings": typeof domains_vocabulary_meanings;
+  "domains/vocabulary/phrase_pack_actions_interface": typeof domains_vocabulary_phrase_pack_actions_interface;
   "domains/vocabulary/policy": typeof domains_vocabulary_policy;
   "domains/vocabulary/preparation": typeof domains_vocabulary_preparation;
   "domains/vocabulary/review": typeof domains_vocabulary_review;
@@ -348,6 +351,7 @@ declare const fullApi: ApiFromModules<{
   "platform/ai/interface": typeof platform_ai_interface;
   "platform/ai/live": typeof platform_ai_live;
   "platform/ai/models": typeof platform_ai_models;
+  "platform/ai/phrase_pack": typeof platform_ai_phrase_pack;
   "platform/ai/reading_generation": typeof platform_ai_reading_generation;
   "platform/ai/reading_import": typeof platform_ai_reading_import;
   "platform/ai/reading_lab": typeof platform_ai_reading_lab;

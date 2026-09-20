@@ -25,6 +25,8 @@ import {
   learningActivityLaunchValidator,
   learningActivityStatusValidator,
   l2ExpressionValidator,
+  chatMessageUiValidator,
+  phrasePackRequestValidator,
   learningPlanStatusValidator,
   coachStyleValidator,
   practiceModeValidator,
@@ -392,6 +394,13 @@ export default defineSchema({
     term: v.string(),
     termLower: v.string(),
     meanings: v.array(termMeaningValidator),
+    meaningEnrichmentStatus: v.optional(v.union(
+      v.literal("pending"),
+      v.literal("complete"),
+      v.literal("failed"),
+    )),
+    meaningEnrichmentUpdatedAt: v.optional(v.number()),
+    pendingMeaningEnrichments: v.optional(v.array(v.object({ translation: v.string(), startedAt: v.number() }))),
     notes: v.optional(v.string()),
     favorite: v.boolean(),
     isArchived: v.optional(v.boolean()),
@@ -408,6 +417,7 @@ export default defineSchema({
     catalogOrder: v.optional(v.number()),
     catalogStep: v.optional(v.number()),
     catalogExamples: v.optional(v.array(termCatalogExampleValidator)),
+    labels: v.optional(v.array(v.string())),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -1248,6 +1258,8 @@ export default defineSchema({
     role: generalConversationRoleValidator,
     content: v.string(),
     expression: v.optional(l2ExpressionValidator),
+    ui: v.optional(chatMessageUiValidator),
+    phrasePackOffer: v.optional(phrasePackRequestValidator),
     sequence: v.optional(v.number()),
     clientTurnId: v.optional(v.string()),
     quickAction: v.optional(coachQuickActionValidator),
@@ -1255,6 +1267,7 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_sessionId_and_createdAt", ["sessionId", "createdAt"])
+    .index("by_sessionId_and_ui_kind", ["sessionId", "ui.kind"])
     .index("by_sessionId_and_sequence", ["sessionId", "sequence"])
     .index("by_sessionId_and_clientTurnId", ["sessionId", "clientTurnId"]),
 

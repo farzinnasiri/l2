@@ -1,7 +1,9 @@
+import { assignedAccessPlanKey } from "../access/plans";
+import { internal } from "../../_generated/api";
 import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
-import { mutation, query } from "../../_generated/server";
-import type { MutationCtx } from "../../_generated/server";
+import { mutation, query, internalMutation, internalQuery } from "../../_generated/server";
+import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import type { Id } from "../../_generated/dataModel";
 import {
   srsLevelValidator,
@@ -12,7 +14,13 @@ import { completeLearningActivity } from "../learning_plan/evidence";
 import { sortTerms } from "./policy";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { applyEverydayMasteryTransition } from "./everyday_journey";
-import { MAX_MEANING_EXAMPLES, mergeMeaning, type Meaning } from "./meanings";
+import {
+  MAX_MEANING_EXAMPLES,
+  meaningTranslationMatches,
+  mergeMeaning,
+  type Meaning,
+} from "./meanings";
+import { normalizeTermLabels } from "../../../src/domains/vocabulary/labels";
 
 const sortFieldValidator = v.union(
   v.literal("createdAt"),
@@ -33,6 +41,8 @@ const list = query({
     learningProfileId: v.id("learningProfiles"),
     search: v.optional(v.string()),
     favoriteOnly: v.optional(v.boolean()),
+    catalogOnly: v.optional(v.boolean()),
+    label: v.optional(v.string()),
     sortBy: v.optional(sortFieldValidator),
     sortDir: v.optional(sortDirValidator),
   },
@@ -47,13 +57,17 @@ const list = query({
       .take(TERMS_LIST_LIMIT);
 
     const search = args.search?.trim().toLowerCase();
+    const label = args.label?.trim().toLowerCase();
     const filtered = terms.filter((term) => {
       if (term.isArchived) return false;
       if (args.favoriteOnly && !term.favorite) return false;
+      if (args.catalogOnly && term.catalogTrack !== "everyday_1000") return false;
+      if (label && !(term.labels ?? []).some((item) => item.toLowerCase() === label)) return false;
       if (!search) return true;
       return (
         term.termLower.includes(search) ||
         term.meanings.some((m) => m.translation.toLowerCase().includes(search))
+        || (term.labels ?? []).some((item) => item.toLowerCase().includes(search))
       );
     });
 
@@ -119,6 +133,7 @@ const create = mutation({
     meanings: v.array(termMeaningValidator),
     notes: v.optional(v.string()),
     status: srsLevelValidator,
+    labels: v.optional(v.array(v.string())),
     learningActivityId: v.optional(v.id("masteryMissions")),
   },
   handler: async (ctx, args) => {
@@ -149,6 +164,7 @@ const create = mutation({
       termLower,
       meanings: args.meanings,
       notes: args.notes,
+      labels: args.labels ? normalizeTermLabels(args.labels) : undefined,
       favorite: false,
       isArchived: false,
       status: args.status,
@@ -290,6 +306,7 @@ const update = mutation({
     notes: v.optional(v.string()),
     status: v.optional(srsLevelValidator),
     favorite: v.optional(v.boolean()),
+    labels: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
     if (args.meanings !== undefined) requireBoundedMeaningExamples(args.meanings);
@@ -304,6 +321,7 @@ const update = mutation({
       notes: string;
       status: 0 | 1 | 2 | 3 | 4;
       favorite: boolean;
+      labels: string[];
       updatedAt: number;
     }> = { updatedAt: Date.now() };
 
@@ -321,6 +339,7 @@ const update = mutation({
       });
     }
     if (args.favorite !== undefined) updates.favorite = args.favorite;
+    if (args.labels !== undefined) updates.labels = normalizeTermLabels(args.labels);
 
     await ctx.db.patch(args.id, updates);
     await emitSuccess(ctx, "term_update", String(userId), {
@@ -354,6 +373,221 @@ const remove = mutation({
   },
 });
 
+const listLabels = query({
+  args: { learningProfileId: v.id("learningProfiles") },
+  returns: v.array(v.string()),
+  handler: async (ctx, args) => {
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const terms = await ctx.db
+      .query("terms")
+      .withIndex("by_learningProfileId_and_createdAt", (q) =>
+        q.eq("learningProfileId", learningProfile._id),
+      )
+      .order("desc")
+      .take(5000);
+    const seen = new Set<string>();
+    const labels: string[] = [];
+    for (const term of terms) {
+      if (term.isArchived) continue;
+      for (const label of term.labels ?? []) {
+        const key = label.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        labels.push(label);
+      }
+    }
+    return labels.sort((left, right) => left.localeCompare(right));
+  },
+});
+
+export async function savePhrasePackTerms(
+  ctx: MutationCtx,
+  args: {
+    learningProfileId: Id<"learningProfiles">;
+    place: string;
+    label: string;
+    phrases: Array<{ term: string; translation: string; meanings?: Meaning[] }>;
+  },
+) {
+  const { userId } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+  const labels = normalizeTermLabels([args.label]);
+  if (!labels.length || args.phrases.length > 32) throw new ConvexError("Invalid phrase pack");
+  let saved = 0;
+  for (const phrase of args.phrases) {
+    const expectedMeanings = phrase.meanings?.length
+      ? phrase.meanings
+      : [{ translation: phrase.translation, examples: [] }];
+    let termId: Id<"terms"> | undefined;
+    let created = false;
+    for (const meaning of expectedMeanings) {
+      const result = await addOrAppendTermMeaning(ctx, {
+        learningProfileId: args.learningProfileId,
+        term: phrase.term,
+        meaning,
+      });
+      termId = result.id;
+      created ||= result.created;
+    }
+    if (!termId) continue;
+    const term = (await ctx.db.get(termId))!;
+    const now = Date.now();
+    const pending = (term.pendingMeaningEnrichments ?? []).filter((job) => now - job.startedAt < 10 * 60_000);
+    const translationsToEnrich = expectedMeanings.flatMap((expected) => {
+      const selected = term.meanings.find((meaning) =>
+        meaningTranslationMatches(meaning.translation, expected.translation));
+      const needsContext = selected
+        && selected.examples.length === 0
+        && !selected.grammaticalContext?.trim();
+      const alreadyPending = selected && pending.some((job) =>
+        meaningTranslationMatches(job.translation, selected.translation));
+      return needsContext && !alreadyPending ? [selected.translation] : [];
+    });
+    await ctx.db.patch(termId, {
+      labels: normalizeTermLabels([...(term.labels ?? []), ...labels]),
+      isArchived: false,
+      ...(translationsToEnrich.length ? {
+        meaningEnrichmentStatus: "pending" as const,
+        meaningEnrichmentUpdatedAt: now,
+        pendingMeaningEnrichments: [
+          ...pending,
+          ...translationsToEnrich.map((translation) => ({ translation, startedAt: now })),
+        ],
+      } : {}),
+      updatedAt: now,
+    });
+    if (created) saved += 1;
+    for (const translation of translationsToEnrich) {
+      await ctx.scheduler.runAfter(0, internal.domains.vocabulary.phrase_pack_actions_interface.enrichSavedPhrase, {
+        termId, place: args.place, translation,
+      });
+    }
+  }
+  await emitSuccess(ctx, "phrase_pack_save", String(userId), {
+    "phrase_pack.place": args.place,
+    "phrase_pack.saved": saved,
+    "phrase_pack.labeled": args.phrases.length - saved,
+  });
+  return { saved, labeled: args.phrases.length - saved };
+}
+
+const phraseEnrichmentContext = internalQuery({
+  args: { termId: v.id("terms") },
+  handler: async (ctx, { termId }) => {
+    const term = await ctx.db.get(termId);
+    if (!term || term.isArchived) return null;
+    const profile = await ctx.db.get(term.learningProfileId);
+    const user = profile ? await ctx.db.get(profile.userId) : null;
+    return user ? { term, userId: user._id, accessPlanKey: await assignedAccessPlanKey(ctx, user._id) } : null;
+  },
+});
+
+const completePhraseEnrichment = internalMutation({
+  args: { termId: v.id("terms"), originalTerm: v.string(), originalTranslation: v.string(), meaning: termMeaningValidator },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const term = await ctx.db.get(args.termId);
+    if (!term || term.isArchived || term.term !== args.originalTerm) return null;
+    requireBoundedMeaningExamples([args.meaning]);
+    const pendingJob = term.pendingMeaningEnrichments?.some((job) =>
+      meaningTranslationMatches(job.translation, args.originalTranslation));
+    if (!pendingJob) return null;
+    const meaningIndex = term.meanings.findIndex((meaning) =>
+      meaningTranslationMatches(meaning.translation, args.originalTranslation));
+    const now = Date.now();
+    const pending = (term.pendingMeaningEnrichments ?? []).filter((job) =>
+      !meaningTranslationMatches(job.translation, args.originalTranslation));
+    const meanings = [...term.meanings];
+    if (meaningIndex >= 0) {
+      const current = meanings[meaningIndex];
+      meanings[meaningIndex] = mergeMeaning([current], {
+        ...args.meaning,
+        translation: current.translation,
+      })[0];
+    }
+    await ctx.db.patch(term._id, {
+      meanings,
+      meaningEnrichmentStatus: pending.length ? "pending" : "complete",
+      meaningEnrichmentUpdatedAt: now,
+      pendingMeaningEnrichments: pending,
+      updatedAt: now,
+    });
+    return null;
+  },
+});
+
+const failPhraseEnrichment = internalMutation({
+  args: { termId: v.id("terms"), originalTerm: v.string(), translation: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const term = await ctx.db.get(args.termId);
+    if (!term || term.isArchived || term.term !== args.originalTerm) return null;
+    const pendingJob = term.pendingMeaningEnrichments?.some((job) =>
+      meaningTranslationMatches(job.translation, args.translation));
+    if (!pendingJob) return null;
+    const now = Date.now();
+    const pending = (term.pendingMeaningEnrichments ?? []).filter((job) =>
+      !meaningTranslationMatches(job.translation, args.translation));
+    await ctx.db.patch(term._id, {
+      meaningEnrichmentStatus: pending.length ? "pending" : "failed",
+      meaningEnrichmentUpdatedAt: now,
+      pendingMeaningEnrichments: pending,
+      updatedAt: now,
+    });
+    return null;
+  },
+});
+
+const findPhrasePack = query({
+  args: { learningProfileId: v.id("learningProfiles"), label: v.string() },
+  handler: async (ctx, args) => {
+    await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const terms = await ctx.db.query("terms").withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", args.learningProfileId)).take(5001);
+    const matches = terms.filter((term) => !term.isArchived && term.labels?.some((label) => label.toLowerCase() === args.label.toLowerCase()));
+    return {
+      label: matches[0]?.labels?.find((label) => label.toLowerCase() === args.label.toLowerCase()) ?? normalizeTermLabels([args.label])[0] ?? "Everyday",
+      phrases: matches.slice(0, 32).map((term) => ({
+        term: term.term,
+        translation: term.meanings[0]?.translation ?? "",
+        kind: "chunk" as const,
+        meanings: term.meanings,
+      })),
+      truncated: terms.length > 5000 || matches.length > 32,
+    };
+  },
+});
+
+export async function savedPhrasePackTerms(
+  ctx: QueryCtx,
+  args: {
+    learningProfileId: Id<"learningProfiles">;
+    label: string;
+    phrases: Array<{ term: string; translation: string; meanings?: Meaning[] }>;
+  },
+) {
+  const saved: string[] = [];
+  for (const phrase of args.phrases) {
+    const term = await ctx.db.query("terms")
+      .withIndex("by_learningProfileId_and_termLower", (q) =>
+        q.eq("learningProfileId", args.learningProfileId)
+          .eq("termLower", phrase.term.trim().toLocaleLowerCase()))
+      .first();
+    const expectedMeanings = phrase.meanings?.length
+      ? phrase.meanings
+      : [{ translation: phrase.translation, examples: [] }];
+    if (
+      term
+      && !term.isArchived
+      && term.labels?.some((label) => label.toLocaleLowerCase() === args.label.toLocaleLowerCase())
+      && expectedMeanings.every((expected) => term.meanings.some((meaning) =>
+        meaningTranslationMatches(meaning.translation, expected.translation)))
+    ) {
+      saved.push(phrase.term);
+    }
+  }
+  return saved;
+}
+
+
 const archive = mutation({
   args: { id: v.id("terms") },
   handler: async (ctx, args) => {
@@ -372,8 +606,13 @@ const archive = mutation({
 export {
   list,
   listPaginated,
+  listLabels,
   get,
   create,
+  findPhrasePack,
+  phraseEnrichmentContext,
+  completePhraseEnrichment,
+  failPhraseEnrichment,
   addOrAppendMeaning,
   update,
   remove,

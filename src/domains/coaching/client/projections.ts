@@ -36,6 +36,28 @@ export function coachMessageFromDoc(doc: Doc<"chatMessages">): CoachMessage {
     role: doc.role,
     content: doc.content,
     expression: doc.expression,
+    ui: doc.ui,
+    clientTurnId: doc.clientTurnId,
     createdAt: new Date(doc.createdAt),
   };
+}
+
+export function shouldKeepLocalCoachMessages(
+  prev: ReadonlyArray<{ id: string; isLoading?: boolean; clientTurnId?: string }>,
+  incoming: ReadonlyArray<{ id: string; clientTurnId?: string }>,
+  isDifferentSession: boolean,
+) {
+  const hasInFlightOptimisticReply = prev.some(
+    (message) => message.id.startsWith("temp-") && message.isLoading,
+  );
+  if (hasInFlightOptimisticReply) {
+    const pendingTurn = prev.find((message) => message.id.startsWith("temp-user-"));
+    // Match the turn, not the list length: the server returns a rolling window.
+    return !pendingTurn?.clientTurnId || !incoming.some(
+      (message) => message.clientTurnId === pendingTurn.clientTurnId,
+    );
+  }
+  const latestLocal = prev.at(-1);
+  return !isDifferentSession && Boolean(latestLocal)
+    && !incoming.some((message) => message.id === latestLocal!.id);
 }

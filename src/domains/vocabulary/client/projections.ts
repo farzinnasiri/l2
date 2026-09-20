@@ -22,6 +22,7 @@ export function termFromDoc(doc: Doc<"terms">): Term {
       text: example.contextPhrase,
       translation: example.contextTranslation,
     })),
+    labels: doc.labels,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };

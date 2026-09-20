@@ -17,14 +17,16 @@ interface TermCardProps {
     term: Term;
     onDelete?: (id: string) => void;
     onFavorite?: (id: string, favorite: boolean) => void;
+    onLabels?: (id: string, labels: string[]) => void;
     onTalk?: (id: string) => void;
 }
 
-export function TermCard({ term, onDelete, onFavorite, onTalk }: TermCardProps) {
+export function TermCard({ term, onDelete, onFavorite, onLabels, onTalk }: TermCardProps) {
     const router = useRouter();
     const controls = useAnimation();
     const { playSound } = useSoundEffects();
     const [swiped, setSwiped] = useState<"left" | "right" | null>(null);
+    const [labelDraft, setLabelDraft] = useState("");
     // Track if a drag is occurring to prevent click
     const isDragging = useRef(false);
 
@@ -203,11 +205,38 @@ export function TermCard({ term, onDelete, onFavorite, onTalk }: TermCardProps) 
                                         </span>
                                     )}
                                 </p>
-                                {term.catalogTrack === "everyday_1000" && term.catalogPriority && (
-                                    <span className="mt-1.5 inline-flex rounded-full border border-primary/20 bg-primary/8 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-primary">
-                                        Everyday 1000 · {everydayBand(term.catalogPriority).label}
-                                    </span>
-                                )}
+                                <div className="mt-1.5 flex flex-wrap gap-1">
+                                    {term.catalogTrack === "everyday_1000" && term.catalogPriority && (
+                                        <span className="inline-flex rounded-full border border-primary/20 bg-primary/8 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-primary">
+                                            Everyday 1000 · {everydayBand(term.catalogPriority).label}
+                                        </span>
+                                    )}
+                                    {(term.labels ?? []).map((label) => (
+                                        <span key={label} className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                                            {label}
+                                        </span>
+                                    ))}
+                                    {onLabels && (
+                                        <form
+                                            className="inline-flex"
+                                            onSubmit={(event) => {
+                                                event.preventDefault();
+                                                const next = labelDraft.trim();
+                                                if (!next) return;
+                                                onLabels(term.id, [...(term.labels ?? []), next]);
+                                                setLabelDraft("");
+                                            }}
+                                        >
+                                            <input
+                                                value={labelDraft}
+                                                onChange={(event) => setLabelDraft(event.target.value)}
+                                                onPointerDown={(event) => event.stopPropagation()}
+                                                placeholder="Add label"
+                                                className="h-5 w-20 rounded-full border-0 bg-transparent px-2 text-[10px] text-muted-foreground outline-none placeholder:text-muted-foreground/70"
+                                            />
+                                        </form>
+                                    )}
+                                </div>
                             </div>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">

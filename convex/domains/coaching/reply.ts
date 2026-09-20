@@ -1,3 +1,5 @@
+import { PHRASE_PRACTICE_PROMPT } from "../../../src/domains/coaching/prompts/phrase-practice.prompt";
+import type { ConversationTool } from "../../platform/ai/service";
 import { COACHING_CONFIG } from "../../../src/domains/coaching/config";
 import type { CoachMessage } from "../../../src/domains/coaching/model";
 import { buildFlowPrompt } from "../../../src/domains/coaching/prompts/flow.prompt";
@@ -14,6 +16,7 @@ import type { SceneDescriptionSessionDirection } from "../../../src/domains/scen
 import { buildConversationRecallPrompt } from "../../../src/domains/coaching/prompts/conversation-recall.prompt";
 import { buildDailyMoodPrompt } from "../../../src/domains/coaching/prompts/daily-mood.prompt";
 import { buildPlanAwarenessPrompt } from "../../../src/domains/coaching/prompts/plan-awareness.prompt";
+import { buildSessionPhrasePackPrompt } from "../../../src/domains/vocabulary/phrase-pack";
 import { FEATURES } from "../../../src/constants/features";
 
 function historyMessages(history: CoachMessage[]) {
@@ -55,10 +58,12 @@ function currentMomentPrompt(date: Date, timeZone = "UTC") {
 
 export async function generateCoachReply(
   context: CoachTurnContext,
+  tools?: ConversationTool[],
 ): Promise<GeneralConversationReply & { sessionDirection?: SceneDescriptionSessionDirection }> {
   if (context.flow.kind === "general") {
     const isOpenConversation = !context.surfaceContext || context.surfaceContext.kind === "home";
-    const isOrdinaryGeneralConversation = !context.surfaceContext && !context.conversationFocus;
+    const sessionPhrasePackPrompt = buildSessionPhrasePackPrompt(context.history);
+    const isOrdinaryGeneralConversation = !context.surfaceContext && !context.conversationFocus && !sessionPhrasePackPrompt;
     const questionCadencePrompt = isOrdinaryGeneralConversation
       ? buildQuestionCadencePrompt(context.history)
       : undefined;
@@ -87,6 +92,9 @@ export async function generateCoachReply(
         ...(questionCadencePrompt ? [questionCadencePrompt] : []),
         ...(dailyMoodPrompt ? [dailyMoodPrompt] : []),
         ...(planAwarenessPrompt ? [planAwarenessPrompt] : []),
+        ...(sessionPhrasePackPrompt ? [sessionPhrasePackPrompt] : []),
+        ...(sessionPhrasePackPrompt || context.conversationFocus?.kind === "terms" ? [PHRASE_PRACTICE_PROMPT] : []),
+        ...(context.phrasePackNote ? [context.phrasePackNote] : []),
         currentMomentPrompt(new Date(), context.timeZone),
       ],
       history: historyMessages(context.history),
@@ -97,6 +105,7 @@ export async function generateCoachReply(
       messages,
       context.profile.accessPlanKey,
       isOpenConversation ? "generalConversation" : "contextualCoach",
+      tools,
     );
   }
 

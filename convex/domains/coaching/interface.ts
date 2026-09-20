@@ -1,7 +1,10 @@
+import { savedPhrasePackTerms, savePhrasePackTerms } from "../vocabulary/interface";
 import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { internalMutation, internalQuery, mutation, query } from "../../_generated/server";
-import { coachQuickActionValidator, conversationFocusRequestValidator, l2ExpressionValidator } from "../../schemaValidators";
+import { internal } from "../../_generated/api";
+import { assignedAccessPlanKey } from "../access/plans";
+import { chatMessageUiValidator, coachQuickActionValidator, conversationFocusRequestValidator, l2ExpressionValidator, phrasePackValidator, phrasePackRequestValidator } from "../../schemaValidators";
 import { maybeUserId } from "../identity/interface";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { requireActiveCoachWindow } from "../coach_access/access";
@@ -405,6 +408,77 @@ const getTurnByClientId = internalQuery({
   },
 });
 
+const savePhrasePack = mutation({
+  args: { messageId: v.id("chatMessages"), terms: v.optional(v.array(v.string())) },
+  returns: v.object({ saved: v.number(), labeled: v.number() }),
+  handler: async (ctx, args) => {
+    const message = await ctx.db.get(args.messageId);
+    if (!message || message.ui?.kind !== "phrase_pack") throw new ConvexError("Phrase pack not found");
+    const { generalConversation } = await requireOwnedGeneralConversation(ctx, message.sessionId);
+    const pack = message.ui.pack;
+    const selected = args.terms ? new Set(args.terms) : null;
+    if (selected && [...selected].some((term) => !pack.phrases.some((item) => item.term === term))) throw new ConvexError("Term is not in this phrase pack");
+    return await savePhrasePackTerms(ctx, {
+      learningProfileId: generalConversation.learningProfileId,
+      place: pack.place, label: pack.label,
+      phrases: pack.phrases.filter((item) => !selected || selected.has(item.term)),
+    });
+  },
+});
+
+const phrasePackSaveState = query({
+  args: { messageId: v.id("chatMessages") },
+  returns: v.array(v.string()),
+  handler: async (ctx, args) => {
+    const message = await ctx.db.get(args.messageId);
+    if (!message || message.ui?.kind !== "phrase_pack") return [];
+    const { generalConversation } = await requireOwnedGeneralConversation(ctx, message.sessionId);
+    const pack = message.ui.pack;
+    return await savedPhrasePackTerms(ctx, {
+      learningProfileId: generalConversation.learningProfileId,
+      label: pack.label,
+      phrases: pack.phrases,
+    });
+  },
+});
+
+const resolvePhrasePackMessage = internalMutation({
+  args: {
+    messageId: v.id("chatMessages"),
+    pack: phrasePackValidator,
+    followUp: v.string(),
+    failed: v.optional(v.boolean()),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const message = await ctx.db.get(args.messageId);
+    if (!message || message.ui?.kind !== "phrase_pack_gathering") return null;
+    if (args.failed) {
+      await ctx.db.patch(args.messageId, {
+        ui: undefined,
+        content: "I couldn’t pull those phrases just now. Say the word and I’ll try again.",
+      });
+      return null;
+    }
+    await ctx.db.patch(args.messageId, {
+      content: "",
+      ui: { kind: "phrase_pack", pack: args.pack },
+    });
+    const latest = await ctx.db.query("chatMessages")
+      .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", message.sessionId))
+      .order("desc")
+      .first();
+    await ctx.db.insert("chatMessages", {
+      sessionId: message.sessionId,
+      role: "assistant",
+      content: args.followUp,
+      sequence: (latest?.sequence ?? message.sequence ?? 0) + 1,
+      createdAt: Date.now(),
+    });
+    return null;
+  },
+});
+
 const appendTurn = internalMutation({
   args: {
     coachSessionId: v.id("coachSessions"),
@@ -413,15 +487,39 @@ const appendTurn = internalMutation({
     learnerContent: v.string(),
     coachContent: v.string(),
     coachExpression: v.optional(l2ExpressionValidator),
+    coachUi: v.optional(chatMessageUiValidator),
+    phrasePackOffer: v.optional(phrasePackRequestValidator),
+    coachFollowUp: v.optional(v.string()),
+    phrasePackGeneration: v.optional(v.object({
+      request: phrasePackRequestValidator,
+      excludeTerms: v.array(v.string()),
+    })),
     accessClaimId: v.optional(v.id("coachAccessClaims")),
     showInHistory: v.optional(v.boolean()),
     indexForRecall: v.optional(v.boolean()),
     quickAction: v.optional(coachQuickActionValidator),
   },
   handler: async (ctx, args) => {
-    const { generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
+    const { generalConversation, learningProfile } = await requireOwnedCoachSession(ctx, args.coachSessionId);
     if (!generalConversation) throw new ConvexError("General conversation not found");
-    return await appendCoachTurn(ctx, generalConversation, args);
+    const result = await appendCoachTurn(ctx, generalConversation, {
+      ...args,
+      coachGatheringPlace: args.phrasePackGeneration?.request.place,
+    });
+    if (args.phrasePackGeneration && "gatheringMessageId" in result && result.gatheringMessageId) {
+      await ctx.scheduler.runAfter(0, internal.domains.coaching.actions_interface.completePhrasePack, {
+        gatheringMessageId: result.gatheringMessageId,
+        userId: learningProfile.userId,
+        generalConversationId: generalConversation._id,
+        learningProfileId: learningProfile._id,
+        ...args.phrasePackGeneration.request,
+        excludeTerms: args.phrasePackGeneration.excludeTerms,
+        language: learningProfile.language,
+        cefr: (["A1", "A2", "B1", "B2", "C1", "C2"] as const)[Math.max(0, Math.min(5, (learningProfile.proficiency ?? 1) - 1))],
+        accessPlanKey: await assignedAccessPlanKey(ctx, learningProfile.userId),
+      });
+    }
+    return result;
   },
 });
 
@@ -444,4 +542,7 @@ export {
   getCoachSessionIdForGeneralConversation,
   getTurnByClientId,
   appendTurn,
+  resolvePhrasePackMessage,
+  savePhrasePack,
+  phrasePackSaveState,
 };

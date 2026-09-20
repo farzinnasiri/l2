@@ -172,6 +172,15 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
 
     useL2Surface(coachExperience);
 
+    const handleLabels = async (id: string, labels: string[]) => {
+        try {
+            await updateTerm({ id: id as Id<"terms">, labels });
+        } catch (error) {
+            console.error(error);
+            toast.error("Could not update labels");
+        }
+    };
+
     const handleFavorite = async (id: string, favorite: boolean) => {
         try {
             await updateTerm({ id: id as Id<"terms">, favorite });
@@ -288,6 +297,7 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
                         emptyDescription={activeTab === "favorites" ? <AdaptiveText id="library.emptyFavoritesBody" /> : undefined}
                         showStar={activeTab === "favorites"}
                         onFavorite={handleFavorite}
+                        onLabels={handleLabels}
                         onDelete={handleDelete}
                         onTalk={FEATURES.CONVERSATION_FOCUS_ENABLED && FEATURES.OMNIPRESENT_COACH_AI_ENABLED ? (id) => {
                             const term = paginatedTerms.find((candidate) => candidate.id === id);
@@ -360,6 +370,7 @@ function TermListBody({
     emptyDescription,
     showStar = false,
     onFavorite,
+    onLabels,
     onDelete,
     onTalk,
 }: {
@@ -368,6 +379,7 @@ function TermListBody({
     emptyDescription?: ReactNode;
     showStar?: boolean;
     onFavorite: (id: string, favorite: boolean) => void;
+    onLabels: (id: string, labels: string[]) => void;
     onDelete: (id: string) => void;
     onTalk?: (id: string) => void;
 }) {
@@ -428,6 +440,7 @@ function TermListBody({
                         <TermCard
                             term={term}
                             onFavorite={onFavorite}
+                            onLabels={onLabels}
                             onDelete={onDelete}
                             onTalk={onTalk}
                         />

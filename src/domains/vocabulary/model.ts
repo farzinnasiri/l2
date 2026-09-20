@@ -35,6 +35,7 @@ export interface Term {
   catalogOrder?: number;
   catalogStep?: number;
   catalogExamples?: MeaningExample[];
+  labels?: string[];
   createdAt: number;
   updatedAt: number;
 }

@@ -15,9 +15,13 @@ function normalized(value: string) {
   return value.trim().toLocaleLowerCase();
 }
 
+export function meaningTranslationMatches(left: string, right: string) {
+  return normalized(left) === normalized(right);
+}
+
 export function mergeMeaning(current: Meaning[], incoming: Meaning): Meaning[] {
   const index = current.findIndex((meaning) =>
-    normalized(meaning.translation) === normalized(incoming.translation));
+    meaningTranslationMatches(meaning.translation, incoming.translation));
   if (index < 0) {
     return [...current, { ...incoming, examples: incoming.examples.slice(0, MAX_MEANING_EXAMPLES) }];
   }

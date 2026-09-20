@@ -108,4 +108,5 @@ export type CoachTurnContext = {
   dailyMood?: DailyMood;
   planAwareness?: PlanAwareness | null;
   timeZone?: string;
+  phrasePackNote?: string;
 };

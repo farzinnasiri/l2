@@ -1,3 +1,4 @@
+import { ToolMessage, type BaseMessageLike } from "@langchain/core/messages";
 import { ChatOpenAI, tools } from "@langchain/openai";
 import { ChatOpenRouter } from "@langchain/openrouter";
 import OpenAI, { toFile } from "openai";
@@ -12,6 +13,7 @@ import {
 } from "./models";
 import { Speed } from "../../../src/platform/audio/model";
 import type { Meaning } from "../../../src/domains/vocabulary/model";
+import { exampleContainsPhrase } from "../../../src/domains/vocabulary/phrase-pack";
 import { createWideEvent } from "../../../src/platform/observability/wide-events";
 import {
   observeGeneration,
@@ -119,6 +121,9 @@ function createModel(
     temperature?: number;
     maxTokens?: number;
     reasoningEffort?: AiReasoningEffort;
+    useResponsesApi?: boolean;
+    timeoutMs?: number;
+    maxRetries?: number;
   },
 ) {
   if (route.provider === "openrouter") {
@@ -133,14 +138,20 @@ function createModel(
       siteName: "L2",
     });
   }
-  return new ChatOpenAI(
-    openAiModelOptions(
-      route,
-      options.temperature,
-      options.maxTokens,
-      options.reasoningEffort,
-    ),
-  );
+  if (options.useResponsesApi) {
+    return new ChatOpenAI({
+      apiKey: getOpenAIApiKey(), model: route.model, useResponsesApi: true,
+      reasoning: { effort: options.reasoningEffort ?? route.reasoningEffort },
+      maxTokens: options.maxTokens,
+      timeout: options.timeoutMs,
+      maxRetries: options.maxRetries,
+    });
+  }
+  return new ChatOpenAI({
+    ...openAiModelOptions(route, options.temperature, options.maxTokens, options.reasoningEffort),
+    timeout: options.timeoutMs,
+    maxRetries: options.maxRetries,
+  });
 }
 
 type LangChainResponse = {
@@ -253,6 +264,8 @@ export async function structuredOutput<T extends z.ZodType>(
     accessPlanKey?: string;
     maxTokens?: number;
     name: string;
+    timeoutMs?: number;
+    maxRetries?: number;
     telemetryProperties?: Record<string, string | number | boolean>;
   },
 ): Promise<z.infer<T>> {
@@ -264,6 +277,8 @@ export async function structuredOutput<T extends z.ZodType>(
       temperature,
       maxTokens: options.maxTokens,
       reasoningEffort: options.reasoningEffort,
+      timeoutMs: options.timeoutMs,
+      maxRetries: options.maxRetries,
     });
     const structured = model.withStructuredOutput(schema, {
       name: options.name,
@@ -313,6 +328,70 @@ export async function structuredOutput<T extends z.ZodType>(
       throw error;
     return await invoke(route.fallback, true);
   }
+}
+
+export type ConversationTool = {
+  name: string;
+  description: string;
+  schema: z.ZodType;
+  execute: (input: unknown) => Promise<unknown>;
+};
+
+// A bounded tool exchange; writes must be idempotent because callers can retry a turn.
+export async function conversationToolOutput<T extends z.ZodType>(
+  schema: T,
+  prompt: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+  availableTools: ConversationTool[],
+  options: { model: AiTextWorkload; accessPlanKey?: string; telemetryProperties?: Record<string, string | number | boolean> },
+): Promise<z.infer<T>> {
+  const route = aiModelRoute(options.model, options.accessPlanKey);
+  const definitions = [
+    ...availableTools.map(({ name, description, schema: parameters }) => ({ name, description, schema: parameters })),
+    { name: "respond", description: "Finish the turn with the learner-facing response after required tools have succeeded.", schema },
+  ];
+  const messages: BaseMessageLike[] = [...prompt];
+  const invoke = async (modelRoute: AiModelRoute, step: number, fallback: boolean) => {
+    const model = createModel(modelRoute, { temperature: 0.78, maxTokens: 4096, useResponsesApi: true }).bindTools(definitions);
+    return await observeLangChainCall(messages, {
+      operation: fallback ? "chat_general_tools_fallback" : "chat_general_tools",
+      provider: modelRoute.provider,
+      model: modelRoute.model,
+      tools: definitions,
+      modelParameters: { reasoning_effort: modelRoute.reasoningEffort, fallback },
+      properties: { ...options.telemetryProperties, "tools.step": step },
+    }, async () => {
+      const response = await model.invoke(messages);
+      return { response, value: response };
+    });
+  };
+  for (let step = 0; step < 6; step += 1) {
+    const response = await invoke(route.primary, step, false).catch(async (error: unknown) => {
+      if (route.primary.provider === route.fallback.provider && route.primary.model === route.fallback.model) throw error;
+      return await invoke(route.fallback, step, true);
+    });
+    const calls = response.tool_calls ?? [];
+    if (!calls.length) {
+      messages.push(response);
+      messages.push({ role: "system", content: "Finish by calling respond with your reply. Do not claim a save or lookup unless its tool succeeded." });
+      continue;
+    }
+    messages.push(response);
+    for (const call of calls) {
+      if (call.name === "respond" && calls.length === 1) {
+        const parsed = schema.safeParse(call.args);
+        if (parsed.success) return parsed.data;
+        messages.push(new ToolMessage({ tool_call_id: call.id!, content: JSON.stringify({ error: parsed.error.message }) }));
+        continue;
+      }
+      const tool = availableTools.find((item) => item.name === call.name);
+      const parsed = tool?.schema.safeParse(call.args);
+      const result = tool && parsed?.success
+        ? await tool.execute(parsed.data)
+        : { error: parsed && !parsed.success ? parsed.error.message : "Call respond alone after the other tools." };
+      messages.push(new ToolMessage({ tool_call_id: call.id!, content: JSON.stringify(result) }));
+    }
+  }
+  throw new Error("Conversation exceeded its tool-call limit");
 }
 
 export async function textOutput(
@@ -389,6 +468,8 @@ export async function webSearchTextOutput(
     temperature?: number;
     maxTokens?: number;
     accessPlanKey?: string;
+    country?: string;
+    timezone?: string;
   },
 ): Promise<string> {
   const kind = options.model;
@@ -398,8 +479,8 @@ export async function webSearchTextOutput(
     search_context_size: "medium",
     userLocation: {
       type: "approximate",
-      country: "IT",
-      timezone: "Europe/Rome",
+      country: options.country ?? "IT",
+      timezone: options.timezone ?? "Europe/Rome",
     },
   });
   const invoke = async (modelRoute: AiModelRoute, fallback: boolean) => {
@@ -411,6 +492,8 @@ export async function webSearchTextOutput(
     const model = createModel(modelRoute, {
       temperature,
       maxTokens: options.maxTokens,
+      reasoningEffort: modelRoute.reasoningEffort,
+      useResponsesApi: true,
     });
     return await observeLangChainCall(
       prompt,
@@ -532,6 +615,7 @@ export const getContextAwareMeaning = async (
   contextSentence: string,
   language: string,
   accessPlanKey?: string,
+  options?: { preserveTerm?: boolean },
 ): Promise<ContextAwareMeaning> => {
   const wideEvent = createWideEvent("translation_request")
     .set("translation.term", term)
@@ -545,26 +629,25 @@ export const getContextAwareMeaning = async (
 
   try {
     const result = await structuredOutput(
-      contextAwareMeaningSchema,
-      contextAwareMeaningPrompt({ term, contextSentence, language }),
+      options?.preserveTerm
+        ? contextAwareMeaningSchema.extend({ term: z.literal(term.trim()) })
+        : contextAwareMeaningSchema,
+      contextAwareMeaningPrompt({ term, contextSentence, language, preserveTerm: options?.preserveTerm }),
       {
         model: "meaningGeneration",
         temperature: 0.2,
         name: "context_aware_meaning",
         accessPlanKey,
+        ...(options?.preserveTerm ? { maxTokens: 2048, timeoutMs: 40_000, maxRetries: 0 } : {}),
       },
     );
-    const resolvedTerm = resolveSaveableTerm(result.term, contextSentence);
-    const normalizedTerm = resolvedTerm.toLocaleLowerCase();
-    const normalizedExamples = result.examples.map((example) =>
-      example.text.toLocaleLowerCase(),
-    );
+    const resolvedTerm = options?.preserveTerm ? term.trim() : resolveSaveableTerm(result.term, contextSentence);
     if (
-      normalizedExamples.some((example) => !example.includes(normalizedTerm))
+      result.examples.some((example) => !exampleContainsPhrase(example.text, resolvedTerm))
     ) {
       throw new Error("Generated examples do not contain the resolved term");
     }
-    if (normalizedExamples[0] === normalizedExamples[1]) {
+    if (result.examples[0].text.toLocaleLowerCase() === result.examples[1].text.toLocaleLowerCase()) {
       throw new Error("Generated examples must describe different situations");
     }
 

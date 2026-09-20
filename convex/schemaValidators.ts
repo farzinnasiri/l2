@@ -280,6 +280,32 @@ export const l2ExpressionValidator = v.union(
   v.literal("excited"),
 );
 
+export const phrasePackItemValidator = v.object({
+  term: v.string(),
+  translation: v.string(),
+  kind: v.union(v.literal("word"), v.literal("chunk"), v.literal("sentence")),
+  meanings: v.optional(v.array(termMeaningValidator)),
+});
+
+export const phrasePackRequestValidator = v.object({ place: v.string(), count: v.number(), label: v.string() });
+
+export const phrasePackValidator = v.object({
+  place: v.string(),
+  label: v.string(),
+  phrases: v.array(phrasePackItemValidator),
+});
+
+export const chatMessageUiValidator = v.union(
+  v.object({
+    kind: v.literal("phrase_pack_gathering"),
+    place: v.string(),
+  }),
+  v.object({
+    kind: v.literal("phrase_pack"),
+    pack: phrasePackValidator,
+  }),
+);
+
 export const learningPlanStatusValidator = v.union(v.literal("active"), v.literal("completed"));
 
 export const practiceModeValidator = v.union(

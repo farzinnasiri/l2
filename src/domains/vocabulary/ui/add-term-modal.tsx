@@ -42,6 +42,7 @@ export function AddTermModal({ onTermAdded, learningActivityId, defaultOpen = fa
     const [loading, setLoading] = useState(false);
     const [term, setTerm] = useState("");
     const [notes, setNotes] = useState("");
+    const [labels, setLabels] = useState("");
     const [status, setStatus] = useState("0");
 
     // Magic wand states
@@ -120,6 +121,7 @@ export function AddTermModal({ onTermAdded, learningActivityId, defaultOpen = fa
                 term,
                 meanings: finalMeanings,
                 notes,
+                labels: labels.split(",").map((item) => item.trim()).filter(Boolean),
                 status: parseSrsLevel(status),
                 learningActivityId: learningActivityId,
             });
@@ -147,6 +149,7 @@ export function AddTermModal({ onTermAdded, learningActivityId, defaultOpen = fa
         setOpen(false);
         setTerm("");
         setNotes("");
+        setLabels("");
         setStatus("0");
         setSuggestions([]);
         setSelectedSuggestions([]);
@@ -254,6 +257,17 @@ export function AddTermModal({ onTermAdded, learningActivityId, defaultOpen = fa
                             </p>
                         </div>
                     )}
+
+                    <div className="space-y-2">
+                        <Label htmlFor="labels">Labels</Label>
+                        <Input
+                            id="labels"
+                            value={labels}
+                            onChange={(e) => setLabels(e.target.value)}
+                            placeholder="gym, restaurant"
+                        />
+                        <p className="text-xs text-muted-foreground">Comma-separated. A phrase can belong to more than one place.</p>
+                    </div>
 
                     <div className="space-y-2">
                         <Label htmlFor="notes">Notes (Optional)</Label>

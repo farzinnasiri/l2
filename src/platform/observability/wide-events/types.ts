@@ -67,6 +67,8 @@ export type WideEventType =
   | "term_favorite_change"
   | "term_archive"
   | "term_delete"
+  | "phrase_pack_save"
+  | "phrase_pack_generation"
   | "initial_terms_prepared"
   // AI Calls
   | "translation_request"
