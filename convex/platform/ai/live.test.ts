@@ -92,6 +92,29 @@ describe("OpenAI Live provider boundary", () => {
     expect(usage).not.toHaveProperty("content");
   });
 
+  it("prices Luna 6 delegated usage with its current rates", () => {
+    const usage = parseBackendUsage({
+      type: "response.event",
+      event: {
+        type: "response.completed",
+        response: {
+          id: "resp_luna6",
+          model: "gpt-6-luna",
+          usage: {
+            input_tokens: 1_000,
+            input_tokens_details: { cached_tokens: 400 },
+            output_tokens: 200,
+          },
+        },
+      },
+    });
+    expect(usage).toMatchObject({
+      model: "gpt-6-luna",
+      estimatedCostUsd: 0.000164,
+      pricingVersion: "2026-09-23-luna6-standard",
+    });
+  });
+
   it("ignores incomplete provider observations that cannot be attributed", () => {
     expect(parseBackendUsage({
       type: "response.event",
@@ -123,6 +146,6 @@ describe("OpenAI Live provider boundary", () => {
       outputTokens: 0,
       reasoningTokens: 0,
     });
-    expect(usage?.estimatedCostUsd).toBeCloseTo(0.0000002, 12);
+    expect(usage?.estimatedCostUsd).toBeCloseTo(0.0000001, 12);
   });
 });

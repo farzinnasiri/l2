@@ -64,6 +64,8 @@
 | **Level Readiness**            | Evidence that the learner is ready to advance beyond the current proficiency level.                                                                                                                   | Mastery, level progress, completion         |
 | **Exposure Entry**             | A learner-reported encounter with audio or audiovisual material in the learning language outside L2.                                                                                                  | Side mission, immersion log, input activity |
 | **Comprehension Estimate**     | The learner's coarse estimate of how much meaning they followed during an exposure entry.                                                                                                             | Comprehension score, understanding level    |
+| **Exposure Attention**         | How deliberately the learner attended to an Exposure Entry: Focused, Casual, or Passive.                                                                                                              | Active listening, background listening      |
+| **Subtitle Mode**              | The text support used during a Film / TV Exposure Entry: none, the Learning Language, English, or both.                                                                                               | Caption score, subtitle level               |
 | **Effective Exposure Minutes** | Duration adjusted by the comprehension estimate for bounded Battery and planning credit.                                                                                                              | Input points, weighted minutes              |
 
 ## Readings
@@ -84,6 +86,7 @@
 | **Coach Session**                 | The top-level bounded interaction between a learner and L2 in one learning profile.                                                               | Chat session, conversation session, thread      |
 | **General Conversation**          | A coach-session mode for open-ended conversation without a specialized activity.                                                                  | Chat, tutor mode, general chat                  |
 | **Conversation Focus**            | Terms or a reading deliberately attached as material for a general conversation.                                                                  | Context, attachment, selected content           |
+| **Conversation Image**            | A learner-supplied image persisted with one learner message in a General Conversation and available to L2 as visual conversation material.        | File upload, photo context, image attachment    |
 | **Coach Turn**                    | One learner message and L2 response recorded as an interaction unit.                                                                              | Chat turn, message pair, exchange               |
 | **Product Surface**               | A bounded part of the product in which the learner is currently acting, such as Home, a Reading, a Practice Session, the Term Library, or a Term. | Screen, page context, feature context           |
 | **Surface Context**               | The backend-resolved facts, transient activity state, and bounded material that L2 may use when responding on a product surface.                  | Page scrape, client context, prompt dump        |
@@ -97,7 +100,7 @@
 | **Scene Description Session**     | A coach-session mode in which the learner describes one generated visual with L2's support.                                                       | Image mode, picture exercise, visual chat       |
 | **Generated Scene**               | The persisted image and generation plan owned by a scene-description session.                                                                     | AI image, picture prompt, scene card            |
 | **Scene Description Review**      | The evidence-based assessment produced after a completed Scene Description Session.                                                               | Picture score, scene summary, image feedback    |
-| **Speaking Session**              | A timestamped, full-duplex coach-session mode in which the learner and L2 speak and may interrupt each other.                                      | Voice chat, call, audio chat                     |
+| **Speaking Session**              | A timestamped, full-duplex coach-session mode in which the learner and L2 speak and may interrupt each other.                                     | Voice chat, call, audio chat                    |
 
 ## Coach access and time
 
@@ -156,8 +159,10 @@
   Evidence** from distinct sessions and is not itself an activity.
 - An **Exposure Entry** belongs to one **Learning Profile** and produces
   **Effective Exposure Minutes** from its duration and **Comprehension
-  Estimate**; it can influence the **Language Battery** and later plan
-  selection but does not establish **Level Readiness**.
+  Estimate**. **Exposure Attention** and **Subtitle Mode** preserve how the
+  encounter happened without changing that calculation; the entry can influence
+  the **Language Battery** and later plan selection but does not establish
+  **Level Readiness**.
 - A **Coach Session** has exactly one mode: **General Conversation**, **Reading
   Lab Session**, **Guided Learning Session**, **Roleplay Session**, or **Scene
   Description Session**, or **Speaking Session**.

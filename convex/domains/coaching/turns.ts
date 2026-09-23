@@ -32,6 +32,7 @@ export async function appendCoachTurn(
     clientTurnId: string;
     expectedTurnCount: number;
     learnerContent: string;
+    imageIds?: Id<"conversationImages">[];
     coachContent: string;
     coachExpression?: Doc<"chatMessages">["expression"];
     coachUi?: ChatMessageUi;
@@ -55,6 +56,17 @@ export async function appendCoachTurn(
     return existing;
   }
   if (generalConversation.turnCount !== input.expectedTurnCount) throw new ConvexError("COACH_TURN_CONFLICT");
+  const imageIds = input.imageIds ?? [];
+  if (imageIds.length > 4 || new Set(imageIds).size !== imageIds.length) {
+    throw new ConvexError("Add no more than 4 images");
+  }
+  const images = await Promise.all(imageIds.map((imageId) => ctx.db.get(imageId)));
+  if (images.some((image) => !image
+    || image.learningProfileId !== generalConversation.learningProfileId
+    || image.clientTurnId !== input.clientTurnId
+    || image.messageId)) {
+    throw new ConvexError("Image is unavailable");
+  }
   const now = Date.now();
   const latestMessage = await ctx.db.query("chatMessages")
     .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", generalConversation._id))
@@ -65,12 +77,14 @@ export async function appendCoachTurn(
     sessionId: generalConversation._id,
     role: "user",
     content: input.learnerContent,
+    imageIds: imageIds.length ? imageIds : undefined,
     sequence,
     clientTurnId: input.clientTurnId,
     quickAction: input.quickAction,
     recallEligible: input.indexForRecall || undefined,
     createdAt: now,
   });
+  await Promise.all(imageIds.map((imageId) => ctx.db.patch(imageId, { messageId: learnerMessageId })));
   const coachMessageId = await ctx.db.insert("chatMessages", {
     sessionId: generalConversation._id,
     role: "assistant",

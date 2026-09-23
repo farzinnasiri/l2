@@ -99,7 +99,7 @@ await Promise.all(Array.from({ length: 5 }, async () => {
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       try {
         const response = await client.chat.completions.create({
-          model: "gpt-5.6-luna", reasoning_effort: "medium", max_completion_tokens: 16000,
+          model: "gpt-6-luna", reasoning_effort: "low", max_completion_tokens: 16000,
           messages: [{ role: "user", content: `Author three stored requirements for each curated adult communication target below.
 Keep every key exact and return suffixes in meaning, interaction, register order. Calibrate scope sharply to the supplied CEFR level. The meaning requirement proves the selected target, interaction proves adaptation to an unplanned reply or repair, and register proves suitable directness and social intent. Use natural standard ${batch[0].languageName} as taught in schools; no dialect or accent imitation. Each requirement needs 2-3 short target-language examples with exact English meanings, concrete common errors, and observable evidence. A1/A2 examples must be immediately usable and simple; higher levels may add precision, tact, implication, and reformulation. Do not describe generic fluency and do not broaden one target into its whole family. Use text evidence for this chat-based iteration; actual listening and speech evidence is a separate capability.\n${JSON.stringify(batch)}` }],
           response_format: { type: "json_schema", json_schema: { name: "communication_authoring", strict: true, schema } },

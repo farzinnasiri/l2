@@ -156,8 +156,8 @@ const workers = Array.from({ length: 3 }, async () => {
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       try {
         const response = await client.chat.completions.create({
-          model: "gpt-5.6-luna",
-          reasoning_effort: "medium",
+          model: "gpt-6-luna",
+          reasoning_effort: "low",
           max_completion_tokens: 14000,
           messages: [{ role: "user", content: promptFor(batch) }],
           response_format: {

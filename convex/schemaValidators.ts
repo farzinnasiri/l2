@@ -204,6 +204,19 @@ export const comprehensionLevelValidator = v.union(
   v.literal(4),
 );
 
+export const exposureAttentionModeValidator = v.union(
+  v.literal("focused"),
+  v.literal("casual"),
+  v.literal("background"),
+);
+
+export const exposureSubtitleModeValidator = v.union(
+  v.literal("none"),
+  v.literal("learning_language"),
+  v.literal("interface_language"),
+  v.literal("both"),
+);
+
 export const activityFamilyValidator = v.union(
   v.literal("retrieval"),
   v.literal("input"),

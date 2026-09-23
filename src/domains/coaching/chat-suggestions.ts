@@ -1,4 +1,5 @@
 import { interestById } from "../learning-profile/interests";
+import type { LanguageCode } from "../learning-profile/languages";
 
 export type HomeChatSuggestionIntent = "prepare" | "explore" | "practice";
 
@@ -72,6 +73,24 @@ const PERSONAL_INTEREST_TEMPLATES = [
   (interest: string) => `Let's explore ${interest} through a short conversation.`,
 ] as const;
 
+const CONVERSATION_OPENERS: Record<LanguageCode, readonly string[]> = {
+  it: ["Ciao L2, parliamo della mia giornata.", "Come va?", "Non so cosa dire. Inizia tu.", "Facciamo una piccola conversazione."],
+  de: ["Hey L2, lass uns über meinen Tag reden.", "Wie geht's?", "Ich weiß nicht, was ich sagen soll. Fang du an.", "Lass uns ein kleines Gespräch versuchen."],
+  es: ["Hola L2, hablemos de mi día.", "¿Qué tal?", "No sé qué decir. Empieza tú.", "Hagamos una conversación corta."],
+  fr: ["Salut L2, parlons de ma journée.", "Ça va ?", "Je ne sais pas quoi dire. À toi de commencer.", "On essaie une petite conversation."],
+};
+
+const COMPOSER_HINTS: Record<LanguageCode, readonly string[]> = {
+  it: ["Chat with L2…", "Come va?", "Tell L2 about your day…", "Parliamo un po'…"],
+  de: ["Chat with L2…", "Wie geht's?", "Tell L2 about your day…", "Lass uns reden…"],
+  es: ["Chat with L2…", "¿Qué tal?", "Tell L2 about your day…", "Hablemos un rato…"],
+  fr: ["Chat with L2…", "Ça va ?", "Tell L2 about your day…", "On discute un peu…"],
+};
+
+export function homeComposerHints(language: LanguageCode): readonly string[] {
+  return COMPOSER_HINTS[language];
+}
+
 export const PHRASE_PACK_SAVE_SUGGESTIONS = [
   "Save all the phrases, without practicing yet.",
   "Let's practice these without saving.",
@@ -84,7 +103,7 @@ function pick<T>(values: readonly T[], random: () => number): T {
 
 export function selectHomeChatSuggestions(
   interests: readonly string[] = [],
-  options: { random?: () => number; excludedMessages?: readonly string[] } = {},
+  options: { language: LanguageCode; random?: () => number; excludedMessages?: readonly string[] },
 ): HomeChatSuggestion[] {
   const random = options.random ?? Math.random;
   const excluded = new Set(options.excludedMessages ?? []);
@@ -104,12 +123,19 @@ export function selectHomeChatSuggestions(
       intent: "explore" as const,
       message: template(interest.label.toLowerCase()),
     })));
-  const unseenPersonalCandidates = personalCandidates.filter(
+  const conversationCandidates = CONVERSATION_OPENERS[options.language].map((message) => ({
+    intent: "explore" as const,
+    message,
+  }));
+  const exploreCandidates = [
+    ...personalCandidates,
+    ...conversationCandidates,
+    ...(!personalCandidates.length ? available("explore") : []),
+  ];
+  const unseenExploreCandidates = exploreCandidates.filter(
     (suggestion) => !excluded.has(suggestion.message),
   );
-  const explore = personalCandidates.length
-    ? pick(unseenPersonalCandidates.length ? unseenPersonalCandidates : personalCandidates, random)
-    : pick(available("explore"), random);
+  const explore = pick(unseenExploreCandidates.length ? unseenExploreCandidates : exploreCandidates, random);
 
   return [
     pick(available("prepare"), random),

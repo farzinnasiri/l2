@@ -319,8 +319,46 @@ export function LearningActivities({
           activity.status !== "completed" &&
           !(activity.availability === "coach_window" && !coachAvailable),
       )?.id ?? null;
+  const outsideActivity = showOutsideActivity && learningProfileId && args ? (
+    <OutsideL2Activity
+      summary={overview.outsideL2}
+      context={{
+        learningProfileId,
+        localDate: args.localDate,
+        timeZone: args.timeZone,
+        languageLabel: LANGUAGES[language].label,
+      }}
+      trigger={
+        inIsland ? (
+          <button
+            type="button"
+            className={styles.outsideCard}
+            aria-label={`Add time spent with ${LANGUAGES[language].label}`}
+          >
+            <span className={styles.outsideIcon}>
+              <Headphones className="size-5" />
+            </span>
+            <span className={styles.outsideContent}>
+              <strong>Spend time with {LANGUAGES[language].label}</strong>
+              <small>
+                {overview.outsideL2.durationMinutes > 0
+                  ? `${overview.outsideL2.durationMinutes} min added today`
+                  : overview.outsideL2.suggestedMinutes > 0
+                    ? `About ${overview.outsideL2.suggestedMinutes} min today`
+                    : "Bring the language into your day"}
+              </small>
+            </span>
+            <span className={styles.outsideAdd}>
+              <Plus className="size-4" /> Add
+            </span>
+          </button>
+        ) : undefined
+      }
+    />
+  ) : null;
   return (
     <div className={cn("mt-5 min-w-0", inIsland && styles.island, className)}>
+      {inIsland && outsideActivity}
       <div
         className={cn(
           "mb-2 flex items-center justify-between gap-3",
@@ -658,53 +696,7 @@ export function LearningActivities({
           <span>Only if you want more today.</span>
         </div>
       )}
-      {showOutsideActivity && learningProfileId && args && (
-        <OutsideL2Activity
-          summary={overview.outsideL2}
-          context={{
-            learningProfileId,
-            localDate: args.localDate,
-            timeZone: args.timeZone,
-            languageLabel: LANGUAGES[language].label,
-          }}
-          trigger={
-            inIsland ? (
-              <button
-                type="button"
-                className={styles.outsideCard}
-                aria-label={`Add time spent with ${LANGUAGES[language].label}`}
-              >
-                <span className={styles.outsideIcon}>
-                  <Headphones className="size-5" />
-                </span>
-                <span className={styles.outsideContent}>
-                  <strong>Spend time with {LANGUAGES[language].label}</strong>
-                  <small>
-                    {overview.outsideL2.durationMinutes > 0
-                      ? `${overview.outsideL2.durationMinutes} min added today`
-                      : overview.outsideL2.suggestedMinutes > 0
-                        ? `About ${overview.outsideL2.suggestedMinutes} min today`
-                        : "Bring the language into your day"}
-                  </small>
-                  <span className={styles.exposureProgress} aria-hidden="true">
-                    {Array.from({ length: 8 }, (_, index) => (
-                      <i
-                        key={index}
-                        data-filled={
-                          index < Math.round(overview.outsideL2.progress * 8)
-                        }
-                      />
-                    ))}
-                  </span>
-                </span>
-                <span className={styles.outsideAdd}>
-                  <Plus className="size-4" /> Add
-                </span>
-              </button>
-            ) : undefined
-          }
-        />
-      )}
+      {!inIsland && outsideActivity}
       {!inIsland && (
         <div className="mt-2 flex items-center justify-between gap-3">
           <span />

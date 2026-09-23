@@ -1,5 +1,5 @@
 import type { Doc } from "../../../../convex/_generated/dataModel";
-import type { CoachMessage, CoachSession } from "@/domains/coaching/model";
+import type { CoachMessage, CoachMessageImage, CoachSession } from "@/domains/coaching/model";
 
 type CoachSessionView = {
   id: CoachSession["id"];
@@ -30,11 +30,14 @@ export function coachSessionFromView(view: CoachSessionView): CoachSession {
   };
 }
 
-export function coachMessageFromDoc(doc: Doc<"chatMessages">): CoachMessage {
+type CoachMessageView = Doc<"chatMessages"> & { images?: CoachMessageImage[] };
+
+export function coachMessageFromDoc(doc: CoachMessageView): CoachMessage {
   return {
     id: doc._id,
     role: doc.role,
     content: doc.content,
+    images: doc.images,
     expression: doc.expression,
     ui: doc.ui,
     suggestions: doc.suggestions,

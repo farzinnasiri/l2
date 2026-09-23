@@ -8,6 +8,8 @@ import { TTSPlayButton } from "@/platform/audio/tts-play-button";
 import type { ReadingSelection } from "@/domains/reading/model";
 import { MessageMarkdown } from "@/components/ui/message-markdown";
 import { showSelectionHighlight } from "@/domains/reading/ui/selection-highlight";
+import type { CoachMessageImage } from "@/domains/coaching/model";
+import { ConversationImageGrid } from "@/domains/coaching/ui/conversation-images";
 
 const MAX_SELECTION_CONTEXT_CHARACTERS = 1600;
 
@@ -32,6 +34,7 @@ function boundedSelectionContext(context: string, selectedText: string) {
 export interface CoachMessageBubbleProps {
     /** Message content */
     content: string;
+    images?: CoachMessageImage[];
     /** Message role */
     role: "user" | "ai";
     /** Optional timestamp */
@@ -144,6 +147,7 @@ function ResultPanel({ content, isLoading }: ResultPanelProps) {
 
 export function CoachMessageBubble({
     content,
+    images = [],
     role,
     timestamp,
     isLoading: isMessageLoading,
@@ -275,6 +279,7 @@ export function CoachMessageBubble({
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2, ease: "easeOut" }}
                 >
+                    <ConversationImageGrid images={images} />
                     {speakerLabel && (
                         <div className="mb-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
                             {speakerLabel}

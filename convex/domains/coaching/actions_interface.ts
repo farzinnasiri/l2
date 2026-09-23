@@ -48,6 +48,17 @@ type CoachTurnResult = {
   turnCount: number;
 };
 
+function recentHistoryImageIds(messages: Doc<"chatMessages">[], limit = 4) {
+  const ids: Id<"conversationImages">[] = [];
+  for (let index = messages.length - 1; index >= 0 && ids.length < limit; index -= 1) {
+    for (const imageId of messages[index]?.imageIds ?? []) {
+      if (ids.length >= limit) break;
+      ids.push(imageId);
+    }
+  }
+  return ids;
+}
+
 function relationshipCueGuidance(stance: string) {
   if (stance === "gentle_check_in") {
     return "A light check-in about the current appointment rhythm may help. Mention it only if it fits naturally, and move quickly to a useful next step.";
@@ -67,6 +78,7 @@ const sendTurn = action({
     clientTurnId: v.string(),
     expectedTurnCount: v.number(),
     content: v.string(),
+    imageIds: v.optional(v.array(v.id("conversationImages"))),
     quickAction: v.optional(coachQuickActionValidator),
     readingLabSelection: v.optional(v.object({
       text: v.string(),
@@ -125,6 +137,17 @@ const sendTurn = action({
       ?? await ctx.runQuery(internal.domains.coaching.general_conversations_interface.getLearningProfile, {
         generalConversationId,
       });
+    const imageIds = args.imageIds ?? [];
+    if (imageIds.length && (args.surface || launchContext?.mode !== "general")) {
+      throw new ConvexError("Images are available only in General Conversation");
+    }
+    const currentImages = imageIds.length
+      ? await ctx.runQuery(internal.domains.coaching.conversation_images_interface.resolvePendingForTurn, {
+          learningProfileId: learningProfile._id,
+          clientTurnId: args.clientTurnId,
+          imageIds,
+        })
+      : [];
     const content = boundedText(
       args.content,
       "Message",
@@ -186,6 +209,7 @@ const sendTurn = action({
       .set("chat.expected_turn", args.expectedTurnCount)
       .set("chat.quick_action", args.quickAction ?? "none")
       .set("message.length", content.length)
+      .set("message.image_count", currentImages.length)
       .set("focus.kind", conversationFocus?.kind ?? "none")
       .set("focus.source", conversationFocus?.source ?? "none")
       .set("focus.item_count", conversationFocus?.kind === "terms" ? conversationFocus.terms.length : conversationFocus ? 1 : 0)
@@ -272,11 +296,34 @@ const sendTurn = action({
           generalConversationId,
         }) as Doc<"chatMessages">[];
 
+      const historyImageIds = recentHistoryImageIds(historyDocs);
+      const historyImages = historyImageIds.length
+        ? await ctx.runQuery(internal.domains.coaching.conversation_images_interface.resolveBoundForPrompt, {
+            learningProfileId: learningProfile._id,
+            imageIds: historyImageIds,
+          })
+        : [];
+      const historyImagesByMessage = new Map<string, typeof historyImages>();
+      for (const image of historyImages) {
+        if (!image.messageId) continue;
+        const key = String(image.messageId);
+        historyImagesByMessage.set(key, [...(historyImagesByMessage.get(key) ?? []), image]);
+      }
+
       const history: CoachMessage[] = historyDocs
         .map((message: Doc<"chatMessages">) => ({
           id: message._id,
           role: message.role,
           content: message.content,
+          images: historyImagesByMessage.get(String(message._id))?.map((image) => ({
+            id: image._id,
+            fileName: image.fileName,
+            mediaType: image.mediaType,
+            sizeBytes: image.sizeBytes,
+            width: image.width,
+            height: image.height,
+            url: image.url,
+          })),
           createdAt: new Date(message.createdAt),
           ui: message.ui,
           phrasePackOffer: message.phrasePackOffer,
@@ -291,6 +338,7 @@ const sendTurn = action({
           clientTurnId: args.clientTurnId,
           expectedTurnCount: args.expectedTurnCount,
           learnerContent: content,
+          imageIds,
           coachContent: phrasePackGatherLine(confirmedPack.place, confirmedPack.count),
           phrasePackGeneration: {
             request: confirmedPack,
@@ -407,6 +455,15 @@ const sendTurn = action({
           profile,
           learningLanguage: learningProfile.language,
           userMessage: content,
+          userImages: currentImages.map((image) => ({
+            id: image._id,
+            fileName: image.fileName,
+            mediaType: image.mediaType,
+            sizeBytes: image.sizeBytes,
+            width: image.width,
+            height: image.height,
+            url: image.url,
+          })),
           history,
           quickAction: args.quickAction as CoachQuickAction | undefined,
           flow: sceneDescriptionSession?.status === "ready"
@@ -468,6 +525,7 @@ const sendTurn = action({
               clientTurnId: args.clientTurnId,
               expectedTurnCount: args.expectedTurnCount,
               learnerContent: content,
+              imageIds,
               coachContent: aiResponse.content,
               coachExpression: aiResponse.expression,
               phrasePackGeneration: phrasePackRequest ? {

@@ -264,7 +264,25 @@ const listTurns = query({
       .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", generalConversation._id))
       .order("desc")
       .take(limit);
-    return messages.reverse();
+    return await Promise.all(messages.reverse().map(async (message) => ({
+      ...message,
+      images: message.imageIds?.length
+        ? (await Promise.all(message.imageIds.map(async (imageId) => {
+            const image = await ctx.db.get(imageId);
+            if (!image || image.learningProfileId !== generalConversation.learningProfileId) return null;
+            const url = await ctx.storage.getUrl(image.storageId);
+            return url ? {
+              id: image._id,
+              fileName: image.fileName,
+              mediaType: image.mediaType,
+              sizeBytes: image.sizeBytes,
+              width: image.width,
+              height: image.height,
+              url,
+            } : null;
+          }))).filter((image) => image !== null)
+        : undefined,
+    })));
   },
 });
 
@@ -487,6 +505,7 @@ const appendTurn = internalMutation({
     clientTurnId: v.string(),
     expectedTurnCount: v.number(),
     learnerContent: v.string(),
+    imageIds: v.optional(v.array(v.id("conversationImages"))),
     coachContent: v.string(),
     coachExpression: v.optional(l2ExpressionValidator),
     coachUi: v.optional(chatMessageUiValidator),

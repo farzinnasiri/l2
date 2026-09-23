@@ -81,6 +81,52 @@ describe("generateCoachReply", () => {
     ]);
   });
 
+  it("keeps current and recent Conversation Images in the visual prompt", async () => {
+    mockedRunGeneralConversationTurn.mockResolvedValue({ content: "Vedo una piazza." });
+
+    await generateCoachReply({
+      profile,
+      learningLanguage: "it",
+      flow: { kind: "general" },
+      history: [{
+        id: "earlier-image",
+        role: "user",
+        content: "Ricordi questa foto?",
+        createdAt: new Date(),
+        images: [{
+          id: "image-history" as never,
+          fileName: "piazza.webp",
+          mediaType: "image/webp",
+          sizeBytes: 100,
+          width: 800,
+          height: 600,
+          url: "https://example.com/history.webp",
+        }],
+      }],
+      userMessage: "Che differenza vedi?",
+      userImages: [{
+        id: "image-current" as never,
+        fileName: "piazza-oggi.webp",
+        mediaType: "image/webp",
+        sizeBytes: 120,
+        width: 800,
+        height: 600,
+        url: "https://example.com/current.webp",
+      }],
+    });
+
+    const messages = mockedRunGeneralConversationTurn.mock.calls[0]?.[0] ?? [];
+    expect(messages.find((message) => message.content === "Ricordi questa foto?")?.images).toEqual([
+      { url: "https://example.com/history.webp", detail: "auto" },
+    ]);
+    expect(messages.at(-1)).toMatchObject({
+      role: "user",
+      content: "Che differenza vedi?",
+      images: [{ url: "https://example.com/current.webp", detail: "auto" }],
+    });
+    expect(messages.some((message) => message.role === "system" && message.content.startsWith("CONVERSATION IMAGES"))).toBe(true);
+  });
+
   it("adds source-backed recall only when retrieval supplies excerpts", async () => {
     mockedRunGeneralConversationTurn.mockResolvedValue({ content: "E allora, com'è andato il colloquio?" });
 

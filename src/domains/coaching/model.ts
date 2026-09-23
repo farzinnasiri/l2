@@ -25,11 +25,22 @@ export type CoachSession = {
   completedAt?: Date;
 };
 
+export type CoachMessageImage = {
+  id: Id<"conversationImages">;
+  fileName: string;
+  mediaType: string;
+  sizeBytes: number;
+  width: number;
+  height: number;
+  url: string;
+};
+
 export type CoachMessage = {
   id: string;
   clientTurnId?: string;
   role: "user" | "assistant";
   content: string;
+  images?: CoachMessageImage[];
   createdAt: Date;
   expression?: L2Expression;
   ui?: ChatMessageUi;

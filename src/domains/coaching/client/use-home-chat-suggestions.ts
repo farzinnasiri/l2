@@ -5,8 +5,9 @@ import {
   selectHomeChatSuggestions,
   type HomeChatSuggestion,
 } from "@/domains/coaching/chat-suggestions";
+import type { LanguageCode } from "@/domains/learning-profile/languages";
 
-const STORAGE_VERSION = 1;
+const STORAGE_VERSION = 2;
 const RECENT_MESSAGE_LIMIT = 12;
 
 type BrowserStorage = Pick<Storage, "getItem" | "setItem">;
@@ -46,6 +47,7 @@ function parseHistory(value: string | null): string[] {
 
 export function homeChatSuggestionsForSession(input: {
   learningProfileId: string;
+  language: LanguageCode;
   interests: readonly string[];
   sessionStorage: BrowserStorage;
   persistentStorage: BrowserStorage;
@@ -58,6 +60,7 @@ export function homeChatSuggestionsForSession(input: {
   const recentKey = historyKey(input.learningProfileId);
   const recentMessages = parseHistory(input.persistentStorage.getItem(recentKey));
   const suggestions = selectHomeChatSuggestions(input.interests, {
+    language: input.language,
     random: input.random,
     excludedMessages: recentMessages,
   });
@@ -74,6 +77,7 @@ export function homeChatSuggestionsForSession(input: {
 
 export function useHomeChatSuggestions(input: {
   learningProfileId: string | null;
+  language: LanguageCode;
   interests?: readonly string[];
 }) {
   const [suggestions, setSuggestions] = useState<HomeChatSuggestion[]>([]);
@@ -86,14 +90,15 @@ export function useHomeChatSuggestions(input: {
     try {
       setSuggestions(homeChatSuggestionsForSession({
         learningProfileId: input.learningProfileId,
+        language: input.language,
         interests,
         sessionStorage: window.sessionStorage,
         persistentStorage: window.localStorage,
       }));
     } catch {
-      setSuggestions(selectHomeChatSuggestions(interests));
+      setSuggestions(selectHomeChatSuggestions(interests, { language: input.language }));
     }
-  }, [input.learningProfileId, interestKey]);
+  }, [input.learningProfileId, input.language, interestKey]);
 
   return suggestions;
 }

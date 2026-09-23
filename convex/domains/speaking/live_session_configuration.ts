@@ -15,7 +15,7 @@ export function speakingLiveSessionConfiguration(
     instructions: liveVoiceInstructions(context, context.beginnerSupport),
     delegation: {
       model: delegationRoute.model,
-      reasoningEffort: delegationRoute.reasoningEffort ?? "medium",
+      reasoningEffort: delegationRoute.reasoningEffort ?? "low",
       instructions: delegatedLanguageSupportInstructions(context),
       maxOutputTokens: 2_048,
       serviceTier: "default",

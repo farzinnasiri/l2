@@ -15,6 +15,7 @@ it("keeps a varied personalized Home set stable for one browser session", () => 
   const persistentStorage = memoryStorage();
   const first = homeChatSuggestionsForSession({
     learningProfileId: "profile-1",
+    language: "it",
     interests: ["formula_one"],
     sessionStorage,
     persistentStorage,
@@ -22,6 +23,7 @@ it("keeps a varied personalized Home set stable for one browser session", () => 
   });
   const returningHome = homeChatSuggestionsForSession({
     learningProfileId: "profile-1",
+    language: "it",
     interests: ["formula_one"],
     sessionStorage,
     persistentStorage,
@@ -34,6 +36,7 @@ it("keeps a varied personalized Home set stable for one browser session", () => 
 
   const nextBrowserSession = homeChatSuggestionsForSession({
     learningProfileId: "profile-1",
+    language: "it",
     interests: ["formula_one"],
     sessionStorage: memoryStorage(),
     persistentStorage,

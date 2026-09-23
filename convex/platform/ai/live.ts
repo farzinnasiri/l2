@@ -183,9 +183,11 @@ export function parseBackendUsage(value: unknown) {
     Math.max(0, number(inputDetails?.cached_tokens) ?? 0),
   );
   const outputTokens = Math.max(0, number(usage.output_tokens) ?? 0);
+  const model = string(response?.model) ?? "gpt-6-luna";
+  const newLuna = model === "gpt-6-luna";
   return {
     responseId,
-    model: string(response?.model) ?? "gpt-5.6-luna",
+    model,
     serviceTier: string(response?.service_tier),
     inputTokens,
     cachedInputTokens,
@@ -193,11 +195,11 @@ export function parseBackendUsage(value: unknown) {
     reasoningTokens: Math.max(0, number(outputDetails?.reasoning_tokens) ?? 0),
     outcome: type.replace("response.", ""),
     estimatedCostUsd: (
-      Math.max(0, inputTokens - cachedInputTokens) * 0.2
-      + cachedInputTokens * 0.02
-      + outputTokens * 1.2
+      Math.max(0, inputTokens - cachedInputTokens) * (newLuna ? 0.1 : 0.2)
+      + cachedInputTokens * (newLuna ? 0.01 : 0.02)
+      + outputTokens * (newLuna ? 0.5 : 1.2)
     ) / 1_000_000,
-    pricingVersion: "2026-09-13-standard",
+    pricingVersion: newLuna ? "2026-09-23-luna6-standard" : "2026-09-13-standard",
   };
 }
 

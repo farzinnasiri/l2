@@ -5,7 +5,12 @@ import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { collectLearningPlanState } from "./evidence";
 import { validatedLocalDate } from "../../platform/time/local_calendar";
 import { emitSuccess } from "../../platform/observability/wide_events";
-import { comprehensionLevelValidator, exposureSourceValidator } from "../../schemaValidators";
+import {
+  comprehensionLevelValidator,
+  exposureAttentionModeValidator,
+  exposureSourceValidator,
+  exposureSubtitleModeValidator,
+} from "../../schemaValidators";
 import {
   dailyExposureCredits,
   dailyExposureTarget,
@@ -66,8 +71,10 @@ const log = mutation({
     localDate: v.string(),
     timeZone: v.string(),
     durationMinutes: v.number(),
-    comprehensionLevel: comprehensionLevelValidator,
+    comprehensionLevel: v.optional(comprehensionLevelValidator),
+    attentionMode: v.optional(exposureAttentionModeValidator),
     source: v.optional(exposureSourceValidator),
+    subtitleMode: v.optional(exposureSubtitleModeValidator),
     topics: v.array(v.string()),
     note: v.optional(v.string()),
   },
@@ -79,6 +86,9 @@ const log = mutation({
     const topics = cleanTopics(args.topics);
     const note = args.note?.trim() || undefined;
     if (note && note.length > MAX_NOTE_LENGTH) throw new ConvexError("Keep the note under 500 characters");
+    if (args.subtitleMode !== undefined && args.source !== "film_tv") {
+      throw new ConvexError("Subtitles can only be recorded for film or TV");
+    }
 
     const now = Date.now();
     const localDate = validatedLocalDate(args.localDate, args.timeZone, now);
@@ -106,8 +116,10 @@ const log = mutation({
       timeZone: args.timeZone,
       durationMinutes: args.durationMinutes,
       comprehensionLevel: args.comprehensionLevel,
+      attentionMode: args.attentionMode,
       targetEffectiveMinutes,
       source: args.source,
+      subtitleMode: args.subtitleMode,
       hadVisuals: sourceHasVisuals(args.source),
       topics,
       note,
@@ -127,21 +139,25 @@ const log = mutation({
       effectiveBefore + effectiveExposureMinutes(args.durationMinutes, args.comprehensionLevel),
       targetEffectiveMinutes,
     );
-    await completeLearningActivity(ctx, {
-      userId,
-      learningProfileId: learningProfile._id,
-      family: "input",
-      launchKind: "exposure",
-      sourceKind: "exposure_entry",
-      sourceId: String(entryId),
-      credits: creditsAfter - creditsBefore,
-      occurredAt: now,
-    });
+    if (args.comprehensionLevel !== undefined) {
+      await completeLearningActivity(ctx, {
+        userId,
+        learningProfileId: learningProfile._id,
+        family: "input",
+        launchKind: "exposure",
+        sourceKind: "exposure_entry",
+        sourceId: String(entryId),
+        credits: creditsAfter - creditsBefore,
+        occurredAt: now,
+      });
+    }
     await emitSuccess(ctx, "outside_l2_exposure_logged", String(userId), {
       "exposure.entry_id": String(entryId),
       "exposure.duration_minutes": args.durationMinutes,
-      "exposure.comprehension_level": args.comprehensionLevel,
+      "exposure.comprehension_level": args.comprehensionLevel ?? "unrated",
+      "exposure.attention_mode": args.attentionMode ?? "unspecified",
       "exposure.source": args.source ?? "unspecified",
+      "exposure.subtitle_mode": args.subtitleMode ?? "unspecified",
       "exposure.had_visuals": sourceHasVisuals(args.source) ?? "unspecified",
       "exposure.topic_count": topics.length,
     });

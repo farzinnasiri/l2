@@ -107,8 +107,8 @@ function openAiModelOptions(
       ? { temperature }
       : {}),
     ...tokenOptions,
-    // LangChain's reasoning-model detection does not yet recognize Astra.
-    ...(route.model === "gpt-6-astra" && effort
+    // LangChain may not recognize newly released GPT-6 variants yet.
+    ...(route.model.startsWith("gpt-6-") && effort
       ? { modelKwargs: { ...tokenOptions.modelKwargs, reasoning_effort: effort } }
       : {}),
     ...(effort ? { reasoning: { effort } } : {}),
@@ -139,9 +139,13 @@ function createModel(
     });
   }
   if (options.useResponsesApi) {
+    const effort = options.reasoningEffort ?? route.reasoningEffort;
     return new ChatOpenAI({
       apiKey: getOpenAIApiKey(), model: route.model, useResponsesApi: true,
-      reasoning: { effort: options.reasoningEffort ?? route.reasoningEffort },
+      reasoning: { effort },
+      ...(route.model.startsWith("gpt-6-") && effort
+        ? { modelKwargs: { reasoning: { effort } } }
+        : {}),
       maxTokens: options.maxTokens,
       timeout: options.timeoutMs,
       maxRetries: options.maxRetries,
@@ -256,7 +260,7 @@ export async function observeLangChainCall<T>(
 export async function structuredOutput<T extends z.ZodType>(
   schema: T,
   prompt:
-    string | Array<{ role: "system" | "user" | "assistant"; content: string }>,
+    string | BaseMessageLike[],
   options: {
     model: AiTextWorkload;
     temperature?: number;
@@ -277,6 +281,7 @@ export async function structuredOutput<T extends z.ZodType>(
       temperature,
       maxTokens: options.maxTokens,
       reasoningEffort: options.reasoningEffort,
+      useResponsesApi: modelRoute.provider === "openai" && modelRoute.model.startsWith("gpt-6-"),
       timeoutMs: options.timeoutMs,
       maxRetries: options.maxRetries,
     });
@@ -340,7 +345,7 @@ export type ConversationTool = {
 // A bounded tool exchange; writes must be idempotent because callers can retry a turn.
 export async function conversationToolOutput<T extends z.ZodType>(
   schema: T,
-  prompt: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+  prompt: BaseMessageLike[],
   availableTools: ConversationTool[],
   options: { model: AiTextWorkload; accessPlanKey?: string; telemetryProperties?: Record<string, string | number | boolean> },
 ): Promise<z.infer<T>> {

@@ -2,6 +2,13 @@
   display: inline-block;
 }
 
+.compactGreeting { display: none; }
+
+@media (max-width: 639px) {
+  .fullGreeting { display: none; }
+  .compactGreeting { display: inline; }
+}
+
 /* Only set once per session, so returning to Home from the tab bar doesn't
    replay the entrance every time. */
 .greeting[data-typeset="true"] .word {

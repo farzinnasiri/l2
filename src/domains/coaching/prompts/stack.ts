@@ -9,6 +9,7 @@ import type { CoachProfile } from "../model-runtime";
 export type CoachPromptMessage = {
   role: "system" | "user" | "assistant";
   content: string;
+  images?: Array<{ url: string; detail?: "auto" | "low" | "high" }>;
 };
 
 export type CoachPromptStackInput = {
@@ -18,6 +19,7 @@ export type CoachPromptStackInput = {
   flowPrompt: string;
   history?: CoachPromptMessage[];
   userMessage: string;
+  userImages?: Array<{ url: string; detail?: "auto" | "low" | "high" }>;
   extraSystemPrompts?: string[];
 };
 
@@ -31,6 +33,7 @@ export function coachPromptTelemetry(messages: CoachPromptMessage[]) {
     "prompt.personality_version": GENERAL_CONVERSATION_PERSONALITY_VERSION,
     "prompt.system_message_count": systemMessages.length,
     "prompt.system_characters": systemMessages.reduce((total, message) => total + message.content.length, 0),
+    "prompt.image_count": messages.reduce((total, message) => total + (message.images?.length ?? 0), 0),
     "prompt.base_present": systemMessages.some((message) => message.content === BASE_COACH_SYSTEM_PROMPT),
     "prompt.profile_present": hasSection("ABOUT THE LEARNER"),
     "prompt.adaptive_policy_present": hasSection("HOW TO COACH THIS LEARNER"),
@@ -66,7 +69,7 @@ export function buildCoachPromptStack(input: CoachPromptStackInput): CoachPrompt
     { role: "system", content: input.flowPrompt },
     ...(input.extraSystemPrompts ?? []).map((content) => ({ role: "system" as const, content })),
     ...(input.history ?? []),
-    { role: "user", content: input.userMessage },
+    { role: "user", content: input.userMessage, images: input.userImages },
   ];
 }
 
@@ -78,6 +81,7 @@ export function logCoachPromptStack(label: string, messages: CoachPromptMessage[
     messages: messages.map((message) => ({
       role: message.role,
       characters: message.content.length,
+      images: message.images?.length ?? 0,
       ...(sensitive ? { content: message.content } : {}),
     })),
   });

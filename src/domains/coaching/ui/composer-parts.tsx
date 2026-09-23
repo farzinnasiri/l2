@@ -25,24 +25,16 @@ export const COMPOSER_ATTACH_CLASS = cn(
 
 export function ComposerIdlePrompt({
   text,
-  complete,
 }: {
   text: string;
-  complete: boolean;
 }) {
   if (!text) return null;
   return (
     <div
       aria-hidden="true"
-      className={cn(
-        "pointer-events-none absolute inset-0 flex items-center px-2 text-[16px] leading-6 sm:px-6",
-        complete ? "text-muted-foreground/80" : "text-muted-foreground/60",
-      )}
+      className="pointer-events-none absolute inset-0 flex items-center px-2 text-[16px] leading-6 text-muted-foreground/70 sm:px-6"
     >
-      <span className="truncate">
-        {text}
-        {!complete && <span className="ml-px inline-block h-[1.05em] w-px animate-pulse bg-current align-middle motion-reduce:animate-none" />}
-      </span>
+      <span className="truncate">{text}</span>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import type { AiTextWorkload } from "../../domains/access/ai_model_policy";
 import type { PhrasePackRequest } from "../../../src/domains/vocabulary/phrase-pack";
 import { clampPhrasePackCount } from "../../../src/domains/vocabulary/phrase-pack";
 import { normalizeTermLabel } from "../../../src/domains/vocabulary/labels";
+import type { BaseMessageLike } from "@langchain/core/messages";
 
 const generalConversationReplySchema = z.object({
   message: z.string().min(1).describe("The conversational reply shown to the learner. Never include JSON, phrase lists, or expression metadata in this text."),
@@ -33,14 +34,26 @@ export async function runGeneralConversationTurn(
   workload: Extract<AiTextWorkload, "generalConversation" | "contextualCoach"> = "generalConversation",
   tools?: ConversationTool[],
 ): Promise<GeneralConversationReply> {
-  const response = tools ? await conversationToolOutput(generalConversationReplySchema, messages, tools, { model: workload, accessPlanKey, telemetryProperties: coachPromptTelemetry(messages) }) : await structuredOutput(
+  const providerMessages: BaseMessageLike[] = messages.map((message) => ({
+    role: message.role,
+    content: message.images?.length
+      ? [
+          { type: "text", text: message.content },
+          ...message.images.map((image) => ({
+            type: "image_url",
+            image_url: { url: image.url, detail: image.detail ?? "auto" },
+          })),
+        ]
+      : message.content,
+  }));
+  const response = tools ? await conversationToolOutput(generalConversationReplySchema, providerMessages, tools, { model: workload, accessPlanKey, telemetryProperties: coachPromptTelemetry(messages) }) : await structuredOutput(
     generalConversationReplySchema,
-    messages,
+    providerMessages,
     {
       name: "chat_general_turn",
       model: workload,
       temperature: 0.78,
-      // Astra's completion budget includes reasoning as well as the short reply.
+      // The completion budget includes reasoning as well as the short reply.
       maxTokens: workload === "generalConversation" ? 2_048 : 240,
       accessPlanKey,
       telemetryProperties: coachPromptTelemetry(messages),

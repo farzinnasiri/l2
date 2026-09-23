@@ -1,5 +1,5 @@
 import type { Doc } from "../../../convex/_generated/dataModel";
-import type { CoachMessage } from "@/domains/coaching/model";
+import type { CoachMessage, CoachMessageImage } from "@/domains/coaching/model";
 import type { ConversationFocusSource } from "@/domains/coaching/model-focus";
 import type { LanguageCode } from "@/domains/learning-profile/languages";
 import type { ReadingLabSession } from "@/domains/reading/model";
@@ -97,6 +97,7 @@ export type CoachTurnContext = {
   profile: CoachProfile;
   learningLanguage: string;
   userMessage: string;
+  userImages?: CoachMessageImage[];
   history: CoachMessage[];
   flow: CoachFlowContext;
   quickAction?: CoachQuickAction;

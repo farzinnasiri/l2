@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback, useLayoutEffect, useMemo } from "react";
+import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowUp, AudioLines, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Eye, Flag, Image as ImageIcon, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
+import { ArrowUp, AudioLines, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Eye, Flag, Image as ImageIcon, Images, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ import { useRoleplayPace } from "@/domains/roleplay/client/use-roleplay-pace";
 import { useRoleplaySession } from "@/domains/roleplay/client/use-roleplay-session";
 import { LiveWaveform } from "@/platform/audio/live-waveform";
 import { convertBlobToBase64 } from "@/platform/audio/encoding";
-import type { CoachMessage, CoachSession } from "@/domains/coaching/model";
+import type { CoachMessage, CoachMessageImage, CoachSession } from "@/domains/coaching/model";
 import type { RoleplayReview, RoleplayReviewTermCandidate } from "@/domains/roleplay/model";
 import { CoachMessageBubble } from "@/domains/coaching/ui/coach-message";
 import { AdaptiveProductionDock } from "@/domains/coaching/ui/adaptive-production-dock";
@@ -56,6 +56,7 @@ import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover"
 import { clearSelectionHighlight } from "@/domains/reading/ui/selection-highlight";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 import { useTTS } from "@/platform/audio/tts-context";
 import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider";
@@ -123,14 +124,13 @@ import { createWideEvent } from "@/platform/observability/wide-events";
 
 import Image from "next/image";
 import { firstName, useDashboardData } from "@/domains/coaching/ui/chat-home-data";
-import { ChatPracticeOptions, ChatWelcome } from "./chat-welcome";
+import { ChatPracticeOptions, ChatPracticeSheet, ChatWelcome } from "./chat-welcome";
 import { ChatHomeHeader } from "./chat-home-header";
 import { useHomeProgressSheet } from "./use-home-progress-sheet";
 import { usePlanCommitmentLink } from "./use-plan-commitment-link";
-import { composerIdlePromptPool, shuffleIdlePrompts } from "@/domains/coaching/composer-idle-prompts";
 import { useComposerTypewriter } from "@/domains/coaching/ui/use-composer-typewriter";
 import welcomeStyles from "./chat-welcome.module.css";
-import { latestChatSuggestions } from "../chat-suggestions";
+import { homeComposerHints, latestChatSuggestions } from "../chat-suggestions";
 import { useHomeChatSuggestions } from "@/domains/coaching/client/use-home-chat-suggestions";
 import { ChatSuggestions } from "./chat-suggestions";
 import { TriggerMorph } from "@/components/ui/trigger-morph";
@@ -142,6 +142,8 @@ import {
     PlanWithL2,
     type PlanningConversationRequest,
 } from "@/domains/learning-plan/ui/plan-with-l2";
+import { compressConversationImage } from "@/domains/coaching/client/conversation-image-compression";
+import { ConversationImageDraftTray } from "@/domains/coaching/ui/conversation-images";
 
 // =============================================================================
 // Types
@@ -152,6 +154,7 @@ interface DisplayMessage {
     renderKey?: string;
     role: "user" | "ai";
     content: string;
+    images?: CoachMessageImage[];
     isError?: boolean;
     isLoading?: boolean;
     clientTurnId?: string;
@@ -159,6 +162,16 @@ interface DisplayMessage {
     ui?: CoachMessage["ui"];
     suggestions?: string[];
 }
+
+type PendingConversationImage = {
+    id: string;
+    file: File;
+    previewUrl: string;
+    width: number;
+    height: number;
+    imageId?: Id<"conversationImages">;
+    uploading?: boolean;
+};
 
 type RoleplayCanvasMessage = {
     id: string;
@@ -262,6 +275,9 @@ export function CoachWorkspace() {
     const retrySceneDescription = useMutation(api.domains.scene_description.interface.retry);
     const openLearningActivity = useMutation(api.domains.learning_plan.interface.openActivity);
     const createProactiveGeneral = useMutation(api.domains.coaching.interface.createProactiveGeneral);
+    const generateConversationImageUploadUrl = useMutation(api.domains.coaching.conversation_images_interface.generateUploadUrl);
+    const registerConversationImage = useMutation(api.domains.coaching.conversation_images_interface.register);
+    const discardConversationImage = useMutation(api.domains.coaching.conversation_images_interface.discard);
     const translateCoachText = useAction(api.platform.ai.interface.translateCoachText);
     const transcribeAudio = useAction(api.platform.ai.interface.transcribe);
 
@@ -330,6 +346,9 @@ export function CoachWorkspace() {
     const [optimisticRoleplayMessages, setOptimisticRoleplayMessages] = useState<RoleplayCanvasMessage[]>([]);
     const [optimisticGuidedLearningMessages, setOptimisticGuidedLearningMessages] = useState<DisplayMessage[]>([]);
     const [input, setInput] = useState("");
+    const [pendingConversationImages, setPendingConversationImages] = useState<PendingConversationImage[]>([]);
+    const [isPreparingConversationImages, setIsPreparingConversationImages] = useState(false);
+    const [isDraggingConversationImages, setIsDraggingConversationImages] = useState(false);
     const [productionSendBlocked, setProductionSendBlocked] = useState(false);
     const [productionTemplate, setProductionTemplate] = useState<ProductionDraftTemplate | null>(null);
     const [guidedLearningAssistance, setGuidedLearningAssistance] = useState<GuidedLearningAssistance[]>([]);
@@ -379,7 +398,10 @@ export function CoachWorkspace() {
     const [openedReadingLabSession, setOpenedReadingLabSession] = useState<Doc<"readingLabPieces"> | null>(null);
     const sessionProfileRef = useRef<string | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
-    const idleSendRef = useRef("");
+    const imageInputRef = useRef<HTMLInputElement>(null);
+    const pendingConversationImagesRef = useRef<PendingConversationImage[]>([]);
+    const conversationImageTurnIdRef = useRef<string | null>(null);
+    const imageDragDepthRef = useRef(0);
     const productionSlotRef = useRef<HTMLInputElement>(null);
     const previousProductionTemplateRef = useRef<ProductionDraftTemplate | null>(null);
     const composerAreaRef = useRef<HTMLDivElement>(null);
@@ -391,6 +413,14 @@ export function CoachWorkspace() {
     useEffect(() => {
         shouldResumeSessionArtifactRef.current = shouldResumeSessionArtifact;
     }, [shouldResumeSessionArtifact]);
+
+    useEffect(() => {
+        pendingConversationImagesRef.current = pendingConversationImages;
+    }, [pendingConversationImages]);
+
+    useEffect(() => () => {
+        for (const image of pendingConversationImagesRef.current) URL.revokeObjectURL(image.previewUrl);
+    }, []);
 
     useEffect(() => {
         if (!learningProfileId) return;
@@ -881,6 +911,7 @@ export function CoachWorkspace() {
             renderKey: m.id,
             role: m.role === 'user' ? 'user' as const : 'ai' as const,
             content: m.content,
+            images: m.images,
             expression: m.expression,
             ui: m.ui,
             suggestions: m.suggestions,
@@ -898,6 +929,7 @@ export function CoachWorkspace() {
                     message.id === prev[index]?.id &&
                     message.role === prev[index]?.role &&
                     message.content === prev[index]?.content
+                    && message.images === prev[index]?.images
                     && message.ui === prev[index]?.ui
                     && message.suggestions === prev[index]?.suggestions
                 ));
@@ -1092,15 +1124,110 @@ export function CoachWorkspace() {
     // Send Message
     // ==========================================================================
 
-    const sendGeneralTurn = useCallback(async (messageText: string, quickAction?: CoachQuickAction) => {
+    const handleConversationImageFiles = useCallback(async (files: File[]) => {
+        if (!files.length || isPreparingConversationImages) return;
+        const available = 4 - pendingConversationImagesRef.current.length;
+        if (available <= 0) {
+            toast.error("You can add up to 4 images to one message.");
+            return;
+        }
+        const selected = files.slice(0, available);
+        if (files.length > available) toast.info(`Only the first ${available} image${available === 1 ? "" : "s"} were added.`);
+        setIsPreparingConversationImages(true);
+        if (!conversationImageTurnIdRef.current) conversationImageTurnIdRef.current = crypto.randomUUID();
+        const results = await Promise.allSettled(selected.map(compressConversationImage));
+        const prepared: PendingConversationImage[] = [];
+        for (const result of results) {
+            if (result.status === "fulfilled") {
+                prepared.push({
+                    id: crypto.randomUUID(),
+                    file: result.value.file,
+                    previewUrl: URL.createObjectURL(result.value.file),
+                    width: result.value.width,
+                    height: result.value.height,
+                });
+            } else {
+                toast.error(result.reason instanceof Error ? result.reason.message : "That image could not be prepared.");
+            }
+        }
+        setPendingConversationImages((current) => [...current, ...prepared].slice(0, 4));
+        setIsPreparingConversationImages(false);
+    }, [isPreparingConversationImages]);
+
+    const removePendingConversationImage = useCallback((id: string) => {
+        const image = pendingConversationImagesRef.current.find((item) => item.id === id);
+        if (!image) return;
+        setPendingConversationImages((current) => current.filter((item) => item.id !== id));
+        URL.revokeObjectURL(image.previewUrl);
+        if (image.imageId) void discardConversationImage({ imageId: image.imageId }).catch(() => {
+            toast.error("The uploaded image could not be removed. It will not be sent.");
+        });
+        if (pendingConversationImagesRef.current.length === 1) conversationImageTurnIdRef.current = null;
+    }, [discardConversationImage]);
+
+    const uploadPendingConversationImages = useCallback(async (clientTurnId: string) => {
+        if (!learningProfileId) throw new Error("Choose a learning profile first");
+        const snapshot = pendingConversationImagesRef.current;
+        setPendingConversationImages((current) => current.map((image) => ({ ...image, uploading: !image.imageId })));
+        const uploaded: PendingConversationImage[] = [];
+        try {
+            for (const image of snapshot) {
+                if (image.imageId) {
+                    uploaded.push(image);
+                    continue;
+                }
+                const uploadUrl = await generateConversationImageUploadUrl({ learningProfileId });
+                const response = await fetch(uploadUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": image.file.type },
+                    body: image.file,
+                });
+                if (!response.ok) throw new Error("An image upload failed");
+                const result = await response.json() as { storageId?: Id<"_storage"> };
+                if (!result.storageId) throw new Error("An image upload failed");
+                const imageId = await registerConversationImage({
+                    learningProfileId,
+                    storageId: result.storageId,
+                    clientTurnId,
+                    fileName: image.file.name,
+                    width: image.width,
+                    height: image.height,
+                });
+                const saved = { ...image, imageId, uploading: false };
+                uploaded.push(saved);
+                setPendingConversationImages((current) => current.map((item) => item.id === image.id ? saved : item));
+            }
+            return uploaded;
+        } catch (error) {
+            setPendingConversationImages((current) => current.map((image) => ({ ...image, uploading: false })));
+            throw error;
+        }
+    }, [generateConversationImageUploadUrl, learningProfileId, registerConversationImage]);
+
+    const clearSentConversationImages = useCallback(() => {
+        const previewUrls = pendingConversationImagesRef.current.map((image) => image.previewUrl);
+        window.setTimeout(() => {
+            for (const previewUrl of previewUrls) URL.revokeObjectURL(previewUrl);
+        }, 10_000);
+        pendingConversationImagesRef.current = [];
+        setPendingConversationImages([]);
+        conversationImageTurnIdRef.current = null;
+        if (imageInputRef.current) imageInputRef.current.value = "";
+    }, []);
+
+    const sendGeneralTurn = useCallback(async (
+        messageText: string,
+        quickAction?: CoachQuickAction,
+        imageTurn?: { clientTurnId: string; images: PendingConversationImage[] },
+    ) => {
         const hasReachedLimit = isSceneDescriptionActive
             ? !sceneDescriptionTurnAllowed
             : isReadingLabActive && structuredSessionStarted
             ? false
             : coachAvailability?.capabilities.general_conversation.allowed === false;
         const trimmedMessage = messageText.trim();
-        if (!trimmedMessage || !user?.uid || !learningProfile || isSending || hasReachedLimit) return;
-        if (!tryStartActionFlight(generalTurnFlightRef)) return;
+        if (!trimmedMessage || !user?.uid || !learningProfile || isSending || hasReachedLimit) return false;
+        if (!tryStartActionFlight(generalTurnFlightRef)) return false;
 
         // Sending a turn is an explicit request to follow its reply, even when
         // the learner triggered it from the fixed dock while reading above.
@@ -1110,7 +1237,7 @@ export function CoachWorkspace() {
         // pair is also the single UI signal that hands the chooser into chat.
         const tempUserId = `temp-user-${Date.now()}`;
         const tempAiId = `temp-ai-${Date.now()}`;
-        const clientTurnId = crypto.randomUUID();
+        const clientTurnId = imageTurn?.clientTurnId ?? crypto.randomUUID();
         const isFirstGeneralTurn = messages.length === 0;
 
         setIsSending(true);
@@ -1125,7 +1252,22 @@ export function CoachWorkspace() {
         }
         setMessages(prev => [
             ...prev,
-            { id: tempUserId, renderKey: tempUserId, role: 'user', content: trimmedMessage, clientTurnId },
+            {
+                id: tempUserId,
+                renderKey: tempUserId,
+                role: 'user',
+                content: trimmedMessage,
+                clientTurnId,
+                images: imageTurn?.images.map((image) => ({
+                    id: image.imageId!,
+                    fileName: image.file.name,
+                    mediaType: image.file.type,
+                    sizeBytes: image.file.size,
+                    width: image.width,
+                    height: image.height,
+                    url: image.previewUrl,
+                })),
+            },
             {
                 id: tempAiId,
                 renderKey: tempAiId,
@@ -1148,6 +1290,7 @@ export function CoachWorkspace() {
                     clientTurnId,
                     expectedTurnCount: turnCount,
                     content: trimmedMessage,
+                    ...(imageTurn?.images.length ? { imageIds: imageTurn.images.map((image) => image.imageId!) } : {}),
                     ...(quickAction ? { quickAction } : {}),
                     ...(quickAction === "home_next" || quickAction === "home_minimum"
                         ? { homeContext: localDateContext() }
@@ -1197,6 +1340,7 @@ export function CoachWorkspace() {
             }
             playSound("notification.info");
             setTurnCount(completedTurn.turnCount);
+            return true;
         } catch (error) {
             if (!isCoachTurnConflict(error)) {
                 console.error('Failed to send message:', error);
@@ -1208,6 +1352,7 @@ export function CoachWorkspace() {
             setInput((current) => current.trim() ? current : trimmedMessage);
             playSound("notification.error");
             toast.error("Your message was not sent. It has been restored so you can retry.");
+            return false;
         } finally {
             finishActionFlight(generalTurnFlightRef);
             if (isMountedRef.current) {
@@ -1235,8 +1380,9 @@ export function CoachWorkspace() {
     }, [input.length, isGuidedLearningConversationActive, isReadingLabActive, productionTemplate]);
 
     const handleSend = useCallback(async () => {
-        const messageText = input.trim() || idleSendRef.current;
+        const messageText = input.trim();
         if (!messageText) return;
+        if (isPreparingConversationImages || pendingConversationImagesRef.current.some((image) => image.uploading)) return;
         if (productionSendBlocked) {
             playSound("interaction.tap");
             return;
@@ -1338,9 +1484,25 @@ export function CoachWorkspace() {
             if (!activeRoleplaySessionId) setInput("");
             return;
         }
+        const imageDraft = pendingConversationImagesRef.current;
+        if (imageDraft.length) {
+            const clientTurnId = conversationImageTurnIdRef.current ?? crypto.randomUUID();
+            conversationImageTurnIdRef.current = clientTurnId;
+            try {
+                const images = await uploadPendingConversationImages(clientTurnId);
+                setInput("");
+                const sent = await sendGeneralTurn(messageText, undefined, { clientTurnId, images });
+                if (sent) clearSentConversationImages();
+            } catch (error) {
+                console.error("Failed to upload conversation images:", error);
+                playSound("notification.error");
+                toast.error(error instanceof Error ? error.message : "The images could not be uploaded.");
+            }
+            return;
+        }
         setInput("");
         void sendGeneralTurn(messageText);
-    }, [input, productionSendBlocked, productionTemplate, trackProductionTemplateInteraction, isGuidedLearningActive, activeGuidedLearningSessionId, guidedLearningSession, guidedLearningAssistance, isSending, playSound, sendGuidedLearningTurn, isRoleplayActive, activeRoleplaySessionId, sessionRoleplay, sendRoleplayTurn, sendGeneralTurn, captureRoleplayPace, resumeRoleplayPace]);
+    }, [input, isPreparingConversationImages, productionSendBlocked, productionTemplate, trackProductionTemplateInteraction, isGuidedLearningActive, activeGuidedLearningSessionId, guidedLearningSession, guidedLearningAssistance, isSending, playSound, sendGuidedLearningTurn, isRoleplayActive, activeRoleplaySessionId, sessionRoleplay, sendRoleplayTurn, sendGeneralTurn, captureRoleplayPace, resumeRoleplayPace, uploadPendingConversationImages, clearSentConversationImages]);
 
     const handleGeneralConversationQuickAction = useCallback((action: GeneralConversationQuickAction) => {
         void sendGeneralTurn(GENERAL_CONVERSATION_QUICK_ACTION_MESSAGES[action], action);
@@ -2110,6 +2272,11 @@ export function CoachWorkspace() {
 
     const activeReadingLabSession = openedReadingLabSession ?? (shouldResumeSessionArtifact && isReadingLabActive && sessionReadingPiece?.status === "ready" ? sessionReadingPiece : null);
     const isReadingLabSurfaceActive = activityEntryChecked && (isReadingLabActive || Boolean(activeReadingLabSession));
+    const conversationImagesAllowed = !isReadingLabSurfaceActive
+        && !isRoleplayConversationActive
+        && !isGuidedLearningActive
+        && !isSceneDescriptionActive
+        && !speakingOpen;
     const hasRoleplayTurnLimit = isRoleplayConversationActive && typeof sessionRoleplay?.maxTurns === "number";
     const maxTurns = hasRoleplayTurnLimit
         ? sessionRoleplay.maxTurns
@@ -2189,6 +2356,7 @@ export function CoachWorkspace() {
     const isWelcome = showPracticeChooser && messages.length === 0 && !isSending;
     const homeSuggestions = useHomeChatSuggestions({
         learningProfileId,
+        language,
         interests: learningProfile?.interests,
     });
     const canShowSuggestions = activityEntryChecked && !isRoleplayActive
@@ -2206,22 +2374,12 @@ export function CoachWorkspace() {
         event.success().emit();
         void sendGeneralTurn(message);
     };
-    const idlePrompts = useMemo(
-        () => shuffleIdlePrompts(composerIdlePromptPool({
-            name: firstName(learner?.displayName) ?? firstName(user?.displayName),
-            language,
-        })),
-        [language, learner?.displayName, user?.displayName],
-    );
-    const idlePrompt = useComposerTypewriter(idlePrompts, isWelcome && !input.trim());
-    useLayoutEffect(() => {
-        idleSendRef.current = isWelcome && idlePrompt.complete ? idlePrompt.full : "";
-    }, [idlePrompt.complete, idlePrompt.full, isWelcome]);
+    const idlePrompt = useComposerTypewriter(homeComposerHints(language), isWelcome && !input.trim());
     useEffect(() => {
         setWelcomeSurfaceActive(isWelcome && !speakingOpen);
     }, [isWelcome, speakingOpen]);
 
-    const { openProgress } = useHomeProgressSheet(
+    const { activeSheet, openProgress, openPractice, closeSheet, closeSheetThen } = useHomeProgressSheet(
         isWelcome && !speakingOpen && !planningOpen,
         landingRef,
     );
@@ -2356,20 +2514,33 @@ export function CoachWorkspace() {
                 onRecommendationChange={setScheduleNeedsReview}
             />
             {isWelcome && !speakingOpen && !planningOpen && (
-                <section id="chat-learning-progress" className={welcomeStyles.progressPage} data-progress-page="" aria-label="Learning progress" aria-hidden="true" inert>
-                    <div className={welcomeStyles.progressSheetGrabber} data-progress-grabber="" tabIndex={0}>
+                <section id="chat-learning-progress" className={welcomeStyles.progressPage} data-home-sheet-page="" aria-label={activeSheet === "practice" ? "Practice" : "Learning progress"} aria-hidden="true" inert onKeyDown={(event) => { if (event.key === "Escape") closeSheet(); }}>
+                    <div className={welcomeStyles.progressSheetGrabber} data-home-sheet-grabber="" role="button" aria-label={activeSheet === "practice" ? "Close Practice" : "Close learning progress"} tabIndex={0} onClick={closeSheet} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); closeSheet(); } }}>
                         <span className={welcomeStyles.progressHandleBar} />
                     </div>
-                    <div className={welcomeStyles.progressBody} data-progress-body="">
-                        <div className={welcomeStyles.progressAnchor}>
-                            <ChatLearningProgress
-                                data={dashboardData}
-                                onOpenPlanning={openPlanning}
-                                onPlanStatusChange={handlePlanStatusChange}
-                                showScheduleReview={false}
-                                onScheduleReviewContainer={setScheduleReviewContainer}
+                    <button type="button" className={welcomeStyles.sheetClose} aria-label={activeSheet === "practice" ? "Close Practice" : "Close learning progress"} onClick={closeSheet}>
+                        <X className="size-5" aria-hidden="true" />
+                    </button>
+                    <div className={welcomeStyles.progressBody} data-home-sheet-body="">
+                        {activeSheet === "practice" ? (
+                            <ChatPracticeSheet
+                                onStart={handleStartReadingLab}
+                                onStartRoleplay={handleStartRoleplay}
+                                onStartGuidedLearning={handleStartGuidedLearning}
+                                onStartSceneDescription={FEATURES.SCENE_DESCRIPTION_ENABLED && sceneDescriptionStartAllowed ? handleStartSceneDescription : undefined}
+                                onClose={closeSheetThen}
                             />
-                        </div>
+                        ) : (
+                            <div className={welcomeStyles.progressAnchor}>
+                                <ChatLearningProgress
+                                    data={dashboardData}
+                                    onOpenPlanning={openPlanning}
+                                    onPlanStatusChange={handlePlanStatusChange}
+                                    showScheduleReview={false}
+                                    onScheduleReviewContainer={setScheduleReviewContainer}
+                                />
+                            </div>
+                        )}
                     </div>
                 </section>
             )}
@@ -2659,6 +2830,7 @@ export function CoachWorkspace() {
                                                 )}
                                                 <CoachMessageBubble
                                                     content={msg.content}
+                                                    images={msg.images}
                                                     role={msg.role === "user" ? "user" : "ai"}
                                                     isLoading={msg.isLoading}
                                                     isError={msg.isError}
@@ -2738,6 +2910,7 @@ export function CoachWorkspace() {
                                                 ) : (
                                                 <CoachMessageBubble
                                                     content={msg.content}
+                                                    images={msg.images}
                                                     role={msg.role === "user" ? "user" : "ai"}
                                                     isLoading={msg.isLoading}
                                                     isError={msg.isError}
@@ -2812,7 +2985,51 @@ export function CoachWorkspace() {
                 isWelcome && welcomeStyles.composerLanding,
                 (suppressComposerForSetup || planningOpen) && "pointer-events-none",
             )}>
-                <div ref={composerAreaRef} className={cn("mx-auto max-w-3xl relative pointer-events-auto", (suppressComposerForSetup || planningOpen) && "pointer-events-none")}>
+                <div
+                    ref={composerAreaRef}
+                    className={cn("mx-auto max-w-3xl relative pointer-events-auto", (suppressComposerForSetup || planningOpen) && "pointer-events-none")}
+                    onDragEnter={(event) => {
+                        if (!conversationImagesAllowed || !event.dataTransfer.types.includes("Files")) return;
+                        event.preventDefault();
+                        imageDragDepthRef.current += 1;
+                        setIsDraggingConversationImages(true);
+                    }}
+                    onDragOver={(event) => {
+                        if (!conversationImagesAllowed || !event.dataTransfer.types.includes("Files")) return;
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = "copy";
+                    }}
+                    onDragLeave={(event) => {
+                        if (!conversationImagesAllowed) return;
+                        event.preventDefault();
+                        imageDragDepthRef.current = Math.max(0, imageDragDepthRef.current - 1);
+                        if (imageDragDepthRef.current === 0) setIsDraggingConversationImages(false);
+                    }}
+                    onDrop={(event) => {
+                        if (!conversationImagesAllowed) return;
+                        event.preventDefault();
+                        imageDragDepthRef.current = 0;
+                        setIsDraggingConversationImages(false);
+                        void handleConversationImageFiles(Array.from(event.dataTransfer.files));
+                    }}
+                >
+                    <input
+                        ref={imageInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        className="sr-only"
+                        tabIndex={-1}
+                        onChange={(event) => {
+                            void handleConversationImageFiles(Array.from(event.target.files ?? []));
+                            event.currentTarget.value = "";
+                        }}
+                    />
+                    {isDraggingConversationImages && (
+                        <div className="absolute inset-0 z-[80] grid place-items-center rounded-[32px] border-2 border-dashed border-primary/50 bg-background/90 text-sm font-semibold text-foreground shadow-xl backdrop-blur-xl">
+                            Drop up to 4 images here
+                        </div>
+                    )}
                     {isWelcome && !speakingOpen && (
                         <div className={welcomeStyles.welcomeLead}>
                             <ChatWelcome
@@ -2830,24 +3047,8 @@ export function CoachWorkspace() {
                                 onOpenPlanning={openPlanningConversation}
                                 onPrompt={(message, quickAction) => void sendGeneralTurn(message, quickAction)}
                             />
-                            {canShowSuggestions && (
-                                <ChatSuggestions
-                                    suggestions={homeSuggestions.map((suggestion) => suggestion.message)}
-                                    home
-                                    disabled={false}
-                                    onSelect={selectChatSuggestion}
-                                />
-                            )}
                         </div>
                     )}
-                    {isWelcome && !speakingOpen && fullCoachAccess && <ChatPracticeOptions
-                        onStart={handleStartReadingLab}
-                        onStartRoleplay={handleStartRoleplay}
-                        onStartGuidedLearning={handleStartGuidedLearning}
-                        onStartSceneDescription={FEATURES.SCENE_DESCRIPTION_ENABLED && sceneDescriptionStartAllowed ? handleStartSceneDescription : undefined}
-                        onOpenProgress={openProgress}
-                        onExpressionChange={setWelcomeInteractionExpression}
-                    />}
                     {/* Limit Reached Notification */}
                     {hasReachedLimit && !isRoleplayConversationActive && !isSceneDescriptionActive && (
                         <motion.div
@@ -3136,19 +3337,64 @@ export function CoachWorkspace() {
                             </div>
                         ) : (
                             <>
-                            {FEATURES.CONVERSATION_FOCUS_ENABLED && fullCoachAccess && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !isSceneDescriptionActive && (
-                                <Button
-                                    onClick={() => void ensureSession().then((active) => active && setFocusPickerOpen(true))}
-                                    ref={focusTriggerRef}
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className={COMPOSER_ATTACH_CLASS}
-                                    disabled={isProcessing || isSending || isLoadingSession || hasReachedLimit}
-                                >
-                                    <Plus className="size-5" />
-                                    <span className="sr-only">Bring something into the conversation</span>
-                                </Button>
+                            {conversationImagesAllowed && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button
+                                            ref={focusTriggerRef}
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className={COMPOSER_ATTACH_CLASS}
+                                            disabled={isProcessing || isSending || isLoadingSession || isPreparingConversationImages || hasReachedLimit}
+                                        >
+                                            {isPreparingConversationImages ? <Loader2 className="size-5 animate-spin" /> : <Plus className="size-5" />}
+                                            <span className="sr-only">Bring something into the conversation</span>
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="start" side="top" sideOffset={10} className="w-64 rounded-2xl p-2 shadow-xl">
+                                        <DropdownMenuItem
+                                            className="rounded-xl px-3 py-2.5"
+                                            disabled={pendingConversationImages.length >= 4}
+                                            onSelect={(event) => {
+                                                event.preventDefault();
+                                                imageInputRef.current?.click();
+                                            }}
+                                        >
+                                            <Images className="size-4" />
+                                            <span className="flex flex-col">
+                                                <span>Add images</span>
+                                                <span className="text-xs font-normal text-muted-foreground">JPEG, PNG, or WebP. Up to 4.</span>
+                                            </span>
+                                        </DropdownMenuItem>
+                                        {FEATURES.CONVERSATION_FOCUS_ENABLED && fullCoachAccess && (
+                                            <DropdownMenuItem
+                                                className="rounded-xl px-3 py-2.5"
+                                                onSelect={() => void ensureSession().then((active) => active && setFocusPickerOpen(true))}
+                                            >
+                                                <Bookmark className="size-4" />
+                                                <span className="flex flex-col">
+                                                    <span>Choose conversation focus</span>
+                                                    <span className="text-xs font-normal text-muted-foreground">Bring in Terms or a Reading.</span>
+                                                </span>
+                                            </DropdownMenuItem>
+                                        )}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
+                            {conversationImagesAllowed && (
+                                <ConversationImageDraftTray
+                                    images={pendingConversationImages.map((image) => ({
+                                        id: image.id,
+                                        fileName: image.file.name,
+                                        width: image.width,
+                                        height: image.height,
+                                        url: image.previewUrl,
+                                        uploading: image.uploading,
+                                    }))}
+                                    disabled={isSending || isPreparingConversationImages}
+                                    onRemove={removePendingConversationImage}
+                                />
                             )}
                             {productionTemplate ? (
                                 <ProductionTemplateField
@@ -3167,7 +3413,7 @@ export function CoachWorkspace() {
                                 <textarea
                                     ref={textareaRef}
                                     placeholder={isWelcome ? "" : isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : sceneDescriptionDockActive ? `Describe what you notice in ${langConfig.label}…` : isReadingLabSurfaceActive ? "Talk with L2 about this reading…" : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Say anything in ${effectiveLangConfig.label}…`}
-                                    aria-label={isWelcome && idlePrompt.complete ? idlePrompt.full : "Message L2"}
+                                    aria-label="Message L2"
                                     value={input}
                                     onChange={(e) => {
                                         setInput(e.target.value);
@@ -3181,7 +3427,7 @@ export function CoachWorkspace() {
                                     disabled={isProcessing || isSending || isLoadingSession}
                                     className="block flex-1 bg-transparent dark:bg-transparent border-0 shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 appearance-none min-h-[54px] max-h-[200px] py-[15px] px-2 sm:px-6 min-w-0 text-[16px] leading-6 placeholder:text-muted-foreground/60 resize-none overflow-y-hidden w-full self-center"
                                 />
-                                {isWelcome && !input && <ComposerIdlePrompt text={idlePrompt.displayed} complete={idlePrompt.complete} />}
+                                {isWelcome && !input && <ComposerIdlePrompt text={idlePrompt} />}
                                 </div>
                             )}
                             </>
@@ -3231,17 +3477,11 @@ export function CoachWorkspace() {
                             </Button>
 
                             {/* Send button */}
-                            <ComposerSendReveal visible={Boolean(input.trim()) || Boolean(isWelcome && idlePrompt.complete)}>
+                            <ComposerSendReveal visible={Boolean(input.trim())}>
                                         <Button
-                                            onClick={() => {
-                                                if (!input.trim() && idlePrompt.complete && idlePrompt.full) {
-                                                    void sendGeneralTurn(idlePrompt.full);
-                                                    return;
-                                                }
-                                                handleSend();
-                                            }}
+                                            onClick={handleSend}
                                             size="icon"
-                                            disabled={isProcessing || isRecording || isSending || productionSendBlocked}
+                                            disabled={isProcessing || isRecording || isSending || isPreparingConversationImages || productionSendBlocked}
                                             className={`${COMPOSER_SEND_CLASS} ${langConfig.primaryColor}`}
                                         >
                                             {isSending ? (
@@ -3255,8 +3495,29 @@ export function CoachWorkspace() {
                         </div>
                         </motion.div>
                     </ConversationDockSurface>
-                    {isWelcome && !speakingOpen && <ChatLearningActions data={dashboardData} />}
                 </div>
+                {isWelcome && !speakingOpen && (
+                    <div data-home-actions-scroll="" className={cn("mx-auto max-w-3xl", welcomeStyles.homeBelowComposer)}>
+                        {canShowSuggestions && (
+                            <ChatSuggestions
+                                suggestions={homeSuggestions.map((suggestion) => suggestion.message)}
+                                home
+                                disabled={false}
+                                onSelect={selectChatSuggestion}
+                            />
+                        )}
+                        <ChatLearningActions data={dashboardData} />
+                        {fullCoachAccess && <ChatPracticeOptions
+                            onStart={handleStartReadingLab}
+                            onStartRoleplay={handleStartRoleplay}
+                            onStartGuidedLearning={handleStartGuidedLearning}
+                            onStartSceneDescription={FEATURES.SCENE_DESCRIPTION_ENABLED && sceneDescriptionStartAllowed ? handleStartSceneDescription : undefined}
+                            onOpenProgress={openProgress}
+                            onOpenPractice={openPractice}
+                            onExpressionChange={setWelcomeInteractionExpression}
+                        />}
+                    </div>
+                )}
             </motion.div>
             <AnimatePresence>
                 {!isRoleplayActive && chatTextSelection && (

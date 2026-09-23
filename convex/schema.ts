@@ -65,6 +65,8 @@ import {
   exposureChannelValidator,
   exposureSourceValidator,
   comprehensionLevelValidator,
+  exposureAttentionModeValidator,
+  exposureSubtitleModeValidator,
   guidedLearningEvidenceValidator,
   guidedLearningMemoryEvidenceValidator,
   guidedLearningMessageRoleValidator,
@@ -1025,9 +1027,11 @@ export default defineSchema({
     localDate: v.string(),
     timeZone: v.string(),
     durationMinutes: v.number(),
-    comprehensionLevel: comprehensionLevelValidator,
+    comprehensionLevel: v.optional(comprehensionLevelValidator),
+    attentionMode: v.optional(exposureAttentionModeValidator),
     targetEffectiveMinutes: v.number(),
     source: v.optional(exposureSourceValidator),
+    subtitleMode: v.optional(exposureSubtitleModeValidator),
     hadVisuals: v.optional(v.boolean()),
     topics: v.array(v.string()),
     note: v.optional(v.string()),
@@ -1257,6 +1261,7 @@ export default defineSchema({
     sessionId: v.id("chatSessions"),
     role: generalConversationRoleValidator,
     content: v.string(),
+    imageIds: v.optional(v.array(v.id("conversationImages"))),
     expression: v.optional(l2ExpressionValidator),
     ui: v.optional(chatMessageUiValidator),
     phrasePackOffer: v.optional(phrasePackRequestValidator),
@@ -1271,6 +1276,22 @@ export default defineSchema({
     .index("by_sessionId_and_ui_kind", ["sessionId", "ui.kind"])
     .index("by_sessionId_and_sequence", ["sessionId", "sequence"])
     .index("by_sessionId_and_clientTurnId", ["sessionId", "clientTurnId"]),
+
+  conversationImages: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    storageId: v.id("_storage"),
+    clientTurnId: v.string(),
+    fileName: v.string(),
+    mediaType: v.string(),
+    sizeBytes: v.number(),
+    width: v.number(),
+    height: v.number(),
+    messageId: v.optional(v.id("chatMessages")),
+    createdAt: v.number(),
+  })
+    .index("by_storageId", ["storageId"])
+    .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"])
+    .index("by_messageId", ["messageId"]),
 
   conversationRecallChunks: defineTable({
     learningProfileId: v.id("learningProfiles"),

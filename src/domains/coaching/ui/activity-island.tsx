@@ -74,13 +74,6 @@ export function ActivityIsland({
         day: "numeric",
       }).format(new Date(`${localDate}T12:00:00`))
     : null;
-  const progressMessage = !ready
-    ? "Putting today’s plan together"
-    : complete
-      ? "Today’s plan is complete"
-      : done > 0
-        ? "Keep the rhythm going"
-        : "Start with one useful session";
   // Explicit user-requested status palette: red -> blue -> green.
   const color = !ready
     ? "var(--muted-foreground)"
@@ -248,21 +241,39 @@ export function ActivityIsland({
                         <small>{complete ? "done" : "today"}</small>
                       </span>
                     </div>
-                    <div className={styles.summaryPath} aria-hidden="true">
-                      {Array.from(
-                        { length: Math.max(total, 1) },
-                        (_, index) => (
-                          <span
-                            key={index}
-                            data-complete={ready && (complete || index < done)}
-                            data-current={ready && !complete && index === done}
-                          />
-                        ),
-                      )}
-                    </div>
-                    <p className={styles.summaryMessage}>{progressMessage}</p>
-                    <span className={styles.daybreakArt} aria-hidden="true" />
                   </section>
+                  {data ? (
+                    <LearningActivities
+                      overview={data.learningPlan}
+                      coachAvailable={coachAvailable}
+                      nextCoachAt={nextCoachAt}
+                      className="mt-0"
+                      showOutsideActivity
+                      presentation="island"
+                      onReportCommitment={
+                        onReportCommitment
+                          ? (goalId, commitmentId) => {
+                              setOpen(false);
+                              onReportCommitment(goalId, commitmentId);
+                            }
+                          : undefined
+                      }
+                      onAdjustCommitment={
+                        onAdjustCommitment
+                          ? (goalId, commitmentId) => {
+                              setOpen(false);
+                              onAdjustCommitment(goalId, commitmentId);
+                            }
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {data === undefined
+                        ? "Loading your activities…"
+                        : "Activities are unavailable right now."}
+                    </p>
+                  )}
                   <div className={styles.mobileOverview}>
                     <div className={styles.mobileStatus}>
                       <span className={styles.mobileStatusIcon}>
@@ -308,38 +319,6 @@ export function ActivityIsland({
                       />
                     </div>
                   </div>
-                  {data ? (
-                    <LearningActivities
-                      overview={data.learningPlan}
-                      coachAvailable={coachAvailable}
-                      nextCoachAt={nextCoachAt}
-                      className="mt-0"
-                      showOutsideActivity
-                      presentation="island"
-                      onReportCommitment={
-                        onReportCommitment
-                          ? (goalId, commitmentId) => {
-                              setOpen(false);
-                              onReportCommitment(goalId, commitmentId);
-                            }
-                          : undefined
-                      }
-                      onAdjustCommitment={
-                        onAdjustCommitment
-                          ? (goalId, commitmentId) => {
-                              setOpen(false);
-                              onAdjustCommitment(goalId, commitmentId);
-                            }
-                          : undefined
-                      }
-                    />
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      {data === undefined
-                        ? "Loading your activities…"
-                        : "Activities are unavailable right now."}
-                    </p>
-                  )}
                 </div>
               </motion.div>
             </DialogPrimitive.Content>

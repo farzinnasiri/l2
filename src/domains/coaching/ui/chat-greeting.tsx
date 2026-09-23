@@ -6,9 +6,17 @@ import { fillGreetingPlaceholders, resolveChatHomeGreeting } from "@/domains/coa
 import type { HomeGreetingSelection } from "@/domains/coaching/chat-home-model";
 import styles from "./chat-greeting.module.css";
 import { LANGUAGES } from "@/domains/learning-profile/languages";
+import type { LanguageCode } from "@/domains/learning-profile/languages";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
 const TYPESET_SESSION_KEY = "l2:home-greeting-typeset";
+const COMPACT_GREETING: Record<LanguageCode | "en", { named: string; anonymous: string }> = {
+  en: { named: "Hey, {name}!", anonymous: "Hey there!" },
+  it: { named: "Ciao, {name}!", anonymous: "Ciao!" },
+  de: { named: "Hallo, {name}!", anonymous: "Hallo!" },
+  es: { named: "¡Hola, {name}!", anonymous: "¡Hola!" },
+  fr: { named: "Salut, {name} !", anonymous: "Salut !" },
+};
 
 /**
  * The greeting settles into place a word at a time on the first Home visit of
@@ -43,6 +51,10 @@ export function HomeGreeting({ greeting, className }: { greeting: HomeGreetingSe
   });
   const english = fillGreetingPlaceholders(phrase.english, { name: greeting.name, lang: language.label });
   const words = text.split(" ");
+  const compact = COMPACT_GREETING[phrase.languageTag ?? "en"];
+  const compactText = text.length > 35
+    ? fillGreetingPlaceholders(greeting.name ? compact.named : compact.anonymous, { name: greeting.name })
+    : null;
 
   return (
     <h2
@@ -52,14 +64,17 @@ export function HomeGreeting({ greeting, className }: { greeting: HomeGreetingSe
       lang={phrase.languageTag ?? undefined}
       title={phrase.languageTag ? english : undefined}
     >
-      {words.map((word, index) => (
-        <Fragment key={index}>
-          {index > 0 && " "}
-          <span className={styles.word} style={{ "--word-index": index } as CSSProperties}>
-            {word}
-          </span>
-        </Fragment>
-      ))}
+      <span className={compactText ? styles.fullGreeting : undefined}>
+        {words.map((word, index) => (
+          <Fragment key={index}>
+            {index > 0 && " "}
+            <span className={styles.word} style={{ "--word-index": index } as CSSProperties}>
+              {word}
+            </span>
+          </Fragment>
+        ))}
+      </span>
+      {compactText && <span className={styles.compactGreeting}>{compactText}</span>}
     </h2>
   );
 }

@@ -19,7 +19,7 @@ export function ChatSuggestions({ suggestions, home = false, disabled, onSelect 
 }) {
   if (!suggestions.length) return null;
   return (
-    <div className={cn("min-w-0", home ? "mb-4" : "mb-3")}>
+    <div className={cn("min-w-0", home ? "mb-2" : "mb-3")}>
       <div
         role="group"
         aria-label={home ? "Ideas to start a conversation. Select to send." : "Suggested replies. Select to send."}

@@ -1,87 +1,43 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useReducedMotion } from "framer-motion";
-import { typewriterStepDelay } from "@/domains/coaching/composer-idle-prompts";
 
 export function useComposerTypewriter(prompts: readonly string[], active: boolean) {
   const reduceMotion = useReducedMotion();
   const [displayed, setDisplayed] = useState("");
-  const [complete, setComplete] = useState(false);
-  const [full, setFull] = useState("");
-  const indexRef = useRef(0);
 
   useEffect(() => {
     if (!active || prompts.length === 0) {
       setDisplayed("");
-      setComplete(false);
-      setFull("");
       return;
     }
-
-    let cancelled = false;
-    let timeout: number | null = null;
-    let deleting = false;
-    let length = 0;
-    indexRef.current = indexRef.current % prompts.length;
-
-    const currentPrompt = () => prompts[indexRef.current] ?? "";
-    setFull(currentPrompt());
-
-    const schedule = (delay: number, work: () => void) => {
-      timeout = window.setTimeout(() => {
-        if (!cancelled) work();
-      }, delay);
-    };
-
-    const tick = () => {
-      const full = currentPrompt();
-      if (reduceMotion) {
-        setDisplayed(full);
-        setComplete(true);
-        schedule(4000, () => {
-          indexRef.current = (indexRef.current + 1) % prompts.length;
-          setFull(prompts[indexRef.current] ?? "");
-          tick();
-        });
-        return;
-      }
-
-      if (!deleting) {
-        if (length >= full.length) {
-          setComplete(true);
-          schedule(4200 + Math.floor(Math.random() * 1400), () => {
-            deleting = true;
-            setComplete(false);
-            tick();
-          });
-          return;
-        }
+    if (reduceMotion) {
+      setDisplayed(prompts[0] ?? "");
+      return;
+    }
+    let index = 0;
+    let timer: number;
+    const type = () => {
+      const prompt = prompts[index] ?? "";
+      let length = 0;
+      setDisplayed("");
+      const tick = () => {
         length += 1;
-        setDisplayed(full.slice(0, length));
-        schedule(typewriterStepDelay({ deleting: false, nextChar: full[length] ?? null }), tick);
-        return;
-      }
-
-      if (length <= 0) {
-        deleting = false;
-        indexRef.current = (indexRef.current + 1) % prompts.length;
-        setFull(prompts[indexRef.current] ?? "");
-        setDisplayed("");
-        schedule(420, tick);
-        return;
-      }
-      length -= 1;
-      setDisplayed(currentPrompt().slice(0, length));
-      schedule(typewriterStepDelay({ deleting: true, nextChar: null }), tick);
+        setDisplayed(prompt.slice(0, length));
+        timer = window.setTimeout(() => {
+          if (length < prompt.length) tick();
+          else {
+            index = (index + 1) % prompts.length;
+            type();
+          }
+        }, length < prompt.length ? 65 : 2800);
+      };
+      tick();
     };
-
-    tick();
-    return () => {
-      cancelled = true;
-      if (timeout !== null) window.clearTimeout(timeout);
-    };
+    type();
+    return () => window.clearTimeout(timer);
   }, [active, prompts, reduceMotion]);
 
-  return { displayed, complete, full };
+  return displayed;
 }

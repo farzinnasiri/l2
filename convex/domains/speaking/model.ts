@@ -2,7 +2,7 @@ import type { Doc } from "../../_generated/dataModel";
 
 export const SPEAKING_POLICY_VERSION = "speaking-v3";
 export const SPEAKING_PROMPT_VERSION = "live-speaking-v4";
-export const SPEAKING_MODEL_VERSION = "gpt-live-1+luna-medium-v1";
+export const SPEAKING_MODEL_VERSION = "gpt-live-1+luna6-low-v2";
 export const SPEAKING_OPEN_CONVERSATION_TARGET_SECONDS = 300;
 export const SPEAKING_ACTIVITY_SECONDS = 180;
 export const SPEAKING_MINIMUM_START_SECONDS = 60;

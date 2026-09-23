@@ -256,13 +256,14 @@
   overflow: hidden;
   display: flex;
   width: 100%;
-  min-height: 116px;
+  min-height: 92px;
   align-items: center;
   gap: 14px;
   border: 1px solid var(--today-structure, var(--border));
   border-radius: 16px;
   background: var(--card);
-  padding: 18px;
+  margin-bottom: 20px;
+  padding: 16px 18px;
   text-align: left;
   transition:
     border-color var(--duration-fast) var(--ease-out-quint),
@@ -315,23 +316,6 @@
   margin-top: 3px;
   color: var(--muted-foreground);
   font-size: 11px;
-}
-
-.exposureProgress {
-  display: flex;
-  gap: 5px;
-  margin-top: 12px;
-}
-
-.exposureProgress i {
-  width: 7px;
-  height: 18px;
-  border-radius: 999px;
-  background: color-mix(in oklch, var(--muted-foreground) 12%, transparent);
-}
-
-.exposureProgress i[data-filled="true"] {
-  background: var(--primary);
 }
 
 .outsideAdd {
@@ -391,8 +375,9 @@
   }
 
   .outsideCard {
-    min-height: 108px;
+    min-height: 84px;
     gap: 10px;
+    margin-bottom: 16px;
     padding: 15px 13px;
   }
 

@@ -40,6 +40,7 @@ import type * as domains_coaching_actions_interface from "../domains/coaching/ac
 import type * as domains_coaching_briefs from "../domains/coaching/briefs.js";
 import type * as domains_coaching_briefs_interface from "../domains/coaching/briefs_interface.js";
 import type * as domains_coaching_chat_home_interface from "../domains/coaching/chat_home_interface.js";
+import type * as domains_coaching_conversation_images_interface from "../domains/coaching/conversation_images_interface.js";
 import type * as domains_coaching_focus from "../domains/coaching/focus.js";
 import type * as domains_coaching_general_conversations_interface from "../domains/coaching/general_conversations_interface.js";
 import type * as domains_coaching_home_surface_context from "../domains/coaching/home_surface_context.js";
@@ -226,6 +227,7 @@ declare const fullApi: ApiFromModules<{
   "domains/coaching/briefs": typeof domains_coaching_briefs;
   "domains/coaching/briefs_interface": typeof domains_coaching_briefs_interface;
   "domains/coaching/chat_home_interface": typeof domains_coaching_chat_home_interface;
+  "domains/coaching/conversation_images_interface": typeof domains_coaching_conversation_images_interface;
   "domains/coaching/focus": typeof domains_coaching_focus;
   "domains/coaching/general_conversations_interface": typeof domains_coaching_general_conversations_interface;
   "domains/coaching/home_surface_context": typeof domains_coaching_home_surface_context;

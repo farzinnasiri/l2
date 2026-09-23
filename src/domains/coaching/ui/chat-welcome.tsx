@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowDown, ArrowRight, BookOpen, BrainCircuit, Images, Loader2, MessageSquareText, X } from "lucide-react";
+import { ArrowDown, ArrowRight, BookOpen, BrainCircuit, ChevronRight, Images, Loader2, MessageSquareText, X } from "lucide-react";
 import { HomeGreeting } from "@/domains/coaching/ui/chat-greeting";
 import { firstName, type DashboardData } from "@/domains/coaching/ui/chat-home-data";
 import { selectHomeGreeting } from "@/domains/coaching/chat-home-model";
@@ -193,32 +193,44 @@ export function ChatWelcome({
   );
 }
 
-export function ChatPracticeOptions({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription, onOpenProgress, onExpressionChange }: {
+type PracticeActions = {
   onStart: () => void;
   onStartRoleplay: () => void;
   onStartGuidedLearning: () => void;
   onStartSceneDescription?: () => void;
+};
+
+function practiceChoices({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription }: PracticeActions) {
+  return [
+    { label: "Reading Lab", descriptionId: "practice.writeReading" as const, icon: BookOpen, tone: styles.readingIcon, onClick: onStart },
+    { label: "Roleplay", descriptionId: "practice.actOutScene" as const, icon: MessageSquareText, tone: styles.roleplayIcon, onClick: onStartRoleplay },
+    { label: "Learn with L2", descriptionId: "practice.buildSkill" as const, icon: BrainCircuit, tone: styles.guidedIcon, onClick: onStartGuidedLearning },
+    { label: "Describe a Scene", description: "Turn what you notice into language.", icon: Images, tone: styles.sceneIcon, onClick: onStartSceneDescription },
+  ];
+}
+
+export function ChatPracticeOptions({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription, onOpenProgress, onOpenPractice, onExpressionChange }: PracticeActions & {
   onOpenProgress?: () => void;
+  onOpenPractice: () => void;
   onExpressionChange: (expression: L2Expression | null) => void;
 }) {
-  const choices = [
-    { label: "Reading Lab", descriptionId: "practice.writeReading" as const, icon: BookOpen, onClick: onStart },
-    { label: "Roleplay", descriptionId: "practice.actOutScene" as const, icon: MessageSquareText, onClick: onStartRoleplay },
-    { label: "Learn with L2", descriptionId: "practice.buildSkill" as const, icon: BrainCircuit, onClick: onStartGuidedLearning },
-    { label: "Describe a Scene", description: "Turn what you notice into language.", icon: Images, onClick: onStartSceneDescription },
-  ];
+  const choices = practiceChoices({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription });
   return (
     <nav aria-label="Ways to practice" className={styles.options}>
+      <div className={styles.practiceHeading}>
+        <h2>Practice</h2>
+        <div className={styles.practiceLinks}>
+          <button type="button" className={styles.practiceLink} data-practice-open="" onClick={onOpenPractice}>Explore all <ChevronRight className="size-4" /></button>
+        </div>
+      </div>
       <div className={styles.choices}>
-        {choices.map(({ label, descriptionId, description, icon: Icon, onClick }) => (
+        {choices.map(({ label, icon: Icon, tone, onClick }) => (
           <button key={label} type="button" disabled={!onClick} onClick={onClick}
             onPointerEnter={() => onExpressionChange("excited")} onPointerLeave={() => onExpressionChange(null)}
             onFocus={() => onExpressionChange("excited")} onBlur={() => onExpressionChange(null)}
             className={styles.choice}>
-            <Icon className="size-5 text-primary" strokeWidth={1.7} />
-            <span className="text-sm font-semibold tracking-tight">{label}</span>
-            <span className="text-xs leading-relaxed text-muted-foreground">{descriptionId ? <AdaptiveText id={descriptionId} /> : description}</span>
-            {!onClick && <span className="text-[10px] text-muted-foreground">Soon</span>}
+            <span className={`${styles.choiceIcon} ${tone}`}><Icon className="size-5" strokeWidth={1.8} /></span>
+            <span className={styles.choiceLabel}>{label}</span>
           </button>
         ))}
       </div>
@@ -229,5 +241,26 @@ export function ChatPracticeOptions({ onStart, onStartRoleplay, onStartGuidedLea
         </button>
       )}
     </nav>
+  );
+}
+
+export function ChatPracticeSheet({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription, onClose }: PracticeActions & { onClose: (onClosed: () => void) => void }) {
+  const choices = practiceChoices({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription });
+  return (
+    <>
+      <h2 className={styles.practiceSheetTitle}>Practice</h2>
+      <div className={styles.practiceSheetChoices}>
+        {choices.map(({ label, descriptionId, description, icon: Icon, tone, onClick }) => (
+          <button key={label} type="button" disabled={!onClick} className={styles.sheetChoice} onClick={() => { if (onClick) onClose(onClick); }}>
+            <span className={`${styles.choiceIcon} ${tone}`}><Icon className="size-5" strokeWidth={1.8} /></span>
+            <span className={styles.sheetChoiceCopy}>
+              <strong>{label}</strong>
+              <span>{descriptionId ? <AdaptiveText id={descriptionId} /> : description}</span>
+            </span>
+            {onClick ? <ChevronRight className="size-4 text-muted-foreground" /> : <span className="text-xs text-muted-foreground">Soon</span>}
+          </button>
+        ))}
+      </div>
+    </>
   );
 }

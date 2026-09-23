@@ -1,161 +1,33 @@
 .root {
+  width: 100%;
+}
+
+.readoutRow {
   display: grid;
-  justify-items: center;
-  width: 100%;
-  padding-top: 0.25rem;
-}
-
-.dialFrame {
-  position: relative;
-  width: min(100%, 19.5rem);
-  aspect-ratio: 320 / 282;
-  border-radius: 48%;
-  outline: none;
-  touch-action: none;
-  cursor: grab;
-  user-select: none;
-}
-
-.dialFrame:active {
-  cursor: grabbing;
-}
-
-.dialFrame:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 4px;
-}
-
-.dial {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.track,
-.enoughZone,
-.selectedArc {
-  fill: none;
-  stroke-linecap: round;
-}
-
-.track {
-  stroke: color-mix(in oklch, var(--muted-foreground) 16%, var(--muted));
-  stroke-width: 9;
-}
-
-.enoughZone {
-  stroke: color-mix(in oklch, var(--success) 24%, var(--success-soft));
-  stroke-width: 9;
-}
-
-.selectedArc {
-  stroke: var(--primary);
-  stroke-width: 9;
-  transition: stroke var(--duration-ui) var(--ease-out-quint);
-}
-
-.selectedArcReached {
-  stroke: var(--success);
-}
-
-.marker line {
-  stroke: color-mix(in oklch, var(--muted-foreground) 28%, transparent);
-  stroke-width: 1;
-}
-
-.marker text {
-  fill: var(--muted-foreground);
-  font-size: 10px;
-  font-weight: 600;
-  text-anchor: middle;
-  dominant-baseline: central;
-  font-variant-numeric: tabular-nums;
-}
-
-.goalMarker circle:first-child {
-  fill: var(--background);
-  stroke: var(--success);
-  stroke-width: 2;
-}
-
-.goalMarker circle:last-child {
-  fill: var(--success);
-}
-
-.handleHalo {
-  fill: var(--background);
-  stroke: var(--primary);
-  stroke-width: 2;
-  transition: stroke var(--duration-ui) var(--ease-out-quint);
-}
-
-.handle {
-  fill: var(--primary);
-  transition: fill var(--duration-ui) var(--ease-out-quint);
-}
-
-.handleHaloReached {
-  stroke: var(--success);
-}
-
-.handleReached {
-  fill: var(--success);
+  grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .readout {
-  position: absolute;
-  top: 48%;
-  left: 50%;
   display: grid;
-  transform: translate(-50%, -50%);
   justify-items: center;
-  color: var(--foreground);
-  pointer-events: none;
-}
-
-.value {
-  font-size: clamp(1.85rem, 7vw, 2.25rem);
-  font-weight: 760;
-  letter-spacing: -0.055em;
-  line-height: 1;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.status {
-  display: inline-flex;
-  align-items: center;
   gap: 0.3rem;
-  margin-top: 0.55rem;
-  color: var(--muted-foreground);
-  font-size: 0.7rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.reached .status {
-  color: var(--success-foreground);
-}
-
-.stepControls {
-  display: grid;
-  grid-template-columns: 2.75rem auto 2.75rem;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: -1.7rem;
-  border-top: 1px solid var(--border);
-  padding-top: 0.65rem;
-}
-
-.stepControls > span {
-  min-width: 2.6rem;
-  color: var(--muted-foreground);
-  font-size: 0.6875rem;
-  font-weight: 600;
   text-align: center;
+}
+
+.readout strong {
+  font-size: 2rem;
+  font-weight: 760;
+  letter-spacing: -0.045em;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+.readout span {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .stepButton {
@@ -165,7 +37,10 @@
   place-items: center;
   border-radius: 999px;
   color: var(--foreground);
-  transition: color var(--duration-fast) var(--ease-out-quint), background-color var(--duration-fast) var(--ease-out-quint), transform var(--duration-press) var(--ease-out-quint);
+  transition:
+    color var(--duration-fast) var(--ease-out-quint),
+    background-color var(--duration-fast) var(--ease-out-quint),
+    transform var(--duration-press) var(--ease-out-quint);
 }
 
 .stepButton svg {
@@ -181,7 +56,9 @@
   transform: scale(0.92);
 }
 
-.stepButton:focus-visible {
+.stepButton:focus-visible,
+.mark:focus-visible,
+.range:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
@@ -190,17 +67,87 @@
   opacity: 0.3;
 }
 
-@media (max-width: 420px) {
-  .stepControls {
-    margin-top: -1.45rem;
-  }
+.range {
+  width: 100%;
+  height: 2rem;
+  margin: 0.35rem 0 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-runnable-track,
+.range::-moz-range-track {
+  height: 0.42rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--primary) 0 var(--duration-progress),
+    var(--muted) var(--duration-progress) 100%
+  );
+}
+
+.range::-webkit-slider-thumb {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: -0.54rem;
+  appearance: none;
+  border: 0.25rem solid var(--background);
+  border-radius: 999px;
+  background: var(--primary);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--primary) 40%, var(--border));
+}
+
+.range::-moz-range-thumb {
+  width: 1rem;
+  height: 1rem;
+  border: 0.25rem solid var(--background);
+  border-radius: 999px;
+  background: var(--primary);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--primary) 40%, var(--border));
+}
+
+.marks {
+  position: relative;
+  height: 1.35rem;
+}
+
+.mark {
+  position: absolute;
+  top: 0;
+  left: var(--mark-position);
+  min-height: 1.35rem;
+  padding: 0 0.15rem;
+  transform: translateX(-50%);
+  color: var(--muted-foreground);
+  font-size: 0.68rem;
+  font-weight: 650;
+  transition:
+    color var(--duration-fast) var(--ease-out-quint),
+    background-color var(--duration-fast) var(--ease-out-quint),
+    transform var(--duration-press) var(--ease-out-quint);
+}
+
+.mark[data-edge="start"] {
+  transform: none;
+}
+
+.mark[data-edge="end"] {
+  transform: translateX(-100%);
+}
+
+.mark:hover,
+.mark[data-active="true"] {
+  color: var(--foreground);
+}
+
+.mark[data-active="true"] {
+  color: var(--primary);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .selectedArc,
-  .handleHalo,
-  .handle,
-  .stepButton {
+  .stepButton,
+  .mark {
     transition-duration: 0.01ms;
   }
 }

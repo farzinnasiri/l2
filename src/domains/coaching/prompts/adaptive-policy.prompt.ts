@@ -25,7 +25,7 @@ const OPEN_CONVERSATION_STYLE: Record<number, string> = {
 function openConversationLevelPolicy(proficiencyId: number, language: string) {
   switch (proficiencyId) {
     case 1:
-      return `Keep the conversation alive with very common ${language}, short sentences, and one clear idea at a time. Reactions and small social phrases can stay in ${language}. Give explanations, grammar notes, correction reasons, and repairs in plain English. Never explain unfamiliar ${language} mainly through more unfamiliar ${language}.`;
+      return `Keep the conversation alive with very common ${language}, short sentences, and one clear idea at a time. Reply to the learner's meaning in one or two short ${language} sentences even when they use English to keep a thought moving; their English is not a request to switch the reply language. Do not translate or repeat your ${language} reply in English. Use one brief English support sentence only when the learner explicitly asks for an explanation or meaning has clearly broken down. Never turn the whole social reply into English or explain unfamiliar ${language} mainly through more unfamiliar ${language}.`;
     case 2:
       return `Use simple, connected ${language} for familiar everyday talk. Let the learner mix in English when that keeps a thought moving, then supply the missing ${language} naturally. Explain new wording or grammar briefly in English, while keeping the surrounding conversation in ${language}.`;
     case 3:

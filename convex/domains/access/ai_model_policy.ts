@@ -50,69 +50,69 @@ export type AiModelPolicy = {
   imageWorkloads: Record<AiImageWorkload, AiModelRoute>;
 };
 
-const LUNA_LOW = {
+const LUNA_NONE = {
   provider: "openai",
-  model: "gpt-5.6-luna",
-  reasoningEffort: "low",
+  model: "gpt-6-luna",
+  reasoningEffort: "none",
 } as const satisfies AiModelRoute;
 
-const LUNA_INSTANT = {
+const LUNA_LOW = {
   provider: "openai",
-  model: "gpt-5.6-luna",
-  reasoningEffort: "none",
+  model: "gpt-6-luna",
+  reasoningEffort: "low",
 } as const satisfies AiModelRoute;
 
 const LUNA_MEDIUM = {
   provider: "openai",
-  model: "gpt-5.6-luna",
+  model: "gpt-6-luna",
   reasoningEffort: "medium",
 } as const satisfies AiModelRoute;
 
-const LUNA_HIGH = {
+const SOL_LOW = {
   provider: "openai",
-  model: "gpt-5.6-luna",
-  reasoningEffort: "high",
+  model: "gpt-6-sol",
+  reasoningEffort: "low",
 } as const satisfies AiModelRoute;
 
-const ASTRA_LOW = {
+const SOL_MEDIUM = {
   provider: "openai",
-  model: "gpt-6-astra",
-  reasoningEffort: "low",
+  model: "gpt-6-sol",
+  reasoningEffort: "medium",
 } as const satisfies AiModelRoute;
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 9,
+  version: 10,
   textFallback: {
     provider: "openai",
     model: "chat-latest",
   },
   workloads: {
-    generalConversation: ASTRA_LOW,
-    learningPlan: ASTRA_LOW,
-    contextualCoach: LUNA_LOW,
-    productionAssistance: LUNA_INSTANT,
-    guidedLearning: LUNA_MEDIUM,
-    guidedLearningReviewer: LUNA_HIGH,
-    guidedLearningLessonNotes: LUNA_LOW,
-    readingCoach: LUNA_LOW,
-    roleplayLive: LUNA_LOW,
-    roleplayCoach: LUNA_LOW,
-    translation: LUNA_LOW,
-    meaningGeneration: LUNA_LOW,
-    termPreparation: LUNA_MEDIUM,
-    practiceDistractors: LUNA_LOW,
-    roleplaySuggestion: LUNA_LOW,
-    dailyReading: LUNA_MEDIUM,
-    roleplayScenario: LUNA_MEDIUM,
-    roleplayPromptCompiler: LUNA_LOW,
-    roleplayReviewer: LUNA_HIGH,
-    readingPlanner: LUNA_MEDIUM,
-    readingWriter: LUNA_MEDIUM,
-    readingReviewer: LUNA_HIGH,
-    readingStructurer: LUNA_HIGH,
-    readingOrientation: LUNA_LOW,
-    appointmentReminderCopy: LUNA_LOW,
+    generalConversation: SOL_LOW,
+    learningPlan: SOL_MEDIUM,
+    contextualCoach: LUNA_NONE,
+    productionAssistance: LUNA_NONE,
+    guidedLearning: LUNA_LOW,
+    guidedLearningReviewer: LUNA_MEDIUM,
+    guidedLearningLessonNotes: LUNA_NONE,
+    readingCoach: LUNA_NONE,
+    roleplayLive: LUNA_NONE,
+    roleplayCoach: LUNA_NONE,
+    translation: LUNA_NONE,
+    meaningGeneration: LUNA_NONE,
+    termPreparation: LUNA_LOW,
+    practiceDistractors: LUNA_NONE,
+    roleplaySuggestion: LUNA_NONE,
+    dailyReading: LUNA_LOW,
+    roleplayScenario: LUNA_LOW,
+    roleplayPromptCompiler: LUNA_NONE,
+    roleplayReviewer: LUNA_MEDIUM,
+    readingPlanner: LUNA_LOW,
+    readingWriter: LUNA_LOW,
+    readingReviewer: LUNA_MEDIUM,
+    readingStructurer: LUNA_MEDIUM,
+    readingOrientation: LUNA_NONE,
+    appointmentReminderCopy: LUNA_NONE,
     // PDF import currently depends on OpenRouter's file-parser plugin. Keep this
     // non-OpenAI workload on OpenRouter until the import adapter moves to the
     // OpenAI Responses file-input API.
@@ -120,11 +120,11 @@ export const STANDARD_AI_MODEL_POLICY = {
       provider: "openrouter",
       model: "google/gemini-3.1-flash-lite",
     },
-    sceneDescriptionPlanner: LUNA_MEDIUM,
-    sceneDescriptionCoach: LUNA_LOW,
-    sceneDescriptionReviewer: LUNA_HIGH,
-    speakingDelegation: LUNA_MEDIUM,
-    phrasePack: LUNA_MEDIUM,
+    sceneDescriptionPlanner: LUNA_LOW,
+    sceneDescriptionCoach: LUNA_NONE,
+    sceneDescriptionReviewer: LUNA_MEDIUM,
+    speakingDelegation: LUNA_LOW,
+    phrasePack: LUNA_LOW,
   },
   imageWorkloads: {
     sceneDescriptionImage: {

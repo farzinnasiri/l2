@@ -102,14 +102,16 @@
 }
 
 .labels {
-  display: grid;
+  position: relative;
   min-width: 0;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.25rem;
-  padding-inline: calc(var(--range-thumb-size) / 4);
+  height: 2.9rem;
+  margin-inline: calc(var(--range-thumb-size) / 2);
 }
 
 .label {
+  position: absolute;
+  left: var(--tick-position);
+  width: min(4.75rem, 22vw);
   display: flex;
   min-width: 0;
   min-height: 2.75rem;
@@ -123,6 +125,7 @@
   font-weight: 650;
   line-height: 1.15;
   text-align: center;
+  transform: translateX(-50%);
   transition:
     color var(--duration-fast) var(--ease-out-quint),
     background-color var(--duration-fast) var(--ease-out-quint),
@@ -135,7 +138,7 @@
 }
 
 .label:active {
-  transform: scale(0.96);
+  transform: translateX(-50%) scale(0.96);
 }
 
 .labelActive {
