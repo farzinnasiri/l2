@@ -122,3 +122,8 @@ Term preparation is in `convex/domains/vocabulary/prompts/`:
 Appointment reminder copy is in `convex/domains/coach_access/prompts/`:
 
 - `appointment-reminder.prompt.ts` - fact-bounded phrasing after deterministic reminder eligibility and posture selection
+
+## Partners
+
+- `convex/domains/practice_partners/prompts/partner.prompt.ts` - Partner biography, personal texting voice with examples, persona-preserving edits, and dated conversation policy. Creation saves an MBTI writing profile sampled from trait-compatible types, with variable axis strengths, then samples work, education, and adult age directions. GPT-6 Luna with high reasoning generates natural biographical prose. Friendship, romance, and colleague relationships have distinct setup and reply instructions. Replies use the saved profile, persona, user display name, local time, and full stored history as shared memory, with relationship familiarity inferred from actual exchanges. There is no compaction or separate memory or relationship state engine; recall is limited by model context capacity. Cosmetic edits retain the person and skip generation; trait edits preserve unaffected axes. Texts can show hesitation, disagreement, mood, slang, or affection without forced imperfections or question quotas. Texting rhythm does not schedule artificial delivery delays.
+- `convex/domains/coaching/prompts/production-assistance.prompt.ts` - private L2 Production Dock help for composing a message to a Partner.

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowDown, ArrowRight, BookOpen, BrainCircuit, ChevronRight, Images, Loader2, MessageSquareText, X } from "lucide-react";
+import { ArrowDown, ArrowRight, BookOpen, BrainCircuit, ChevronRight, Images, Loader2, MessageSquareText, UsersRound, X } from "lucide-react";
+import { FEATURES } from "@/constants/features";
 import { HomeGreeting } from "@/domains/coaching/ui/chat-greeting";
 import { firstName, type DashboardData } from "@/domains/coaching/ui/chat-home-data";
 import { selectHomeGreeting } from "@/domains/coaching/chat-home-model";
@@ -198,23 +199,25 @@ type PracticeActions = {
   onStartRoleplay: () => void;
   onStartGuidedLearning: () => void;
   onStartSceneDescription?: () => void;
+  onOpenPartners?: () => void;
 };
 
-function practiceChoices({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription }: PracticeActions) {
+function practiceChoices({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription, onOpenPartners }: PracticeActions) {
   return [
     { label: "Reading Lab", descriptionId: "practice.writeReading" as const, icon: BookOpen, tone: styles.readingIcon, onClick: onStart },
     { label: "Roleplay", descriptionId: "practice.actOutScene" as const, icon: MessageSquareText, tone: styles.roleplayIcon, onClick: onStartRoleplay },
     { label: "Learn with L2", descriptionId: "practice.buildSkill" as const, icon: BrainCircuit, tone: styles.guidedIcon, onClick: onStartGuidedLearning },
     { label: "Describe a Scene", description: "Turn what you notice into language.", icon: Images, tone: styles.sceneIcon, onClick: onStartSceneDescription },
+    ...(FEATURES.PARTNERS_ENABLED ? [{ label: "Partners", description: "Someone to text in your learning language.", icon: UsersRound, tone: styles.partnersIcon, onClick: onOpenPartners }] : []),
   ];
 }
 
-export function ChatPracticeOptions({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription, onOpenProgress, onOpenPractice, onExpressionChange }: PracticeActions & {
+export function ChatPracticeOptions({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription, onOpenPartners, onOpenProgress, onOpenPractice, onExpressionChange }: PracticeActions & {
   onOpenProgress?: () => void;
   onOpenPractice: () => void;
   onExpressionChange: (expression: L2Expression | null) => void;
 }) {
-  const choices = practiceChoices({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription });
+  const choices = practiceChoices({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription, onOpenPartners }).slice(0, 4);
   return (
     <nav aria-label="Ways to practice" className={styles.options}>
       <div className={styles.practiceHeading}>
@@ -244,8 +247,8 @@ export function ChatPracticeOptions({ onStart, onStartRoleplay, onStartGuidedLea
   );
 }
 
-export function ChatPracticeSheet({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription, onClose }: PracticeActions & { onClose: (onClosed: () => void) => void }) {
-  const choices = practiceChoices({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription });
+export function ChatPracticeSheet({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription, onOpenPartners, onClose }: PracticeActions & { onClose: (onClosed: () => void) => void }) {
+  const choices = practiceChoices({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription, onOpenPartners });
   return (
     <>
       <h2 className={styles.practiceSheetTitle}>Practice</h2>

@@ -170,6 +170,7 @@
 .roleplayIcon { background:#ecfdf5; color:#14945b; }
 .guidedIcon { background:#f5f0ff; color:#7645cf; }
 .sceneIcon { background:#fff4ea; color:#dd7227; }
+.partnersIcon { background:#e9f5f0; color:#287766; }
 .practiceSheetTitle { width:min(100%,840px); margin:0 auto; padding:12px 20px 4px; font-size:20px; font-weight:700; }
 .practiceSheetChoices { display:grid; width:min(100%,840px); gap:8px; margin:0 auto; padding:16px 20px max(20px,env(safe-area-inset-bottom)); }
 .sheetChoice { display:flex; min-height:70px; align-items:center; gap:14px; border:1px solid var(--border); border-radius:16px; padding:12px 14px; text-align:left; transition:background-color var(--duration-fast) var(--ease-out-quint),border-color var(--duration-fast) var(--ease-out-quint); }

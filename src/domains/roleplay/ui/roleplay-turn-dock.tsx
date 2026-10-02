@@ -137,8 +137,12 @@ function RoleplayLiveDock({
     blocked: disabled,
   });
   const [situationRequests, setSituationRequests] = useState<Record<string, SituationRequest>>({});
-  const situationCacheKey = JSON.stringify([roleplayContext ?? "", currentDraft.trim()]);
-  const situationRequest = situationRequests[situationCacheKey] ?? EMPTY_SITUATION_REQUEST;
+  const [displayedSituation, setDisplayedSituation] = useState<{ context: string; key: string } | null>(null);
+  const situationContextKey = JSON.stringify([roleplaySessionId, roleplayContext ?? ""]);
+  const situationCacheKey = JSON.stringify([situationContextKey, currentDraft.trim()]);
+  const displayedSituationKey = displayedSituation?.context === situationContextKey
+    ? displayedSituation.key : situationCacheKey;
+  const situationRequest = situationRequests[displayedSituationKey] ?? EMPTY_SITUATION_REQUEST;
   const situationLoading = situationRequest.status === "loading";
 
   useEffect(() => {
@@ -153,7 +157,9 @@ function RoleplayLiveDock({
   }, [disabled, isSending, onRequestedPromptHandled, requestedPrompt, sendPrompt]);
 
   const requestSituation = useCallback(async () => {
-    if (situationRequest.status === "success" || situationRequest.status === "loading") return;
+    setDisplayedSituation({ context: situationContextKey, key: situationCacheKey });
+    const cached = situationRequests[situationCacheKey];
+    if (cached?.status === "success" || cached?.status === "loading") return;
     setSituationRequests((current) => ({
       ...current,
       [situationCacheKey]: { status: "loading" },
@@ -178,7 +184,7 @@ function RoleplayLiveDock({
         },
       }));
     }
-  }, [currentDraft, readSituation, roleplaySessionId, situationCacheKey, situationRequest.status]);
+  }, [currentDraft, readSituation, roleplaySessionId, situationCacheKey, situationContextKey, situationRequests]);
 
   const situationPanel = (
     <div aria-live="polite" className="min-h-14">

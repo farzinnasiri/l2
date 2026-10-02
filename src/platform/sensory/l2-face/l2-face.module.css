@@ -35,12 +35,15 @@
 }
 
 .surface {
+  position: relative;
   width: 88%;
   overflow: hidden;
   background: var(--face-surface);
 }
 
 .eyeStage {
+  position: relative;
+  z-index: 1;
   --eye-size: 28%;
   --eye-gap: 13%;
   width: 72%;
@@ -53,16 +56,49 @@
   transition: transform 700ms var(--ease-expression);
 }
 
+.face[data-gaze] .eyeStage { transition-duration: 180ms; }
+.face[data-eye-motion="friendly"] .eyeStage { animation: partner-friendly-eyes var(--partner-eye-duration, 4.6s) ease-in-out var(--partner-eye-delay, 0s) infinite; }
+.face[data-eye-motion="flirty"] .eyeStage { animation: partner-flirty-eyes var(--partner-eye-duration, 6.2s) ease-in-out var(--partner-eye-delay, 0s) infinite; }
+.face[data-eye-motion="attentive"] .eyeStage { animation: partner-attentive-eyes var(--partner-eye-duration, 5.4s) ease-in-out var(--partner-eye-delay, 0s) infinite; }
+.face[data-eye-motion="flirty"]:not([data-expression="winking"]) .right .upper .lid { animation: partner-wink-upper var(--partner-eye-duration, 6.2s) ease-in-out var(--partner-eye-delay, 0s) infinite; }
+.face[data-eye-motion="flirty"]:not([data-expression="winking"]) .right .lower .lid { animation: partner-wink-lower var(--partner-eye-duration, 6.2s) ease-in-out var(--partner-eye-delay, 0s) infinite; }
+
+@keyframes partner-friendly-eyes {
+  0%, 32%, 65%, 100% { translate: 0 0; rotate: 0deg; }
+  39%, 49% { translate: 0 -3%; rotate: -3deg; }
+  71%, 79% { translate: 0 1%; rotate: 2deg; }
+}
+@keyframes partner-flirty-eyes {
+  0%, 24%, 56%, 100% { translate: 0 0; rotate: 0deg; }
+  31%, 47% { translate: 5% 0; rotate: -4deg; }
+  68%, 81% { translate: -3% 0; rotate: 2deg; }
+}
+@keyframes partner-attentive-eyes {
+  0%, 27%, 62%, 100% { translate: 0 0; rotate: 0deg; }
+  34%, 48% { translate: -4% -2%; rotate: -2deg; }
+  70%, 82% { translate: 2% 0; rotate: 1deg; }
+}
+@keyframes partner-wink-upper {
+  0%, 42%, 53%, 100% { transform: translateY(0); }
+  46%, 49% { transform: translateY(54%); }
+}
+@keyframes partner-wink-lower {
+  0%, 42%, 53%, 100% { transform: translateY(0); }
+  46%, 49% { transform: translateY(-54%); }
+}
+
 .eye {
   position: relative;
   aspect-ratio: 1;
-  overflow: clip;
+  overflow: hidden;
+  border: 1px solid var(--face-surface);
   border-radius: 50%;
   background: #f9fbf6;
-  clip-path: circle(49% at 50% 50%);
+  background-clip: padding-box;
+  isolation: isolate;
   box-shadow: none;
   transform-origin: center;
-  transition: transform 500ms var(--ease-expression);
+  transition: border-color 650ms var(--ease-expression), transform 500ms var(--ease-expression);
 }
 
 .left { grid-area: left; }
@@ -70,7 +106,7 @@
 
 .lidLayer {
   position: absolute;
-  /* Bleed well beyond the clip so rotating lids cannot expose edge pixels. */
+  /* Bleed beyond the circular clip; the lid itself is wider for rotated corners. */
   inset: -3px;
   transform: rotate(var(--rotation));
   transition: transform 500ms var(--ease-expression);
@@ -78,7 +114,8 @@
 
 .lid {
   position: absolute;
-  width: 100%;
+  left: -50%;
+  width: 200%;
   height: 100%;
   background: var(--face-surface);
   transition: background-color 650ms var(--ease-expression), inset 500ms var(--ease-expression);

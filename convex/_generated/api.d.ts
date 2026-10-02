@@ -116,6 +116,10 @@ import type * as domains_practice_coach_context from "../domains/practice/coach_
 import type * as domains_practice_interface from "../domains/practice/interface.js";
 import type * as domains_practice_results from "../domains/practice/results.js";
 import type * as domains_practice_selection from "../domains/practice/selection.js";
+import type * as domains_practice_partners_actions_interface from "../domains/practice_partners/actions_interface.js";
+import type * as domains_practice_partners_interface from "../domains/practice_partners/interface.js";
+import type * as domains_practice_partners_personality from "../domains/practice_partners/personality.js";
+import type * as domains_practice_partners_policy from "../domains/practice_partners/policy.js";
 import type * as domains_reading_actions_interface from "../domains/reading/actions_interface.js";
 import type * as domains_reading_chat_home_summary from "../domains/reading/chat_home_summary.js";
 import type * as domains_reading_coach_context from "../domains/reading/coach_context.js";
@@ -303,6 +307,10 @@ declare const fullApi: ApiFromModules<{
   "domains/practice/interface": typeof domains_practice_interface;
   "domains/practice/results": typeof domains_practice_results;
   "domains/practice/selection": typeof domains_practice_selection;
+  "domains/practice_partners/actions_interface": typeof domains_practice_partners_actions_interface;
+  "domains/practice_partners/interface": typeof domains_practice_partners_interface;
+  "domains/practice_partners/personality": typeof domains_practice_partners_personality;
+  "domains/practice_partners/policy": typeof domains_practice_partners_policy;
   "domains/reading/actions_interface": typeof domains_reading_actions_interface;
   "domains/reading/chat_home_summary": typeof domains_reading_chat_home_summary;
   "domains/reading/coach_context": typeof domains_reading_coach_context;

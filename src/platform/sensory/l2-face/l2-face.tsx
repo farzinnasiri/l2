@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import styles from "./l2-face.module.css";
 import { L2_EXPRESSIONS, type L2Expression } from "@/platform/sensory/model";
@@ -178,6 +178,9 @@ export function L2Face({
   className,
   colors,
   gaze,
+  eyeMotion,
+  reactTo,
+  underEyes,
   onExpressionChange,
 }: {
   expression?: L2Expression;
@@ -187,11 +190,32 @@ export function L2Face({
   className?: string;
   colors?: L2FaceColors;
   gaze?: { x: number; y: number };
+  eyeMotion?: "friendly" | "flirty" | "attentive";
+  reactTo?: number;
+  underEyes?: ReactNode;
   onExpressionChange?: (expression: L2Expression, index: number) => void;
 }) {
   const [index, setIndex] = useState(0);
   const [blinkPattern, setBlinkPattern] = useState<BlinkPattern | null>(null);
+  const [eyeTiming, setEyeTiming] = useState<{ duration: string; delay: string } | null>(null);
   const expression = controlledExpression ?? L2_EXPRESSIONS[index];
+
+  useEffect(() => {
+    if (!eyeMotion) return;
+    const base = eyeMotion === "flirty" ? 6.2 : eyeMotion === "attentive" ? 5.4 : 4.6;
+    setEyeTiming({
+      duration: `${(base * (0.85 + Math.random() * 0.3)).toFixed(2)}s`,
+      delay: `${(-Math.random() * base).toFixed(2)}s`,
+    });
+  }, [eyeMotion]);
+
+  useEffect(() => {
+    if (!reactTo || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const pattern = eyeMotion === "flirty" ? "double" : "single";
+    setBlinkPattern(pattern);
+    const timer = window.setTimeout(() => setBlinkPattern(null), pattern === "double" ? 760 : 420);
+    return () => window.clearTimeout(timer);
+  }, [reactTo, eyeMotion]);
 
   useEffect(() => {
     if (!autoPlay || controlledExpression) return;
@@ -245,18 +269,27 @@ export function L2Face({
     };
   }, []);
 
+  const style = expressionStyle(expression, colors, gaze);
+  if (eyeTiming) {
+    style["--partner-eye-duration"] = eyeTiming.duration;
+    style["--partner-eye-delay"] = eyeTiming.delay;
+  }
+
   return (
     <div
       className={cn(styles.face, styles[size], className)}
       data-expression={expression}
+      data-eye-motion={eyeMotion}
+      data-gaze={gaze ? "" : undefined}
       data-blink={blinkPattern ?? undefined}
-      style={expressionStyle(expression, colors, gaze)}
+      style={style}
       role="img"
       aria-label={`L2 looks ${L2_EXPRESSION_LABELS[expression].toLowerCase()}`}
     >
       <div className={styles.outerRing}>
         <div className={styles.innerRing}>
           <div className={styles.surface}>
+            {underEyes}
             <div className={styles.eyeStage}>
               <Eye side="left" />
               <Eye side="right" />

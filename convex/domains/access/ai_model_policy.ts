@@ -32,7 +32,9 @@ export type AiTextWorkload =
   | "sceneDescriptionCoach"
   | "sceneDescriptionReviewer"
   | "speakingDelegation"
-  | "phrasePack";
+  | "phrasePack"
+  | "partnerSetup"
+  | "partnerReply";
 
 export type AiImageWorkload = "sceneDescriptionImage";
 
@@ -68,6 +70,12 @@ const LUNA_MEDIUM = {
   reasoningEffort: "medium",
 } as const satisfies AiModelRoute;
 
+const LUNA_HIGH = {
+  provider: "openai",
+  model: "gpt-6-luna",
+  reasoningEffort: "high",
+} as const satisfies AiModelRoute;
+
 const SOL_LOW = {
   provider: "openai",
   model: "gpt-6-sol",
@@ -82,7 +90,7 @@ const SOL_MEDIUM = {
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 10,
+  version: 11,
   textFallback: {
     provider: "openai",
     model: "chat-latest",
@@ -125,6 +133,8 @@ export const STANDARD_AI_MODEL_POLICY = {
     sceneDescriptionReviewer: LUNA_MEDIUM,
     speakingDelegation: LUNA_LOW,
     phrasePack: LUNA_LOW,
+    partnerSetup: LUNA_HIGH,
+    partnerReply: LUNA_LOW,
   },
   imageWorkloads: {
     sceneDescriptionImage: {

@@ -214,9 +214,12 @@ export function AdaptiveProductionDock({
   const automaticAdditionalOpenRef = useRef<string | null>(null);
 
   const checkRequest = requests.check;
-  const currentCheckStatus = productionAssistanceCheckStatus(checkRequest);
   const busy = disabled || isWaiting || transcribing || isRecording || Boolean(additionalAction?.loading);
   const currentDraftCheckKey = productionAssistanceCheckKey(draft);
+  const checkedDraftMatches = productionAssistanceCheckKey(checkRequest.draft) === currentDraftCheckKey;
+  const currentCheckStatus = checkRequest.status === "loading" || checkedDraftMatches
+    ? productionAssistanceCheckStatus(checkRequest)
+    : "idle";
   const currentDraftAssistanceKey = productionAssistanceTextKey(draft);
   const autoCheckMinimumWordCount = surface === "scene_description" ? 2 : 3;
   const currentAutoCheckCandidate = productionAssistanceAutoCheckCandidate(draft, autoCheckMinimumWordCount);
@@ -307,7 +310,14 @@ export function AdaptiveProductionDock({
     const requestId = crypto.randomUUID();
     const version = ++requestVersions.current[intent];
     inFlightRequestKeys.current[intent] = requestCacheKey;
-    setRequest(intent, { status: "loading", draft: requestDraft });
+    setRequests((current) => ({
+      ...current,
+      [intent]: {
+        status: "loading",
+        result: current[intent].result,
+        draft: current[intent].result ? current[intent].draft : requestDraft,
+      },
+    }));
     track("request", intent, {
       "assistance.source": source,
       "request.id": requestId,
@@ -358,11 +368,14 @@ export function AdaptiveProductionDock({
       }
     } catch (error) {
       if (requestVersions.current[intent] !== version) return;
-      setRequest(intent, {
-        status: "error",
-        error: errorMessage(error),
-        draft: requestDraft,
-      });
+      setRequests((current) => ({
+        ...current,
+        [intent]: {
+          ...current[intent],
+          status: "error",
+          error: errorMessage(error),
+        },
+      }));
       track("failure", intent, {
         "assistance.source": source,
         "request.id": requestId,
@@ -432,22 +445,21 @@ export function AdaptiveProductionDock({
     previousCheckKey.current = currentDraftCheckKey;
 
     setRequests((current) => {
-      const canPreserveCheck = !contextChanged
-        && priorKey === currentDraftCheckKey
-        && productionAssistanceCheckKey(current.check.draft) === currentDraftCheckKey;
-      return {
-        next_step: contextChanged || draftChanged
-          ? { ...EMPTY_REQUEST, draft }
-          : current.next_step,
-        check: canPreserveCheck
-          ? { ...current.check, draft }
-          : { ...EMPTY_REQUEST, draft },
-        express_meaning: contextChanged
-          ? { ...EMPTY_REQUEST, draft }
-          : draftChanged && current.express_meaning.status !== "success"
-            ? { ...EMPTY_REQUEST, draft }
-            : { ...current.express_meaning, draft },
+      if (contextChanged) return {
+        next_step: { ...EMPTY_REQUEST, draft },
+        check: { ...EMPTY_REQUEST, draft },
+        express_meaning: { ...EMPTY_REQUEST, draft },
       };
+      // Invalidate requests and caches above, but retain the displayed guidance
+      // and its original draft while the learner writes from it.
+      const next = { ...current };
+      for (const intent of ["next_step", "check", "express_meaning"] as const) {
+        if (!(intent === "check" ? checkKeyChanged : draftChanged)) continue;
+        next[intent] = current[intent].result
+          ? { ...current[intent], status: "success", error: undefined }
+          : { ...EMPTY_REQUEST, draft };
+      }
+      return next;
     });
   }, [assistanceContextKey, clearActiveTemplate, currentDraftAssistanceKey, currentDraftCheckKey, draft]);
 
@@ -577,7 +589,6 @@ export function AdaptiveProductionDock({
     }
     const opening = activePanel !== "check";
     togglePanel("check");
-    const checkedDraftMatches = productionAssistanceCheckKey(checkRequest.draft) === currentDraftCheckKey;
     if (opening && checkRequest.status !== "loading" && (!checkedDraftMatches || checkRequest.status !== "success")) {
       void runAssistance("check", "manual");
     }
@@ -781,6 +792,7 @@ export function AdaptiveProductionDock({
         {activePanel === "check" && (
           <ProductionCheckPanel
             state={requests.check}
+            stale={!checkedDraftMatches}
             onRetry={() => void runAssistance("check", "manual")}
             onUse={(replacement) => {
               playSound("interaction.confirm");

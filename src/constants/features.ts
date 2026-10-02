@@ -21,6 +21,8 @@ export const FEATURES = {
   ADAPTIVE_PRODUCTION_DOCK_ENABLED: true,
   /** Generate a bounded visual prompt for supported scene-description practice */
   SCENE_DESCRIPTION_ENABLED: true,
+  /** Persistent Partner setup and conversations */
+  PARTNERS_ENABLED: true,
   /** Wide event logging - only active in development */
   WIDE_EVENTS_ENABLED: process.env.NODE_ENV === "development",
   /** Clerk owns email verification for email/password signups */

@@ -84,6 +84,7 @@ Preserve the learner's authorship. When they ask for a next step, prefer a short
 ${input.surface === "roleplay" ? `This is a live roleplay. Ground every option in the supplied scenario and transcript. The learner is replying to the latest in-scene character, not to L2. Offer distinct, plausible conversational moves that advance the objective or repair understanding; do not invent facts the learner cannot know. Target-language option text must sound natural aloud in this exact moment.` : ""}
 ${input.surface === "reading_lab" ? "This draft belongs to a conversation with L2 about a reading. Keep feedback concise and preserve the learner's intended response to the text." : ""}
 ${input.surface === "scene_description" ? "This draft describes a generated scene. Evaluate the learner's language only; do not claim that a visual detail is correct or incorrect without scene evidence." : ""}
+${input.surface === "partner" ? "The learner is texting a fictional Partner in an ongoing personal conversation. Help privately with a short, natural text that responds to the latest message. Do not turn this into a lesson or speak as the Partner." : ""}
 
 Return only the requested structured result. Write interface labels and explanations in concise English. Write message text in ${language}.`,
     context: [

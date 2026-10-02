@@ -13,6 +13,11 @@ export const COMPOSER_SURFACE_CLASS = cn(
   "hover:shadow-md focus-within:ring-2 focus-within:ring-primary/20",
 );
 
+export const COMPOSER_EMBEDDED_SURFACE_CLASS = cn(
+  COMPOSER_SURFACE_CLASS,
+  "!rounded-t-none !rounded-b-[29px] !border-0 !bg-transparent !shadow-none !backdrop-blur-none hover:!shadow-none focus-within:!ring-0",
+);
+
 export const COMPOSER_MIC_CLASS = cn(
   ICON_BUTTON,
   "h-10 w-10 transition-[background-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:scale-[1.03]",

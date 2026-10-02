@@ -276,7 +276,10 @@ export function ProductionSuggestionPanel({
     <div>
       {state.status === "loading" && <LoadingState label="Finding a few options" />}
       {state.status === "error" && <ErrorState message={state.error} onRetry={onRetry} />}
-      {state.status === "success" && (
+      {state.status === "idle" && !state.result && (
+        <ErrorState message="Your draft changed. Get suggestions for what you’re writing now." onRetry={onRetry} />
+      )}
+      {state.result && (
         <div className="grid gap-2 sm:grid-cols-2">
           {options.map((option) => {
             const displayText = hasDraft
@@ -302,42 +305,64 @@ export function ProductionSuggestionPanel({
 
 export function ProductionCheckPanel({
   state,
+  stale = false,
   onRetry,
   onUse,
 }: {
   state: ProductionAssistanceRequestState;
+  stale?: boolean;
   onRetry: () => void;
   onUse: (replacement: string) => void;
 }) {
   const result = state.result?.kind === "check" ? state.result : undefined;
-  if (state.status === "loading") return <LoadingState label="Checking your words" />;
-  if (state.status === "error") return <ErrorState message={state.error} onRetry={onRetry} />;
-  if (!result) return null;
-
-  const issue = result.verdict !== "clear";
+  const issue = result?.verdict !== "clear";
   return (
-    <div className={cn(
-      "grid gap-3 rounded-xl px-3 py-2.5 sm:grid-cols-[1fr_auto] sm:items-center",
-      issue ? "bg-amber-50 dark:bg-amber-950/25" : "bg-primary-soft/55",
-    )}>
-      <div>
-        <p className={cn(
-          "text-[10px] font-bold uppercase tracking-[0.1em]",
-          issue ? "text-amber-700 dark:text-amber-300" : "text-primary",
-        )}>
-          {result.label}
-        </p>
-        <p className="mt-1 text-sm font-semibold text-foreground">{result.title}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">{result.explanation}</p>
-      </div>
-      {result.replacement && result.replacement !== state.draft && (
-        <button
-          type="button"
-          onClick={() => onUse(result.replacement!)}
-          className="min-h-10 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-sm transition-transform active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          Use this
-        </button>
+    <div className="space-y-2.5">
+      {state.status === "loading" && <LoadingState label="Checking your words" />}
+      {state.status === "error" && <ErrorState message={state.error} onRetry={onRetry} />}
+      {state.status === "idle" && !result && (
+        <ErrorState message="Your draft changed. Check the words you’re writing now." onRetry={onRetry} />
+      )}
+      {result && (
+        <>
+          <div className={cn(
+            "grid gap-3 rounded-xl px-3 py-2.5 sm:grid-cols-[1fr_auto] sm:items-center",
+            issue ? "bg-amber-50 dark:bg-amber-950/25" : "bg-primary-soft/55",
+          )}>
+            <div>
+              <p className={cn(
+                "text-[10px] font-bold uppercase tracking-[0.1em]",
+                issue ? "text-amber-700 dark:text-amber-300" : "text-primary",
+              )}>
+                {result.label}
+              </p>
+              <p className="mt-1 text-sm font-semibold text-foreground">{result.title}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{result.explanation}</p>
+            </div>
+            {!stale && result.replacement && result.replacement !== state.draft && (
+              <button
+                type="button"
+                onClick={() => onUse(result.replacement!)}
+                className="min-h-10 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-sm transition-transform active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                Use this
+              </button>
+            )}
+          </div>
+          {stale && (
+            <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+              <p>This check is for your earlier draft.</p>
+              <button
+                type="button"
+                disabled={state.status === "loading"}
+                onClick={onRetry}
+                className="min-h-10 shrink-0 rounded-full px-3 font-semibold text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
+              >
+                Check again
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -371,7 +396,7 @@ export function ProductionExpressionPanel({
   onEngaged: (engaged: boolean) => void;
 }) {
   const options = state.result?.kind === "express_meaning" ? state.result.options : [];
-  const showingResults = state.status === "success" || state.status === "loading" || state.status === "error";
+  const showingResults = Boolean(state.result) || state.status === "loading" || state.status === "error";
 
   if (showingResults) {
     return (
@@ -389,7 +414,7 @@ export function ProductionExpressionPanel({
         </div>
         {state.status === "loading" && <LoadingState label="Finding words for that" />}
         {state.status === "error" && <ErrorState message={state.error} onRetry={onRetry} />}
-        {state.status === "success" && (
+        {state.result && (
           <div className="grid gap-2 sm:grid-cols-2">
             {options.map((option) => (
               <SuggestionButton
