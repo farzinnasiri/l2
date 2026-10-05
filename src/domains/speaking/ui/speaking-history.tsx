@@ -8,10 +8,12 @@ import type { CaptionBlock } from "@/domains/speaking/model";
 export function SpeakingHistory({
   status,
   blocks,
+  conclusion,
   onExit,
 }: {
   status: string;
   blocks: CaptionBlock[];
+  conclusion?: string;
   onExit: () => void;
 }) {
   return (
@@ -48,6 +50,10 @@ export function SpeakingHistory({
                 <span className="whitespace-pre-wrap">{block.text}</span>
               </div>
             ))}
+            {conclusion && <section className="border-t pt-4">
+              <h2 className="text-sm font-semibold">Conversation recap</h2>
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{conclusion}</p>
+            </section>}
           </div>
         </div>
       </section>

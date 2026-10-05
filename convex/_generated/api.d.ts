@@ -152,6 +152,8 @@ import type * as domains_scene_description_actions_interface from "../domains/sc
 import type * as domains_scene_description_interface from "../domains/scene_description/interface.js";
 import type * as domains_scene_description_sessions from "../domains/scene_description/sessions.js";
 import type * as domains_speaking_actions_interface from "../domains/speaking/actions_interface.js";
+import type * as domains_speaking_external_interface from "../domains/speaking/external_interface.js";
+import type * as domains_speaking_external_sessions from "../domains/speaking/external_sessions.js";
 import type * as domains_speaking_interface from "../domains/speaking/interface.js";
 import type * as domains_speaking_live_session_configuration from "../domains/speaking/live_session_configuration.js";
 import type * as domains_speaking_model from "../domains/speaking/model.js";
@@ -351,6 +353,8 @@ declare const fullApi: ApiFromModules<{
   "domains/scene_description/interface": typeof domains_scene_description_interface;
   "domains/scene_description/sessions": typeof domains_scene_description_sessions;
   "domains/speaking/actions_interface": typeof domains_speaking_actions_interface;
+  "domains/speaking/external_interface": typeof domains_speaking_external_interface;
+  "domains/speaking/external_sessions": typeof domains_speaking_external_sessions;
   "domains/speaking/interface": typeof domains_speaking_interface;
   "domains/speaking/live_session_configuration": typeof domains_speaking_live_session_configuration;
   "domains/speaking/model": typeof domains_speaking_model;

@@ -93,6 +93,7 @@ Model routing remains in `convex/domains/access/ai_model_policy.ts`. Chapter pro
 
 ## Speaking
 
+- `convex/domains/speaking/prompts/external-voice.prompt.ts` - provider-independent voice handoff, sharing L2’s comprehension and character policy with live Speaking; adds closing and transcript-return instructions without live backend delegation.
 - `convex/domains/speaking/prompts/live-voice.prompt.ts` - live, full-duplex Speaking Session policy and the short opening or wind-down instructions appended through the provider sideband connection.
 - `convex/domains/speaking/prompts/delegated-reasoning.prompt.ts` - private reasoning policy for bounded live-session help delegated through the Responses API; model routing and provider execution remain in `convex/platform/ai/`.
 

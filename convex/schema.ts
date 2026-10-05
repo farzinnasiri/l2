@@ -1282,10 +1282,12 @@ export default defineSchema({
 
   speakingSessions: defineTable({
     userId: v.id("users"),
+    source: v.optional(v.literal("external")),
+    externalConclusion: v.optional(v.string()),
     learningProfileId: v.id("learningProfiles"),
     coachSessionId: v.optional(v.id("coachSessions")),
     learningActivityId: v.optional(v.id("masteryMissions")),
-    appointmentOccurrenceId: v.id("coachAppointmentOccurrences"),
+    appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
     requestId: v.string(),
     requestFingerprint: v.string(),
     activeKey: v.optional(v.string()),
@@ -1297,8 +1299,8 @@ export default defineSchema({
     providerExpiresAt: v.optional(v.number()),
     requestedSeconds: v.number(),
     reservedSeconds: v.number(),
-    dayWindowId: v.id("speakingUsageWindows"),
-    cycleWindowId: v.id("speakingUsageWindows"),
+    dayWindowId: v.optional(v.id("speakingUsageWindows")),
+    cycleWindowId: v.optional(v.id("speakingUsageWindows")),
     startsAt: v.number(),
     conversationCutoffAt: v.number(),
     hardDeadlineAt: v.number(),
@@ -1348,7 +1350,8 @@ export default defineSchema({
     .index("by_userId_and_activeKey", ["userId", "activeKey"])
     .index("by_activeKey_and_updatedAt", ["activeKey", "updatedAt"])
     .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"])
-    .index("by_providerSessionId", ["providerSessionId"]),
+    .index("by_providerSessionId", ["providerSessionId"])
+    .index("by_learningProfileId_and_activeKey", ["learningProfileId", "activeKey"]),
 
   speakingTranscriptBatches: defineTable({
     speakingSessionId: v.id("speakingSessions"),

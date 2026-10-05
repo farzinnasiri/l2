@@ -3704,6 +3704,7 @@ type CoachSessionHistoryItem = {
         createdAt: number;
     } | null;
     speakingSession: {
+        source?: "external";
         _id: Id<"speakingSessions">;
         mode: "open_conversation" | "planned_practice";
         voice: "meridian" | "gleam";
@@ -4402,7 +4403,7 @@ function SessionHistoryDialog({
 function sessionHistorySubtitle(item: CoachSessionHistoryItem, currentLanguage: LanguageCode) {
     if (item.speakingSession) {
         const seconds = item.speakingSession.finalUsageSeconds;
-        const duration = seconds === undefined
+        const duration = item.speakingSession.source === "external" ? "Imported" : seconds === undefined
             ? "Usage pending"
             : `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
         return [

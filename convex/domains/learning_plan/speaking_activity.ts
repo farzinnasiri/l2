@@ -8,16 +8,20 @@ export async function resolveSpeakingLearningActivity(
   ctx: ReadCtx,
   learningProfileId: Id<"learningProfiles">,
   learningActivityId?: Id<"masteryMissions">,
+  returningTranscript = false,
 ) {
   if (!learningActivityId) return null;
   const activity = await ctx.db.get(learningActivityId);
+  if (returningTranscript && !activity) return null;
   if (
     !activity
     || activity.learningProfileId !== learningProfileId
     || activity.launch.kind !== "speaking"
-    || activity.status === "completed"
-    || activity.status === "replaced"
   ) {
+    throw new ConvexError({ code: "SPEAKING_ACTIVITY_NOT_AVAILABLE" });
+  }
+  if (returningTranscript && (activity.status === "completed" || activity.status === "replaced" || activity.status === "blocked")) return null;
+  if (activity.status === "completed" || activity.status === "replaced") {
     throw new ConvexError({ code: "SPEAKING_ACTIVITY_NOT_AVAILABLE" });
   }
   if (activity.status === "blocked") {

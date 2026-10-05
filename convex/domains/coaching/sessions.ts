@@ -78,7 +78,7 @@ export async function createSpeakingCoachSession(
   input: {
     learningProfileId: Id<"learningProfiles">;
     speakingSessionId: Id<"speakingSessions">;
-    appointmentOccurrenceId: Id<"coachAppointmentOccurrences">;
+    appointmentOccurrenceId?: Id<"coachAppointmentOccurrences">;
     now: number;
   },
 ) {

@@ -140,6 +140,8 @@ export type WideEventType =
   | "guided_learning_lifecycle"
   // Speaking
   | "speaking_session_admission"
+  | "speaking_external_export"
+  | "speaking_external_import"
   | "speaking_session_final"
   | "speaking_session_observation_recovered"
   | "speaking_session_failure"

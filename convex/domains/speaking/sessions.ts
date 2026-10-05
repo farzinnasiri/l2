@@ -13,6 +13,7 @@ import {
 } from "../coach_access/speaking_budget";
 import { recordActivityEvidence } from "../learning_plan/activity_evidence";
 import {
+  IMPORTED_SPEAKING_ACTIVITY_CREDITS,
   speakingActivityCredits,
   speakingActivityParticipation,
 } from "../learning_plan/speaking_participation";
@@ -115,7 +116,7 @@ async function ownedProfile(
   return { user: user!, learningProfile: learningProfile! };
 }
 
-async function sessionContext(
+export async function sessionContext(
   learningProfile: Doc<"learningProfiles">,
   activity: Doc<"masteryMissions"> | null,
 ): Promise<SpeakingSessionContext> {
@@ -370,6 +371,8 @@ export function speakingSessionView(session: Doc<"speakingSessions">) {
     && session.answerExpiresAt > Date.now();
   return {
     id: session._id,
+    source: session.source,
+    externalConclusion: session.externalConclusion,
     lifecycle: session.lifecycle,
     voice: session.voice,
     mode: session.mode,
@@ -393,7 +396,7 @@ export function speakingSessionView(session: Doc<"speakingSessions">) {
 
 export async function claimForCreation(ctx: MutationCtx, speakingSessionId: Id<"speakingSessions">) {
   const session = await ctx.db.get(speakingSessionId);
-  if (!session || session.lifecycle !== "reserved") return null;
+  if (!session || session.source === "external" || session.lifecycle !== "reserved") return null;
   const now = Date.now();
   const appointment = await activeCoachAppointment(ctx, session.learningProfileId, now);
   if (!appointment || appointment._id !== session.appointmentOccurrenceId || now >= session.hardDeadlineAt) {
@@ -443,7 +446,7 @@ export async function markObserverReady(
 
 export async function markProviderStarted(ctx: MutationCtx, speakingSessionId: Id<"speakingSessions">) {
   const session = await ctx.db.get(speakingSessionId);
-  if (!session || (session.lifecycle !== "creating" && session.lifecycle !== "active")) return null;
+  if (!session || !session.appointmentOccurrenceId || session.source === "external" || (session.lifecycle !== "creating" && session.lifecycle !== "active")) return null;
   const now = Date.now();
   await ctx.db.patch(session._id, { lifecycle: "active", providerStartedAt: session.providerStartedAt ?? now, updatedAt: now });
   await markCoachAppointmentArrival(ctx, session.appointmentOccurrenceId, session.learningProfileId, now);
@@ -582,7 +585,7 @@ export async function recordBackendUsage(
   return { inserted: true, shouldClose };
 }
 
-async function speakingEvidence(
+export async function speakingEvidence(
   ctx: MutationCtx,
   session: Doc<"speakingSessions">,
 ) {
@@ -597,6 +600,7 @@ async function speakingEvidence(
     hasLinkedActivity: Boolean(session.learningActivityId),
     transcriptComplete: session.transcriptComplete,
     fragments,
+    source: session.source,
   });
   if (!participation.qualifies) {
     return { evidenceStatus: "not_earned" as const, participation };
@@ -609,8 +613,8 @@ async function speakingEvidence(
     sourceId: String(session._id),
     family: "production",
     launchKind: "speaking",
-    credits: speakingActivityCredits(participation.observedInteractionMs),
-    occurredAt: session.providerStartedAt ?? session.startsAt,
+    credits: session.source === "external" ? IMPORTED_SPEAKING_ACTIVITY_CREDITS : speakingActivityCredits(participation.observedInteractionMs),
+    occurredAt: session.source === "external" ? session.closedAt! : session.providerStartedAt ?? session.startsAt,
     allowPlanReconciliation: Boolean(session.learningActivityId),
   });
   return {
@@ -992,6 +996,7 @@ export async function consumeAnswer(ctx: MutationCtx, speakingSessionId: Id<"spe
 
 export async function requestClose(ctx: MutationCtx, speakingSessionId: Id<"speakingSessions">) {
   const session = await ownedSpeakingSession(ctx, speakingSessionId);
+  if (session.source === "external") fail("SPEAKING_EXTERNAL_SESSION");
   if (
     session.lifecycle === "closed"
     || session.lifecycle === "failed"

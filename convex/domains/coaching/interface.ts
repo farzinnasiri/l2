@@ -355,6 +355,7 @@ const listHistory = query({
           } : null,
           speakingSession: speaking ? {
             _id: speaking._id,
+            source: speaking.source,
             mode: speaking.mode,
             voice: speaking.voice,
             finalUsageSeconds: speaking.finalUsageSeconds,

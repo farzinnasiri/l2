@@ -4,6 +4,7 @@
  */
 export const FEATURES = {
   CATCH_UP_JOURNEY_ENABLED: true,
+  EXTERNAL_SPEAKING_ENABLED: true,
   /** Optional learner expression preferences for direct conversations with L2 */
   LANGUAGE_ARCHETYPES_ENABLED: true,
   /** Experimental animated L2 coach identity */

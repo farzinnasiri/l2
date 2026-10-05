@@ -259,6 +259,9 @@ export async function releaseSpeakingReservation(
   session: Doc<"speakingSessions">,
   now: number,
 ) {
+  if (!session.dayWindowId || !session.cycleWindowId || session.source === "external") {
+    throw new Error("Only a live Speaking Session can settle a voice allowance");
+  }
   const [day, cycle] = await Promise.all([
     ctx.db.get(session.dayWindowId),
     ctx.db.get(session.cycleWindowId),
@@ -283,6 +286,9 @@ export async function settleSpeakingUsage(
   finalSeconds: number,
   now: number,
 ) {
+  if (!session.dayWindowId || !session.cycleWindowId || session.source === "external") {
+    throw new Error("Only a live Speaking Session can settle a voice allowance");
+  }
   const [day, cycle] = await Promise.all([
     ctx.db.get(session.dayWindowId),
     ctx.db.get(session.cycleWindowId),

@@ -5,6 +5,7 @@ const MAX_CREDITABLE_FRAGMENT_MS = 30_000;
 const MIN_INTERACTION_MS = 30_000;
 const FULL_CREDIT_INTERACTION_MS = 240_000;
 const MIN_ACTIVITY_CREDITS = 0.75;
+export const IMPORTED_SPEAKING_ACTIVITY_CREDITS = MIN_ACTIVITY_CREDITS;
 const MAX_ACTIVITY_CREDITS = 2.5;
 const MIN_LEARNER_SPEECH_MS = 4_000;
 const MIN_MEANINGFUL_GROUPS = 3;
@@ -101,6 +102,7 @@ export function speakingActivityParticipation(input: {
   hasLinkedActivity: boolean;
   transcriptComplete: boolean;
   fragments: SpeakingTranscriptFragment[];
+  source?: "external";
 }) {
   const fragments = trustedFragments(input.fragments);
   const learnerGroups = transcriptGroups(fragments)
@@ -124,12 +126,12 @@ export function speakingActivityParticipation(input: {
   );
   const observedMs = observedInteractionMs(fragments);
   return {
-    qualifies: (input.mode === "open_conversation" || input.hasLinkedActivity)
+    qualifies: (input.source === "external" || input.mode === "open_conversation" || input.hasLinkedActivity)
       && input.transcriptComplete
       && meaningfulGroups.length >= MIN_MEANINGFUL_GROUPS
       && meaningfulWordsTotal >= MIN_MEANINGFUL_WORDS
-      && learnerSpeechMs >= MIN_LEARNER_SPEECH_MS
-      && observedMs >= MIN_INTERACTION_MS,
+      && (input.source === "external"
+        || (learnerSpeechMs >= MIN_LEARNER_SPEECH_MS && observedMs >= MIN_INTERACTION_MS)),
     meaningfulGroups: meaningfulGroups.length,
     meaningfulWords: meaningfulWordsTotal,
     learnerSpeechMs,

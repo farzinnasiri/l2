@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Captions, Loader2, Mic, MicOff, PhoneOff, Volume2 } from "lucide-react";
+import { Captions, Info, Loader2, Mic, MicOff, PhoneOff, Sparkles, Volume2 } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { L2Face, type L2Expression } from "@/platform/sensory/l2-face/l2-face";
 import {
   prepareOpenAILiveWebRtc,
@@ -26,11 +27,14 @@ import {
 } from "@/domains/speaking/start-attempt";
 import { SpeakingHistory } from "@/domains/speaking/ui/speaking-history";
 import { SpeakingSessionTimer } from "@/domains/speaking/ui/speaking-session-timer";
+import { ExternalSpeaking } from "./external-speaking";
+import { FEATURES } from "@/constants/features";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 
-type Phase = "permission" | "creating" | "connecting" | "connected" | "ending" | "complete" | "incomplete" | "error";
+type Phase = "ready" | "permission" | "creating" | "connecting" | "connected" | "ending" | "complete" | "incomplete" | "error";
 
 const PHASE_LABELS: Record<Phase, string> = {
+  ready: "Ready when you are",
   permission: "Waiting for microphone",
   creating: "Bringing L2 in…",
   connecting: "Connecting…",
@@ -88,6 +92,29 @@ function unavailableMessage(availability: ReturnType<typeof useQuery> | undefine
   return "Speaking isn’t available right now.";
 }
 
+function OwnAiHelp() {
+  const [open, setOpen] = useState(false);
+  return <TooltipProvider>
+    <Tooltip open={open} onOpenChange={setOpen}>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          className="size-11 shrink-0 rounded-full text-muted-foreground"
+          aria-label="About using your own AI"
+          aria-expanded={open}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={(event) => { event.preventDefault(); setOpen((value) => !value); }}
+        >
+          <Info className="size-4" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="top" className="z-[120]">
+        Use ChatGPT, Gemini, Claude, or another AI with voice mode. Copy L2’s prompt, talk there, then bring the conversation back here.
+      </TooltipContent>
+    </Tooltip>
+  </TooltipProvider>;
+}
+
 export function SpeakingExperience({
   learningProfileId,
   learningActivityId,
@@ -116,7 +143,7 @@ export function SpeakingExperience({
   const acknowledgeAnswer = useMutation(api.domains.speaking.interface.acknowledgeAnswer);
   const endSession = useMutation(api.domains.speaking.interface.end);
   const sendHelp = useAction(api.domains.speaking.actions_interface.sendHelp);
-  const [phase, setPhase] = useState<Phase>(existingSessionId ? "complete" : "permission");
+  const [phase, setPhase] = useState<Phase>(existingSessionId ? "complete" : "ready");
   const [sessionId, setSessionId] = useState<Id<"speakingSessions"> | null>(existingSessionId ?? null);
   const session = useQuery(
     api.domains.speaking.interface.get,
@@ -139,7 +166,7 @@ export function SpeakingExperience({
   const transportRef = useRef<OpenAILiveTransport | null>(null);
   const startAttemptRef = useRef<SpeakingStartAttempt | null>(null);
   const sessionIdRef = useRef<Id<"speakingSessions"> | null>(null);
-  const startAttemptedRef = useRef(false);
+  const [external, setExternal] = useState(false);
   const appliedAnswerRef = useRef(false);
   const receiverSequenceRef = useRef(0);
   const seenEventIdsRef = useRef(new Set<string>());
@@ -165,10 +192,10 @@ export function SpeakingExperience({
   }, [sessionId]);
 
   useEffect(() => {
-    if (phase === "complete" || phase === "incomplete" || phase === "error") return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
+    if (external || phase === "complete" || phase === "incomplete" || phase === "error") return;
+    const timer = window.setInterval(() => setNow(Date.now()), phase === "ready" ? 60_000 : 1_000);
     return () => window.clearInterval(timer);
-  }, [phase]);
+  }, [external, phase]);
 
   const onRemoteLevel = useCallback((level: number) => {
     if (level > 0.055) {
@@ -292,17 +319,6 @@ export function SpeakingExperience({
       setPhase("error");
     }
   }, [admit, availability?.canStart, canUseCycleAllowance, endSession, learningActivityId, learningProfileId, onProviderEvent, onRemoteLevel, playConnectionWarning, voice]);
-
-  useEffect(() => {
-    if (existingSessionId || availability === undefined || startAttemptedRef.current) return;
-    startAttemptedRef.current = true;
-    if (!availability.canStart) {
-      setError(unavailableMessage(availability));
-      setPhase("error");
-      return;
-    }
-    void start();
-  }, [availability, existingSessionId, start]);
 
   useEffect(() => {
     if (existingSessionId) return;
@@ -473,15 +489,49 @@ export function SpeakingExperience({
       : PHASE_LABELS[phase];
 
   if (existingSessionId) {
-    const historyStatus = session?.finalUsageSeconds !== undefined
+    const historyStatus = session?.source === "external"
+      ? "Imported conversation"
+      : session?.finalUsageSeconds !== undefined
       ? `${formatSpeakingDuration(session.finalUsageSeconds)} spoken`
       : session?.lifecycle === "reconciling" || session?.lifecycle === "quarantined"
         ? "Final time is still being confirmed"
         : session?.lifecycle === "failed"
           ? "Conversation unavailable"
           : "Conversation record is still being finalized";
-    return <SpeakingHistory status={historyStatus} blocks={persistedCaptionBlocks} onExit={onExit} />;
+    return <SpeakingHistory status={historyStatus} blocks={persistedCaptionBlocks} conclusion={session?.externalConclusion} onExit={onExit} />;
   }
+
+  if (external) return <ExternalSpeaking
+    key={String(learningProfileId)}
+    learningProfileId={learningProfileId}
+    learningActivityId={learningActivityId}
+    onBack={() => setExternal(false)}
+    onExit={onExit}
+  />;
+
+  if (phase === "ready") return <motion.main
+    data-speaking-experience="ready"
+    className="fixed inset-0 z-[90] flex flex-col items-center justify-center overflow-y-auto bg-background px-5 pb-[calc(8rem+env(safe-area-inset-bottom))] pt-20"
+    initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}
+  >
+    <audio ref={audioRef} autoPlay playsInline className="sr-only" />
+    <section className="w-full max-w-sm text-center">
+      <L2Face expression="happy" size="companion" className="mx-auto !w-28" />
+      <h1 className="mt-6 text-2xl font-semibold tracking-tight">Let’s talk</h1>
+      <p className="mt-3 text-sm leading-6 text-muted-foreground">{activityAim ?? "A little conversation in your learning language."}</p>
+      <Button className="mt-6 min-h-11 w-full rounded-full" disabled={!availability?.canStart && !canUseCycleAllowance} onClick={() => void start(Boolean(canUseCycleAllowance))}>
+        <Mic className="size-4" /> {canUseCycleAllowance ? "Use 30-day time" : "Start in L2"}
+      </Button>
+      {availability && !availability.canStart && !canUseCycleAllowance && <p className="mt-3 text-sm text-muted-foreground">{unavailableMessage(availability)}</p>}
+      {FEATURES.EXTERNAL_SPEAKING_ENABLED && <div className="mt-3 flex items-center gap-1">
+        <Button variant="outline" className="min-h-11 flex-1 rounded-full" onClick={() => setExternal(true)}>
+          <Sparkles className="size-4" /> Use my own AI
+        </Button>
+        <OwnAiHelp />
+      </div>}
+      <Button variant="ghost" className="mt-4 min-h-11 rounded-full" onClick={onExit}>Back to Chat</Button>
+    </section>
+  </motion.main>;
 
   return (
     <motion.main
