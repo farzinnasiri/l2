@@ -2,6 +2,16 @@
  * Event types for different user flows
  */
 export type WideEventType =
+  | "catch_up_completed"
+  | "catch_up_recap_requested"
+  | "catch_up_journey_enrolled"
+  | "catch_up_journey_updated"
+  | "catch_up_started"
+  | "catch_up_paused"
+  | "catch_up_reminder_enqueued"
+  | "catch_up_reminder_dispatch"
+  | "catch_up_interaction"
+  | "journey_invitation_interaction"
   // Application Lifecycle
   | "application_load"
   | "route_view"

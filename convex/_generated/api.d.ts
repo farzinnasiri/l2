@@ -76,6 +76,11 @@ import type * as domains_learning_plan_activity_history from "../domains/learnin
 import type * as domains_learning_plan_activity_identity from "../domains/learning_plan/activity_identity.js";
 import type * as domains_learning_plan_addressed_commitments from "../domains/learning_plan/addressed_commitments.js";
 import type * as domains_learning_plan_availability from "../domains/learning_plan/availability.js";
+import type * as domains_learning_plan_catch_up from "../domains/learning_plan/catch_up.js";
+import type * as domains_learning_plan_catch_up_interface from "../domains/learning_plan/catch_up_interface.js";
+import type * as domains_learning_plan_catch_up_opening from "../domains/learning_plan/catch_up_opening.js";
+import type * as domains_learning_plan_catch_up_reminders_interface from "../domains/learning_plan/catch_up_reminders_interface.js";
+import type * as domains_learning_plan_catch_up_validators from "../domains/learning_plan/catch_up_validators.js";
 import type * as domains_learning_plan_coach_appointments from "../domains/learning_plan/coach_appointments.js";
 import type * as domains_learning_plan_commitment_reminder_actions_interface from "../domains/learning_plan/commitment_reminder_actions_interface.js";
 import type * as domains_learning_plan_commitment_reminder_dispatch from "../domains/learning_plan/commitment_reminder_dispatch.js";
@@ -85,6 +90,8 @@ import type * as domains_learning_plan_everyday_activity from "../domains/learni
 import type * as domains_learning_plan_evidence from "../domains/learning_plan/evidence.js";
 import type * as domains_learning_plan_exposure_interface from "../domains/learning_plan/exposure_interface.js";
 import type * as domains_learning_plan_interface from "../domains/learning_plan/interface.js";
+import type * as domains_learning_plan_journey_availability from "../domains/learning_plan/journey_availability.js";
+import type * as domains_learning_plan_journey_invitations_interface from "../domains/learning_plan/journey_invitations_interface.js";
 import type * as domains_learning_plan_learning_focus from "../domains/learning_plan/learning_focus.js";
 import type * as domains_learning_plan_learning_focus_interface from "../domains/learning_plan/learning_focus_interface.js";
 import type * as domains_learning_plan_level_readiness from "../domains/learning_plan/level_readiness.js";
@@ -175,6 +182,7 @@ import type * as platform_ai_reading_generation from "../platform/ai/reading_gen
 import type * as platform_ai_reading_import from "../platform/ai/reading_import.js";
 import type * as platform_ai_reading_lab from "../platform/ai/reading_lab.js";
 import type * as platform_ai_service from "../platform/ai/service.js";
+import type * as platform_notifications_catch_up_email from "../platform/notifications/catch_up_email.js";
 import type * as platform_notifications_coach_appointment_email from "../platform/notifications/coach_appointment_email.js";
 import type * as platform_notifications_email from "../platform/notifications/email.js";
 import type * as platform_notifications_learning_plan_reminder_email from "../platform/notifications/learning_plan_reminder_email.js";
@@ -267,6 +275,11 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_plan/activity_identity": typeof domains_learning_plan_activity_identity;
   "domains/learning_plan/addressed_commitments": typeof domains_learning_plan_addressed_commitments;
   "domains/learning_plan/availability": typeof domains_learning_plan_availability;
+  "domains/learning_plan/catch_up": typeof domains_learning_plan_catch_up;
+  "domains/learning_plan/catch_up_interface": typeof domains_learning_plan_catch_up_interface;
+  "domains/learning_plan/catch_up_opening": typeof domains_learning_plan_catch_up_opening;
+  "domains/learning_plan/catch_up_reminders_interface": typeof domains_learning_plan_catch_up_reminders_interface;
+  "domains/learning_plan/catch_up_validators": typeof domains_learning_plan_catch_up_validators;
   "domains/learning_plan/coach_appointments": typeof domains_learning_plan_coach_appointments;
   "domains/learning_plan/commitment_reminder_actions_interface": typeof domains_learning_plan_commitment_reminder_actions_interface;
   "domains/learning_plan/commitment_reminder_dispatch": typeof domains_learning_plan_commitment_reminder_dispatch;
@@ -276,6 +289,8 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_plan/evidence": typeof domains_learning_plan_evidence;
   "domains/learning_plan/exposure_interface": typeof domains_learning_plan_exposure_interface;
   "domains/learning_plan/interface": typeof domains_learning_plan_interface;
+  "domains/learning_plan/journey_availability": typeof domains_learning_plan_journey_availability;
+  "domains/learning_plan/journey_invitations_interface": typeof domains_learning_plan_journey_invitations_interface;
   "domains/learning_plan/learning_focus": typeof domains_learning_plan_learning_focus;
   "domains/learning_plan/learning_focus_interface": typeof domains_learning_plan_learning_focus_interface;
   "domains/learning_plan/level_readiness": typeof domains_learning_plan_level_readiness;
@@ -366,6 +381,7 @@ declare const fullApi: ApiFromModules<{
   "platform/ai/reading_import": typeof platform_ai_reading_import;
   "platform/ai/reading_lab": typeof platform_ai_reading_lab;
   "platform/ai/service": typeof platform_ai_service;
+  "platform/notifications/catch_up_email": typeof platform_notifications_catch_up_email;
   "platform/notifications/coach_appointment_email": typeof platform_notifications_coach_appointment_email;
   "platform/notifications/email": typeof platform_notifications_email;
   "platform/notifications/learning_plan_reminder_email": typeof platform_notifications_learning_plan_reminder_email;

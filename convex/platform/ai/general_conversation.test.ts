@@ -13,7 +13,7 @@ it("sends Sol reasoning and completion limits through Responses", async () => {
     return new Response(JSON.stringify({
       id: "resp-test", object: "response", created_at: 0, status: "completed",
       model: "gpt-6-sol",
-      output: [{ id: "msg-test", type: "message", status: "completed", role: "assistant", content: [{ type: "output_text", text: JSON.stringify({ message: "Ready to practice?", expression: null, phrasePack: null, phrasePackOffer: null, suggestions: ["Let's practice.", "Not now."] }), annotations: [] }] }],
+      output: [{ id: "msg-test", type: "message", status: "completed", role: "assistant", content: [{ type: "output_text", text: JSON.stringify({ message: "Ready to practice?", expression: null, phrasePack: null, phrasePackOffer: null, catchUpProgress: null, suggestions: ["Let's practice.", "Not now."] }), annotations: [] }] }],
       usage: { input_tokens: 10, output_tokens: 10, total_tokens: 20, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } },
     }), { status: 200, headers: { "content-type": "application/json" } });
   }));

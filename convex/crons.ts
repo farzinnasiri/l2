@@ -48,4 +48,11 @@ crons.interval(
   {},
 );
 
+crons.interval(
+  "send catch-up journey reminders",
+  { minutes: 15 },
+  internal.domains.learning_plan.catch_up_reminders_interface.dispatch,
+  {},
+);
+
 export default crons;

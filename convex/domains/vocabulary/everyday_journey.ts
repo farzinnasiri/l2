@@ -73,7 +73,7 @@ function projectJourney(journey: Journey, localDate: string) {
   };
 }
 
-async function journeyForProfile(
+export async function journeyForProfile(
   ctx: Pick<QueryCtx, "db"> | Pick<MutationCtx, "db">,
   learningProfileId: Id<"learningProfiles">,
 ) {

@@ -245,6 +245,7 @@ export const learningActivitySlotKindValidator = v.union(
 );
 
 export const activityEvidenceLaunchKindValidator = v.union(
+  v.literal("catch_up"),
   v.literal("practice"),
   v.literal("reading"),
   v.literal("reading_lab"),
@@ -257,6 +258,7 @@ export const activityEvidenceLaunchKindValidator = v.union(
 );
 
 export const activityEvidenceSourceKindValidator = v.union(
+  v.literal("catch_up_session"),
   v.literal("practice_session"),
   v.literal("reading"),
   v.literal("reading_lab_session"),
@@ -346,6 +348,7 @@ export const practiceScopeValidator = v.union(
 export const practiceSizeValidator = v.union(v.literal(5), v.literal(10));
 
 export const learningActivityLaunchValidator = v.union(
+  v.object({ kind: v.literal("catch_up"), journeyId: v.id("catchUpJourneys") }),
   v.object({
     kind: v.literal("practice"),
     mode: practiceModeValidator,

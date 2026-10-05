@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, type RenderOptions } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { PartnerMeetingFlow } from "./partner-meeting-flow";
 import { SoundEffectsContextProvider } from "@/platform/sensory/sound-effects";
 
 const soundEffects = { enabled: false, setEnabled: vi.fn(), playSound: vi.fn() };
-const renderMeeting: typeof render = (ui, options) => render(ui, {
+const renderMeeting = (ui: ReactNode, options?: RenderOptions) => render(ui, {
   wrapper: ({ children }) => <SoundEffectsContextProvider value={soundEffects}>{children}</SoundEffectsContextProvider>,
   ...options,
 });

@@ -29,6 +29,14 @@
 | **Interest Area**                | A broad subject area used to personalize learning material.                                                                                                                                  | Domain, learning domain, category                 |
 | **Interest**                     | A specific topic used to personalize readings and activities.                                                                                                                                | Content focus, precise interest, domain           |
 
+## Journeys
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Journey** | An optional, sustained learning path with an explicit target and saved progress for one Learning Profile. | Campaign, challenge, streak |
+| **Catch-up Journey** | A Journey of 30, 60, or 90 distinct days spent talking about real life with L2, within a forgiving completion window. | Daily diary course, mandatory check-in |
+| **Catch-up** | A bounded activity in general chat about the learner's day. Its completion is separate from the conversation's lifecycle. | Coaching session, journal entry |
+
 ## Vocabulary and practice
 
 | Term                      | Definition                                                                                                                     | Aliases to avoid                                      |
@@ -87,6 +95,7 @@
 | **Partner**                       | A learner-created fictional person of one relationship type, attached to a learning language. A learner can have at most one of each type.        | L2 persona, character session                   |
 | **Partner Conversation**          | The one permanent, timestamped message stream between a learner and a Partner. It is separate from bounded Coach Sessions.                        | Partner session, Partner thread                 |
 | **General Conversation**          | A coach-session mode for open-ended conversation without a specialized activity.                                                                  | Chat, tutor mode, general chat                  |
+| **Conversation Goal**           | A purpose attached to a General Conversation, with its own completion condition. It can be reached without closing the conversation; a Journey can supply a succession of these goals. | Chat mode, mission, session ending |
 | **Conversation Focus**            | Terms or a reading deliberately attached as material for a general conversation.                                                                  | Context, attachment, selected content           |
 | **Conversation Image**            | A learner-supplied image persisted with one learner message in a General Conversation and available to L2 as visual conversation material.        | File upload, photo context, image attachment    |
 | **Coach Turn**                    | One learner message and L2 response recorded as an interaction unit.                                                                              | Chat turn, message pair, exchange               |

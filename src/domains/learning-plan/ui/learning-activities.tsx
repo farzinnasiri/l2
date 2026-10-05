@@ -49,12 +49,10 @@ import {
 } from "@/components/ui/card-surface";
 import { OutsideL2Activity } from "./outside-l2-activity";
 import { LearningPlanCompletionCelebration } from "./learning-plan-completion-celebration";
+import { CatchUpReturnActivity } from "./catch-up-journey";
+import { FEATURES } from "@/constants/features";
 import styles from "./learning-activities.module.css";
 import { localDateContext } from "@/platform/local-date";
-
-function todayArgs(learningProfileId: Id<"learningProfiles">) {
-  return { learningProfileId, ...localDateContext() };
-}
 
 export type LearningPlanOverview = FunctionReturnType<
   typeof api.domains.learning_plan.interface.getOverview
@@ -70,6 +68,7 @@ function activityIcon(kind: string): LucideIcon {
     case "reading":
     case "reading_lab":
       return BookOpenText;
+    case "catch_up":
     case "roleplay":
       return MessageCircle;
     case "guided_learning":
@@ -181,9 +180,10 @@ export function LearningActivities({
   presentation?: "default" | "island";
 }) {
   const { learningProfileId, language } = useLanguage();
+  const { localDate, timeZone } = localDateContext();
   const args = useMemo(
-    () => (learningProfileId ? todayArgs(learningProfileId) : null),
-    [learningProfileId],
+    () => (learningProfileId ? { learningProfileId, localDate, timeZone } : null),
+    [learningProfileId, localDate, timeZone],
   );
   const ensureLearningPlan = useMutation(
     api.domains.learning_plan.interface.ensureToday,
@@ -601,6 +601,7 @@ export function LearningActivities({
           </ul>
         </div>
       ))}
+      {FEATURES.CATCH_UP_JOURNEY_ENABLED && learningProfileId && <CatchUpReturnActivity learningProfileId={learningProfileId} />}
       {alsoCompleted.length > 0 && (
         <div className={cn("mb-3", inIsland && styles.activityGroup)}>
           <div

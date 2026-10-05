@@ -1,3 +1,4 @@
+import { CATCH_UP_ACTIVITY_ID } from "./catch_up";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import {
@@ -84,7 +85,7 @@ async function learningPlanView(
   );
   const swappableActivityIds = new Set(
     visible
-      .filter((activity) => swappableFamilies.has(activity.family))
+      .filter((activity) => activity.activityId !== CATCH_UP_ACTIVITY_ID && activity.activityId !== EVERYDAY_1000_ACTIVITY_ID && swappableFamilies.has(activity.family))
       .map((activity) => activity.activityId),
   );
   const base = visible.filter((activity) => activity.cycle === 0);

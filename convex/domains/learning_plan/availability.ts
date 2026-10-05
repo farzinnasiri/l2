@@ -2,7 +2,8 @@ import type { Doc } from "../../_generated/dataModel";
 import type { ActivityEvidenceLaunchKind } from "./activity_identity";
 
 export function activityEvidenceAvailability(kind: ActivityEvidenceLaunchKind) {
-  return kind === "practice"
+  return kind === "catch_up"
+    || kind === "practice"
     || kind === "reading"
     || kind === "capture"
     || kind === "exposure"

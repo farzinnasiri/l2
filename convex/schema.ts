@@ -1,3 +1,4 @@
+import { catchUpPeriodValidator } from "./domains/learning_plan/catch_up_validators";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { partnerPersonalityProfileValidator } from "./domains/practice_partners/personality";
@@ -120,6 +121,14 @@ import {
 } from "./schemaValidators";
 
 export default defineSchema({
+  journeyInvitations: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    kind: v.union(v.literal("catch_up"), v.literal("everyday_1000")),
+    shownAt: v.number(),
+    visibleUntil: v.number(),
+    nextEligibleAt: v.number(),
+    action: v.union(v.literal("shown"), v.literal("opened"), v.literal("dismissed")),
+  }).index("by_learningProfileId_and_kind", ["learningProfileId", "kind"]),
   learningPlanTurnClaims: defineTable({
     learningProfileId: v.id("learningProfiles"),
     requestId: v.string(),
@@ -886,6 +895,64 @@ export default defineSchema({
     error: v.optional(v.string()),
     completedAt: v.optional(v.number()),
   }).index("by_learningProfileId_and_date", ["learningProfileId", "date"]),
+
+  catchUpJourneys: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    status: v.union(v.literal("active"), v.literal("paused"), v.literal("completed"), v.literal("ended")),
+    targetDays: v.number(),
+    completedDays: v.number(),
+    startedOn: v.string(),
+    endsOn: v.string(),
+    timeZone: v.string(),
+    remindersEnabled: v.boolean(),
+    reminderMinute: v.number(),
+    reminderWeekdays: v.array(v.number()),
+    remindersWithoutReturn: v.number(),
+    lastReminderOn: v.optional(v.string()),
+    lastCompletedOn: v.optional(v.string()),
+    pausedOn: v.optional(v.string()),
+    completedAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_learningProfileId", ["learningProfileId"])
+    .index("by_status_and_remindersEnabled", ["status", "remindersEnabled"]),
+
+  catchUpSessions: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    journeyId: v.id("catchUpJourneys"),
+    coachSessionId: v.id("coachSessions"),
+    generalConversationId: v.id("chatSessions"),
+    learningActivityId: v.id("masteryMissions"),
+    localDate: v.string(),
+    period: catchUpPeriodValidator,
+    ordinal: v.number(),
+    status: v.union(v.literal("active"), v.literal("paused"), v.literal("completed"), v.literal("ended")),
+    turnCount: v.number(),
+    phase: v.optional(v.union(v.literal("sharing"), v.literal("recap"))),
+    completedThroughSequence: v.optional(v.number()),
+    meaningfulTurns: v.number(),
+    independentTurns: v.number(),
+    lastClientTurnId: v.optional(v.string()),
+    observation: v.optional(v.string()),
+    milestoneDays: v.optional(v.number()),
+    credits: v.optional(v.number()),
+    startedAt: v.number(),
+    completedAt: v.optional(v.number()),
+    updatedAt: v.number(),
+  }).index("by_journeyId_and_localDate", ["journeyId", "localDate"])
+    .index("by_generalConversationId", ["generalConversationId"])
+    .index("by_coachSessionId", ["coachSessionId"])
+    .index("by_learningProfileId", ["learningProfileId"]),
+
+  catchUpReminderDeliveries: defineTable({
+    journeyId: v.id("catchUpJourneys"),
+    learningProfileId: v.id("learningProfiles"),
+    localDate: v.string(),
+    kind: v.union(v.literal("invitation"), v.literal("resume"), v.literal("pause")),
+    resendEmailId: v.string(),
+    createdAt: v.number(),
+  }).index("by_journeyId_and_localDate", ["journeyId", "localDate"])
+    .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"]),
 
   masteryPlans: defineTable({
     learningProfileId: v.id("learningProfiles"),

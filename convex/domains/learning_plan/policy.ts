@@ -4,7 +4,7 @@ import type { LearningStateMeasures } from "../learner_state/model";
 
 export const LEARNING_PLAN_POLICY_VERSION = "learning_plan_v6_guided_progression";
 export const LEARNING_PLAN_MAX_PLANNED_ACTIVITIES = 8;
-export const LEARNING_PLAN_MAX_DAILY_ACTIVITIES = 9;
+export const LEARNING_PLAN_MAX_DAILY_ACTIVITIES = 10;
 export const LEARNING_PLAN_BASE_LIMITS: Record<TrainingRhythm, number> = {
   pulse: 4,
   flow: 3,

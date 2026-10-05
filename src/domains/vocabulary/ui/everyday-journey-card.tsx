@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { Check, LockKeyhole, Route, Sparkles } from "lucide-react";
+import { ArrowRight, Check, LockKeyhole, Route, Sparkles } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -115,22 +115,12 @@ export function EverydayJourneyCard({ learningProfileId, journey, embedded = fal
   if (!journey) {
     return (
       <>
-        <section className={cn("rounded-2xl border border-border/70 bg-card", cardSurface, daylightShadow)}>
-          <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Journey</p>
-              <div className="mt-2 flex items-center gap-2">
-                <Route className="size-5 shrink-0 text-primary" />
-                <h2 className="text-xl font-bold tracking-tight">Everyday 1000</h2>
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Learn the words you’ll hear and use most.
-              </p>
-            </div>
-            <Button className="shrink-0 rounded-full" onClick={() => setStartOpen(true)}>
-              Start this Journey
-            </Button>
+        <section data-journey-discovery className={cn("flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card p-5", cardSurface, daylightShadow)}>
+          <div className="flex items-start gap-3">
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"><Route className="size-5" /></span>
+            <div><h2 className="text-base font-semibold">Everyday 1000</h2><p className="mt-1 text-sm text-muted-foreground">Learn the words you’ll hear and use most.</p></div>
           </div>
+          <Button size="sm" variant="ghost" className="self-start text-primary" onClick={() => setStartOpen(true)}>Start Journey <ArrowRight className="size-4" /></Button>
         </section>
 
         <EverydayJourneyStartDialog

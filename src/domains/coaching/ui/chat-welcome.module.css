@@ -10,6 +10,10 @@
   --home-gap-major: clamp(20px, 3dvh, 30px);
 }
 
+.landing[data-home-sheet-visible] {
+  z-index: 45;
+}
+
 .progressPage {
   position: fixed;
   top: 0;
@@ -306,3 +310,105 @@
  .headerLeft { grid-column:1; grid-row:2; }
  .headerRight { grid-column:2; grid-row:2; }
 }
+
+/* Mobile Home keeps its composer within thumb reach above navigation. */
+@media (max-width: 639px) {
+  .composerLanding {
+    position: absolute;
+    top: 76px;
+    bottom: calc(104px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    pointer-events: auto;
+    padding: 8px 16px 12px;
+  }
+  .welcomeLead {
+    position: relative;
+    inset: auto;
+    flex-shrink: 0;
+    margin-bottom: 0;
+  }
+  .welcome .face { width: clamp(80px, 10.3dvh, 96px); height: clamp(80px, 10.3dvh, 96px); }
+  .greeting { white-space: normal; font-size: 20px; line-height: 1.25; margin-top: 6px; }
+  .welcome [aria-label="Catch-up Journey"] { flex-wrap: wrap; gap: 8px; padding: 12px 0 0; }
+  .welcome [aria-label="Catch-up Journey"] h3 { font-size: 13px; }
+  .welcome [aria-label="Catch-up Journey"] a { min-height: 44px; padding-inline: 8px; font-size: 12px; }
+  .homeBelowComposer {
+    position: relative;
+    inset: auto;
+    max-height: none;
+    overflow: visible;
+    width: 100%;
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    row-gap: 12px;
+    margin-top: 0;
+    padding-bottom: 0;
+  }
+  .homeComposerArea {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    width: 100%;
+    flex-shrink: 0;
+    margin-top: 0;
+    padding-top: 6px;
+  }
+  .mobileComposer { display: grid; grid-template-columns: 44px minmax(0, 1fr); padding: 4px 8px 6px; border-radius: 24px; }
+  .composerWriting { grid-column: 1 / -1; grid-row: 1; width: 100%; }
+  .composerWriting textarea { min-height: 48px; padding: 12px 8px; }
+  .mobileComposer > button { grid-column: 1; grid-row: 2; margin: 0; width: 44px; height: 44px; }
+  .composerActions { grid-column: 2; grid-row: 2; justify-content: flex-end; gap: 2px; height: 44px; margin: 0; padding: 0; }
+  .composerActions button { min-height: 44px; }
+  .learningActions { gap: 4px; padding-top: 2px; padding-bottom: 0; }
+  .learningActions > button, .learningActions > a { min-height: 52px; padding-inline: 10px; box-shadow: none; border-color: transparent; font-size: 12px; }
+  .learningActions svg { width: 18px; height: 18px; }
+  .options { margin-top: 0; }
+  .practiceHeading { padding: 0; margin-bottom: 4px; }
+  .practiceLink { min-height: 44px; font-size: 12px; }
+  .choice { min-height: 56px; padding: 8px 10px; }
+  .choiceLabel { font-size: 13px; }
+  .progressPreview { flex-direction: row; gap: 6px; min-height: 44px; margin-top: 4px; padding: 6px 12px; font-size: 12px; }
+  .progressPreview svg { width: 16px; height: 16px; }
+  .mobileLanguage, .mobileIcon, .mobileAvatar { min-height: 44px; }
+  .homeBelowComposer [aria-label^="Ideas to start"] { padding-inline: 0; scroll-snap-type: x proximity; }
+  .homeBelowComposer [aria-label^="Ideas to start"] button { width: 240px; min-height: 64px; padding: 8px 12px; font-size: 12px; line-height: 1.4; scroll-snap-align: start; background: var(--card); border-color: var(--border); color: var(--foreground); }
+  .homeBelowComposer [data-suggestion-icon] { width: 24px; height: 24px; background: transparent; }
+}
+@media (max-width: 374px) {
+  .speakingWhileWriting span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .speakingWhileWriting { width: 44px; padding-inline: 0; }
+}
+
+.journeyRecommendation {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: center;
+}
+.journeyRecommendation:empty { display: none; }
+@media (min-width: 640px) {
+  .landing:has(.journeyRecommendation [data-journey-invitation]) { --welcome-composer-top: 310px; }
+  .landing:has(.journeyRecommendation [data-journey-invitation]) .welcome .face { width: 84px; height: 84px; }
+}
+@media (max-width: 639px) {
+  .landing:has(.journeyRecommendation [data-journey-invitation]) .composerLanding { top: 116px; }
+}
+
+.progressFoundations > section[data-journey-discovery] { padding: 22px; min-height: 152px; }
+.progressFoundations > section[data-journey-discovery] > div { padding: 0; }

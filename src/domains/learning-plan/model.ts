@@ -70,6 +70,7 @@ export type SpeakingActivityLaunch = {
 };
 
 export type LearningActivityLaunch =
+  | { kind: "catch_up"; journeyId: import("../../../convex/_generated/dataModel").Id<"catchUpJourneys"> }
   | PracticeActivityLaunch
   | DailyDeliveryActivityLaunch
   | ReadingActivityLaunch

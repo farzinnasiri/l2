@@ -24,6 +24,7 @@ export function ActivityIsland({
   coachAvailable,
   nextCoachAt,
   quiet = false,
+  goalCompletion,
   onReportCommitment,
   onAdjustCommitment,
 }: {
@@ -31,6 +32,7 @@ export function ActivityIsland({
   coachAvailable: boolean;
   nextCoachAt?: number | null;
   quiet?: boolean;
+  goalCompletion?: { id: string; message: string } | null;
   onReportCommitment?: (goalId: string, commitmentId: string) => void;
   onAdjustCommitment?: (goalId: string, commitmentId: string) => void;
 }) {
@@ -102,6 +104,13 @@ export function ActivityIsland({
           style={tone}
           data-unfinished={ready && !complete && !quiet}
           data-ready={ready}
+          data-goal-complete={Boolean(goalCompletion)}
+          animate={{
+            transform:
+              goalCompletion && !reduceMotion
+                ? ["scale(1)", "scale(1.07, 0.96)", "scale(1)"]
+                : "scale(1)",
+          }}
           transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         >
           <span className={styles.ring}>
@@ -131,6 +140,31 @@ export function ActivityIsland({
           ) : null}
           <ChevronDown className={styles.chevron} size={13} />
         </motion.button>
+        <AnimatePresence>
+          {goalCompletion && !open && (
+            <motion.div
+              key={goalCompletion.id}
+              className={styles.goalConfirmation}
+              role="status"
+              initial={{
+                opacity: 0,
+                transform: reduceMotion ? "none" : "translateY(-6px)",
+              }}
+              animate={{
+                opacity: 1,
+                transform: reduceMotion ? "none" : "translateY(0px)",
+              }}
+              exit={{
+                opacity: 0,
+                transform: reduceMotion ? "none" : "translateY(-6px)",
+              }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <Check size={14} aria-hidden="true" />
+              {goalCompletion.message}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
       <AnimatePresence>
         {open && (

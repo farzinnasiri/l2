@@ -7,6 +7,7 @@ import type { PlanningConversationRequest } from "@/domains/learning-plan/ui/pla
 import { PlanningOverview } from "@/domains/learning-plan/ui/planning-overview";
 import { EverydayJourneyCard } from "@/domains/vocabulary/ui/everyday-journey-card";
 import { FEATURES } from "@/constants/features";
+import { CatchUpJourneyCard } from "@/domains/learning-plan/ui/catch-up-journey";
 import styles from "./chat-welcome.module.css";
 import { ScheduleReviewSurface } from "@/domains/coach-access/ui/schedule-review-experience";
 import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
@@ -59,6 +60,7 @@ export function ChatLearningProgress({
     </div>}
     <div className={styles.progressFoundations}>
       <LevelJourneySummary level={learningPlan.level} />
+      {FEATURES.CATCH_UP_JOURNEY_ENABLED && learningProfileId && <CatchUpJourneyCard learningProfileId={learningProfileId} />}
       {FEATURES.EVERYDAY_1000_ENABLED && learningProfileId && <EverydayJourneyCard learningProfileId={learningProfileId} journey={everydayJourney} embedded />}
     </div>
   </section>;

@@ -87,6 +87,10 @@ Model routing remains in `convex/domains/access/ai_model_policy.ts`. Chapter pro
 
 - `convex/domains/learning_plan/prompts/plan-with-l2.prompt.ts` - planning-specific policy layered onto L2's base identity and learner profile. Includes Desired Language Self and planning-specific Coach Style guidance, with no adaptive teaching policy. Returns structured conversational text, suggested replies, and an optional complete plan using `src/domains/learning-plan/planning-draft.ts`. The Learning Plan domain saves captured goals and proposals. A separate agreement mutation activates the proposed balance. Goal-specific attempt reports are self-report, never proficiency evidence. Numeric capacity and goal relationships are validated outside the prompt.
 
+## Catch-up Journey
+
+- `convex/domains/learning_plan/prompts/catch-up.prompt.ts` - additional general-chat policy for an explicitly started Catch-up: time-of-day direction, level-adapted support, meaningful and independent learner production, natural completion, and bounded same-day return context. The backend owns counters, rewards, and completion persistence. See `docs/product/catch-up-journey.md` for business rules and email copy.
+
 ## Speaking
 
 - `convex/domains/speaking/prompts/live-voice.prompt.ts` - live, full-duplex Speaking Session policy and the short opening or wind-down instructions appended through the provider sideband connection.

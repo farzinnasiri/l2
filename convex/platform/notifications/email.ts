@@ -5,6 +5,7 @@ import type { Id } from "../../_generated/dataModel";
 import type { LanguageCode } from "../../../src/domains/learning-profile/languages";
 import type { AppointmentEmailCopy } from "../../domains/coach_access/reminder_copy";
 import type { CoachEmailKind } from "../../domains/coach_access/reminder_policy";
+import { catchUpEmail } from "./catch_up_email";
 import { coachAppointmentReminderEmail } from "./coach_appointment_email";
 import {
   learningPlanReminderEmail,
@@ -68,5 +69,13 @@ export async function sendLearningPlanReminderEmail(
         value: `${input.learningProfileId}:${input.commitmentId}:${input.targetDate}:${input.kind}`,
       },
     ],
+  });
+}
+
+export async function sendCatchUpEmail(ctx: MutationCtx, input: Parameters<typeof catchUpEmail>[0] & { recipient: string; localDate: string }) {
+  const email = catchUpEmail(input);
+  return await resend.sendEmail(ctx, {
+    from: env.COACH_REMINDER_FROM_EMAIL, to: input.recipient, ...email,
+    headers: [{ name: "X-Entity-Ref-ID", value: `catch-up:${input.learningProfileId}:${input.localDate}` }],
   });
 }

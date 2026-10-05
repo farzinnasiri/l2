@@ -4,6 +4,7 @@ import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
 export const EVERYDAY_1000_ACTIVITY_ID = "everyday_1000_daily";
 
 export type ActivityEvidenceLaunchKind =
+  | "catch_up"
   | "practice"
   | "reading"
   | "reading_lab"
@@ -15,6 +16,7 @@ export type ActivityEvidenceLaunchKind =
   | "speaking";
 
 export type ActivityEvidenceSourceKind =
+  | "catch_up_session"
   | "practice_session"
   | "reading"
   | "reading_lab_session"
@@ -40,6 +42,7 @@ export function learningActivityKey(
 
 export function learningActivityLabel(kind: ActivityEvidenceLaunchKind) {
   switch (kind) {
+    case "catch_up": return "Catch up with L2";
     case "practice": return "Practice";
     case "reading": return "Reading";
     case "reading_lab": return "Reading Lab";

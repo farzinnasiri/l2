@@ -102,6 +102,11 @@ export type CoachTurnContext = {
   flow: CoachFlowContext;
   quickAction?: CoachQuickAction;
   conversationFocus?: ResolvedConversationFocus;
+  // A goal can finish while the general conversation remains open.
+  conversationGoal?: {
+    kind: "catch_up";
+    context: import("../learning-plan/catch-up").CatchUpPromptContext;
+  };
   openingInstruction?: string;
   coachBrief?: string;
   surfaceContext?: CoachSurfaceContext;

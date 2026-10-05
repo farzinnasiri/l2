@@ -18,6 +18,9 @@ import { ChatProfileLevelIsland } from "./chat-profile-level-island";
 import { HeaderInbox } from "./chat-home-inbox";
 import { initials, type DashboardData, type LearningPlanOverview } from "./chat-home-data";
 import welcomeStyles from "./chat-welcome.module.css";
+import { JourneyInvitation } from "@/domains/learning-plan/ui/journey-invitation";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
+import { FEATURES } from "@/constants/features";
 
 export function ChatHomeHeader({
     dashboardData,
@@ -36,6 +39,8 @@ export function ChatHomeHeader({
     historyOpen,
     historyTriggerRef,
     sessionStatus,
+    goalCompletion,
+    conversationLabel,
 }: {
     dashboardData: DashboardData | undefined;
     identity: { imageUrl?: string | null; name?: string | null; email?: string | null };
@@ -53,10 +58,14 @@ export function ChatHomeHeader({
     historyOpen: boolean;
     historyTriggerRef: RefObject<HTMLButtonElement | null>;
     sessionStatus?: ReactNode;
+    goalCompletion?: { id: string; message: string } | null;
+    conversationLabel?: string;
 }) {
+    const { learningProfileId } = useLanguage();
     const { playSound } = useSoundEffects();
     const activity = (
         <ActivityIsland
+            goalCompletion={goalCompletion}
             data={dashboardData}
             coachAvailable={coachAvailable}
             nextCoachAt={nextCoachAt}
@@ -135,6 +144,12 @@ export function ChatHomeHeader({
                     </Button>}
                 </div>
             </div>
+            {conversationLabel && <div className="absolute left-4 top-[calc(100%+4px)] sm:left-8"><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">{conversationLabel}</span></div>}
+            {isWelcome && (FEATURES.CATCH_UP_JOURNEY_ENABLED || FEATURES.EVERYDAY_1000_ENABLED) && learningProfileId && (
+                <div className={welcomeStyles.journeyRecommendation}>
+                    <JourneyInvitation learningProfileId={learningProfileId} />
+                </div>
+            )}
         </header>
     );
 }

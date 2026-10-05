@@ -37,6 +37,7 @@ export function useHomeProgressSheet(enabled: boolean, landingRef: { current: HT
     const open = closed <= 0.04;
     const wasOpen = sheet.hasAttribute("data-open");
     sheet.style.transform = `translateY(${homeSheetTransformY({ closed, ...sheetMetrics() })}px)`;
+    landing.toggleAttribute("data-home-sheet-visible", closed < 1);
     landing.dataset.homeSheet = open ? pageRef.current : "home";
     sheet.toggleAttribute("data-open", open);
     sheet.toggleAttribute("inert", !open);
@@ -102,6 +103,7 @@ export function useHomeProgressSheet(enabled: boolean, landingRef: { current: HT
 
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.defaultPrevented) return;
+      if (pageRef.current === "home" && window.matchMedia("(max-width: 639px)").matches) return;
       if (event.target instanceof Element && event.target.closest("[role='dialog']")) return;
       const homeActions = event.target instanceof Element
         ? event.target.closest<HTMLElement>("[data-home-actions-scroll]")

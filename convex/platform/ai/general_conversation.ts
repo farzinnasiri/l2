@@ -9,6 +9,13 @@ import { normalizeTermLabel } from "../../../src/domains/vocabulary/labels";
 import type { BaseMessageLike } from "@langchain/core/messages";
 
 const generalConversationReplySchema = z.object({
+  catchUpProgress: z.object({
+    meaningful: z.boolean().describe("Whether the current learner message meaningfully communicates their day in the Learning Language."),
+    independent: z.boolean().describe("Whether the learner contributed their own meaning rather than copying your wording."),
+    requestRecap: z.boolean().describe("Whether this reply asks the learner to bring their day together in their own words."),
+    complete: z.boolean().describe("Whether the learner has now given a clear recap after you asked for one, suitable for their level."),
+    observation: z.string().max(500).describe("A short note about what the learner told you, or empty if unfinished."),
+  }).nullable().describe("Only for an explicitly active Catch-up Journey conversation. Otherwise null."),
   message: z.string().min(1).describe("The conversational reply shown to the learner. Never include JSON, phrase lists, or expression metadata in this text."),
   expression: z.enum(L2_EXPRESSIONS).nullable().describe("A new visible L2 face expression, or null when the face should remain unchanged."),
   suggestions: z.array(z.string().trim().min(1).max(100)).min(2).max(4).nullable().describe("Optional 2-4 distinct short replies the learner can tap to send verbatim when choosing or authorizing a next action. Include a defer or change-direction option. Null for ordinary conversation, practice answers, or while gathering. Never include tool instructions, hidden actions, or claims on the learner's behalf."),
@@ -22,6 +29,7 @@ const generalConversationReplySchema = z.object({
 
 export type GeneralConversationReply = {
   content: string;
+  catchUpProgress?: import("../../../src/domains/learning-plan/catch-up").CatchUpProgress;
   expression?: L2Expression;
   phrasePack?: PhrasePackRequest;
   phrasePackOffer?: PhrasePackRequest;
@@ -69,6 +77,7 @@ export async function runGeneralConversationTurn(
   const suggestions = [...new Set(response.suggestions ?? [])];
   return {
     content: response.message.trim(),
+    catchUpProgress: response.catchUpProgress ?? undefined,
     suggestions: response.phrasePack || suggestions.length < 2 ? undefined : suggestions,
     phrasePackOffer: response.phrasePackOffer ?? undefined,
     expression: response.expression ?? undefined,

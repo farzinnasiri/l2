@@ -90,6 +90,7 @@ export async function recordActivityEvidence(
     credits: number;
     occurredAt: number;
     allowPlanReconciliation?: boolean;
+    timeZone?: string;
   },
 ) {
   const existing = await ctx.db
@@ -118,7 +119,7 @@ export async function recordActivityEvidence(
     : activity
       ? "reconciled"
       : "unplanned";
-  const timeZone = plan?.timeZone
+  const timeZone = input.timeZone ?? plan?.timeZone
     ?? (await ctx.db.query("coachSchedules")
       .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", input.learningProfileId))
       .unique())?.timeZone

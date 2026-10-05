@@ -93,7 +93,7 @@ export function FloatingDock() {
     }
 
     return (
-        <div data-navigation-dock className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] transition-opacity duration-[var(--duration-ui)] sm:bottom-6">
+        <div data-navigation-dock className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 transition-opacity duration-[var(--duration-ui)] sm:bottom-6">
             <motion.div
                 layout
                 className="flex items-center gap-2.5 rounded-full border bg-card/95 p-2.5 shadow-lg ring-1 ring-border/50 backdrop-blur-md"
