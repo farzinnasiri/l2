@@ -23,7 +23,7 @@ export function ProficiencyStep({ name, language, value, onChange }: Proficiency
                 <h2 className="text-3xl font-bold">
                     What’s your current {languageLabel ? `${languageLabel} ` : ""}level, {name}?
                 </h2>
-                <p className="text-muted-foreground">There’s no wrong answer.</p>
+                <p className="text-muted-foreground">Choose what you can do today. This is a starting estimate.</p>
             </div>
 
             <div className="flex flex-col gap-3 w-full">
@@ -32,12 +32,8 @@ export function ProficiencyStep({ name, language, value, onChange }: Proficiency
                         key={level.id}
                         whileHover={{ x: 8 }}
                         whileTap={{ scale: 0.98 }}
-                        onClick={() => {
-                            onChange(level.id);
-                            // We'll let the user click "Continue" or maybe auto-advance?
-                            // Request says "Vertical Stack of 6 Cards", doesn't explicitly say auto-advance.
-                            // I'll add a continue button for safety since it's a list.
-                        }}
+                        onClick={() => onChange(level.id)}
+                        aria-pressed={value === level.id}
                         className={cn(
                             "flex items-center gap-4 p-4 rounded-2xl border text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)]",
                             value === level.id
@@ -47,7 +43,7 @@ export function ProficiencyStep({ name, language, value, onChange }: Proficiency
                     >
                         <span className="text-3xl">{level.icon}</span>
                         <div className="flex-1 min-w-0">
-                            <h4 className="font-bold text-lg">{level.title}</h4>
+                            <h4 className="font-bold text-lg">{level.title} <span className="ml-1 text-sm font-normal text-muted-foreground">{level.band}</span></h4>
                             <p className="text-sm text-muted-foreground leading-tight">{level.desc}</p>
                         </div>
                         {value === level.id && (

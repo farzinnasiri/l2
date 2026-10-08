@@ -91,6 +91,10 @@ Model routing remains in `convex/domains/access/ai_model_policy.ts`. Chapter pro
 
 - `convex/domains/learning_plan/prompts/catch-up.prompt.ts` - additional general-chat policy for an explicitly started Catch-up: time-of-day direction, level-adapted support, meaningful and independent learner production, natural completion, and bounded same-day return context. The backend owns counters, rewards, and completion persistence. See `docs/product/catch-up-journey.md` for business rules and email copy.
 
+## Examinations
+
+- `convex/domains/assessment/prompts/examination.prompt.ts` owns evidence-bound Italian production assessment, including final L2 feedback. It receives only the current examination evidence, not general Coach memory. Scoring and level decisions are deterministic policy outside the prompt. Examinations use metadata-only AI traces; responses and reports are stored in the assessment domain.
+
 ## Speaking
 
 - `convex/domains/speaking/prompts/external-voice.prompt.ts` - provider-independent voice handoff, sharing L2’s comprehension and character policy with live Speaking; adds closing and transcript-return instructions without live backend delegation.

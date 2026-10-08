@@ -52,6 +52,7 @@ export async function selectLearningProfilePreparation(
 export async function ensureLearningProfilePreparation(
   ctx: MutationCtx,
   learningProfile: Doc<"learningProfiles">,
+  retry = false,
 ): Promise<boolean> {
   if (learningProfile.setupStatus !== "completed") {
     return false;
@@ -72,13 +73,19 @@ export async function ensureLearningProfilePreparation(
   )) {
     return false;
   }
-  if (existing && existing.attemptCount >= PREPARATION_MAX_ATTEMPTS) {
+  const attemptLimit = existing.attemptLimit ?? PREPARATION_MAX_ATTEMPTS;
+  const renewAttempts = retry && existing.status === "failed"
+    && existing.attemptCount >= attemptLimit;
+  if (existing.attemptCount >= attemptLimit && !renewAttempts) {
     return false;
   }
 
   const now = Date.now();
   await ctx.db.patch(existing._id, {
     status: "pending",
+    attemptLimit: renewAttempts
+      ? existing.attemptCount + PREPARATION_MAX_ATTEMPTS
+      : attemptLimit,
     error: undefined,
     updatedAt: now,
   });

@@ -56,3 +56,18 @@ it("only offers choices from the latest completed coach reply", () => {
   expect(latestChatSuggestions([offer, { role: "ai", ui: { kind: "phrase_pack_gathering" } }])).toEqual([]);
   expect(latestChatSuggestions([offer, { role: "ai" }])).toEqual([]);
 });
+
+it("replaces cached Home starters when the learner changes to starting from zero", () => {
+  const context = {
+    learningProfileId: "profile-1",
+    language: "it" as const,
+    interests: ["formula_one"],
+    sessionStorage: memoryStorage(),
+    persistentStorage: memoryStorage(),
+    random: () => 0,
+  };
+  const before = homeChatSuggestionsForSession({ ...context, proficiencyLevel: 2 });
+  const startingFromZero = homeChatSuggestionsForSession({ ...context, proficiencyLevel: 0 });
+  expect(startingFromZero.every((suggestion, index) => suggestion.message !== before[index].message)).toBe(true);
+  expect(homeChatSuggestionsForSession({ ...context, proficiencyLevel: 0, random: () => 0.99 })).toEqual(startingFromZero);
+});

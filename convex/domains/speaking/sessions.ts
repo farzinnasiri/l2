@@ -1,3 +1,4 @@
+import { proficiencyDefinition } from "../../../src/domains/learning-profile/proficiency";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
@@ -56,15 +57,6 @@ const LANGUAGE_NAMES: Record<string, string> = {
   fr: "French",
 };
 
-const LEVEL_DESCRIPTIONS: Record<number, string> = {
-  1: "Beginning learner; understands common words and short, simple sentences.",
-  2: "Early learner; understands familiar phrases and can handle short everyday exchanges with support.",
-  3: "Developing learner; can discuss familiar topics in connected sentences and needs help with less familiar language.",
-  4: "Independent learner; can sustain conversation on familiar topics and explain many ideas with occasional support.",
-  5: "Advanced learner; can discuss complex topics with good flexibility and benefits from precise, selective feedback.",
-  6: "Highly proficient learner; can communicate flexibly and benefits from nuanced feedback on meaning, register, and style.",
-};
-
 const COACH_STYLE_GUIDANCE: Record<number, string> = {
   1: "Prefer everyday phrasing and explain register only when it matters.",
   2: "Help the learner make one vague detail more concrete without turning the conversation into an interview.",
@@ -121,14 +113,14 @@ export async function sessionContext(
   activity: Doc<"masteryMissions"> | null,
 ): Promise<SpeakingSessionContext> {
   const planned = activity?.launch.kind === "speaking" ? activity.launch : null;
-  const beginner = (learningProfile.proficiency ?? 1) === 1;
+  const beginner = (learningProfile.proficiency ?? 1) <= 1;
   const learningLanguage = LANGUAGE_NAMES[learningProfile.language] ?? learningProfile.language;
   return {
     learningLanguage,
     clarificationLanguage: learningProfile.language === "it"
       ? "English"
       : "a language the learner asks to use",
-    startingLevelDescription: LEVEL_DESCRIPTIONS[learningProfile.proficiency ?? 1]!,
+    startingLevelDescription: proficiencyDefinition(learningProfile.proficiency ?? 1).desc,
     beginnerSupport: beginner,
     coachStyleGuidance: beginner
       ? null

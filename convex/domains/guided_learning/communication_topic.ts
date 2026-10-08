@@ -1,3 +1,4 @@
+import { proficiencyDefinition } from "../../../src/domains/learning-profile/proficiency";
 import { LANGUAGES, type LanguageCode } from "../../../src/domains/learning-profile/languages";
 import { COMMUNICATION_FAMILIES } from "../../../src/domains/guided-learning/communication-catalog";
 import {
@@ -15,16 +16,6 @@ const COMMUNICATION_AUTHORING = authoring as Record<
   string,
   AuthoredRequirement[]
 >;
-
-const LEVEL_LABELS = [
-  "Beginner 1",
-  "Beginner 2",
-  "Intermediate 1",
-  "Intermediate 2",
-  "Advanced 1",
-  "Advanced 2",
-] as const;
-const CEFR_LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 
 export function communicationTopic(input: {
   languageCode: LanguageCode;
@@ -45,8 +36,8 @@ export function communicationTopic(input: {
     languageCode: input.languageCode,
     languageName: LANGUAGES[input.languageCode].label,
     levelId: input.levelId,
-    levelLabel: LEVEL_LABELS[input.levelId - 1],
-    cefr: CEFR_LEVELS[input.levelId - 1],
+    levelLabel: proficiencyDefinition(input.levelId).title,
+    cefr: proficiencyDefinition(input.levelId).band,
     title: target.label,
     outcome: target.outcome,
     familyId: family.id,

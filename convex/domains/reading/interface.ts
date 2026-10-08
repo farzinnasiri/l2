@@ -1,3 +1,4 @@
+import { learningContentLevel } from "../../../src/domains/learning-profile/proficiency";
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "../../_generated/server";
 import {
@@ -141,7 +142,7 @@ const generationStatus = query({
         generatedCount: state.generatedCount,
       };
     }
-    const dailyAllocation = READING_CONFIG.dailyItemsByLevel[learningProfile.proficiency ?? 3];
+    const dailyAllocation = READING_CONFIG.dailyItemsByLevel[learningContentLevel(learningProfile.proficiency ?? 3)];
     if (state.generatedCount >= dailyAllocation) {
       return {
         shouldGenerate: false,
@@ -206,7 +207,7 @@ const prepareGeneration = internalMutation({
     const unfinished = await unreadReadings(ctx, learningProfile._id);
     const eligibility = decideDailyDelivery({
       onboardingCompleted: learningProfile.setupStatus === "completed",
-      hasLearningProfile: !!learningProfile.proficiency && !!learningProfile.persona,
+      hasLearningProfile: learningProfile.proficiency !== undefined && learningProfile.persona !== undefined,
       proficiencyLevel: learningProfile.proficiency ?? 3,
       unfinishedCount: args.requestedCount === undefined ? unfinished.length : 0,
     });

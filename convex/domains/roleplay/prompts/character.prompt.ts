@@ -1,6 +1,7 @@
 import { aiModelRoute } from "../../../platform/ai/models";
 import { textOutput } from "../../../platform/ai/service";
 import type { CoachProfile } from "@/domains/coaching/model-runtime";
+import { proficiencyDefinition } from "@/domains/learning-profile/proficiency";
 import type { RoleplayGenerationInput } from "./scenario.prompt";
 import type { RoleplayScenario } from "@/domains/roleplay/model";
 
@@ -87,11 +88,17 @@ export function buildRoleplayPromptCompilerInput(
   input: RoleplayGenerationInput,
 ) {
   const primaryName = primaryCharacterName(scenario);
+  const proficiency = proficiencyDefinition(profile.proficiencyLevel);
   return `
 Write the private identity prompt for a live ${input.language || profile.learningLanguage} conversation.
 
 LEARNING LANGUAGE: ${input.language || profile.learningLanguage}
 ORIGINAL USER REQUEST: ${input.situation}
+
+PARTICIPANT'S LANGUAGE RANGE (private constraints, never announced):
+${proficiency.band}: ${proficiency.desc}
+${proficiency.vocabulary} ${proficiency.sentenceLength}
+Keep the character's speech within this range. At A0, use one brief concrete phrase or question at a time and accept one-word replies. English meaning and teaching support are provided outside the character's speech.
 
 WORLD DOSSIER:
 Title: ${scenario.title}
@@ -121,7 +128,7 @@ The final prompt must:
 - Make ${primaryName}'s language texture concrete: not "casual" or "formal", but what they actually sound like in ${input.language || profile.learningLanguage}.
 - Include a few example utterance fragments only if they reveal personality. Do not turn the prompt into a phrase list.
 - Decide slang, profanity, flirtation, warmth, distance, drama, hesitation, interruptions, and grammar messiness from this exact context. Do not make generic bans.
-- Make the language complexity plausible for the situation and participant relationship. Do not mention learning level or accommodation.
+- Make the language complexity plausible for the situation and participant relationship within the language range above. Do not mention learning level or accommodation.
 - Avoid state-machine language. Do not write "if X then Y" rules as the main structure.
 - Avoid headings like "Repair Rules", "Pressure Rules", "Scene Progression", "Safety Boundaries", or "Output Behavior".
 - Avoid saying "learner", "language app", "exercise", "tutor", "coach", "simulation", "runtime", "schema", or "structured output" in the final prompt.

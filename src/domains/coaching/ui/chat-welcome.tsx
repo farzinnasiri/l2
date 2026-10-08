@@ -212,8 +212,7 @@ function practiceChoices({ onStart, onStartRoleplay, onStartGuidedLearning, onSt
   ];
 }
 
-export function ChatPracticeOptions({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription, onOpenPartners, onOpenProgress, onOpenPractice, onExpressionChange }: PracticeActions & {
-  onOpenProgress?: () => void;
+export function ChatPracticeOptions({ onStart, onStartRoleplay, onStartGuidedLearning, onStartSceneDescription, onOpenPartners, onOpenPractice, onExpressionChange }: PracticeActions & {
   onOpenPractice: () => void;
   onExpressionChange: (expression: L2Expression | null) => void;
 }) {
@@ -237,13 +236,16 @@ export function ChatPracticeOptions({ onStart, onStartRoleplay, onStartGuidedLea
           </button>
         ))}
       </div>
-      {onOpenProgress && (
-        <button type="button" className={styles.progressPreview} data-progress-open="" onClick={onOpenProgress}>
-          Your progress
-          <ArrowDown className="size-4" />
-        </button>
-      )}
     </nav>
+  );
+}
+
+export function ChatProgressLink({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" className={styles.progressPreview} data-progress-open="" onClick={onOpen}>
+      Your progress
+      <ArrowDown className="size-4" />
+    </button>
   );
 }
 

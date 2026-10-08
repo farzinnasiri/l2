@@ -55,6 +55,7 @@ const expressMeaningSchema = z.object({
 });
 
 const LEVEL_GUIDANCE: Record<number, string> = {
+  0: "Pre-A1: introduce one useful word or short phrase with immediate English meaning. Assume no prior vocabulary.",
   1: "A1: use only common words and very short sentences of about 5-8 words. Avoid idioms and complex clauses.",
   2: "A2: use basic daily-life vocabulary and short sentences of about 6-10 words. Use only simple connectors.",
   3: "B1: use common vocabulary and concise natural sentences. One simple subordinate clause is fine.",

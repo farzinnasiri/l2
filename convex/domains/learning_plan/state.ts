@@ -10,6 +10,7 @@ export type LearningPlanState = {
   localDate: string;
   timeZone: string;
   proficiencyLevel: number;
+  examinationProgress?: import("./level_readiness").ExaminationProgress;
   desiredLanguageSelf: DesiredLanguageSelf;
   interestAreas: string[];
   trainingRhythm: TrainingRhythm;

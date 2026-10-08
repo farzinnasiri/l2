@@ -229,7 +229,7 @@ const update = mutation({
     void _learningProfileId;
     await ctx.db.patch(learningProfile._id, {
       ...updates,
-      ...(proficiencyLevel === undefined ? {} : { proficiency: proficiencyLevel }),
+      ...(proficiencyLevel === undefined ? {} : { proficiency: proficiencyLevel, examinationProgress: undefined }),
       ...(interestAreas === undefined ? {} : { domains: interestAreas }),
       ...(interests === undefined ? {} : { interests: validatedInterests(interests) }),
       ...(coachStyle === undefined ? {} : { persona: coachStyle }),

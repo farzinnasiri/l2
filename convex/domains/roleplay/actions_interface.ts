@@ -368,6 +368,7 @@ const sendRoleplayTurn = action({
         event.set("ai.trace_id", trace.traceId);
         return await generateRoleplayTurn({
           scenario,
+          proficiencyLevel: profile.proficiencyLevel,
           simulationPrompt: simulationPromptDoc?.simulationPrompt,
           difficulty: session.request.difficulty,
           currentSceneIndex: session.currentSceneIndex,

@@ -14,6 +14,50 @@
   z-index: 45;
 }
 
+@media (min-width: 640px) {
+  .landing[data-home-practice="hidden"] .composerLanding {
+    top: 96px;
+    bottom: var(--welcome-dock);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-block: 16px;
+    pointer-events: auto;
+  }
+  .landing[data-home-practice="hidden"] .welcomeLead {
+    position: static;
+    flex-shrink: 0;
+    width: 100%;
+    margin-bottom: var(--home-gap-section);
+  }
+  .landing[data-home-practice="hidden"] .homeComposerArea {
+    order: 1;
+    flex-shrink: 0;
+    width: 100%;
+  }
+  .landing[data-home-practice="hidden"] .homeBelowComposer {
+    position: static;
+    order: 2;
+    flex-shrink: 0;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    margin-top: var(--home-gap-related);
+    padding-bottom: 0;
+  }
+}
+
+@media (min-width: 640px) and (min-height: 801px) {
+  .landing[data-home-practice="hidden"] {
+    --home-gap-related: clamp(12px, 1.6dvh, 20px);
+    --home-gap-section: clamp(20px, 2.6dvh, 32px);
+    --home-gap-major: clamp(24px, 4dvh, 48px);
+  }
+}
+
 .progressPage {
   position: fixed;
   top: 0;
@@ -330,6 +374,9 @@
     inset: auto;
     flex-shrink: 0;
     margin-bottom: 0;
+  }
+  .landing[data-home-practice="hidden"] .welcomeLead {
+    margin-top: clamp(0px, calc((100dvh - 650px) * .22), 40px);
   }
   .welcome .face { width: clamp(80px, 10.3dvh, 96px); height: clamp(80px, 10.3dvh, 96px); }
   .greeting { white-space: normal; font-size: 20px; line-height: 1.25; margin-top: 6px; }

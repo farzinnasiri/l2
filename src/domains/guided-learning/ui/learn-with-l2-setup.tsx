@@ -1,5 +1,7 @@
 "use client";
 
+import { PROFICIENCY_LEVELS, learningContentLevel } from "@/domains/learning-profile/proficiency";
+
 import { useEffect, useMemo, useState } from "react";
 import { useAction, useQuery } from "convex/react";
 import { AnimatePresence } from "framer-motion";
@@ -63,14 +65,7 @@ type Progress = {
   lessonCompletedAt?: number;
   passedPracticeSlotIds: string[];
 };
-const levelLabels = [
-  "Beginner 1",
-  "Beginner 2",
-  "Intermediate 1",
-  "Intermediate 2",
-  "Advanced 1",
-  "Advanced 2",
-];
+const levelLabels = PROFICIENCY_LEVELS.filter((level) => level.id > 0).map((level) => level.title);
 const supportOptions: Array<{
   id: GuidedLearningDifficulty;
   label: string;
@@ -192,7 +187,7 @@ export function LearnWithL2Setup({
     useState<GuidedLearningDifficulty>(initialDifficulty ?? "adaptive");
   const [error, setError] = useState<string | null>(null);
   const languageCode = context?.languageCode ?? language;
-  const currentLevel = Math.max(1, Math.min(6, context?.proficiencyLevel ?? profile?.proficiencyLevel ?? 1));
+  const currentLevel = learningContentLevel(context?.proficiencyLevel ?? profile?.proficiencyLevel ?? 1);
   const chapterProgress = context?.progress ?? [];
   const topics = useMemo(
     () =>

@@ -1,8 +1,14 @@
 "use client";
+import { useState } from "react";
+import { ExaminationSetupDialog } from "@/domains/assessment/ui/examination-setup-dialog";
+import { Button } from "@/components/ui/button";
+import { FEATURES } from "@/constants/features";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { CheckCircle2, Lock, Milestone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { Progress } from "@/components/ui/progress";
+import { proficiencyBand as proficiencyRange } from "@/domains/learning-profile/proficiency";
 import { PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import type { LearningPlanOverview } from "@/domains/coaching/ui/chat-home-data";
 export function Heatmap({ data }: { data: number[] }) {
@@ -53,19 +59,12 @@ export function Heatmap({ data }: { data: number[] }) {
   );
 }
 
-export function proficiencyRange(level: number) {
-  if (level === 1) return "A1";
-  if (level === 2) return "A1/A2";
-  if (level === 3) return "A2/B1";
-  if (level === 4) return "B1/B2";
-  if (level === 5) return "B2/C1";
-  return "C1/C2";
-}
+export { proficiencyBand as proficiencyRange } from "@/domains/learning-profile/proficiency";
 
 export function proficiencyTitle(level: number) {
   return (
     PROFICIENCY_LEVELS.find((entry) => entry.id === level)?.title ??
-    PROFICIENCY_LEVELS[0].title
+    PROFICIENCY_LEVELS[1].title
   );
 }
 
@@ -74,6 +73,9 @@ export function LevelJourneySummary({
 }: {
   level: LearningPlanOverview["level"];
 }) {
+  const { language } = useLanguage();
+  const [examinationOpen, setExaminationOpen] = useState(false);
+  const examinationAvailable = language === "it" && FEATURES.ITALIAN_EXAMINATIONS_ENABLED;
   const AssessmentIcon =
     level.assessmentReady || level.isMaxLevel ? CheckCircle2 : Lock;
   const assessmentCopyId = level.isMaxLevel
@@ -88,7 +90,7 @@ export function LevelJourneySummary({
     <div
       role="group"
       className="border-t border-border/60 p-4 sm:p-5"
-      aria-label={`Language level. ${current}. ${level.readiness} percent toward the next level. ${level.isMaxLevel ? "Highest range reached." : `Next: ${next}.`} ${level.assessmentReady ? "Assessment ready." : level.isMaxLevel ? "Level complete." : "Assessment locked."}`}
+      aria-label={`Language level. ${current}. ${level.readiness} percent toward the next level. ${level.isMaxLevel ? "Highest range reached." : `Next: ${next}.`} ${examinationAvailable ? "Examination available." : level.assessmentReady ? "Assessment ready." : level.isMaxLevel ? "Level complete." : "Assessment locked."}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -97,7 +99,7 @@ export function LevelJourneySummary({
             <AdaptiveText id="level.title" />
           </span>
         </div>
-        <div
+        {!examinationAvailable && <div
           className={cn(
             "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold",
             level.assessmentReady || level.isMaxLevel
@@ -107,7 +109,9 @@ export function LevelJourneySummary({
         >
           <AssessmentIcon className="size-3.5" />
           <AdaptiveText id={assessmentCopyId} />
-        </div>
+        </div>}
+        {examinationAvailable && <Button variant="outline" size="sm" onClick={() => setExaminationOpen(true)}>Check my level</Button>}
+        {examinationAvailable && <ExaminationSetupDialog open={examinationOpen} onOpenChange={setExaminationOpen} />}
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,0.75fr)_minmax(0,1fr)] sm:items-end sm:gap-5">

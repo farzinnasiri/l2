@@ -4,7 +4,7 @@ export function learningProfileView(profile: Doc<"learningProfiles">) {
   return {
     learningProfileId: profile._id,
     learningLanguage: profile.language,
-    proficiencyLevel: profile.proficiency ?? 0,
+    proficiencyLevel: profile.proficiency ?? -1,
     interestAreas: profile.domains ?? [],
     interests: profile.interests ?? [],
     coachStyle: profile.persona ?? 0,

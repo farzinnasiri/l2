@@ -17,7 +17,7 @@ import type { LanguageCode } from "@/domains/learning-profile/languages";
  * the exclusions, at the bottom, is eligible.
  *
  * 1. Product name, brand terms, CEFR codes, the target-language name itself
- *    ("Italian", "L2", "A2/B1") — reference facts, not vocabulary.
+ *    ("Italian", "L2", "B1") — reference facts, not vocabulary.
  * 2. Primary actions (button verbs: Add, Retry, Swap, Save) — comprehension
  *    of an action must never be gated behind level.
  * 3. Native form controls — input placeholders, select options, `title`

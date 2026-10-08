@@ -46,7 +46,7 @@ export function getCoachStyleById(id: number) {
 }
 
 export function getProficiencyLevelById(id: number) {
-    return PROFICIENCY_LEVELS.find(p => p.id === id) || PROFICIENCY_LEVELS[2];
+    return PROFICIENCY_LEVELS.find(p => p.id === id) || PROFICIENCY_LEVELS[1];
 }
 
 export type CoachingConfig = typeof COACHING_CONFIG;

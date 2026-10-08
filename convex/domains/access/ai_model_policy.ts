@@ -34,7 +34,8 @@ export type AiTextWorkload =
   | "speakingDelegation"
   | "phrasePack"
   | "partnerSetup"
-  | "partnerReply";
+  | "partnerReply"
+  | "assessmentReviewer";
 
 export type AiImageWorkload = "sceneDescriptionImage";
 
@@ -90,7 +91,7 @@ const SOL_MEDIUM = {
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 11,
+  version: 12,
   textFallback: {
     provider: "openai",
     model: "chat-latest",
@@ -135,6 +136,7 @@ export const STANDARD_AI_MODEL_POLICY = {
     phrasePack: LUNA_LOW,
     partnerSetup: LUNA_HIGH,
     partnerReply: LUNA_LOW,
+    assessmentReviewer: SOL_MEDIUM,
   },
   imageWorkloads: {
     sceneDescriptionImage: {

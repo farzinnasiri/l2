@@ -111,6 +111,7 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     timeZone: input.timeZone,
     proficiencyLevel: profile.proficiency ?? 1,
     desiredLanguageSelf: profileConfig.desiredLanguageSelf,
+    examinationProgress: profile.examinationProgress,
     interestAreas: profile.domains ?? [],
     trainingRhythm: profileConfig.trainingRhythm,
     exposureChannels: profileConfig.exposureChannels,

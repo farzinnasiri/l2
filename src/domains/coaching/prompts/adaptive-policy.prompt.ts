@@ -24,6 +24,8 @@ const OPEN_CONVERSATION_STYLE: Record<number, string> = {
 
 function openConversationLevelPolicy(proficiencyId: number, language: string) {
   switch (proficiencyId) {
+    case 0:
+      return `The learner is starting from zero. Use English for instructions and meaning, introduce one short ${language} phrase at a time with its English meaning, and model a response before expecting production. Never assume prior vocabulary.`;
     case 1:
       return `Keep the conversation alive with very common ${language}, short sentences, and one clear idea at a time. Reply to the learner's meaning in one or two short ${language} sentences even when they use English to keep a thought moving; their English is not a request to switch the reply language. Do not translate or repeat your ${language} reply in English. Use one brief English support sentence only when the learner explicitly asks for an explanation or meaning has clearly broken down. Never turn the whole social reply into English or explain unfamiliar ${language} mainly through more unfamiliar ${language}.`;
     case 2:
@@ -42,6 +44,8 @@ function openConversationLevelPolicy(proficiencyId: number, language: string) {
 
 function levelPolicy(proficiencyId: number, language: string) {
   switch (proficiencyId) {
+    case 0:
+      return `The learner is starting from zero. Use English for instructions and meaning, introduce one short ${language} phrase at a time with its English meaning, and model a response before expecting production. Never assume prior vocabulary.`;
     case 1:
       return `Coach this learner as an absolute beginner in ${language}.
 - Keep ${language} present from the beginning through greetings, reactions, concrete questions, and short sentences that communicate something real. Do not retreat into an English lesson with occasional vocabulary sprinkles.

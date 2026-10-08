@@ -16,6 +16,7 @@ export const srsLevelValidator = v.union(
 );
 
 export const proficiencyLevelValidator = v.union(
+  v.literal(0),
   v.literal(1),
   v.literal(2),
   v.literal(3),

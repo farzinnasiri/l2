@@ -1,9 +1,10 @@
+import { learningContentLevel } from "@/domains/learning-profile/proficiency";
 import { READING_CONFIG } from "@/domains/reading/config";
 import type { StoryLength } from "@/domains/reading/story-pipeline";
 import type { DailyDeliveryDecision } from "./model";
 
 export function dailyReadingAllocation(proficiencyLevel: number): number {
-    return READING_CONFIG.dailyItemsByLevel[proficiencyLevel] ?? READING_CONFIG.dailyItemsByLevel[3];
+    return READING_CONFIG.dailyItemsByLevel[learningContentLevel(proficiencyLevel)] ?? READING_CONFIG.dailyItemsByLevel[3];
 }
 
 export function decideDailyDelivery(input: {
@@ -25,6 +26,6 @@ export function decideDailyDelivery(input: {
 }
 
 export function dailyReadingLength(proficiencyLevel: number, itemIndex: number): StoryLength {
-    const mix = READING_CONFIG.deliveryLengthMixByLevel[proficiencyLevel] ?? READING_CONFIG.deliveryLengthMixByLevel[3];
+    const mix = READING_CONFIG.deliveryLengthMixByLevel[learningContentLevel(proficiencyLevel)] ?? READING_CONFIG.deliveryLengthMixByLevel[3];
     return mix[itemIndex % mix.length];
 }

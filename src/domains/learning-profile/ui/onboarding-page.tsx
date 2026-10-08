@@ -62,11 +62,11 @@ import {
 import type { CoachScheduleDraft } from "@/domains/coach-access/model";
 import { CoachScheduleDesigner } from "@/domains/coach-access/ui/coach-schedule-designer";
 
-type Proficiency = 1 | 2 | 3 | 4 | 5 | 6;
+type Proficiency = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 type CoachStyle = 1 | 2 | 3 | 4 | 5;
 
 function toProficiency(value: number | undefined): Proficiency {
-    return value && value >= 1 && value <= 6 ? value as Proficiency : 1;
+    return value !== undefined && value >= 0 && value <= 6 ? value as Proficiency : 1;
 }
 
 function toCoachStyle(value: number | undefined): CoachStyle {
@@ -77,7 +77,7 @@ const DEFAULT_FORM_DATA: Partial<LearningProfileSetupDraft> = {
     displayName: "",
     birthYear: 2000,
     learningLanguage: "",
-    proficiencyLevel: 0,
+    proficiencyLevel: -1,
     interestAreas: [],
     interests: [],
     coachStyle: 0,
@@ -97,7 +97,7 @@ function profileToFormData(
         displayName: learner?.displayName || "",
         birthYear: learner?.birthYear || 2000,
         learningLanguage: learningProfile?.learningLanguage || "",
-        proficiencyLevel: learningProfile?.proficiencyLevel || 0,
+        proficiencyLevel: learningProfile?.proficiencyLevel ?? -1,
         interestAreas: learningProfile?.interestAreas || [],
         interests: learningProfile?.interests || [],
         coachStyle: learningProfile?.coachStyle || 0,
@@ -271,7 +271,7 @@ export default function OnboardingPage() {
                         displayName: formData.displayName,
                         birthYear: formData.birthYear,
                         learningLanguage,
-                        proficiencyLevel: 0,
+                        proficiencyLevel: -1,
                         interestAreas: [],
                         interests: [],
                         coachStyle: 0,
@@ -504,7 +504,7 @@ export default function OnboardingPage() {
                         {currentStep === "name" && <NameStep value={formData.displayName || ""} onChange={(v: string) => updateData({ displayName: v })} onNext={isEditing ? saveProfileEdit : nextStep} />}
                         {currentStep === "birthYear" && <AgeStep name={formData.displayName || ""} value={formData.birthYear || 2000} onChange={(v: number) => updateData({ birthYear: v })} onNext={nextStep} />}
                         {currentStep === "language" && <LanguageStep name={formData.displayName || ""} value={formData.learningLanguage || ""} onChange={(v: string) => updateData({ learningLanguage: v, languageArchetype: null })} />}
-                        {currentStep === "proficiencyLevel" && <ProficiencyStep name={formData.displayName || ""} language={formData.learningLanguage || ""} value={formData.proficiencyLevel || 0} onChange={(v: number) => updateData({ proficiencyLevel: v })} onNext={nextStep} />}
+                        {currentStep === "proficiencyLevel" && <ProficiencyStep name={formData.displayName || ""} language={formData.learningLanguage || ""} value={formData.proficiencyLevel ?? -1} onChange={(v: number) => updateData({ proficiencyLevel: v })} onNext={nextStep} />}
                         {currentStep === "interestAreas" && <InterestAreaStep name={formData.displayName || ""} value={formData.interestAreas || []} onChange={(v: string[]) => updateData({ interestAreas: v })} />}
                         {currentStep === "interests" && <InterestStep name={formData.displayName || ""} value={formData.interests || []} onChange={(v: string[]) => updateData({ interests: v })} />}
                         {currentStep === "coachStyle" && <CoachStyleStep name={formData.displayName || ""} value={formData.coachStyle || 0} onChange={(v: number) => updateData({ coachStyle: v })} onNext={nextStep} />}
@@ -560,7 +560,7 @@ export default function OnboardingPage() {
                                         (currentStep === "name" && !formData.displayName) ||
                                         (currentStep === "birthYear" && !formData.birthYear) ||
                                         (currentStep === "language" && !formData.learningLanguage) ||
-                                        (currentStep === "proficiencyLevel" && !formData.proficiencyLevel) ||
+                                        (currentStep === "proficiencyLevel" && (formData.proficiencyLevel ?? -1) < 0) ||
                                         (currentStep === "interestAreas" && (formData.interestAreas?.length || 0) > 5) ||
                                         (currentStep === "interests" && (formData.interests?.length || 0) > MAX_READING_INTERESTS) ||
                                         (currentStep === "coachStyle" && !formData.coachStyle)
@@ -572,7 +572,7 @@ export default function OnboardingPage() {
                                             (currentStep === "name" && formData.displayName) ||
                                             (currentStep === "birthYear" && formData.birthYear) ||
                                             (currentStep === "language" && formData.learningLanguage) ||
-                                            (currentStep === "proficiencyLevel" && formData.proficiencyLevel) ||
+                                            (currentStep === "proficiencyLevel" && (formData.proficiencyLevel ?? -1) >= 0) ||
                                             currentStep === "interestAreas" ||
                                             currentStep === "interests" ||
                                             (currentStep === "coachStyle" && formData.coachStyle) ||

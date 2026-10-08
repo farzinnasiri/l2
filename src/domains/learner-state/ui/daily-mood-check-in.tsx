@@ -250,7 +250,7 @@ export function DailyMoodCheckIn() {
   const [pendingMood, setPendingMood] = useState<DailyMood | null>(null);
   const openedFor = useRef<string | null>(null);
   const profileId = learningProfileId ? String(learningProfileId) : null;
-  const publicPath = pathname === "/" || PUBLIC_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  const publicPath = pathname === "/" || pathname.startsWith("/assessment") || PUBLIC_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   const queryEnabled = FEATURES.DAILY_MOOD_CHECK_IN_ENABLED
     && Boolean(user && learningProfileId && profile?.setupStatus === "completed" && !publicPath);
   const checkIn = useQuery(

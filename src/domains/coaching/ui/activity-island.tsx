@@ -315,7 +315,7 @@ export function ActivityIsland({
                       </span>
                       <span>
                         <strong>
-                          Language battery · {data ? `${battery}%` : "…"}
+                          Language battery{data ? ` · ${battery}%` : ""}
                         </strong>
                         <small>
                           {battery < 35

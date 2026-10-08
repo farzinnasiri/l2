@@ -79,7 +79,7 @@ function levelGuidance(level: number | undefined) {
   const proficiency = PROFICIENCY_LEVELS.find((entry) => entry.id === level);
   if (!proficiency) return "Beginner estimate. Keep speech clear, concrete, and easy to repair without making the characters sound like teachers.";
   const band = proficiency.level.split(" - ")[0];
-  return `${band}. The participant described their ability as: “${proficiency.desc}” Keep the characters believable while making their speech possible to follow and repair at this range.`;
+  return `${band}. The participant described their ability as: “${proficiency.desc}” ${proficiency.vocabulary} ${proficiency.sentenceLength} ${proficiency.features} Keep the characters believable while making their speech possible to follow and repair at this range.`;
 }
 
 function pressureInstruction(pressure: RoleplayPressure) {

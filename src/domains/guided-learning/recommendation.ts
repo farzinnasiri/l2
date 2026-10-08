@@ -1,3 +1,4 @@
+import { learningContentLevel } from "@/domains/learning-profile/proficiency";
 import { COMMUNICATION_FAMILIES } from "@/domains/guided-learning/communication-catalog";
 import { LANGUAGE_ESSENTIAL_INDEX } from "@/domains/guided-learning/essentials-index";
 import type { LearningTarget } from "@/domains/guided-learning/learning-target";
@@ -46,7 +47,7 @@ function essentialsRecommendation(input: {
   const chapters = LANGUAGE_ESSENTIAL_INDEX.filter(
     (topic) =>
       topic.languageCode === input.languageCode
-      && topic.levelId === input.levelId
+      && topic.levelId === learningContentLevel(input.levelId)
       && !guidedLearningTopicRequiresAudio(topic.id),
   );
   const incomplete = chapters.filter((topic) => {

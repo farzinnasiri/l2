@@ -154,6 +154,21 @@ async function fixture() {
 }
 
 describe("coach sessions", () => {
+  it("admits invitations for the saved proficiency without borrowing another level's templates", async () => {
+    const { t, learner, learningProfileId } = await fixture();
+    await t.run((ctx) => ctx.db.patch(learningProfileId, { proficiency: 0 }));
+    await expect(learner.mutation(api.domains.coaching.interface.createProactiveGeneral, {
+      learningProfileId, templateId: "it-anytime-there",
+    })).rejects.toThrow("Proactive invitation is unavailable");
+    await expect(learner.mutation(api.domains.coaching.interface.createProactiveGeneral, {
+      learningProfileId, templateId: "it-anytime-zero",
+    })).resolves.toMatchObject({ generalConversationId: expect.any(String) });
+    await t.run((ctx) => ctx.db.patch(learningProfileId, { proficiency: 1 }));
+    await expect(learner.mutation(api.domains.coaching.interface.createProactiveGeneral, {
+      learningProfileId, templateId: "it-anytime-zero",
+    })).rejects.toThrow("Proactive invitation is unavailable");
+  });
+
   it("resolves today's planning context for an owned chat without changing its origin", async () => {
     const { learner, other, learningProfileId } = await fixture();
     const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });

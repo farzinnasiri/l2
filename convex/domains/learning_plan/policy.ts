@@ -28,6 +28,7 @@ export const SCORE_WEIGHTS = {
 } as const;
 
 export const LEVEL_TARGETS: Record<number, { active: number; mastered: number; pieces: number; days: number }> = {
+  0: { active: 10, mastered: 3, pieces: 2, days: 2 },
   1: { active: 30, mastered: 10, pieces: 5, days: 4 },
   2: { active: 100, mastered: 35, pieces: 12, days: 7 },
   3: { active: 220, mastered: 90, pieces: 24, days: 9 },

@@ -1,3 +1,4 @@
+import { learningContentLevel } from "@/domains/learning-profile/proficiency";
 import { shuffleWithSeed } from "@/domains/reading/lab/random";
 
 export type StoryLength = "short" | "medium" | "long";
@@ -57,7 +58,7 @@ export const pickStoryLength = (
     itemIndex: number,
     seed: string
 ): StoryLength => {
-    const mix = STORY_PIPELINE_CONFIG.lengthMixByLevel[proficiencyLevel] || STORY_PIPELINE_CONFIG.lengthMixByLevel[3];
+    const mix = STORY_PIPELINE_CONFIG.lengthMixByLevel[learningContentLevel(proficiencyLevel)] || STORY_PIPELINE_CONFIG.lengthMixByLevel[3];
     const shuffled = shuffleWithSeed(mix, seed);
     return shuffled[itemIndex % shuffled.length];
 };

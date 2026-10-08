@@ -7,7 +7,8 @@ describe("ReadingLevelPolicy", () => {
     expect(targetReadingLevel(3, "adaptive")).toBe(3);
     expect(targetReadingLevel(3, "challenge")).toBe(4);
     expect(targetReadingLevel(6, "challenge")).toBe(6);
-    expect(targetReadingLevel(0, "simple")).toBe(1);
+    expect(targetReadingLevel(0, "simple")).toBe(0);
+    expect(targetReadingLevel(0, "challenge")).toBe(1);
     expect(targetReadingLevel(9, "adaptive")).toBe(6);
     expect(targetReadingLevel(Number.NaN, "adaptive")).toBe(1);
   });

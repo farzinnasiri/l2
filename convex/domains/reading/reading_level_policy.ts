@@ -22,6 +22,7 @@ type ReadingLevelDetails = Omit<ReadingLevelPolicy, "level" | "label" | "vocabul
 };
 
 const READING_LEVEL_DETAILS: Record<number, ReadingLevelDetails> = {
+  0: { vocabularyOverride: "Introduce only a handful of concrete everyday words. Keep the source tiny and give the learner meaning through the existing translation support.", featuresOverride: "No idioms or assumed vocabulary. Use repeatable first exchanges.", grammar: "Single-clause present-tense phrases. No assumed grammar knowledge.", contentStrategy: "One familiar person and one concrete need. Repeat useful chunks without adding complexity.", targetSentenceWords: { min: 2, max: 5 }, hardMaxSentenceWords: 8, maxLongSentenceRatio: 0.15, maxShortSentenceRatio: 0.65 },
   1: {
     vocabularyOverride: "Use high-frequency beginner vocabulary. Allow a few concrete topic nouns needed for the situation when context makes them clear. Avoid literary wording, abstract synonyms, and dense lexical variety.",
     featuresOverride: "No idioms or subjunctive. Do not interrupt the source text with teaching explanations; translations and learner-initiated help provide the scaffold.",
@@ -78,7 +79,7 @@ const READING_LEVEL_DETAILS: Record<number, ReadingLevelDetails> = {
 
 function clampLevel(level: number) {
   if (!Number.isFinite(level)) return 1;
-  return Math.min(6, Math.max(1, Math.round(level)));
+  return Math.min(6, Math.max(0, Math.round(level)));
 }
 
 export function targetReadingLevel(profileLevel: number, difficulty: ReadingLabDifficulty) {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { structuredOutput } from "../../../platform/ai/service";
 import type { RoleplayDifficulty, RoleplayScenario } from "@/domains/roleplay/model";
+import { proficiencyDefinition } from "@/domains/learning-profile/proficiency";
 
 export type RoleplayRuntimeMessage = {
   role: "user" | "npc" | "scene";
@@ -12,6 +13,7 @@ export type RoleplayRuntimeMessage = {
 
 export type RoleplayTurnContext = {
   scenario: RoleplayScenario;
+  proficiencyLevel: number;
   simulationPrompt?: string;
   difficulty?: RoleplayDifficulty;
   currentSceneIndex: number;
@@ -118,6 +120,7 @@ export async function generateRoleplayTurn(context: RoleplayTurnContext): Promis
   const simulationPrompt = context.simulationPrompt?.trim() || fallbackSimulationPrompt(context.scenario);
   const hardCap = context.scenario.maxTurns + context.graceTurns;
   const isLandingPhase = context.turnCount >= context.scenario.maxTurns;
+  const proficiency = proficiencyDefinition(context.proficiencyLevel);
   const prompt = `
 ${simulationPrompt}
 
@@ -134,6 +137,11 @@ Cast mode: ${context.scenario.castMode}
 
 DIFFICULTY BEHAVIOR:
 ${runtimeDifficultyInstruction(context.difficulty)}
+
+PARTICIPANT'S LANGUAGE RANGE (private constraints):
+${proficiency.band}: ${proficiency.desc}
+${proficiency.vocabulary} ${proficiency.sentenceLength}
+Character texture and difficulty must stay within this language range. At A0, use one brief concrete phrase or question at a time, accept one-word replies, and allow time to understand. English translations and Coach help provide the teaching support separately. Never announce these constraints in character.
 
 CURRENT MOMENT:
 Index: ${activeScene.index}

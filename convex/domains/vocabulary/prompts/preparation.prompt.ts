@@ -64,6 +64,7 @@ Use an 80/20 principle: choose the smallest core with the greatest practical com
 
 The learner information should shape the selection without turning it into niche vocabulary:
 - Current ability estimate: ${proficiencyDescription}
+- Language scope and support: ${proficiency ? `${proficiency.vocabulary} ${proficiency.sentenceLength} ${proficiency.features}` : "Use clear, concrete everyday language."}
 - Interests: ${[...interests, ...interestAreas].join(", ") || "general everyday life"}
 - Where the language should matter: ${contexts.join(", ")}
 - How they want to sound: ${qualities.join(", ")}

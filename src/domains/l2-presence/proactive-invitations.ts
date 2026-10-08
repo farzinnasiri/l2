@@ -11,13 +11,18 @@ export type ProactiveInvitationTemplate = {
   id: string;
   language: LanguageCode;
   periods: readonly ProactiveInvitationPeriod[];
-  minLevel: 1 | 2 | 3 | 4 | 5 | 6;
+  minLevel: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  maxLevel?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   requiresName?: boolean;
   text: string;
 };
 
 // These are written for each language, not translated from one source list.
 export const PROACTIVE_INVITATION_TEMPLATES: readonly ProactiveInvitationTemplate[] = [
+  { id: "it-anytime-zero", language: "it", periods: ["anytime"], minLevel: 0, maxLevel: 0, text: "Ciao! Want to try a little Italian together?" },
+  { id: "es-anytime-zero", language: "es", periods: ["anytime"], minLevel: 0, maxLevel: 0, text: "Hola! Want to try a little Spanish together?" },
+  { id: "de-anytime-zero", language: "de", periods: ["anytime"], minLevel: 0, maxLevel: 0, text: "Hallo! Want to try a little German together?" },
+  { id: "fr-anytime-zero", language: "fr", periods: ["anytime"], minLevel: 0, maxLevel: 0, text: "Bonjour! Want to try a little French together?" },
   { id: "it-morning-name", language: "it", periods: ["morning"], minLevel: 1, requiresName: true, text: "Ciaooo {name}, come va stamattina?" },
   { id: "it-morning-coffee", language: "it", periods: ["morning"], minLevel: 2, text: "Buongiornooo. Hai già ingranato o sei ancora in modalità caffè?" },
   { id: "it-afternoon-day", language: "it", periods: ["afternoon"], minLevel: 1, requiresName: true, text: "Ehiii {name}, come sta andando la giornata?" },
@@ -95,6 +100,7 @@ export function selectProactiveInvitation(input: {
   const candidates = PROACTIVE_INVITATION_TEMPLATES.filter((template) => (
     template.language === input.language
     && template.minLevel <= input.proficiencyLevel
+    && (template.maxLevel === undefined || input.proficiencyLevel <= template.maxLevel)
     && (template.periods.includes(period) || template.periods.includes("anytime"))
     && (!template.requiresName || Boolean(name))
   ));

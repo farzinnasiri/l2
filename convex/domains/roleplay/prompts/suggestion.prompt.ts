@@ -38,7 +38,7 @@ export async function generateRoleplaySuggestion(input: {
     : "daily life, work, food, travel";
   const proficiency = PROFICIENCY_LEVELS.find((level) => level.id === input.profile.proficiencyLevel);
   const speechRange = proficiency
-    ? `${proficiency.level.split(" - ")[0]}. The participant described their ability as: “${proficiency.desc}”`
+    ? `${proficiency.band}. The participant described their ability as: “${proficiency.desc}” ${proficiency.vocabulary} ${proficiency.sentenceLength} ${proficiency.features}`
     : "Unknown. Keep the situation easy to repair without making it childish.";
   const parsed = await structuredOutput(
     situationSuggestionSchema,

@@ -19,13 +19,13 @@ import { localDateAt } from "../../platform/time/local_calendar";
 import { desiredLanguageSelfForCompletedProfile } from "./desired_language_self";
 
 const ensure = mutation({
-  args: { learningProfileId: v.id("learningProfiles") },
+  args: { learningProfileId: v.id("learningProfiles"), retry: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const { learningProfile } = await requireOwnedLearningProfile(
       ctx,
       args.learningProfileId,
     );
-    return await ensureLearningProfilePreparation(ctx, learningProfile);
+    return await ensureLearningProfilePreparation(ctx, learningProfile, args.retry);
   },
 });
 
@@ -169,7 +169,7 @@ const claim = internalMutation({
     if (running && Date.now() - preparation.updatedAt < PREPARATION_LEASE_MS) {
       return { shouldRun: false as const, reason: "already_running" };
     }
-    if (preparation.attemptCount >= PREPARATION_MAX_ATTEMPTS) {
+    if (preparation.attemptCount >= (preparation.attemptLimit ?? PREPARATION_MAX_ATTEMPTS)) {
       return { shouldRun: false as const, reason: "attempts_exhausted" };
     }
 
@@ -356,9 +356,9 @@ const fail = internalMutation({
       error: args.error.slice(0, 1000),
       updatedAt: Date.now(),
     });
-    if (preparation.attemptCount < PREPARATION_MAX_ATTEMPTS) {
+    if (preparation.attemptCount < (preparation.attemptLimit ?? PREPARATION_MAX_ATTEMPTS)) {
       await ctx.scheduler.runAfter(
-        preparation.attemptCount * 5_000,
+        Math.min(preparation.attemptCount, PREPARATION_MAX_ATTEMPTS) * 5_000,
         internal.domains.learning_profile.preparation_actions_interface.run,
         { learningProfileId: args.learningProfileId },
       );

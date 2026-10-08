@@ -1,6 +1,7 @@
 import { catchUpPeriodValidator } from "./domains/learning_plan/catch_up_validators";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { taskValidator, reportValidator, applicationValidator } from "./domains/assessment/validators";
 import { partnerPersonalityProfileValidator } from "./domains/practice_partners/personality";
 import {
   planningDraftValidator,
@@ -234,6 +235,9 @@ export default defineSchema({
     setupStatus: v.union(v.literal("pending_setup"), v.literal("completed")),
     commitmentCompleted: v.optional(v.boolean()),
     proficiency: v.optional(proficiencyLevelValidator),
+    examinationProgress: v.optional(v.object({
+      level: v.number(), readiness: v.number(), evidenceReadiness: v.number(), examinationId: v.id("examinations"),
+    })),
     domains: v.optional(v.array(v.string())),
     interests: v.optional(v.array(v.string())),
     persona: v.optional(coachStyleValidator),
@@ -248,6 +252,30 @@ export default defineSchema({
   })
     .index("by_userId_and_language", ["userId", "language"])
     .index("by_userId_and_updatedAt", ["userId", "updatedAt"]),
+
+  examinations: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    startingLevel: v.number(), policyVersion: v.string(),
+    status: v.union(v.literal("active"), v.literal("reviewing"), v.literal("review_failed"), v.literal("completed"), v.literal("abandoned")),
+    tasks: v.array(taskValidator), startedAt: v.number(), updatedAt: v.number(),
+    taskIndex: v.number(), questionIndex: v.number(),
+    timeZone: v.string(),
+    submittedAt: v.optional(v.number()), completedAt: v.optional(v.number()),
+    reviewRevision: v.number(), reviewError: v.optional(v.string()),
+    report: v.optional(reportValidator), application: v.optional(applicationValidator),
+  })
+    .index("by_learningProfileId_and_startedAt", ["learningProfileId", "startedAt"])
+    .index("by_learningProfileId_and_submittedAt", ["learningProfileId", "submittedAt"])
+    .index("by_learningProfileId_and_status", ["learningProfileId", "status"]),
+
+  examinationResponses: defineTable({
+    examinationId: v.id("examinations"), taskId: v.string(),
+    choices: v.array(v.number()), text: v.string(),
+    audioStorageId: v.optional(v.id("_storage")), mimeType: v.optional(v.string()), audioSeconds: v.optional(v.number()),
+    transcript: v.optional(v.string()),
+    listeningStorageId: v.optional(v.id("_storage")), playbackCount: v.number(),
+    updatedAt: v.number(),
+  }).index("by_examinationId_and_taskId", ["examinationId", "taskId"]),
 
   dailyMoodCheckIns: defineTable({
     learningProfileId: v.id("learningProfiles"),
@@ -276,6 +304,7 @@ export default defineSchema({
     readingIds: v.optional(v.array(v.id("digestItems"))),
     learningPlanId: v.optional(v.id("masteryPlans")),
     attemptCount: v.number(),
+    attemptLimit: v.optional(v.number()),
     error: v.optional(v.string()),
     startedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),

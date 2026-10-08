@@ -1,5 +1,11 @@
 import { LEVEL_TARGETS } from "./policy";
 
+export type ExaminationProgress = {
+  level: number;
+  readiness: number;
+  evidenceReadiness: number;
+};
+
 function pct(current: number, target: number) {
   return target <= 0 ? 100 : Math.round(Math.min(100, (current / target) * 100));
 }
@@ -10,8 +16,9 @@ export function calculateLevelReadiness(input: {
   masteredTermCount: number;
   completedReadingCount: number;
   activeDaysLast14: number;
+  examinationProgress?: ExaminationProgress;
 }) {
-  const currentLevel = Math.min(6, Math.max(1, input.proficiencyLevel));
+  const currentLevel = Math.min(6, Math.max(0, input.proficiencyLevel));
   const target = LEVEL_TARGETS[currentLevel] ?? LEVEL_TARGETS[5];
   const progress = [
     pct(input.activeTermCount, target.active),
@@ -24,10 +31,12 @@ export function calculateLevelReadiness(input: {
     && input.completedReadingCount >= target.pieces
     && input.activeDaysLast14 >= target.days;
   const isMaxLevel = currentLevel >= 6;
+  const evidenceReadiness = Math.round(progress.reduce((sum, value) => sum + value, 0) / progress.length);
+  const anchor = input.examinationProgress?.level === currentLevel ? input.examinationProgress : undefined;
   return {
     currentLevel,
     nextLevel: Math.min(6, currentLevel + 1),
-    readiness: Math.round(progress.reduce((sum, value) => sum + value, 0) / progress.length),
+    readiness: anchor ? Math.max(0, Math.min(100, anchor.readiness + evidenceReadiness - anchor.evidenceReadiness)) : evidenceReadiness,
     isMaxLevel,
     assessmentReady: !isMaxLevel && targetsMet,
   };

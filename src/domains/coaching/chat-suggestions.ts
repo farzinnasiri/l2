@@ -65,6 +65,21 @@ const HOME_CHAT_SUGGESTION_CATALOG: readonly HomeChatSuggestion[] = [
   { intent: "practice", message: "Help me notice one pattern that would make me sound clearer." },
 ];
 
+const STARTING_FROM_ZERO_SUGGESTIONS: readonly HomeChatSuggestion[] = [
+  { intent: "prepare", message: "Teach me a first greeting I can use today." },
+  { intent: "prepare", message: "Help me ask for a coffee, one phrase at a time." },
+  { intent: "prepare", message: "Show me how to introduce myself." },
+  { intent: "prepare", message: "Teach me a simple way to say thank you." },
+  { intent: "explore", message: "Show me one useful word for everyday life." },
+  { intent: "explore", message: "Teach me a word for something around me." },
+  { intent: "explore", message: "Start with one short phrase and explain its meaning." },
+  { intent: "explore", message: "Help me understand a simple greeting." },
+  { intent: "practice", message: "Help me try my first short reply." },
+  { intent: "practice", message: "Show me a phrase, then help me use it." },
+  { intent: "practice", message: "Let's practise saying my name." },
+  { intent: "practice", message: "Teach me how to say I don't understand." },
+];
+
 const PERSONAL_INTEREST_TEMPLATES = [
   (interest: string) => `Let's have a real conversation about ${interest}.`,
   (interest: string) => `Teach me useful language for talking about ${interest}.`,
@@ -103,27 +118,31 @@ function pick<T>(values: readonly T[], random: () => number): T {
 
 export function selectHomeChatSuggestions(
   interests: readonly string[] = [],
-  options: { language: LanguageCode; random?: () => number; excludedMessages?: readonly string[] },
+  options: { language: LanguageCode; proficiencyLevel?: number; random?: () => number; excludedMessages?: readonly string[] },
 ): HomeChatSuggestion[] {
   const random = options.random ?? Math.random;
   const excluded = new Set(options.excludedMessages ?? []);
+  const startingFromZero = options.proficiencyLevel === 0;
+  const catalog = startingFromZero ? STARTING_FROM_ZERO_SUGGESTIONS : HOME_CHAT_SUGGESTION_CATALOG;
   const available = (intent: HomeChatSuggestionIntent) => {
-    const candidates = HOME_CHAT_SUGGESTION_CATALOG.filter(
+    const candidates = catalog.filter(
       (suggestion) => suggestion.intent === intent && !excluded.has(suggestion.message),
     );
     return candidates.length
       ? candidates
-      : HOME_CHAT_SUGGESTION_CATALOG.filter((suggestion) => suggestion.intent === intent);
+      : catalog.filter((suggestion) => suggestion.intent === intent);
   };
 
   const personalCandidates = interests
     .map(interestById)
     .filter((interest): interest is NonNullable<typeof interest> => Boolean(interest))
-    .flatMap((interest) => PERSONAL_INTEREST_TEMPLATES.map((template) => ({
+    .flatMap((interest) => (startingFromZero
+      ? [(topic: string) => `Teach me one useful word for talking about ${topic}.`]
+      : PERSONAL_INTEREST_TEMPLATES).map((template) => ({
       intent: "explore" as const,
       message: template(interest.label.toLowerCase()),
     })));
-  const conversationCandidates = CONVERSATION_OPENERS[options.language].map((message) => ({
+  const conversationCandidates = (startingFromZero ? [] : CONVERSATION_OPENERS[options.language]).map((message) => ({
     intent: "explore" as const,
     message,
   }));

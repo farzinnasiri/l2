@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { COACH_STYLES, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
+import { COACH_STYLES } from "@/domains/learning-profile/profile-options";
+import { readingLevelPolicy } from "../../domains/reading/reading_level_policy";
 import {
     DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
     DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
@@ -36,7 +37,7 @@ const generatedReadingSchema = z.object({
 
 export type ReadingGenerationProfile = {
     learningLanguage: LanguageCode;
-    proficiencyLevel: 1 | 2 | 3 | 4 | 5 | 6;
+    proficiencyLevel: 0 | 1 | 2 | 3 | 4 | 5 | 6;
     coachStyle: 1 | 2 | 3 | 4 | 5;
     desiredLanguageSelf: DesiredLanguageSelf;
     accessPlanKey: string;
@@ -100,7 +101,7 @@ export async function generateDailyReading(input: {
         entropyNonce,
     } = input;
     const language = LANGUAGES[profile.learningLanguage].label;
-    const level = PROFICIENCY_LEVELS.find((entry) => entry.id === profile.proficiencyLevel);
+    const level = readingLevelPolicy(profile.proficiencyLevel);
     const coachStyle = COACH_STYLES.find((entry) => entry.id === profile.coachStyle);
     const desiredContexts = profile.desiredLanguageSelf.contexts
         .map((id) => DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID[id].label)
@@ -119,9 +120,12 @@ CURRENT DATE: ${date}
 NONCE: ${entropyNonce}
 
 LEARNER:
-- Proficiency: ${profile.proficiencyLevel}/6 (${level?.level ?? "intermediate"})
-- Vocabulary: ${level?.vocabulary ?? "level appropriate"}
-- Sentence guidance: ${level?.sentenceLength ?? "natural"}
+- Proficiency: ${level.label}
+- Vocabulary: ${level.vocabulary}
+- Sentence guidance: ${level.sentenceTarget}
+- Grammar: ${level.grammar}
+- Comprehension support: ${level.features}
+- Content scope: ${level.contentStrategy}
 - Daily reading interests: ${interestLabels}
 - Primary interest for this piece: ${interest.label}
 - Where the learner wants the language to matter: ${desiredContexts}
@@ -147,6 +151,7 @@ EDITORIAL RULES:
 - When they fit naturally, use several of these saved Terms: ${vocabularySeeds.length ? vocabularySeeds.join(", ") : "none supplied"}. Never force a Term when it would make the reading awkward or distort the source.
 
 LANGUAGE EDITING:
+The learner policy above takes precedence over general language-editing examples below.
 ${getLanguagePolishInstructions(profile.learningLanguage)}
 
 Return only JSON with this exact shape:

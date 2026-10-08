@@ -109,6 +109,10 @@ export function useHomeProgressSheet(enabled: boolean, landingRef: { current: HT
         ? event.target.closest<HTMLElement>("[data-home-actions-scroll]")
         : null;
       if (homeActions && homeActions.scrollHeight > homeActions.clientHeight) return;
+      const homeEntry = event.target instanceof Element
+        ? event.target.closest<HTMLElement>("[data-home-entry-scroll]")
+        : null;
+      if (homeEntry && homeEntry.scrollHeight > homeEntry.clientHeight) return;
       const inner = body;
       const atProgress = pageRef.current !== "home" && closedRef.current <= 0.04;
       if (atProgress && inner && inner.scrollTop > 0) return;

@@ -105,7 +105,7 @@ export type GettingReadyPlan = {
     dressing: LanguageDressing;
 };
 
-const READING_MINUTES_BY_LEVEL: Record<number, number> = { 1: 1, 2: 2, 3: 2, 4: 3, 5: 3, 6: 4 };
+const READING_MINUTES_BY_LEVEL: Record<number, number> = { 0: 1, 1: 1, 2: 2, 3: 2, 4: 3, 5: 3, 6: 4 };
 
 const STARTER_TERMS: Record<LanguageCode, StarterTerm[]> = {
     it: [
@@ -333,7 +333,7 @@ function exposureChip(channels: ExposureChannel[]): EchoChip {
 export function buildGettingReadyPlan(input: GettingReadyInput): GettingReadyPlan {
     const languageCode: LanguageCode = isLanguageCode(input.learningLanguage) ? input.learningLanguage : "it";
     const language = LANGUAGES[languageCode];
-    const level = PROFICIENCY_LEVELS.find((item) => item.id === input.proficiencyLevel) ?? PROFICIENCY_LEVELS[2];
+    const level = PROFICIENCY_LEVELS.find((item) => item.id === input.proficiencyLevel) ?? PROFICIENCY_LEVELS[1];
     const levelLabel = level.level.split(" - ")[0];
     const coachStyle = COACH_STYLES.find((item) => item.id === input.coachStyle) ?? COACH_STYLES[0];
     const primaryContext = DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID[input.desiredLanguageSelf.contexts[0]];

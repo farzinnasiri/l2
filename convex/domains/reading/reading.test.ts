@@ -7,6 +7,37 @@ installDeterministicTestClock();
 const DATE = READING_TEST_DATE;
 
 describe("daily reading delivery claims", () => {
+  it("prepares and persists the promised readings for a learner starting from zero", async () => {
+    const { t, learningProfileId } = await createReadingFixture(0);
+    await t.run(async (ctx) => {
+      await ctx.db.patch(learningProfileId, { proficiency: 0 });
+    });
+    const claim = await t.mutation(
+      internal.domains.reading.interface.prepareGeneration,
+      {
+        learningProfileId,
+        date: DATE,
+        requestedCount: 3,
+        claimKey: "learning_profile_preparation",
+      },
+    );
+    expect(claim.shouldGenerate).toBe(true);
+    if (!claim.shouldGenerate) throw new Error("Expected zero-level preparation claim");
+    expect(claim.profile.proficiencyLevel).toBe(0);
+    const saved = await t.mutation(
+      internal.domains.reading.interface.completeGeneration,
+      {
+        learningProfileId,
+        date: DATE,
+        claimDate: claim.claimDate,
+        attemptCount: claim.attemptCount,
+        allowsBacklogOverflow: claim.allowsBacklogOverflow,
+        items: [1, 2, 3].map(generatedReadingInput),
+      },
+    );
+    expect(saved).toHaveLength(3);
+  });
+
   it("claims only the remaining backlog capacity and deduplicates the date", async () => {
     const { t, learningProfileId } = await createReadingFixture(3, 6);
     const first = await t.mutation(internal.domains.reading.interface.prepareGeneration, { learningProfileId, date: DATE });

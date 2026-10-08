@@ -1,5 +1,6 @@
 "use node";
 
+import { learningContentLevel } from "../../../src/domains/learning-profile/proficiency";
 import { v } from "convex/values";
 import { action, internalAction, type ActionCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
@@ -82,7 +83,7 @@ const start = action({
     let selection: { mode: "lesson" | "practice"; topic: NonNullable<GuidedLearningRequest["topic"]>; practiceSlotId: string | null } | undefined;
     if (selectionInput) {
       const canonicalTopic = selectionInput.familyId && selectionInput.targetId
-        ? communicationTopic({ languageCode: learningProfile.language, levelId: learningProfile.proficiency ?? 1, familyId: selectionInput.familyId, targetId: selectionInput.targetId })
+        ? communicationTopic({ languageCode: learningProfile.language, levelId: learningContentLevel(learningProfile.proficiency ?? 1), familyId: selectionInput.familyId, targetId: selectionInput.targetId })
         : findLanguageEssentialTopic(selectionInput.topicId);
       if (!canonicalTopic || canonicalTopic.id !== selectionInput.topicId) throw new Error("This learning topic is unavailable.");
       selection = {
@@ -94,7 +95,7 @@ const start = action({
       if (guidedLearningTopicRequiresAudio(selection.topic.id)) {
         throw new Error("This chapter needs listening or speaking evidence, which is not available in Learn with L2 yet.");
       }
-      if (selection.topic.levelId > (learningProfile.proficiency ?? 1)) throw new Error("This level is not unlocked yet.");
+      if (selection.topic.levelId > learningContentLevel(learningProfile.proficiency ?? 1)) throw new Error("This level is not unlocked yet.");
       if (selection.topic.kind === "communication_target") {
         if (selection.mode !== "practice" || selection.practiceSlotId !== null) {
           throw new Error("Communication targets are available as practice sessions.");

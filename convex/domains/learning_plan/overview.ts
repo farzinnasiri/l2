@@ -213,6 +213,7 @@ export async function learningPlanOverview(
     },
     level: calculateLevelReadiness({
       proficiencyLevel: state.proficiencyLevel,
+      examinationProgress: state.examinationProgress,
       activeTermCount: state.activeTermCount,
       masteredTermCount: state.masteredTermCount,
       completedReadingCount: state.completedReadingCount,

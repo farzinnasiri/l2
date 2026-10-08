@@ -126,7 +126,7 @@ import { createWideEvent } from "@/platform/observability/wide-events";
 
 import Image from "next/image";
 import { firstName, useDashboardData } from "@/domains/coaching/ui/chat-home-data";
-import { ChatPracticeOptions, ChatPracticeSheet, ChatWelcome } from "./chat-welcome";
+import { ChatPracticeOptions, ChatPracticeSheet, ChatProgressLink, ChatWelcome } from "./chat-welcome";
 import { ChatHomeHeader } from "./chat-home-header";
 import { PartnersExperience } from "@/domains/practice-partners/ui/partners-experience";
 import { useHomeProgressSheet } from "./use-home-progress-sheet";
@@ -2414,6 +2414,7 @@ export function CoachWorkspace() {
     const homeSuggestions = useHomeChatSuggestions({
         learningProfileId,
         language,
+        proficiencyLevel: learningProfile?.proficiencyLevel,
         interests: learningProfile?.interests,
     });
     const canShowSuggestions = activityEntryChecked && !isRoleplayActive
@@ -2545,7 +2546,7 @@ export function CoachWorkspace() {
     ]);
 
     return (
-        <div ref={landingRef} data-chat-landing={isWelcome && !partnerView && !speakingOpen && !planningOpen ? "" : undefined} className={cn("relative isolate flex h-dvh flex-col overflow-hidden bg-background", isWelcome && !partnerView && !speakingOpen && !planningOpen && welcomeStyles.landing)}>
+        <div ref={landingRef} data-chat-landing={isWelcome && !partnerView && !speakingOpen && !planningOpen ? "" : undefined} data-home-practice={fullCoachAccess ? "visible" : "hidden"} className={cn("relative isolate flex h-dvh flex-col overflow-hidden bg-background", isWelcome && !partnerView && !speakingOpen && !planningOpen && welcomeStyles.landing)}>
             <LanguageGlyphBackground />
             {FEATURES.CATCH_UP_JOURNEY_ENABLED && learningProfileId && catchUpLink.mode && <CatchUpJourneyDialog key={learningProfileId} learningProfileId={learningProfileId} mode={catchUpLink.mode} onClose={catchUpLink.close} onOpenConversation={id => openCatchUpConversation(id, learningProfileId)} />}
             <LearningPlanCompletionCelebration plan={dashboardData?.learningPlan.plan ?? null} expressionTarget="chat-welcome" />
@@ -3025,6 +3026,7 @@ export function CoachWorkspace() {
 
             {/* Input Area */}
             <motion.div
+                data-home-entry-scroll={isWelcome ? "" : undefined}
                 layout={reduceMotion ? false : "position"}
                 layoutDependency={isWelcome}
                 initial={false}
@@ -3075,10 +3077,10 @@ export function CoachWorkspace() {
                             onStartGuidedLearning={handleStartGuidedLearning}
                             onStartSceneDescription={FEATURES.SCENE_DESCRIPTION_ENABLED && sceneDescriptionStartAllowed ? handleStartSceneDescription : undefined}
                             onOpenPartners={() => openPartners()}
-                            onOpenProgress={openProgress}
                             onOpenPractice={openPractice}
                             onExpressionChange={setWelcomeInteractionExpression}
                         />}
+                        <ChatProgressLink onOpen={openProgress} />
                     </div>
                 )}
                 <div

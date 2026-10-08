@@ -101,6 +101,7 @@ export const EXPOSURE_TOPICS = [
 ] as const;
 
 const BASE_EFFECTIVE_MINUTES: Record<number, number> = {
+  0: 8,
   1: 8,
   2: 10,
   3: 12,

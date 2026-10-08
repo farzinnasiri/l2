@@ -14,6 +14,11 @@ import type * as domains_access_admin_access_interface from "../domains/access/a
 import type * as domains_access_ai_model_policy from "../domains/access/ai_model_policy.js";
 import type * as domains_access_authorization from "../domains/access/authorization.js";
 import type * as domains_access_plans from "../domains/access/plans.js";
+import type * as domains_assessment_actions_interface from "../domains/assessment/actions_interface.js";
+import type * as domains_assessment_bank from "../domains/assessment/bank.js";
+import type * as domains_assessment_interface from "../domains/assessment/interface.js";
+import type * as domains_assessment_objective_grading from "../domains/assessment/objective_grading.js";
+import type * as domains_assessment_validators from "../domains/assessment/validators.js";
 import type * as domains_coach_access_access from "../domains/coach_access/access.js";
 import type * as domains_coach_access_ai_usage_interface from "../domains/coach_access/ai_usage_interface.js";
 import type * as domains_coach_access_appointment_history from "../domains/coach_access/appointment_history.js";
@@ -215,6 +220,11 @@ declare const fullApi: ApiFromModules<{
   "domains/access/ai_model_policy": typeof domains_access_ai_model_policy;
   "domains/access/authorization": typeof domains_access_authorization;
   "domains/access/plans": typeof domains_access_plans;
+  "domains/assessment/actions_interface": typeof domains_assessment_actions_interface;
+  "domains/assessment/bank": typeof domains_assessment_bank;
+  "domains/assessment/interface": typeof domains_assessment_interface;
+  "domains/assessment/objective_grading": typeof domains_assessment_objective_grading;
+  "domains/assessment/validators": typeof domains_assessment_validators;
   "domains/coach_access/access": typeof domains_coach_access_access;
   "domains/coach_access/ai_usage_interface": typeof domains_coach_access_ai_usage_interface;
   "domains/coach_access/appointment_history": typeof domains_coach_access_appointment_history;

@@ -7,13 +7,13 @@ import {
 } from "@/domains/coaching/chat-suggestions";
 import type { LanguageCode } from "@/domains/learning-profile/languages";
 
-const STORAGE_VERSION = 2;
+const STORAGE_VERSION = 3;
 const RECENT_MESSAGE_LIMIT = 12;
 
 type BrowserStorage = Pick<Storage, "getItem" | "setItem">;
 
-function sessionKey(learningProfileId: string) {
-  return `l2:home-chat-suggestions:v${STORAGE_VERSION}:${learningProfileId}`;
+function sessionKey(learningProfileId: string, proficiencyLevel?: number) {
+  return `l2:home-chat-suggestions:v${STORAGE_VERSION}:${learningProfileId}:${proficiencyLevel ?? "unknown"}`;
 }
 
 function historyKey(learningProfileId: string) {
@@ -48,12 +48,13 @@ function parseHistory(value: string | null): string[] {
 export function homeChatSuggestionsForSession(input: {
   learningProfileId: string;
   language: LanguageCode;
+  proficiencyLevel?: number;
   interests: readonly string[];
   sessionStorage: BrowserStorage;
   persistentStorage: BrowserStorage;
   random?: () => number;
 }) {
-  const currentKey = sessionKey(input.learningProfileId);
+  const currentKey = sessionKey(input.learningProfileId, input.proficiencyLevel);
   const existing = parseSuggestions(input.sessionStorage.getItem(currentKey));
   if (existing) return existing;
 
@@ -61,6 +62,7 @@ export function homeChatSuggestionsForSession(input: {
   const recentMessages = parseHistory(input.persistentStorage.getItem(recentKey));
   const suggestions = selectHomeChatSuggestions(input.interests, {
     language: input.language,
+    proficiencyLevel: input.proficiencyLevel,
     random: input.random,
     excludedMessages: recentMessages,
   });
@@ -78,6 +80,7 @@ export function homeChatSuggestionsForSession(input: {
 export function useHomeChatSuggestions(input: {
   learningProfileId: string | null;
   language: LanguageCode;
+  proficiencyLevel?: number;
   interests?: readonly string[];
 }) {
   const [suggestions, setSuggestions] = useState<HomeChatSuggestion[]>([]);
@@ -91,14 +94,15 @@ export function useHomeChatSuggestions(input: {
       setSuggestions(homeChatSuggestionsForSession({
         learningProfileId: input.learningProfileId,
         language: input.language,
+        proficiencyLevel: input.proficiencyLevel,
         interests,
         sessionStorage: window.sessionStorage,
         persistentStorage: window.localStorage,
       }));
     } catch {
-      setSuggestions(selectHomeChatSuggestions(interests, { language: input.language }));
+      setSuggestions(selectHomeChatSuggestions(interests, { language: input.language, proficiencyLevel: input.proficiencyLevel }));
     }
-  }, [input.learningProfileId, input.language, interestKey]);
+  }, [input.learningProfileId, input.language, input.proficiencyLevel, interestKey]);
 
   return suggestions;
 }

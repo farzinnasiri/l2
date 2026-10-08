@@ -9,7 +9,7 @@ import { Dialog, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { LearningPlanOverview } from "@/domains/coaching/ui/chat-home-data";
 import { initials } from "@/domains/coaching/ui/chat-home-data";
-import { proficiencyRange } from "@/domains/learning-plan/ui/learning-progress-details";
+import { proficiencyBand as proficiencyRange } from "@/domains/learning-profile/proficiency";
 import styles from "./chat-profile-level-island.module.css";
 
 export function ChatProfileLevelIsland({ imageUrl, name, email, level, triggerClassName }: {

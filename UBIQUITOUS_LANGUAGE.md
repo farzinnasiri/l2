@@ -29,6 +29,20 @@
 | **Interest Area**                | A broad subject area used to personalize learning material.                                                                                                                                  | Domain, learning domain, category                 |
 | **Interest**                     | A specific topic used to personalize readings and activities.                                                                                                                                | Content focus, precise interest, domain           |
 
+Proficiency definitions live in `src/domains/learning-profile/proficiency.ts`.
+Stable IDs are 0 for **A0 / Starting from zero**, then 1–6 for A1–C2. A0 is
+an L2 entry label informed by CEFR Pre-A1, not an additional certified CEFR
+level. An unset setup selection is distinct from zero. Plain capability
+names and the standard band appear together across profile selection and
+progress UI. Initial proficiency remains a learner estimate.
+
+## Examinations
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Examination** | An independent, bounded assessment of language understanding and expression, with feedback after submission. | Coach Session, Practice Session, lesson |
+| **Examination Report** | The saved evidence, skill scores, feedback, and applied level and progress decision from one submitted Examination. | Coach memory, Learning Activity Evidence |
+
 ## Journeys
 
 | Term | Definition | Aliases to avoid |

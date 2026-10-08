@@ -51,6 +51,69 @@ async function completedProfile() {
 }
 
 describe("learning profile", () => {
+  it("lets the owner retry exhausted preparation without repeating saved terms or accepting stale attempts", async () => {
+    const { t, asUser, learningProfileId } = await completedProfile();
+    await asUser.mutation(api.domains.learning_profile.preparation_interface.ensure, { learningProfileId });
+    const first = await t.mutation(internal.domains.learning_profile.preparation_interface.claim, { learningProfileId });
+    if (!first.shouldRun) throw new Error("Expected initial preparation claim");
+    await t.mutation(internal.domains.learning_profile.preparation_interface.completeTerms, {
+      learningProfileId, attemptCount: first.attemptCount, terms: preparedTerms(first.requestedTermCount),
+    });
+    await t.run(async (ctx) => {
+      const preparation = await ctx.db.query("learningProfilePreparations").unique();
+      await ctx.db.patch(preparation!._id, { status: "failed", attemptCount: 3, error: "Temporary failure" });
+    });
+    await expect(asUser.mutation(api.domains.learning_profile.preparation_interface.ensure, { learningProfileId })).resolves.toBe(false);
+    await expect(t.withIdentity({ tokenIdentifier: "test|someone-else" }).mutation(
+      api.domains.learning_profile.preparation_interface.ensure, { learningProfileId, retry: true },
+    )).rejects.toThrow();
+    await expect(asUser.mutation(api.domains.learning_profile.preparation_interface.ensure, { learningProfileId, retry: true })).resolves.toBe(true);
+    await expect(asUser.mutation(api.domains.learning_profile.preparation_interface.ensure, { learningProfileId, retry: true })).resolves.toBe(false);
+    const retry = await t.mutation(internal.domains.learning_profile.preparation_interface.claim, { learningProfileId });
+    expect(retry).toMatchObject({ shouldRun: true, attemptCount: 4, termsPrepared: true });
+    if (!retry.shouldRun) throw new Error("Expected manual retry claim");
+    await expect(t.mutation(internal.domains.learning_profile.preparation_interface.fail, {
+      learningProfileId, attemptCount: 3, error: "Stale failure",
+    })).resolves.toBe(false);
+    await t.mutation(internal.domains.learning_profile.preparation_interface.completeTerms, {
+      learningProfileId, attemptCount: retry.attemptCount, terms: [],
+    });
+    const state = await t.run(async (ctx) => ({
+      preparation: await ctx.db.query("learningProfilePreparations").unique(),
+      terms: await ctx.db.query("terms").collect(),
+    }));
+    expect(state.preparation).toMatchObject({ status: "preparing_readings", attemptCount: 4, attemptLimit: 6 });
+    expect(state.terms).toHaveLength(first.requestedTermCount);
+  });
+
+  it("distinguishes an unset proficiency from starting at zero through setup and editing", async () => {
+    const { asUser } = asLearner("test|starting-zero");
+    const created = await asUser.mutation(api.domains.learning_profile.interface.create, { learningLanguage: "it" });
+    expect(created?.proficiencyLevel).toBe(-1);
+    await asUser.mutation(api.domains.learning_profile.interface.completeSetup, {
+      learningProfileId: created!.learningProfileId, proficiencyLevel: 0,
+      interestAreas: [], interests: [], coachStyle: 1,
+      desiredLanguageSelf: { contexts: ["friendships"], qualities: ["warm"] },
+      trainingRhythm: "flow", exposureChannels: ["l2_only"],
+      coachSchedule: defaultCoachSchedule("flow", false),
+    });
+    await expect(asUser.query(api.domains.learning_profile.interface.get, { learningProfileId: created!.learningProfileId })).resolves.toMatchObject({ setupStatus: "completed", proficiencyLevel: 0 });
+    const now = Date.now();
+    await expect(asUser.query(api.domains.coaching.chat_home_interface.get, {
+      learningProfileId: created!.learningProfileId,
+      timezoneOffsetMinutes: 0,
+      timeZone: "UTC",
+      localDate: localDateAt(now, "UTC"),
+      now,
+    })).resolves.toMatchObject({ learningPlan: {
+      level: { currentLevel: 0, nextLevel: 1 },
+      languageBattery: expect.any(Number),
+    } });
+    await asUser.mutation(api.domains.learning_profile.interface.update, { learningProfileId: created!.learningProfileId, proficiencyLevel: 1 });
+    await asUser.mutation(api.domains.learning_profile.interface.update, { learningProfileId: created!.learningProfileId, proficiencyLevel: 0 });
+    await expect(asUser.query(api.domains.learning_profile.interface.get, { learningProfileId: created!.learningProfileId })).resolves.toMatchObject({ proficiencyLevel: 0 });
+  });
+
   it("moves a new language profile through its setup lifecycle", async () => {
     const { t, asUser } = asLearner("test|setup");
     const created = await asUser.mutation(api.domains.learning_profile.interface.create, { learningLanguage: "it" });

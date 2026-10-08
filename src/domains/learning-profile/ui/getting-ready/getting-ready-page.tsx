@@ -120,6 +120,7 @@ export default function GettingReadyPage() {
             onRetryPreparation={() => {
                 void ensurePreparation({
                     learningProfileId: learningProfile.learningProfileId,
+                    retry: true,
                 });
             }}
             onCompleteWelcome={async (startEverydayJourney) => {

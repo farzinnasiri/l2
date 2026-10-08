@@ -17,7 +17,7 @@
 .value { text-align:right; }
 .value strong { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
 .value span { font-size:10px; color:var(--muted-foreground); }
-.close { display:grid; width:40px; height:40px; place-items:center; border-radius:50%; margin-top:-8px; }
+.close { grid-column:3; display:grid; width:40px; height:40px; place-items:center; border-radius:50%; margin-top:-8px; }
 .close:hover { background:var(--muted); }
 .body { overflow:auto; padding:0 22px 22px; }
 .heatmap { min-width:29rem; margin-top:24px; }

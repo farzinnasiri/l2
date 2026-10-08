@@ -44,7 +44,7 @@ export function ChatConsistencyIsland({ data, triggerClassName, menuLabel }: { d
       <span className={styles.triggerSurface} />
       <span className={styles.triggerContent}>
         <span className={styles.battery} aria-hidden="true"><span style={{ width: `${battery}%` }} /><i /></span>
-        <span>{menuLabel ? `${menuLabel} · ${data ? `${battery}%` : "…"}` : data ? `${battery}%` : "…"}</span>
+        {(menuLabel || data) && <span>{menuLabel ? `${menuLabel}${data ? ` · ${battery}%` : ""}` : `${battery}%`}</span>}
       </span>
     </button>
 
@@ -60,7 +60,7 @@ export function ChatConsistencyIsland({ data, triggerClassName, menuLabel }: { d
                 <BatteryCharging className="size-5" />
                 <div><DialogTitle><AdaptiveText id="consistency.title" /></DialogTitle><p>{message ?? "Loading your consistency…"}</p></div>
               </div>
-              <div className={styles.value}><strong>{data ? `${battery}%` : "…"}</strong><span><AdaptiveText id="consistency.battery" /></span></div>
+              {data && <div className={styles.value}><strong>{battery}%</strong><span><AdaptiveText id="consistency.battery" /></span></div>}
               <DialogPrimitive.Close className={styles.close} aria-label="Close consistency history"><X size={18} /></DialogPrimitive.Close>
             </div>
             {data && <div className={styles.body}>

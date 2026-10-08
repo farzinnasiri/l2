@@ -2,6 +2,7 @@
  * Event types for different user flows
  */
 export type WideEventType =
+  | "examination"
   | "catch_up_completed"
   | "catch_up_recap_requested"
   | "catch_up_journey_enrolled"

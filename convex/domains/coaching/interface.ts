@@ -1,3 +1,4 @@
+import { proficiencyBand } from "../../../src/domains/learning-profile/proficiency";
 import { catchUpProgressValidator } from "../learning_plan/catch_up_validators";
 import { activeCatchUpForConversation, recordCatchUpTurn } from "../learning_plan/catch_up";
 import { savedPhrasePackTerms, savePhrasePackTerms } from "../vocabulary/interface";
@@ -94,7 +95,8 @@ const createProactiveGeneral = mutation({
     const template = proactiveInvitationTemplateById(args.templateId);
     if (!template
       || template.language !== learningProfile.language
-      || template.minLevel > (learningProfile.proficiency ?? 1)) {
+      || template.minLevel > (learningProfile.proficiency ?? 1)
+      || (template.maxLevel !== undefined && (learningProfile.proficiency ?? 1) > template.maxLevel)) {
       throw new ConvexError("Proactive invitation is unavailable");
     }
     const user = await ctx.db.get(userId);
@@ -549,7 +551,7 @@ const appendTurn = internalMutation({
         ...args.phrasePackGeneration.request,
         excludeTerms: args.phrasePackGeneration.excludeTerms,
         language: learningProfile.language,
-        cefr: (["A1", "A2", "B1", "B2", "C1", "C2"] as const)[Math.max(0, Math.min(5, (learningProfile.proficiency ?? 1) - 1))],
+        cefr: proficiencyBand(learningProfile.proficiency ?? 1),
         accessPlanKey: await assignedAccessPlanKey(ctx, learningProfile.userId),
       });
     }

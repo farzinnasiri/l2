@@ -3,6 +3,7 @@
  * Toggle experimental or optional features on/off.
  */
 export const FEATURES = {
+  ITALIAN_EXAMINATIONS_ENABLED: true,
   CATCH_UP_JOURNEY_ENABLED: true,
   EXTERNAL_SPEAKING_ENABLED: true,
   /** Optional learner expression preferences for direct conversations with L2 */
