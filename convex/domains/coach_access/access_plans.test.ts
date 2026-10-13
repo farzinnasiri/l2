@@ -14,6 +14,39 @@ function identity(name: string) {
 }
 
 describe("access plans", () => {
+  it("adds late-night access to existing entitlements without changing their other allowances", async () => {
+    const t = convexTest(schema, modules);
+    const learner = t.withIdentity(identity("late-night-policy"));
+    await learner.mutation(api.domains.identity.interface.ensureCurrentUser, {});
+    const previousId = await t.run(async (ctx) => {
+      const head = (await ctx.db.query("coachPolicyHeads").unique())!;
+      const previous = (await ctx.db.get(head.activeDefinitionId))!;
+      const settings = {
+        ...previous.settings,
+        offeredStartMinutes: SAFE_COACH_POLICY.offeredStartMinutes!.slice(0, 5),
+        recurringEditsPerRollingWeek: 2,
+      };
+      await ctx.db.patch(previous._id, { version: 4, settings });
+      await ctx.db.patch(head._id, { version: 4 });
+      const entitlement = (await ctx.db.query("coachEntitlements").unique())!;
+      await ctx.db.patch(entitlement._id, { sourceVersion: 4, effectivePolicy: settings });
+      return previous._id;
+    });
+    const definitionId = await t.mutation(internal.domains.coach_access.policies_interface.addLateNightToBasePolicy, {});
+    expect(await t.mutation(internal.domains.coach_access.policies_interface.addLateNightToBasePolicy, {})).toBe(definitionId);
+    await t.mutation(internal.domains.coach_access.policies_interface.refreshEntitlements, { policyKey: "base" });
+    expect(await learner.query(api.domains.coach_access.policies_interface.getCurrent, {})).toMatchObject({
+      sourceVersion: 5,
+      effectivePolicy: { recurringEditsPerRollingWeek: 2 },
+      scheduleAllowance: {
+        offeredStartMinutes: [480, 660, 840, 1020, 1200, 1380],
+        maxSlotsPerDay: 2,
+        allowAllDay: false,
+      },
+    });
+    expect(await t.run(async (ctx) => ctx.db.get(previousId))).toMatchObject({ status: "retired" });
+  });
+
   it("preserves a newer database-activated Base plan while synchronizing a user", async () => {
     const t = convexTest(schema, modules);
     const now = Date.now();

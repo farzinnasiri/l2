@@ -68,4 +68,24 @@ describe("coach recurring schedule validation", () => {
       reminderOffsetMinutes: 45,
     }, SAFE_COACH_POLICY)).toThrow("available reminder time");
   });
+
+  it("keeps late-night blocks on their starting day and rejects overlap into the next week", () => {
+    const weeklySlots = [
+      { weekday: 1, startMinute: 2 * 60 },
+      { weekday: 7, startMinute: 23 * 60 },
+    ];
+    expect(validateScheduleDraft(draft(weeklySlots), SAFE_COACH_POLICY).weeklySlots).toEqual(weeklySlots);
+    expect(() => validateScheduleDraft(draft([
+      { weekday: 1, startMinute: 60 },
+      { weekday: 7, startMinute: 23 * 60 },
+    ]), SAFE_COACH_POLICY)).toThrow("cannot overlap");
+    expect(() => validateScheduleDraft(draft([
+      { weekday: 1, startMinute: 23 * 60 },
+      { weekday: 2, startMinute: 60 },
+    ]), SAFE_COACH_POLICY)).toThrow("cannot overlap");
+    expect(() => validateScheduleDraft(draft([
+      { weekday: 1, startMinute: 24 * 60 },
+      { weekday: 3, startMinute: 23 * 60 },
+    ]), SAFE_COACH_POLICY)).toThrow("start within the selected day");
+  });
 });

@@ -76,12 +76,12 @@ export function validateCoachPolicy(settings: CoachPolicySettings) {
   if (normalized.maxSlotsPerDay < 1 || normalized.maxSlotsPerDay > COACH_POLICY_HARD_LIMITS.maxSlotsPerDay) {
     throw new ConvexError("Coach policy slots-per-day allowance is invalid");
   }
-  if (normalized.offeredStartMinutes.length !== 5
+  if (normalized.offeredStartMinutes.length < 5 || normalized.offeredStartMinutes.length > 6
     || new Set(normalized.offeredStartMinutes).size !== normalized.offeredStartMinutes.length
     || normalized.offeredStartMinutes.some((minute) => !Number.isInteger(minute)
       || minute < 0
       || minute % normalized.timeIncrementMinutes !== 0
-      || minute + normalized.slotMinutes > 24 * 60)) {
+      || minute >= 24 * 60)) {
     throw new ConvexError("Coach policy offered times are invalid");
   }
   if (normalized.offeredStartMinutes.some((minute, index, starts) => (

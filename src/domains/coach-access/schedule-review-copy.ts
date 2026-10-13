@@ -40,6 +40,7 @@ export function timeBand(startMinute: number) {
   if (startMinute < 13 * 60) return "noon";
   if (startMinute < 17 * 60) return "afternoon";
   if (startMinute < 20 * 60) return "evening";
+  if (startMinute >= 23 * 60) return "late night";
   return "late";
 }
 

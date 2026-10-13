@@ -2,7 +2,7 @@ import type { CoachPolicySettings, CoachScheduleAllowance, CoachScheduleDraft, C
 import type { TrainingRhythm } from "@/domains/learning-profile/model";
 
 export const COACH_POLICY_KEY = "base";
-export const COACH_POLICY_VERSION = 4;
+export const COACH_POLICY_VERSION = 5;
 
 export const SAFE_COACH_POLICY: CoachPolicySettings = {
   minRecurringDays: 2,
@@ -11,7 +11,7 @@ export const SAFE_COACH_POLICY: CoachPolicySettings = {
   timeIncrementMinutes: 30,
   maxSlotsPerDay: 2,
   allowAllDay: false,
-  offeredStartMinutes: [8 * 60, 11 * 60, 14 * 60, 17 * 60, 20 * 60],
+  offeredStartMinutes: [8 * 60, 11 * 60, 14 * 60, 17 * 60, 20 * 60, 23 * 60],
   limitedGeneralTurnsPerLocalDay: 30,
   limitedSessionsPerLocalDay: 1,
   limitedGeneralTurnsPerSession: 30,
@@ -57,7 +57,7 @@ export const COACH_POLICY_HARD_LIMITS = {
   maxGraceMinutes: 120,
   maxMaterializationDays: 90,
   maxReminderOffsetMinutes: 1440,
-  maxSlotsPerDay: 5,
+  maxSlotsPerDay: 6,
 } as const;
 
 export function defaultCoachSlots(rhythm: TrainingRhythm): CoachScheduleSlot[] {

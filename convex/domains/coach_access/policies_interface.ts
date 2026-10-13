@@ -12,6 +12,7 @@ import {
 } from "./policy";
 import { requireAdmin } from "../access/authorization";
 import { requireUserId } from "../identity/interface";
+import { COACH_POLICY_KEY, COACH_POLICY_VERSION, SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
 
 const getCurrent = query({
   args: {},
@@ -39,6 +40,36 @@ const seedDefault = internalMutation({
   args: {},
   returns: v.id("coachPolicyDefinitions"),
   handler: async (ctx) => (await getOrSeedActivePolicy(ctx))._id,
+});
+
+const addLateNightToBasePolicy = internalMutation({
+  args: {},
+  returns: v.id("coachPolicyDefinitions"),
+  handler: async (ctx) => {
+    const current = await getOrSeedActivePolicy(ctx);
+    if (current.version >= COACH_POLICY_VERSION) return current._id;
+    const now = Date.now();
+    const settings = validateCoachPolicy({
+      ...current.settings,
+      offeredStartMinutes: SAFE_COACH_POLICY.offeredStartMinutes,
+    });
+    const definitionId = await ctx.db.insert("coachPolicyDefinitions", {
+      policyKey: COACH_POLICY_KEY,
+      version: COACH_POLICY_VERSION,
+      status: "active",
+      settings,
+      activatedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const head = await ctx.db.query("coachPolicyHeads")
+      .withIndex("by_policyKey", (q) => q.eq("policyKey", COACH_POLICY_KEY))
+      .unique();
+    await ctx.db.patch(current._id, { status: "retired", updatedAt: now });
+    await ctx.db.patch(head!._id, { activeDefinitionId: definitionId, version: COACH_POLICY_VERSION, updatedAt: now });
+    await ctx.scheduler.runAfter(0, internal.domains.coach_access.policies_interface.refreshEntitlements, { policyKey: COACH_POLICY_KEY });
+    return definitionId;
+  },
 });
 
 const createDraft = mutation({
@@ -111,6 +142,7 @@ const refreshEntitlements = internalMutation({
 export {
   getCurrent,
   seedDefault,
+  addLateNightToBasePolicy,
   createDraft,
   activate,
   refreshEntitlements,

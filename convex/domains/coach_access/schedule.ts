@@ -22,8 +22,8 @@ export function validateScheduleDraft(
   }
   for (const slot of slots) {
     if (!Number.isInteger(slot.weekday) || slot.weekday < 1 || slot.weekday > 7) throw new ConvexError("Coach weekday is invalid");
-    if (!Number.isInteger(slot.startMinute) || slot.startMinute < 0 || slot.startMinute + allowance.slotDurationMinutes > 24 * 60) {
-      throw new ConvexError("Coach time must fit within the selected day");
+    if (!Number.isInteger(slot.startMinute) || slot.startMinute < 0 || slot.startMinute >= 24 * 60) {
+      throw new ConvexError("Coach time must start within the selected day");
     }
     if (slot.startMinute % allowance.customTimeIncrementMinutes !== 0) throw new ConvexError("Coach time does not match the allowed increment");
   }
@@ -32,10 +32,15 @@ export function validateScheduleDraft(
     if (daySlots.length > allowance.maxSlotsPerDay) {
       throw new ConvexError(`Choose up to ${allowance.maxSlotsPerDay} times per day`);
     }
-    for (let index = 1; index < daySlots.length; index += 1) {
-      if (daySlots[index - 1].startMinute + allowance.slotDurationMinutes > daySlots[index].startMinute) {
-        throw new ConvexError("Coach times on the same day cannot overlap");
-      }
+  }
+  for (let index = 0; index < slots.length; index += 1) {
+    const current = slots[index];
+    const next = slots[(index + 1) % slots.length];
+    const currentStart = (current.weekday - 1) * 1440 + current.startMinute;
+    const nextStart = (next.weekday - 1) * 1440 + next.startMinute
+      + (index === slots.length - 1 ? 7 * 1440 : 0);
+    if (currentStart + allowance.slotDurationMinutes > nextStart) {
+      throw new ConvexError("Coach times cannot overlap, including across midnight");
     }
   }
   if (!allowance.reminderOffsetsMinutes.includes(draft.reminderOffsetMinutes)) {
@@ -55,8 +60,10 @@ export async function materializeSchedule(
   now = Date.now(),
   startLocalDateOverride?: string,
 ) {
-  const startLocalDate = startLocalDateOverride ?? localDateAt(now, schedule.timeZone);
-  const endLocalDate = addLocalDays(startLocalDate, policy.materializationHorizonDays - 1);
+  // Include yesterday so a newly saved late-night window can still be active.
+  const startLocalDate = startLocalDateOverride ?? addLocalDays(localDateAt(now, schedule.timeZone), -1);
+  const horizonDays = policy.materializationHorizonDays + (startLocalDateOverride ? 0 : 1);
+  const endLocalDate = addLocalDays(startLocalDate, horizonDays - 1);
   const activeByDate = new Map<string, Doc<"coachAppointmentOccurrences">[]>();
   const activeBySource = new Map<string, Doc<"coachAppointmentOccurrences">>();
   for (const status of ["scheduled", "attended"] as const) {
@@ -93,10 +100,11 @@ export async function materializeSchedule(
   let inserted = 0;
   let updated = 0;
 
-  for (const localDate of localDateRange(startLocalDate, policy.materializationHorizonDays)) {
+  for (const localDate of localDateRange(startLocalDate, horizonDays)) {
     const daySlots = slotsByWeekday.get(isoWeekday(localDate)) ?? [];
     const desiredKeys = new Set(daySlots.map((slot) => recurrenceKey(localDate, slot.startMinute)));
     for (const current of activeByDate.get(localDate) ?? []) {
+      if (current.endAt <= now) continue;
       const currentKey = recurrenceKey(current.sourceLocalDate, current.sourceStartMinute);
       if (!desiredKeys.has(currentKey)) {
         await ctx.db.patch(current._id, { status: "superseded", updatedAt: now });

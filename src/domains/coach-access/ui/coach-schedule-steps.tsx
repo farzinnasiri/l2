@@ -159,7 +159,7 @@ export function TimeMatrixStep({
       </div>
 
       <TooltipProvider delayDuration={250}>
-        <div className={styles.matrix} role="group" aria-label="Weekly coach availability">
+        <div className={styles.matrix} style={{ "--day-part-count": dayParts.length } as CSSProperties} role="group" aria-label="Weekly coach availability">
           <div className={styles.matrixHeader}>
             <span className={styles.dayHeading}>Day</span>
             {dayParts.map((part) => {
@@ -281,13 +281,13 @@ function DayTimeEditor({
     const options: number[] = [];
     for (
       let minute = 6 * 60;
-      minute + allowance.slotDurationMinutes <= 24 * 60;
+      minute < 24 * 60;
       minute += allowance.customTimeIncrementMinutes
     ) {
       options.push(minute);
     }
     return options;
-  }, [allowance.customTimeIncrementMinutes, allowance.slotDurationMinutes]);
+  }, [allowance.customTimeIncrementMinutes]);
 
   const overlapsAnotherPart = (partId: string, startMinute: number) => selectedParts.some((part) => {
     if (part.id === partId) return false;
@@ -363,6 +363,7 @@ function DayTimeEditor({
                         transition={{ duration: reduceMotion ? 0.01 : 0.16, ease: [0.22, 1, 0.36, 1] }}
                       >
                         {readableTime(start + allowance.slotDurationMinutes)}
+                        {start + allowance.slotDurationMinutes > 24 * 60 && " next day"}
                       </motion.strong>
                     </div>
                   </div>

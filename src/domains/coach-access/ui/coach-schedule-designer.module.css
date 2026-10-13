@@ -413,7 +413,7 @@
 .matrixHeader,
 .matrixRow {
   display: grid;
-  grid-template-columns: minmax(8.5rem, 1.35fr) repeat(5, minmax(4.5rem, 1fr));
+  grid-template-columns: minmax(8.5rem, 1.35fr) repeat(var(--day-part-count), minmax(4.5rem, 1fr));
   align-items: center;
 }
 
@@ -963,7 +963,7 @@
 
   .matrixHeader,
   .matrixRow {
-    grid-template-columns: 3.5rem repeat(5, minmax(0, 1fr));
+    grid-template-columns: 3.5rem repeat(var(--day-part-count), minmax(0, 1fr));
   }
 
   .matrixHeader {
@@ -1139,7 +1139,7 @@
 
   .matrixHeader,
   .matrixRow {
-    grid-template-columns: 2.75rem repeat(5, minmax(0, 1fr));
+    grid-template-columns: 2.75rem repeat(var(--day-part-count), minmax(0, 1fr));
   }
 
   .dayShort {

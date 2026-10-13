@@ -1,5 +1,5 @@
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
@@ -87,6 +87,45 @@ async function account() {
 }
 
 describe("coach schedule persistence", () => {
+  it("opens a newly saved late-night appointment after midnight and closes it at its end", async () => {
+    vi.setSystemTime(Date.parse("2026-07-13T22:30:00Z"));
+    const { t, learningProfileId } = await account();
+    await t.mutation(api.domains.coach_access.availability_interface.saveRecurringSchedule, {
+      learningProfileId,
+      draft: {
+        timeZone: "Europe/Rome",
+        weeklySlots: [
+          { weekday: 1, startMinute: 23 * 60 },
+          { weekday: 3, startMinute: 23 * 60 },
+        ],
+        notificationsEnabled: true,
+        reminderOffsetMinutes: 30,
+      },
+    });
+    const status = await t.query(api.domains.coach_access.availability_interface.getStatus, {
+      learningProfileId,
+      presentationNow: Date.now(),
+    });
+    expect(status).toMatchObject({
+      state: "available",
+      activeAppointment: {
+        localDate: "2026-07-13",
+        startAt: Date.parse("2026-07-13T21:00:00Z"),
+        endAt: Date.parse("2026-07-14T00:00:00Z"),
+      },
+      capabilities: { reading_lab_start: { allowed: true } },
+    });
+    const ended = await t.query(api.domains.coach_access.availability_interface.getStatus, {
+      learningProfileId,
+      presentationNow: Date.parse("2026-07-14T00:00:00Z"),
+    });
+    expect(ended).toMatchObject({
+      state: "limited",
+      activeAppointment: null,
+      capabilities: { reading_lab_start: { allowed: false } },
+    });
+  });
+
   it("presents adjacent appointments as one continuous availability window", async () => {
     const { t, userId, learningProfileId } = await account();
     const now = Date.parse("2026-07-16T12:00:00Z");

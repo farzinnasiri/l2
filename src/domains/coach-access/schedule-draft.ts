@@ -1,4 +1,4 @@
-import { MoonStar, Sun, SunMedium, Sunrise, Sunset } from "lucide-react";
+import { Moon, MoonStar, Sun, SunMedium, Sunrise, Sunset } from "lucide-react";
 import type { CoachScheduleDraft } from "@/domains/coach-access/model";
 
 export type ScheduleDesignerAllowance = {
@@ -45,6 +45,7 @@ const DEFAULT_DAY_PARTS: DayPart[] = [
   { id: "pm", label: "Afternoon", shortLabel: "PM", sentenceLabel: "in the afternoon", startMinute: 14 * 60, icon: Sun },
   { id: "eve", label: "Evening", shortLabel: "Eve", sentenceLabel: "in the evening", startMinute: 17 * 60, icon: Sunset },
   { id: "late", label: "Late", shortLabel: "Late", sentenceLabel: "late at night", startMinute: 20 * 60, icon: MoonStar },
+  { id: "night", label: "Late night", shortLabel: "Night", sentenceLabel: "after 11 PM", startMinute: 23 * 60, icon: Moon },
 ];
 
 export const SUGGESTED_DAYS: Record<number, number[]> = {
@@ -77,9 +78,9 @@ export const FRONTEND_PREVIEW_ALLOWANCE: ScheduleDesignerAllowance = {
 };
 
 export function dayPartsForAllowance(allowance: ScheduleDesignerAllowance): DayPart[] {
-  return DEFAULT_DAY_PARTS.map((part, index) => ({
-    ...part,
-    startMinute: allowance.offeredStartMinutes[index] ?? part.startMinute,
+  return allowance.offeredStartMinutes.map((startMinute, index) => ({
+    ...DEFAULT_DAY_PARTS[index],
+    startMinute,
   }));
 }
 

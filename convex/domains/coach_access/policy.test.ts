@@ -18,7 +18,7 @@ describe("coach policy safety bounds", () => {
     })).toThrow("Per-session limited turns");
     expect(() => validateCoachPolicy({
       ...SAFE_COACH_POLICY,
-      offeredStartMinutes: [8 * 60, 11 * 60, 15 * 60, 18 * 60, 21 * 60],
+      offeredStartMinutes: [8 * 60, 11 * 60, 15 * 60, 18 * 60, 21 * 60, 23 * 60],
     })).toThrow("continuous sequence");
   });
 });

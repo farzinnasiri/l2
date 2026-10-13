@@ -415,7 +415,7 @@ const rescheduleAppointment = mutation({
     if (!entitlement.unrestricted && recent.length >= entitlement.settings.reschedulesPerRollingWeek) throw new ConvexError({ code: "COACH_RESCHEDULE_LIMIT" });
     const today = localDateAt(now, schedule.timeZone);
     if (args.targetLocalDate < today || args.targetLocalDate > addLocalDays(today, entitlement.settings.rescheduleHorizonDays)) throw new ConvexError("Choose a date within the reschedule window");
-    if (args.targetStartMinute % entitlement.settings.timeIncrementMinutes !== 0 || args.targetStartMinute < 0 || args.targetStartMinute + entitlement.settings.slotMinutes > 1440) throw new ConvexError("Choose a valid appointment time");
+    if (!Number.isInteger(args.targetStartMinute) || args.targetStartMinute % entitlement.settings.timeIncrementMinutes !== 0 || args.targetStartMinute < 0 || args.targetStartMinute >= 1440) throw new ConvexError("Choose a valid appointment time");
     const startAt = instantForLocal(args.targetLocalDate, args.targetStartMinute, schedule.timeZone);
     if (startAt <= now) throw new ConvexError("Choose a future appointment time");
     const endAt = startAt + entitlement.settings.slotMinutes * 60_000;
