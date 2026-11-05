@@ -35,7 +35,7 @@ async function setupPartner(ctx: ActionCtx, partner: Doc<"partners">, accessPlan
       sessionId: String(partner._id), properties: { "partner.kind": partner.kind, "partner.language": partner.language,
         ...(partner.personalityProfile ? { "partner.personality_type": partner.personalityProfile.type } : {}) } },
     async () => await structuredOutput(partnerSetupSchema, partnerSetupPrompt(partner, userName),
-      { model: "partnerSetup", name: "partner_setup", reasoningEffort: "high", accessPlanKey }));
+      { model: "partnerSetup", name: "partner_setup", accessPlanKey }));
     await ctx.runMutation(internal.domains.practice_partners.interface.advanceSetup, {
       partnerId: partner._id, requestId: partner.generationRequestId, step: "opening",
     });
@@ -94,7 +94,7 @@ export const edit = action({
             role: message.role, content: partnerMessageText(message.content),
           })))}` },
         ],
-        { model: "partnerSetup", name: "partner_edit", reasoningEffort: "high", accessPlanKey: profile.accessPlanKey }));
+        { model: "partnerSetup", name: "partner_edit", accessPlanKey: profile.accessPlanKey }));
     }
     await ctx.runMutation(internal.domains.practice_partners.interface.finishEdit, {
       partnerId, expectedUpdatedAt: partner.updatedAt, values,

@@ -129,7 +129,6 @@ Write labels, slot prompts, and slot instructions in concise natural English. Wr
     },
   ], {
     model: "productionAssistance",
-    reasoningEffort: "none",
     maxTokens: 700,
     name: "production_assistance_next_step",
     accessPlanKey: input.profile.accessPlanKey,
@@ -174,7 +173,6 @@ export async function checkDraft(input: PromptInput): Promise<DraftCheckAssistan
     { role: "user", content: context },
   ], {
     model: "productionAssistance",
-    reasoningEffort: "none",
     maxTokens: 400,
     name: "production_assistance_check",
     accessPlanKey: input.profile.accessPlanKey,
@@ -210,7 +208,6 @@ Required-input text must connect naturally to the learner's answer, contain no t
     { role: "user", content: `${context}\n\nWhat the learner wants to say:\n${input.meaning}` },
   ], {
     model: "productionAssistance",
-    reasoningEffort: "none",
     maxTokens: 900,
     name: "production_assistance_express_meaning",
     accessPlanKey: input.profile.accessPlanKey,

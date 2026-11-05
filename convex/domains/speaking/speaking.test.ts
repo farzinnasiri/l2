@@ -381,15 +381,15 @@ describe("Speaking Session admission and settlement", () => {
 
     await expect(t.mutation(
       internal.domains.speaking.interface._recordBackendUsage,
-      usage("resp-spend-1", 0.008),
+      usage("resp-spend-1", 0.125),
     )).resolves.toEqual({ inserted: true, shouldClose: false });
     await expect(t.mutation(
       internal.domains.speaking.interface._recordBackendUsage,
-      usage("resp-spend-2", 0.007),
+      usage("resp-spend-2", 0.03125),
     )).resolves.toEqual({ inserted: true, shouldClose: true });
     await expect(t.mutation(
       internal.domains.speaking.interface._recordBackendUsage,
-      usage("resp-spend-2", 0.007),
+      usage("resp-spend-2", 0.03125),
     )).resolves.toEqual({ inserted: false, shouldClose: true });
 
     const state = await t.run(async (ctx) => ({
@@ -397,7 +397,7 @@ describe("Speaking Session admission and settlement", () => {
       usage: await ctx.db.query("speakingBackendUsage").collect(),
     }));
     expect(state.session).toMatchObject({
-      delegatedSpendUsd: 0.015,
+      delegatedSpendUsd: 0.15625,
       delegatedResponseCount: 2,
     });
     expect(state.session?.delegatedSpendGuardTriggeredAt).toBeTypeOf("number");

@@ -2,7 +2,7 @@ import type { Doc } from "../../_generated/dataModel";
 
 export const SPEAKING_POLICY_VERSION = "speaking-v3";
 export const SPEAKING_PROMPT_VERSION = "live-speaking-v4";
-export const SPEAKING_MODEL_VERSION = "gpt-live-1+luna6-low-v2";
+export const SPEAKING_MODEL_VERSION = "gpt-live-1+terra61-low-v1";
 export const SPEAKING_OPEN_CONVERSATION_TARGET_SECONDS = 300;
 export const SPEAKING_ACTIVITY_SECONDS = 180;
 export const SPEAKING_MINIMUM_START_SECONDS = 60;
@@ -14,8 +14,10 @@ export const SPEAKING_PILOT_CONCURRENCY = 2;
 export const SPEAKING_RECONCILIATION_ATTEMPTS = 3;
 export const SPEAKING_RECONCILIATION_RETRY_MS = 15_000;
 export const SPEAKING_OBSERVATION_DRAIN_MS = 15_000;
-export const SPEAKING_DELEGATED_SPEND_LIMIT_USD = 0.02;
-export const SPEAKING_DELEGATED_IN_FLIGHT_ALLOWANCE_USD = 0.005;
+// Terra lists at about ten times Luna's token price. The cap keeps the same
+// amount of delegated language help before a live call closes.
+export const SPEAKING_DELEGATED_SPEND_LIMIT_USD = 0.2;
+export const SPEAKING_DELEGATED_IN_FLIGHT_ALLOWANCE_USD = 0.05;
 
 export function delegatedSpendRequiresClose(observedSpendUsd: number) {
   return observedSpendUsd >= (

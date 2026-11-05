@@ -62,6 +62,10 @@ function getOpenRouterApiKey(): string {
   return apiKey;
 }
 
+function isGpt6Family(model: string) {
+  return /^gpt-6(?:[.-]|$)/i.test(model);
+}
+
 function modelSupportsTemperature(model: string) {
   return model !== "chat-latest" && !/^(gpt-[56]|o[134])(?:[.-]|$)/i.test(model);
 }
@@ -108,7 +112,7 @@ function openAiModelOptions(
       : {}),
     ...tokenOptions,
     // LangChain may not recognize newly released GPT-6 variants yet.
-    ...(route.model.startsWith("gpt-6-") && effort
+    ...(isGpt6Family(route.model) && effort
       ? { modelKwargs: { ...tokenOptions.modelKwargs, reasoning_effort: effort } }
       : {}),
     ...(effort ? { reasoning: { effort } } : {}),
@@ -143,7 +147,7 @@ function createModel(
     return new ChatOpenAI({
       apiKey: getOpenAIApiKey(), model: route.model, useResponsesApi: true,
       reasoning: { effort },
-      ...(route.model.startsWith("gpt-6-") && effort
+      ...(isGpt6Family(route.model) && effort
         ? { modelKwargs: { reasoning: { effort } } }
         : {}),
       maxTokens: options.maxTokens,
@@ -281,7 +285,7 @@ export async function structuredOutput<T extends z.ZodType>(
       temperature,
       maxTokens: options.maxTokens,
       reasoningEffort: options.reasoningEffort,
-      useResponsesApi: modelRoute.provider === "openai" && modelRoute.model.startsWith("gpt-6-"),
+      useResponsesApi: modelRoute.provider === "openai" && isGpt6Family(modelRoute.model),
       timeoutMs: options.timeoutMs,
       maxRetries: options.maxRetries,
     });

@@ -53,75 +53,54 @@ export type AiModelPolicy = {
   imageWorkloads: Record<AiImageWorkload, AiModelRoute>;
 };
 
-const LUNA_NONE = {
+// Low is Terra's fast cost-efficient setting: most of the quality gain over
+// no reasoning, with about 1.5s to the first token. Medium is for review and
+// planning. Higher efforts wait much longer for little gain on language work.
+const TERRA_LOW = {
   provider: "openai",
-  model: "gpt-6-luna",
-  reasoningEffort: "none",
-} as const satisfies AiModelRoute;
-
-const LUNA_LOW = {
-  provider: "openai",
-  model: "gpt-6-luna",
+  model: "gpt-6.1-terra",
   reasoningEffort: "low",
 } as const satisfies AiModelRoute;
 
-const LUNA_MEDIUM = {
+const TERRA_MEDIUM = {
   provider: "openai",
-  model: "gpt-6-luna",
-  reasoningEffort: "medium",
-} as const satisfies AiModelRoute;
-
-const LUNA_HIGH = {
-  provider: "openai",
-  model: "gpt-6-luna",
-  reasoningEffort: "high",
-} as const satisfies AiModelRoute;
-
-const SOL_LOW = {
-  provider: "openai",
-  model: "gpt-6-sol",
-  reasoningEffort: "low",
-} as const satisfies AiModelRoute;
-
-const SOL_MEDIUM = {
-  provider: "openai",
-  model: "gpt-6-sol",
+  model: "gpt-6.1-terra",
   reasoningEffort: "medium",
 } as const satisfies AiModelRoute;
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 12,
+  version: 13,
   textFallback: {
     provider: "openai",
     model: "chat-latest",
   },
   workloads: {
-    generalConversation: SOL_LOW,
-    learningPlan: SOL_MEDIUM,
-    contextualCoach: LUNA_NONE,
-    productionAssistance: LUNA_NONE,
-    guidedLearning: LUNA_LOW,
-    guidedLearningReviewer: LUNA_MEDIUM,
-    guidedLearningLessonNotes: LUNA_NONE,
-    readingCoach: LUNA_NONE,
-    roleplayLive: LUNA_NONE,
-    roleplayCoach: LUNA_NONE,
-    translation: LUNA_NONE,
-    meaningGeneration: LUNA_NONE,
-    termPreparation: LUNA_LOW,
-    practiceDistractors: LUNA_NONE,
-    roleplaySuggestion: LUNA_NONE,
-    dailyReading: LUNA_LOW,
-    roleplayScenario: LUNA_LOW,
-    roleplayPromptCompiler: LUNA_NONE,
-    roleplayReviewer: LUNA_MEDIUM,
-    readingPlanner: LUNA_LOW,
-    readingWriter: LUNA_LOW,
-    readingReviewer: LUNA_MEDIUM,
-    readingStructurer: LUNA_MEDIUM,
-    readingOrientation: LUNA_NONE,
-    appointmentReminderCopy: LUNA_NONE,
+    generalConversation: TERRA_LOW,
+    learningPlan: TERRA_MEDIUM,
+    contextualCoach: TERRA_LOW,
+    productionAssistance: TERRA_LOW,
+    guidedLearning: TERRA_LOW,
+    guidedLearningReviewer: TERRA_MEDIUM,
+    guidedLearningLessonNotes: TERRA_LOW,
+    readingCoach: TERRA_LOW,
+    roleplayLive: TERRA_LOW,
+    roleplayCoach: TERRA_LOW,
+    translation: TERRA_LOW,
+    meaningGeneration: TERRA_LOW,
+    termPreparation: TERRA_LOW,
+    practiceDistractors: TERRA_LOW,
+    roleplaySuggestion: TERRA_LOW,
+    dailyReading: TERRA_LOW,
+    roleplayScenario: TERRA_LOW,
+    roleplayPromptCompiler: TERRA_LOW,
+    roleplayReviewer: TERRA_MEDIUM,
+    readingPlanner: TERRA_LOW,
+    readingWriter: TERRA_LOW,
+    readingReviewer: TERRA_MEDIUM,
+    readingStructurer: TERRA_MEDIUM,
+    readingOrientation: TERRA_LOW,
+    appointmentReminderCopy: TERRA_LOW,
     // PDF import currently depends on OpenRouter's file-parser plugin. Keep this
     // non-OpenAI workload on OpenRouter until the import adapter moves to the
     // OpenAI Responses file-input API.
@@ -129,14 +108,14 @@ export const STANDARD_AI_MODEL_POLICY = {
       provider: "openrouter",
       model: "google/gemini-3.1-flash-lite",
     },
-    sceneDescriptionPlanner: LUNA_LOW,
-    sceneDescriptionCoach: LUNA_NONE,
-    sceneDescriptionReviewer: LUNA_MEDIUM,
-    speakingDelegation: LUNA_LOW,
-    phrasePack: LUNA_LOW,
-    partnerSetup: LUNA_HIGH,
-    partnerReply: LUNA_LOW,
-    assessmentReviewer: SOL_MEDIUM,
+    sceneDescriptionPlanner: TERRA_LOW,
+    sceneDescriptionCoach: TERRA_LOW,
+    sceneDescriptionReviewer: TERRA_MEDIUM,
+    speakingDelegation: TERRA_LOW,
+    phrasePack: TERRA_LOW,
+    partnerSetup: TERRA_MEDIUM,
+    partnerReply: TERRA_LOW,
+    assessmentReviewer: TERRA_MEDIUM,
   },
   imageWorkloads: {
     sceneDescriptionImage: {

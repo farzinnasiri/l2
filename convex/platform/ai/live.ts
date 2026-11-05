@@ -183,8 +183,8 @@ export function parseBackendUsage(value: unknown) {
     Math.max(0, number(inputDetails?.cached_tokens) ?? 0),
   );
   const outputTokens = Math.max(0, number(usage.output_tokens) ?? 0);
-  const model = string(response?.model) ?? "gpt-6-luna";
-  const newLuna = model === "gpt-6-luna";
+  const model = string(response?.model) ?? "gpt-6.1-terra";
+  const pricing = delegatedUsagePricing(model);
   return {
     responseId,
     model,
@@ -195,12 +195,22 @@ export function parseBackendUsage(value: unknown) {
     reasoningTokens: Math.max(0, number(outputDetails?.reasoning_tokens) ?? 0),
     outcome: type.replace("response.", ""),
     estimatedCostUsd: (
-      Math.max(0, inputTokens - cachedInputTokens) * (newLuna ? 0.1 : 0.2)
-      + cachedInputTokens * (newLuna ? 0.01 : 0.02)
-      + outputTokens * (newLuna ? 0.5 : 1.2)
+      Math.max(0, inputTokens - cachedInputTokens) * pricing.input
+      + cachedInputTokens * pricing.cachedInput
+      + outputTokens * pricing.output
     ) / 1_000_000,
-    pricingVersion: newLuna ? "2026-09-23-luna6-standard" : "2026-09-13-standard",
+    pricingVersion: pricing.pricingVersion,
   };
+}
+
+function delegatedUsagePricing(model: string) {
+  if (model === "gpt-6.1-terra" || model.startsWith("gpt-6.1-terra-")) {
+    return { input: 1, cachedInput: 0.05, output: 5, pricingVersion: "2026-10-26-terra61-standard" };
+  }
+  if (model === "gpt-6-luna") {
+    return { input: 0.1, cachedInput: 0.01, output: 0.5, pricingVersion: "2026-09-23-luna6-standard" };
+  }
+  return { input: 0.2, cachedInput: 0.02, output: 1.2, pricingVersion: "2026-09-13-standard" };
 }
 
 export function liveEventType(value: unknown) {
