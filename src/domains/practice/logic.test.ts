@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { generateTasks } from "./logic";
+import { generateTasks, withRecallOptions, type PracticeTask } from "./logic";
 import { termId, type Term } from "../vocabulary/model";
 
 function makeTerm(index: number): Term {
@@ -34,6 +34,33 @@ describe("practice task generation", () => {
     const tasks = generateTasks([term], "two-examples");
 
     expect(new Set(tasks.map((task) => task.exampleIndex))).toEqual(new Set([0, 1]));
+  });
+
+  it("keeps the saved example indices when blank examples are skipped", () => {
+    const term = makeTerm(0);
+    term.meanings[0].examples.unshift({ text: "", translation: "" });
+    term.meanings[0].examples.push({ text: "I will use term0 tomorrow.", translation: "Another context" });
+    const tasks = generateTasks([term], "blank-example");
+    expect(new Set(tasks.map((task) => task.exampleIndex))).toEqual(new Set([1, 2]));
+    for (const task of tasks) {
+      expect(task.term.meanings[task.meaningIndex].examples[task.exampleIndex].text).not.toBe("");
+    }
+  });
+
+  it("uses only supplied recall alternatives and falls back to listening when none are usable", () => {
+    const term = makeTerm(0);
+    const task: PracticeTask = {
+      id: "recall", term, meaningIndex: 0, exampleIndex: 0, type: "context-inference",
+    };
+    const withChoices = withRecallOptions(task, ["alternative", "ALTERNATIVE", " TERM0 ", "-"]);
+    expect(withChoices.type).toBe("context-inference");
+    if (withChoices.type === "context-inference") {
+      expect(new Set(withChoices.options)).toEqual(new Set(["term0", "alternative"]));
+    }
+    expect(withRecallOptions(task, ["TERM0", "-", " "])).toMatchObject({
+      id: "recall", type: "audio-recall", response: "typing",
+      audioText: term.meanings[0].examples[0].text,
+    });
   });
 
   it("keeps short sessions varied without requiring every audio variation", () => {

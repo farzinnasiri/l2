@@ -1,0 +1,47 @@
+import { expect, it } from "vitest";
+import { makeFunctionReference } from "convex/server";
+import { api } from "../../_generated/api";
+import { createEverydayJourneyFixture, insertEverydayCatalogBand } from "./everyday_journey.fixture";
+
+const revise = makeFunctionReference<"mutation">("domains/vocabulary/catalog_maintenance_interface:reviseItalianExamples");
+
+it("previews and applies reviewed Italian content while preserving learner edits and SRS state", async () => {
+  const { t, learner, learningProfileId } = await createEverydayJourneyFixture();
+  await insertEverydayCatalogBand(t, 1);
+  await learner.mutation(api.domains.vocabulary.everyday_journey.activate, { learningProfileId });
+  const snapshot = await t.run(async (ctx) => {
+    const catalog = await ctx.db.query("termCatalogEntries").collect();
+    const terms = await ctx.db.query("terms").collect();
+    await ctx.db.patch(terms[0]._id, { status: 3, reviewCount: 9, favorite: true, notes: "Keep this note" });
+    await ctx.db.patch(terms[1]._id, { meanings: [{ translation: "Learner's own meaning", examples: [] }] });
+    return { entry: catalog[0], termId: terms[0]._id, customizedTermId: terms[1]._id };
+  });
+  const args = {
+    dryRun: true,
+    paginationOpts: { cursor: null, numItems: 100 },
+    revisions: [{
+      id: snapshot.entry._id,
+      before: { meaning: snapshot.entry.meaning, examples: snapshot.entry.examples },
+      after: {
+        meaning: "reviewed meaning",
+        examples: [{ contextPhrase: "Reviewed sentence.", contextTranslation: "Reviewed translation." }],
+        meanings: [{ translation: "reviewed meaning", grammaticalContext: "Reviewed context", examples: [{ text: "Reviewed sentence.", translation: "Reviewed translation." }] }],
+      },
+    }],
+  };
+  expect(await t.mutation(revise, args)).toMatchObject({ catalogUpdated: 1, termsUpdated: 1, customizedTermsSkipped: 1 });
+  expect(await t.run(async (ctx) => (await ctx.db.get(snapshot.entry._id))?.meaning)).toBe(snapshot.entry.meaning);
+  await expect(t.mutation(revise, { ...args, dryRun: false, revisions: [{ ...args.revisions[0], before: { ...args.revisions[0].before, meaning: "stale review" } }] }))
+    .rejects.toThrow("changed since review");
+  expect(await t.mutation(revise, { ...args, dryRun: false })).toMatchObject({ catalogUpdated: 1, termsUpdated: 1 });
+  expect(await t.mutation(revise, { ...args, dryRun: false })).toMatchObject({ catalogUpdated: 0, termsUpdated: 0 });
+  const terms = await t.run(async (ctx) => ({
+    updated: await ctx.db.get(snapshot.termId),
+    customized: await ctx.db.get(snapshot.customizedTermId),
+  }));
+  expect(terms.updated).toMatchObject({
+    status: 3, reviewCount: 9, favorite: true, notes: "Keep this note",
+    meanings: args.revisions[0].after.meanings,
+  });
+  expect(terms.customized?.meanings).toEqual([{ translation: "Learner's own meaning", examples: [] }]);
+});

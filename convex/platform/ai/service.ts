@@ -20,11 +20,11 @@ import {
   type AiUsage,
 } from "../observability/ai_telemetry_core";
 import { TTS_AUDIO_FORMAT } from "../../../src/platform/audio/encoding";
-import { shuffleRandomly } from "../../../src/platform/random/shuffle";
 import {
   contextAwareMeaningPrompt,
   contextAwareMeaningSchema,
 } from "../../domains/vocabulary/prompts/context-aware-meaning.prompt";
+import { recallDistractorsPrompt } from "../../domains/practice/prompts/distractors.prompt";
 
 export type TranslationResult = {
   termTranslation: string;
@@ -727,27 +727,19 @@ For each meaning, include:
 };
 
 const distractorSchema = z.object({
-  distractors: z.array(z.string()).length(3),
+  distractors: z.array(z.string()).max(3),
 });
 
 export async function generateDistractors(
   correctTerm: string,
-  contextPhrase: string,
+  context: { text?: string; translation: string },
   language: string,
   accessPlanKey?: string,
 ): Promise<string[]> {
   try {
     const result = await structuredOutput(
       distractorSchema,
-      `
-You are helping create a language learning quiz. Given a sentence with a missing word, generate 3 plausible but INCORRECT alternative words.
-
-Language: ${language}
-Sentence: "${contextPhrase}"
-Correct word: "${correctTerm}"
-
-The distractors must be real ${language} words, grammatically plausible, clearly different in meaning, and appropriate for learners.
-`.trim(),
+      recallDistractorsPrompt({ term: correctTerm, language, context: context.text, translation: context.translation }),
       {
         model: "practiceDistractors",
         temperature: 0.5,
@@ -755,10 +747,10 @@ The distractors must be real ${language} words, grammatically plausible, clearly
         accessPlanKey,
       },
     );
-    return shuffleRandomly([correctTerm, ...result.distractors]);
+    return result.distractors;
   } catch (error) {
     console.error("Failed to generate distractors:", error);
-    return shuffleRandomly([correctTerm, "-", "-", "-"]);
+    return [];
   }
 }
 

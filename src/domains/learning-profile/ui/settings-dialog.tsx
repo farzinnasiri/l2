@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, type ReactNode } from "react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -649,6 +650,13 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                         </Button>
                     </div>
                 </DialogFooter>
+                )}
+                {!editingInterests && (
+                    <div className="flex shrink-0 items-center justify-center gap-2 text-xs text-muted-foreground">
+                        <span>Made by</span>
+                        <Image src="/brand/ooof-labs/ooof-labs-petrol.svg" alt="ooof labs" width={573} height={173} className="h-auto w-36 dark:hidden" />
+                        <Image src="/brand/ooof-labs/ooof-labs-white.svg" alt="ooof labs" width={573} height={173} className="hidden h-auto w-36 dark:block" />
+                    </div>
                 )}
             </DialogContent>
         </Dialog>

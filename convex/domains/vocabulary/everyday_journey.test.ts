@@ -131,6 +131,19 @@ describe("Everyday 1000 Journey", () => {
     await insertEverydayCatalogBand(t, 1);
     await t.run(async (ctx) => {
       const now = Date.now();
+      const catalog = await ctx.db.query("termCatalogEntries").collect();
+      await ctx.db.patch(catalog[1]._id, {
+        examples: [1, 2, 3].map((index) => ({
+          contextPhrase: `p1-term-2 situation ${index}.`,
+          contextTranslation: `Situation ${index}`,
+        })),
+      });
+      await ctx.db.patch(catalog[2]._id, {
+        meanings: [
+          { translation: "one sense", grammaticalContext: "A contextual use", examples: [{ text: "First context", translation: "First meaning" }] },
+          { translation: "another sense", grammaticalContext: "A different use", examples: [{ text: "Second context", translation: "Second meaning" }] },
+        ],
+      });
       await ctx.db.insert("terms", {
         learningProfileId,
         language: "it",
@@ -153,6 +166,9 @@ describe("Everyday 1000 Journey", () => {
     const terms = await t.run(async (ctx) => ctx.db.query("terms").collect());
 
     expect(terms).toHaveLength(10);
+    expect(terms.find((term) => term.term === "p1-term-2")?.meanings[0].examples).toHaveLength(3);
+    expect(terms.find((term) => term.term === "p1-term-3")?.meanings.map((meaning) => meaning.translation))
+      .toEqual(["one sense", "another sense"]);
     expect(journey.bands[0]).toMatchObject({ introduced: 10, mastered: 1 });
     expect(terms.find((term) => term.term === "p1-term-1")).toMatchObject({
       catalogTrack: "everyday_1000",

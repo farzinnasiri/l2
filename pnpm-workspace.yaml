@@ -1,0 +1,8 @@
+# Each package root installs independently and shares pnpm's content-addressable store.
+packages: []
+allowBuilds:
+  "core-js": false
+  "esbuild": true
+  "fsevents": false
+  "sharp": true
+  "unrs-resolver": true

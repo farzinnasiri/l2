@@ -126,6 +126,17 @@ Term preparation is in `convex/domains/vocabulary/prompts/`:
 - `preparation.prompt.ts` - one-pass, profile-aware selection of the learner's initial Term set
 - `context-aware-meaning.prompt.ts` - resolves a selected learning-language span and returns its English meaning, usage note, and full context translation
 
+Practice recall alternatives are authored in
+`convex/domains/practice/prompts/distractors.prompt.ts`; model execution remains
+in `convex/platform/ai/service.ts`. The prompt receives the displayed meaning
+and context so valid alternatives are not deliberately used as distractors.
+
+Reviewed Italian teaching-reference corrections live in
+`src/domains/guided-learning/italian-authoring-review.json`. Apply them to the
+generated authoring with
+`node scripts/generate-guided-learning-authoring.mjs --apply-italian-review`.
+The generation script also reapplies them after model generation.
+
 ## Coach Access
 
 Appointment reminder copy is in `convex/domains/coach_access/prompts/`:

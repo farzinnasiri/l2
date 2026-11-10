@@ -43,7 +43,7 @@ make dev
 make lint
 make test
 make build
-npx convex dev
+pnpm exec convex dev
 ```
 
 ### Local development URL
@@ -51,16 +51,16 @@ npx convex dev
 - Start the frontend with `make dev`; the Makefile runs it through Portless.
 - Open `https://l2.localhost`; treat this as the canonical browser URL for local QA.
 - Do not choose or hard-code a localhost port. Portless assigns the internal port and keeps this project's browser origin isolated from the other local apps.
-- Keep `make dev` running for the duration of browser testing. Use the direct `npm run dev` command only when specifically diagnosing Portless itself.
+- Keep `make dev` running for the duration of browser testing. Use the direct `pnpm run dev` command only when specifically diagnosing Portless itself.
 
 ## Deployment
 
 - L2 currently has no active production backend. The active backend is the Convex development deployment `dev:impressive-jay-592`, including for `myl2.app`.
-- In this repository, "deploy" or "sync the backend" means deploy to that development environment with `npx convex dev --once`.
-- Do not run `npx convex deploy` or target the unused `prod:aware-salamander-508` deployment unless the user explicitly authorizes a production deployment in the current conversation.
+- In this repository, "deploy" or "sync the backend" means deploy to that development environment with `pnpm exec convex dev --once`.
+- Do not run `pnpm exec convex deploy` or target the unused `prod:aware-salamander-508` deployment unless the user explicitly authorizes a production deployment in the current conversation.
 - Treat `main` as the code source of truth for the deployed frontend and development backend. If development is intentionally deployed from uncommitted code, report that divergence explicitly.
 
-`npm run build` intentionally uses webpack through the package script. Do not
+`pnpm run build` intentionally uses webpack through the package script. Do not
 change build tooling casually.
 
 ## Ground Rules
@@ -167,8 +167,8 @@ Current test users: test1+clerk_test@example.com -> italian
 For ordinary code changes, run:
 
 ```bash
-npm run lint
-npm run build
+pnpm run lint
+pnpm run build
 ```
 
 Current lint has warnings in existing code. Do not expand the warning set. If a
@@ -208,6 +208,14 @@ how to correctly use Convex APIs and patterns. The file contains rules that
 override what you may have learned about Convex from training data.
 
 Convex agent skills for common tasks can be installed by running
-`npx convex ai-files install`.
+`pnpm exec convex ai-files install`.
 
 <!-- convex-ai-end -->
+
+## Package manager
+
+Use pnpm 12.16.1, pinned in `package.json`. Run `make install` to install the
+locked dependencies with `pnpm install --frozen-lockfile`. Commit `pnpm-lock.yaml`
+when changing dependencies. Keep each package root independent; pnpm shares package
+contents through its global store. Do not commit `node_modules` or create npm/yarn
+lockfiles. Dependency build permissions live in `pnpm-workspace.yaml`.

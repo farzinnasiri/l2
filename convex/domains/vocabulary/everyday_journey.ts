@@ -4,6 +4,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "../../_generat
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { validatedLocalDate } from "../../platform/time/local_calendar";
+import { catalogMeanings } from "./meanings";
 import {
   completeCurrentEverydayJourneyActivity,
   ensureEverydayJourneyActivityForDate,
@@ -207,19 +208,12 @@ async function importStep(
       continue;
     }
 
-    const firstExample = entry.examples[0];
     await ctx.db.insert("terms", {
       learningProfileId: learningProfile._id,
       language: learningProfile.language,
       term: entry.term,
       termLower: entry.termLower,
-      meanings: [{
-        translation: entry.meaning,
-        examples: [{
-          text: firstExample.contextPhrase,
-          translation: firstExample.contextTranslation,
-        }],
-      }],
+      meanings: catalogMeanings(entry),
       notes: "",
       favorite: false,
       isArchived: false,

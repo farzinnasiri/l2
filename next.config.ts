@@ -11,6 +11,19 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: process.cwd(),
   },
+  webpack(config, { dev }) {
+    // Keep local production caches small without changing the CI cache policy.
+    if (
+      !dev &&
+      !process.env.CI &&
+      config.cache &&
+      typeof config.cache === "object" &&
+      config.cache.type === "filesystem"
+    ) {
+      config.cache.compression = "gzip";
+    }
+    return config;
+  },
 };
 
 export default withPWA(nextConfig);

@@ -63,8 +63,8 @@ export function generateTasks(terms: Term[], sessionSeed: string): PracticeTask[
         // situations for the same meaning.
         const contextualExamples = term.meanings.flatMap((meaning, meaningIndex) =>
             meaning.examples
-                .filter((example) => example.text.trim())
-                .map((example, exampleIndex) => ({ meaning, meaningIndex, example, exampleIndex })));
+                .map((example, exampleIndex) => ({ meaning, meaningIndex, example, exampleIndex }))
+                .filter(({ example }) => example.text.trim()));
 
         // If we have context, pick two (potentially different) meanings.
         // If not, fallback to the first meaning.
@@ -137,4 +137,30 @@ export function practiceTaskVariation(task: PracticeTask): string {
     if (task.type === 'sentence-scramble') return task.variation;
     if (task.type === 'audio-recall') return task.response;
     return task.type === 'context-inference' ? 'context' : 'meaning';
+}
+
+export function withRecallOptions(task: PracticeTask, distractors: string[]): PracticeTask {
+    if (task.type !== "context-inference" && task.type !== "meaning-recall") return task;
+    const correct = task.term.term.trim();
+    const unique = new Map([[correct.toLocaleLowerCase(), correct]]);
+    for (const candidate of distractors) {
+        const text = candidate.trim();
+        if (text && !/^[-–—]+$/.test(text) && !unique.has(text.toLocaleLowerCase())) {
+            unique.set(text.toLocaleLowerCase(), text);
+        }
+    }
+    if (unique.size > 1) {
+        return { ...task, options: shuffleDeterministically([...unique.values()].slice(0, 4), `${task.id}:options`) };
+    }
+    // Use the existing listening task when no safe closed choice is available.
+    const example = task.term.meanings[task.meaningIndex].examples[task.exampleIndex];
+    return {
+        id: task.id,
+        term: task.term,
+        meaningIndex: task.meaningIndex,
+        exampleIndex: task.exampleIndex,
+        type: "audio-recall",
+        audioText: example?.text.trim() || correct,
+        response: "typing",
+    };
 }

@@ -158,6 +158,8 @@ REQUIREMENTS FOR THE SITUATION:
 - The in-scene characters are regular people inside their own world. They must not know about any product, practice mode, or outside framing.
 - The coach is separate and not part of this scenario object.
 - The scenario should train survivability: understand, ask, repair, continue.
+- Include what the counterpart needs to find out or clarify, rather than building every scene around the participant's opening request. Let a plausible follow-up change what the participant needs to say next; successCriteria must allow an appropriate short reply or alternative wording.
+- For an Italian scene, illustrative exchange patterns include an order followed by an optional offer ("Nient'altro?"), or a price question followed by a unit clarification ("Sono cinque euro al chilo"). These examples apply to those particular situations only; they are not required phrases, an exhaustive set of moves, or scenarios to introduce. Choose fresh counterpart wording and information needs from the user's actual situation, relationship, and level. Do not add a food or shopping scene unless requested.
 - Keep the opening character message natural and in ${language}.
 - The opener must sound like this specific character in this specific situation. Avoid neutral textbook openings.
 - Include English translations for every scene setup and the opener.

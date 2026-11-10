@@ -99,7 +99,7 @@ const request = action({
       .set("meaning.character_count", Math.min(args.meaning?.length ?? 0, 2_000))
       .set(
         "context.character_count",
-        args.intent === "check" ? 0 : Math.min(args.conversationContext?.length ?? 0, 1_200),
+        Math.min(args.conversationContext?.trim().length ?? 0, 1_200),
       )
       .set("context.has_learning_target", Boolean(args.learningTarget?.trim()))
       .startTiming("access");
@@ -110,7 +110,6 @@ const request = action({
         ? boundedText(args.meaning, "Meaning", 2_000)
         : undefined;
       const conversationContext = args.conversationContext?.trim().slice(0, 1_200);
-      const promptConversationContext = args.intent === "check" ? undefined : conversationContext;
       const learningTarget = args.learningTarget?.trim().slice(0, 300);
       const requestId = boundedText(args.requestId, "Request ID", 128);
 
@@ -152,7 +151,7 @@ const request = action({
           surface: args.surface,
           draft,
           meaning,
-          conversationContext: promptConversationContext,
+          conversationContext,
           learningTarget,
         };
         if (args.intent === "next_step") return await generateNextStep(input);

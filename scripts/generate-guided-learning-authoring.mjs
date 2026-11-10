@@ -11,6 +11,36 @@ const outputPath = new URL(
   "../src/domains/guided-learning/essentials-authoring.generated.json",
   import.meta.url,
 );
+const italianReviewPath = new URL(
+  "../src/domains/guided-learning/italian-authoring-review.json",
+  import.meta.url,
+);
+
+// Preserve reviewed corrections when generating again; the offline mode updates
+// only these known entries without regenerating the rest of the curriculum.
+async function applyItalianReview(generated) {
+  const review = JSON.parse(await fs.readFile(italianReviewPath, "utf8"));
+  for (const [topicId, requirements] of Object.entries(review)) {
+    for (const [requirementId, fields] of Object.entries(requirements)) {
+      if (!topicId.startsWith("it.") || !generated[topicId]?.[requirementId]) {
+        throw new Error(`Unknown Italian review requirement ${requirementId}.`);
+      }
+      const updated = { ...generated[topicId][requirementId], ...fields };
+      if (updated.examples.length < 2 || !updated.commonErrors.length) {
+        throw new Error(`Incomplete Italian review for ${requirementId}.`);
+      }
+      generated[topicId][requirementId] = updated;
+    }
+  }
+  return generated;
+}
+
+if (process.argv.includes("--apply-italian-review")) {
+  const generated = JSON.parse(await fs.readFile(outputPath, "utf8"));
+  await fs.writeFile(outputPath, `${JSON.stringify(await applyItalianReview(generated), null, 2)}\n`);
+  process.stdout.write("Applied reviewed Italian corrections without model calls.\n");
+  process.exit(0);
+}
 
 async function loadTopics() {
   const source = await fs.readFile(catalogPath, "utf8");
@@ -92,6 +122,7 @@ For each requirement:
 - Keep A1/A2 vocabulary concrete and familiar. At B1/B2 use practical adult situations. At C1/C2 use precise but natural standard language.
 - Use the standard language taught in schools: Italy, Spain, France, or Germany according to languageCode. A valid standard alternative must not be called wrong.
 - Write 1 to 3 concise common-error descriptions. Name the actual wrong form or misunderstanding and its correction. Do not use generic advice such as "avoid mistakes".
+- Distinguish a grammatical error, a context-dependent interpretation, and an optional stylistic alternative. Never change the intended person, recipient, time, or certainty while claiming to correct form. Do not transfer English grammar or punctuation restrictions into the target language.
 - Respect the chapter exclusion. Do not introduce dialect production, regional accent grading, obsolete productive forms, or material assigned to another chapter.
 - English meanings should translate the example, including its relevant contrast, rather than explain it.
 - For receptive, pronunciation, stress, spelling, punctuation, or interaction requirements, provide a minimal pair, contrast, or micro-exchange that genuinely models the evidence.
@@ -199,5 +230,5 @@ await Promise.all(workers);
 const ordered = Object.fromEntries(
   topics.map((topic) => [topic.id, generated[topic.id]]),
 );
-await fs.writeFile(outputPath, `${JSON.stringify(ordered, null, 2)}\n`);
+await fs.writeFile(outputPath, `${JSON.stringify(await applyItalianReview(ordered), null, 2)}\n`);
 process.stdout.write(`wrote ${topics.length} topics to ${outputPath.pathname}\n`);

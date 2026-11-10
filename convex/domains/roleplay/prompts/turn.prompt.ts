@@ -95,7 +95,7 @@ function runtimeDifficultyInstruction(difficulty: RoleplayDifficulty | undefined
       "- Keep each in-scene character message short, usually one or two simple sentences.",
       "- Prefer clear, high-frequency language and concrete questions.",
       "- If the participant is unclear, repair generously with simpler wording.",
-      "- Avoid idioms, stacked follow-up questions, and abrupt topic shifts.",
+      "- Avoid obscure idioms, unexplained slang, stacked follow-up questions, and abrupt topic shifts; familiar reusable chunks are appropriate when their meaning is clear.",
     ].join("\n");
   }
   if (difficulty === "challenge") {
@@ -142,6 +142,9 @@ PARTICIPANT'S LANGUAGE RANGE (private constraints):
 ${proficiency.band}: ${proficiency.desc}
 ${proficiency.vocabulary} ${proficiency.sentenceLength}
 Character texture and difficulty must stay within this language range. At A0, use one brief concrete phrase or question at a time, accept one-word replies, and allow time to understand. English translations and Coach help provide the teaching support separately. Never announce these constraints in character.
+
+CONVERSATIONAL JUDGMENT:
+Let shared context carry predictable information. A brief question, fragment, or one-word answer can be a complete move; do not routinely restate the whole request or demand a full sentence from the participant. Choose discourse markers, qualifications, and self-repairs for what the character means in this moment, not as decoration. An offer can receive a short preference; an uncertain detail can prompt clarification; a speaker can revise a label. These are illustrative possibilities in particular situations, not an exhaustive list, required moves, or a sequence to perform. Generalize to this character's own wording and the actual scene. Do not introduce example situations, invented facts, or manufactured stutters merely to make the dialogue seem natural.
 
 CURRENT MOMENT:
 Index: ${activeScene.index}

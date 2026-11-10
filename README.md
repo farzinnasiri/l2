@@ -29,7 +29,7 @@ It is built with Next.js, Convex, Clerk, Tailwind, and OpenAI.
 Install dependencies:
 
 ```bash
-npm install
+pnpm install
 ```
 
 Create local env files from the examples:
@@ -40,27 +40,27 @@ cp .env.production.example .env.production.local
 ```
 
 Fill in the Clerk and Convex frontend values locally. Put OpenAI/model/TTS values
-on Convex with `npx convex env set`; they are backend secrets.
+on Convex with `pnpm exec convex env set`; they are backend secrets.
 
 ## Development
 
 Run the Next dev server:
 
 ```bash
-npm run dev
+pnpm run dev
 ```
 
 Run Convex for function sync, generated types, and backend actions:
 
 ```bash
-npx convex dev
+pnpm exec convex dev
 ```
 
 Useful checks:
 
 ```bash
-npm run lint
-npm run build
+pnpm run lint
+pnpm run build
 ```
 
 ## Environment
@@ -134,15 +134,23 @@ Set AI provider keys and voice choices on the matching Convex deployment, not
 in Vercel:
 
 ```bash
-npx convex env set CLERK_JWT_ISSUER_DOMAIN "https://your-clerk-issuer"
-npx convex env set OPENAI_API_KEY "..."
-npx convex env set OPENROUTER_API_KEY "..."
-npx convex env set TTS_FEMALE_VOICE "marin"
-npx convex env set TTS_MALE_VOICE "cedar"
+pnpm exec convex env set CLERK_JWT_ISSUER_DOMAIN "https://your-clerk-issuer"
+pnpm exec convex env set OPENAI_API_KEY "..."
+pnpm exec convex env set OPENROUTER_API_KEY "..."
+pnpm exec convex env set TTS_FEMALE_VOICE "marin"
+pnpm exec convex env set TTS_MALE_VOICE "cedar"
 ```
 
 Then verify:
 
 ```bash
-npm run build
+pnpm run build
 ```
+
+## Package manager
+
+Use pnpm 12.16.1, pinned in `package.json`. Run `make install` to install the
+locked dependencies with `pnpm install --frozen-lockfile`. Commit `pnpm-lock.yaml`
+when changing dependencies. Keep each package root independent; pnpm shares package
+contents through its global store. Do not commit `node_modules` or create npm/yarn
+lockfiles. Dependency build permissions live in `pnpm-workspace.yaml`.

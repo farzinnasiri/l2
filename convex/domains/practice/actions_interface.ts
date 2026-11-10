@@ -3,31 +3,14 @@
 import { v } from "convex/values";
 import { action } from "../../_generated/server";
 import { internal } from "../../_generated/api";
-import { generateTasks, type PracticeTask } from "../../../src/domains/practice/logic";
+import { generateTasks, withRecallOptions, type PracticeTask } from "../../../src/domains/practice/logic";
 import { generateDistractors } from "../../platform/ai/service";
 import { termId, type Term } from "../../../src/domains/vocabulary/model";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
-import { shuffleRandomly } from "../../platform/random/shuffle";
 
 const DISTRACTOR_TIMEOUT_MS = 5000;
-
-function buildRecallOptions(correctTerm: string, generated: string[], sessionTerms: Term[]): string[] {
-  const candidates = [
-    correctTerm,
-    ...generated,
-    ...sessionTerms.map((term) => term.term),
-  ];
-  const unique = new Map<string, string>();
-  for (const candidate of candidates) {
-    const value = candidate.trim();
-    if (!value || /^[-–—]+$/.test(value)) continue;
-    const key = value.toLocaleLowerCase();
-    if (!unique.has(key)) unique.set(key, value);
-  }
-  return shuffleRandomly([...unique.values()].slice(0, 4));
-}
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return await Promise.race([
@@ -117,17 +100,20 @@ const generatePracticeTasks = action({
       if (task.type !== "context-inference" && task.type !== "meaning-recall") return task;
 
       const meaning = task.term.meanings[task.meaningIndex];
-      const recallPrompt = meaning.examples[task.exampleIndex]?.text || meaning.translation;
+      const example = meaning.examples[task.exampleIndex];
+      const recallPrompt = task.type === "context-inference"
+        ? { text: example.text, translation: example.translation || meaning.translation }
+        : { translation: meaning.translation };
 
       try {
         const generatedOptions = await withTimeout(
           generateDistractors(task.term.term, recallPrompt, language, accessPlanKey),
           DISTRACTOR_TIMEOUT_MS,
         );
-        return { ...task, options: buildRecallOptions(task.term.term, generatedOptions, terms) };
+        return withRecallOptions(task, generatedOptions);
       } catch (error) {
         wideEvent.set("practice.distractor_generation_error", error instanceof Error ? error.message : String(error));
-        return { ...task, options: buildRecallOptions(task.term.term, [], terms) };
+        return withRecallOptions(task, []);
       }
     }));
 

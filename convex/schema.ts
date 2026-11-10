@@ -527,6 +527,7 @@ export default defineSchema({
     termLower: v.string(),
     meaning: v.string(),
     examples: v.array(termCatalogExampleValidator),
+    meanings: v.optional(v.array(termMeaningValidator)),
   })
     .index("by_language_and_rank", ["language", "rank"])
     .index("by_language_and_priority_and_rank", [

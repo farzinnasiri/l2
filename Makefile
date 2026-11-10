@@ -1,16 +1,15 @@
 .PHONY: install dev lint test build
 
 install:
-	npm install
-
+	pnpm install --frozen-lockfile
 dev:
-	portless l2 --force npm run dev
+	portless l2 --force pnpm run dev
 
 lint:
-	npm run lint
+	pnpm run lint
 
 test:
-	npm test
+	pnpm test
 
 build:
-	npm run build
+	pnpm run build

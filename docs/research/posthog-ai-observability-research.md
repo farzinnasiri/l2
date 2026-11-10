@@ -62,8 +62,8 @@ The current `@posthog/ai` package is Node-oriented and, at the reviewed commit, 
 The browser's `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and `NEXT_PUBLIC_POSTHOG_HOST` do not configure Convex actions. The official Convex instructions set separate deployment environment variables:
 
 ```bash
-npx convex env set POSTHOG_PROJECT_TOKEN "<ph_project_token>"
-npx convex env set POSTHOG_HOST "https://eu.i.posthog.com"
+pnpm exec convex env set POSTHOG_PROJECT_TOKEN "<ph_project_token>"
+pnpm exec convex env set POSTHOG_HOST "https://eu.i.posthog.com"
 ```
 
 Only the PostHog **project token** is needed for event ingestion; no personal API key should be placed in application code. L2's development project is in PostHog EU, so the ingestion host must remain the EU host. [Convex installation](https://posthog.com/docs/ai-observability/installation/convex)

@@ -548,7 +548,7 @@ const RAW_LANGUAGE_ESSENTIAL_TOPICS = [
           "it.a1.likes-and-needs.r3",
         ],
         transferBrief:
-          "Use fresh situations, vocabulary, and response directions; the final practice integrates the complete chapter.",
+          "Use fresh situations with an interlocutor who offers something or asks what would suit the learner. «Vuoi anche qualcosa da mangiare?» followed by a preference or need is one contextual example, not required wording or a mandatory food setting. Accept a short answer when it provides the required evidence. The final practice integrates the complete chapter.",
       },
     ],
   },
@@ -602,7 +602,7 @@ const RAW_LANGUAGE_ESSENTIAL_TOPICS = [
           "it.a1.numbers-prices-and-amounts.r3",
         ],
         transferBrief:
-          "Use a new practical situation and require retrieval rather than repetition.",
+          "Use a fresh price-and-quantity exchange with a meaningful seller follow-up. Illustrative Italian example for a market: a buyer asks for a container price; the seller says «Sono quattro euro al chilo»; the buyer clarifies or chooses a quantity. This is a contextual example, not a required script or setting. Keep new wording within A1 and accept a short reply that supplies the required information.",
       },
       {
         id: "it.a1.numbers-prices-and-amounts.practice-2",
@@ -620,7 +620,7 @@ const RAW_LANGUAGE_ESSENTIAL_TOPICS = [
           "it.a1.numbers-prices-and-amounts.r3",
         ],
         transferBrief:
-          "Use fresh situations, vocabulary, and response directions; the final practice integrates the complete chapter.",
+          "Integrate the chapter in a different exchange: the counterpart clarifies a unit, amount, or total, and the learner responds. «Mezzo chilo o un chilo?» is one contextual example, not required wording or a mandatory shopping scenario. Vary the information need and require retrieval of this slot’s requirements rather than a memorized sequence.",
       },
     ],
   },
@@ -1070,7 +1070,7 @@ const RAW_LANGUAGE_ESSENTIAL_TOPICS = [
           "it.a2.give-and-tell-someone.r4",
         ],
         transferBrief:
-          "Use fresh situations, vocabulary, and response directions; the final practice integrates the complete chapter.",
+          "Integrate recipient reference in a fresh exchange where the other person needs to know who receives something. For example, «Lo mando a te o a Giulia?» can elicit «A Giulia, grazie» or a clitic reply, according to the requirement being tested. This is illustrative, not a mandatory phrase or sequence. Do not invent a recipient or force an unnecessary full restatement.",
       },
     ],
   },
@@ -1414,7 +1414,7 @@ const RAW_LANGUAGE_ESSENTIAL_TOPICS = [
           "it.a2.ci-and-ne-in-daily-speech.r3",
         ],
         transferBrief:
-          "Use fresh situations, vocabulary, and response directions; the final practice integrates the complete chapter.",
+          "Use a fresh counterpart turn that establishes the place or quantity before the learner replies with ci or ne. For example, «Ti servono altri biglietti?» may elicit «Sì, ne prendo due». This models one contextual use, not an exhaustive list or required wording. Choose fresh facts and settings; distinguish an alternative valid reply from missing evidence of the target form.",
       },
     ],
   },
@@ -2160,7 +2160,7 @@ const RAW_LANGUAGE_ESSENTIAL_TOPICS = [
           "it.b1.sound-socially-appropriate.r3",
         ],
         transferBrief:
-          "Use fresh situations, vocabulary, and response directions; the final practice integrates the complete chapter.",
+          "Integrate register and discourse functions across fresh relationships. Let the counterpart offer, qualify, or clarify something so the learner must choose an appropriate response. For example, «Non è pronto, cioè, manca solo la firma» revises a broad claim; this is illustrative, not a required phrase, setting, or marker to insert. Accept other wording that achieves the intent and demonstrates this slot’s requirements.",
       },
     ],
   },
@@ -17724,7 +17724,7 @@ export const LANGUAGE_ESSENTIAL_TOPICS: readonly GuidedLearningTopic[] =
     const resolved = resolveGuidedLearningTopicEvidence({
       ...topic,
       levelLabel: proficiencyDefinition(topic.levelId).title,
-      version: "2026-09-16.1",
+      version: topic.languageCode === "it" ? "2026-11-10.1" : "2026-09-16.1",
       prerequisites,
       requirements: topic.requirements.map((requirement) => {
         const requirementAuthoring = topicAuthoring[requirement.id];

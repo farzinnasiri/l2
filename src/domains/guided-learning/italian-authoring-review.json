@@ -1,0 +1,353 @@
+{
+  "it.a1.essere-avere-and-c": {
+    "it.a1.essere-avere-and-c.r3": {
+      "commonErrors": [
+        "Subject pronouns are optional when the verb and context identify the subject: Sono a casa and Io sono a casa are both grammatical; io can add contrast or emphasis.",
+        "Using è when the intended subject is I: say Sono a casa. For several people, use Siamo a casa or Sono a casa according to the subject."
+      ]
+    }
+  },
+  "it.a1.everyday-actions": {
+    "it.a1.everyday-actions.r4": {
+      "commonErrors": [
+        "Vengo can describe joining the listener or the group: Vengo con voi. Vado describes going to a destination without that joining perspective; choose from who is where in the exchange.",
+        "Using non vai for I am not going: the first-person form is non vado."
+      ]
+    }
+  },
+  "it.a1.people-and-things": {
+    "it.a1.people-and-things.r3": {
+      "commonErrors": [
+        "In the neutral singular-family pattern, use mia sorella and tuo fratello. Articles are possible in other contexts, such as la mia sorella maggiore; do not treat all articles with family nouns as errors.",
+        "Agreement error: *il tua fratello mixes masculine and feminine forms. For an ordinary unmodified singular family noun, say tuo fratello."
+      ]
+    }
+  },
+  "it.a1.one-and-more-than-one": {
+    "it.a1.one-and-more-than-one.r2": {
+      "commonErrors": [
+        "Article and noun number must agree: *il ragazzi becomes i ragazzi.",
+        "Le ragazze is correct for girls; i ragazzi is used for boys or a mixed group. Do not change the intended people just to change an article.",
+        "Before plural amici, use degli amici rather than *dei amici."
+      ]
+    }
+  },
+  "it.a1.time-and-dates": {
+    "it.a1.time-and-dates.r2": {
+      "commonErrors": [
+        "For a meeting at nine, say Ci vediamo domani alle nove, not *a nove.",
+        "L’appuntamento è ieri does not describe a past appointment in neutral speech: say L’appuntamento era ieri. Preserve yesterday rather than changing the fact to today."
+      ]
+    }
+  },
+  "it.a2.background-and-routine-in-the-past": {
+    "it.a2.background-and-routine-in-the-past.r1": {
+      "commonErrors": [
+        "Giocavo spesso al parco presents a childhood habit as background. Ho giocato spesso al parco is also grammatical when summarizing a bounded period; choose the viewpoint required by the context.",
+        "For a past description, La casa era piccola places the state in the past; La casa è piccola describes it as current."
+      ]
+    },
+    "it.a2.background-and-routine-in-the-past.r3": {
+      "commonErrors": [
+        "Ogni estate andavamo al mare presents a past habit. Ogni estate siamo andati al mare can summarize repeated completed trips over a defined period; it is not automatically wrong.",
+        "L’ufficio era rumoroso describes a past scene; L’ufficio è rumoroso describes a present state."
+      ]
+    }
+  },
+  "it.a2.objects-without-repetition": {
+    "it.a2.objects-without-repetition.r2": {
+      "commonErrors": [
+        "With a modal, attach the object to the infinitive or put it before the conjugated modal: Voglio comprarlo or Lo voglio comprare, not *Voglio lo comprare.",
+        "La chiamo dopo cena is neutral when the person is already clear. La chiamo, lei, dopo cena can add contrast with another person; do not mark every repeated pronoun as ungrammatical."
+      ]
+    }
+  },
+  "it.a2.give-and-tell-someone": {
+    "it.a2.give-and-tell-someone.r1": {
+      "commonErrors": [
+        "For to me, use mi or the stressed form a me, not *a mi: Mi dai una mano? or Dai una mano a me? Preserve the intended recipient.",
+        "When a third-person male recipient is Marco, use gli: Gli mando un messaggio. Le can refer to a female recipient or formal you, so resolve the reference before correcting it."
+      ]
+    },
+    "it.a2.give-and-tell-someone.r3": {
+      "commonErrors": [
+        "Do le chiavi a lui and Gli do le chiavi are both grammatical. The stressed form a lui can emphasize or contrast the recipient; the clitic is useful for neutral reference to someone already known.",
+        "In Dico la verità a lei, la verità is the direct object and a lei is the recipient. Le dico la verità replaces the recipient, not the thing said."
+      ]
+    }
+  },
+  "it.a2.places-and-movement": {
+    "it.a2.places-and-movement.r1": {
+      "commonErrors": [
+        "Combine a and il in the ordinary place phrase: Sono al supermercato, not *Sono a il supermercato.",
+        "Vicino alla finestra is the neutral model here. The shorter vicino la finestra also occurs; prefer the model for this task without presenting the variant as universally ungrammatical."
+      ]
+    }
+  },
+  "it.a2.future-plans": {
+    "it.a2.future-plans.r1": {
+      "commonErrors": [
+        "Domani lavoro da casa and Domani lavorerò da casa are both valid future plans. The present often presents an arrangement as settled; choosing it here is a contextual preference, not a correction of the future tense.",
+        "Sabato partiamo alle nove and Sabato partiremo alle nove are both grammatical; preserve the departure time and choose the viewpoint intended."
+      ]
+    },
+    "it.a2.future-plans.r2": {
+      "commonErrors": [
+        "Domani piove is a normal present-tense forecast, while Domani pioverà uses the future; neither is automatically wrong.",
+        "An infinitive alone does not express the intended future assertion: *Quest’anno visitare la Sicilia becomes Quest’anno visiterò la Sicilia."
+      ]
+    },
+    "it.a2.future-plans.r3": {
+      "commonErrors": [
+        "The future of essere is sarò, not *essereò: Sarò a Roma.",
+        "The future of avere uses avr-: avremo, not *averemo.",
+        "The future of dovere uses dovr-: dovrò finire, not *doverò finire."
+      ]
+    }
+  },
+  "it.a2.compare-and-choose": {
+    "it.a2.compare-and-choose.r3": {
+      "commonErrors": [
+        "For a direct comparison between two things, say La bicicletta è più economica della macchina, not *più economica che la macchina in that construction.",
+        "Adjectives such as economico agree: il treno è più economico and la bicicletta è più economica. Veloce has the same singular form for both genders."
+      ]
+    }
+  },
+  "it.a2.ci-and-ne-in-daily-speech": {
+    "it.a2.ci-and-ne-in-daily-speech.r1": {
+      "commonErrors": [
+        "Ci vado can replace an understood destination. In spoken emphasis, Ci vado, in banca repeats the destination with a discourse function; it is not simply a duplicate to delete.",
+        "To replace a destination with andare, use ci: Ci vado. Ne has other functions and does not replace that destination in this pattern."
+      ]
+    },
+    "it.a2.ci-and-ne-in-daily-speech.r2": {
+      "commonErrors": [
+        "Ne compro due is the neutral reply when the noun is understood. Ne compro due, di biglietti can clarify or contrast the quantity in speech; do not reject every repeated noun.",
+        "For an understood quantity, use ne: Ne voglio tre, not *ci voglio tre in that meaning."
+      ]
+    },
+    "it.a2.ci-and-ne-in-daily-speech.r3": {
+      "commonErrors": [
+        "Ci and ne remain separate words before a conjugated verb: Ci penso and Ne voglio due. Learn the whole pattern without incorrectly joining the written words.",
+        "Put the particle before a conjugated verb in the neutral pattern: Ci vado, not *vado ci."
+      ]
+    }
+  },
+  "it.b1.connect-sentences-naturally": {
+    "it.b1.connect-sentences-naturally.r2": {
+      "commonErrors": [
+        "Choose a connector that expresses the intended relation: Ero stanco, quindi sono andato a letto makes the consequence explicit. A comma between coordinated clauses is not automatically an Italian punctuation error.",
+        "In speech, group the reason and consequence so the listener can follow them; a written example alone cannot establish whether a learner paused appropriately."
+      ]
+    }
+  },
+  "it.b1.combine-pronouns": {
+    "it.b1.combine-pronouns.r3": {
+      "commonErrors": [
+        "The positive imperative with mi is dammi, not *dami.",
+        "To request something for the speaker, use Me lo dai? For a statement about giving it to oneself, the subject and verb must remain first person; do not change a statement into a request as a supposed correction."
+      ]
+    }
+  },
+  "it.b1.refer-to-people-and-things-precisely": {
+    "it.b1.refer-to-people-and-things-precisely.r3": {
+      "commonErrors": [
+        "Ho trovato un lavoro. Mi permette di viaggiare is grammatical. Ho trovato un lavoro che mi permette di viaggiare combines the information; require a relative clause only when that form is the learning target.",
+        "In una persona con cui parlare, retain con to express speak with; *una persona cui parlare does not express that same relation."
+      ]
+    }
+  },
+  "it.b1.describe-impersonal-situations": {
+    "it.b1.describe-impersonal-situations.r2": {
+      "commonErrors": [
+        "Si deve prenotare is impersonal when no plural subject is supplied. Si devono prenotare due posti is valid with a plural passive subject; an infinitive does not itself force a singular modal.",
+        "Si può pagare con la carta is the impersonal model. Si possono pagare i biglietti con la carta is valid when i biglietti is the plural subject, including when that subject is clear from context."
+      ]
+    }
+  },
+  "it.b1.report-what-someone-said": {
+    "it.b1.report-what-someone-said.r1": {
+      "commonErrors": [
+        "Preserve viewpoint in a reported question: Mi ha chiesto se avevo già mangiato reports a question addressed to me. Se aveva già mangiato can be correct if the person being discussed is someone else; do not change the subject mechanically.",
+        "For a reported request to wait, use ci ha chiesto di aspettare rather than treating the request as a factual che-clause."
+      ]
+    },
+    "it.b1.report-what-someone-said.r3": {
+      "commonErrors": [
+        "Italian does not require an English-style question inversion. Mi ha chiesto dove lavora lui is grammatical when lui is contrastive or clarifies the subject; Mi ha chiesto dove lavora is neutral when the subject is already clear.",
+        "Non poteva reports inability from a past viewpoint. Non può can remain appropriate if that inability still holds; use the reporting context rather than a mechanical tense change."
+      ]
+    }
+  },
+  "it.b2.hypothesize-and-reconsider": {
+    "it.b2.hypothesize-and-reconsider.r1": {
+      "commonErrors": [
+        "Se domani piove, resteremo a casa and Se domani pioverà, resteremo a casa are both valid real conditions; do not transfer the English restriction against future after if into Italian.",
+        "In the hypothetical pattern, use Se avessi tempo, ti aiuterei, not *Se avrei tempo, ti aiuterei."
+      ]
+    }
+  },
+  "it.b2.keep-tense-and-mood-aligned": {
+    "it.b2.keep-tense-and-mood-aligned.r1": {
+      "commonErrors": [
+        "In the formal past-viewpoint model, use Pensavo che Maria fosse già partita. Era in such clauses occurs in informal speech; distinguish register from whether the message is understood.",
+        "Ha detto che arriverà alle otto is valid when the arrival is still future now. Ha detto che sarebbe arrivato alle otto adopts the past reporting viewpoint; preserve the intended time and person."
+      ]
+    },
+    "it.b2.keep-tense-and-mood-aligned.r2": {
+      "commonErrors": [
+        "For a formal narrative entirely in the past, Ieri Luca pensava che il contratto fosse pronto keeps the subordinate state aligned with that viewpoint.",
+        "Ha detto che lo firmerà oggi is valid if today and the future signing remain current. Lo avrebbe firmato quel giorno reports from a shifted past viewpoint; changing tense and date requires that context."
+      ]
+    }
+  },
+  "it.b2.present-information-from-different-angles": {
+    "it.b2.present-information-from-different-angles.r3": {
+      "commonErrors": [
+        "Il ponte è stato progettato da un architetto italiano is correct: da introduces the agent. Per un architetto would instead identify a beneficiary or purpose.",
+        "La decisione è stata presa dalla direzione means the management made it. Per la direzione can mean for the management; change it only when the intended role is the agent."
+      ]
+    }
+  },
+  "it.b2.control-focus-and-word-order": {
+    "it.b2.control-focus-and-word-order.r3": {
+      "commonErrors": [
+        "Ho visto Giulia ieri. Giulia era molto stanca is grammatical. Era molto stanca avoids repetition when the subject remains clear; this is a cohesion choice, not a universal correction.",
+        "If il contratto is the understood object, resume it: Il contratto? L’ha firmato il direttore stamattina. Ha firmato without lo can be complete in a different context, so establish the intended object."
+      ]
+    }
+  },
+  "it.b2.express-stance-with-precision": {
+    "it.b2.express-stance-with-precision.r4": {
+      "commonErrors": [
+        "In the explicit subordinate model, Sembra che il cliente abbia già pagato uses che and the subjunctive. Do not omit the linking structure when the intended clause needs it.",
+        "Mi risulta che il contratto è stato firmato can assert information the speaker takes as established. Sia stato firmato presents it more cautiously; both depend on the intended stance."
+      ]
+    },
+    "it.b2.express-stance-with-precision.r5": {
+      "commonErrors": [
+        "Il progetto sarà pronto entro venerdì makes a stronger commitment than Il progetto potrebbe essere pronto entro venerdì; choose the degree of certainty intended, not a different deadline.",
+        "A quanto pare, la consegna arriva domani is a valid present-for-future report; arriverà domani is also possible. Neither tense alone resolves the reliability of the information."
+      ]
+    }
+  },
+  "it.b2.handle-dense-pronoun-reference": {
+    "it.b2.handle-dense-pronoun-reference.r1": {
+      "commonErrors": [
+        "For Maria as the third-person female recipient, the standard model is Ho dato il documento a Maria e le ho spiegato tutto. Establish the recipient before replacing a pronoun.",
+        "In glielo/gliela, lo/la identifies the masculine/feminine direct object, not the recipient: Il documento? Glielo presento; La proposta? Gliela presento. Either recipient can be male or female."
+      ]
+    },
+    "it.b2.handle-dense-pronoun-reference.r3": {
+      "commonErrors": [
+        "Lei can be a third-person feminine pronoun or formal you. Resolve its reference in the exchange rather than automatically choosing the first woman mentioned.",
+        "Mandarle il contratto is valid for a male client addressed formally as Lei. Mandargli il contratto refers to a third-person male recipient; do not confuse address with the recipient’s sex."
+      ]
+    }
+  },
+  "it.b2.shift-register": {
+    "it.b2.shift-register.r3": {
+      "commonErrors": [
+        "Le puoi mandare il contratto? can ask someone addressed with tu to send the contract to her. To ask the same person formally while keeping that female recipient, say Le può mandare il contratto? Do not change it to mandarmi, which changes the recipient to me.",
+        "With a close friend, Mi mandi il file? is natural. Formal address is a contextual choice, not a universal upgrade."
+      ]
+    }
+  },
+  "it.b2.connected-standard-italian": {
+    "it.b2.connected-standard-italian.r1": {
+      "commonErrors": [
+        "In Te l’ho già mandato, te identifies the recipient, l’ stands for the object, ho is the auxiliary, and mandato supplies the action. Do not interpret te l’ho alone as already specifying sent.",
+        "Vero? often requests confirmation. Its force also depends on context and intonation; do not infer a learner’s delivery from text alone."
+      ]
+    },
+    "it.b2.connected-standard-italian.r2": {
+      "commonErrors": [
+        "In Gliel’ho detto, gliel’ combines the recipient and elided object pronouns, ho is the auxiliary, and detto is the participle. Do not insert an extra è or a second ho.",
+        "Write l’ho fatto with the auxiliary ho, not *lo fatto."
+      ],
+      "examples": [
+        {
+          "target": "Gliel’ho detto ieri.",
+          "english": "I told it to him/her yesterday."
+        },
+        {
+          "target": "—Hai già prenotato? —Sì, l’ho fatto stamattina.",
+          "english": "—Have you already booked? —Yes, I did it this morning."
+        }
+      ]
+    },
+    "it.b2.connected-standard-italian.r3": {
+      "examples": [
+        {
+          "target": "—Sai a che ora chiude? —Non lo so.",
+          "english": "—Do you know what time it closes? —I don’t know."
+        },
+        {
+          "target": "—Prendo un gelato. —Un gelato? Con questo freddo?",
+          "english": "—I’ll have an ice cream. —An ice cream? In this cold weather?"
+        }
+      ]
+    }
+  },
+  "it.c1.manage-complex-time-and-viewpoint": {
+    "it.c1.manage-complex-time-and-viewpoint.r2": {
+      "commonErrors": [
+        "Avevo chiesto explicitly places a request before another past event. Ho chiesto can also be valid when context already establishes the order; require the trapassato only when that distinction is being demonstrated.",
+        "Ebbe ricevuto is trapassato remoto, not passato remoto. It belongs to appropriate completed temporal clauses in narrative; aveva ricevuto is the usual conversational model for anteriority."
+      ]
+    }
+  },
+  "it.c1.control-emphasis-in-conversation": {
+    "it.c1.control-emphasis-in-conversation.r3": {
+      "commonErrors": [
+        "Place contrastive focus where the listener can recover the alternative: Con Luca ho parlato, non con Sara clearly contrasts the people.",
+        "Sì, appunto can be complete when the previous turn supplies the topic. Il budget, appunto, è quello che dobbiamo rivedere explicitly resumes that topic when it needs to be named; this is a contextual option, not a mandatory expansion."
+      ]
+    }
+  },
+  "it.c1.navigate-professional-register": {
+    "it.c1.navigate-professional-register.r1": {
+      "commonErrors": [
+        "For the same plural recipients, request and deadline, Mandatemi il documento subito can be softened to Potreste mandarmi subito il documento, per favore? Choose the appropriate form of address without silently changing the recipient, deadline, or beneficiary.",
+        "Sono d’accordo, ma non condivido questa conclusione expresses agreement with a reservation. Non condivido questa conclusione expresses disagreement directly; preserve the intended scope of agreement."
+      ]
+    },
+    "it.c1.navigate-professional-register.r3": {
+      "commonErrors": [
+        "La proposta sarà interessante can predict or conjecture an evaluation; the future is not always certain. Sarebbe interessante frames a conditional evaluation. Resolve the intended stance in context.",
+        "Non ritengo opportuno approvare il piano means I do not consider approval appropriate; do not replace it with Ritengo opportuno non approvare il piano without considering the shift in emphasis."
+      ]
+    }
+  },
+  "it.c1.standard-spelling-and-punctuation": {
+    "it.c1.standard-spelling-and-punctuation.r1": {
+      "commonErrors": [
+        "Write qual è without an apostrophe, not *qual’è.",
+        "È means is and e means and; preserve the accent when the verb is intended.",
+        "A comma can join coordinated clauses by asyndeton in Italian. Use a full stop or semicolon when needed for clarity; do not apply a blanket English comma-splice prohibition."
+      ]
+    },
+    "it.c1.standard-spelling-and-punctuation.r3": {
+      "commonErrors": [
+        "Use a colon when a following explanation or quotation is explicitly introduced; punctuation depends on the sentence structure rather than a rule that every clarification requires a colon.",
+        "Però does not require a comma in every position: Sono stanco però continuo is possible. Set off an inserted però with paired commas when it functions as a parenthetical."
+      ]
+    }
+  },
+  "it.c2.command-idiom-and-collocation": {
+    "it.c2.command-idiom-and-collocation.r2": {
+      "commonErrors": [
+        "Dare i suoi frutti describes producing results, often after effort or time. It is figurative; do not treat it as a literal reference to fruit or impose a fixed waiting period.",
+        "Andare piano can describe literal slow movement or figurative caution. The exchange determines which meaning applies; neither use is inherently incorrect."
+      ]
+    }
+  },
+  "it.c2.develop-a-personal-italian-voice": {
+    "it.c2.develop-a-personal-italian-voice.r1": {
+      "commonErrors": [
+        "Grazie, vediamo come risolverla can be suitable in a professional exchange. Choose a more explicit commitment or more distant wording when that client relationship calls for it; the sentence is not intrinsically too informal.",
+        "A joke may distract in a technical report requiring a neutral register. Evaluate audience and purpose instead of banning humor in every professional interaction."
+      ]
+    }
+  }
+}

@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
+import type { EmailId } from "@convex-dev/resend";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import schema from "../../schema";
 import { internal } from "../../_generated/api";
@@ -52,7 +53,7 @@ it("records enqueue outcomes and keeps processing after one learner's enqueue fa
   });
   vi.mocked(sendCatchUpEmail).mockImplementation(async (_ctx, email) => {
     if (email.recipient === "fail@example.com") throw new Error("enqueue unavailable");
-    return "email-test-id";
+    return "email-test-id" as EmailId;
   });
   await t.action(reminderApi.dispatch, { now: NOW });
   const event = vi.mocked(scheduleWideEvent).mock.calls[0][1].build();

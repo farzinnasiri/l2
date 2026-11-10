@@ -11,6 +11,20 @@ export type Meaning = {
 
 export const MAX_MEANING_EXAMPLES = 3;
 
+export function catalogMeanings(entry: {
+  meaning: string;
+  examples: Array<{ contextPhrase: string; contextTranslation: string }>;
+  meanings?: Meaning[];
+}): Meaning[] {
+  return entry.meanings ?? [{
+    translation: entry.meaning,
+    examples: entry.examples.slice(0, MAX_MEANING_EXAMPLES).map((example) => ({
+      text: example.contextPhrase,
+      translation: example.contextTranslation,
+    })),
+  }];
+}
+
 function normalized(value: string) {
   return value.trim().toLocaleLowerCase();
 }

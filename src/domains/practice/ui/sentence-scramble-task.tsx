@@ -225,9 +225,9 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, exampleIndex,
 
                             <Card className="border-success/30 bg-success-soft/25 p-5">
                                 <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-success-foreground">
-                                    Correct sentence
+                                    Example&apos;s word order
                                 </p>
-                                <div className="flex min-h-12 flex-wrap items-center gap-2" aria-label="Correct sentence">
+                                <div className="flex min-h-12 flex-wrap items-center gap-2" aria-label="Example's word order">
                                     {hasLeadingOmission && <span className="text-muted-foreground/50">…</span>}
                                     {answerWords.map((word, index) => (
                                         <span key={`${word}:${index}`} className="rounded-lg border border-success/25 bg-background px-2.5 py-1.5 text-base font-semibold text-foreground">
@@ -274,11 +274,11 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, exampleIndex,
                         <p className="text-sm font-semibold text-foreground">
                             {variation === "free"
                                 ? audioMode
-                                    ? "Listen and build the sentence. You can move or remove any word before checking."
-                                    : "Build the sentence. You can move or remove any word before checking."
+                                    ? "Listen and recreate the example's word order. You can move or remove words."
+                                    : "Recreate the example's word order. You can listen, move, or remove words."
                                 : audioMode
-                                    ? "Listen, then choose the words in the correct order."
-                                    : "Choose the words in the correct order."}
+                                    ? "Listen, then recreate the example's word order."
+                                    : "Recreate the example's word order. Listen if you need a reminder."}
                         </p>
                         {variation === "free" && (
                             <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">

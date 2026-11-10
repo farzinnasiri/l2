@@ -164,6 +164,7 @@ import type * as domains_speaking_live_session_configuration from "../domains/sp
 import type * as domains_speaking_model from "../domains/speaking/model.js";
 import type * as domains_speaking_observer_work from "../domains/speaking/observer_work.js";
 import type * as domains_speaking_sessions from "../domains/speaking/sessions.js";
+import type * as domains_vocabulary_catalog_maintenance_interface from "../domains/vocabulary/catalog_maintenance_interface.js";
 import type * as domains_vocabulary_chat_home_summary from "../domains/vocabulary/chat_home_summary.js";
 import type * as domains_vocabulary_coach_context from "../domains/vocabulary/coach_context.js";
 import type * as domains_vocabulary_everyday_journey from "../domains/vocabulary/everyday_journey.js";
@@ -370,6 +371,7 @@ declare const fullApi: ApiFromModules<{
   "domains/speaking/model": typeof domains_speaking_model;
   "domains/speaking/observer_work": typeof domains_speaking_observer_work;
   "domains/speaking/sessions": typeof domains_speaking_sessions;
+  "domains/vocabulary/catalog_maintenance_interface": typeof domains_vocabulary_catalog_maintenance_interface;
   "domains/vocabulary/chat_home_summary": typeof domains_vocabulary_chat_home_summary;
   "domains/vocabulary/coach_context": typeof domains_vocabulary_coach_context;
   "domains/vocabulary/everyday_journey": typeof domains_vocabulary_everyday_journey;
