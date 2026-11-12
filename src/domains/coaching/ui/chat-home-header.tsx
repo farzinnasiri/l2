@@ -75,6 +75,21 @@ export function ChatHomeHeader({
         />
     );
 
+    // Desktop hangs the Battery from the Today pill; phones already show it
+    // inside the Today capsule.
+    const desktopActivity = (
+        <ActivityIsland
+            goalCompletion={goalCompletion}
+            data={dashboardData}
+            coachAvailable={coachAvailable}
+            nextCoachAt={nextCoachAt}
+            quiet={!isWelcome}
+            onReportCommitment={onReportCommitment}
+            onAdjustCommitment={onAdjustCommitment}
+            chin={<ChatConsistencyIsland data={dashboardData} variant="chin" />}
+        />
+    );
+
     return (
         <header data-app-header className="fixed inset-x-0 top-0 z-[100] bg-background/90 px-4 py-3 backdrop-blur-xl sm:px-8 sm:py-5">
             <div className={welcomeStyles.mobileHeader}>
@@ -105,11 +120,10 @@ export function ChatHomeHeader({
                         triggerClassName={welcomeStyles.headerAvatar}
                     />
                     <div className={welcomeStyles.headerLanguage}><LanguageProfileSwitcher className={welcomeStyles.headerControl} morphFromTrigger /></div>
-                    <ChatConsistencyIsland data={dashboardData} triggerClassName={cn(welcomeStyles.headerControl, welcomeStyles.headerBattery)} />
                     <AvailabilityShortcut triggerClassName={welcomeStyles.headerControl} morphFromTrigger onNavigate={() => playSound("navigation.forward")} />
                 </div>
                 <div className={welcomeStyles.headerIsland}>
-                    {activity}
+                    {desktopActivity}
                 </div>
                 <div className={welcomeStyles.headerRight}>
                     {dashboardData && <HeaderInbox data={dashboardData} triggerClassName={welcomeStyles.headerControl} />}
@@ -128,19 +142,18 @@ export function ChatHomeHeader({
                         <span className="sr-only">Session history</span>
                     </Button>
                     <SettingsDialog triggerClassName={welcomeStyles.headerControl} />
-                    {sessionStatus}
+                    {sessionStatus && <div className={welcomeStyles.headerSessionStatusSlot}>{sessionStatus}</div>}
                     {homeAction && <Button
                         onClick={homeAction.onClick}
                         variant="outline"
                         className={cn(
-                            "h-[50px] gap-2 rounded-[17px] border-border bg-card px-4 font-semibold text-primary shadow-[0_3px_10px_#1118270b]",
+                            "size-[50px] rounded-full border-border bg-card p-0 text-primary shadow-[0_3px_10px_#1118270b]",
                             welcomeStyles.newChat,
                         )}
                         aria-label={homeAction.kind === "home" ? "Home" : "New conversation"}
                         disabled={homeAction.kind === "new-chat" && isLoadingSession}
                     >
                         {homeAction.kind === "home" ? <House className="size-5" /> : <Plus className="size-5" />}
-                        <span className={welcomeStyles.newChatLabel}>{homeAction.kind === "home" ? "Home" : "New chat"}</span>
                     </Button>}
                 </div>
             </div>

@@ -1,8 +1,35 @@
 .anchor {
   position: relative;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   min-width: 0;
+}
+/* Pill and chin read as one shape: the shadow belongs to the silhouette. */
+.anchor[data-has-chin] {
+  /* The chin hangs below the header row without making the header taller. */
+  margin-bottom: -28px;
+  filter: drop-shadow(0 4px 10px #00000022);
+}
+.anchor[data-has-chin] .trigger {
+  z-index: 1;
+  box-shadow: none;
+}
+/* Straight drop: square inside corners, rounded outer corners, same colour
+   as the pill, battery centred with equal space above and below. */
+.chin {
+  display: flex;
+  justify-content: center;
+  width: 96px;
+  margin-top: -2px;
+  border-radius: 0 0 14px 14px;
+  background: var(--island-status);
+  color: #111923;
+  transition: background-color var(--duration-surface) var(--ease-out-quint);
+}
+.chin[data-ready="false"] {
+  background: var(--muted);
+  color: var(--foreground);
 }
 .trigger {
   position: relative;

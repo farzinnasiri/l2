@@ -132,17 +132,17 @@
 .welcomeLead .welcome { position: static; }
 .welcomeLead > :last-child { margin-bottom: 0; }
 
-.coachPresence { display:flex; align-items:center; justify-content:center; position:relative; margin-bottom:var(--home-gap-related); }
+.coachPresence { --coach-face-size:120px; display:flex; align-items:center; justify-content:center; position:relative; margin-bottom:var(--home-gap-related); }
 .faceButton { position:relative; z-index:2; display:grid; flex:none; border-radius:50%; cursor:pointer; }
 .faceButton:focus-visible { outline:2px solid var(--primary); outline-offset:6px; }
-.welcome .face { width:120px; height:120px; transition:filter var(--duration-fast) var(--ease-out-quint),transform var(--duration-fast) var(--ease-out-quint); }
+.welcome .face { width:var(--coach-face-size); height:var(--coach-face-size); transition:filter var(--duration-fast) var(--ease-out-quint),transform var(--duration-fast) var(--ease-out-quint); }
 .faceButton:active .face { transform:scale(.97); }
-.coachBubble { position:relative; z-index:1; width:min(280px,calc(100vw - 112px)); margin-left:-12px; overflow:hidden; border:1px solid var(--border); border-left:0; border-radius:0 18px 18px 0; background:var(--card); box-shadow:0 10px 24px #11182712; text-align:left; }
-.invitationAction { display:flex; width:100%; flex-direction:column; gap:7px; padding:13px 38px 12px 25px; color:var(--foreground); font-size:13px; font-weight:600; line-height:1.4; }
+.coachBubble { position:relative; z-index:1; width:min(calc(280px + var(--coach-face-size) / 2),calc(100vw - 52px)); margin-left:calc(var(--coach-face-size) / -2); display:flex; flex-direction:column; justify-content:center; min-height:calc(var(--coach-face-size) * .62); transform-origin:left center; overflow:hidden; border:1px solid var(--border); border-left:0; border-radius:0 18px 18px 0; background:var(--card); box-shadow:0 10px 24px #11182712; text-align:left; }
+.invitationAction { display:flex; flex:1; width:100%; flex-direction:column; justify-content:center; gap:7px; padding:13px 38px 12px calc(var(--coach-face-size) / 2 + 22px); color:var(--foreground); font-size:13px; font-weight:600; line-height:1.4; }
 .invitationAction:disabled { opacity:.6; }
 .reply { display:flex; align-items:center; gap:5px; color:var(--primary); font-size:11px; font-weight:700; }
-.bubbleTitle { padding:12px 42px 7px 24px; font-size:12px; font-weight:700; }
-.prompt { display:flex; width:100%; align-items:center; justify-content:space-between; gap:12px; padding:9px 16px 9px 24px; border-top:1px solid color-mix(in oklch,var(--border) 70%,transparent); font-size:12px; font-weight:600; }
+.bubbleTitle { padding:12px 42px 7px calc(var(--coach-face-size) / 2 + 22px); font-size:12px; font-weight:700; }
+.prompt { display:flex; width:100%; align-items:center; justify-content:space-between; gap:12px; padding:9px 16px 9px calc(var(--coach-face-size) / 2 + 22px); border-top:1px solid color-mix(in oklch,var(--border) 70%,transparent); font-size:12px; font-weight:600; }
 .prompt:hover,.invitationAction:hover { background:var(--muted); }
 .bubbleClose { position:absolute; top:9px; right:9px; display:grid; width:30px; height:30px; place-items:center; border-radius:10px; color:var(--muted-foreground); }
 .bubbleClose:hover { background:var(--muted); color:var(--foreground); }
@@ -254,8 +254,7 @@
     --home-gap-major: clamp(16px, 2.4dvh, 22px);
   }
   .welcome { bottom: calc(100% + 24px); }
-  .welcome .face { width:84px; height:84px; }
-  .coachBubble { width:min(250px,calc(100vw - 94px)); margin-left:-10px; }
+  .coachPresence { --coach-face-size:84px; }
   .greeting { font-size: clamp(1rem, 4.4vw, 1.45rem); }
   .planInvitation { gap: 10px; padding: 10px 12px; }
   .planInvitationAction { padding: 8px; font-size: 11px; }
@@ -309,10 +308,9 @@
 }
 .headerLeft { grid-column:1; grid-row:1; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .headerIsland { grid-column:2; grid-row:1; }
-.headerRight { grid-column:3; grid-row:1; display:flex; align-items:center; justify-content:flex-end; gap:4px; flex-wrap:wrap; }
-.headerControl { width:50px!important; height:50px!important; border:1px solid var(--border)!important; border-radius:17px!important; background:var(--card)!important; box-shadow:0 3px 10px #1118270b!important; }
+.headerRight { position:relative; grid-column:3; grid-row:1; display:flex; align-items:center; justify-content:flex-end; gap:4px; flex-wrap:wrap; }
+.headerControl { width:50px!important; height:50px!important; border:1px solid var(--border)!important; border-radius:50%!important; background:var(--card)!important; box-shadow:0 3px 10px #1118270b!important; }
 .headerControl:hover { border-color:color-mix(in oklch,var(--foreground) 18%,var(--border))!important; background:var(--card)!important; box-shadow:0 5px 14px #11182712!important; }
-.headerBattery { --battery-trigger-radius:17px; border:0!important; border-radius:var(--battery-trigger-radius)!important; background:transparent!important; box-shadow:none!important; }
 @media(max-width:639px) {
  .desktopHeader { display:none; }
  .mobileHeader { display:grid; grid-template-columns:minmax(70px,auto) minmax(120px,1fr) 42px 42px; align-items:center; gap:5px; width:100%; }
@@ -329,10 +327,8 @@
  .headerRight { grid-column:3; grid-row:1; justify-self:end; }
  .headerLanguage { width:auto; min-width:0; }
  .headerAvatar { width:44px!important; height:44px!important; border-radius:50%!important; }
- .headerControl { width:40px!important; height:40px!important; border-radius:13px!important; }
- .headerBattery { --battery-trigger-radius:13px; width:56px!important; min-width:56px!important; }
- .newChat { width:40px!important; height:40px!important; padding:0!important; border-radius:13px!important; }
- .newChatLabel { display:none; }
+ .headerControl { width:40px!important; height:40px!important; border-radius:50%!important; }
+ .newChat { width:40px!important; height:40px!important; padding:0!important; border-radius:50%!important; }
  .headerSessionStatus { display:contents; }
  .learningAction { min-height:42px; padding-inline:10px; font-size:12px; }
 }
@@ -344,9 +340,8 @@
  .headerGrid { gap:4px; }
  .headerLeft,.headerRight { gap:2px; }
  .headerAvatar { width:42px!important; height:42px!important; }
- .headerControl { width:36px!important; height:36px!important; border-radius:11px!important; }
- .headerBattery { --battery-trigger-radius:11px; width:50px!important; min-width:50px!important; }
- .newChat { width:36px!important; height:36px!important; border-radius:11px!important; }
+ .headerControl { width:36px!important; height:36px!important; border-radius:50%!important; }
+ .newChat { width:36px!important; height:36px!important; border-radius:50%!important; }
 }
 @media(max-width:319px) {
  .headerGrid { grid-template-columns:1fr 1fr; grid-template-rows:auto auto; row-gap:6px; }
@@ -378,7 +373,7 @@
   .landing[data-home-practice="hidden"] .welcomeLead {
     margin-top: clamp(0px, calc((100dvh - 650px) * .22), 40px);
   }
-  .welcome .face { width: clamp(80px, 10.3dvh, 96px); height: clamp(80px, 10.3dvh, 96px); }
+  .coachPresence { --coach-face-size: clamp(80px, 10.3dvh, 96px); }
   .greeting { white-space: normal; font-size: 20px; line-height: 1.25; margin-top: 6px; }
   .welcome [aria-label="Catch-up Journey"] { flex-wrap: wrap; gap: 8px; padding: 12px 0 0; }
   .welcome [aria-label="Catch-up Journey"] h3 { font-size: 13px; }
@@ -456,7 +451,7 @@
 .journeyRecommendation:empty { display: none; }
 @media (min-width: 640px) {
   .landing:has(.journeyRecommendation [data-journey-invitation]) { --welcome-composer-top: 310px; }
-  .landing:has(.journeyRecommendation [data-journey-invitation]) .welcome .face { width: 84px; height: 84px; }
+  .landing:has(.journeyRecommendation [data-journey-invitation]) .coachPresence { --coach-face-size: 84px; }
 }
 @media (max-width: 639px) {
   .landing:has(.journeyRecommendation [data-journey-invitation]) .composerLanding { top: 116px; }
@@ -468,3 +463,7 @@
 @media (max-width: 359px) {
   .learningActions > button, .learningActions > a { flex-direction: column; gap: 4px; padding-block: 6px; }
 }
+
+/* The conversation turn counter sits under the right-hand circles so the
+   header keeps three controls on each side. */
+.headerSessionStatusSlot { position:absolute; right:0; top:calc(100% + 8px); }

@@ -14,7 +14,7 @@ import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { cn } from "@/lib/utils";
 import styles from "./chat-consistency-island.module.css";
 
-export function ChatConsistencyIsland({ data, triggerClassName, menuLabel }: { data: DashboardData | null | undefined; triggerClassName?: string; menuLabel?: string }) {
+export function ChatConsistencyIsland({ data, triggerClassName, menuLabel, variant }: { data: DashboardData | null | undefined; triggerClassName?: string; menuLabel?: string; variant?: "chin" }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const battery = Math.round(data?.learningPlan.languageBattery ?? 0);
@@ -29,7 +29,7 @@ export function ChatConsistencyIsland({ data, triggerClassName, menuLabel }: { d
   return <Dialog open={open} onOpenChange={setOpen}>
     <button
       ref={trigger}
-      className={cn(styles.trigger, menuLabel && styles.menuTrigger, triggerClassName)}
+      className={cn(styles.trigger, menuLabel && styles.menuTrigger, variant === "chin" && styles.chinTrigger, triggerClassName)}
       style={tone}
       onClick={() => setOpen(true)}
       aria-expanded={open}

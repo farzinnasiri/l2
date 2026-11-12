@@ -32,4 +32,11 @@
  .close { grid-column:2; grid-row:1; }
  .body { padding:0 16px 18px; overflow-x:auto; }
 }
+/* Battery hanging from the Today pill: the chin supplies the surface; only
+   the charge fill carries the Battery colour, the outline and text stay dark. */
+.chinTrigger { width:100%; min-width:0; height:30px; padding:2px 0 0; border-radius:0 0 14px 14px; color:inherit; font-size:12px; }
+.chinTrigger .triggerSurface { display:none; }
+.chinTrigger .battery { width:26px; height:13px; padding:1.5px; border-width:1.8px; background:color-mix(in oklch,currentColor 14%,transparent); }
+.chinTrigger .battery > span { background:var(--battery-color); }
+.chinTrigger:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 @media(prefers-reduced-motion:reduce) { .panel,.trigger { transition:none; } }

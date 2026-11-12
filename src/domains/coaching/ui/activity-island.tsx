@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -29,6 +30,7 @@ export function ActivityIsland({
   goalCompletion,
   onReportCommitment,
   onAdjustCommitment,
+  chin,
 }: {
   data: DashboardData | null | undefined;
   coachAvailable: boolean;
@@ -37,6 +39,8 @@ export function ActivityIsland({
   goalCompletion?: { id: string; message: string } | null;
   onReportCommitment?: (goalId: string, commitmentId: string) => void;
   onAdjustCommitment?: (goalId: string, commitmentId: string) => void;
+  /** Content that hangs from the pill as one connected shape (desktop Battery). */
+  chin?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -94,7 +98,7 @@ export function ActivityIsland({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <div className={styles.anchor}>
+      <div className={styles.anchor} data-has-chin={chin ? true : undefined}>
         <motion.button
           ref={trigger}
           layoutId={reduceMotion || mobileSheet ? undefined : layoutId}
@@ -142,6 +146,11 @@ export function ActivityIsland({
           ) : null}
           <ChevronDown className={styles.chevron} size={13} />
         </motion.button>
+        {chin && (
+          <div className={styles.chin} style={tone} data-ready={ready}>
+            {chin}
+          </div>
+        )}
         <AnimatePresence>
           {goalCompletion && !open && (
             <motion.div
