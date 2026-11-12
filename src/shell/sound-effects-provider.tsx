@@ -19,7 +19,9 @@ const L2_SOUND_CONFIG: Partial<SensoryUIConfig> = {
     volume: 0.38,
     categories: {
         interaction: true,
-        overlay: true,
+        // Opening and closing surfaces is too frequent to deserve sound; the
+        // motion already explains it.
+        overlay: false,
         navigation: true,
         notification: true,
         hero: true,
