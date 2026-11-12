@@ -43,6 +43,38 @@ function dashboardTimeContext() {
     };
 }
 
+const SUMMARY_CACHE_PREFIX = "l2.home-summary";
+
+type CachedSummary = { localDate: string; data: DashboardData };
+
+function readCachedSummary(key: string | null, localDate: string): DashboardData | undefined {
+    if (!key || typeof window === "undefined") return undefined;
+    try {
+        const raw = window.localStorage.getItem(key);
+        if (!raw) return undefined;
+        const cached = JSON.parse(raw) as CachedSummary;
+        // Never show yesterday's plan as today's.
+        return cached.localDate === localDate ? cached.data : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+function writeCachedSummary(key: string, localDate: string, data: DashboardData) {
+    try {
+        window.localStorage.setItem(key, JSON.stringify({ localDate, data } satisfies CachedSummary));
+    } catch {
+        // Storage can be full or unavailable; the live query still works.
+    }
+}
+
+/**
+ * The Home summary query is expensive (it counts every Term), so a cold
+ * load can take seconds. Today's last result is kept per learner and
+ * profile and shown immediately, while the live query refreshes it; when the
+ * query's arguments change (the hourly tick), the previous result stays on
+ * screen instead of blanking the header.
+ */
 export function useDashboardData() {
     const { user } = useAuth();
     const { learningProfileId } = useLanguage();
@@ -60,8 +92,25 @@ export function useDashboardData() {
         () => learningProfileId ? { learningProfileId, ...timeContext } : null,
         [learningProfileId, timeContext],
     );
-    return useQuery(
+    const live = useQuery(
         api.domains.coaching.chat_home_interface.get,
         user && args ? args : "skip",
     );
+    const cacheKey = user && learningProfileId ? `${SUMMARY_CACHE_PREFIX}:${user.uid}:${learningProfileId}` : null;
+    const [held, setHeld] = useState<{ key: string; localDate: string; data: DashboardData } | null>(null);
+
+    useEffect(() => {
+        if (!live || !cacheKey) return;
+        setHeld({ key: cacheKey, localDate: timeContext.localDate, data: live });
+        writeCachedSummary(cacheKey, timeContext.localDate, live);
+    }, [cacheKey, live, timeContext.localDate]);
+
+    const cached = useMemo(
+        () => readCachedSummary(cacheKey, timeContext.localDate),
+        [cacheKey, timeContext.localDate],
+    );
+
+    if (live) return live;
+    if (held && held.key === cacheKey && held.localDate === timeContext.localDate) return held.data;
+    return cached;
 }
