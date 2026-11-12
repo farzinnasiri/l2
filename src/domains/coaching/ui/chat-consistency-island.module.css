@@ -34,9 +34,10 @@
 }
 /* Battery hanging from the Today pill: the chin supplies the surface; only
    the charge fill carries the Battery colour, the outline and text stay dark. */
-.chinTrigger { width:100%; min-width:0; height:30px; padding:2px 0 0; border-radius:0 0 14px 14px; color:inherit; font-size:12px; }
+.chinTrigger { width:100%; min-width:0; height:34px; padding:2px 0 0; border-radius:0 0 16px 16px; color:inherit; font-size:14px; }
 .chinTrigger .triggerSurface { display:none; }
-.chinTrigger .battery { width:26px; height:13px; padding:1.5px; border-width:1.8px; background:color-mix(in oklch,currentColor 14%,transparent); }
+.chinTrigger .triggerContent { gap:8px; }
+.chinTrigger .battery { width:30px; height:15px; padding:1.5px; border-width:2px; background:color-mix(in oklch,currentColor 14%,transparent); }
 .chinTrigger .battery > span { background:var(--battery-color); }
 .chinTrigger:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 @media(prefers-reduced-motion:reduce) { .panel,.trigger { transition:none; } }
