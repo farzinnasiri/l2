@@ -13,6 +13,8 @@ export interface TTSSegment {
 export type TTSPlayOptions = {
   speedOverride?: Speed;
   languageOverride?: string;
+  /** Telephone-band speech for in-world calls. */
+  telephone?: boolean;
 };
 
 export type TTSSequenceOptions = TTSPlayOptions & {

@@ -11,6 +11,7 @@ export type AiTextWorkload =
   | "guidedLearningLessonNotes"
   | "readingCoach"
   | "roleplayLive"
+  | "lifeEncounterTurn"
   | "roleplayCoach"
   | "translation"
   | "meaningGeneration"
@@ -70,7 +71,7 @@ const TERRA_MEDIUM = {
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 13,
+  version: 14,
   textFallback: {
     provider: "openai",
     model: "chat-latest",
@@ -85,6 +86,7 @@ export const STANDARD_AI_MODEL_POLICY = {
     guidedLearningLessonNotes: TERRA_LOW,
     readingCoach: TERRA_LOW,
     roleplayLive: TERRA_LOW,
+    lifeEncounterTurn: TERRA_LOW,
     roleplayCoach: TERRA_LOW,
     translation: TERRA_LOW,
     meaningGeneration: TERRA_LOW,

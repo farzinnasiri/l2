@@ -3,6 +3,8 @@
  * Toggle experimental or optional features on/off.
  */
 export const FEATURES = {
+  /** Standalone Italian life episode, available by direct URL at /life. */
+  LIFE_EPISODE_ENABLED: true,
   ITALIAN_EXAMINATIONS_ENABLED: true,
   CATCH_UP_JOURNEY_ENABLED: true,
   EXTERNAL_SPEAKING_ENABLED: true,

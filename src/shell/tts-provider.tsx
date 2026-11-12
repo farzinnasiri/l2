@@ -190,13 +190,24 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
         playbackSpeed: Speed,
         requestId: number,
         segmentId: string | null,
+        telephone = false,
     ) => {
         const ctx = getAudioContext();
         if (!ctx) return Promise.resolve();
 
         const source = ctx.createBufferSource();
         source.buffer = audioBuffer;
-        source.connect(ctx.destination);
+        const filters: BiquadFilterNode[] = [];
+        if (telephone) {
+            const high = ctx.createBiquadFilter();
+            high.type = "highpass";
+            high.frequency.value = 300;
+            const low = ctx.createBiquadFilter();
+            low.type = "lowpass";
+            low.frequency.value = 3400;
+            source.connect(high).connect(low).connect(ctx.destination);
+            filters.push(high, low);
+        } else source.connect(ctx.destination);
 
         sourceNodeRef.current = source;
 
@@ -204,6 +215,8 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             playbackResolveRef.current = resolve;
 
             source.onended = () => {
+                source.disconnect();
+                filters.forEach((filter) => filter.disconnect());
                 if (sourceNodeRef.current === source) {
                     setIsPlaying(false);
                     setIsPaused(false);
@@ -320,7 +333,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
                 return void abandon();
             }
 
-            await startSource(audioBuffer, text, playbackSpeed, thisRequestId, null);
+            await startSource(audioBuffer, text, playbackSpeed, thisRequestId, null, options?.telephone);
             if (thisRequestId !== requestIdRef.current) return void abandon();
             event.set("tts.outcome", "completed");
             event.endTiming("total").success().emit();
@@ -407,7 +420,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
                     void prefetchAudio(nextSegment.text, playbackSpeed, nextSegment.language);
                 }
 
-                await startSource(audioBuffer, segment.text, playbackSpeed, thisRequestId, segment.id);
+                await startSource(audioBuffer, segment.text, playbackSpeed, thisRequestId, segment.id, options?.telephone);
             }
 
             if (thisRequestId === requestIdRef.current && thisSequenceId === sequenceIdRef.current) {

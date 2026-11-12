@@ -123,6 +123,7 @@ import type * as domains_learning_profile_preparation from "../domains/learning_
 import type * as domains_learning_profile_preparation_actions_interface from "../domains/learning_profile/preparation_actions_interface.js";
 import type * as domains_learning_profile_preparation_interface from "../domains/learning_profile/preparation_interface.js";
 import type * as domains_learning_profile_projection from "../domains/learning_profile/projection.js";
+import type * as domains_life_episode_actions_interface from "../domains/life_episode/actions_interface.js";
 import type * as domains_practice_actions_interface from "../domains/practice/actions_interface.js";
 import type * as domains_practice_coach_context from "../domains/practice/coach_context.js";
 import type * as domains_practice_interface from "../domains/practice/interface.js";
@@ -330,6 +331,7 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_profile/preparation_actions_interface": typeof domains_learning_profile_preparation_actions_interface;
   "domains/learning_profile/preparation_interface": typeof domains_learning_profile_preparation_interface;
   "domains/learning_profile/projection": typeof domains_learning_profile_projection;
+  "domains/life_episode/actions_interface": typeof domains_life_episode_actions_interface;
   "domains/practice/actions_interface": typeof domains_practice_actions_interface;
   "domains/practice/coach_context": typeof domains_practice_coach_context;
   "domains/practice/interface": typeof domains_practice_interface;

@@ -253,7 +253,7 @@ export function DailyMoodCheckIn() {
   const [pendingMood, setPendingMood] = useState<DailyMood | null>(null);
   const openedFor = useRef<string | null>(null);
   const profileId = learningProfileId ? String(learningProfileId) : null;
-  const publicPath = pathname === "/" || pathname.startsWith("/assessment") || PUBLIC_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  const publicPath = pathname === "/" || pathname === "/life" || pathname.startsWith("/assessment") || PUBLIC_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   // The check-in waits for Home. A deep link straight into Practice, a
   // Reading or a Term is a task already chosen; it is never interrupted.
   const homeArrival = pathname === "/home" || pathname === "/chat";

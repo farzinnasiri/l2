@@ -49,6 +49,11 @@ export const COACH_CAPABILITIES = {
     resultPersistence: "required",
     ai: { kind: "roleplay_turn", fallbackDailyLimit: 150 },
   },
+  life_episode_turn: {
+    structuredFlow: "roleplay",
+    resultPersistence: "ephemeral",
+    ai: { kind: "roleplay_turn", fallbackDailyLimit: 150 },
+  },
   roleplay_coach_help: {
     structuredFlow: "roleplay",
     resultPersistence: "required",
