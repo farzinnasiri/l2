@@ -1,0 +1,5 @@
+UI sounds from SND01 "sine" by SND (Dentsu Customer Experience Creative Center),
+distributed with the snd-lib package (https://github.com/snd-lib/snd-lib, https://snd.dev/).
+The sounds may be used free of charge for commercial and non-commercial projects;
+copyright and other rights remain with the credited sound designer. See https://snd.dev/ for the terms of use.
+Extracted from the published audio sprite into individual files for L2.
