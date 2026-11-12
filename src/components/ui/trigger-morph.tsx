@@ -67,7 +67,7 @@ export const TriggerMorph = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivEle
       geometry.current = {
         width: from.width, height: from.height,
         dx: from.left - to.left, dy: from.top - to.top,
-        radius: getComputedStyle(origin).borderRadius,
+        radius: pixelRadius(getComputedStyle(origin).borderRadius, from),
         openRadius: computed.borderRadius,
         openWidth: to.width, openHeight: to.height,
       };
@@ -170,3 +170,15 @@ export const TriggerMorph = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivEle
     </div>
   </div>;
 });
+
+/**
+ * A circular trigger reports "50%", which would turn the expanded panel into
+ * an ellipse. Resolve it against the trigger's size so the panel keeps the
+ * trigger's corner curve as a fixed pixel radius.
+ */
+function pixelRadius(radius: string, box: { width: number; height: number }) {
+  if (!radius.includes("%")) return radius;
+  const percent = Number.parseFloat(radius);
+  if (!Number.isFinite(percent)) return radius;
+  return `${(Math.min(box.width, box.height) * percent) / 100}px`;
+}
