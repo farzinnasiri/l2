@@ -32,8 +32,9 @@ import {
     type TermPreparationState,
 } from "./getting-ready-progress";
 import { GettingReadyReveal } from "./getting-ready-reveal";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = MOTION_EASE_OUT;
 type PreparationStatus = NonNullable<
     FunctionReturnType<typeof api.domains.learning_profile.preparation_interface.get>
 >["status"];
@@ -379,7 +380,7 @@ export function GettingReadyExperience({
                                     <span
                                         key={beat.id}
                                         className={cn(
-                                            "h-1.5 rounded-full transition-all duration-300",
+                                            "h-1.5 rounded-full transition-[width,background-color] duration-[var(--duration-surface)] ease-[var(--ease-out-quint)]",
                                             index < beatIndex && "w-1.5 bg-primary/50",
                                             index === beatIndex && "w-6 bg-primary",
                                             index > beatIndex && "w-1.5 bg-muted-foreground/25",

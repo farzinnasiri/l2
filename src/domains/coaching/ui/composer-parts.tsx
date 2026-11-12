@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 export { LanguageCharacterKeyboard as ComposerLanguageCharacters } from "@/components/ui/language-character-keyboard";
 
 export const COMPOSER_SURFACE_CLASS = cn(
@@ -20,7 +21,7 @@ export const COMPOSER_EMBEDDED_SURFACE_CLASS = cn(
 
 export const COMPOSER_MIC_CLASS = cn(
   ICON_BUTTON,
-  "h-10 w-10 transition-[background-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:scale-[1.03]",
+  "h-10 w-10 transition-[background-color,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)]",
 );
 
 export const COMPOSER_ATTACH_CLASS = cn(
@@ -45,7 +46,7 @@ export function ComposerIdlePrompt({
 }
 
 export const COMPOSER_SEND_CLASS =
-  "h-12 w-12 rounded-full shadow-sm transition-[background-color,color,box-shadow,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] hover:scale-[1.03]";
+  "h-12 w-12 rounded-full shadow-sm transition-[background-color,color,box-shadow,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] active:scale-[0.96] motion-reduce:active:scale-100";
 
 export function ComposerSendReveal({
   visible,
@@ -64,7 +65,7 @@ export function ComposerSendReveal({
           initial={{ scale: 0.96, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.96, opacity: 0 }}
-          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.16, ease: MOTION_EASE_OUT }}
         >
           {children}
         </motion.div>

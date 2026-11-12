@@ -18,6 +18,8 @@ import { LearningActivities } from "@/domains/learning-plan/ui/learning-activiti
 import { ChatConsistencyIsland } from "@/domains/coaching/ui/chat-consistency-island";
 import { AvailabilityShortcut } from "@/domains/coach-access/ui/availability-shortcut";
 import styles from "./activity-island.module.css";
+import { formatNextSessionStart } from "@/domains/coach-access/availability-presentation";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export function ActivityIsland({
   data,
@@ -111,7 +113,7 @@ export function ActivityIsland({
                 ? ["scale(1)", "scale(1.07, 0.96)", "scale(1)"]
                 : "scale(1)",
           }}
-          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.28, ease: MOTION_EASE_OUT }}
         >
           <span className={styles.ring}>
             <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -158,7 +160,7 @@ export function ActivityIsland({
                 opacity: 0,
                 transform: reduceMotion ? "none" : "translateY(-6px)",
               }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.22, ease: MOTION_EASE_OUT }}
             >
               <Check size={14} aria-hidden="true" />
               {goalCompletion.message}
@@ -336,7 +338,7 @@ export function ActivityIsland({
                           {coachAvailable
                             ? "L2 is fully available now."
                             : nextCoachAt
-                              ? `Next full session ${new Date(nextCoachAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+                              ? `Next full session ${formatNextSessionStart(nextCoachAt)}.`
                               : "Check your weekly practice times."}
                         </small>
                       </span>

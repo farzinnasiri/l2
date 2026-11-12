@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+import { cn, formatCount } from "@/lib/utils";
 import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import {
@@ -60,6 +60,7 @@ import {
 } from "../duration-options";
 import styles from "./outside-l2-activity.module.css";
 import { DurationDial, MAX_DURATION_MINUTES } from "./duration-dial";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 type OutsideL2Summary = {
   durationMinutes: number;
@@ -81,7 +82,9 @@ type LogContext = {
 type OptionalSectionKey = "source" | "topics" | "note";
 type LogStep = 0 | 1 | 2 | 3;
 
-const STEP_TITLES = ["How long?", "How were you listening?", "How much could you follow?", "Anything else?"] as const;
+// Outside time can be watching, reading, talking or listening, so the steps
+// ask about attention and understanding without assuming an activity.
+const STEP_TITLES = ["How long?", "How closely were you paying attention?", "How much could you follow?", "What was it? (optional)"] as const;
 
 const SHORT_LEVEL_LABELS = [
   "Hardly any",
@@ -257,7 +260,7 @@ export function OutsideL2Activity({
       ? "What it was about"
       : topics.length === 1
         ? topics[0]
-        : `${topics.length} topics selected`;
+        : `${formatCount(topics.length, "topic")} selected`;
   const noteSummary = note.trim() ? "Note added" : "Anything worth remembering";
   const chooseComprehension = (level: ComprehensionLevel) => {
     if (level === comprehensionLevel) return;
@@ -340,13 +343,22 @@ export function OutsideL2Activity({
               : projectedProgress >= 1
               ? "That is enough for today."
               : "Your Battery and consistency have been updated.",
+          duration: 8000,
           action: {
             label: "Undo",
             onClick: () =>
               void removeExposure({
                 learningProfileId: context.learningProfileId,
                 entryId,
-              }),
+              })
+                .then(() => {
+                  playSound("interaction.confirm");
+                  toast("Time removed");
+                })
+                .catch(() => {
+                  playSound("notification.error");
+                  toast.error("Couldn’t remove that time.");
+                }),
           },
         },
       );
@@ -382,7 +394,7 @@ export function OutsideL2Activity({
             <span id="outside-l2-heading">
               {context.languageLabel} in your day
             </span>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-[0.08em]">
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] uppercase tracking-[0.08em]">
               <AdaptiveText id="plan.optional" />
             </span>
           </div>
@@ -480,7 +492,7 @@ export function OutsideL2Activity({
                 initial="enter"
                 animate="center"
                 exit="exit"
-                transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: reduceMotion ? 0 : 0.18, ease: MOTION_EASE_OUT }}
                 className="min-h-44"
               >
               {step === 0 && (
@@ -527,7 +539,7 @@ export function OutsideL2Activity({
                         <span className="block text-[11px] font-semibold leading-tight sm:text-xs">
                           {SHORT_LEVEL_LABELS[index]}
                         </span>
-                        <span className="mt-1 block text-[10px] font-medium opacity-80 sm:text-[11px]">
+                        <span className="mt-1 block text-[11px] font-medium opacity-80 sm:text-[11px]">
                           ≈ {level.percentage}%
                         </span>
                       </button>
@@ -539,7 +551,7 @@ export function OutsideL2Activity({
 
               {step === 1 && (
               <fieldset className="space-y-2.5">
-                <legend className="sr-only">Listening attention</legend>
+                <legend className="sr-only">Attention</legend>
                 <div className="grid gap-2 sm:grid-cols-3">
                   {EXPOSURE_ATTENTION_MODES.map((mode) => {
                     const Icon = ATTENTION_ICONS[mode.value];
@@ -649,7 +661,7 @@ export function OutsideL2Activity({
                                   )}
                                 >
                                   <Icon className="size-4" />
-                                  <span className="mt-1 text-[10px] font-semibold sm:text-[11px]">
+                                  <span className="mt-1 text-[11px] font-semibold sm:text-[11px]">
                                     {item.label}
                                   </span>
                                 </button>

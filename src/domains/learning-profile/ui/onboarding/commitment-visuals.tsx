@@ -4,8 +4,9 @@ import { motion, useReducedMotion } from "framer-motion";
 import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import { cn } from "@/lib/utils";
 import { COMMITMENT_BEATS } from "./commitment-content";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = MOTION_EASE_OUT;
 
 export function CommitmentProgress({ current }: { current: number }) {
   return (

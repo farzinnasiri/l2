@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { localDateContext } from "@/platform/local-date";
 import type { PlanningDraft } from "../planning-draft";
 import { addressedCommitmentIds } from "../commitment-follow-up";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export function formatGoalDate(value: string | null) {
   if (!value) return "Date to discuss";
@@ -127,7 +128,7 @@ export function PlanningDraftView({
       transition={{
         layout: reduceMotion
           ? { duration: 0 }
-          : { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
+          : { duration: 0.22, ease: MOTION_EASE_OUT },
       }}
       className={cn(
         mode === "home"
@@ -159,7 +160,7 @@ export function PlanningDraftView({
             initial="enter"
             animate="center"
             exit="exit"
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.22, ease: MOTION_EASE_OUT }}
             className="px-4 py-4 sm:px-5 sm:py-5"
           >
             <div className="flex items-center justify-between gap-4">
@@ -245,7 +246,7 @@ export function PlanningDraftView({
             initial="enter"
             animate="center"
             exit="exit"
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.22, ease: MOTION_EASE_OUT }}
           >
             <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-5">
               <span className="text-xs font-semibold text-primary">

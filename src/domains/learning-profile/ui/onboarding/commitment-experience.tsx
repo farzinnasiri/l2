@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowRight, AudioLines, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, AudioLines, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,9 @@ import { CommitmentBeatCopy, CommitmentSignature } from "./commitment-beat-conte
 import { COMMITMENT_BEATS } from "./commitment-content";
 import { CommitmentProgress, CommitmentSeal } from "./commitment-visuals";
 import { useCommitmentNarration } from "./use-commitment-narration";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = MOTION_EASE_OUT;
 const OPENING_EXPRESSIONS: readonly L2Expression[] = ["neutral", "thinking", "happy", "winking"];
 
 function firstName(name?: string | null) {
@@ -34,6 +35,8 @@ export function CommitmentExperience({ name, onBack, onCommit, onComplete }: {
   const [openingExpressionIndex, setOpeningExpressionIndex] = useState(0);
   const [beatIndex, setBeatIndex] = useState(0);
   const [signature, setSignature] = useState("");
+  // Narration is an optional companion to the text; the learner sets the pace.
+  const [voiceOn, setVoiceOn] = useState(true);
   const [sealing, setSealing] = useState(false);
   const sealingRef = useRef(false);
   const milestoneTimer = useRef<number | null>(null);
@@ -69,7 +72,7 @@ export function CommitmentExperience({ name, onBack, onCommit, onComplete }: {
     playSound("overlay.open");
     setStarted(true);
     trackBeat(0);
-    narration.play(COMMITMENT_BEATS[0].id);
+    if (voiceOn && narration.assetsReady) narration.play(COMMITMENT_BEATS[0].id);
   };
 
   const move = (direction: 1 | -1) => {
@@ -84,7 +87,8 @@ export function CommitmentExperience({ name, onBack, onCommit, onComplete }: {
     playSound(direction > 0 ? "navigation.forward" : "navigation.backward");
     setBeatIndex(nextIndex);
     trackBeat(nextIndex);
-    narration.play(COMMITMENT_BEATS[nextIndex].id);
+    if (voiceOn) narration.play(COMMITMENT_BEATS[nextIndex].id);
+    else narration.stop();
   };
 
   const sign = async () => {
@@ -114,7 +118,6 @@ export function CommitmentExperience({ name, onBack, onCommit, onComplete }: {
     onBack();
   };
 
-  const narrationComplete = narration.activeBeat === beat.id && narration.status === "complete";
   const narrationInProgress = narration.activeBeat === beat.id
     && (narration.status === "loading" || narration.status === "playing");
   const narrationSpeaking = narration.activeBeat === beat.id && narration.status === "playing";
@@ -137,8 +140,23 @@ export function CommitmentExperience({ name, onBack, onCommit, onComplete }: {
             <span className="sm:hidden">Our promise</span>
             <span className="hidden sm:inline">A promise between us</span>
           </p>
-          <div className="w-[4.25rem] text-right text-xs font-semibold tabular-nums text-muted-foreground">
-            {started ? `${String(beatIndex + 1).padStart(2, "0")} / ${String(COMMITMENT_BEATS.length).padStart(2, "0")}` : "L2"}
+          <div className="flex items-center gap-1">
+            <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+              {started ? `${beatIndex + 1} / ${COMMITMENT_BEATS.length}` : null}
+            </span>
+            <button
+              type="button"
+              aria-pressed={voiceOn}
+              onClick={() => {
+                const next = !voiceOn;
+                setVoiceOn(next);
+                if (!next) narration.stop();
+              }}
+              className="grid size-10 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="L2’s voice"
+            >
+              {voiceOn ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+            </button>
           </div>
         </header>
 
@@ -167,10 +185,9 @@ export function CommitmentExperience({ name, onBack, onCommit, onComplete }: {
               <Button
                 onClick={begin}
                 size="lg"
-                disabled={!narration.assetsReady}
                 className="mt-8 h-12 rounded-full px-7 text-base font-semibold shadow-lg shadow-primary/15"
               >
-                {narration.assetsReady ? "Okay, tell me" : "Getting ready…"}
+                Okay, tell me
                 <ArrowRight className="size-5" />
               </Button>
             </motion.div>
@@ -197,14 +214,20 @@ export function CommitmentExperience({ name, onBack, onCommit, onComplete }: {
                 </motion.div>
                 <motion.button
                   type="button"
-                  onClick={() => narration.replay(beat.id)}
-                  disabled={narrationInProgress}
-                  aria-label={narrationInProgress ? "L2 is speaking" : "Hear this again"}
+                  onClick={() => {
+                    if (narrationInProgress) {
+                      narration.stop();
+                      return;
+                    }
+                    setVoiceOn(true);
+                    narration.replay(beat.id);
+                  }}
+                  aria-label={narrationInProgress ? "Stop L2 speaking" : "Hear L2 say this"}
                   key={beat.aside}
                   initial={reduceMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: reduceMotion ? 0 : 0.18, duration: 0.3, ease: EASE_OUT }}
-                  className="relative inline-flex max-w-52 items-center gap-2 rounded-xl border border-border/80 bg-card px-4 py-3 text-left text-sm font-medium shadow-sm transition-colors hover:border-foreground/20 disabled:cursor-default disabled:hover:border-border/80 before:absolute before:-left-2 before:top-1/2 before:size-3 before:-translate-y-1/2 before:rotate-45 before:border-b before:border-l before:border-border/80 before:bg-card lg:before:-top-2 lg:before:left-1/2 lg:before:-translate-x-1/2 lg:before:translate-y-0 lg:before:border-l lg:before:border-t lg:before:border-b-0"
+                  className="relative inline-flex max-w-52 items-center gap-2 rounded-xl border border-border/80 bg-card px-4 py-3 text-left text-sm font-medium shadow-sm transition-colors hover:border-foreground/20 before:absolute before:-left-2 before:top-1/2 before:size-3 before:-translate-y-1/2 before:rotate-45 before:border-b before:border-l before:border-border/80 before:bg-card lg:before:-top-2 lg:before:left-1/2 lg:before:-translate-x-1/2 lg:before:translate-y-0 lg:before:border-l lg:before:border-t lg:before:border-b-0"
                 >
                   <span>{narrationInProgress ? "I’m speaking…" : beat.aside}</span>
                   {narrationInProgress ? (
@@ -235,7 +258,7 @@ export function CommitmentExperience({ name, onBack, onCommit, onComplete }: {
                         value={signature}
                         onChange={setSignature}
                         onSign={sign}
-                        disabled={signature.trim().length < 2 || !narrationComplete}
+                        disabled={signature.trim().length < 2}
                         narrationSpeaking={narrationSpeaking}
                       />
                     ) : (
@@ -260,10 +283,9 @@ export function CommitmentExperience({ name, onBack, onCommit, onComplete }: {
                 <Button
                   onClick={() => move(1)}
                   size="lg"
-                  disabled={!narrationComplete}
                   className="h-12 rounded-full px-6 text-base font-semibold shadow-lg shadow-primary/15 sm:px-8"
                 >
-                  {narrationInProgress ? "L2 is speaking…" : beat.action}
+                  {beat.action}
                   <ArrowRight className="size-5" />
                 </Button>
               </div>

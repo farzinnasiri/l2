@@ -81,7 +81,7 @@ export function CoachUpcomingAppointments({
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold">
                     <span>{appointmentDate(item.startAt, item.timeZone)}</span>
                     <span className="text-muted-foreground">{appointmentTime(item.startAt, item.timeZone)}</span>
-                    {changed && <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">One-day change</span>}
+                    {changed && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">One-day change</span>}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
                     {result.policy.slotMinutes / 60} hours with full coach access

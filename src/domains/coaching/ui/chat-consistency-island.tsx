@@ -9,16 +9,10 @@ import { Dialog, DialogPortal, DialogTitle } from "@/components/ui/dialog";
 import type { DashboardData } from "@/domains/coaching/ui/chat-home-data";
 import { Heatmap } from "@/domains/learning-plan/ui/learning-progress-details";
 import { selectConsistencyMessage } from "@/domains/coaching/chat-home-model";
-import { LanguageBatteryBar } from "@/domains/learning-plan/ui/language-battery";
+import { LanguageBatteryBar, batteryLevel } from "@/domains/learning-plan/ui/language-battery";
 import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { cn } from "@/lib/utils";
 import styles from "./chat-consistency-island.module.css";
-
-function batteryColor(value: number) {
-  if (value < 65) return "#e88900";
-  if (value < 85) return "#24a36a";
-  return "var(--primary)";
-}
 
 export function ChatConsistencyIsland({ data, triggerClassName, menuLabel }: { data: DashboardData | null | undefined; triggerClassName?: string; menuLabel?: string }) {
   const [open, setOpen] = useState(false);
@@ -30,7 +24,7 @@ export function ChatConsistencyIsland({ data, triggerClassName, menuLabel }: { d
     battery,
     daysSinceActivity: data.daysSinceActivity,
   }) : null;
-  const tone = { "--battery-color": data ? batteryColor(battery) : "var(--muted-foreground)" } as CSSProperties;
+  const tone = { "--battery-color": data ? batteryLevel(battery).color : "var(--muted-foreground)" } as CSSProperties;
 
   return <Dialog open={open} onOpenChange={setOpen}>
     <button

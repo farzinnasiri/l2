@@ -21,6 +21,7 @@ import type {
 } from "@/domains/coaching/production-assistance";
 import { extractProductionContinuation } from "@/domains/coaching/production-assistance";
 import { cn } from "@/lib/utils";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export type ProductionCheckStatus = "idle" | "checking" | "clear" | "issue";
 
@@ -31,7 +32,7 @@ export type ProductionAssistanceRequestState = {
   draft: string;
 };
 
-export const PRODUCTION_ASSISTANCE_EASE = [0.22, 1, 0.36, 1] as const;
+export const PRODUCTION_ASSISTANCE_EASE = MOTION_EASE_OUT;
 
 export function productionAssistanceCheckStatus(
   state: ProductionAssistanceRequestState,
@@ -92,7 +93,7 @@ export function ProductionHelpEntry({
         transition={{ duration: reduceMotion ? 0 : 0.58, ease: PRODUCTION_ASSISTANCE_EASE }}
         className={cn(
           "relative grid size-12 shrink-0 place-items-center rounded-full border bg-primary-soft/70 transition-transform duration-150 ease-[var(--ease-out-quint)] group-active:scale-[0.97]",
-          status === "issue" ? "border-amber-400/70" : "border-primary/20",
+          status === "issue" ? "border-learning-warning/70" : "border-primary/20",
         )}
       >
         <L2Face expression={expression} size="dock" />
@@ -112,7 +113,7 @@ export function ProductionHelpEntry({
               initial={reduceMotion ? { opacity: 0 } : { scale: 0.72, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={reduceMotion ? { opacity: 0 } : { scale: 0.72, opacity: 0 }}
-              className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-amber-500 text-[10px] font-black text-white shadow-sm"
+              className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-learning-warning text-[10px] font-black text-learning-warning-foreground shadow-sm dark:text-background"
             >
               !
             </motion.span>
@@ -236,11 +237,11 @@ export function ProductionDockAction({
         active && "border-primary bg-primary text-primary-foreground",
         !active && recommended && !issue && "border-primary/30 bg-primary-soft text-primary",
         !active && !recommended && "border-border/75 bg-background/75 text-muted-foreground hover:border-primary/25 hover:text-foreground",
-        !active && issue && "border-amber-400/80 bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-200",
+        !active && issue && "border-learning-warning/70 bg-learning-warning-soft text-learning-warning-foreground",
       )}
     >
       {loading && <ProgressMark className="w-3.5" />}
-      {issue && !loading && <span aria-hidden="true" className="size-1.5 rounded-full bg-amber-500" />}
+      {issue && !loading && <span aria-hidden="true" className="size-1.5 rounded-full bg-learning-warning" />}
       {!loading && !issue && <Icon aria-hidden="true" className="size-3.5" />}
       <motion.span
         key={label}
@@ -327,12 +328,12 @@ export function ProductionCheckPanel({
         <>
           <div className={cn(
             "grid gap-3 rounded-xl px-3 py-2.5 sm:grid-cols-[1fr_auto] sm:items-center",
-            issue ? "bg-amber-50 dark:bg-amber-950/25" : "bg-primary-soft/55",
+            issue ? "bg-learning-warning-soft" : "bg-primary-soft/55",
           )}>
             <div>
               <p className={cn(
                 "text-[10px] font-bold uppercase tracking-[0.1em]",
-                issue ? "text-amber-700 dark:text-amber-300" : "text-primary",
+                issue ? "text-learning-warning-foreground" : "text-primary",
               )}>
                 {result.label}
               </p>

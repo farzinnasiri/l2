@@ -10,8 +10,9 @@ import {
   LEARNER_PROMISES,
   type CommitmentBeatId,
 } from "./commitment-content";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = MOTION_EASE_OUT;
 
 function wordCount(value: string) {
   return value.trim().split(/\s+/).length;

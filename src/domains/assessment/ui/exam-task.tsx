@@ -10,6 +10,7 @@ import { LiveWaveform } from "@/platform/audio/live-waveform";
 import { useAudioRecorder } from "@/platform/audio/use-audio-recorder";
 import { convertBlobToBase64 } from "@/platform/audio/encoding";
 import type { ExamResponse, PublicExamTask } from "../model";
+import { formatCount } from "@/lib/utils";
 
 function Choices({
   prompt,
@@ -393,7 +394,7 @@ export function ExamTask({
                 }
               />
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>{words} words</span>
+                <span>{formatCount(words, "word")}</span>
                 <span>
                   {task.minWords}–{task.maxWords} words suggested
                 </span>
@@ -422,18 +423,20 @@ export function ExamTask({
           <p lang="it" className="text-xl leading-8">
             {task.prompt}
           </p>
-          <ul aria-label="Word bank" lang="it" className="flex flex-wrap gap-2">
-            {task.options.map((option) => (
-              <li
-                key={option}
-                className="max-w-full break-words rounded-lg bg-muted px-3 py-2 text-sm"
-              >
-                {option}
-              </li>
-            ))}
-          </ul>
-          <label htmlFor="exam-gap" className="sr-only">
-            Complete the gap in Italian
+          {/* A reference list, not buttons: the gap is answered by typing. */}
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">Word bank: </span>
+            <span lang="it">
+              {task.options.map((option, optionIndex) => (
+                <span key={option}>
+                  {optionIndex > 0 && <span aria-hidden="true"> · </span>}
+                  <span className="break-words">{option}</span>
+                </span>
+              ))}
+            </span>
+          </p>
+          <label htmlFor="exam-gap" className="block text-sm font-medium">
+            Type the missing word
           </label>
           <Input
             id="exam-gap"

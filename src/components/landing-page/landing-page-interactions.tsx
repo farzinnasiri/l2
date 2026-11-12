@@ -55,8 +55,9 @@ import {
 } from "./landing-language";
 import { teachingPillarIndex } from "./landing-page-scroll";
 import styles from "./landing-page.module.css";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = MOTION_EASE_OUT;
 const MOOD_TYPE_MS = 26;
 const NARRATOR_MOOD_EVENT = "l2-narrator-mood";
 

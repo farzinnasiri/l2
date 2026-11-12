@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { motion } from "framer-motion";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 const STAGES = [
   "Looking up how people actually say this",
@@ -25,7 +26,7 @@ export function PhrasePackGathering({ place }: { place?: string }) {
   return (
     <div className="w-full max-w-md space-y-3" aria-label="Gathering phrases" aria-live="polite">
       {place && (
-        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
           For {place}
         </p>
       )}
@@ -50,7 +51,7 @@ export function PhrasePackGathering({ place }: { place?: string }) {
           className="h-full origin-left rounded-full bg-primary/80"
           initial={{ scaleX: 0.08 }}
           animate={{ scaleX: STAGE_PROGRESS[stage] }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.7, ease: MOTION_EASE_OUT }}
         />
       </div>
     </div>

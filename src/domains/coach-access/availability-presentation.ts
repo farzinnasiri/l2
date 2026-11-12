@@ -93,3 +93,17 @@ export function coachAvailabilityHint(availability: CoachAccessView | undefined)
   }).format(new Date(nextWindow.startAt));
   return `L2 is off right now. Available ${weekday}, ${range}.`;
 }
+
+/**
+ * "5:00 PM" today, "tomorrow 5:00 PM", otherwise "Friday 5:00 PM". The day is
+ * always named when the session is not today.
+ */
+export function formatNextSessionStart(startAt: number, now = Date.now(), timeZone?: string) {
+  const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const time = new Intl.DateTimeFormat(undefined, { timeZone: zone, hour: "numeric", minute: "2-digit" }).format(new Date(startAt));
+  const distance = dayDistance(now, startAt, zone);
+  if (distance === 0) return `today ${time}`;
+  if (distance === 1) return `tomorrow ${time}`;
+  const weekday = new Intl.DateTimeFormat(undefined, { timeZone: zone, weekday: "long" }).format(new Date(startAt));
+  return `${weekday} ${time}`;
+}

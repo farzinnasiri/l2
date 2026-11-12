@@ -771,7 +771,8 @@ export function ScheduleReviewExperience({
       )}
 
       <DialogContent
-          className="top-auto bottom-0 left-0 max-h-[94dvh] w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-b-none rounded-t-3xl p-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-4xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl"
+          sheet
+          className="max-h-[94dvh] gap-0 overflow-hidden p-0 max-sm:max-h-[94dvh] max-sm:pb-[env(safe-area-inset-bottom)] sm:max-w-4xl sm:rounded-2xl"
           aria-describedby="coach-schedule-review-description"
         >
           {step === "review" ? (

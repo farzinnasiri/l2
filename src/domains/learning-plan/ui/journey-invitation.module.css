@@ -2,8 +2,8 @@
 .action { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px; border-radius: 12px; color: var(--primary); font-size: 12px; font-weight: 600; }
 .action:hover { background: color-mix(in srgb, var(--primary) 5%, transparent); }
 .action:focus-visible, .dismiss:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.icon { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 11px; background: color-mix(in srgb, var(--primary) 9%, transparent); animation: invite 7s ease-in-out infinite; }
-.icon i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: 0; animation: spark 7s ease-in-out infinite; }
+.icon { position: relative; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 11px; background: color-mix(in srgb, var(--primary) 9%, transparent); animation: invite 7s ease-in-out 3; }
+.icon i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: 0; animation: spark 7s ease-in-out 3; }
 .icon i:first-of-type { top: 0; right: -3px; }
 .icon i:last-of-type { bottom: 3px; left: -4px; animation-delay: 120ms; }
 .dismiss { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--muted-foreground); }

@@ -5,7 +5,7 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { PracticeMode, PracticeScope } from "@/domains/practice/config";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn, formatCount } from "@/lib/utils";
 import { SURFACE_CARD } from "@/constants/ui";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { PRACTICE_MODE_OPTIONS } from "@/domains/practice/ui/practice-mode-options";
@@ -214,7 +214,7 @@ export function ModeSelectionCard({ onSelectMode, everydayEnabled }: ModeSelecti
                     Start {currentDuration.label} Session
                 </Button>
                 <p className="text-center text-xs text-muted-foreground mt-4">
-                    {currentDuration.termCount} terms • {currentDuration.tasks} tasks
+                    {formatCount(currentDuration.termCount, "Term")} · {formatCount(currentDuration.tasks, "task")}
                 </p>
             </div>
         </div>

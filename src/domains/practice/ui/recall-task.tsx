@@ -11,6 +11,7 @@ import type { Term } from "@/domains/vocabulary/model";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { PRACTICE_MOTION, PRACTICE_RESULT_HOLD_MS } from "./practice-motion";
 import { usePracticeContinue } from "./use-practice-continue";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
 interface RecallTaskProps {
     taskType: Exclude<TaskType, "sentence-scramble" | "audio-recall">;
@@ -26,6 +27,7 @@ interface RecallTaskProps {
 }
 
 export function RecallTask({ taskType, term, meaningIndex, exampleIndex, options = [], onComplete, onCoachStateChange }: RecallTaskProps) {
+    const { language } = useLanguage();
     const { playSound } = useSoundEffects();
     const reduceMotion = useReducedMotion();
     const [resolution, setResolution] = useState<{ option: string; evidence: PracticeTaskEvidence } | null>(null);
@@ -86,13 +88,13 @@ export function RecallTask({ taskType, term, meaningIndex, exampleIndex, options
                     </div>
 
                     <div className="space-y-2">
-                        <div className="mb-2 text-4xl font-bold">{term.term}</div>
+                        <div className="mb-2 text-4xl font-bold" lang={language}>{term.term}</div>
                         <div className="text-2xl text-muted-foreground">{meaning.translation}</div>
                     </div>
 
                     {example && (
                         <Card className="w-full max-w-md bg-secondary/20 p-6">
-                            <div className="text-xl italic leading-relaxed text-muted-foreground/80">
+                            <div className="text-xl italic leading-relaxed text-muted-foreground/80" lang={language}>
                                 &quot;{sentence}&quot;
                             </div>
                             {example.translation && (
@@ -137,7 +139,7 @@ export function RecallTask({ taskType, term, meaningIndex, exampleIndex, options
                         </p>
                     )}
 
-                    <div className="text-center text-2xl font-medium leading-relaxed">
+                    <div className="text-center text-2xl font-medium leading-relaxed" lang={language}>
                         {prompt.parts.map((part, index) => part.isHidden ? (
                             <span
                                 key={`hidden-${index}`}
@@ -192,6 +194,7 @@ export function RecallTask({ taskType, term, meaningIndex, exampleIndex, options
                                         disabled={resolution !== null}
                                         className={`h-auto min-h-14 w-full min-w-0 whitespace-normal break-words rounded-xl px-4 py-3 text-center text-base font-medium leading-snug disabled:opacity-100 sm:text-lg ${correct ? "border-success/60 bg-success-soft text-success-foreground" : incorrect ? "border-learning-warning/60 bg-learning-warning-soft text-learning-warning-foreground" : "hover:border-primary hover:bg-primary/10"}`}
                                         onClick={() => handleOptionSelect(option)}
+                                        lang={language}
                                     >
                                         {option}
                                     </Button>

@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
-import { cn } from "@/lib/utils";
+import { cn, formatCount } from "@/lib/utils";
 import { READING_IMPORT_LIMITS } from "@/domains/reading/import-config";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
@@ -53,7 +53,7 @@ function PhotoSelection({ files }: { files: File[] }) {
             <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
                     <p className="text-sm font-semibold">Ready in page order</p>
-                    <p className="text-xs text-muted-foreground">{files.length} photos · {formatFileSize(totalBytes)}</p>
+                    <p className="text-xs text-muted-foreground">{formatCount(files.length, "photo")} · {formatFileSize(totalBytes)}</p>
                 </div>
                 <span className="rounded-full bg-background px-2.5 py-1 text-xs font-semibold tabular-nums shadow-sm">
                     {files.length} / {READING_IMPORT_LIMITS.maxImages}
@@ -266,7 +266,7 @@ export function ImportReadingDialog({
                     {trigger ?? <Button size="sm"><Plus /> Add reading</Button>}
                 </DialogTrigger>
             )}
-            <DialogContent showCloseButton={!submitting} className="top-auto bottom-0 left-0 flex max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-b-none rounded-t-3xl p-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
+            <DialogContent sheet showCloseButton={!submitting} className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 max-sm:pb-[env(safe-area-inset-bottom)] sm:max-w-xl sm:rounded-xl">
                 <DialogHeader className="shrink-0 border-b border-border/60 px-5 py-5 pr-12 text-left sm:px-6">
                     <DialogTitle>{submitting ? "Making your reading" : "Add a reading"}</DialogTitle>
                     <DialogDescription>

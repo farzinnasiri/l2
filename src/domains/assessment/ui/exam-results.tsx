@@ -44,6 +44,11 @@ export function ExamResults({
   const current = proficiencyDefinition(report.startingLevel);
   const applied = proficiencyDefinition(application.level);
   const lower = proficiencyDefinition(report.assessedLevel);
+  const assessedTasks = report.sections.reduce((sum, section) => sum + section.assessedTasks, 0);
+  const totalTasks = report.sections.reduce((sum, section) => sum + section.totalTasks, 0);
+  // A composite score from a small slice of the examination overstates the
+  // evidence; below half the tasks, partial results lead with coverage only.
+  const showPartialScore = totalTasks > 0 && assessedTasks / totalTasks >= 0.5;
   return (
     <div className="mx-auto max-w-3xl space-y-4 pb-4 sm:space-y-6 sm:pb-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -55,17 +60,28 @@ export function ExamResults({
             {report.complete ? "Your result" : "Partial result"}
           </h1>
         </div>
-        <div className="flex items-baseline gap-2">
-          <strong className="text-4xl font-semibold tabular-nums">
-            {report.score ?? "—"}
-          </strong>
-          <span className="text-sm text-muted-foreground">/100</span>
-        </div>
+        {report.complete ? (
+          <div className="flex items-baseline gap-2">
+            <strong className="text-4xl font-semibold tabular-nums">
+              {report.score ?? "—"}
+            </strong>
+            <span className="text-sm text-muted-foreground">/100</span>
+          </div>
+        ) : (
+          <div className="text-right">
+            <strong className="text-2xl font-semibold tabular-nums">
+              {assessedTasks} of {totalTasks}
+            </strong>
+            <p className="text-sm text-muted-foreground">tasks assessed</p>
+          </div>
+        )}
       </div>
       {!report.complete && (
-        <p className="text-xs text-muted-foreground">
-          Score covers assessed responses only. Your level and progress stay
-          unchanged.
+        <p className="text-sm text-muted-foreground">
+          {showPartialScore && report.score !== null && report.score !== undefined
+            ? `On the tasks you completed you scored ${report.score}/100. `
+            : "There isn’t enough evidence yet for an overall score. "}
+          Your level and progress stay unchanged.
         </p>
       )}
       <div className="grid grid-cols-2 gap-x-5 gap-y-4 border-y border-border py-5 sm:grid-cols-5">

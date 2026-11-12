@@ -1,146 +1,117 @@
 "use client";
 
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Pencil } from "lucide-react";
 import type { LearningProfileSetupDraft } from "@/domains/learning-profile/model";
 import { LANGUAGES } from "@/domains/learning-profile/ui/language-context";
-import { CheckCircle2, ArrowLeft, ChevronDown, ChevronUp } from "lucide-react";
-import { INTEREST_AREA_LABELS, COACH_STYLES } from "@/domains/learning-profile/profile-options";
+import { INTEREST_AREA_LABELS, COACH_STYLES, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { FEATURES } from "@/constants/features";
 import { languageArchetypeFor } from "@/domains/learning-profile/language-archetypes";
 import { interestById } from "@/domains/learning-profile/interests";
+import { DESIRED_LANGUAGE_SELF_CONTEXTS, DESIRED_LANGUAGE_SELF_QUALITIES } from "@/domains/learning-profile/desired-language-self";
 import type { CoachScheduleDraft } from "@/domains/coach-access/model";
+import { DAYS } from "@/domains/coach-access/schedule-draft";
+import type { OnboardingStep } from "@/domains/learning-profile/onboarding-flow";
+import { OnboardingFooter } from "@/domains/learning-profile/ui/onboarding/onboarding-chrome";
 
 interface SummaryStepProps {
     data: Partial<LearningProfileSetupDraft>;
     variant: "first_language" | "additional_language";
     onBack: () => void;
     onContinue: () => void;
+    onEdit: (step: OnboardingStep) => void;
     coachSchedule: CoachScheduleDraft;
 }
 
-export function SummaryStep({ data, variant, onBack, onContinue, coachSchedule }: SummaryStepProps) {
-    const [areInterestAreasExpanded, setAreInterestAreasExpanded] = useState(false);
-    const language = LANGUAGES[data.learningLanguage as keyof typeof LANGUAGES];
-    const coachStyleTitle = COACH_STYLES.find(p => p.id === data.coachStyle)?.title || "The Insider";
-    const interestPreview = data.interests?.length
-        ? `${data.interests.slice(0, 4).map((id) => interestById(id)?.emoji).filter(Boolean).join(" ")}${data.interests.length > 4 ? ` +${data.interests.length - 4}` : ""}`
-        : "None";
-    const coachDays = new Set(coachSchedule.weeklySlots.map((slot) => slot.weekday)).size;
-    const coachTimes = coachSchedule.weeklySlots.length;
+const RHYTHM_LABELS: Record<string, string> = { pulse: "Pulse", flow: "Flow", immersion: "Immersion" };
 
-    const languageSections = [
-        { id: "learning", label: "Learning", value: language?.label, icon: language?.flag },
-        { id: "interestAreas", label: "Interest areas", value: data.interestAreas?.length ? `${data.interestAreas.length} topics` : "None", icon: "🌈" },
-        { id: "interests", label: "Daily interests", value: interestPreview, icon: "🗞️" },
-        { id: "coachStyle", label: "Coach style", value: coachStyleTitle, icon: "🎙️" },
-        ...(FEATURES.LANGUAGE_ARCHETYPES_ENABLED && data.languageArchetype ? [{ id: "languageArchetype", label: "Your expression", value: languageArchetypeFor(data.learningLanguage || "", data.languageArchetype)?.name, icon: "💬" }] : []),
-        { id: "coachSchedule", label: "Coach schedule", value: `${coachDays} days · ${coachTimes} weekly ${coachTimes === 1 ? "time" : "times"}`, icon: "🕰️" },
-    ];
-    const sections = variant === "first_language"
-        ? [
-            { id: "name", label: "Name", value: data.displayName, icon: "👤" },
-            { id: "born", label: "Born", value: data.birthYear, icon: "📅" },
-            ...languageSections,
-        ]
-        : languageSections;
+function plural(count: number, one: string, many: string) {
+    return `${count} ${count === 1 ? one : many}`;
+}
+
+function listOrNone(values: Array<string | undefined>) {
+    const present = values.filter((value): value is string => Boolean(value));
+    return present.length ? present.join(", ") : "None yet";
+}
+
+type SummaryRow = { step: OnboardingStep; label: string; value: string };
+
+/**
+ * Reviews the draft before the commitment moment. Nothing here is saved yet;
+ * each row returns to its own step and comes straight back.
+ */
+export function SummaryStep({ data, variant, onBack, onContinue, onEdit, coachSchedule }: SummaryStepProps) {
+    const language = LANGUAGES[data.learningLanguage as keyof typeof LANGUAGES];
+    const coachStyleTitle = COACH_STYLES.find((style) => style.id === data.coachStyle)?.title;
+    const level = PROFICIENCY_LEVELS.find((item) => item.id === data.proficiencyLevel);
+    const scheduleDays = DAYS
+        .filter((day) => coachSchedule.weeklySlots.some((slot) => slot.weekday === day.value))
+        .map((day) => day.short);
+    const contexts = (data.desiredLanguageSelf?.contexts ?? [])
+        .map((id) => DESIRED_LANGUAGE_SELF_CONTEXTS.find((option) => option.id === id)?.label);
+    const qualities = (data.desiredLanguageSelf?.qualities ?? [])
+        .map((id) => DESIRED_LANGUAGE_SELF_QUALITIES.find((option) => option.id === id)?.label);
     const isAdditionalLanguage = variant === "additional_language";
 
+    const rows: SummaryRow[] = [
+        ...(isAdditionalLanguage ? [] : [
+            { step: "name" as const, label: "Name", value: data.displayName || "—" },
+            { step: "birthYear" as const, label: "Born", value: data.birthYear ? String(data.birthYear) : "—" },
+            { step: "language" as const, label: "Learning", value: language?.label ?? "—" },
+        ]),
+        { step: "proficiencyLevel", label: "Starting level", value: level ? `${level.band} · ${level.title}` : "—" },
+        { step: "interestAreas", label: "Situations", value: listOrNone((data.interestAreas ?? []).map((id) => INTEREST_AREA_LABELS[id]?.label)) },
+        { step: "interests", label: "Reading interests", value: listOrNone((data.interests ?? []).map((id) => interestById(id)?.label)) },
+        { step: "coachStyle", label: "L2’s voice", value: coachStyleTitle ?? "—" },
+        { step: "desiredLanguageSelf", label: "Who you want to be", value: [listOrNone(contexts), listOrNone(qualities)].join(" · ") },
+        ...(FEATURES.LANGUAGE_ARCHETYPES_ENABLED ? [{
+            step: "languageArchetype" as const,
+            label: "Expression",
+            value: data.languageArchetype
+                ? languageArchetypeFor(data.learningLanguage || "", data.languageArchetype)?.name ?? "—"
+                : "Still discovering",
+        }] : []),
+        { step: "life", label: "Rhythm", value: RHYTHM_LABELS[data.trainingRhythm ?? "flow"] ?? "Flow" },
+        {
+            step: "coachSchedule",
+            label: "Time with L2",
+            value: scheduleDays.length
+                ? `${scheduleDays.join(", ")} · ${plural(coachSchedule.weeklySlots.length, "time", "times")} a week`
+                : "Not set",
+        },
+    ];
 
     return (
-        <div className="flex flex-col items-center gap-8 w-full max-w-md mx-auto px-4 pb-48">
-            <motion.div
-                initial={{ scale: 0.94, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                className="w-20 h-20 rounded-full bg-green-500/10 flex items-center justify-center text-green-500 mb-2"
-            >
-                <CheckCircle2 className="w-10 h-10" />
-            </motion.div>
-
-            <div className="text-center space-y-2">
+        <div className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4">
+            <div className="space-y-2 text-center">
                 <h2 className="text-3xl font-bold">
-                    {isAdditionalLanguage ? `${language?.label} is ready` : "You're all set!"}
+                    {isAdditionalLanguage ? `Your ${language?.label ?? "new language"} setup` : "Here’s your setup"}
                 </h2>
                 <p className="text-muted-foreground">
-                    Ready to start learning with {coachStyleTitle}?
+                    Check your choices before L2 prepares your first week. You can change any of them later in Settings.
                 </p>
             </div>
 
-            <div className="w-full space-y-4 bg-muted/30 p-6 rounded-[2rem] border border-muted backdrop-blur-sm">
-                {sections.map((s) => (
-                    <div key={s.id}>
-                        <div
-                            className={cn(
-                                "flex items-center justify-between py-3 transition-colors",
-                                s.id === "interestAreas" && "cursor-pointer hover:text-primary"
-                            )}
-                            onClick={() => s.id === "interestAreas" && setAreInterestAreasExpanded(!areInterestAreasExpanded)}
-                        >
-                            <div className="flex items-center gap-3">
-                                <span className="text-xl">{s.icon}</span>
-                                <span className="text-sm font-medium text-muted-foreground uppercase tracking-tight">{s.label}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <span className="font-bold text-lg">{s.value}</span>
-                                {s.id === "interestAreas" && (
-                                    areInterestAreasExpanded ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />
-                                )}
-                            </div>
+            <dl className="divide-y divide-border/70 rounded-2xl border border-border bg-card">
+                {rows.map((row) => (
+                    <div key={row.step} className="flex items-start gap-3 px-4 py-3">
+                        <div className="min-w-0 flex-1">
+                            <dt className="text-xs font-medium text-muted-foreground">{row.label}</dt>
+                            <dd className="mt-0.5 break-words text-sm font-semibold leading-snug">{row.value}</dd>
                         </div>
-
-                        {s.id === "interestAreas" && (
-                            <AnimatePresence>
-                                {areInterestAreasExpanded && (
-                                    <motion.div
-                                        initial={{ height: 0, opacity: 0 }}
-                                        animate={{ height: "auto", opacity: 1 }}
-                                        exit={{ height: 0, opacity: 0 }}
-                                        className="overflow-hidden no-scrollbar"
-                                    >
-                                        <div className="flex flex-wrap gap-2 py-3 border-t border-muted/30 mt-1">
-                                            {data.interestAreas?.map((id) => {
-                                                const interestArea = INTEREST_AREA_LABELS[id];
-                                                return (
-                                                    <div
-                                                        key={id}
-                                                        className="px-3 py-1 bg-primary/10 rounded-full text-xs font-medium flex items-center gap-1.5"
-                                                    >
-                                                        <span>{interestArea?.icon}</span>
-                                                        {interestArea?.label}
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
-                        )}
-                        {s.id !== sections.at(-1)?.id && <div className="h-px bg-muted/50 w-full" />}
+                        <button
+                            type="button"
+                            onClick={() => onEdit(row.step)}
+                            className="-my-1 inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-primary transition-colors hover:bg-primary/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            aria-label={`Edit ${row.label.toLowerCase()}`}
+                        >
+                            <Pencil className="size-3.5" />
+                            Edit
+                        </button>
                     </div>
                 ))}
-            </div>
+            </dl>
 
-            <div className="fixed bottom-0 left-0 w-full p-6 sm:p-8 z-[100] flex flex-col gap-4 pointer-events-none">
-                <div className="w-full max-w-md mx-auto space-y-3 pointer-events-auto">
-                    <Button
-                        onClick={onContinue}
-                        size="lg"
-                        className="w-full rounded-full h-14 text-xl font-black shadow-2xl shadow-primary/40 bg-primary hover:scale-[1.02] transition-transform"
-                    >
-                        Continue
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        onClick={onBack}
-                        className="w-full text-muted-foreground hover:text-foreground italic rounded-full h-12"
-                    >
-                        <ArrowLeft className="w-4 h-4 mr-2" />
-                        Go Back
-                    </Button>
-                </div>
-            </div>
+            <OnboardingFooter onBack={onBack} onPrimary={onContinue} primaryLabel="Looks right" />
         </div>
     );
 }

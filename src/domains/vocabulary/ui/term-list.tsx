@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Term } from "@/domains/vocabulary/model";
 import { TermCard } from "./term-card";
+import { DeleteAlertDialog, termDeletionCopy } from "./delete-alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ArrowUp, ArrowDown, List, Star, X } from "lucide-react";
@@ -39,6 +40,7 @@ import type { OmnipresentCoachExperience } from "@/domains/l2-presence/model";
 import { termIdToDocument } from "@/domains/vocabulary/client/identifiers";
 import { captureEverydayJourneyInteraction } from "@/domains/vocabulary/client/everyday-journey-observability";
 import { localDateContext } from "@/platform/local-date";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 const termListCache = new Map<string, Term[]>();
 const ITEMS_PER_PAGE = 10;
@@ -193,15 +195,17 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
         }
     };
 
-    const handleDelete = async (id: string) => {
+    const [pendingDelete, setPendingDelete] = useState<Term | null>(null);
+
+    const confirmDelete = async (term: Term) => {
         try {
-            await removeTerm({ id: id as Id<"terms"> });
+            await removeTerm({ id: termIdToDocument(term.id) });
             playSound("notification.success");
-            toast.success("Term deleted");
+            toast.success(term.catalogTrack === "everyday_1000" ? "Removed from your Library" : "Term deleted");
         } catch (error) {
             console.error(error);
             playSound("notification.error");
-            toast.error("Failed to delete");
+            toast.error("Couldn’t delete this Term");
         }
     };
 
@@ -236,7 +240,8 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center justify-between bg-card/50 p-2 rounded-lg border mt-4">
                     <div className="relative sm:w-[200px] w-full">
                         <Input
-                            placeholder="Search terms..."
+                            placeholder="Search Terms…"
+                            aria-label="Search Terms"
                             value={search}
                             onChange={e => setSearch(e.target.value)}
                             className="pr-9 bg-background w-full"
@@ -255,13 +260,13 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
                         <Select value={sortBy} onValueChange={(value: "createdAt" | "status" | "reviewCount") => {
                             setSortBy(value);
                         }}>
-                            <SelectTrigger className="w-[140px]">
+                            <SelectTrigger className="w-[140px]" aria-label="Sort by">
                                 <SelectValue placeholder="Sort by" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="createdAt">Date Created</SelectItem>
-                                <SelectItem value="status">Level</SelectItem>
-                                <SelectItem value="reviewCount">Review Count</SelectItem>
+                                <SelectItem value="createdAt">Date added</SelectItem>
+                                <SelectItem value="status">Status</SelectItem>
+                                <SelectItem value="reviewCount">Reviews</SelectItem>
                             </SelectContent>
                         </Select>
 
@@ -272,13 +277,13 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
                             onClick={() => {
                                 setSortDir(prev => prev === "asc" ? "desc" : "asc");
                             }}
-                            title={
+                            aria-label={`Sort order: ${
                                 sortBy === "createdAt"
-                                    ? (sortDir === "asc" ? "Oldest first" : "Newest first")
+                                    ? (sortDir === "asc" ? "oldest first" : "newest first")
                                     : sortBy === "status"
-                                        ? (sortDir === "asc" ? "Lowest level first" : "Highest level first")
-                                        : (sortDir === "asc" ? "Lowest first" : "Highest first")
-                            }
+                                        ? (sortDir === "asc" ? "lowest status first" : "highest status first")
+                                        : (sortDir === "asc" ? "fewest reviews first" : "most reviews first")
+                            }`}
                         >
                             {sortDir === "asc"
                                 ? <ArrowUp className="h-4 w-4" />
@@ -298,7 +303,7 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
                         showStar={activeTab === "favorites"}
                         onFavorite={handleFavorite}
                         onLabels={handleLabels}
-                        onDelete={handleDelete}
+                        onDelete={(id) => setPendingDelete(paginatedTerms.find((term) => term.id === id) ?? null)}
                         onTalk={FEATURES.CONVERSATION_FOCUS_ENABLED && FEATURES.OMNIPRESENT_COACH_AI_ENABLED ? (id) => {
                             const term = paginatedTerms.find((candidate) => candidate.id === id);
                             openL2Coach({
@@ -352,6 +357,16 @@ export function TermList({ latestTerm }: { latestTerm?: Term | null }) {
                     </Pagination>
                 )}
             </Tabs>
+            <DeleteAlertDialog
+                open={pendingDelete !== null}
+                setOpen={(open) => {
+                    if (!open) setPendingDelete(null);
+                }}
+                onConfirm={() => {
+                    if (pendingDelete) void confirmDelete(pendingDelete);
+                }}
+                {...termDeletionCopy(pendingDelete)}
+            />
         </div>
     );
 }
@@ -404,38 +419,16 @@ function TermListBody({
     }
 
     return (
-        <div className="relative space-y-2">
-            <AnimatePresence initial mode="popLayout">
-                {terms.map((term, index) => (
+        <div className="relative flex flex-col gap-2">
+            <AnimatePresence initial={false} mode="popLayout">
+                {terms.map((term) => (
                     <motion.div
                         key={term.id}
-                        layout="position"
-                        initial="hidden"
-                        animate="visible"
-                        exit="exit"
-                        custom={index}
-                        variants={{
-                            hidden: reduceMotion
-                                ? { opacity: 0 }
-                                : { transform: "translateY(8px) scale(0.99)", opacity: 0 },
-                            visible: (position: number) => ({
-                                transform: "translateY(0px) scale(1)",
-                                opacity: 1,
-                                transition: {
-                                    duration: 0.18,
-                                    delay: Math.min(position, 5) * 0.03,
-                                    ease: [0.22, 1, 0.36, 1],
-                                },
-                            }),
-                            exit: reduceMotion
-                                ? { opacity: 0, transition: { duration: 0.1 } }
-                                : {
-                                    transform: "translateY(-4px) scale(0.98)",
-                                    opacity: 0,
-                                    transition: { duration: 0.12, ease: [0.22, 1, 0.36, 1] },
-                                },
-                        }}
-                        transition={{ layout: { duration: 0.18, ease: [0.83, 0, 0.17, 1] } }}
+                        layout={reduceMotion ? false : "position"}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1, transition: { duration: 0.16, ease: MOTION_EASE_OUT } }}
+                        exit={{ opacity: 0, transition: { duration: 0.12, ease: MOTION_EASE_OUT } }}
+                        transition={{ layout: { duration: 0.22, ease: MOTION_EASE_OUT } }}
                     >
                         <TermCard
                             term={term}

@@ -23,6 +23,7 @@ import {
   SessionSetupStatus,
   useSessionSetupDirection,
 } from "@/domains/coaching/ui/session-setup";
+import { SCENE_DESCRIPTION_MAXIMUM_TURNS, SCENE_DESCRIPTION_MINIMUM_TURNS } from "@/domains/scene-description/policy";
 
 type SceneSetupStage = "choice" | "topic" | "difficulty" | "complexity" | "review";
 
@@ -244,7 +245,12 @@ export function SceneDescriptionFlow({
                 <dd className="text-right font-medium">{selectedDifficulty.label}</dd>
                 <dt className="text-muted-foreground">Detail</dt>
                 <dd className="text-right font-medium">{selectedComplexity.label}</dd>
+                <dt className="text-muted-foreground">Length</dt>
+                <dd className="text-right font-medium">{SCENE_DESCRIPTION_MINIMUM_TURNS}–{SCENE_DESCRIPTION_MAXIMUM_TURNS} replies</dd>
               </dl>
+              <p className="mt-4 text-sm leading-6 text-muted-foreground">
+                Your review unlocks after {SCENE_DESCRIPTION_MINIMUM_TURNS} replies from L2, so it has enough of your language to be useful.
+              </p>
               {error && <p role="alert" className="mt-4 text-sm font-medium text-destructive">{error}</p>}
               <SessionSetupActions
                 onBack={() => setStage(preset ? "choice" : "complexity")}

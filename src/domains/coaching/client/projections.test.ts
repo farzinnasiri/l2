@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { shouldKeepLocalCoachMessages } from "./projections";
+import { shouldKeepLocalCoachMessages, withStableRenderKeys } from "./projections";
 
 const inFlight = [
   { id: "temp-user-1", clientTurnId: "turn-1" },
@@ -37,4 +37,24 @@ it("does not shrink the same session while a later page is still arriving", () =
       false,
     ),
   ).toBe(true);
+});
+
+it("keeps an optimistic turn's render identity when the persisted turn arrives", () => {
+  const local = [
+    { id: "saved-0", role: "ai", renderKey: "saved-0" },
+    { id: "temp-user-1", role: "user", clientTurnId: "turn-1", renderKey: "temp-user-1" },
+    { id: "temp-ai-1", role: "ai", clientTurnId: "turn-1", renderKey: "temp-ai-1" },
+  ];
+  const persisted: Array<{ id: string; role: string; clientTurnId?: string; renderKey?: string }> = [
+    { id: "saved-0", role: "ai" },
+    { id: "user-1", role: "user", clientTurnId: "turn-1" },
+    { id: "assistant-1", role: "ai", clientTurnId: "turn-1" },
+    { id: "follow-up-1", role: "ai" },
+  ];
+  expect(withStableRenderKeys(local, persisted).map((message) => message.renderKey)).toEqual([
+    "saved-0",
+    "temp-user-1",
+    "temp-ai-1",
+    "follow-up-1",
+  ]);
 });

@@ -4,15 +4,22 @@ import { BatteryCharging } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-function batteryLevel(value: number) {
+/**
+ * The one Battery color mapping for the header capsule and Consistency meter.
+ * An empty Battery is neutral, not a warning: a newcomer has nothing to fix.
+ */
+export function batteryLevel(value: number) {
   const percentage = Math.max(0, Math.min(100, Math.round(value)));
+  if (percentage === 0) {
+    return { percentage, color: "var(--muted-foreground)", fillClassName: "bg-muted-foreground/40", textClassName: "text-muted-foreground" };
+  }
   if (percentage < 65) {
-    return { percentage, fillClassName: "bg-amber-500", textClassName: "text-amber-600 dark:text-amber-400" };
+    return { percentage, color: "var(--learning-warning)", fillClassName: "bg-learning-warning", textClassName: "text-learning-warning-foreground" };
   }
   if (percentage < 85) {
-    return { percentage, fillClassName: "bg-emerald-500", textClassName: "text-emerald-600 dark:text-emerald-400" };
+    return { percentage, color: "var(--success)", fillClassName: "bg-success", textClassName: "text-success-foreground" };
   }
-  return { percentage, fillClassName: "bg-primary", textClassName: "text-primary" };
+  return { percentage, color: "var(--primary)", fillClassName: "bg-primary", textClassName: "text-primary" };
 }
 
 export function LanguageBatteryBar({ value, className }: { value: number; className?: string }) {

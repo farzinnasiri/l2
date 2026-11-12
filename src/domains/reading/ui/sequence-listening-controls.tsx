@@ -15,6 +15,7 @@ import {
   type ReadingPlaybackAction,
 } from "@/domains/reading/client/playback-observability";
 import { cn } from "@/lib/utils";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 const PLAYBACK_SPEEDS: Array<{ value: Speed; label: string; shortLabel: string }> = [
   { value: Speed.Slow, label: "Slow", shortLabel: "0.8×" },
@@ -150,7 +151,7 @@ export function SequenceListeningControls({
             initial={{ opacity: 0, width: 0, x: -4 }}
             animate={{ opacity: 1, width: "auto", x: 0 }}
             exit={{ opacity: 0, width: 0, x: -4 }}
-            transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reduceMotion ? 0 : 0.2, ease: MOTION_EASE_OUT }}
             className="flex min-w-0 items-center overflow-hidden whitespace-nowrap"
           >
             <button
@@ -199,7 +200,7 @@ export function SequenceListeningControls({
                 <motion.div
                   className="h-full rounded-full bg-primary"
                   animate={{ width: `${progressPercent}%` }}
-                  transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: reduceMotion ? 0 : 0.2, ease: MOTION_EASE_OUT }}
                 />
               </div>
             ) : (

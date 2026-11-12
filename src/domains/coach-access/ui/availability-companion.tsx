@@ -8,6 +8,7 @@ import { coachAvailabilitySpeech } from "@/domains/coach-access/availability-pre
 import type { CoachAccessView } from "@/domains/coach-access/model";
 import type { L2Expression } from "@/platform/sensory/model";
 import styles from "./availability-companion.module.css";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export function CoachAvailabilityCompanion({
   availability,
@@ -28,7 +29,7 @@ export function CoachAvailabilityCompanion({
     <motion.div
       initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.22, ease: MOTION_EASE_OUT }}
       className={styles.bubbleAnchor}
     >
       {availability?.scheduleRequired ? (

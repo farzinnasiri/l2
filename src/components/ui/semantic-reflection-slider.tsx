@@ -6,6 +6,7 @@ import { Circle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import styles from "./semantic-reflection-slider.module.css";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export type SemanticReflectionOption<T extends string | number> = {
   value: T;
@@ -58,7 +59,7 @@ export function SemanticReflectionSlider<T extends string | number>({
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 5, filter: "blur(3px)" }}
             animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, filter: "blur(2px)" }}
-            transition={{ duration: reduceMotion ? 0.08 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reduceMotion ? 0.08 : 0.2, ease: MOTION_EASE_OUT }}
             className="flex items-start gap-3"
           >
             <span className={styles.resultIcon}>

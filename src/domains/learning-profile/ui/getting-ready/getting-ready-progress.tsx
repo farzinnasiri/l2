@@ -16,8 +16,9 @@ import type {
     GettingReadyPlan,
     StarterTerm,
 } from "./getting-ready-content";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = MOTION_EASE_OUT;
 
 export type TermPreparationState =
     | { status: "loading"; terms: PreparedTerm[]; error: null }
@@ -398,7 +399,7 @@ function ReadingSection({
                             {index === 0 && typing && (
                                 <motion.span
                                     aria-hidden="true"
-                                    animate={{ opacity: [1, 0, 1] }}
+                                    animate={reduceMotion ? undefined : { opacity: [1, 0, 1] }}
                                     transition={{ repeat: Infinity, duration: 0.9 }}
                                     className="ml-0.5 inline-block h-4 w-px bg-primary align-[-0.15em]"
                                 />
@@ -517,7 +518,7 @@ function CoachSection({ plan, reduceMotion }: { plan: GettingReadyPlan; reduceMo
                     {typing && (
                         <motion.span
                             aria-hidden="true"
-                            animate={{ opacity: [1, 0, 1] }}
+                            animate={reduceMotion ? undefined : { opacity: [1, 0, 1] }}
                             transition={{ repeat: Infinity, duration: 0.9 }}
                             className="ml-0.5 inline-block h-4 w-px bg-primary align-[-0.15em]"
                         />

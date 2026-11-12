@@ -17,6 +17,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // Clear the floating navigation dock and the chat composer anchor.
+      offset={{ bottom: "calc(6.5rem + env(safe-area-inset-bottom))" }}
+      mobileOffset={{ bottom: "calc(6.5rem + env(safe-area-inset-bottom))" }}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

@@ -3,6 +3,7 @@
 import { BookOpen, MessageCircle, X } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { ConversationFocusPreview } from "@/domains/coaching/model-focus";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export function ConversationFocusBar({ focus, onChange, onRemove, onOpenReading, busy }: {
   focus: ConversationFocusPreview;
@@ -25,7 +26,7 @@ export function ConversationFocusBar({ focus, onChange, onRemove, onOpenReading,
     <motion.div
       initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: reduceMotion ? 0.1 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: reduceMotion ? 0.1 : 0.18, ease: MOTION_EASE_OUT }}
       className="mb-2 flex items-center gap-2 px-1"
     >
       <button

@@ -38,6 +38,7 @@ import { createWideEvent } from "@/platform/observability/wide-events";
 import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { useAutoOverlay } from "@/platform/browser/auto-overlay-provider";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 const MOOD_ICONS: Record<DailyMood, ComponentType<LucideProps>> = {
   very_low: CloudRain,
@@ -127,15 +128,17 @@ export function DailyMoodCheckInDialog({
           event.preventDefault();
           contentRef.current?.focus();
         }}
-        className="top-auto bottom-0 left-0 w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-b-none rounded-t-3xl border-x-0 border-b-0 p-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-2xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border"
+        sheet
+        className="gap-0 overflow-hidden p-0 max-sm:pb-[env(safe-area-inset-bottom)] sm:max-w-2xl sm:rounded-2xl"
         overlayClassName="bg-black/45 backdrop-blur-[2px]"
       >
         <div className="relative overflow-hidden bg-primary-surface px-5 pb-5 pt-7 sm:px-7 sm:py-7">
           <motion.div
             aria-hidden="true"
             className="absolute -right-14 -top-16 size-44 rounded-full border border-primary/15"
-            animate={reduceMotion ? undefined : { scale: [1, 1.06, 1] }}
-            transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
+            initial={reduceMotion ? false : { scale: 0.94, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.6, ease: MOTION_EASE_OUT }}
           />
           <div className="relative flex items-center gap-4 pr-8 sm:gap-5">
             <motion.div
@@ -205,7 +208,7 @@ function MoodOptionButton({
       type="button"
       initial={reduceMotion ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: reduceMotion ? 0 : 0.035 * index, duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ delay: reduceMotion ? 0 : 0.035 * index, duration: 0.22, ease: MOTION_EASE_OUT }}
       whileTap={reduceMotion || disabled ? undefined : { scale: 0.985 }}
       disabled={disabled}
       aria-label={option.accessibleLabel}
@@ -251,7 +254,15 @@ export function DailyMoodCheckIn() {
   const openedFor = useRef<string | null>(null);
   const profileId = learningProfileId ? String(learningProfileId) : null;
   const publicPath = pathname === "/" || pathname.startsWith("/assessment") || PUBLIC_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  // The check-in waits for Home. A deep link straight into Practice, a
+  // Reading or a Term is a task already chosen; it is never interrupted.
+  const homeArrival = pathname === "/home" || pathname === "/chat";
+  // The first Home after setup leads with one useful first action, so the
+  // check-in starts from the learner's second day.
+  const firstDay = profile ? localDateContext(new Date(profile.createdAt)).localDate === dateContext.localDate : false;
   const queryEnabled = FEATURES.DAILY_MOOD_CHECK_IN_ENABLED
+    && homeArrival
+    && !firstDay
     && Boolean(user && learningProfileId && profile?.setupStatus === "completed" && !publicPath);
   const checkIn = useQuery(
     api.domains.learner_state.mood_interface.getForToday,

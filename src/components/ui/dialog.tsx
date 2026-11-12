@@ -77,27 +77,47 @@ function DialogOverlay({
   )
 }
 
+/**
+ * Phone bottom sheet, desktop centered dialog. The sheet rises with
+ * `--ease-drawer` from the bottom edge instead of zooming from the center,
+ * reserves the home-indicator safe area and shows a grab handle.
+ * Reduced motion keeps only the fade (global CSS collapses the slide).
+ */
+const SHEET_CLASSES =
+  "max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:max-h-[92dvh] max-sm:rounded-b-none max-sm:rounded-t-3xl max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=open]:duration-[280ms] max-sm:data-[state=closed]:duration-200 max-sm:ease-[var(--ease-drawer)]"
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
   overlayClassName,
+  sheet = false,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   overlayClassName?: string
+  /** Render as a bottom sheet on phones. */
+  sheet?: boolean
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        data-sheet={sheet || undefined}
         className={cn(
           "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=open]:duration-200 data-[state=closed]:duration-150 ease-[var(--ease-out-quint)] origin-center fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg outline-none sm:max-w-lg",
+          sheet && SHEET_CLASSES,
           className
         )}
         {...props}
       >
+        {sheet && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-2 h-1.5 w-10 -translate-x-1/2 rounded-full bg-muted-foreground/25 sm:hidden"
+          />
+        )}
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close

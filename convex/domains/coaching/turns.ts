@@ -11,11 +11,13 @@ export async function getCoachTurnByClientId(
   generalConversation: Doc<"chatSessions">,
   clientTurnId: string,
 ) {
-  const learnerMessage = await ctx.db.query("chatMessages")
+  // The learner message and its first coach reply share the turn's client id.
+  const turnMessages = await ctx.db.query("chatMessages")
     .withIndex("by_sessionId_and_clientTurnId", (q) => q
       .eq("sessionId", generalConversation._id)
       .eq("clientTurnId", clientTurnId))
-    .unique();
+    .take(2);
+  const learnerMessage = turnMessages.find((message) => message.role === "user");
   if (!learnerMessage || learnerMessage.sequence === undefined) return null;
   const coachMessage = await ctx.db.query("chatMessages")
     .withIndex("by_sessionId_and_sequence", (q) => q
@@ -94,6 +96,8 @@ export async function appendCoachTurn(
     phrasePackOffer: input.phrasePackOffer,
     suggestions: input.suggestions,
     sequence: sequence + 1,
+    // Lets clients keep the optimistic reply's identity when this persists.
+    clientTurnId: input.clientTurnId,
     createdAt: now,
   });
   let gatheringMessageId: Id<"chatMessages"> | undefined;

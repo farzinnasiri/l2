@@ -16,7 +16,7 @@ import {
     Headphones,
     MessageCircle
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, formatCount } from "@/lib/utils";
 import type { Reading, ReadingMode, ReadingParagraph, ReadingSentence as ReadingSentenceModel } from "@/domains/reading/model";
 import { READING_CONFIG } from "@/domains/reading/config";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,11 @@ import {
     SequenceListeningControls,
 } from "./sequence-listening-controls";
 import { SentencePlaybackText } from "./sentence-playback-text";
+import { ScreenOverlay } from "@/components/ui/screen-overlay";
+import { useHistoryDismiss } from "@/platform/browser/use-history-dismiss";
+import { useRef } from "react";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 interface ReadingReaderProps {
     reading: Reading;
@@ -86,6 +91,9 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
         onUnreadStateChange,
         onDiscuss,
     });
+    const backButtonRef = useRef<HTMLButtonElement>(null);
+    const { language } = useLanguage();
+    useHistoryDismiss(true, onClose);
     const sentencePlayback = sentencePlaybackSegments(reading.paragraphs, showTranslation);
     const listenFirstPlayback = sentencePlaybackSegments(reading.paragraphs, false);
     const paragraphSentenceStartIndex = reading.paragraphs
@@ -94,24 +102,28 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
         * (showTranslation ? 2 : 1);
 
     return (
-        <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-background flex flex-col"
+        <ScreenOverlay
+            label={reading.title}
+            initialFocusRef={backButtonRef}
+            onEscapeKeyDown={() => {
+                if (!selection) onClose();
+            }}
+            className="flex flex-col"
         >
             {/* Header */}
             <div className={`sticky top-0 z-10 ${APP_HEADER}`}>
                 <div className="max-w-2xl mx-auto px-4 py-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-3">
                         <button
+                            ref={backButtonRef}
                             onClick={onClose}
-                            className="flex min-w-0 items-center gap-2 text-muted-foreground transition-colors hover:text-foreground"
+                            aria-label={`Close ${reading.title}`}
+                            className="-ml-2 flex min-h-11 min-w-0 items-center gap-2 rounded-full px-2 text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                            <ArrowLeft className="w-5 h-5" />
-                            <span className="text-sm font-medium truncate max-w-[200px]">
+                            <ArrowLeft className="size-5 shrink-0" />
+                            <h2 className="truncate text-sm font-medium" lang={language}>
                                 {reading.title}
-                            </span>
+                            </h2>
                         </button>
 
                         <div className="flex items-center gap-2">
@@ -123,10 +135,12 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                             {/* Bookmark */}
                             <button
                                 onClick={handleBookmark}
+                                aria-pressed={reading.isBookmarked}
+                                aria-label={reading.isBookmarked ? "Bookmarked" : "Bookmark this reading"}
                                 className={cn(
                                     ICON_BUTTON,
                                     reading.isBookmarked
-                                        ? "text-amber-500 bg-amber-500/10"
+                                        ? "text-learning-warning bg-learning-warning-soft"
                                         : "text-muted-foreground hover:text-foreground hover:bg-muted"
                                 )}
                             >
@@ -165,7 +179,7 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                                         key={m}
                                         onClick={() => setMode(m)}
                                         className={cn(
-                                            "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all",
+                                            "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-[color,background-color] duration-[var(--duration-fast)]",
                                             isActive
                                                 ? "bg-primary text-primary-foreground shadow-sm"
                                                 : "text-muted-foreground hover:text-foreground"
@@ -184,6 +198,7 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
             {/* Content - scrollable for all modes */}
             <div
                 ref={contentRef}
+                lang={language}
                 className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
             >
                 <div className="max-w-2xl mx-auto px-4 py-6 pb-24">
@@ -210,7 +225,7 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                                         <span>•</span>
                                         <span>
                                             {mode === 'sentence' ? `${totalSentences} sentences` :
-                                                mode === 'paragraph' ? `${totalParagraphs} paragraphs` :
+                                                mode === 'paragraph' ? formatCount(totalParagraphs, "paragraph") :
                                                     'Full article'}
                                         </span>
                                     </div>
@@ -423,7 +438,7 @@ export function ReadingReader({ reading, onClose, onUnreadStateChange, learningA
                     />
                 )}
             </AnimatePresence>
-        </motion.div>
+        </ScreenOverlay>
     );
 }
 
@@ -447,7 +462,7 @@ function ReaderActions({
                 <button
                     type="button"
                     onClick={onListenOnly}
-                    className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-all hover:bg-muted hover:text-foreground active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                    className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-[color,background-color,transform] duration-[var(--duration-press)] hover:bg-muted hover:text-foreground active:scale-95 motion-reduce:active:scale-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                     title="Listen without text"
                     aria-label="Listen without text"
                 >
@@ -457,12 +472,13 @@ function ReaderActions({
             <button
                 onClick={onToggleTranslation}
                 className={cn(
-                    "grid size-10 shrink-0 place-items-center rounded-full transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                    "grid size-10 shrink-0 place-items-center rounded-full transition-[color,background-color,transform] active:scale-95 motion-reduce:active:scale-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                     showTranslation
                         ? "bg-primary/10 text-primary"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
-                title="Toggle translation"
+                aria-pressed={showTranslation}
+                aria-label="Show translation"
             >
                 <Languages className="h-5 w-5" />
             </button>
@@ -555,7 +571,7 @@ function SentenceView({
                             className="overflow-hidden"
                         >
                             <div className="border-t border-dashed border-border/50 mt-6 pt-6">
-                                <p className="text-lg text-muted-foreground text-center italic">
+                                <p lang="en" className="text-lg text-muted-foreground text-center italic">
                                     {current.sentence.translation}
                                 </p>
                             </div>
@@ -579,6 +595,7 @@ function SentenceView({
                     variant="outline"
                     size="icon"
                     onClick={onPrev}
+                    aria-label="Previous sentence"
                     disabled={index === 0}
                     className="size-12 rounded-full"
                 >
@@ -591,6 +608,7 @@ function SentenceView({
                     variant="outline"
                     size="icon"
                     onClick={onNext}
+                    aria-label="Next sentence"
                     className="size-12 rounded-full"
                 >
                     <ChevronRight className="w-6 h-6" />
@@ -685,7 +703,7 @@ function ParagraphView({
                             className="overflow-hidden"
                         >
                             <div className="border-t border-dashed border-border/50 mt-6 pt-6">
-                                <p className="text-muted-foreground italic">
+                                <p lang="en" className="text-muted-foreground italic">
                                     {current.translation}
                                 </p>
                             </div>
@@ -709,6 +727,7 @@ function ParagraphView({
                     variant="outline"
                     size="icon"
                     onClick={onPrev}
+                    aria-label="Previous paragraph"
                     disabled={index === 0}
                     className="size-12 rounded-full"
                 >
@@ -721,6 +740,7 @@ function ParagraphView({
                     variant="outline"
                     size="icon"
                     onClick={onNext}
+                    aria-label="Next paragraph"
                     className="size-12 rounded-full"
                 >
                     <ChevronRight className="w-6 h-6" />
@@ -764,10 +784,10 @@ function ArticleView({ paragraphs, showTranslation, playbackSegments }: ArticleV
                                     initial={{ opacity: 0, y: -4 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0, y: -4 }}
-                                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                                    transition={{ duration: 0.18, ease: MOTION_EASE_OUT }}
                                     className="mt-8 border-l-2 border-primary/20 pl-4 sm:mt-10"
                                 >
-                                    <p className="m-0 text-[0.95rem] leading-relaxed text-muted-foreground">
+                                    <p lang="en" className="m-0 text-[0.95rem] leading-relaxed text-muted-foreground">
                                         {p.translation}
                                     </p>
                                 </motion.div>

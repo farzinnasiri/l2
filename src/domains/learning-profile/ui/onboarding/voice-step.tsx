@@ -25,7 +25,7 @@ export function VoiceStep() {
     };
 
     return (
-        <div className="flex w-full flex-col items-center gap-8 px-4 pb-48">
+        <div className="flex w-full flex-col items-center gap-8 px-4">
             <div className="w-full max-w-md space-y-7">
                 <div className="space-y-2 text-center">
                     <h2 className="text-3xl font-bold tracking-tight">Choose your audio</h2>
@@ -36,15 +36,15 @@ export function VoiceStep() {
 
                 <fieldset className="space-y-3">
                     <legend className="text-sm font-semibold">Voice</legend>
-                    <div className="grid gap-3" role="radiogroup">
+                    <div className="grid gap-3">
                         {VOICES.map((option) => {
                             const selected = voice === option.id;
                             return (
                                 <div
                                     key={option.id}
                                     className={cn(
-                                        "flex min-h-20 items-center justify-between rounded-2xl border bg-card p-4 text-left shadow-sm transition-[background-color,border-color,box-shadow] duration-[var(--duration-fast)]",
-                                        selected && "border-primary bg-primary/5 ring-1 ring-primary"
+                                        "flex min-h-20 items-center justify-between rounded-2xl border p-4 text-left transition-[background-color,border-color,box-shadow] duration-[var(--duration-fast)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                                        selected ? "border-primary bg-primary/8 shadow-xs" : "border-border bg-card",
                                     )}
                                 >
                                     <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
@@ -83,7 +83,7 @@ export function VoiceStep() {
 
                 <section className="space-y-3">
                     <div className="flex items-center justify-between">
-                        <div className="text-sm font-semibold">Default Speed</div>
+                        <div className="text-sm font-semibold">Default speed</div>
                         <button
                             type="button"
                             className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
@@ -99,6 +99,7 @@ export function VoiceStep() {
                         <Button
                             type="button"
                             variant={speed === Speed.Slow ? "default" : "outline"}
+                            aria-pressed={speed === Speed.Slow}
                             className="h-16 rounded-2xl text-base font-semibold"
                             onClick={() => previewSpeed(Speed.Slow)}
                         >
@@ -108,6 +109,7 @@ export function VoiceStep() {
                         <Button
                             type="button"
                             variant={speed === Speed.Normal ? "default" : "outline"}
+                            aria-pressed={speed === Speed.Normal}
                             className="h-16 rounded-2xl text-base font-semibold"
                             onClick={() => previewSpeed(Speed.Normal)}
                         >

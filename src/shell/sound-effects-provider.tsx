@@ -24,7 +24,9 @@ const L2_SOUND_CONFIG: Partial<SensoryUIConfig> = {
         notification: true,
         hero: true,
     },
-    reducedMotion: "inherit",
+    // Reduced motion is a visual need; the learner's sound setting alone
+    // decides whether interface sound plays.
+    reducedMotion: "force-on",
 };
 
 function getStoredPreference() {

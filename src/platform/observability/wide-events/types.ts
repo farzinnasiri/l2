@@ -66,6 +66,7 @@ export type WideEventType =
   | "reading_bookmark_change"
   | "reading_title_update"
   | "reading_restore"
+  | "reading_delete_undo"
   | "reading_delete"
   // Practice Sessions
   | "practice_session_start"

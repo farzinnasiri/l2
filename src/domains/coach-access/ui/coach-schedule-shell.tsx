@@ -5,8 +5,10 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { L2Face, type L2Expression } from "@/platform/sensory/l2-face/l2-face";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import type { CoachSchedulePresentation } from "../schedule-draft";
 import styles from "./coach-schedule-designer.module.css";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export function CoachScheduleShell({
   firstName,
@@ -17,6 +19,8 @@ export function CoachScheduleShell({
   nextLabel,
   nextDisabled,
   onExit,
+  exitLabel = "Exit",
+  setupProgress,
   onBack,
   onNext,
   children,
@@ -29,6 +33,9 @@ export function CoachScheduleShell({
   nextLabel: string;
   nextDisabled?: boolean;
   onExit: () => void;
+  exitLabel?: string;
+  /** Overall onboarding progress when the designer is one setup step. */
+  setupProgress?: { value: number; label: string };
   onBack: () => void;
   onNext: () => void;
   children: ReactNode;
@@ -40,8 +47,14 @@ export function CoachScheduleShell({
       <div className={styles.shell}>
         <nav className={styles.utilityBar} aria-label="Coach schedule setup">
           <Button variant="ghost" sound="navigation.backward" onClick={onExit} className={styles.exitButton}>
-            <ArrowLeft className="size-4" /> Exit
+            <ArrowLeft className="size-4" /> {exitLabel}
           </Button>
+          {setupProgress && (
+            <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-3 pl-4">
+              <Progress value={setupProgress.value} aria-label={setupProgress.label} className="h-1.5 max-w-48 flex-1 bg-muted" />
+              <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{setupProgress.label}</span>
+            </div>
+          )}
         </nav>
 
         <header className={styles.companionHeader}>
@@ -65,7 +78,7 @@ export function CoachScheduleShell({
                 initial={{ y: reduceMotion ? 0 : 4, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: reduceMotion ? 0 : -3, opacity: 0 }}
-                transition={{ duration: reduceMotion ? 0.01 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: reduceMotion ? 0.01 : 0.16, ease: MOTION_EASE_OUT }}
               >
                 {presentation.coachLine}
               </motion.p>
@@ -98,7 +111,7 @@ export function CoachScheduleShell({
                 initial={{ x: reduceMotion ? 0 : direction * 14, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
                 exit={{ x: reduceMotion ? 0 : direction * -10, opacity: 0 }}
-                transition={{ duration: reduceMotion ? 0.01 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: reduceMotion ? 0.01 : 0.2, ease: MOTION_EASE_OUT }}
               >
                 {children}
               </motion.div>
@@ -113,7 +126,7 @@ export function CoachScheduleShell({
                     initial={{ scale: reduceMotion ? 1 : 0.94, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     exit={{ scale: reduceMotion ? 1 : 0.94, opacity: 0 }}
-                    transition={{ duration: reduceMotion ? 0.01 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    transition={{ duration: reduceMotion ? 0.01 : 0.16, ease: MOTION_EASE_OUT }}
                   >
                     <Button
                       variant="ghost"
@@ -129,13 +142,7 @@ export function CoachScheduleShell({
                 )}
               </AnimatePresence>
             </div>
-            <motion.div
-              key={`${step}-${nextLabel}`}
-              initial={{ scale: reduceMotion ? 1 : 0.94, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: reduceMotion ? 0.01 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className={styles.nextButtonSlot}
-            >
+            <div className={styles.nextButtonSlot}>
               <Button
                 size="lg"
                 sound={step < 2 ? "navigation.forward" : "notification.success"}
@@ -144,9 +151,9 @@ export function CoachScheduleShell({
                 className={styles.nextButton}
               >
                 {nextLabel}
-                {step < 2 && <ArrowRight className="size-5" />}
+                <ArrowRight className="size-5" />
               </Button>
-            </motion.div>
+            </div>
           </footer>
         </section>
       </div>

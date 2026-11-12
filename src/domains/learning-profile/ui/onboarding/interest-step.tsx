@@ -11,7 +11,7 @@ type InterestStepProps = {
 
 export function InterestStep({ name, value, onChange }: InterestStepProps) {
     return (
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-4 pb-32">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-7 px-4">
             <div className="space-y-2 text-center">
                 <h2 className="text-3xl font-bold leading-tight">
                     What do you want to read about, {name}?

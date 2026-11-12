@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { animate, motion, type PanInfo, useMotionValue, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 
 const EDGE_GAP = 16;
@@ -114,8 +115,8 @@ export function DraggableL2Companion({
     }
 
     void Promise.all([
-      animate(x, nextX, { duration, ease: [0.22, 1, 0.36, 1] }),
-      animate(y, nextY, { duration, ease: [0.22, 1, 0.36, 1] }),
+      animate(x, nextX, { duration, ease: MOTION_EASE_OUT }),
+      animate(y, nextY, { duration, ease: MOTION_EASE_OUT }),
     ]).then(() => {
       if (movementSequenceRef.current === movementSequence) setSettling(false);
     });
@@ -237,7 +238,7 @@ export function DraggableL2Companion({
         style={{ x, y }}
         initial={false}
         animate={{ opacity: ready && !hiddenWhileExpanded ? 1 : 0 }}
-        transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: reduceMotion ? 0 : 0.16, ease: MOTION_EASE_OUT }}
         className={cn(
           "pointer-events-auto absolute left-0 top-0 touch-none select-none rounded-full drop-shadow-[0_8px_18px_color-mix(in_oklch,var(--foreground)_16%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4",
           dragEnabled && "cursor-grab active:cursor-grabbing",

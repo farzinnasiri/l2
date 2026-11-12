@@ -80,7 +80,7 @@ export function SummaryCard({ terms, results, onRestart }: SummaryCardProps) {
                                 if (!term) return null;
                                 return (
                                     <span key={result.termId} className="flex items-center gap-1 rounded bg-card/70 px-2 py-1 text-sm shadow-sm">
-                                        {term.term} <span className="text-[10px] font-bold text-success-foreground">L{result.previousLevel}→{result.nextLevel}</span>
+                                        {term.term} <span className="text-[11px] font-bold text-success-foreground">L{result.previousLevel}→{result.nextLevel}</span>
                                     </span>
                                 );
                             })}

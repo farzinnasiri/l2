@@ -9,6 +9,7 @@ import type { CoachQuickAction } from "@/domains/coaching/model-runtime";
 import type { CoachSurfaceRef } from "@/domains/l2-presence/model";
 import type { L2Expression } from "@/platform/sensory/model";
 import { useLanguage } from "@/domains/learning-profile/ui/language-context";
+import { isCoachAllowanceExhausted } from "@/domains/coaching/client/transient-action-retry";
 
 export type SurfaceCoachMessage = {
   id: string;
@@ -57,7 +58,7 @@ function surfaceCoachErrorMessage(error: unknown) {
   if (/unavailable|no longer available|stale|does not match/i.test(message)) {
     return "This page context changed or is no longer available. Check the current page and try again.";
   }
-  if (/BUDGET_EXHAUSTED|DAILY_SESSION_BUDGET|daily.*limit/i.test(message)) {
+  if (isCoachAllowanceExhausted(error)) {
     return "Your coach allowance is used up for today.";
   }
   if (/not attached to a product surface|session is unavailable/i.test(message)) {

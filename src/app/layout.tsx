@@ -21,8 +21,9 @@ import { PersistentL2Companion } from "@/shell/persistent-l2-companion";
 import { L2PresenceProvider } from "@/domains/l2-presence/client/presence-context";
 import { AutoOverlayProvider } from "@/platform/browser/auto-overlay-provider";
 import { DailyMoodCheckIn } from "@/domains/learner-state/ui/daily-mood-check-in";
+import { MotionProvider } from "@/platform/browser/motion-provider";
 
-const inter = Inter({ subsets: ["latin"], preload: false });
+const inter = Inter({ subsets: ["latin"], preload: false, variable: "--font-inter" });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://myl2.app"),
@@ -53,7 +54,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f4f8fc",
+  // Matches the light and dark Paper backgrounds so browser chrome follows the theme.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fbfeff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0e11" },
+  ],
   viewportFit: "cover",
 };
 
@@ -78,7 +83,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeColorScript }} />
       </head>
-      <body className={inter.className} suppressHydrationWarning>
+      <body className={`${inter.className} ${inter.variable}`} suppressHydrationWarning>
         <ClerkProvider>
           <ConvexClientProvider>
             <PostHogObservability />
@@ -90,6 +95,7 @@ export default function RootLayout({
               enableSystem
               disableTransitionOnChange
             >
+              <MotionProvider>
               <AuthProvider>
                 <ThemeColorProvider>
                   <OnboardingProvider>
@@ -101,7 +107,7 @@ export default function RootLayout({
                               <AutoOverlayProvider priorities={AUTOMATIC_OVERLAY_PRIORITIES}>
                                 <ReadingProvider>
                                   <L2PresenceProvider>
-                                    <div className="min-h-screen relative">
+                                    <div className="min-h-screen relative" data-screen-inert>
                                       {children}
                                     </div>
                                     <PersistentL2Companion />
@@ -119,6 +125,7 @@ export default function RootLayout({
                   </OnboardingProvider>
                 </ThemeColorProvider>
               </AuthProvider>
+              </MotionProvider>
             </ThemeProvider>
           </ConvexClientProvider>
         </ClerkProvider>

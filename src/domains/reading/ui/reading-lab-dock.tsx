@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import type { ReadingLabSession } from "@/domains/reading/model";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { captureReadingLabInteraction } from "@/domains/reading/client/reading-lab-observability";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 type ReadingLabConversationMessage = {
   id: string;
@@ -217,7 +218,7 @@ function ReadingLabConversation({
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(-4px)" }}
             animate={{ opacity: 1, transform: "translateY(0px)" }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(-3px)" }}
-            transition={{ duration: reduceMotion ? 0.08 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reduceMotion ? 0.08 : 0.18, ease: MOTION_EASE_OUT }}
             className="flex items-center gap-2 border-b border-border/45 bg-muted/30 px-3 py-2.5 sm:px-4"
           >
             <Quote className="size-3.5 shrink-0 text-primary/70" aria-hidden="true" />
@@ -283,7 +284,7 @@ function ReadingLabConversation({
                             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(5px) scale(0.98)" }}
                             animate={{ opacity: 1, transform: "translateY(0px) scale(1)" }}
                             exit={{ opacity: 0 }}
-                            transition={{ duration: reduceMotion ? 0.08 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                            transition={{ duration: reduceMotion ? 0.08 : 0.2, ease: MOTION_EASE_OUT }}
                             className={cn("flex", isUser ? "justify-end" : "justify-start")}
                           >
                             <div className="max-w-[85%]">

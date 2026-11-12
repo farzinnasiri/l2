@@ -14,8 +14,9 @@ import {
 import { captureSceneDescriptionInteraction } from "@/domains/scene-description/client/scene-description-observability";
 import type { SceneDescriptionSession } from "@/domains/scene-description/model";
 import { sceneDescriptionStyle } from "@/domains/scene-description/model";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
-const SCENE_LENS_EASE = [0.22, 1, 0.36, 1] as const;
+const SCENE_LENS_EASE = MOTION_EASE_OUT;
 const subscribeToClient = () => () => undefined;
 
 function ClientPortal({ children }: { children: ReactNode }) {

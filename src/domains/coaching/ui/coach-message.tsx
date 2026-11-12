@@ -10,6 +10,7 @@ import { MessageMarkdown } from "@/components/ui/message-markdown";
 import { showSelectionHighlight } from "@/domains/reading/ui/selection-highlight";
 import type { CoachMessageImage } from "@/domains/coaching/model";
 import { ConversationImageGrid } from "@/domains/coaching/ui/conversation-images";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 const MAX_SELECTION_CONTEXT_CHARACTERS = 1600;
 
@@ -243,7 +244,7 @@ export function CoachMessageBubble({
         role === "user"
             ? "bg-white/90 dark:bg-card/90 backdrop-blur-md text-foreground rounded-[24px] rounded-br-[4px] border border-white/50 dark:border-white/10"
             : isError
-                ? "bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 rounded-[24px] rounded-tl-[4px] border border-red-200 dark:border-red-900"
+                ? "bg-destructive/8 text-destructive rounded-[24px] rounded-tl-[4px] border border-destructive/25"
                 : "bg-white dark:bg-card text-foreground rounded-[24px] rounded-tl-[4px] border border-black/5 dark:border-white/10",
         className
     );
@@ -253,8 +254,8 @@ export function CoachMessageBubble({
 
     return (
         <motion.div
-            layout
-            transition={{ layout: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
+            layout="position"
+            transition={{ layout: { duration: 0.22, ease: MOTION_EASE_OUT } }}
             className={bubbleStyles}
         >
             {/* Message Content */}
@@ -262,22 +263,23 @@ export function CoachMessageBubble({
               {isMessageLoading ? (
                 <motion.div
                     key="typing"
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.92 }}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0, transition: { duration: 0.1 } }}
                     className="flex min-h-8 items-center gap-1 pr-2 text-muted-foreground"
-                    aria-label="Thinking"
+                    role="status"
                 >
-                    <span className="h-1.5 w-1.5 rounded-full bg-foreground/40 animate-bounce [animation-delay:-0.3s]" />
-                    <span className="h-1.5 w-1.5 rounded-full bg-foreground/40 animate-bounce [animation-delay:-0.15s]" />
-                    <span className="h-1.5 w-1.5 rounded-full bg-foreground/40 animate-bounce" />
+                    <span className="sr-only">L2 is replying</span>
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-foreground/40 animate-bounce [animation-delay:-0.3s]" />
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-foreground/40 animate-bounce [animation-delay:-0.15s]" />
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-foreground/40 animate-bounce" />
                 </motion.div>
               ) : (
                 <motion.div
                     key="message"
                     initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.2, ease: "easeOut" }}
+                    transition={{ duration: 0.2, ease: MOTION_EASE_OUT }}
                 >
                     <ConversationImageGrid images={images} />
                     {speakerLabel && (

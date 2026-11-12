@@ -127,8 +127,8 @@ The palette is a cool, lightly tinted neutral field with one user-selected accen
 
 ### Primary
 
-- **Quiet Ink:** Default primary action, current navigation, and high-emphasis text.
-- **Learner Accent:** Blue, green, orange, or rose may replace Quiet Ink for primary action and focus while preserving the same semantic roles.
+- **Learner Accent:** Blue (the default), green, orange, or rose carries primary action, current navigation, selection, and focus.
+- **Quiet Ink:** The neutral fallback for primary roles when no learner accent applies, and for high-emphasis text.
 
 ### Secondary
 
@@ -277,7 +277,7 @@ The compact phone-style language battery in the Home header and the full Consist
 
 Cards group one coherent object or task. Use the shared surface radius and moderate internal spacing. Nested cards are prohibited. When a simple divider, section, or spacing boundary communicates the relationship, do not introduce a card.
 
-Home groups its desktop entry points into one compact three-cell strip above Consistency: **Practice**, **Capture**, and **Add time**. The cells share one container and use dividers rather than three nested cards. They open the existing Practice, term-or-reading capture, and outside-L2 time flows. On phones the strip is absent, the floating capture `+` remains, and Practice does not become another floating action. Below 440px, Home places identity and header utilities on separate rows so the title, Battery, and controls never compete for the same width.
+Home groups its desktop entry points into one compact three-cell strip above Consistency: **Practice**, **Capture**, and **Add time**. The cells share one container and use dividers rather than three nested cards. They open the existing Practice, term-or-reading capture, and outside-L2 time flows. On phones the same three actions appear as the compact quick-action row described under mobile Home rather than a bordered strip; Practice does not become another floating action. Below 440px, Home places identity and header utilities on separate rows so the title, Battery, and controls never compete for the same width.
 
 An incomplete Today’s Activities card may use a learner-accent halo to direct the next action. It pulses only until the learner first engages with that day’s card, then remains still and fades as Activities are completed. The halo disappears when the day is complete, and reduced-motion mode never pulses it.
 
@@ -349,15 +349,15 @@ Shared Dialog, AlertDialog, DropdownMenu, Select, Tabs, Switch, and pagination p
 | Notification | 200 to 600ms  | Info, success, warning, error               |
 | Hero         | 800 to 1800ms | Completed session or meaningful milestone   |
 
-Sound is globally optional and never used on hover, every keystroke, or decorative motion. Sensory UI follows `prefers-reduced-motion` by suppressing audio when the learner requests reduced sensory feedback. Hero roles are explicitly enabled for practice completion, completed reading imports, and onboarding completion.
+Sound is globally optional and never used on hover, every keystroke, or decorative motion. Reduced motion is a visual preference and does not mute sound; the learner's own sound setting is the only switch (`reducedMotion: "force-on"` in the L2 Sensory UI config). Hero roles are explicitly enabled for practice completion, completed reading imports, and onboarding completion.
 
 Everyday 1000 uses milestone sound only for starting the Journey, unlocking a new band, and completing the full Journey. Its daily ten-Term session keeps the normal Practice completion cue, and full-Journey completion replaces that cue rather than layering a second sound over it. Activation and unlock failures use the recoverable error role alongside visible feedback. Discovery, automatic Today Activity insertion, progress rendering, and eligibility changes remain silent; shared Dialog and Tabs primitives continue to own their structural cues.
 
 ### Signature Motion Moments
 
-- **Home arrival:** the coach brief, companion face, and next learning action enter as one short 30–60ms-offset sequence.
+- **Home arrival:** the coach brief, companion face, and next learning action enter as one short 30–60ms-offset sequence once per app visit. Internal re-renders, restored history, and the practice chooser never replay it.
 - **Proactive L2 invitation:** The current arrival surface may reveal one compact speech card beside the L2 face after a bounded random delay. L2 reacts first, then the card unfolds from the face with the dedicated `notification.companion` cue as the words settle. The sound plays once, follows the global sound preference, and is suppressed with reduced sensory feedback. The card uses the normal Card surface, offers one clear path into General Conversation, and has an independent dismiss control. It never blocks the page, reappears during the same browser session, or opens a parallel conversation stream.
-- **Library changes:** term rows settle into new positions when filters, favorites, deletion, or pagination changes the result set.
+- **Library changes:** rows fade in and settle into new positions when the result set changes; there is no entry stagger and no hover movement, and reduced motion removes the settling.
 - **Onboarding movement:** steps move in the chosen direction; backward navigation must never animate as forward movement.
 - **Practice completion:** a restrained success ring leads into the session evidence and next actions. This is the richest motion moment in the core practice loop.
 
@@ -371,7 +371,7 @@ Everyday 1000 uses milestone sound only for starting the Journey, unlocking a ne
 
 - **Do** make the next useful learning action visually dominant.
 - **Do** use the shared motion durations and ease-out curve for product feedback.
-- **Do** keep all interaction motion interruptible and under 300ms.
+- **Do** keep all interaction motion interruptible and under 300ms. Named exceptions: the companion's 420ms edge flight, Practice's settling spring for reordering, perceptual result holds, and milestone/hero moments.
 - **Do** map sound by semantic intent, not by component name or audio filename.
 - **Do** provide visible focus, visual feedback, reduced-motion behavior, and a global sound control.
 - **Do** reserve the coach's expressive reactions and hero feedback for moments that carry learning meaning.
@@ -414,8 +414,38 @@ points. Desktop keeps the anchored composer and gesture-driven sheet. The progre
 entry point remains available outside booked coach hours, even when Practice
 choices are hidden.
 
-Journey recommendations on Home belong to the header, directly below Today and above L2. Use the existing primary-colored text-link treatment and arrow, with a 44px hit area; do not add another outlined capsule. Keep spacing from the header fixed rather than deriving it from the composer position. Your progress also shows unenrolled Journeys, with a lock and a short requirement when unavailable, or a manual Start action when unlocked. Header invitations add a softly tinted icon with a brief transform/opacity wave every seven seconds and a separate 44px dismiss target. Keep the label still; pause motion during hover/focus and disable it for reduced motion. Persist invitation cooldowns per Learning Profile, independently of manual discovery.
+Journey recommendations on Home belong to the header, directly below Today and above L2. Use the existing primary-colored text-link treatment and arrow, with a 44px hit area; do not add another outlined capsule. Keep spacing from the header fixed rather than deriving it from the composer position. Your progress also shows unenrolled Journeys, with a lock and a short requirement when unavailable, or a manual Start action when unlocked. Header invitations add a softly tinted icon with a brief transform/opacity wave, at most three times after arrival, and a separate 44px dismiss target. Keep the label still; pause motion during hover/focus and disable it for reduced motion. Persist invitation cooldowns per Learning Profile, independently of manual discovery.
 
+
+## Shared interaction rules
+
+These rules came out of the November 2026 UI audit and apply across domains.
+
+**Selection.** Single-choice questions use radio semantics (`role="radio"` in a `radiogroup`, arrow keys move and select) with a round marker; multiple-choice questions use checkbox semantics with a square tick marker. Selected cards share one tint and border, and counts read "N of M selected". Onboarding owns these primitives in `src/domains/learning-profile/ui/onboarding/onboarding-choice.tsx`; questions may vary card content, never the selection cues.
+
+**Onboarding shell.** Every step shares one top bar (global step count and progress, Cancel for an additional language) and one solid footer (labelled Back on the left, the step's primary action on the right) from `onboarding-chrome.tsx`. Content reserves the footer's height plus the safe area. The schedule designer keeps its expressive header but shows the same progress and labels its exit Back (setup) or Cancel (editing). Its final action is Continue during setup, because setup only drafts the schedule. The summary lists every meaningful choice with an Edit action that returns to that step and comes straight back. Steps move in the chosen direction through `AnimatePresence custom`, exit in about 120ms, enter in about 200ms, and scroll to the top.
+
+**Full-screen surfaces.** Readers and focused sessions use `ScreenOverlay` (`src/components/ui/screen-overlay.tsx`): the covered app and dock become `inert`, focus moves into the surface and returns on close, Escape closes it unless a nested surface owns Escape, and `useHistoryDismiss` makes browser Back close it. They are not modal dialogs, so the L2 companion stays usable above them.
+
+**Layers.** Dock 40; dialogs, sheets and full-screen surfaces 50; the companion and the onboarding footer 60; companion flight 70. The companion yields to modal dialogs: when a Radix modal hides the rest of the page, the companion layer becomes invisible and non-interactive instead of floating above the dialog.
+
+**Sheets.** Phone overlays use `DialogContent sheet`: bottom-anchored, rising with `--ease-drawer` over 280ms, a grab handle, rounded top corners and safe-area padding; larger screens keep the centered dialog. Feature code does not hand-roll sheet positioning.
+
+**Nested controls.** A card that navigates exposes one title link or button with a stretched hit area; actions inside the card are siblings above it and never trigger card navigation.
+
+**Deletion and undo.** Hard deletes (ordinary Terms) are confirmed and say they cannot be undone. Soft deletes (Readings) act immediately and offer an 8-second Undo backed by a real restore. Everyday 1000 Terms are removed from the Library while Journey progress is kept, and the copy says so. Toasts sit above the floating dock.
+
+**Touch targets.** Icon controls are at least 40px; icon-size `Button`s reach 44px on coarse pointers through an invisible hit area. Do not shrink a control below 36px visually.
+
+**Chat identity.** An optimistic message keeps its render key when the persisted copy arrives (matched by the turn's client id, which the first coach reply also carries). Only messages that arrive during the current view animate in; history never replays entry motion. Sending never disables the draft field.
+
+**Term status.** One map in `src/domains/vocabulary/ui/term-status.ts` owns labels, colors and icons for New, Learning, Practicing, Confident and Mastered, using semantic tokens so light and dark stay readable.
+
+**Battery.** One mapping in `language-battery.tsx`; an empty Battery is neutral, not a warning.
+
+**Motion tokens.** JS motion reuses `src/platform/sensory/motion.ts`, which mirrors the CSS `--ease-*` and `--duration-*` tokens. A global `MotionConfig reducedMotion="user"` removes transform and layout animation for learners who ask for reduced motion; repeating loops still branch explicitly and are finite unless they communicate live state.
+
+**Examination time.** The examination clock is time on task: it stops while paused or away and resumes from the saved total. Partial results lead with how many tasks were assessed and show a score only when at least half were.
 
 ## Independent examinations
 

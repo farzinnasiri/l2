@@ -103,7 +103,8 @@ export function selectHomeGreeting(input: HomeGreetingInput): HomeGreetingSelect
 
   if (input.battery >= 80) {
     greetings.push(named(firstName, "greeting.battery.chargedNamed", "greeting.battery.chargedAnon"));
-  } else if (input.battery < 35) {
+  } else if (input.battery < 35 && input.daysSinceActivity !== null) {
+    // A newcomer has no history to be "sleepy" about.
     greetings.push("greeting.battery.sleepy");
   }
 

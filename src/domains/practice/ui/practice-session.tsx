@@ -6,7 +6,6 @@ import type { PracticeTermResult } from "@/domains/practice/client/contracts";
 import { practiceTaskVariation, type PracticeTask, type PracticeTaskEvidence } from "@/domains/practice/logic";
 import { PRACTICE_MODES, type PracticeMode, type PracticeScope } from "@/domains/practice/config";
 import { ModeSelectionCard } from "./mode-selection-card";
-import { IntroCard } from "./intro-card";
 import { RecallTask } from "./recall-task";
 import { SentenceScrambleTask } from "./sentence-scramble-task";
 import { AudioRecallTask } from "./audio-recall-task";
@@ -35,7 +34,7 @@ import { AdaptiveText } from "@/domains/learning-profile/ui/adaptive-text";
 import { localDateContext } from "@/platform/local-date";
 import { FEATURES } from "@/constants/features";
 
-type SessionState = 'mode-selection' | 'loading' | 'intro' | 'active' | 'summary';
+type SessionState = 'mode-selection' | 'loading' | 'active' | 'summary';
 type CoachTaskState = {
     attempt?: string;
     revealed?: boolean;
@@ -173,7 +172,9 @@ export function PracticeSession() {
                 }
                 setSelectedTerms(selected);
                 setTasks(tasksWithOptions);
-                setState('intro');
+                // Choosing the mode was the start decision; go straight in.
+                playSound("navigation.forward");
+                setState('active');
             } catch (error) {
                 if (version !== requestVersion.current || practiceProfileRef.current !== profileId) return;
                 toast.error(error instanceof Error ? error.message : "Failed to prepare practice session");
@@ -187,7 +188,7 @@ export function PracticeSession() {
         };
 
         prepareSession();
-    }, [explicitTermIds, generatePracticeTasks, practiceSessionId, router, sessionSelection, state]);
+    }, [explicitTermIds, generatePracticeTasks, playSound, practiceSessionId, router, sessionSelection, state]);
 
     const handleModeSelect = useCallback((
         termCount: number,
@@ -277,11 +278,6 @@ export function PracticeSession() {
         autoStartedMode.current = mode;
         handleModeSelect(size === 5 ? 5 : 10, mode, "all");
     }, [everydayJourney, handleModeSelect, learningProfileId, openLearningActivity, router, user, state]);
-
-    const handleStart = () => {
-        playSound("navigation.forward");
-        setState('active');
-    };
 
     const handleRestart = () => {
         requestVersion.current += 1;
@@ -383,9 +379,21 @@ export function PracticeSession() {
     }, [currentIndex, tasks, practiceSessionId, recordPracticeResult, playSound, user?.id]);
 
     const currentTask = tasks[currentIndex] ?? null;
+    const taskHeadingRef = useRef<HTMLHeadingElement>(null);
     useEffect(() => {
         setCoachTaskState({});
         taskStartedAtRef.current = Date.now();
+    }, [currentTask?.id]);
+
+    // When the answered task leaves, focus would fall to <body>. Hand it to the
+    // new task's heading instead, unless the new task already took focus.
+    useEffect(() => {
+        if (!currentTask?.id) return;
+        const timer = window.setTimeout(() => {
+            const active = document.activeElement;
+            if (!active || active === document.body) taskHeadingRef.current?.focus({ preventScroll: true });
+        }, 450);
+        return () => window.clearTimeout(timer);
     }, [currentTask?.id]);
 
     useEffect(() => {
@@ -492,7 +500,6 @@ export function PracticeSession() {
         </div>
     );
 
-    if (state === 'intro') return <IntroCard terms={selectedTerms} onStart={handleStart} />;
 
     if (state === 'summary') return (
         <SummaryCard
@@ -513,15 +520,18 @@ export function PracticeSession() {
                     <ArrowLeft className="h-5 w-5" />
                 </Button>
                 <div className="flex-1 space-y-1">
-                    <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <div className="flex justify-between text-xs font-medium text-muted-foreground" aria-hidden="true">
                         <span>Progress</span>
-                        <span>{currentIndex + 1} / {tasks.length}</span>
+                        <span className="tabular-nums">{currentIndex + 1} / {tasks.length}</span>
                     </div>
                     <Progress value={progress} className="h-1.5" />
                 </div>
             </header>
 
             <main className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-2 pb-[calc(6.75rem+env(safe-area-inset-bottom))]">
+                <h2 ref={taskHeadingRef} tabIndex={-1} className="sr-only" aria-live="polite">
+                    Task {currentIndex + 1} of {tasks.length}
+                </h2>
                 <AnimatePresence mode="wait">
                     {currentTask.type === 'context-inference' || currentTask.type === 'meaning-recall' ? (
                         <RecallTask

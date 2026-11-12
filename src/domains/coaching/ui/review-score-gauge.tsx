@@ -16,7 +16,9 @@ export function getReviewScoreBand(score: number): {
 } {
   if (score >= 9.5) return { title: "You owned that", description: "Clear, natural, and in control the whole way.", tone: "success" };
   if (score >= 8) return { title: "Ready for the real thing", description: "You’d handle this outside the app.", tone: "success" };
-  if (score >= 6.5) return { title: "You got through it", description: "The goal was met, but the language was limited.", tone: "primary" };
+  // Score bands describe the language only. Whether the scenario goal was met
+  // comes from the review's own evidence, never from the number.
+  if (score >= 6.5) return { title: "You got through it", description: "You kept it moving, but the language was limited.", tone: "primary" };
   if (score >= 5) return { title: "Rough but alive", description: "You kept it going — one or two moves need work.", tone: "amber" };
   return { title: "It fell apart", description: "Good. Now retry the hard part.", tone: "danger" };
 }

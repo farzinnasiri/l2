@@ -12,7 +12,7 @@ interface AppearanceStepProps {
 
 export function AppearanceStep(props: AppearanceStepProps) {
     return (
-        <div className="flex w-full flex-col items-center px-4 pb-48">
+        <div className="flex w-full flex-col items-center px-4">
             <div className="w-full max-w-md space-y-7">
                 <div className="space-y-2 text-center">
                     <h2 className="text-3xl font-bold tracking-tight">Make L2 yours</h2>

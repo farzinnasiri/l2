@@ -139,8 +139,14 @@ export function PersistentL2Companion() {
     return () => window.clearTimeout(fallback);
   }, [holdForFlight]);
 
+  // Layer policy: the companion floats above pages and full-screen readers,
+  // but yields to modal dialogs. Radix modals mark every other body child
+  // aria-hidden; this layer then also becomes invisible and non-interactive.
   return (
-    <>
+    <div
+      data-l2-companion-layer
+      className="contents [&[aria-hidden=true]]:pointer-events-none [&[aria-hidden=true]]:invisible"
+    >
       <CompanionFlight />
       {visible && !holdForFlight && experience && surface ? (
         <OmnipresentCoach
@@ -151,6 +157,6 @@ export function PersistentL2Companion() {
           activation={activation}
         />
       ) : null}
-    </>
+    </div>
   );
 }

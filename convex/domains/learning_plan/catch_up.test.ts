@@ -122,7 +122,7 @@ afterEach(() => {
 });
 
 describe("Catch-up Journey", () => {
-  it("returns no catch-up for a deleted conversation while keeping ownership checks", async () => {
+  it("returns no catch-up for a deleted or foreign conversation without revealing another learner's", async () => {
     const f = await fixture();
     await enroll(f);
     const coachSessionId = await f.learner.mutation(journeyApi.start, {
@@ -135,7 +135,10 @@ describe("Catch-up Journey", () => {
         email: "other+clerk_test@example.com", createdAt: NOW, updatedAt: NOW,
       });
     });
-    await expect(other.query(journeyApi.forConversation, { coachSessionId })).rejects.toThrow();
+    // A browser may keep another account's session pointer; it must neither
+    // see that learner's catch-up nor fail the page.
+    expect(await other.query(journeyApi.forConversation, { coachSessionId })).toBeNull();
+    expect(await f.learner.query(journeyApi.forConversation, { coachSessionId })).not.toBeNull();
     await f.t.run(async (ctx) => { await ctx.db.delete(coachSessionId); });
     expect(await f.learner.query(journeyApi.forConversation, { coachSessionId })).toBeNull();
   });

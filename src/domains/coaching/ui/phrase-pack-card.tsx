@@ -28,7 +28,7 @@ export function PhrasePackCard({ pack, messageId }: { pack: PhrasePack; messageI
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
           {pack.label}
         </p>
         <Button

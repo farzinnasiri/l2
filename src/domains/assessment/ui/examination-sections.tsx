@@ -38,7 +38,7 @@ export function ExaminationSections({
             disabled={disabled}
             aria-current={active ? "step" : undefined}
             onClick={() => onSelect(section.id)}
-            className={`flex min-h-14 flex-col items-center justify-center gap-1 border-b-2 px-1 py-2 text-[10px] transition-colors sm:flex-row sm:gap-2 sm:text-xs ${active ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            className={`flex min-h-14 flex-col items-center justify-center gap-1 border-b-2 px-1 py-2 text-[11px] transition-colors sm:flex-row sm:gap-2 sm:text-xs ${active ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
           >
             <Icon className="size-4" />
             <span>{sectionLabel(section.id)}</span>

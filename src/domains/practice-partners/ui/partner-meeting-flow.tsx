@@ -26,6 +26,7 @@ import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { PartnerAccessoryIcon, PartnerPortrait } from "./partner-portrait";
 import { PartnerHairIcon } from "./partner-hair";
 import styles from "./partners.module.css";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export type MeetingDraft = {
   kind: PartnerKind;
@@ -212,7 +213,7 @@ function AnimatedDisclosure({ label, id, open, onToggle, children, className, tr
     <button type="button" className={triggerClassName ?? styles.meetingAdvancedToggle} aria-expanded={open} aria-controls={id} onClick={onToggle}>{label}<ChevronDown size={16} aria-hidden="true" /></button>
     <div id={id}>
       <AnimatePresence initial={false}>
-        {open && <motion.div key="disclosure" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }} className={styles.meetingAdvancedContent}>{children}</motion.div>}
+        {open && <motion.div key="disclosure" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: reducedMotion ? 0 : 0.22, ease: MOTION_EASE_OUT }} className={styles.meetingAdvancedContent}>{children}</motion.div>}
       </AnimatePresence>
     </div>
   </div>;

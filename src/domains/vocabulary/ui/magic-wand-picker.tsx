@@ -80,16 +80,18 @@ export function MagicWandPicker({
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7"
+                        className="size-9"
                         onClick={() => scroll("left")}
+                        aria-label="Scroll suggestions left"
                     >
                         <ChevronLeft className="h-4 w-4" />
                     </Button>
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7"
+                        className="size-9"
                         onClick={() => scroll("right")}
+                        aria-label="Scroll suggestions right"
                     >
                         <ChevronRight className="h-4 w-4" />
                     </Button>
@@ -133,8 +135,8 @@ export function MagicWandPicker({
                             type="button"
                             onClick={() => toggleSelection(suggestion)}
                             className={cn(
-                                "relative flex-shrink-0 w-64 p-4 rounded-xl border-2 text-left transition-all duration-200",
-                                "hover:shadow-lg hover:scale-[1.01] hover:z-10",
+                                "relative flex-shrink-0 w-64 p-4 rounded-xl border-2 text-left transition-[border-color,background-color] duration-[var(--duration-fast)]",
+                                "hover:shadow-md hover:z-10",
                                 isActive
                                     ? "border-primary bg-primary/5 shadow-sm"
                                     : "border-border bg-card hover:border-primary/50"

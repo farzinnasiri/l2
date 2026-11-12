@@ -234,7 +234,7 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                     <span className="sr-only">Settings</span>
                 </Button>}
             </DialogTrigger>
-            <DialogContent overlayClassName="max-sm:z-[152]" className="top-auto bottom-0 left-0 z-[153] flex h-[min(680px,92dvh)] max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-b-none rounded-t-3xl border-x-0 border-b-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:z-50 sm:h-[min(680px,calc(100dvh-2rem))] sm:max-h-[calc(100dvh-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:border">
+            <DialogContent sheet overlayClassName="max-sm:z-[152]" className="z-[153] flex h-[min(680px,92dvh)] max-h-[92dvh] flex-col overflow-hidden max-sm:pb-[env(safe-area-inset-bottom)] sm:z-50 sm:h-[min(680px,calc(100dvh-2rem))] sm:max-h-[calc(100dvh-2rem)] sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>{editingInterests ? "Reading interests" : "Settings"}</DialogTitle>
                 </DialogHeader>
@@ -248,22 +248,22 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                     </div>
                 ) : (
                 <Tabs defaultValue="profile" className="flex-1 flex flex-col min-h-0">
-                    <TabsList className="grid w-full grid-cols-4 h-11 p-1">
-                        <TabsTrigger value="profile" aria-label="Profile settings" className="text-[10px] sm:text-xs py-2 px-1 sm:px-2">
-                            <User className="h-4 w-4 sm:h-3.5 sm:w-3.5 sm:mr-1.5" />
-                            <span className="hidden sm:inline">Profile</span>
+                    <TabsList className="grid h-auto min-h-12 w-full grid-cols-4 p-1">
+                        <TabsTrigger value="profile" className="h-auto flex-col gap-0.5 px-1 py-1.5 text-[11px] sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs">
+                            <User className="size-4 sm:size-3.5" aria-hidden="true" />
+                            <span>Profile</span>
                         </TabsTrigger>
-                        <TabsTrigger value="appearance" aria-label="Theme settings" className="text-[10px] sm:text-xs py-2 px-1 sm:px-2">
-                            <Palette className="h-4 w-4 sm:h-3.5 sm:w-3.5 sm:mr-1.5" />
-                            <span className="hidden sm:inline">Theme</span>
+                        <TabsTrigger value="appearance" className="h-auto flex-col gap-0.5 px-1 py-1.5 text-[11px] sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs">
+                            <Palette className="size-4 sm:size-3.5" aria-hidden="true" />
+                            <span>Theme</span>
                         </TabsTrigger>
-                        <TabsTrigger value="voice" aria-label="Voice settings" className="text-[10px] sm:text-xs py-2 px-1 sm:px-2">
-                            <Volume2 className="h-4 w-4 sm:h-3.5 sm:w-3.5 sm:mr-1.5" />
-                            <span className="hidden sm:inline">Voice</span>
+                        <TabsTrigger value="voice" className="h-auto flex-col gap-0.5 px-1 py-1.5 text-[11px] sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs">
+                            <Volume2 className="size-4 sm:size-3.5" aria-hidden="true" />
+                            <span>Voice</span>
                         </TabsTrigger>
-                        <TabsTrigger value="language" aria-label="Language settings" className="text-[10px] sm:text-xs py-2 px-1 sm:px-2">
-                            <Globe className="h-4 w-4 sm:h-3.5 sm:w-3.5 sm:mr-1.5" />
-                            <span className="hidden sm:inline">Language</span>
+                        <TabsTrigger value="language" className="h-auto flex-col gap-0.5 px-1 py-1.5 text-[11px] sm:flex-row sm:gap-1.5 sm:px-2 sm:text-xs">
+                            <Globe className="size-4 sm:size-3.5" aria-hidden="true" />
+                            <span>Language</span>
                         </TabsTrigger>
                     </TabsList>
 
@@ -271,7 +271,7 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                     <TabsContent value="profile" className="flex-1 overflow-y-auto py-4 space-y-4 data-[state=active]:animate-in data-[state=active]:fade-in-0 duration-150">
                         {learner && learningProfile ? (
                             <div className="space-y-4 px-1">
-                                <Label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Your Summary</Label>
+                                <Label className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Your Summary</Label>
                                     <div className="flex items-center gap-3 rounded-2xl border border-muted/50 bg-secondary/20 p-3">
                                         <Avatar className="size-12 border border-border shadow-sm">
                                             <AvatarImage src={user?.imageUrl} alt={user?.displayName || user?.email || "User avatar"} />
@@ -281,7 +281,7 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                                         </Avatar>
                                         <div className="min-w-0 flex-1">
                                             <div className="truncate text-sm font-bold tracking-tight">
-                                                {user?.displayName || learner.displayName}
+                                                {learner.displayName || user?.displayName || "Learner"}
                                             </div>
                                             <div className="truncate text-xs text-muted-foreground">
                                                 {user?.email || "No email available"}
@@ -290,25 +290,25 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                                     </div>
 	                                <div className="bg-secondary/20 rounded-[1.5rem] border border-muted/50 p-4 space-y-3 backdrop-blur-sm">
 	                                    <div className="flex justify-between items-center gap-3 py-1 border-b border-muted/30">
-	                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Name</span>
+	                                        <span className="text-[11px] text-muted-foreground uppercase font-semibold">Name</span>
 	                                        <div className="flex items-center gap-1">
 	                                            <span className="text-sm font-bold tracking-tight">{learner.displayName}</span>
                                                 <ProfileEditButton label="name" onClick={() => openProfileEditor("name")} />
                                             </div>
 	                                    </div>
                                         <div className="flex justify-between items-center gap-4 py-1 border-b border-muted/30">
-                                            <span className="text-[10px] text-muted-foreground uppercase font-semibold">Email</span>
+                                            <span className="text-[11px] text-muted-foreground uppercase font-semibold">Email</span>
                                             <span className="truncate text-sm font-bold tracking-tight">{user?.email || "Not available"}</span>
                                         </div>
 	                                    <div className="flex justify-between items-center gap-3 py-1 border-b border-muted/30">
-	                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Born</span>
+	                                        <span className="text-[11px] text-muted-foreground uppercase font-semibold">Born</span>
                                         <div className="flex items-center gap-1">
                                             <span className="text-sm font-bold tracking-tight">{learner.birthYear}</span>
                                             <ProfileEditButton label="birth year" onClick={() => openProfileEditor("birthYear")} />
                                         </div>
                                     </div>
                                     <div className="flex justify-between items-center gap-3 py-1 border-b border-muted/30">
-                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Learning</span>
+                                        <span className="text-[11px] text-muted-foreground uppercase font-semibold">Learning</span>
                                         <div className="flex items-center gap-1">
                                             <span className="text-sm font-bold tracking-tight flex items-center gap-2">
                                                 <span>{LANGUAGES[learningProfile.learningLanguage as LanguageCode]?.flag}</span>
@@ -318,7 +318,7 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                                         </div>
                                     </div>
                                     <div className="flex justify-between items-center gap-3 py-1 border-b border-muted/30">
-                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Proficiency</span>
+                                        <span className="text-[11px] text-muted-foreground uppercase font-semibold">Proficiency</span>
                                         <div className="flex items-center gap-1">
                                             <span className="text-sm font-bold tracking-tight">
                                                 {PROFICIENCY_LEVELS.find(l => l.id === learningProfile.proficiencyLevel)?.title || "Not selected"}
@@ -328,12 +328,12 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                                     </div>
                                     <div className="flex flex-col gap-2 py-1 border-b border-muted/30">
                                         <div className="flex items-center justify-between gap-3">
-                                            <span className="text-[10px] text-muted-foreground uppercase font-semibold">Domains</span>
+                                            <span className="text-[11px] text-muted-foreground uppercase font-semibold">Domains</span>
                                             <ProfileEditButton label="interest areas" onClick={() => openProfileEditor("interestAreas")} />
                                         </div>
                                         <div className="flex flex-wrap gap-1.5">
                                             {learningProfile.interestAreas.map(id => (
-                                                <div key={id} className="px-2.5 py-0.5 bg-background/50 rounded-full text-[10px] border border-muted/50 font-medium">
+                                                <div key={id} className="px-2.5 py-0.5 bg-background/50 rounded-full text-[11px] border border-muted/50 font-medium">
                                                     {INTEREST_AREA_LABELS[id]?.icon} {INTEREST_AREA_LABELS[id]?.label}
                                                 </div>
                                             ))}
@@ -341,12 +341,12 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                                     </div>
                                     <div className="flex flex-col gap-2 py-1 border-b border-muted/30">
                                         <div className="flex items-center justify-between gap-3">
-                                            <span className="text-[10px] text-muted-foreground uppercase font-semibold">Reading interests</span>
+                                            <span className="text-[11px] text-muted-foreground uppercase font-semibold">Reading interests</span>
                                             <Button
                                                 type="button"
                                                 variant="ghost"
                                                 size="sm"
-                                                className="h-7 gap-1.5 rounded-full px-2 text-[10px]"
+                                                className="h-7 gap-1.5 rounded-full px-2 text-[11px]"
                                                 onClick={() => {
                                                     setInterestDraft(learningProfile.interests);
                                                     setEditingInterests(true);
@@ -360,7 +360,7 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                                             {learningProfile.interests.length ? learningProfile.interests.map((id) => {
                                                 const interest = interestById(id);
                                                 return interest ? (
-                                                    <div key={id} className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-[10px] font-medium">
+                                                    <div key={id} className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium">
                                                         {interest.emoji} {interest.label}
                                                     </div>
                                                 ) : null;
@@ -370,7 +370,7 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                                         </div>
                                     </div>
                                     <div className="flex justify-between items-center gap-3 py-1 border-b border-muted/30">
-                                        <span className="text-[10px] text-muted-foreground uppercase font-semibold">Voice Persona</span>
+                                        <span className="text-[11px] text-muted-foreground uppercase font-semibold">Voice Persona</span>
                                         <div className="flex items-center gap-1">
                                             <span className="text-sm font-bold tracking-tight flex items-center gap-2">
                                                 <span>{COACH_STYLES.find(p => p.id === learningProfile.coachStyle)?.icon}</span>
@@ -381,7 +381,7 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                                     </div>
                                     <div className="flex flex-col gap-2 py-1 border-b border-muted/30">
                                         <div className="flex items-center justify-between gap-3">
-                                            <span className="text-[10px] text-muted-foreground uppercase font-semibold">Your {LANGUAGES[language].label} self</span>
+                                            <span className="text-[11px] text-muted-foreground uppercase font-semibold">Your {LANGUAGES[language].label} self</span>
                                             <ProfileEditButton label="language self" onClick={() => openProfileEditor("desiredLanguageSelf")} />
                                         </div>
                                         <p className="text-xs font-medium leading-5">
@@ -389,12 +389,12 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                                         </p>
                                         <div className="flex flex-wrap gap-1.5">
                                             {learningProfile.desiredLanguageSelf.contexts.map((id) => (
-                                                <div key={id} className="px-2.5 py-0.5 bg-primary/10 rounded-full text-[10px] border border-primary/20 font-medium text-primary">
+                                                <div key={id} className="px-2.5 py-0.5 bg-primary/10 rounded-full text-[11px] border border-primary/20 font-medium text-primary">
                                                     {DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID[id].emoji} {DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID[id].label}
                                                 </div>
                                             ))}
                                             {learningProfile.desiredLanguageSelf.qualities.map((id) => (
-                                                <div key={id} className="px-2.5 py-0.5 bg-muted rounded-full text-[10px] border border-border font-medium">
+                                                <div key={id} className="px-2.5 py-0.5 bg-muted rounded-full text-[11px] border border-border font-medium">
                                                     {DESIRED_LANGUAGE_SELF_QUALITY_BY_ID[id].label}
                                                 </div>
                                             ))}
@@ -403,7 +403,7 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                                     {FEATURES.LANGUAGE_ARCHETYPES_ENABLED && (
                                         <div className="flex items-center justify-between gap-3 border-b border-muted/30 py-2">
                                             <div>
-                                                <span className="block text-[10px] font-semibold uppercase text-muted-foreground">Your expression style</span>
+                                                <span className="block text-[11px] font-semibold uppercase text-muted-foreground">Your expression style</span>
                                                 <span className="text-sm font-medium">{languageArchetypeFor(language, learningProfile.languageArchetype)?.name ?? "Still discovering"}</span>
                                             </div>
                                             <ProfileEditButton label="expression style" onClick={() => openProfileEditor("languageArchetype")} />
@@ -411,7 +411,7 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                                     )}
                                     <div className="flex items-center justify-between gap-3 py-1">
                                         <div>
-                                            <span className="block text-[10px] text-muted-foreground uppercase font-semibold">Language life</span>
+                                            <span className="block text-[11px] text-muted-foreground uppercase font-semibold">Language life</span>
                                             <span className="text-xs text-muted-foreground">
                                                 {learningProfile.trainingRhythm === "pulse" ? "Pulse" : learningProfile.trainingRhythm === "immersion" ? "Immersion" : "Flow"}
                                                 {` · ${learningProfile.exposureChannels.length || 1} exposure ${learningProfile.exposureChannels.length === 1 ? "source" : "sources"}`}
@@ -444,6 +444,24 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                                 <Button className="rounded-full" onClick={() => router.push('/onboarding')}>Get Started</Button>
                             </div>
                         )}
+                        <div className="space-y-4 border-t border-border/60 px-1 pt-4">
+                            <Button
+                                variant="ghost"
+                                className="h-10 w-full justify-start text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                onClick={() => {
+                                    logout();
+                                    setOpen(false);
+                                }}
+                            >
+                                <LogOut className="size-4" />
+                                Log out
+                            </Button>
+                            <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                                <span>Made by</span>
+                                <Image src="/brand/ooof-labs/ooof-labs-petrol.svg" alt="ooof labs" width={573} height={173} className="h-auto w-28 dark:hidden" />
+                                <Image src="/brand/ooof-labs/ooof-labs-white.svg" alt="ooof labs" width={573} height={173} className="hidden h-auto w-28 dark:block" />
+                            </div>
+                        </div>
                     </TabsContent>
 
 
@@ -608,7 +626,7 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                                         ))}
                                     </SelectContent>
                                 </Select>
-                                <p className="text-[10px] text-muted-foreground mt-2 px-1">
+                                <p className="text-[11px] text-muted-foreground mt-2 px-1">
                                     Each language has its own learning profile, history, and settings.
                                 </p>
                             </div>
@@ -629,34 +647,13 @@ export function SettingsDialog({ triggerClassName, trigger }: { triggerClassName
                         </Button>
                     </DialogFooter>
                 ) : (
-                <DialogFooter className="pt-4 border-t flex items-center justify-between sm:justify-between w-full gap-2">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        onClick={() => {
-                            logout();
-                            setOpen(false);
-                        }}
-                    >
-                        <LogOut className="mr-2 h-4 w-4 text-destructive" />
-                        Log Out
+                <DialogFooter className="flex-row items-center justify-end gap-2 border-t pt-3 sm:pt-4">
+                    <Button variant="outline" onClick={handleCancel} className="h-10 flex-1 sm:h-9 sm:flex-none">Cancel</Button>
+                    <Button onClick={handleSave} disabled={saving} className="h-10 flex-1 sm:h-9 sm:flex-none">
+                        <Save className="size-4" />
+                        {saving ? "Saving…" : "Save"}
                     </Button>
-                    <div className="flex gap-2">
-                        <Button variant="outline" size="sm" onClick={handleCancel}>Cancel</Button>
-                        <Button size="sm" onClick={handleSave} disabled={saving}>
-                            <Save className="mr-2 h-4 w-4" />
-                            {saving ? "Saving..." : "Save Preferences"}
-                        </Button>
-                    </div>
                 </DialogFooter>
-                )}
-                {!editingInterests && (
-                    <div className="flex shrink-0 items-center justify-center gap-2 text-xs text-muted-foreground">
-                        <span>Made by</span>
-                        <Image src="/brand/ooof-labs/ooof-labs-petrol.svg" alt="ooof labs" width={573} height={173} className="h-auto w-36 dark:hidden" />
-                        <Image src="/brand/ooof-labs/ooof-labs-white.svg" alt="ooof labs" width={573} height={173} className="hidden h-auto w-36 dark:block" />
-                    </div>
                 )}
             </DialogContent>
         </Dialog>

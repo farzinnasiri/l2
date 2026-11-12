@@ -375,9 +375,13 @@ export const forConversation = query({
     refreshKey: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    await requireUserId(ctx);
-    // A saved browser selection can outlive its conversation.
-    if (!(await ctx.db.get(args.coachSessionId))) return null;
+    const userId = await requireUserId(ctx);
+    // A saved browser selection can outlive its conversation, or belong to a
+    // different account that previously used this browser.
+    const coachSession = await ctx.db.get(args.coachSessionId);
+    if (!coachSession) return null;
+    const learningProfile = await ctx.db.get(coachSession.learningProfileId);
+    if (!learningProfile || learningProfile.userId !== userId) return null;
     await requireOwnedCoachSession(ctx, args.coachSessionId);
     const session = await ctx.db
       .query("catchUpSessions")

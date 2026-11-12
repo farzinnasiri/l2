@@ -131,13 +131,6 @@ export const READING_CONFIG = {
     // =========================================================================
     // UI Configuration
     // =========================================================================
-    /** Badge color thresholds for unread count */
-    badgeThresholds: {
-        normal: 4,    // Blue badge: 1-4 unread
-        warning: 9,   // Orange badge: 5-9 unread
-        // Red badge: 10+ unread
-    },
-
     /** Days after which unread content is considered "stale" */
     staleContentDays: 1,
 

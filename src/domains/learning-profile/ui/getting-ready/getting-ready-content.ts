@@ -392,7 +392,7 @@ export function buildGettingReadyPlan(input: GettingReadyInput): GettingReadyPla
     const activities: PlanActivity[] = [
         {
             icon: "terms",
-            title: `Meet your ${termCount} words`,
+            title: termCount === 1 ? "Meet your first word" : `Meet your ${termCount} words`,
             detail: "five-minute reviews when you want them",
         },
         {

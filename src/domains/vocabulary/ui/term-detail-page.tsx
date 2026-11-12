@@ -16,7 +16,7 @@ import { MagicWandPicker } from "@/domains/vocabulary/ui/magic-wand-picker";
 import { MeaningsEditor } from "@/domains/vocabulary/ui/meanings-editor";
 import type { MeaningSuggestion } from "@/domains/vocabulary/model";
 import { TTSPlayButton } from "@/platform/audio/tts-play-button";
-import { DeleteAlertDialog } from "@/domains/vocabulary/ui/delete-alert-dialog";
+import { DeleteAlertDialog, termDeletionCopy } from "@/domains/vocabulary/ui/delete-alert-dialog";
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { Id } from "../../../../convex/_generated/dataModel";
@@ -37,7 +37,7 @@ export default function TermDetail() {
     const { id } = useParams<{ id: string }>();
     const { user, loading: authLoading } = useAuth();
     const router = useRouter();
-    const { learningProfileId } = useLanguage();
+    const { learningProfileId, language } = useLanguage();
     const { isAuthenticated, isLoading: convexAuthLoading } = useConvexAuth();
     const shouldQueryTerm = !!id && isAuthenticated;
     const termDoc = useQuery(
@@ -225,6 +225,7 @@ export default function TermDetail() {
                 open={deleteDialogOpen}
                 setOpen={setDeleteDialogOpen}
                 onConfirm={handleDelete}
+                {...termDeletionCopy(termDoc ? { term: termDoc.term, catalogTrack: termDoc.catalogTrack } : null)}
             />
 
             <div className="flex items-center justify-between mb-6">
@@ -240,7 +241,7 @@ export default function TermDetail() {
                         variant="destructive"
                         size="icon"
                         onClick={() => setDeleteDialogOpen(true)}
-                        className="bg-[#7a0115] hover:bg-[#600110]"
+                        aria-label={termDoc?.catalogTrack === "everyday_1000" ? "Remove Term from Library" : "Delete Term"}
                     >
                         <Trash2 className="h-4 w-4" />
                     </Button>
@@ -249,18 +250,19 @@ export default function TermDetail() {
 
             <div className="space-y-6">
                 <div className="grid gap-2">
-                    <Label>Term</Label>
+                    <Label htmlFor="term-text">Term</Label>
                     <div className="flex items-center gap-2">
                         <TTSPlayButton text={termText} />
-                        <Input value={termText} onChange={e => setTermText(e.target.value)} className="text-lg font-medium" />
+                        <Input id="term-text" lang={language} value={termText} onChange={e => setTermText(e.target.value)} className="text-lg font-medium" />
                         <Button
                             variant="ghost"
                             size="icon"
                             onClick={toggleFavorite}
-                            className="h-9 w-9 shrink-0"
-                            title={favorite ? "Remove from favorites" : "Add to favorites"}
+                            className="size-10 shrink-0 rounded-full"
+                            aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
+                            aria-pressed={favorite}
                         >
-                            <Star className={`h-5 w-5 ${favorite ? "fill-[#eab308] text-[#eab308]" : "text-muted-foreground"}`} />
+                            <Star className={`size-5 ${favorite ? "fill-learning-warning text-learning-warning" : "text-muted-foreground"}`} />
                         </Button>
                     </div>
                 </div>
@@ -314,8 +316,8 @@ export default function TermDetail() {
                 </div>
 
                 <div className="grid gap-2">
-                    <Label>Notes</Label>
-                    <Textarea value={notes} onChange={e => setNotes(e.target.value)} />
+                    <Label htmlFor="term-notes">Notes</Label>
+                    <Textarea id="term-notes" value={notes} onChange={e => setNotes(e.target.value)} />
                 </div>
 
                 <div className="grid gap-2">

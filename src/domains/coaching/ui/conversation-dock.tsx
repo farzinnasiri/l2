@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { Key, ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export function ConversationDockSurface({
   children,
@@ -63,7 +64,7 @@ export function ConversationDockPanel({
               initial={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(5px)", filter: "blur(2px)" }}
               animate={{ opacity: 1, transform: "translateY(0px)", filter: "blur(0px)" }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, transform: "translateY(-3px)", filter: "blur(1px)" }}
-              transition={{ duration: reduceMotion ? 0.08 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: reduceMotion ? 0.08 : 0.18, ease: MOTION_EASE_OUT }}
             >
               <ConversationDockViewport className={className}>
                 {children}

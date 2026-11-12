@@ -39,7 +39,7 @@ export function QuickCaptureLauncher({ trigger }: { trigger?: ReactElement }) {
                         <Plus className="h-6 w-6" />
                     </Button>}
                 </DialogTrigger>
-                <DialogContent className="top-auto bottom-0 left-0 w-full max-w-none translate-x-0 translate-y-0 rounded-b-none rounded-t-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:p-6">
+                <DialogContent sheet className="p-5 sm:max-w-md sm:rounded-2xl sm:p-6">
                     <DialogHeader className="pr-8 text-left">
                         <DialogTitle>What do you want to capture?</DialogTitle>
                         <DialogDescription>Add something you want to learn or read.</DialogDescription>

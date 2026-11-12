@@ -1,8 +1,7 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { LANGUAGES, LanguageCode } from "@/domains/learning-profile/ui/language-context";
-import { cn } from "@/lib/utils";
+import { ChoiceCard, ChoiceGroup } from "@/domains/learning-profile/ui/onboarding/onboarding-choice";
 
 interface LanguageStepProps {
     name: string;
@@ -11,60 +10,27 @@ interface LanguageStepProps {
 }
 
 export function LanguageStep({ name, value, onChange }: LanguageStepProps) {
-    const languageList = Object.entries(LANGUAGES);
+    const languageList = Object.entries(LANGUAGES) as Array<[LanguageCode, (typeof LANGUAGES)[LanguageCode]]>;
 
     return (
         <div className="flex flex-col items-center gap-8 w-full max-w-2xl mx-auto px-4">
             <div className="text-center space-y-2">
-                <h2 className="text-3xl font-bold">What language do you want to learn, {name}?</h2>
+                <h2 id="language-heading" className="text-3xl font-bold">What language do you want to learn, {name}?</h2>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full pt-4">
-
-                {languageList.map(([id, lang]) => {
-                    const isSelected = value === id;
-                    return (
-                        <motion.button
-                            key={id}
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.95 }}
-                            onClick={() => onChange(id as LanguageCode)}
-                            className={cn(
-                                "relative p-6 rounded-2xl text-center transition-colors duration-[var(--duration-ui)] flex flex-col items-center gap-4 group bg-card border",
-                                isSelected ? "border-transparent" : "border-muted"
-                            )}
-                        >
-                            {/* Clipping Container for Background */}
-                            <div className={cn(
-                                "absolute inset-0 overflow-hidden rounded-2xl z-0 transition-colors duration-[var(--duration-ui)]",
-                                isSelected ? "bg-primary/5" : "bg-transparent"
-                            )}>
-                                {/* Background Gradient */}
-                                <div className={cn(
-                                    "absolute inset-0 opacity-5 group-hover:opacity-10 transition-opacity bg-gradient-to-br",
-                                    lang.gradient
-                                )} />
-                            </div>
-
-                            {/* Content Layer */}
-                            <div className="relative z-10 w-full flex flex-col items-center gap-4">
-                                <div className="w-16 h-16 rounded-full bg-background flex items-center justify-center text-4xl shadow-sm border border-muted group-hover:border-primary/30 transition-colors">
-                                    {lang.flag}
-                                </div>
-
-                                <div>
-                                    <h4 className="text-lg font-bold">{lang.label}</h4>
-                                    <p className="text-sm text-muted-foreground">
-                                        {lang.nativeLabel}
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Selection Overlays */}
-                        </motion.button>
-                    );
-                })}
-            </div>
+            <ChoiceGroup mode="single" labelledBy="language-heading" className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+                {languageList.map(([id, lang]) => (
+                    <ChoiceCard key={id} mode="single" selected={value === id} onSelect={() => onChange(id)}>
+                        <span className="grid size-12 shrink-0 place-items-center rounded-full border border-border bg-background text-3xl" aria-hidden="true">
+                            {lang.flag}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block text-lg font-bold">{lang.label}</span>
+                            <span className="block text-sm text-muted-foreground" lang={id}>{lang.nativeLabel}</span>
+                        </span>
+                    </ChoiceCard>
+                ))}
+            </ChoiceGroup>
         </div>
     );
 }

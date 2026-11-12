@@ -7,6 +7,14 @@ export function isCoachTurnConflict(error: unknown) {
   return COACH_TURN_CONFLICT.test(message);
 }
 
+const COACH_ALLOWANCE_EXHAUSTED = /BUDGET_EXHAUSTED|DAILY_SESSION_BUDGET|daily.*limit/i;
+
+/** The learner's coach allowance is used up; retrying cannot succeed. */
+export function isCoachAllowanceExhausted(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return COACH_ALLOWANCE_EXHAUSTED.test(message);
+}
+
 export function isTransientActionError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   return !NON_TRANSIENT_ACTION_ERROR.test(message) && TRANSIENT_ACTION_ERROR.test(message);

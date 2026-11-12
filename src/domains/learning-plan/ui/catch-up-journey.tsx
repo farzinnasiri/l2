@@ -266,7 +266,7 @@ export function CatchUpJourneyDialog({
                         {journey.completedDays >= m.days ? (
                           <Check className="size-3" />
                         ) : (
-                          <span className="text-[10px]">{m.days}</span>
+                          <span className="text-[11px]">{m.days}</span>
                         )}
                       </span>
                       <span>{m.title}</span>

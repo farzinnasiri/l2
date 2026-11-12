@@ -52,7 +52,7 @@ export function AppearancePicker({ theme, themeColor, onThemeChange, onThemeColo
                                 aria-label={`${color.label} theme color`}
                                 title={color.label}
                                 className={cn(
-                                    "relative flex size-9 items-center justify-center rounded-full border transition-all hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                                    "relative flex size-10 items-center justify-center rounded-full border transition-[border-color,box-shadow] duration-[var(--duration-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                                     selected ? "border-foreground shadow-sm" : "border-border",
                                 )}
                                 onClick={() => {
@@ -67,7 +67,7 @@ export function AppearancePicker({ theme, themeColor, onThemeChange, onThemeColo
                         );
                     })}
                 </div>
-                <p className="px-1 text-[10px] text-muted-foreground">Changes preview instantly and are saved when you continue.</p>
+                <p className="px-1 text-[11px] text-muted-foreground">Changes preview instantly and are saved when you continue.</p>
             </div>
         </div>
     );

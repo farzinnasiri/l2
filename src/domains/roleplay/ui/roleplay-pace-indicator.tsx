@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export function RoleplayPaceIndicator({
   elapsedMs,
@@ -30,7 +31,7 @@ export function RoleplayPaceIndicator({
       animate={{ opacity: 1, y: 0 }}
       className={cn(
         "flex h-8 min-w-[5rem] shrink-0 items-center justify-end gap-1.5 text-[11px] font-bold tabular-nums transition-colors",
-        isOver ? "text-amber-500" : isApproaching || submitted ? "text-primary" : "text-muted-foreground/65",
+        isOver ? "text-learning-warning-foreground" : isApproaching || submitted ? "text-primary" : "text-muted-foreground/65",
       )}
       title={`Conversation pace target: ${Math.round(targetMs / 1000)} seconds`}
       aria-label={`${label}. Conversation pace target ${Math.round(targetMs / 1000)} seconds.`}
@@ -48,7 +49,7 @@ export function RoleplayPaceIndicator({
           strokeWidth="2.5"
           strokeDasharray={circumference}
           animate={{ strokeDashoffset: circumference * (1 - progress) }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.45, ease: MOTION_EASE_OUT }}
         />
       </svg>
     </motion.div>

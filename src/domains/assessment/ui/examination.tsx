@@ -153,15 +153,25 @@ function ExaminationWorkspace({
       setPositionReady(true);
     }
   }, [data, positionReady]);
-  const startedAt = data?.startedAt;
   const status = data?.status;
+  // Time on task: the clock runs only while the examination is open, active
+  // and not paused, and continues from the saved total on return.
   useEffect(() => {
-    if (startedAt === undefined || status !== "active") return;
-    const tick = () => setElapsed(Math.floor((Date.now() - startedAt) / 1000));
-    tick();
-    const timer = setInterval(tick, 1000);
+    if (status !== "active") return;
+    const key = `l2-examination-active-seconds:${examinationId}`;
+    const saved = Number(readStoredValue(key) ?? 0);
+    setElapsed(Number.isFinite(saved) ? saved : 0);
+    if (paused) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      setElapsed((current) => {
+        const next = current + 1;
+        writeStoredValue(key, String(next));
+        return next;
+      });
+    }, 1000);
     return () => clearInterval(timer);
-  }, [startedAt, status]);
+  }, [examinationId, paused, status]);
   useEffect(() => {
     if (positionReady) heading.current?.focus({ preventScroll: true });
   }, [index, questionIndex, positionReady]);
@@ -245,7 +255,11 @@ function ExaminationWorkspace({
           <div className="flex items-center gap-1">
             {data?.status === "active" && (
               <>
-                <span className="mr-2 hidden text-xs tabular-nums text-muted-foreground sm:inline">
+                <span
+                  className="mr-2 hidden text-xs tabular-nums text-muted-foreground sm:inline"
+                  aria-label={`Time on task ${Math.floor(elapsed / 60)} minutes ${elapsed % 60} seconds`}
+                  title="Time on task (stops while paused)"
+                >
                   {Math.floor(elapsed / 60)}:
                   {String(elapsed % 60).padStart(2, "0")}
                 </span>
@@ -339,6 +353,7 @@ function ExaminationWorkspace({
           <div className="mx-auto max-w-md py-20 text-center">
             <Pause className="mx-auto mb-4 size-6 text-muted-foreground" />
             <h2 className="text-2xl font-semibold">Paused</h2>
+            <p className="mt-2 text-sm text-muted-foreground">The clock is stopped and your answers are saved.</p>
             <Button className="mt-6" onClick={() => setPaused(false)}>
               Resume examination
             </Button>
@@ -469,4 +484,20 @@ function ExaminationWorkspace({
       </AlertDialog>
     </main>
   );
+}
+
+function readStoredValue(key: string) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredValue(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Storage can be unavailable; the clock still runs for this visit.
+  }
 }

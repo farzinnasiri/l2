@@ -1,8 +1,14 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useId } from "react";
 import { cn } from "@/lib/utils";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
+import {
+    TERM_STATUS_DISPLAY,
+    TERM_STATUS_TRACK_COLOR,
+    formatReviewCount,
+    termStatusDisplay,
+} from "@/domains/vocabulary/ui/term-status";
 
 interface LevelSliderProps {
     value: number;
@@ -11,26 +17,11 @@ interface LevelSliderProps {
     reviewCount?: number;
 }
 
-const levelConfig = [
-    { text: "New", color: "#94a3b8" },        // Slate Grey
-    { text: "Struggling", color: "#f97316" }, // Orange/Coral
-    { text: "Practice", color: "#eab308" },   // Gold
-    { text: "Confident", color: "#14b8a6" },  // Teal
-    { text: "Mastered", color: "#15803d" },   // Emerald
-];
-
 export function LevelSlider({ value, onChange, className, reviewCount }: LevelSliderProps) {
     const { playSound } = useSoundEffects();
-    const currentLevel = levelConfig[value] || levelConfig[0];
+    const labelId = useId();
+    const current = termStatusDisplay(value);
     const percent = (value / 4) * 100;
-
-    const trackStyle = useMemo(() => ({
-        background: `linear-gradient(to right, ${currentLevel.color} 0%, ${currentLevel.color} ${percent}%, #e2e8f0 ${percent}%, #e2e8f0 100%)`,
-    }), [currentLevel.color, percent]);
-
-    const thumbStyle = useMemo(() => ({
-        "--thumb-color": currentLevel.color,
-    } as React.CSSProperties), [currentLevel.color]);
 
     const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         playSound("interaction.subtle");
@@ -39,27 +30,16 @@ export function LevelSlider({ value, onChange, className, reviewCount }: LevelSl
 
     return (
         <div className={cn("w-full", className)}>
-            {/* Label */}
-            <div
-                key={value}
-                className={cn(
-                    "text-center mb-4 transition-all duration-200 animate-in fade-in-0 zoom-in-95"
-                )}
-            >
-                <div
-                    className="text-sm font-bold uppercase tracking-widest"
-                    style={{ color: currentLevel.color }}
-                >
-                    {currentLevel.text}
+            <div className="mb-4 text-center">
+                <div id={labelId} className="text-xs font-medium text-muted-foreground">Status</div>
+                <div className={cn("text-sm font-semibold", current.textClassName)} aria-live="polite">
+                    {current.label}
                 </div>
                 {reviewCount !== undefined && (
-                    <div className="text-xs text-muted-foreground font-medium mt-1">
-                        {reviewCount} reviews
-                    </div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">{formatReviewCount(reviewCount)}</div>
                 )}
             </div>
 
-            {/* Slider */}
             <input
                 type="range"
                 min="0"
@@ -67,27 +47,25 @@ export function LevelSlider({ value, onChange, className, reviewCount }: LevelSl
                 step="1"
                 value={value}
                 onChange={handleChange}
-                className="level-slider w-full h-2 rounded-full appearance-none cursor-pointer outline-none"
-                style={{ ...trackStyle, ...thumbStyle }}
+                aria-labelledby={labelId}
+                aria-valuetext={current.label}
+                className="level-slider h-2 w-full cursor-pointer appearance-none rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                style={{
+                    background: `linear-gradient(to right, ${current.color} 0%, ${current.color} ${percent}%, ${TERM_STATUS_TRACK_COLOR} ${percent}%, ${TERM_STATUS_TRACK_COLOR} 100%)`,
+                    "--thumb-color": current.color,
+                } as React.CSSProperties}
             />
 
-            {/* Ticks */}
-            <div className="flex justify-between mt-3 px-2">
-                {[0, 1, 2, 3, 4].map((i) => (
+            <div className="mt-3 flex justify-between px-2" aria-hidden="true">
+                {TERM_STATUS_DISPLAY.map((status, i) => (
                     <div
-                        key={i}
-                        className={cn(
-                            "w-0.5 transition-all duration-300",
-                            i <= value ? "h-2.5" : "h-2",
-                        )}
-                        style={{
-                            backgroundColor: i <= value ? currentLevel.color : "#cbd5e1",
-                        }}
+                        key={status.label}
+                        className="w-0.5 h-2 rounded-full"
+                        style={{ backgroundColor: i <= value ? current.color : TERM_STATUS_TRACK_COLOR }}
                     />
                 ))}
             </div>
 
-            {/* Custom Slider Styles */}
             <style jsx>{`
                 .level-slider::-webkit-slider-thumb {
                     -webkit-appearance: none;
@@ -95,31 +73,34 @@ export function LevelSlider({ value, onChange, className, reviewCount }: LevelSl
                     height: 28px;
                     width: 28px;
                     border-radius: 50%;
-                    background: white;
+                    background: var(--card);
                     border: 3px solid var(--thumb-color);
-                    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+                    box-shadow: 0 2px 8px oklch(0 0 0 / 0.15);
                     cursor: pointer;
-                    transition: border-color 0.3s ease, transform 0.1s ease, box-shadow 0.3s ease;
+                    transition: border-color var(--duration-fast) var(--ease-out-quint), transform var(--duration-press) var(--ease-out-quint);
                 }
 
                 .level-slider::-webkit-slider-thumb:active {
-                    transform: scale(1.1);
-                    box-shadow: 0 6px 15px rgba(0, 0, 0, 0.2);
+                    transform: scale(1.06);
                 }
 
                 .level-slider::-moz-range-thumb {
                     height: 24px;
                     width: 24px;
                     border-radius: 50%;
-                    background: white;
+                    background: var(--card);
                     border: 3px solid var(--thumb-color);
-                    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+                    box-shadow: 0 2px 8px oklch(0 0 0 / 0.15);
                     cursor: pointer;
-                    transition: border-color 0.3s ease, transform 0.1s ease;
+                    transition: border-color var(--duration-fast) var(--ease-out-quint);
+                }
+
+                @media (prefers-reduced-motion: reduce) {
+                    .level-slider::-webkit-slider-thumb:active {
+                        transform: none;
+                    }
                 }
             `}</style>
         </div>
     );
 }
-
-export { levelConfig };

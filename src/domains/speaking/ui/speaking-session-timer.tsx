@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Clock3, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatSpeakingDuration } from "@/domains/speaking/model";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export function SpeakingSessionTimer({
   elapsedSeconds,
@@ -52,7 +53,7 @@ export function SpeakingSessionTimer({
             aria-hidden="true"
             className="absolute inset-y-0 -z-10 w-14 bg-gradient-to-r from-transparent via-white/25 to-transparent blur-sm"
             animate={{ left: ["-20%", "105%"] }}
-            transition={{ duration: 4.8, ease: "easeInOut", repeat: Infinity, repeatDelay: 1.4 }}
+            transition={{ duration: 4.8, ease: "easeInOut", repeat: 1, repeatDelay: 1.4 }}
           />
         )}
         <Clock3 className="mr-2 size-3.5 text-primary" aria-hidden="true" />
@@ -68,7 +69,7 @@ export function SpeakingSessionTimer({
         <motion.div
           initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.94, x: reduceMotion ? 0 : -4 }}
           animate={{ opacity: 1, scale: 1, x: 0 }}
-          transition={{ duration: reduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: reduceMotion ? 0 : 0.24, ease: MOTION_EASE_OUT }}
         >
           <Button
             type="button"

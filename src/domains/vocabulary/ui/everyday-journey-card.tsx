@@ -31,6 +31,7 @@ import {
 } from "@/domains/vocabulary/client/everyday-journey-observability";
 import { toast } from "sonner";
 import { useAutoOverlay } from "@/platform/browser/auto-overlay-provider";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 type EverydayJourney = FunctionReturnType<typeof api.domains.vocabulary.everyday_journey.get>;
 
@@ -217,7 +218,7 @@ export function EverydayJourneyCard({ learningProfileId, journey, embedded = fal
                     <motion.div
                       initial={reduceMotion ? false : { width: 0 }}
                       animate={{ width: `${percent}%` }}
-                      transition={{ duration: reduceMotion ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
+                      transition={{ duration: reduceMotion ? 0 : 0.45, ease: MOTION_EASE_OUT }}
                       className="absolute inset-y-0 left-0 rounded-full"
                       style={{ backgroundColor: config.color }}
                     />
@@ -226,7 +227,7 @@ export function EverydayJourneyCard({ learningProfileId, journey, embedded = fal
                     {band.unlocked ? (
                       band.mastered >= EVERYDAY_JOURNEY_POLICY.masteredToUnlock ? <Check className="size-3 shrink-0 text-success" /> : <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: config.color }} />
                     ) : <LockKeyhole className="size-3 shrink-0 text-muted-foreground" />}
-                    <span className={cn("truncate text-[10px] font-semibold", band.active ? "text-foreground" : "text-muted-foreground")}>{config.label}</span>
+                    <span className={cn("truncate text-[11px] font-semibold", band.active ? "text-foreground" : "text-muted-foreground")}>{config.label}</span>
                   </div>
                 </div>
               );
@@ -257,7 +258,7 @@ export function EverydayJourneyCard({ learningProfileId, journey, embedded = fal
           <DialogHeader>
             <DialogTitle>Ready for {nextBand?.label ?? "the next band"}</DialogTitle>
             <DialogDescription>
-              You’ve Mastered {activeProgress.mastered} {activeBand.label} Terms. The rest stay in review.
+              You’ve Mastered {activeProgress.mastered} {activeBand.label} {activeProgress.mastered === 1 ? "Term" : "Terms"}. The rest stay in review.
             </DialogDescription>
           </DialogHeader>
           <div className="flex items-center gap-3 rounded-xl bg-success-soft p-4 text-success-foreground">

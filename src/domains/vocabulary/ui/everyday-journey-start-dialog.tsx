@@ -31,8 +31,9 @@ import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { localDateContext } from "@/platform/local-date";
 import { toast } from "sonner";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = MOTION_EASE_OUT;
 
 type StartPhase = "invitation" | "preparing" | "ready";
 
@@ -270,7 +271,7 @@ export function EverydayJourneyStartDialog({
                           />
                           {index < EVERYDAY_BANDS.length - 1 && <span className="h-px flex-1 bg-border" />}
                         </div>
-                        <p className="mt-2 text-[10px] font-semibold tabular-nums text-muted-foreground">
+                        <p className="mt-2 text-[11px] font-semibold tabular-nums text-muted-foreground">
                           {band.priority * EVERYDAY_JOURNEY_POLICY.termsPerPriority}
                         </p>
                       </div>

@@ -65,3 +65,32 @@ export function shouldKeepLocalCoachMessages(
   return !isDifferentSession && Boolean(latestLocal)
     && !incoming.some((message) => message.id === latestLocal!.id);
 }
+
+type RenderIdentity = { id: string; role: string; clientTurnId?: string; renderKey?: string };
+
+/**
+ * Carries each message's render key from the local list into the persisted
+ * list, so an optimistic bubble keeps its React identity when the server copy
+ * arrives. Matching is by persisted id first, then by the turn's client id and
+ * role; the learner message and its first coach reply share that client id.
+ */
+export function withStableRenderKeys<T extends RenderIdentity>(
+  prev: ReadonlyArray<RenderIdentity>,
+  next: ReadonlyArray<T>,
+): T[] {
+  const byId = new Map<string, string>();
+  const byTurn = new Map<string, string>();
+  for (const message of prev) {
+    if (!message.renderKey) continue;
+    byId.set(message.id, message.renderKey);
+    if (message.clientTurnId) byTurn.set(`${message.clientTurnId}:${message.role}`, message.renderKey);
+  }
+  const used = new Set<string>();
+  return next.map((message) => {
+    const candidate = byId.get(message.id)
+      ?? (message.clientTurnId ? byTurn.get(`${message.clientTurnId}:${message.role}`) : undefined);
+    const renderKey = candidate && !used.has(candidate) ? candidate : message.id;
+    used.add(renderKey);
+    return renderKey === message.renderKey ? message : { ...message, renderKey };
+  });
+}

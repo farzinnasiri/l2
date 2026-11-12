@@ -7,6 +7,7 @@ import { ArrowLeft, Check, ChevronRight, Loader2, TriangleAlert } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { CONTROL_PILL, SURFACE_CARD } from "@/constants/ui";
 import { cn } from "@/lib/utils";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export const SESSION_SETUP_STAGE_VARIANTS = {
   enter: (direction: number) => ({
@@ -22,7 +23,7 @@ export const SESSION_SETUP_STAGE_VARIANTS = {
 
 export const SESSION_SETUP_STAGE_TRANSITION = {
   duration: 0.22,
-  ease: [0.22, 1, 0.36, 1] as [number, number, number, number],
+  ease: MOTION_EASE_OUT,
 };
 
 export function useSessionSetupDirection<T extends string>(stage: T, stages: readonly T[]) {
@@ -108,7 +109,7 @@ export function SessionSetupProgress({
               />
               <span
                 className={cn(
-                  "mt-1.5 block truncate text-[10px] font-medium",
+                  "mt-1.5 block truncate text-[11px] font-medium",
                   isCurrent ? "text-foreground" : isComplete ? "text-primary" : "text-muted-foreground/55",
                 )}
                 aria-current={isCurrent ? "step" : undefined}
@@ -300,7 +301,7 @@ export function SessionSetupSegmentedControl<T extends string>({
               {option.label}
             </span>
             <span className={cn(
-              "relative z-10 mt-0.5 block text-[10px] font-medium uppercase tracking-wide",
+              "relative z-10 mt-0.5 block text-[11px] font-medium uppercase tracking-wide",
               selected ? "text-primary-foreground/70" : "text-muted-foreground/70",
             )}>
               {option.detail}

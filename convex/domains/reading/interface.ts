@@ -466,6 +466,21 @@ const softDelete = mutation({
   },
 });
 
+const undoDelete = mutation({
+  args: { id: v.id("digestItems") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { reading: item, userId } = await requireOwnedReading(ctx, args.id);
+    if (!item.isDeleted) return null;
+    await ctx.db.patch(args.id, { isDeleted: false });
+    await emitSuccess(ctx, "reading_delete_undo", String(userId), {
+      "content.id": String(args.id),
+      "content.origin": item.origin ?? "daily",
+    });
+    return null;
+  },
+});
+
 export {
   list,
   get,
@@ -481,4 +496,5 @@ export {
   updateTitle,
   toggleBookmark,
   softDelete,
+  undoDelete,
 };

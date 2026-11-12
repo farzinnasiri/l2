@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { SURFACE_CARD } from "@/constants/ui";
 import type { ReadingLabSession } from "@/domains/reading/model";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 type ReadingLabSessionCardProps = {
   session: ReadingLabSession;
@@ -29,34 +30,30 @@ export function ReadingLabSessionCard({ session, onClick }: ReadingLabSessionCar
 
   return (
     <motion.div
-      initial={reduceMotion ? false : { opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={reduceMotion ? undefined : { opacity: 0, x: -100 }}
-      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-      whileHover={reduceMotion ? undefined : { scale: 1.01 }}
-      whileTap={reduceMotion ? undefined : { scale: 0.99 }}
-      onClick={openReading}
-      onKeyDown={(event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        openReading();
-      }}
-      role="button"
-      tabIndex={0}
-      aria-label={`Open ${title}`}
+      initial={false}
+      animate={{ opacity: 1 }}
+      exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -24, transition: { duration: 0.16, ease: MOTION_EASE_OUT } }}
       className={cn(
         SURFACE_CARD,
-        "relative cursor-pointer p-4 transition-all hover:border-border hover:bg-card/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "relative p-4 transition-[border-color,background-color] duration-[var(--duration-fast)] hover:border-foreground/15",
       )}
     >
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-lg font-semibold">{title}</h3>
+          <h3 className="truncate text-lg font-semibold">
+            <button
+              type="button"
+              onClick={openReading}
+              className="max-w-full truncate text-left outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background"
+            >
+              {title}
+            </button>
+          </h3>
           {session.hook && (
             <p className="mt-1 line-clamp-2 text-sm text-muted-foreground/80">💡 {session.hook}</p>
           )}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-muted-foreground">
-            <span className="whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-tight text-muted-foreground">
+            <span className="whitespace-nowrap rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-tight text-muted-foreground">
               {formatLabel}
             </span>
             <span className="text-muted-foreground/50">•</span>
@@ -74,7 +71,7 @@ export function ReadingLabSessionCard({ session, onClick }: ReadingLabSessionCar
       <div className="relative h-1.5 overflow-hidden rounded-full bg-muted">
         <motion.div
           className={cn("absolute inset-y-0 left-0 rounded-full", isComplete ? "bg-success" : "bg-primary")}
-          initial={{ width: 0 }}
+          initial={false}
           animate={{ width: `${progress}%` }}
           transition={{ duration: reduceMotion ? 0 : 0.3 }}
         />
@@ -82,7 +79,7 @@ export function ReadingLabSessionCard({ session, onClick }: ReadingLabSessionCar
 
       <div className="mt-3 flex min-h-5 items-center">
         {progress === 0 && (
-          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">NEW</span>
+          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">New</span>
         )}
         {isInProgress && <span className="text-xs text-muted-foreground">{progress}% complete</span>}
         {isComplete && (

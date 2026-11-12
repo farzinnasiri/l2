@@ -14,8 +14,9 @@ import { Switch } from "@/components/ui/switch";
 import { FEATURES } from "@/constants/features";
 import type { GettingReadyPlan } from "./getting-ready-content";
 import { FaceWithAccessory } from "./getting-ready-effects";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = MOTION_EASE_OUT;
 
 export function GettingReadyReveal({
     plan,
@@ -194,14 +195,15 @@ export function GettingReadyReveal({
                     </motion.label>
                 )}
 
-                <motion.div variants={item} className="mt-5 flex w-full max-w-xs flex-col items-center gap-2.5 lg:mt-7">
+                {/* Sticky so the one next step stays visible on short viewports. */}
+                <motion.div variants={item} className="sticky bottom-0 z-10 mt-2 flex w-full max-w-lg flex-col items-center gap-2.5 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5 lg:mt-4">
                     <Button
                         size="lg"
                         disabled={finishing}
                         onClick={() => void onChoose(
                             FEATURES.EVERYDAY_1000_ENABLED && startEverydayJourney,
                         )}
-                        className="h-12 w-full rounded-full text-base font-semibold shadow-lg shadow-primary/15"
+                        className="h-12 w-full max-w-xs rounded-full text-base font-semibold shadow-lg shadow-primary/15"
                     >
                         {finishing ? "Opening Home…" : "Let’s get started"}
                         <ArrowRight className="size-5" />

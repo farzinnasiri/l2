@@ -3,6 +3,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { MessageMarkdown } from "@/components/ui/message-markdown";
 import { cn } from "@/lib/utils";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export function CompactCoachMessage({
   speaker,
@@ -26,7 +27,7 @@ export function CompactCoachMessage({
       animate={{ opacity: 1, y: 0 }}
       transition={{
         duration: reduceMotion ? 0 : 0.24,
-        ease: [0.22, 1, 0.36, 1],
+        ease: MOTION_EASE_OUT,
       }}
       className={cn(
         "w-fit max-w-[86%] rounded-2xl px-3.5 py-2.5 text-sm leading-5",

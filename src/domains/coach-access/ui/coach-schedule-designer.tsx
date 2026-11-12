@@ -34,9 +34,16 @@ export function CoachScheduleDesigner({
   allowance,
   initialValue,
   onSave,
+  exitLabel,
+  saveLabel = "Save these times",
+  setupProgress,
 }: {
   name: string;
   onExit: () => void;
+  exitLabel?: string;
+  /** Final action label; onboarding uses "Continue" because it only drafts. */
+  saveLabel?: string;
+  setupProgress?: { value: number; label: string };
   allowance: ScheduleDesignerAllowance;
   initialValue: CoachScheduleDraft;
   onSave: (draft: CoachScheduleDraft) => Promise<void> | void;
@@ -169,9 +176,11 @@ export function CoachScheduleDesigner({
       expression={reactions.expression}
       step={step}
       direction={direction}
-      nextLabel={step === 0 ? "Choose times" : step === 1 ? "Review" : isSaving ? "Saving…" : saved ? "Saved" : "Save these times"}
+      nextLabel={step === 0 ? "Choose times" : step === 1 ? "Review" : isSaving ? "Saving…" : saved ? "Saved" : saveLabel}
       nextDisabled={(step === 1 && !presentation.complete) || saved || isSaving}
       onExit={onExit}
+      exitLabel={exitLabel}
+      setupProgress={setupProgress}
       onBack={() => moveToStep(Math.max(0, step - 1) as CoachScheduleStep)}
       onNext={() => void handleNext()}
     >

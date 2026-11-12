@@ -16,6 +16,7 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import { captureReadingLabInteraction } from "@/domains/reading/client/reading-lab-observability";
 import { useTTS } from "@/platform/audio/tts-context";
 import { clearSelectionHighlight } from "@/domains/reading/ui/selection-highlight";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 interface ReadingSelectionPopoverProps {
   selectedText: string;
@@ -264,7 +265,7 @@ export function ReadingSelectionPopover({
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
-        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.28, ease: MOTION_EASE_OUT }}
         style={{
           left: anchor.left,
           top: anchor.top,

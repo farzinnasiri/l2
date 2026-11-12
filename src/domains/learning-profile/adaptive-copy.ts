@@ -416,15 +416,15 @@ export const ADAPTIVE_COPY = {
     },
   },
 
-  // --- Library / Phrase bank ---
+  // --- Term Library ---
   "library.subtitle": {
-    en: "Phrase bank",
+    en: "Your saved Terms",
     minLevel: 3,
     translations: {
-      it: "Banca delle frasi",
-      de: "Phrasenbank",
-      es: "Banco de frases",
-      fr: "Banque de phrases",
+      it: "I tuoi termini salvati",
+      de: "Deine gespeicherten Begriffe",
+      es: "Tus términos guardados",
+      fr: "Tes termes enregistrés",
     },
   },
   "library.emptyFavoritesTitle": {

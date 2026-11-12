@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Plus, X, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TTSPlayButton } from "@/platform/audio/tts-play-button";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 
 interface MeaningsEditorProps {
     meanings: Meaning[];
@@ -16,6 +17,7 @@ interface MeaningsEditorProps {
 }
 
 export function MeaningsEditor({ meanings, onChange, compact = false }: MeaningsEditorProps) {
+    const { language } = useLanguage();
     const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
     const [isAdding, setIsAdding] = useState(false);
     const [newMeaning, setNewMeaning] = useState<Meaning>({
@@ -96,7 +98,7 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                         <div
                             key={index}
                             className={cn(
-                                "rounded-lg border bg-card p-3 transition-all",
+                                "rounded-lg border bg-card p-3 transition-[box-shadow,border-color] duration-[var(--duration-fast)]",
                                 expandedIndex === index && "ring-1 ring-primary"
                             )}
                         >
@@ -104,7 +106,7 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                                 <div className="flex-1 text-left">
                                     <div
                                         onClick={() => toggleExpand(index)}
-                                        className="flex items-center gap-2 cursor-pointer"
+                                        className="flex flex-wrap items-center gap-2 cursor-pointer"
                                     >
                                         <span className="font-medium">{meaning.translation}</span>
                                         {meaning.grammaticalContext && (
@@ -122,6 +124,7 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                                         <div className="flex items-center gap-1 mt-1">
                                             <TTSPlayButton text={meaning.examples[0].text} className="h-5 w-5" speedControls />
                                             <p
+                                                lang={language}
                                                 className="text-xs text-muted-foreground line-clamp-1 cursor-pointer"
                                                 onClick={() => toggleExpand(index)}
                                             >
@@ -135,8 +138,10 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                                         type="button"
                                         variant="ghost"
                                         size="icon"
-                                        className="h-7 w-7"
+                                        className="size-9 rounded-full"
                                         onClick={() => toggleExpand(index)}
+                                        aria-expanded={expandedIndex === index}
+                                        aria-label={`${expandedIndex === index ? "Collapse" : "Edit"} meaning “${meaning.translation}”`}
                                     >
                                         {expandedIndex === index ? (
                                             <ChevronUp className="h-4 w-4" />
@@ -148,8 +153,9 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                                         type="button"
                                         variant="ghost"
                                         size="icon"
-                                        className="h-7 w-7 text-destructive hover:text-destructive"
+                                        className="size-9 rounded-full text-destructive hover:text-destructive"
                                         onClick={() => handleRemove(index)}
+                                        aria-label={`Remove meaning “${meaning.translation}”`}
                                     >
                                         <X className="h-4 w-4" />
                                     </Button>
@@ -162,6 +168,7 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                                     <div className="grid gap-2">
                                         <Label className="text-xs">Translation</Label>
                                         <Input
+                                            aria-label="Translation"
                                             value={meaning.translation}
                                             onChange={(e) =>
                                                 handleUpdate(index, { ...meaning, translation: e.target.value })
@@ -172,6 +179,7 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                                     <div className="grid gap-2">
                                         <Label className="text-xs">Grammatical Context</Label>
                                         <Input
+                                            aria-label="Grammatical context"
                                             value={meaning.grammaticalContext || ""}
                                             onChange={(e) =>
                                                 handleUpdate(index, { ...meaning, grammaticalContext: e.target.value })
@@ -193,16 +201,19 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                                             <div key={exampleIndex} className="space-y-2 border-l-2 border-border pl-3">
                                                 <div className="flex items-center gap-2">
                                                     <Input
+                                                        aria-label={`Example ${exampleIndex + 1}`}
+                                                        lang={language}
                                                         value={example.text}
                                                         onChange={(event) => updateExample(index, exampleIndex, "text", event.target.value)}
                                                         placeholder="Example sentence"
                                                         className="h-8 text-sm"
                                                     />
-                                                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeExample(index, exampleIndex)}>
+                                                    <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full text-destructive" onClick={() => removeExample(index, exampleIndex)} aria-label={`Remove example ${exampleIndex + 1}`}>
                                                         <X className="h-3.5 w-3.5" />
                                                     </Button>
                                                 </div>
                                                 <Input
+                                                    aria-label={`Example ${exampleIndex + 1} translation`}
                                                     value={example.translation}
                                                     onChange={(event) => updateExample(index, exampleIndex, "translation", event.target.value)}
                                                     placeholder="English translation"
@@ -224,6 +235,7 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                     <div className="grid gap-2">
                         <Label className="text-xs">Translation *</Label>
                         <Input
+                            aria-label="Translation (required)"
                             value={newMeaning.translation}
                             onChange={(e) => setNewMeaning({ ...newMeaning, translation: e.target.value })}
                             placeholder="English translation"
@@ -234,6 +246,7 @@ export function MeaningsEditor({ meanings, onChange, compact = false }: Meanings
                     <div className="grid gap-2">
                         <Label className="text-xs">Grammatical Context</Label>
                         <Input
+                            aria-label="Grammatical context"
                             value={newMeaning.grammaticalContext || ""}
                             onChange={(e) => setNewMeaning({ ...newMeaning, grammaticalContext: e.target.value })}
                             placeholder="e.g., Noun (Masculine)"

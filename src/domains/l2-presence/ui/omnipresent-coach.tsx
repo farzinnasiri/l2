@@ -39,6 +39,7 @@ import { useSurfaceCoachSession } from "@/domains/l2-presence/client/use-surface
 import { createWideEvent } from "@/platform/observability/wide-events";
 import { setStoredCoachMode, setStoredCoachSession } from "@/domains/coaching/client/session-storage";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 function invitationEntryTransform(edge: L2CompanionAnchor["edge"]) {
   if (edge === "left") return "translate3d(-12px, 0, 0) scale(0.96)";
@@ -525,8 +526,8 @@ export function OmnipresentCoach({
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
             transition={{
               duration: reduceMotion ? 0 : 0.22,
-              ease: [0.22, 1, 0.36, 1],
-              layout: { duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] },
+              ease: MOTION_EASE_OUT,
+              layout: { duration: reduceMotion ? 0 : 0.18, ease: MOTION_EASE_OUT },
             }}
           >
             <header className="flex items-center gap-3 border-b border-border/70 px-4 py-3">
@@ -574,7 +575,7 @@ export function OmnipresentCoach({
                   initial={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={reduceMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
-                  transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: reduceMotion ? 0 : 0.18, ease: MOTION_EASE_OUT }}
                   className="overflow-hidden"
                 >
                   <div className="flex flex-wrap gap-2 px-3 pt-3">
@@ -621,7 +622,7 @@ export function OmnipresentCoach({
                     initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.96 }}
-                    transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    transition={{ duration: reduceMotion ? 0 : 0.16, ease: MOTION_EASE_OUT }}
                   >
                     <Button
                       type="button"
@@ -673,7 +674,7 @@ export function OmnipresentCoach({
                 )}
                 <motion.div
                   layout
-                  transition={{ duration: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  transition={{ duration: reduceMotion ? 0 : 0.16, ease: MOTION_EASE_OUT }}
                   className="mb-[3px] flex h-12 shrink-0 items-center gap-2 pr-2"
                 >
                   <ComposerLanguageCharacters

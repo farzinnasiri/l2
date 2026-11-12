@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { ArchiveRestore, Bookmark, BookmarkCheck, Check, Clock, ExternalLink, Pencil, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Reading } from "@/domains/reading/model";
@@ -13,6 +13,8 @@ import { ICON_BUTTON, SURFACE_CARD } from "@/constants/ui";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 interface ReadingCardProps {
     reading: Reading;
@@ -33,6 +35,9 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange, showRestore
     const softDelete = useMutation(api.domains.reading.interface.softDelete);
     const restoreFromArchive = useMutation(api.domains.reading.interface.restoreFromArchive);
     const updateTitle = useMutation(api.domains.reading.interface.updateTitle);
+    const undoDelete = useMutation(api.domains.reading.interface.undoDelete);
+    const { language } = useLanguage();
+    const reduceMotion = useReducedMotion();
 
     React.useEffect(() => setDraftTitle(reading.title), [reading.title]);
     const mediumLabel = reading.medium?.startsWith("story_")
@@ -49,26 +54,46 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange, showRestore
     const isInProgress = reading.status === 'in_progress' || (reading.status === 'unread' && reading.readProgress > 0);
     const isComplete = reading.status === 'complete';
 
-    const handleBookmark = async (e: React.MouseEvent) => {
-        e.stopPropagation();
+    const handleBookmark = async () => {
         if (!user?.uid) return;
 
         await toggleBookmark({ id: reading.id as Id<"digestItems"> });
         playSound("interaction.toggle");
     };
 
-    const handleDelete = async (e: React.MouseEvent) => {
-        e.stopPropagation();
+    const handleDelete = async () => {
         if (!user?.uid) return;
 
         setIsDeleting(true);
-        await softDelete({ id: reading.id as Id<"digestItems"> });
-        await onUnreadStateChange();
-        playSound("notification.success");
+        const id = reading.id as Id<"digestItems">;
+        try {
+            await softDelete({ id });
+            await onUnreadStateChange();
+            playSound("interaction.subtle");
+            toast("Reading removed", {
+                description: reading.title,
+                duration: 8000,
+                action: {
+                    label: "Undo",
+                    onClick: () => {
+                        void undoDelete({ id })
+                            .then(() => onUnreadStateChange())
+                            .then(() => playSound("interaction.confirm"))
+                            .catch(() => {
+                                playSound("notification.error");
+                                toast.error("Couldn’t restore this reading.");
+                            });
+                    },
+                },
+            });
+        } catch {
+            setIsDeleting(false);
+            playSound("notification.error");
+            toast.error("Couldn’t remove this reading.");
+        }
     };
 
-    const handleRestore = async (e: React.MouseEvent) => {
-        e.stopPropagation();
+    const handleRestore = async () => {
         if (!user?.uid || isRestoring) return;
 
         setIsRestoring(true);
@@ -83,13 +108,9 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange, showRestore
         }
     };
 
-    const handleOpenKeyDown = (e: React.KeyboardEvent) => {
-        if (isEditingTitle) return;
-        if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            playSound("navigation.forward");
-            onClick();
-        }
+    const openReading = () => {
+        playSound("navigation.forward");
+        onClick();
     };
 
     const cancelTitleEdit = (e?: React.SyntheticEvent) => {
@@ -120,23 +141,12 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange, showRestore
 
     return (
         <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, x: -100 }}
-            transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            whileHover={{ scale: 1.01 }}
-            whileTap={{ scale: 0.99 }}
-            onClick={() => {
-                playSound("navigation.forward");
-                onClick();
-            }}
-            onKeyDown={handleOpenKeyDown}
-            role="button"
-            tabIndex={0}
-            aria-label={`Open ${reading.title}`}
+            initial={false}
+            animate={{ opacity: 1 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -24, transition: { duration: 0.16, ease: MOTION_EASE_OUT } }}
             className={cn(
                 SURFACE_CARD,
-                "relative cursor-pointer p-4 transition-all hover:border-border hover:bg-card/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                "group relative p-4 transition-[border-color,background-color] duration-[var(--duration-fast)] hover:border-foreground/15",
                 isDeleting && "opacity-50 pointer-events-none"
             )}
         >
@@ -144,7 +154,7 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange, showRestore
             <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="flex-1 min-w-0">
                     {isEditingTitle ? (
-                        <div className="flex items-center gap-1.5" onClick={(event) => event.stopPropagation()}>
+                        <div className="relative z-10 flex items-center gap-1.5">
                             <Input
                                 autoFocus
                                 value={draftTitle}
@@ -166,14 +176,20 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange, showRestore
                         </div>
                     ) : (
                         <div className="flex min-w-0 items-center gap-1.5">
-                            <h3 className="truncate text-lg font-semibold">{reading.title}</h3>
+                            <h3 className="min-w-0 truncate text-lg font-semibold">
+                                <button
+                                    type="button"
+                                    onClick={openReading}
+                                    lang={reading.origin === "imported" ? undefined : language}
+                                    className="max-w-full truncate text-left outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background"
+                                >
+                                    {reading.title}
+                                </button>
+                            </h3>
                             <button
                                 type="button"
-                                className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                                onClick={(event) => {
-                                    event.stopPropagation();
-                                    setIsEditingTitle(true);
-                                }}
+                                className="relative z-10 grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                onClick={() => setIsEditingTitle(true)}
                                 aria-label={`Rename ${reading.title}`}
                             >
                                 <Pencil className="size-3.5" />
@@ -190,7 +206,7 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange, showRestore
                         {/* Medium badge */}
                         {reading.medium && (
                             <>
-                                <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-muted text-muted-foreground uppercase tracking-tight whitespace-nowrap">
+                                <span className="px-1.5 py-0.5 text-[11px] font-medium rounded bg-muted text-muted-foreground uppercase tracking-tight whitespace-nowrap">
                                     {mediumLabel}
                                 </span>
                                 <span className="text-muted-foreground/50">•</span>
@@ -214,12 +230,15 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange, showRestore
 
                 {/* Bookmark button */}
                 <button
-                    onClick={handleBookmark}
-                    aria-label={reading.isBookmarked ? `Remove ${reading.title} from bookmarks` : `Bookmark ${reading.title}`}
+                    type="button"
+                    onClick={() => void handleBookmark()}
+                    aria-pressed={reading.isBookmarked}
+                    aria-label={`Bookmark ${reading.title}`}
                     className={cn(
                         ICON_BUTTON,
+                        "relative z-10",
                         reading.isBookmarked
-                            ? "text-amber-500 bg-amber-500/10"
+                            ? "text-learning-warning bg-learning-warning-soft"
                             : "text-muted-foreground hover:text-foreground hover:bg-muted"
                     )}
                 >
@@ -236,11 +255,11 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange, showRestore
                 <motion.div
                     className={cn(
                         "absolute inset-y-0 left-0 rounded-full",
-                        isComplete ? "bg-green-500" : "bg-primary"
+                        isComplete ? "bg-success" : "bg-primary"
                     )}
-                    initial={{ width: 0 }}
+                    initial={false}
                     animate={{ width: `${reading.readProgress}%` }}
-                    transition={{ duration: 0.3 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.3, ease: MOTION_EASE_OUT }}
                 />
             </div>
 
@@ -249,7 +268,7 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange, showRestore
                 <div className="flex items-center gap-2">
                     {isNew && (
                         <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-primary/10 text-primary">
-                            NEW
+                            New
                         </span>
                     )}
                     {isInProgress && (
@@ -258,8 +277,8 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange, showRestore
                         </span>
                     )}
                     {isComplete && (
-                        <span className="text-xs text-green-600 dark:text-green-400 font-medium">
-                            ✓ Completed
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-success-foreground">
+                            <Check className="size-3.5" /> Completed
                         </span>
                     )}
                 </div>
@@ -267,18 +286,20 @@ export function ReadingCard({ reading, onClick, onUnreadStateChange, showRestore
                 <div className="flex items-center gap-1">
                     {showRestoreAction && (
                         <button
-                            onClick={handleRestore}
+                            type="button"
+                            onClick={() => void handleRestore()}
                             disabled={isRestoring}
                             aria-label={`Restore ${reading.title} and reset reading progress`}
-                            className={`${ICON_BUTTON} text-muted-foreground hover:bg-primary/10 hover:text-primary disabled:opacity-50`}
+                            className={`${ICON_BUTTON} relative z-10 text-muted-foreground hover:bg-primary/10 hover:text-primary disabled:opacity-50`}
                         >
                             <ArchiveRestore className="w-4 h-4" />
                         </button>
                     )}
                     <button
-                        onClick={handleDelete}
-                        aria-label={`Delete ${reading.title}`}
-                        className={`${ICON_BUTTON} text-muted-foreground hover:bg-red-500/10 hover:text-red-500`}
+                        type="button"
+                        onClick={() => void handleDelete()}
+                        aria-label={`Remove ${reading.title}`}
+                        className={`${ICON_BUTTON} relative z-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive`}
                     >
                         <Trash2 className="w-4 h-4" />
                     </button>

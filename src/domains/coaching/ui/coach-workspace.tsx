@@ -64,7 +64,7 @@ import { useCoachAccess } from "@/domains/coach-access/ui/coach-access-provider"
 import { useAction, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { Doc, Id } from "../../../../convex/_generated/dataModel";
-import { coachMessageFromDoc, coachSessionFromView, shouldKeepLocalCoachMessages } from "@/domains/coaching/client/projections";
+import { withStableRenderKeys, coachMessageFromDoc, coachSessionFromView, shouldKeepLocalCoachMessages } from "@/domains/coaching/client/projections";
 import { roleplayMessageFromDoc } from "@/domains/roleplay/client/projections";
 import { SURFACE_CARD } from "@/constants/ui";
 import {
@@ -103,6 +103,7 @@ import { LanguageGlyphBackground } from "@/components/language-glyph-background"
 import { useConversationFocus } from "@/domains/coaching/client/use-conversation-focus";
 import {
     finishActionFlight,
+    isCoachAllowanceExhausted,
     isCoachTurnConflict,
     runWithOneTransientRetry,
     tryStartActionFlight,
@@ -151,6 +152,7 @@ import {
 } from "@/domains/learning-plan/ui/plan-with-l2";
 import { compressConversationImage } from "@/domains/coaching/client/conversation-image-compression";
 import { ConversationImageDraftTray } from "@/domains/coaching/ui/conversation-images";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 // =============================================================================
 // Types
@@ -168,6 +170,8 @@ interface DisplayMessage {
     expression?: L2Expression;
     ui?: CoachMessage["ui"];
     suggestions?: string[];
+    /** True only for messages that arrived during this view, never history. */
+    enter?: boolean;
 }
 
 type PendingConversationImage = {
@@ -981,7 +985,17 @@ export function CoachWorkspace() {
                     && message.ui === prev[index]?.ui
                     && message.suggestions === prev[index]?.suggestions
                 ));
-            return isSame ? prev : nextMessages;
+            if (isSame) return prev;
+            const keyed = withStableRenderKeys(isDifferentSession ? [] : prev, nextMessages);
+            const prevByKey = new Map(prev.map((message) => [message.renderKey ?? message.id, message]));
+            const freshCount = keyed.filter((message) => !prevByKey.has(message.renderKey ?? message.id)).length;
+            // A turn adds a few messages; a history load or new session adds many.
+            const animateFresh = !isDifferentSession && prev.length > 0 && freshCount <= 3;
+            return keyed.map((message) => {
+                const before = prevByKey.get(message.renderKey ?? message.id);
+                const enter = before ? before.enter : animateFresh;
+                return enter ? { ...message, enter } : message;
+            });
         });
         syncedMessageSessionIdRef.current = currentSessionId;
     }, [messageDocs, session]);
@@ -1306,6 +1320,7 @@ export function CoachWorkspace() {
                 role: 'user',
                 content: trimmedMessage,
                 clientTurnId,
+                enter: true,
                 images: imageTurn?.images.map((image) => ({
                     id: image.imageId!,
                     fileName: image.file.name,
@@ -1322,6 +1337,8 @@ export function CoachWorkspace() {
                 role: 'ai',
                 content: '',
                 isLoading: true,
+                clientTurnId,
+                enter: true,
             },
         ]);
 
@@ -1367,9 +1384,11 @@ export function CoachWorkspace() {
                     return { ...m, id: userMessage.id };
                 }
                 if (m.id === tempAiId) {
+                    // Keep the typing bubble's render key so the reply replaces
+                    // its content in place instead of remounting the message.
                     return {
+                        ...m,
                         id: aiMessage.id,
-                        role: 'ai' as const,
                         content: aiMessage.content,
                         isLoading: false,
                         expression: aiMessage.expression,
@@ -1397,9 +1416,18 @@ export function CoachWorkspace() {
             if (!isMountedRef.current) return;
 
             setMessages(prev => prev.filter(m => m.id !== tempUserId && m.id !== tempAiId));
-            setInput((current) => current.trim() ? current : trimmedMessage);
-            playSound("notification.error");
-            toast.error("Your message was not sent. It has been restored so you can retry.");
+            // Restore the failed message ahead of anything drafted meanwhile.
+            setInput((current) => current.trim() ? `${trimmedMessage} ${current.trim()}` : trimmedMessage);
+            if (isCoachAllowanceExhausted(error)) {
+                // Retrying cannot help; say why and keep the draft.
+                playSound("notification.warning");
+                toast("Your time with L2 is used up for today", {
+                    description: "Your message is still in the box. Your Readings and Library stay open.",
+                });
+            } else {
+                playSound("notification.error");
+                toast.error("Your message was not sent. It has been restored so you can retry.");
+            }
             return false;
         } finally {
             finishActionFlight(generalTurnFlightRef);
@@ -1430,6 +1458,8 @@ export function CoachWorkspace() {
     const handleSend = useCallback(async () => {
         const messageText = input.trim();
         if (!messageText) return;
+        // The learner may keep drafting while L2 replies; sending waits for it.
+        if (isSending) return;
         if (isPreparingConversationImages || pendingConversationImagesRef.current.some((image) => image.uploading)) return;
         if (productionSendBlocked) {
             playSound("interaction.tap");
@@ -1447,8 +1477,8 @@ export function CoachWorkspace() {
             const tempAiId = `temp-guided-ai-${Date.now()}`;
             setInput("");
             setOptimisticGuidedLearningMessages([
-                { id: tempUserId, renderKey: tempUserId, role: "user", content: messageText },
-                { id: tempAiId, renderKey: tempAiId, role: "ai", content: "", isLoading: true },
+                { id: tempUserId, renderKey: tempUserId, role: "user", content: messageText, enter: true },
+                { id: tempAiId, renderKey: tempAiId, role: "ai", content: "", isLoading: true, enter: true },
             ]);
             setIsSending(true);
             playSound("interaction.confirm");
@@ -1606,7 +1636,11 @@ export function CoachWorkspace() {
             await startRecording();
         } catch (error) {
             console.error('Failed to start recording:', error);
-            alert('Failed to start recording. Please check microphone permissions.');
+            playSound("notification.warning");
+            toast.error("Dictation couldn’t start", {
+                description: "Allow microphone access for this site, then try again. Your draft is safe.",
+                action: { label: "Try again", onClick: () => void handleStartRecording() },
+            });
         }
     };
 
@@ -1636,7 +1670,10 @@ export function CoachWorkspace() {
             });
         } catch (error) {
             console.error('Transcription failed:', error);
-            alert('Failed to transcribe audio. Please try again.');
+            playSound("notification.warning");
+            toast.error("I couldn’t catch that recording", {
+                description: "Your draft is unchanged. Try dictating again or type instead.",
+            });
         } finally {
             setIsProcessing(false);
         }
@@ -1647,10 +1684,10 @@ export function CoachWorkspace() {
     };
 
     useEffect(() => {
-        if (recordingError) {
-            alert(recordingError);
-        }
-    }, [recordingError]);
+        if (!recordingError) return;
+        playSound("notification.warning");
+        toast.error("Dictation stopped", { description: recordingError });
+    }, [playSound, recordingError]);
 
     const handleStartReadingLab = useCallback(() => {
         clearLearningActivityEntry();
@@ -2790,7 +2827,7 @@ export function CoachWorkspace() {
                             )}
 
                             {/* Messages */}
-                            <AnimatePresence initial={false}>
+                            <>
                                 {isRoleplayConversationActive && roleplayCanvasMessages.map((msg) => (
                                     <MessageScrollerItem
                                         key={msg.id}
@@ -2798,9 +2835,9 @@ export function CoachWorkspace() {
                                     >
                                         {msg.role === "scene" ? (
                                             <motion.div
-                                                initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                                                animate={{ opacity: 1, y: 0, scale: 1 }}
-                                                transition={{ duration: 0.3, ease: "easeOut" }}
+                                                initial={{ opacity: 0, y: 6 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                                transition={{ duration: 0.22, ease: MOTION_EASE_OUT }}
                                             >
                                                 <RoleplaySceneCard
                                                     message={msg}
@@ -2812,9 +2849,9 @@ export function CoachWorkspace() {
                                             </motion.div>
                                         ) : (
                                             <motion.div
-                                                initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                                                animate={{ opacity: 1, y: 0, scale: 1 }}
-                                                transition={{ duration: 0.3, ease: "easeOut" }}
+                                                initial={{ opacity: 0, y: 6 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                                transition={{ duration: 0.2, ease: MOTION_EASE_OUT }}
                                                 className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                                             >
                                                 <div className={`flex gap-3 max-w-[85%] ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
@@ -2927,7 +2964,7 @@ export function CoachWorkspace() {
                                         className={sceneDescriptionSurfaceActive ? "mx-auto w-full max-w-2xl px-4 sm:px-6" : undefined}
                                     >
                                         <div
-                                            className={`flex animate-in fade-in-0 slide-in-from-bottom-2 zoom-in-95 duration-200 ease-[var(--ease-out-quint)] motion-reduce:animate-none ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                                            className={cn("flex", msg.enter && "animate-in fade-in-0 slide-in-from-bottom-1 duration-200 ease-[var(--ease-out-quint)] motion-reduce:slide-in-from-bottom-0", msg.role === "user" ? "justify-end" : "justify-start")}
                                         >
                                             <div className={`flex gap-3 max-w-[85%] ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
 
@@ -2949,10 +2986,10 @@ export function CoachWorkspace() {
                                                         </div>
                                                     )}
                                                     <motion.div
-                                                        layout
-                                                        initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                                                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                                                        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                                                        layout="position"
+                                                        initial={msg.enter ? { opacity: 0, y: 6 } : false}
+                                                        animate={{ opacity: 1, y: 0 }}
+                                                        transition={{ duration: 0.22, ease: MOTION_EASE_OUT }}
                                                         className="w-full max-w-md rounded-2xl border border-border bg-card p-4 shadow-[0_3px_10px_#1118270b]"
                                                     >
                                                         {msg.ui.kind === "phrase_pack_gathering" ? (
@@ -3007,7 +3044,7 @@ export function CoachWorkspace() {
                                         />
                                     </MessageScrollerItem>
                                 )}
-                            </AnimatePresence>
+                            </>
                         </MessageScrollerContent>
                     </MessageScrollerViewport>
                     {!isReadingLabSurfaceActive && !isFocusedStructuredSetup && (
@@ -3035,7 +3072,7 @@ export function CoachWorkspace() {
                 animate={suppressComposerForSetup || planningOpen
                     ? { opacity: 0, transform: reduceMotion ? "translateY(0px)" : "translateY(12px)" }
                     : { opacity: 1, transform: "translateY(0px)" }}
-                transition={{ duration: suppressComposerForSetup ? 0.14 : 0.2, ease: [0.22, 1, 0.36, 1], layout: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
+                transition={{ duration: suppressComposerForSetup ? 0.14 : 0.2, ease: MOTION_EASE_OUT, layout: { duration: 0.28, ease: MOTION_EASE_OUT } }}
                 className={cn(
                 "fixed bottom-32 left-0 right-0 z-[60] px-4 pointer-events-none",
                 isWelcome && welcomeStyles.composerLanding,
@@ -3133,20 +3170,20 @@ export function CoachWorkspace() {
                         <motion.div
                             initial={{ opacity: 0, y: 10 }}
                             animate={{ opacity: 1, y: 0 }}
-                            className="mb-3 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-sm text-center"
+                            className="mb-3 px-4 py-3 rounded-2xl bg-learning-warning-soft border border-learning-warning/40 text-learning-warning-foreground text-sm text-center"
                         >
                             {isGuidedLearningConversationActive && guidedLearningSession ? (
                                 <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
                                     <span className="font-medium">You reached this session&apos;s takeaway.</span>
                                     <button
                                         onClick={() => handleStartFocusedRoleplay(guidedLearningSession.request.target)}
-                                        className="font-semibold underline underline-offset-2 transition-colors hover:text-amber-900 dark:hover:text-amber-100"
+                                        className="font-semibold underline underline-offset-2 transition-colors hover:text-foreground"
                                     >
                                         Use it in roleplay
                                     </button>
                                     <button
                                         onClick={handleExitGuidedLearning}
-                                        className="underline underline-offset-2 transition-colors hover:text-amber-900 dark:hover:text-amber-100"
+                                        className="underline underline-offset-2 transition-colors hover:text-foreground"
                                     >
                                         Leave
                                     </button>
@@ -3154,7 +3191,7 @@ export function CoachWorkspace() {
                             ) : (
                                 <>
                                     <span className="font-medium">Session limit reached.</span>{" "}
-                                    <button onClick={handleNewGeneralConversation} className="underline underline-offset-2 transition-colors hover:text-amber-900 dark:hover:text-amber-100">Start a new conversation</button>{" "}
+                                    <button onClick={handleNewGeneralConversation} className="underline underline-offset-2 transition-colors hover:text-foreground">Start a new conversation</button>{" "}
                                     to continue practicing.
                                 </>
                             )}
@@ -3236,9 +3273,18 @@ export function CoachWorkspace() {
                                     <TooltipTrigger asChild>
                                         <button
                                             type="button"
-                                            onClick={() => void handleFinishSceneDescription()}
-                                            disabled={!canFinishSceneDescription(sceneDescriptionSession.turnCount ?? 0) || isFinishingSceneDescription || isSending || isProcessing}
-                                            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-background/90 px-3 text-xs font-semibold text-muted-foreground shadow-sm backdrop-blur-xl transition-colors hover:border-primary/30 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+                                            onClick={() => {
+                                                if (!canFinishSceneDescription(sceneDescriptionSession.turnCount ?? 0)) return;
+                                                void handleFinishSceneDescription();
+                                            }}
+                                            // Stays focusable while locked so its reason is reachable
+                                            // by keyboard and screen readers, not only by hover.
+                                            aria-disabled={!canFinishSceneDescription(sceneDescriptionSession.turnCount ?? 0)}
+                                            aria-label={canFinishSceneDescription(sceneDescriptionSession.turnCount ?? 0)
+                                                ? "Finish and review this scene"
+                                                : `Finish, available after ${SCENE_DESCRIPTION_MINIMUM_TURNS} replies from L2. ${sceneDescriptionSession.turnCount ?? 0} so far.`}
+                                            disabled={isFinishingSceneDescription || isSending || isProcessing}
+                                            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border/70 bg-background/90 px-3 text-xs font-semibold text-muted-foreground shadow-sm backdrop-blur-xl transition-colors hover:border-primary/30 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:border-border/70 aria-disabled:hover:text-muted-foreground"
                                         >
                                             {isFinishingSceneDescription ? <Loader2 className="size-3.5 animate-spin" /> : <Flag className="size-3.5" />}
                                             <span>Finish</span>
@@ -3250,7 +3296,7 @@ export function CoachWorkspace() {
                                     <TooltipContent side="top">
                                         {canFinishSceneDescription(sceneDescriptionSession.turnCount ?? 0)
                                             ? "Finish now and review this scene"
-                                            : `Available after ${SCENE_DESCRIPTION_MINIMUM_TURNS} Coach Turns`}
+                                            : `A scene review needs at least ${SCENE_DESCRIPTION_MINIMUM_TURNS} replies from L2`}
                                     </TooltipContent>
                                 </Tooltip>
                             </TooltipProvider>
@@ -3399,11 +3445,11 @@ export function CoachWorkspace() {
                             />
                         )}
                         <motion.div layout={reduceMotion ? false : "position"} layoutDependency={isWelcome}
-                            transition={{ layout: { duration: 0.28, ease: [0.22, 1, 0.36, 1] } }}
+                            transition={{ layout: { duration: 0.28, ease: MOTION_EASE_OUT } }}
                             className={cn(
                             (showAdaptiveProductionDock || isRoleplayConversationActive || readingLabDockActive || sceneDescriptionDockActive)
                                 ? COMPOSER_EMBEDDED_SURFACE_CLASS : COMPOSER_SURFACE_CLASS,
-                            isWelcome && welcomeStyles.mobileComposer,
+                            welcomeStyles.mobileComposer,
                             hasReachedLimit && "pointer-events-none opacity-50",
                         )}>
                         {isRecording && audioStream ? (
@@ -3489,7 +3535,7 @@ export function CoachWorkspace() {
                                     onSend={handleSend}
                                 />
                             ) : (
-                                <div className={cn("relative min-w-0 flex-1 self-center", isWelcome && welcomeStyles.composerWriting)}>
+                                <div className={cn("relative min-w-0 flex-1 self-center", welcomeStyles.composerWriting)}>
                                 <textarea
                                     ref={textareaRef}
                                     placeholder={isWelcome ? "" : isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : sceneDescriptionDockActive ? `Describe what you notice in ${langConfig.label}…` : isReadingLabSurfaceActive ? "Talk with L2 about this reading…" : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Say anything in ${effectiveLangConfig.label}…`}
@@ -3504,7 +3550,9 @@ export function CoachWorkspace() {
                                             handleSend();
                                         }
                                     }}
-                                    disabled={isProcessing || isSending || isLoadingSession}
+                                    enterKeyHint="send"
+                                    lang={isRoleplayConversationActive || isGuidedLearningConversationActive || sceneDescriptionDockActive ? effectiveLanguage : undefined}
+                                    disabled={isProcessing || isLoadingSession}
                                     className="block flex-1 bg-transparent dark:bg-transparent border-0 shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 appearance-none min-h-[54px] max-h-[200px] py-[15px] px-2 sm:px-6 min-w-0 text-[16px] leading-6 placeholder:text-muted-foreground/60 resize-none overflow-y-hidden w-full self-center"
                                 />
                                 {isWelcome && !input && <ComposerIdlePrompt text={idlePrompt} />}
@@ -3514,15 +3562,16 @@ export function CoachWorkspace() {
                         )}
 
                         {/* Actions Group */}
-                        <div className={cn("flex items-center gap-2 h-12 mb-[3px] pr-2 shrink-0", isWelcome && welcomeStyles.composerActions)}>
+                        <div className={cn("flex items-center gap-2 h-12 mb-[3px] pr-2 shrink-0", welcomeStyles.composerActions)}>
                             {FEATURES.SPEAKING_ENABLED && !catchUpConversation && language === "it" && learningProfileId && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !isSceneDescriptionActive && (
                                 <Button
                                     type="button"
                                     sound="interaction.tap"
                                     variant="ghost"
-                                    className={cn("h-10 rounded-full px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground sm:px-3", isWelcome && input.trim() && welcomeStyles.speakingWhileWriting)}
+                                    className={cn("h-10 rounded-full px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground sm:px-3", input.trim() && welcomeStyles.speakingWhileWriting)}
                                     disabled={isProcessing || isSending || isLoadingSession}
                                     onClick={handleOpenSpeaking}
+                                    aria-label="Speak with L2"
                                 >
                                     <AudioLines className="size-4" />
                                     <span>Speak with L2</span>
@@ -3539,10 +3588,7 @@ export function CoachWorkspace() {
                                 size="icon"
                                 disabled={isProcessing || isSending}
                                 variant={isRecording ? "default" : "ghost"}
-                                className={`${COMPOSER_MIC_CLASS} ${isRecording
-                                    ? langConfig.primaryColor
-                                    : 'hover:bg-muted'
-                                    }`}
+                                className={cn(COMPOSER_MIC_CLASS, !isRecording && "hover:bg-muted")}
                             >
                                 {isProcessing ? (
                                     <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -3562,7 +3608,7 @@ export function CoachWorkspace() {
                                             onClick={handleSend}
                                             size="icon"
                                             disabled={isProcessing || isRecording || isSending || isPreparingConversationImages || productionSendBlocked}
-                                            className={`${COMPOSER_SEND_CLASS} ${langConfig.primaryColor}`}
+                                            className={COMPOSER_SEND_CLASS}
                                         >
                                             {isSending ? (
                                                 <Loader2 className="h-5 w-5 animate-spin" />
@@ -4018,11 +4064,11 @@ function formatPaceTime(ms: number) {
 function paceBandMeta(band: NonNullable<RoleplayReview["pace"]>["turns"][number]["band"]) {
     switch (band) {
         case "fluid":
-            return { label: "Fluid", className: "text-emerald-500" };
+            return { label: "Fluid", className: "text-success-foreground" };
         case "on_pace":
             return { label: "On pace", className: "text-primary" };
         case "deliberate":
-            return { label: "Took a moment", className: "text-amber-500" };
+            return { label: "Took a moment", className: "text-learning-warning-foreground" };
         case "stalled":
             return { label: "Lost the flow", className: "text-rose-500" };
     }
@@ -4154,7 +4200,7 @@ function CriterionGauge({ criterion }: { criterion: ReturnType<typeof normalizeR
                     <button
                         type="button"
                         aria-label={`${label}: ${description}`}
-                        className="min-h-8 max-w-full rounded-md px-1.5 text-center text-[10px] font-bold uppercase leading-4 tracking-[0.12em] text-primary underline-offset-4 transition-colors hover:text-foreground hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                        className="min-h-8 max-w-full rounded-md px-1.5 text-center text-[11px] font-bold uppercase leading-4 tracking-[0.12em] text-primary underline-offset-4 transition-colors hover:text-foreground hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                     >
                         {label}
                     </button>

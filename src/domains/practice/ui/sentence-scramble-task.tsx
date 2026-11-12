@@ -183,13 +183,13 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, exampleIndex,
                     </div>
 
                     <div className="space-y-2">
-                        <div className="mb-2 text-4xl font-bold">{term.term}</div>
+                        <div className="mb-2 text-4xl font-bold" lang={language}>{term.term}</div>
                         <div className="text-2xl text-muted-foreground">{meaning.translation}</div>
                     </div>
 
                     {scramble.success ? (
                         <Card className="w-full max-w-md bg-secondary/20 p-6">
-                            <div className="text-xl italic leading-relaxed text-muted-foreground/80">
+                            <div className="text-xl italic leading-relaxed text-muted-foreground/80" lang={language}>
                                 &quot;{sentence}&quot;
                             </div>
                             {sentenceMeaning && (
@@ -204,7 +204,7 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, exampleIndex,
                                 <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-learning-warning-foreground">
                                     Your sentence
                                 </p>
-                                <div className="flex min-h-12 flex-wrap items-center gap-2" aria-label="Your submitted sentence">
+                                <div className="flex min-h-12 flex-wrap items-center gap-2" aria-label="Your submitted sentence" lang={language}>
                                     {hasLeadingOmission && <span className="text-muted-foreground/50">…</span>}
                                     {scramble.placedTokens.length > 0 ? scramble.placedTokens.map((token, index) => {
                                         const isInCorrectPosition = token.text === answerWords[index];
@@ -227,7 +227,7 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, exampleIndex,
                                 <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-success-foreground">
                                     Example&apos;s word order
                                 </p>
-                                <div className="flex min-h-12 flex-wrap items-center gap-2" aria-label="Example's word order">
+                                <div className="flex min-h-12 flex-wrap items-center gap-2" aria-label="Example's word order" lang={language}>
                                     {hasLeadingOmission && <span className="text-muted-foreground/50">…</span>}
                                     {answerWords.map((word, index) => (
                                         <span key={`${word}:${index}`} className="rounded-lg border border-success/25 bg-background px-2.5 py-1.5 text-base font-semibold text-foreground">
@@ -366,7 +366,7 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, exampleIndex,
                                 </motion.div>
                             )}
                         </AnimatePresence>
-                        <div className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-3">
+                        <div className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-3" lang={language}>
                             {hasLeadingOmission && <span className="mx-1 text-lg opacity-20">…</span>}
 
                             {scramble.placedTokens.map((token, index) => {
@@ -494,7 +494,7 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, exampleIndex,
 
                     {sentenceMeaning && (
                         <div className="mt-2 rounded-xl border border-primary/20 bg-primary/10 px-4 py-2 text-center">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary/70">Meaning</p>
+                            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary/70">Meaning</p>
                             <p className="mt-1 text-sm italic leading-relaxed text-primary">{sentenceMeaning}</p>
                         </div>
                     )}
@@ -503,9 +503,9 @@ export function SentenceScrambleTask({ taskId, term, meaningIndex, exampleIndex,
 
             <div className="min-h-20">
                 {variation === "free" && scramble.remainingTokens.length > 0 && (
-                    <p className="mb-2 text-center text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Words to use</p>
+                    <p className="mb-2 text-center text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Words to use</p>
                 )}
-                <div className="flex flex-wrap justify-center gap-3" aria-label="Available words">
+                <div className="flex flex-wrap justify-center gap-3" aria-label="Available words" lang={language}>
                     {scramble.remainingTokens.map((token) => {
                         const rejected = scramble.mistakeVisible && scramble.rejectedTokenId === token.id;
                         return (

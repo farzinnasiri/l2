@@ -32,6 +32,7 @@ import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { PartnerMeetingFlow, type MeetingDraft } from "./partner-meeting-flow";
 import { PartnerPortrait } from "./partner-portrait";
 import styles from "./partners.module.css";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 type View = "overview" | "thread" | "edit" | "create" | "setup";
 
@@ -296,7 +297,7 @@ export function PartnersExperience({ onExit }: { onExit: () => void }) {
   }
 
   if (!FEATURES.PARTNERS_ENABLED) return null;
-  const transition = reduceMotion ? { duration: 0 } : { duration: 0.22, ease: [0.22, 1, 0.36, 1] as const };
+  const transition = reduceMotion ? { duration: 0 } : { duration: 0.22, ease: MOTION_EASE_OUT };
   return <main className={`${styles.page} ${view === "thread" ? styles.conversationPage : ""}`} data-partners-page=""><div className={styles.shell}>
     {view !== "thread" && <div className={styles.practiceNav}><button type="button" onClick={leaveCurrentView}><ArrowLeft size={18} />{isEditing ? "Back to Partners" : isCreating && partners.length > 0 ? "Back to Partners" : "Back to Home"}</button></div>}
     {error && view !== "thread" && <p role="alert" className={styles.error}>{error}</p>}

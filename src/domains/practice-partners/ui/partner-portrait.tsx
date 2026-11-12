@@ -7,6 +7,7 @@ import { L2Face, type L2FaceColors } from "@/platform/sensory/l2-face/l2-face";
 import type { PartnerAccessory, PartnerExpression, PartnerHair, PartnerHairColor, PartnerKind, PartnerLook } from "@/domains/practice-partners/model";
 import { partnerHairAsset } from "./partner-hair";
 import styles from "./partners.module.css";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 const palettes: Record<PartnerLook, L2FaceColors> = {
   sage: { outer: "#286859", inner: "#83b9a0", surface: "#d4e8dd" },
@@ -121,7 +122,7 @@ export function PartnerPortrait({ look, ringLook, innerLook, accessory, hair = "
   const center = palettes[innerLook ?? look] ?? outer;
   const initialTransform = animateCustomization && !reducedMotion ? "translateX(10px)" : "translateX(0px)";
   const exitTransform = animateCustomization && !reducedMotion ? "translateX(-10px)" : "translateX(0px)";
-  const layerTransition = { duration: animateCustomization ? reducedMotion ? 0.12 : 0.22 : 0, ease: [0.22, 1, 0.36, 1] as const };
+  const layerTransition = { duration: animateCustomization ? reducedMotion ? 0.12 : 0.22 : 0, ease: MOTION_EASE_OUT };
   const hairAsset = hair === "none" ? null : partnerHairAsset(hair, hairColor);
   const hairFit = HAIR_FITS[hair] ?? DEFAULT_HAIR_FIT;
   const hairKey = `${hair}:${hairColor}`;

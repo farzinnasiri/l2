@@ -45,6 +45,7 @@ import {
 } from "../schedule-draft";
 import styles from "./coach-schedule-designer.module.css";
 import { ReminderEnrollment } from "./reminder-enrollment";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export function CommitmentStep({
   daysPerWeek,
@@ -72,13 +73,17 @@ export function CommitmentStep({
   return (
     <div className={styles.commitmentStep} style={style}>
       <h2>How many days each week?</h2>
+      <p className="mx-auto mt-1 max-w-md text-center text-sm leading-6 text-muted-foreground">
+        During these times every activity with L2 is open. Outside them you can still have one ordinary chat,
+        and your Readings and Library stay open.
+      </p>
 
       <motion.div
         key={daysPerWeek}
         className={styles.commitmentReadout}
         initial={{ y: reduceMotion ? 0 : 4, opacity: 0.65 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: reduceMotion ? 0.01 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: reduceMotion ? 0.01 : 0.16, ease: MOTION_EASE_OUT }}
       >
         <span className={styles.commitmentEmoji} aria-hidden>{commitment.emoji}</span>
         <p className={styles.commitmentValue}>{daysPerWeek === 7 ? "Every day" : `${daysPerWeek} days`}</p>
@@ -360,7 +365,7 @@ function DayTimeEditor({
                         key={start}
                         initial={{ y: reduceMotion ? 0 : 2, opacity: 0.45 }}
                         animate={{ y: 0, opacity: 1 }}
-                        transition={{ duration: reduceMotion ? 0.01 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                        transition={{ duration: reduceMotion ? 0.01 : 0.16, ease: MOTION_EASE_OUT }}
                       >
                         {readableTime(start + allowance.slotDurationMinutes)}
                         {start + allowance.slotDurationMinutes > 24 * 60 && " next day"}

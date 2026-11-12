@@ -11,8 +11,7 @@ import type {
     LearningProfileSetupDraft,
 } from "@/domains/learning-profile/model";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ArrowRight, Save, X } from "lucide-react";
-import { Progress } from "@/components/ui/progress";
+import { Save, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
@@ -36,8 +35,10 @@ import {
     onboardingFlowFor,
     rememberLanguageSetupReturn,
     type OnboardingFlow,
+    type OnboardingStep,
     type ProfileEditSection,
 } from "@/domains/learning-profile/onboarding-flow";
+import { ONBOARDING_FOOTER_CLEARANCE, OnboardingFooter, OnboardingTopBar } from "@/domains/learning-profile/ui/onboarding/onboarding-chrome";
 
 // Sub-components will be imported here
 import { NameStep } from "@/domains/learning-profile/ui/onboarding/name-step";
@@ -61,6 +62,7 @@ import {
 } from "@/domains/coach-access/policy";
 import type { CoachScheduleDraft } from "@/domains/coach-access/model";
 import { CoachScheduleDesigner } from "@/domains/coach-access/ui/coach-schedule-designer";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 type Proficiency = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 type CoachStyle = 1 | 2 | 3 | 4 | 5;
@@ -219,16 +221,39 @@ export default function OnboardingPage() {
         if (derivedFlow === null && flowOverride === null) router.replace("/");
     }, [derivedFlow, flowOverride, router]);
 
+    // Editing from the summary returns straight to it instead of replaying
+    // every later step.
+    const [reviewReturn, setReviewReturn] = useState(false);
+
+    useEffect(() => {
+        window.scrollTo({ top: 0 });
+    }, [stepIndex]);
+
     const nextStep = () => {
         if (!flow) return;
         setDirection(1);
         playSound("navigation.forward");
+        if (reviewReturn) {
+            setReviewReturn(false);
+            setStepIndex(flow.steps.indexOf("summary"));
+            return;
+        }
         setStepIndex((index) => Math.min(index + 1, flow.steps.length - 1));
     };
     const prevStep = () => {
         setDirection(-1);
         playSound("navigation.backward");
+        setReviewReturn(false);
         setStepIndex((index) => Math.max(index - 1, 0));
+    };
+    const editFromSummary = (step: OnboardingStep) => {
+        if (!flow) return;
+        const index = flow.steps.indexOf(step);
+        if (index < 0) return;
+        setDirection(-1);
+        playSound("navigation.backward");
+        setReviewReturn(true);
+        setStepIndex(index);
     };
 
     const updateData = (data: Partial<LearningProfileSetupDraft>) => {
@@ -395,14 +420,19 @@ export default function OnboardingPage() {
 
     if (!flow || !currentStep) return null;
 
-    const currentProgress = ((stepIndex + 1) / flow.steps.length) * 100;
     const isEditing = flow.kind === "profile_edit";
     const isAdditionalLanguage = flow.kind === "additional_language";
+    // Commitment is a full-screen moment, not a counted form step.
+    const countedSteps = flow.steps.filter((step) => step !== "commitment");
+    const countedIndex = Math.min(countedSteps.indexOf(currentStep as (typeof countedSteps)[number]), countedSteps.length - 1);
+    const currentProgress = ((Math.max(0, countedIndex) + 1) / countedSteps.length) * 100;
+    const stepLabel = `Step ${Math.max(0, countedIndex) + 1} of ${countedSteps.length}`;
     const showCoachScheduleDesigner = currentStep === "coachSchedule";
     const showDesiredLanguageSelf = currentStep === "desiredLanguageSelf";
     const languageLabel = isLanguageCode(formData.learningLanguage || "")
         ? LANGUAGES[formData.learningLanguage as LanguageCode].label
         : "your new language";
+    const goBack = stepIndex > 0 ? prevStep : undefined;
 
     if (currentStep === "commitment") {
         return (
@@ -438,6 +468,9 @@ export default function OnboardingPage() {
                 allowance={allowance}
                 initialValue={initialSchedule}
                 onExit={isEditing ? () => router.back() : prevStep}
+                exitLabel={isEditing ? "Cancel" : "Back"}
+                saveLabel={isEditing ? "Save these times" : "Continue"}
+                setupProgress={isEditing ? undefined : { value: currentProgress, label: stepLabel }}
                 onSave={async (draft) => {
                     setCoachScheduleDraft(draft);
                     if (!isEditing) {
@@ -457,48 +490,48 @@ export default function OnboardingPage() {
         );
     }
 
+    const continueDisabled =
+        (currentStep === "name" && !formData.displayName?.trim()) ||
+        (currentStep === "birthYear" && !formData.birthYear) ||
+        (currentStep === "language" && !formData.learningLanguage) ||
+        (currentStep === "proficiencyLevel" && (formData.proficiencyLevel ?? -1) < 0) ||
+        (currentStep === "interestAreas" && (formData.interestAreas?.length || 0) > 5) ||
+        (currentStep === "interests" && (formData.interests?.length || 0) > MAX_READING_INTERESTS) ||
+        (currentStep === "coachStyle" && !formData.coachStyle);
+
     return (
-        <div className={cn("flex w-full flex-col", showDesiredLanguageSelf ? "pb-0" : "pb-32")}>
+        <div className={cn("flex w-full flex-col", ONBOARDING_FOOTER_CLEARANCE)}>
             {isEditing && editingSection ? (
-                !showCoachScheduleDesigner && <div className="fixed left-0 top-0 z-50 grid w-full grid-cols-[1fr_auto_1fr] items-center border-b border-border/60 bg-background/90 px-3 py-2.5 backdrop-blur-md supports-[backdrop-filter]:bg-background/75 sm:px-5">
-                    <Button variant="ghost" size="sm" onClick={() => router.back()} className="w-fit text-muted-foreground">
+                <div className="fixed left-0 top-0 z-50 grid w-full grid-cols-[1fr_auto_1fr] items-center border-b border-border/60 bg-background/90 px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-md supports-[backdrop-filter]:bg-background/75 sm:px-5">
+                    <Button variant="ghost" size="sm" onClick={() => router.back()} className="h-10 w-fit text-muted-foreground">
                         <X className="size-4" />
                         Cancel
                     </Button>
                     <span className="text-sm font-semibold">Edit {PROFILE_EDIT_LABELS[editingSection]}</span>
                     {showDesiredLanguageSelf ? <span /> : (
-                        <Button size="sm" onClick={() => void saveProfileEdit()} disabled={isSaving} className="ml-auto">
+                        <Button size="sm" onClick={() => void saveProfileEdit()} disabled={isSaving} className="ml-auto h-10">
                             <Save className="size-4" />
                             {isSaving ? "Saving…" : "Save"}
                         </Button>
                     )}
                 </div>
             ) : (
-                <div className="fixed top-0 left-0 z-50 flex w-full items-center gap-3 bg-background/80 p-4 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
-                    <Progress value={currentProgress} className="h-1 min-w-0 flex-1 bg-muted" />
-                    {isAdditionalLanguage && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => void cancelAdditionalLanguageSetup()}
-                            className="shrink-0 text-muted-foreground hover:text-foreground"
-                        >
-                            <X className="size-4" />
-                            Cancel setup
-                        </Button>
-                    )}
-                </div>
+                <OnboardingTopBar
+                    progress={currentProgress}
+                    stepLabel={stepLabel}
+                    onCancel={isAdditionalLanguage ? () => void cancelAdditionalLanguageSetup() : undefined}
+                />
             )}
 
-            <div className={cn("flex flex-col", !showCoachScheduleDesigner && "py-12")}>
-                <AnimatePresence mode="wait">
+            <div className="relative flex flex-col pt-20 sm:pt-24">
+                <AnimatePresence mode="popLayout" initial={false} custom={direction}>
                     <motion.div
                         key={currentStep}
                         custom={direction}
-                        initial={{ transform: `translateX(${direction * 24}px)`, opacity: 0 }}
-                        animate={{ transform: "translateX(0px)", opacity: 1 }}
-                        exit={{ transform: `translateX(${direction * -16}px)`, opacity: 0 }}
-                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        variants={ONBOARDING_STEP_VARIANTS}
+                        initial="enter"
+                        animate="center"
+                        exit="exit"
                         className="w-full"
                     >
                         {currentStep === "name" && <NameStep value={formData.displayName || ""} onChange={(v: string) => updateData({ displayName: v })} onNext={isEditing ? saveProfileEdit : nextStep} />}
@@ -514,91 +547,54 @@ export default function OnboardingPage() {
                                 languageLabel={languageLabel}
                                 value={formData.desiredLanguageSelf || { contexts: [], qualities: [] }}
                                 onChange={(desiredLanguageSelf) => updateData({ desiredLanguageSelf })}
-                                onBack={isEditing ? undefined : prevStep}
+                                onBack={isEditing ? undefined : goBack}
                                 onContinue={isEditing ? () => void saveProfileEdit() : nextStep}
                                 isSaving={isSaving}
+                                continueLabel={reviewReturn ? "Back to review" : undefined}
                             />
                         )}
                         {currentStep === "languageArchetype" && <LanguageArchetypeStep language={formData.learningLanguage || ""} value={formData.languageArchetype ?? null} onChange={(languageArchetype) => updateData({ languageArchetype })} />}
                         {currentStep === "life" && <LanguageLifeStep rhythm={formData.trainingRhythm || "flow"} exposure={formData.exposureChannels || ["l2_only"]} onRhythmChange={(value) => updateData({ trainingRhythm: value })} onExposureChange={(value) => updateData({ exposureChannels: value })} />}
                         {currentStep === "appearance" && <AppearanceStep theme={theme} themeColor={themeColor} onThemeChange={setTheme} onThemeColorChange={setThemeColor} />}
                         {currentStep === "voice" && <VoiceStep />}
-                        {currentStep === "summary" && <SummaryStep data={formData} coachSchedule={coachScheduleDraft} variant={isAdditionalLanguage ? "additional_language" : "first_language"} onBack={prevStep} onContinue={nextStep} />}
+                        {currentStep === "summary" && (
+                            <SummaryStep
+                                data={formData}
+                                coachSchedule={coachScheduleDraft}
+                                variant={isAdditionalLanguage ? "additional_language" : "first_language"}
+                                onBack={prevStep}
+                                onContinue={nextStep}
+                                onEdit={editFromSummary}
+                            />
+                        )}
                     </motion.div>
                 </AnimatePresence>
             </div>
 
-            {/* Mobile/Desktop Navigation Bar */}
-            {!isEditing && !showDesiredLanguageSelf && <div className="fixed bottom-0 left-0 w-full p-6 sm:p-8 z-[100] flex justify-between items-end pointer-events-none">
-                {/* Back Button */}
-                <div className="pointer-events-auto">
-                    {stepIndex > 0 && currentStep !== "summary" && (
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={prevStep}
-                            className="rounded-full w-14 h-14 border border-border bg-background/80 backdrop-blur-xl shadow-lg hover:scale-[1.03] active:scale-95 transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-fast)] ease-[var(--ease-out-quint)] text-muted-foreground hover:text-primary"
-                        >
-                            <ChevronLeft className="w-6 h-6" />
-                        </Button>
-                    )}
-                </div>
-
-                {/* Continue/Next Button */}
-                <div className="pointer-events-auto">
-                    <AnimatePresence>
-                        {currentStep !== "summary" && (
-                            <motion.div
-                                initial={{ scale: 0.94, opacity: 0 }}
-                                animate={{ scale: 1, opacity: 1 }}
-                                exit={{ scale: 0.94, opacity: 0 }}
-                                key="continue-btn"
-                            >
-                                <Button
-                                    onClick={nextStep}
-                                    disabled={
-                                        (currentStep === "name" && !formData.displayName) ||
-                                        (currentStep === "birthYear" && !formData.birthYear) ||
-                                        (currentStep === "language" && !formData.learningLanguage) ||
-                                        (currentStep === "proficiencyLevel" && (formData.proficiencyLevel ?? -1) < 0) ||
-                                        (currentStep === "interestAreas" && (formData.interestAreas?.length || 0) > 5) ||
-                                        (currentStep === "interests" && (formData.interests?.length || 0) > MAX_READING_INTERESTS) ||
-                                        (currentStep === "coachStyle" && !formData.coachStyle)
-                                    }
-                                    size="lg"
-                                    className={cn(
-                                        "rounded-full h-14 px-8 text-lg font-bold shadow-xl transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)]",
-                                        (
-                                            (currentStep === "name" && formData.displayName) ||
-                                            (currentStep === "birthYear" && formData.birthYear) ||
-                                            (currentStep === "language" && formData.learningLanguage) ||
-                                            (currentStep === "proficiencyLevel" && (formData.proficiencyLevel ?? -1) >= 0) ||
-                                            currentStep === "interestAreas" ||
-                                            currentStep === "interests" ||
-                                            (currentStep === "coachStyle" && formData.coachStyle) ||
-                                            currentStep === "languageArchetype" ||
-                                            currentStep === "life" ||
-                                            currentStep === "appearance" ||
-                                            currentStep === "voice"
-                                        )
-                                            ? cn(
-                                                "bg-primary text-primary-foreground shadow-primary/30 opacity-100",
-                                                "hover:scale-105 active:scale-95",
-                                            )
-                                            : cn(
-                                                "bg-muted text-muted-foreground opacity-50 grayscale cursor-not-allowed",
-                                                "hover:scale-100",
-                                            )
-                                    )}
-                                >
-                                    {currentStep === "languageArchetype" && !formData.languageArchetype ? "Skip for now" : "Continue"}
-                                    <ArrowRight className="ml-2 w-5 h-5" />
-                                </Button>
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
-                </div>
-            </div>}
+            {!isEditing && !showDesiredLanguageSelf && currentStep !== "summary" && (
+                <OnboardingFooter
+                    onBack={goBack}
+                    onPrimary={nextStep}
+                    primaryDisabled={continueDisabled}
+                    primaryLabel={
+                        reviewReturn
+                            ? "Back to review"
+                            : currentStep === "languageArchetype" && !formData.languageArchetype ? "Skip for now" : "Continue"
+                    }
+                />
+            )}
         </div>
     );
 }
+
+const ONBOARDING_EASE = MOTION_EASE_OUT;
+
+/**
+ * Steps travel in the chosen direction. `custom` is read at exit time too,
+ * so reversing direction mid-flow never animates the outgoing step forward.
+ */
+const ONBOARDING_STEP_VARIANTS = {
+    enter: (direction: 1 | -1) => ({ x: direction * 24, opacity: 0 }),
+    center: { x: 0, opacity: 1, transition: { duration: 0.2, ease: ONBOARDING_EASE } },
+    exit: (direction: 1 | -1) => ({ x: direction * -16, opacity: 0, transition: { duration: 0.12, ease: ONBOARDING_EASE } }),
+};

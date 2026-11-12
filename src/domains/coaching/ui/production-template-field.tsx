@@ -108,7 +108,7 @@ export function ProductionTemplateField({
               type="button"
               onClick={onComplete}
               disabled={disabled}
-              className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none transition-[opacity,transform] hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-primary/35 disabled:pointer-events-none disabled:opacity-20"
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none transition-[opacity,transform] active:scale-[0.96] focus-visible:ring-2 focus-visible:ring-primary/35 disabled:pointer-events-none disabled:opacity-20"
               aria-label="Finish this part"
               title="Finish this part"
             >

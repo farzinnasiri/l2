@@ -1,50 +1,39 @@
 "use client";
 
-import { Check, Star, Zap, Activity, GraduationCap, LucideIcon } from "lucide-react";
+import { TERM_STATUS_TRACK_COLOR, termStatusDisplay } from "@/domains/vocabulary/ui/term-status";
 
 interface LevelProgressRingProps {
     status: number;
     size?: number;
 }
 
-const levelConfig: Record<number, { text: string, color: string, icon: LucideIcon }> = {
-    0: { text: "New", color: "#94a3b8", icon: Star },
-    1: { text: "Struggling", color: "#f97316", icon: Zap },
-    2: { text: "Practice", color: "#eab308", icon: Activity },
-    3: { text: "Confident", color: "#14b8a6", icon: GraduationCap },
-    4: { text: "Mastered", color: "#15803d", icon: Check },
-};
-
 export function LevelProgressRing({ status, size = 44 }: LevelProgressRingProps) {
-    const config = levelConfig[status] || levelConfig[0];
+    const config = termStatusDisplay(status);
     const Icon = config.icon;
     const percentage = (status / 4) * 100;
 
-    // SVG circle calculations
-    const strokeWidth = 5;
-    const radius = size * 0.45;
+    const strokeWidth = size >= 40 ? 5 : 4;
+    const radius = size * 0.45 - strokeWidth / 2 + 1;
     const circumference = 2 * Math.PI * radius;
     const strokeDashoffset = circumference - (percentage / 100) * circumference;
 
     return (
-        <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
-            <svg
-                width={size}
-                height={size}
-                className="transform -rotate-90 absolute inset-0"
-            >
-                {/* Background ring */}
+        <div
+            className="relative flex shrink-0 items-center justify-center"
+            style={{ width: size, height: size }}
+            role="img"
+            aria-label={`Status: ${config.label}`}
+        >
+            <svg width={size} height={size} className="absolute inset-0 -rotate-90" aria-hidden="true">
                 <circle
                     cx={size / 2}
                     cy={size / 2}
                     r={radius}
-                    stroke="#e2e8f0"
+                    stroke={TERM_STATUS_TRACK_COLOR}
                     strokeWidth={strokeWidth}
                     fill="none"
                     strokeDasharray={status === 0 ? "2 2" : "none"}
                 />
-
-                {/* Progress ring */}
                 {status > 0 && (
                     <circle
                         cx={size / 2}
@@ -56,20 +45,16 @@ export function LevelProgressRing({ status, size = 44 }: LevelProgressRingProps)
                         strokeLinecap="round"
                         strokeDasharray={circumference}
                         strokeDashoffset={strokeDashoffset}
-                        className="transition-all duration-500 ease-out"
+                        className="transition-[stroke-dashoffset,stroke] duration-[var(--duration-surface)] ease-[var(--ease-out-quint)]"
                     />
                 )}
             </svg>
-
-            {/* Icon inside */}
-            <div
-                className="relative z-10 flex items-center justify-center"
+            <Icon
+                className="relative size-3.5"
                 style={{ color: config.color }}
-            >
-                <Icon className="w-3.5 h-3.5" strokeWidth={status === 4 ? 3 : 2} />
-            </div>
+                strokeWidth={status === 4 ? 3 : 2}
+                aria-hidden="true"
+            />
         </div>
     );
 }
-
-export { levelConfig };

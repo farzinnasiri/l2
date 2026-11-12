@@ -46,7 +46,7 @@ export function ExaminationHistory({
                   </span>
                 )}
               </span>
-              <span className="tabular-nums">{report.score ?? "—"}/100</span>
+              <span className="tabular-nums">{report.complete ? `${report.score ?? "—"}/100` : "—"}</span>
             </button>
           ))}
         </div>

@@ -1,9 +1,8 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { cn } from "@/lib/utils";
 import { PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
 import { LANGUAGES } from "@/domains/learning-profile/languages";
+import { ChoiceCard, ChoiceGroup } from "@/domains/learning-profile/ui/onboarding/onboarding-choice";
 
 interface ProficiencyStepProps {
     name: string;
@@ -13,46 +12,34 @@ interface ProficiencyStepProps {
     onNext: () => void;
 }
 
-
 export function ProficiencyStep({ name, language, value, onChange }: ProficiencyStepProps) {
     const languageLabel = LANGUAGES[language as keyof typeof LANGUAGES]?.label;
 
     return (
         <div className="flex flex-col items-center gap-8 w-full max-w-lg mx-auto px-4">
             <div className="text-center space-y-2">
-                <h2 className="text-3xl font-bold">
+                <h2 id="proficiency-heading" className="text-3xl font-bold">
                     What’s your current {languageLabel ? `${languageLabel} ` : ""}level, {name}?
                 </h2>
                 <p className="text-muted-foreground">Choose what you can do today. This is a starting estimate.</p>
             </div>
 
-            <div className="flex flex-col gap-3 w-full">
+            <ChoiceGroup mode="single" labelledBy="proficiency-heading" className="flex flex-col gap-3 w-full">
                 {PROFICIENCY_LEVELS.map((level) => (
-                    <motion.button
+                    <ChoiceCard
                         key={level.id}
-                        whileHover={{ x: 8 }}
-                        whileTap={{ scale: 0.98 }}
-                        onClick={() => onChange(level.id)}
-                        aria-pressed={value === level.id}
-                        className={cn(
-                            "flex items-center gap-4 p-4 rounded-2xl border text-left transition-[background-color,border-color,color,box-shadow,opacity,transform] duration-[var(--duration-ui)] ease-[var(--ease-out-quint)]",
-                            value === level.id
-                                ? "border-transparent bg-primary/10 shadow-sm"
-                                : "border-muted bg-card hover:border-primary/50"
-                        )}
+                        mode="single"
+                        selected={value === level.id}
+                        onSelect={() => onChange(level.id)}
                     >
-                        <span className="text-3xl">{level.icon}</span>
-                        <div className="flex-1 min-w-0">
-                            <h4 className="font-bold text-lg">{level.title} <span className="ml-1 text-sm font-normal text-muted-foreground">{level.band}</span></h4>
-                            <p className="text-sm text-muted-foreground leading-tight">{level.desc}</p>
-                        </div>
-                        {value === level.id && (
-                            <div className="w-2 h-2 rounded-full bg-primary shrink-0" />
-                        )}
-                    </motion.button>
+                        <span className="text-3xl" aria-hidden="true">{level.icon}</span>
+                        <span className="flex-1 min-w-0">
+                            <span className="block font-bold text-lg">{level.title} <span className="ml-1 text-sm font-normal text-muted-foreground">{level.band}</span></span>
+                            <span className="block text-sm text-muted-foreground leading-tight">{level.desc}</span>
+                        </span>
+                    </ChoiceCard>
                 ))}
-            </div>
-
+            </ChoiceGroup>
         </div>
     );
 }

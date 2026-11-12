@@ -20,6 +20,13 @@ import { api } from "../../../../convex/_generated/api";
 import { termFromDoc } from "@/domains/vocabulary/client/projections";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 
+const TERM_PLACEHOLDER_EXAMPLES: Partial<Record<string, string>> = {
+    it: "in bocca al lupo",
+    de: "Feierabend",
+    es: "¿qué tal?",
+    fr: "bonjour",
+};
+
 type SrsLevel = 0 | 1 | 2 | 3 | 4;
 
 function parseSrsLevel(value: string): SrsLevel {
@@ -52,7 +59,7 @@ export function AddTermModal({ onTermAdded, learningActivityId, defaultOpen = fa
     const [loadingSuggestions, setLoadingSuggestions] = useState(false);
     const [showPicker, setShowPicker] = useState(false);
 
-    const { learningProfileId } = useLanguage();
+    const { learningProfileId, language } = useLanguage();
     const createTerm = useMutation(api.domains.vocabulary.interface.create);
     const translate = useAction(api.platform.ai.interface.translate);
     const generateMeanings = useAction(api.platform.ai.interface.generateMeanings);
@@ -185,9 +192,10 @@ export function AddTermModal({ onTermAdded, learningActivityId, defaultOpen = fa
                         <div className="flex gap-2">
                             <Input
                                 id="term"
+                                lang={language}
                                 value={term}
                                 onChange={e => setTerm(e.target.value)}
-                                placeholder="e.g. Bonjour"
+                                placeholder={`e.g. ${TERM_PLACEHOLDER_EXAMPLES[language] ?? "a word or phrase"}`}
                                 required
                                 className="flex-1"
                             />
@@ -197,7 +205,7 @@ export function AddTermModal({ onTermAdded, learningActivityId, defaultOpen = fa
                                 size="icon"
                                 onClick={handleGenerateMeanings}
                                 disabled={loadingSuggestions || !term.trim()}
-                                title="Generate AI meanings"
+                                aria-label="Suggest meanings"
                             >
                                 {loadingSuggestions ? (
                                     <Loader2 className="h-4 w-4 animate-spin" />

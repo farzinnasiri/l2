@@ -200,6 +200,7 @@ export function AudioRecallTask({ audioText, term, meaningIndex, exampleIndex, o
                         value={attempt}
                         onChange={(event) => setAttempt(event.target.value)}
                         placeholder="Type what you hear"
+                        lang={language}
                         autoCapitalize="none"
                         autoComplete="off"
                         spellCheck={false}

@@ -8,6 +8,8 @@ import { useAuth } from "@/domains/identity/ui/auth-context";
 import { useReadingNavigation } from "@/domains/reading/ui/reading-context";
 import { ReadingCard } from "@/domains/reading/ui/reading-card";
 import { ReadingReader } from "@/domains/reading/ui/reader";
+import { ScreenOverlay } from "@/components/ui/screen-overlay";
+import { useHistoryDismiss } from "@/platform/browser/use-history-dismiss";
 import type { Reading, ReadingLabSession } from "@/domains/reading/model";
 import { READING_CONFIG } from "@/domains/reading/config";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
@@ -232,8 +234,9 @@ export default function FeedPage() {
                                     <button
                                         key={tab.id}
                                         onClick={() => setActiveTab(tab.id)}
+                                        aria-pressed={isActive}
                                         className={cn(
-                                            "flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                                            "flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-[color,background-color,border-color] duration-[var(--duration-fast)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                                             isActive
                                                 ? "bg-primary text-primary-foreground"
                                                 : "border border-border/60 bg-background/80 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -259,8 +262,8 @@ export default function FeedPage() {
                         ) : isEmpty ? (
                             /* Empty state */
                             <motion.div
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
                                 className="flex flex-col items-center justify-center py-20 text-center"
                             >
                                 <div className="mb-6 flex size-20 items-center justify-center rounded-2xl border border-border/60 bg-card shadow-sm">
@@ -287,12 +290,8 @@ export default function FeedPage() {
                             </motion.div>
                         ) : (
                             /* Content list */
-                            <motion.div
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                className="space-y-4"
-                            >
-                                <AnimatePresence>
+                            <div className="flex flex-col gap-3">
+                                <AnimatePresence initial={false}>
                                     {isReadingLabTab
                                         ? readingLabSessions.results.map((session) => (
                                             <ReadingLabSessionCard
@@ -325,7 +324,7 @@ export default function FeedPage() {
                                         </Button>
                                     </div>
                                 )}
-                            </motion.div>
+                            </div>
                         )}
                     </div>
                 </div>
@@ -396,12 +395,10 @@ export default function FeedPage() {
 
             <AnimatePresence>
                 {selectedReadingLabSession && (
-                    <motion.div
+                    <ReadingLabScreen
                         key={selectedReadingLabSession._id}
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-50 overflow-y-auto bg-background"
+                        label={selectedReadingLabSession.title ?? "Reading Lab"}
+                        onClose={() => setSelectedReadingLabSession(null)}
                     >
                         <div className={`${PAGE_CONTAINER} py-4 sm:py-6`}>
                             <ReadingLabSessionFlow
@@ -426,9 +423,18 @@ export default function FeedPage() {
                                 }}
                             />
                         </div>
-                    </motion.div>
+                    </ReadingLabScreen>
                 )}
             </AnimatePresence>
         </>
+    );
+}
+
+function ReadingLabScreen({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+    useHistoryDismiss(true, onClose);
+    return (
+        <ScreenOverlay label={label} className="overflow-y-auto">
+            {children}
+        </ScreenOverlay>
     );
 }

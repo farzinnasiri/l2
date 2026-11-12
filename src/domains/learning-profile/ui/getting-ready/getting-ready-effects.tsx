@@ -5,8 +5,9 @@ import { cn } from "@/lib/utils";
 import { L2Face, type L2Expression } from "@/platform/sensory/l2-face/l2-face";
 import type { L2FaceColors } from "@/platform/sensory/l2-face/l2-face";
 import type { LanguageDressing } from "./getting-ready-content";
+import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
-const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = MOTION_EASE_OUT;
 
 /**
  * Ambient background for the getting-ready experience: three slow-drifting
