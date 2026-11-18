@@ -23,7 +23,7 @@ export type CoachPromptStackInput = {
   extraSystemPrompts?: string[];
 };
 
-const COACH_PROMPT_STACK_VERSION = 18;
+const COACH_PROMPT_STACK_VERSION = 20;
 
 export function coachPromptTelemetry(messages: CoachPromptMessage[]) {
   const systemMessages = messages.filter((message) => message.role === "system");
@@ -37,7 +37,9 @@ export function coachPromptTelemetry(messages: CoachPromptMessage[]) {
     "prompt.base_present": systemMessages.some((message) => message.content === BASE_COACH_SYSTEM_PROMPT),
     "prompt.profile_present": hasSection("ABOUT THE LEARNER"),
     "prompt.adaptive_policy_present": hasSection("HOW TO COACH THIS LEARNER"),
-    "prompt.personality_present": hasSection("OPEN CONVERSATION"),
+    "prompt.personality_present": hasSection("THIS IS A CHAT"),
+    "prompt.natural_speech_present": hasSection("HOW REAL PEOPLE TEXT"),
+    "prompt.learner_portrait_present": hasSection("WHAT YOU KNOW ABOUT"),
     "prompt.language_archetype_present": hasSection("THE LEARNER'S CHOSEN EXPRESSION"),
     "prompt.conversation_recall_present": hasSection("PAST CONVERSATION EXCERPTS"),
     "prompt.daily_mood_present": systemMessages.some((message) =>

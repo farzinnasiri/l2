@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useCallback, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useState, useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Volume2, VolumeX, Languages, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TTSPlayButton } from "@/platform/audio/tts-play-button";
@@ -89,9 +89,10 @@ function ActionButton({ icon, label, isActive, isLoading, onClick }: ActionButto
             aria-label={label}
             title={label}
             className={cn(
-                // Base: 44x44px touch target with centered 16px icon
-                "relative flex items-center justify-center",
-                "w-11 h-11 rounded-full",
+                // 32px visual button; the ::after keeps a 44px touch target without adding height.
+                "relative flex size-8 items-center justify-center rounded-full outline-none",
+                "after:absolute after:-inset-1.5 after:content-['']",
+                "focus-visible:ring-2 focus-visible:ring-ring/60",
                 "transition-colors duration-200",
                 // Icon color states
                 isActive || isLoading
@@ -109,36 +110,28 @@ function ActionButton({ icon, label, isActive, isLoading, onClick }: ActionButto
 }
 
 // =============================================================================
-// Result Panel Component
+// Translation
 // =============================================================================
 
-interface ResultPanelProps {
-    content: string;
-    isLoading: boolean;
-}
-
-function ResultPanel({ content, isLoading }: ResultPanelProps) {
+/**
+ * The English sits directly under the original as one language block, in quieter type. It wraps to
+ * the width the original already gave the bubble (width 0, min-width 100%), so it never widens it.
+ */
+function InlineTranslation({ content, failed }: { content: string; failed: boolean }) {
+    const reduceMotion = useReducedMotion();
     return (
-        <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
-            className="overflow-hidden"
+        <motion.p
+            lang={failed ? undefined : "en"}
+            aria-live="polite"
+            initial={{ opacity: 0, y: reduceMotion ? 0 : -2 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+            transition={{ duration: 0.18, ease: MOTION_EASE_OUT }}
+            style={{ width: 0, minWidth: "100%" }}
+            className="mt-1.5 text-[14px] leading-snug text-muted-foreground"
         >
-            <div className="pt-3 mt-3 border-t border-border/50">
-                <div className="px-3 py-2.5 rounded-lg bg-muted dark:bg-secondary/50 text-sm leading-relaxed">
-                    {isLoading ? (
-                        <div className="flex items-center gap-2 text-muted-foreground">
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>Loading...</span>
-                        </div>
-                    ) : (
-                        <span className="text-foreground">{content}</span>
-                    )}
-                </div>
-            </div>
-        </motion.div>
+            {content}
+        </motion.p>
     );
 }
 
@@ -168,6 +161,7 @@ export function CoachMessageBubble({
     // Expansion state
     const [expandedPanel, setExpandedPanel] = useState<ExpandedPanel>(null);
     const [translationResult, setTranslationResult] = useState<string>("");
+    const [translationFailed, setTranslationFailed] = useState(false);
     const [isTranslating, setIsTranslating] = useState(false);
     const contentRef = useRef<HTMLDivElement>(null);
 
@@ -203,10 +197,11 @@ export function CoachMessageBubble({
         if (!translationResult && onTranslate) {
             setIsTranslating(true);
             try {
-                const result = await onTranslate(content);
-                setTranslationResult(result);
+                setTranslationFailed(false);
+                setTranslationResult(await onTranslate(content));
             } catch {
-                setTranslationResult("Translation failed. Please try again.");
+                // Not cached, so the next tap retries.
+                setTranslationFailed(true);
             } finally {
                 setIsTranslating(false);
             }
@@ -258,8 +253,13 @@ export function CoachMessageBubble({
             transition={{ layout: { duration: 0.22, ease: MOTION_EASE_OUT } }}
             className={bubbleStyles}
         >
+          {/* The bubble's height follows its content: typing dots grow into the reply instead of jumping in one frame. */}
+          <MeasuredHeight>
             {/* Message Content */}
-            <AnimatePresence mode="popLayout" initial={false}>
+            {/* Typing dots and the reply share one grid cell and cross-fade in place. (popLayout pinned the
+                exiting dots with an offset measured against the whole list, briefly growing it by a screen.) */}
+            <div className="grid [&>*]:[grid-area:1/1]">
+            <AnimatePresence initial={false}>
               {isMessageLoading ? (
                 <motion.div
                     key="typing"
@@ -298,20 +298,30 @@ export function CoachMessageBubble({
                             <span className="whitespace-pre-wrap">{content}</span>
                         )}
                     </div>
+                    <AnimatePresence initial={false}>
+                        {expandedPanel === "translate" && !isTranslating && (translationResult || translationFailed) && (
+                            <InlineTranslation
+                                key="translation"
+                                failed={!translationResult}
+                                content={translationResult || "Couldn't translate this. Tap translate to try again."}
+                            />
+                        )}
+                    </AnimatePresence>
                 </motion.div>
               )}
             </AnimatePresence>
+            </div>
 
             {/* Utility Footer */}
             {showFooter && (
-                <div className="flex items-center justify-between pt-3 -mx-1">
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: 0.08 }} className="-mb-1.5 flex items-center justify-between gap-3 pt-1.5">
                     {/* Action Icons (Left) */}
-                    <div className="flex items-center -ml-2">
+                    <div className="-ml-1.5 flex items-center gap-1">
                         {onSpeak && (ttsSpeedControls ? (
                             <TTSPlayButton
                                 text={content}
                                 speedControls
-                                className="size-11 bg-transparent hover:bg-transparent"
+                                className="size-8 bg-transparent hover:bg-transparent"
                             />
                         ) : (
                             <ActionButton
@@ -346,18 +356,39 @@ export function CoachMessageBubble({
                             />
                         )}
                     </div>
-                </div>
+                </motion.div>
             )}
 
-            {/* Accordion Result Panel */}
-            <AnimatePresence>
-                {expandedPanel === "translate" && (
-                    <ResultPanel
-                        content={translationResult}
-                        isLoading={isTranslating}
-                    />
-                )}
-            </AnimatePresence>
+          </MeasuredHeight>
+        </motion.div>
+    );
+}
+
+/**
+ * Animates its own height to match its content. Without it, a bubble swaps from the typing pill to
+ * full text plus footer in one frame, and every message below and the scroll position jump with it.
+ */
+function MeasuredHeight({ children }: { children: ReactNode }) {
+    const reduceMotion = useReducedMotion();
+    const innerRef = useRef<HTMLDivElement>(null);
+    const [height, setHeight] = useState<number | "auto">("auto");
+    useLayoutEffect(() => {
+        const inner = innerRef.current;
+        if (!inner || typeof ResizeObserver === "undefined") return;
+        const measure = () => setHeight(inner.offsetHeight);
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(inner);
+        return () => observer.disconnect();
+    }, []);
+    return (
+        <motion.div
+            initial={false}
+            animate={{ height }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: MOTION_EASE_OUT }}
+            style={{ overflowX: "visible", overflowY: "clip" }}
+        >
+            <div ref={innerRef} className="flex flex-col">{children}</div>
         </motion.div>
     );
 }

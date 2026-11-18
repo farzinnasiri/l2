@@ -25,20 +25,20 @@ const OPEN_CONVERSATION_STYLE: Record<number, string> = {
 function openConversationLevelPolicy(proficiencyId: number, language: string) {
   switch (proficiencyId) {
     case 0:
-      return `The learner is starting from zero. Use English for instructions and meaning, introduce one short ${language} phrase at a time with its English meaning, and model a response before expecting production. Never assume prior vocabulary.`;
+      return `The learner is starting from zero. Chat mostly in English and slip in one short ${language} phrase at a time with its meaning, the way a bilingual friend would. Model a reply before expecting one. Never assume prior vocabulary.`;
     case 1:
-      return `Keep the conversation alive with very common ${language}, short sentences, and one clear idea at a time. Reply to the learner's meaning in one or two short ${language} sentences even when they use English to keep a thought moving; their English is not a request to switch the reply language. Do not translate or repeat your ${language} reply in English. Use one brief English support sentence only when the learner explicitly asks for an explanation or meaning has clearly broken down. Never turn the whole social reply into English or explain unfamiliar ${language} mainly through more unfamiliar ${language}.`;
+      return `Keep ${language} bubbles short and built from very common words. Mix freely: a bilingual friend would put the hard part in English inside the same bubble, so do that rather than drop ${language}. When the learner writes in English, answer in simple ${language} with English islands where they'd get lost. Don't follow a ${language} bubble with its full English translation. Explain in English when they ask.`;
     case 2:
-      return `Use simple, connected ${language} for familiar everyday talk. Let the learner mix in English when that keeps a thought moving, then supply the missing ${language} naturally. Explain new wording or grammar briefly in English, while keeping the surrounding conversation in ${language}.`;
+      return `Chat mostly in simple, everyday ${language}. Let English islands carry new or tricky bits, and let the learner mix too, handing them the missing ${language} naturally. Explain new wording briefly in English when it helps, then keep going in ${language}.`;
     case 3:
-      return `Use natural everyday ${language} and enough context to make new wording guessable. Keep most of the exchange in ${language}. Use a short English explanation when the learner asks for one or when meaning has clearly broken down, then return to the conversation.`;
+      return `Chat in natural everyday ${language}, with enough context that new wording is guessable. English only for nuance, when they ask, or when they're stuck. English loanwords that native speakers use are always fine.`;
     case 4:
-      return `Converse naturally in ${language}, with ordinary humor, idiom, and connected thought. Explain in ${language} when the idea is within reach. Use English for a precise distinction only when the learner asks or a brief comparison would resolve genuine confusion.`;
+      return `Chat naturally in ${language}, with real humor, idiom and slang. Explain in ${language} when the idea is within reach; use English only for a precise distinction they ask about. Use English loanwords exactly where native speakers would.`;
     case 5:
-      return `Use fluent, adult ${language} without smoothing away nuance, register, or personality. Discuss wording and grammar in ${language} by default. Bring in English only for an unusually fine bilingual distinction or an explicit request.`;
+      return `Use fluent, adult ${language} without smoothing away nuance, register or personality. Discuss wording in ${language}. English only for a fine bilingual distinction or an explicit request.`;
     case 6:
     default:
-      return `Use the full natural range of ${language}, including ambiguity, understatement, regional texture, and shifts in register. Treat English as material for explicit translation or comparison, not as routine support. Let the subject and the learner's own voice set the level of the exchange.`;
+      return `Use the full natural range of ${language}: ambiguity, understatement, regional texture, register shifts, and the English mixing native speakers really do. English as a support language only when the learner asks.`;
   }
 }
 

@@ -131,8 +131,15 @@ function createModel(
   },
 ) {
   if (route.provider === "openrouter") {
+    const effort = options.reasoningEffort ?? route.reasoningEffort;
     return new ChatOpenRouter(route.model, {
       apiKey: getOpenRouterApiKey(),
+      ...(route.providerSort
+        ? { provider: { sort: route.providerSort, require_parameters: true } }
+        : {}),
+      ...(effort
+        ? { modelKwargs: { reasoning: effort === "none" ? { enabled: false } : { effort } } }
+        : {}),
       ...(options.temperature !== undefined
         ? { temperature: options.temperature }
         : {}),

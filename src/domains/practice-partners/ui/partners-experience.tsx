@@ -74,7 +74,7 @@ function PartnerThread({ partner, onBack }: {
 
   useLayoutEffect(() => {
     if (!followLatestMessagesRef.current) return;
-    const frame = window.requestAnimationFrame(scrollMessagesToLatest);
+    const frame = window.requestAnimationFrame(() => scrollMessagesToLatest());
     return () => window.cancelAnimationFrame(frame);
   }, [latestMessage?._id, latestMessage?.content, isWaiting, status, followLatestMessagesRef, scrollMessagesToLatest]);
 
@@ -182,7 +182,7 @@ function PartnerThread({ partner, onBack }: {
         </MessageScrollerViewport>
         <MessageScrollerButton className="!bottom-4" onClick={() => {
           followLatestMessagesRef.current = true;
-          window.requestAnimationFrame(scrollMessagesToLatest);
+          window.requestAnimationFrame(() => scrollMessagesToLatest());
         }} />
       </MessageScroller>
     </MessageScrollerProvider>

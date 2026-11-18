@@ -154,6 +154,9 @@ import { compressConversationImage } from "@/domains/coaching/client/conversatio
 import { ConversationImageDraftTray } from "@/domains/coaching/ui/conversation-images";
 import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
+/** Gap between the bubbles of one reply as they appear. */
+const REPLY_BUBBLE_STAGGER_MS = 280;
+
 // =============================================================================
 // Types
 // =============================================================================
@@ -161,6 +164,8 @@ import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 interface DisplayMessage {
     id: string;
     renderKey?: string;
+    /** Delays the entrance so the bubbles of one reply arrive one after another, like texting. */
+    enterDelayMs?: number;
     role: "user" | "ai";
     content: string;
     images?: CoachMessageImage[];
@@ -991,10 +996,14 @@ export function CoachWorkspace() {
             const freshCount = keyed.filter((message) => !prevByKey.has(message.renderKey ?? message.id)).length;
             // A turn adds a few messages; a history load or new session adds many.
             const animateFresh = !isDifferentSession && prev.length > 0 && freshCount <= 3;
+            let freshIndex = 0;
             return keyed.map((message) => {
                 const before = prevByKey.get(message.renderKey ?? message.id);
-                const enter = before ? before.enter : animateFresh;
-                return enter ? { ...message, enter } : message;
+                if (before) return before.enter ? { ...message, enter: true, enterDelayMs: before.enterDelayMs } : message;
+                if (!animateFresh) return message;
+                // The reply's first bubble replaces the typing bubble in place; later ones follow it.
+                freshIndex += 1;
+                return { ...message, enter: true, enterDelayMs: message.role === "ai" ? freshIndex * REPLY_BUBBLE_STAGGER_MS : 0 };
             });
         });
         syncedMessageSessionIdRef.current = currentSessionId;
@@ -2545,14 +2554,24 @@ export function CoachWorkspace() {
           ? guidedLearningMessages.at(-1)
           : messages.at(-1);
 
+    const latestRenderedKey = latestRenderedMessage
+        ? ("renderKey" in latestRenderedMessage && latestRenderedMessage.renderKey) || latestRenderedMessage.id
+        : undefined;
+    const latestRenderedLoading = Boolean(latestRenderedMessage && "isLoading" in latestRenderedMessage && latestRenderedMessage.isLoading);
+    // A new message glides the list up to it; growth inside a bubble pins in the same frame, since
+    // waiting a frame paints the grown bubble below the fold and then jumps the whole list.
+    const followedLatestKeyRef = useRef(latestRenderedKey);
     useLayoutEffect(() => {
+        const appended = followedLatestKeyRef.current !== undefined && followedLatestKeyRef.current !== latestRenderedKey;
+        followedLatestKeyRef.current = latestRenderedKey;
         if (isStructuredSetupSurface || !followLatestMessagesRef.current) return;
-        const frame = window.requestAnimationFrame(scrollMessagesToLatest);
-        return () => window.cancelAnimationFrame(frame);
+        scrollMessagesToLatest(appended && !reduceMotion ? "smooth" : "instant");
     }, [
+        reduceMotion,
         composerClearance,
         latestRenderedMessage?.content,
-        latestRenderedMessage?.id,
+        latestRenderedKey,
+        latestRenderedLoading,
         isStructuredSetupSurface,
         scrollMessagesToLatest,
         followLatestMessagesRef,
@@ -2782,7 +2801,9 @@ export function CoachWorkspace() {
             )}
 
             {/* Chat Area */}
-            <MessageScrollerProvider autoScroll={!isFocusedStructuredSetup} defaultScrollPosition="end" scrollEdgeThreshold={32}>
+            {/* useConversationScroll owns following (glide to new messages, same-frame pin as bubbles grow).
+                The primitive's own autoScroll followed instantly too, and the two fought. */}
+            <MessageScrollerProvider autoScroll={false} defaultScrollPosition="end" scrollEdgeThreshold={32}>
                 <MessageScroller className={cn("relative z-10 h-full w-full flex-1", (isWelcome || isFocusedStructuredSetup || speakingOpen || planningOpen) && "hidden")}>
                     <MessageScrollerViewport
                         ref={setMessageViewport}
@@ -2965,6 +2986,7 @@ export function CoachWorkspace() {
                                     >
                                         <div
                                             className={cn("flex", msg.enter && "animate-in fade-in-0 slide-in-from-bottom-1 duration-200 ease-[var(--ease-out-quint)] motion-reduce:slide-in-from-bottom-0", msg.role === "user" ? "justify-end" : "justify-start")}
+                                            style={msg.enterDelayMs ? { animationDelay: `${msg.enterDelayMs}ms`, animationFillMode: "backwards" } : undefined}
                                         >
                                             <div className={`flex gap-3 max-w-[85%] ${msg.role === "user" ? "flex-row-reverse" : "flex-row"}`}>
 
@@ -3052,7 +3074,7 @@ export function CoachWorkspace() {
                             style={{ bottom: Math.max(144, composerClearance - 16) }}
                             onClick={() => {
                                 followLatestMessagesRef.current = true;
-                                window.requestAnimationFrame(scrollMessagesToLatest);
+                                scrollMessagesToLatest(reduceMotion ? "instant" : "smooth");
                             }}
                         />
                     )}

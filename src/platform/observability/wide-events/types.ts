@@ -103,6 +103,7 @@ export type WideEventType =
   | "chat_focus_remove"
   | "chat_focus_opening"
   | "conversation_recall_index"
+  | "learner_portrait_refresh"
   | "omnipresent_coach_interaction"
   | "omnipresent_coach_continue"
   | "proactive_l2_invitation"

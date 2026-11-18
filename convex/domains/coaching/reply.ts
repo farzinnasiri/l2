@@ -5,7 +5,7 @@ import { COACHING_CONFIG } from "../../../src/domains/coaching/config";
 import type { CoachMessage, CoachMessageImage } from "../../../src/domains/coaching/model";
 import { buildFlowPrompt } from "../../../src/domains/coaching/prompts/flow.prompt";
 import { buildCoachPromptStack, logCoachPromptStack } from "../../../src/domains/coaching/prompts/stack";
-import { buildGeneralConversationModePrompt, buildQuestionCadencePrompt } from "../../../src/domains/coaching/prompts/general-conversation.prompt";
+import { buildGeneralConversationModePrompt, buildRecentMovesPrompt } from "../../../src/domains/coaching/prompts/general-conversation.prompt";
 import { buildQuickActionPrompt } from "../../../src/domains/coaching/prompts/quick-action.prompt";
 import type { CoachTurnContext } from "../../../src/domains/coaching/model-runtime";
 import { buildConversationFocusPrompt } from "../../../src/domains/coaching/prompts/conversation-focus.prompt";
@@ -19,6 +19,10 @@ import { buildDailyMoodPrompt } from "../../../src/domains/coaching/prompts/dail
 import { buildPlanAwarenessPrompt } from "../../../src/domains/coaching/prompts/plan-awareness.prompt";
 import { buildSessionPhrasePackPrompt } from "../../../src/domains/vocabulary/phrase-pack";
 import { FEATURES } from "../../../src/constants/features";
+import { buildNaturalSpeechPrompt } from "../../../src/domains/coaching/prompts/natural-speech.prompt";
+import { conversationRotation } from "../../../src/domains/coaching/natural-speech/rotation";
+import { buildLearnerPortraitPrompt } from "../../../src/domains/coaching/prompts/learner-portrait.prompt";
+import { emptyLearnerPortraitNotes } from "../../../src/domains/coaching/learner-portrait";
 
 const MAX_HISTORY_IMAGES_IN_PROMPT = 4;
 
@@ -77,14 +81,24 @@ export async function generateCoachReply(
     const isOpenConversation = !context.surfaceContext || context.surfaceContext.kind === "home";
     const sessionPhrasePackPrompt = buildSessionPhrasePackPrompt(context.history);
     const isOrdinaryGeneralConversation = !context.surfaceContext && !context.conversationFocus && !sessionPhrasePackPrompt && !context.conversationGoal;
-    const questionCadencePrompt = isOrdinaryGeneralConversation
-      ? buildQuestionCadencePrompt(context.history)
+    const recentMovesPrompt = isOrdinaryGeneralConversation
+      ? buildRecentMovesPrompt(context.history)
       : undefined;
     const dailyMoodPrompt = FEATURES.DAILY_MOOD_CHECK_IN_ENABLED
       ? buildDailyMoodPrompt(context.dailyMood, context.profile.displayName)
       : undefined;
     const planAwarenessPrompt = isOpenConversation && !context.conversationFocus
       ? buildPlanAwarenessPrompt(context.planAwareness)
+      : undefined;
+    // The voice prompts rotate every few learner turns so L2 doesn't settle into one style.
+    const rotation = conversationRotation(context.history, context.userMessage);
+    const naturalSpeechPrompt = isOpenConversation ? buildNaturalSpeechPrompt(context.learningLanguage, rotation) : undefined;
+    const learnerPortraitPrompt = isOrdinaryGeneralConversation
+      ? buildLearnerPortraitPrompt({
+          portrait: context.learnerPortrait ?? { notes: emptyLearnerPortraitNotes(), recentConversations: [] },
+          learnerName: context.profile.displayName,
+          isConversationStart: context.history.length === 0,
+        })
       : undefined;
     const hasConversationImages = Boolean(context.userImages?.length)
       || context.history.some((message) => message.images?.length);
@@ -96,7 +110,9 @@ export async function generateCoachReply(
         ? buildCoachSurfacePrompt(context.surfaceContext)
         : buildFlowPrompt(context.flow),
       extraSystemPrompts: [
-        ...(isOpenConversation ? [buildGeneralConversationModePrompt()] : []),
+        ...(isOpenConversation ? [buildGeneralConversationModePrompt(rotation)] : []),
+        ...(naturalSpeechPrompt ? [naturalSpeechPrompt] : []),
+        ...(learnerPortraitPrompt ? [learnerPortraitPrompt] : []),
         ...(context.conversationRecall?.excerpts.length
           ? [buildConversationRecallPrompt(context.conversationRecall)]
           : []),
@@ -104,7 +120,7 @@ export async function generateCoachReply(
         ...(context.conversationFocus ? [buildConversationFocusPrompt(context.conversationFocus)] : []),
         ...(context.quickAction ? [buildQuickActionPrompt(context.quickAction)] : []),
         ...(context.openingInstruction ? [context.openingInstruction] : []),
-        ...(questionCadencePrompt ? [questionCadencePrompt] : []),
+        ...(recentMovesPrompt ? [recentMovesPrompt] : []),
         ...(dailyMoodPrompt ? [dailyMoodPrompt] : []),
         ...(planAwarenessPrompt ? [planAwarenessPrompt] : []),
         ...(sessionPhrasePackPrompt ? [sessionPhrasePackPrompt] : []),

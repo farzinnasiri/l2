@@ -41,6 +41,8 @@ export async function appendCoachTurn(
     phrasePackOffer?: PhrasePackRequest;
     suggestions?: string[];
     coachFollowUp?: string;
+    /** Further short chat bubbles of the same reply, shown after coachContent. */
+    coachExtraBubbles?: string[];
     coachGatheringPlace?: string;
     accessClaimId?: Id<"coachAccessClaims">;
     showInHistory?: boolean;
@@ -70,6 +72,7 @@ export async function appendCoachTurn(
     throw new ConvexError("Image is unavailable");
   }
   const now = Date.now();
+  const extraBubbles = (input.coachExtraBubbles ?? []).map((bubble) => bubble.trim()).filter(Boolean);
   const latestMessage = await ctx.db.query("chatMessages")
     .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", generalConversation._id))
     .order("desc")
@@ -94,7 +97,7 @@ export async function appendCoachTurn(
     expression: input.coachExpression,
     ui: input.coachUi,
     phrasePackOffer: input.phrasePackOffer,
-    suggestions: input.suggestions,
+    suggestions: extraBubbles.length ? undefined : input.suggestions,
     sequence: sequence + 1,
     // Lets clients keep the optimistic reply's identity when this persists.
     clientTurnId: input.clientTurnId,
@@ -102,6 +105,18 @@ export async function appendCoachTurn(
   });
   let gatheringMessageId: Id<"chatMessages"> | undefined;
   let nextSequence = sequence + 2;
+  for (const [index, bubble] of extraBubbles.entries()) {
+    await ctx.db.insert("chatMessages", {
+      sessionId: generalConversation._id,
+      role: "assistant",
+      content: bubble,
+      // Suggested replies belong under the last thing L2 said.
+      suggestions: index === extraBubbles.length - 1 ? input.suggestions : undefined,
+      sequence: nextSequence,
+      createdAt: now,
+    });
+    nextSequence += 1;
+  }
   if (input.coachGatheringPlace) {
     gatheringMessageId = await ctx.db.insert("chatMessages", {
       sessionId: generalConversation._id,
@@ -141,6 +156,10 @@ export async function appendCoachTurn(
       sourceConversationId: generalConversation._id,
       sourceUserMessageId: learnerMessageId,
       sourceAssistantMessageId: coachMessageId,
+    });
+    await ctx.scheduler.runAfter(0, internal.domains.coaching.portrait.actions.refresh, {
+      learningProfileId: generalConversation.learningProfileId,
+      currentConversationId: generalConversation._id,
     });
   }
   return {

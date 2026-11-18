@@ -8,6 +8,24 @@ import { clampPhrasePackCount } from "../../../src/domains/vocabulary/phrase-pac
 import { normalizeTermLabel } from "../../../src/domains/vocabulary/labels";
 import type { BaseMessageLike } from "@langchain/core/messages";
 
+export const CONVERSATION_MOVES = [
+  "react",
+  "ask",
+  "follow_thread",
+  "tease",
+  "opinion",
+  "share",
+  "callback",
+  "celebrate",
+  "comfort",
+  "challenge",
+  "teach",
+  "help",
+  "wrap_up",
+] as const;
+
+export type ConversationMove = (typeof CONVERSATION_MOVES)[number];
+
 const generalConversationReplySchema = z.object({
   catchUpProgress: z.object({
     meaningful: z.boolean().describe("Whether the current learner message meaningfully communicates their day in the Learning Language."),
@@ -16,7 +34,11 @@ const generalConversationReplySchema = z.object({
     complete: z.boolean().describe("Whether the learner has now given a clear recap after you asked for one, suitable for their level."),
     observation: z.string().max(500).describe("A short note about what the learner told you, or empty if unfinished."),
   }).nullable().describe("Only for an explicitly active Catch-up Journey conversation. Otherwise null."),
-  message: z.string().min(1).describe("The conversational reply shown to the learner. Never include JSON, phrase lists, or expression metadata in this text."),
+  move: z.object({
+    kind: z.enum(CONVERSATION_MOVES).describe("The conversational move this reply makes. Decide it before writing."),
+    note: z.string().max(200).describe("Private, one short line: why this move fits this moment. Never shown."),
+  }).describe("Choose the move first, then write the bubbles to perform it."),
+  bubbles: z.array(z.string().trim().min(1)).min(1).max(4).describe("What L2 sends, as chat bubbles in order. One bubble is often right, and a bubble can be a single word or emoji; split into 2-4 short bubbles when that is how a person would text this. Reference material the learner asked for stays in one bubble. Never include JSON, phrase lists, or expression metadata."),
   expression: z.enum(L2_EXPRESSIONS).nullable().describe("A new visible L2 face expression, or null when the face should remain unchanged."),
   suggestions: z.array(z.string().trim().min(1).max(100)).min(2).max(4).nullable().describe("Optional 2-4 distinct short replies the learner can tap to send verbatim when choosing or authorizing a next action. Include a defer or change-direction option. Null for ordinary conversation, practice answers, or while gathering. Never include tool instructions, hidden actions, or claims on the learner's behalf."),
   phrasePack: z.object({
@@ -28,7 +50,10 @@ const generalConversationReplySchema = z.object({
 });
 
 export type GeneralConversationReply = {
+  /** All bubbles joined, for flows that store one message. */
   content: string;
+  bubbles?: string[];
+  move?: { kind: ConversationMove; note: string };
   catchUpProgress?: import("../../../src/domains/learning-plan/catch-up").CatchUpProgress;
   expression?: L2Expression;
   phrasePack?: PhrasePackRequest;
@@ -75,8 +100,11 @@ export async function runGeneralConversationTurn(
       }
     : undefined;
   const suggestions = [...new Set(response.suggestions ?? [])];
+  const bubbles = response.bubbles.map((bubble: string) => bubble.trim()).filter(Boolean);
   return {
-    content: response.message.trim(),
+    content: bubbles.join("\n\n"),
+    bubbles,
+    move: response.move,
     catchUpProgress: response.catchUpProgress ?? undefined,
     suggestions: response.phrasePack || suggestions.length < 2 ? undefined : suggestions,
     phrasePackOffer: response.phrasePackOffer ?? undefined,

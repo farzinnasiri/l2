@@ -3,6 +3,7 @@ export type AiReasoningEffort = "none" | "low" | "medium" | "high";
 
 export type AiTextWorkload =
   | "generalConversation"
+  | "learnerPortrait"
   | "learningPlan"
   | "contextualCoach"
   | "productionAssistance"
@@ -44,6 +45,8 @@ export type AiModelRoute = {
   provider: AiProvider;
   model: string;
   reasoningEffort?: AiReasoningEffort;
+  /** OpenRouter only: rank the model's hosting providers by first-token latency or tokens per second. */
+  providerSort?: "latency" | "throughput";
 };
 
 export type AiModelPolicy = {
@@ -63,6 +66,15 @@ const TERRA_LOW = {
   reasoningEffort: "low",
 } as const satisfies AiModelRoute;
 
+// Translation is short and latency-bound. Measured on 18 Nov 2026: reasoning on costs 60-200 hidden
+// tokens and about 2 s; off, a chat bubble translates in about 0.3 s on the lowest-latency host.
+const DEEPSEEK_FLASH_FAST = {
+  provider: "openrouter",
+  model: "deepseek/deepseek-v4.1-flash",
+  reasoningEffort: "none",
+  providerSort: "latency",
+} as const satisfies AiModelRoute;
+
 const TERRA_MEDIUM = {
   provider: "openai",
   model: "gpt-6.1-terra",
@@ -71,13 +83,14 @@ const TERRA_MEDIUM = {
 
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 14,
+  version: 15,
   textFallback: {
     provider: "openai",
     model: "chat-latest",
   },
   workloads: {
     generalConversation: TERRA_LOW,
+    learnerPortrait: TERRA_LOW,
     learningPlan: TERRA_MEDIUM,
     contextualCoach: TERRA_LOW,
     productionAssistance: TERRA_LOW,
@@ -88,7 +101,7 @@ export const STANDARD_AI_MODEL_POLICY = {
     roleplayLive: TERRA_LOW,
     lifeEncounterTurn: TERRA_LOW,
     roleplayCoach: TERRA_LOW,
-    translation: TERRA_LOW,
+    translation: DEEPSEEK_FLASH_FAST,
     meaningGeneration: TERRA_LOW,
     termPreparation: TERRA_LOW,
     practiceDistractors: TERRA_LOW,

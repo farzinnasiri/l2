@@ -3,6 +3,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { taskValidator, reportValidator, applicationValidator } from "./domains/assessment/validators";
 import { partnerPersonalityProfileValidator } from "./domains/practice_partners/personality";
+import { learnerPortraitConversationValidator, learnerPortraitNotesValidator } from "./domains/coaching/portrait/validators";
 import {
   planningDraftValidator,
   planningReplyValidator,
@@ -1452,6 +1453,17 @@ export default defineSchema({
     .index("by_storageId", ["storageId"])
     .index("by_learningProfileId_and_createdAt", ["learningProfileId", "createdAt"])
     .index("by_messageId", ["messageId"]),
+
+  // L2's running picture of the learner, folded from ordinary General Conversations.
+  learnerPortraits: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    notes: learnerPortraitNotesValidator,
+    recentConversations: v.array(learnerPortraitConversationValidator),
+    /** createdAt of the newest chat message already folded in. */
+    processedThrough: v.number(),
+    refreshClaimedAt: v.optional(v.number()),
+    updatedAt: v.number(),
+  }).index("by_learningProfileId", ["learningProfileId"]),
 
   conversationRecallChunks: defineTable({
     learningProfileId: v.id("learningProfiles"),

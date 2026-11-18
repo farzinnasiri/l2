@@ -520,6 +520,7 @@ const appendTurn = internalMutation({
     phrasePackOffer: v.optional(phrasePackRequestValidator),
     suggestions: v.optional(v.array(v.string())),
     coachFollowUp: v.optional(v.string()),
+    coachExtraBubbles: v.optional(v.array(v.string())),
     phrasePackGeneration: v.optional(v.object({
       request: phrasePackRequestValidator,
       excludeTerms: v.array(v.string()),

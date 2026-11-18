@@ -1,3 +1,4 @@
+import type { LearnerPortrait } from "./learner-portrait";
 import type { Doc } from "../../../convex/_generated/dataModel";
 import type { CoachMessage, CoachMessageImage } from "@/domains/coaching/model";
 import type { ConversationFocusSource } from "@/domains/coaching/model-focus";
@@ -113,6 +114,7 @@ export type CoachTurnContext = {
   conversationRecall?: ConversationRecallContext;
   dailyMood?: DailyMood;
   planAwareness?: PlanAwareness | null;
+  learnerPortrait?: LearnerPortrait & { updatedAt: number };
   timeZone?: string;
   phrasePackNote?: string;
 };
