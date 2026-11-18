@@ -1,4 +1,4 @@
-export type ProductionAssistanceSurface = "general_chat" | "guided_learning" | "reading_lab" | "roleplay" | "scene_description" | "partner";
+export type ProductionAssistanceSurface = "general_chat" | "guided_learning" | "reading_lab" | "roleplay" | "scene_description" | "partner" | "life_episode";
 
 export type ProductionAssistanceIntent =
   | "next_step"

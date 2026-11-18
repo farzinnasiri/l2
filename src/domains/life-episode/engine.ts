@@ -1,273 +1,237 @@
-import { companyLine, deliveryLine, line, opening, turnPermissions } from "./content";
-import type { EncounterId, Episode, EpisodeEvent, EpisodeSnapshot, Line, Move, TurnResult } from "./model";
+import { interpolate, missionFor, type EpisodePack, type MissionDefinition } from "./episode-pack";
+import type { Episode, EpisodeEvent, EpisodeSnapshot, Line, MissionRun, Move, TurnResult } from "./model";
 
-export function createEpisode(seed: number, proficiency = 1, attempt = 1): Episode {
-  return {
-    seed, attempt, name: "", band: proficiency <= 2 ? "low" : proficiency <= 4 ? "mid" : "high",
-    phase: "intro", place: "casa", elapsedMs: 0, ringMs: 0, callTriggered: false,
+/** FNV seed + xorshift32. All random state is saved; no clock or network enters the referee. */
+export function learnerDaySeed(learner: string, pack: string, day: number) {
+  let seed = 2166136261;
+  for (const c of `${learner}:${pack}:${day}`) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
+  return seed >>> 0 || 1;
+}
+function draw(s: Episode) {
+  let x = s.rng || 1; x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+  s.rng = x >>> 0; return s.rng / 4294967296;
+}
+function choose<T>(s: Episode, values: T[]): T { return values[Math.floor(draw(s) * values.length)]; }
+export function missionUnlocked(s: Episode, m: MissionDefinition) {
+  return s.day >= m.minDay && m.bands.includes(s.band) && (!m.relationship || (s.relationships[m.relationship.characterId]?.meetings ?? 0) >= m.relationship.meetings);
+}
+function makeRun(s: Episode, m: MissionDefinition): MissionRun {
+  return { id: `${s.day}:${m.id}`, missionId: m.id, status: "available", parameters: Object.fromEntries(Object.entries(m.parameters).map(([key, values]) => [key, choose(s, values)])), complication: choose(s, m.complications).id, facts: [], outcome: null, spentCents: 0, phrases: [] };
+}
+function board(pack: EpisodePack, s: Episode) {
+  const available = pack.game?.missions.filter(m => m.kind !== "event" && missionUnlocked(s, m) && pack.places.some(p => p.id === m.place)) ?? [];
+  const story = available.filter(m => m.kind === "story");
+  const sides = available.filter(m => m.kind === "side");
+  // Day one introduces the original errands; subsequent boards rotate all unlocked side missions.
+  const selected = s.day === 1 ? sides.slice(0, 2) : [];
+  const rest = sides.filter(m => !selected.includes(m));
+  while (selected.length < 3 && rest.length) selected.push(rest.splice(Math.floor(draw(s) * rest.length), 1)[0]);
+  s.board = [...story.slice(0, 1), ...selected].map(m => makeRun(s, m));
+  s.moods = Object.fromEntries(Object.keys(pack.cast).map(id => [id, choose(s, pack.game?.moods ?? ["neutral"])]));
+  s.selectedMission = s.board[0]?.missionId ?? null;
+  s.unlocks = available.map(m => m.id);
+}
+export function createEpisode(pack: EpisodePack, seed: number, proficiency = 1, attempt = 1): Episode {
+  const s: Episode = {
+    day: 1, timeSlot: "morning", walletCents: pack.game?.initialWalletCents ?? 4000, bag: {}, unlocks: [], rng: seed >>> 0 || 1,
+    board: [], selectedMission: null, relationships: {}, moods: {}, lastEventMs: 0, pendingEvent: null, walking: false,
+    packId: pack.id, seed: seed >>> 0 || 1, attempt, name: "", band: proficiency <= 2 ? "low" : proficiency <= 4 ? "mid" : "high",
+    phase: "intro", place: pack.game?.home ?? pack.places[0]?.id ?? "", elapsedMs: 0, ringMs: 0, callTriggered: false,
     callOutcome: null, parcel: "waiting", items: [], marketVisited: false, company: "pending",
     lunchOrdered: false, encounter: null, notice: "", repairMoves: [], silenceTicks: 0,
     maxHelp: 0, notes: [], outcome: null, revision: 0, checkpoint: null,
   };
+  board(pack, s); return s;
 }
-
-function normalize(text: string) {
-  return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+function say(s: Episode, line: Line) {
+  if (!s.encounter) return;
+  s.encounter.prompt = line; s.encounter.lines.push(line); s.encounter.lines = s.encounter.lines.slice(-24);
 }
-
-/** Only complete interaction-management phrases match. A mixed repair + request goes to AI. */
-export function detectRepair(text: string): Move | null {
-  const t = normalize(text);
-  if (/^(pronto|pronto chi parla)( per favore)?$/.test(t)) return "answer_call";
-  if (/^(scusi )?(chi parla|con chi parlo|chi e)( per favore)?$/.test(t)) return "ask_identity";
-  if (/^(scusi )?(un attimo|un momento|aspetti|aspetta)( per favore| grazie)?$/.test(t)) return "ask_wait";
-  if (/^(scusi )?((puo|puoi|potrebbe) )?(parlare |parli |parla )?(piu piano|piu lentamente)( per favore| grazie)?$/.test(t)) return "ask_slower";
-  if (/^(scusi )?((puo|puoi|potrebbe) )?(ripetere|ripeta|ripeti|ancora una volta)( per favore| grazie)?$/.test(t)) return "ask_repeat";
-  if (/^(scusi )?(non ho capito|non capisco)( niente| bene)?$/.test(t)) return "not_understood";
-  if (/^(scusi )?(la |ti )?richiamo( io)?( piu tardi| dopo)( grazie)?$/.test(t)) return "defer_callback";
-  return null;
+function runFor(s: Episode) { return s.board.find(r => r.id === s.encounter?.runId); }
+export function activeMission(pack: EpisodePack, s: Episode) { return missionFor(pack, s.encounter?.missionId ?? s.selectedMission); }
+export function missionPermissions(pack: EpisodePack, s: Episode) {
+  const m = activeMission(pack, s), stage = m?.stages.find(stage => stage.id === s.encounter?.beat);
+  return { facts: stage?.facts ?? [], outcomes: stage?.outcomes ?? [], cast: m ? [m.characterId] : [] };
 }
-
-function say(state: Episode, prompt: Line) {
-  if (!state.encounter) return;
-  state.encounter.prompt = prompt;
-  state.encounter.lines.push(prompt);
-  state.encounter.lines = state.encounter.lines.slice(-16);
+function begin(pack: EpisodePack, s: Episode, run: MissionRun) {
+  const m = missionFor(pack, run.missionId); if (!m || run.status !== "available") return;
+  s.checkpoint = snapshotEpisode(s);
+  const stage = m.stages[0], c = m.complications.find(c => c.id === run.complication)!;
+  const fill = (text: string) => interpolate(text, run.parameters, s.name);
+  const prompt = { speaker: m.characterId, text: `${fill(stage.opening.text)} ${fill(c.opening)}`, translation: `${fill(stage.opening.translation)} ${fill(c.translation)}` };
+  s.encounter = { missionId: m.id, runId: run.id, situation: "", greeted: false, id: m.id, beat: stage.id, turn: 0, patience: pack.rules.patience, elapsedMs: 0, waitMs: 0, slowed: false, repeats: 0, help: 0, maxHelp: 0, nudged: false, identityKnown: true, lines: [prompt], prompt };
+  run.status = "active"; s.phase = "encounter"; s.selectedMission = m.id; s.notice = ""; s.outcome = null; s.walking = false;
 }
-
-function begin(state: Episode, id: EncounterId) {
-  state.checkpoint = snapshotEpisode(state);
-  const prompt = opening(id, state);
-  state.encounter = {
-    id, beat: id === "market" ? "shopping" : id === "call" ? "hello" : id === "parcel" ? "collect" : "order",
-    turn: 0, patience: 3, elapsedMs: 0, waitMs: 0, slowed: false, repeats: 0,
-    help: 0, maxHelp: 0, nudged: false, identityKnown: false, lines: [prompt], prompt,
-  };
-  if (id === "market") state.marketVisited = true;
-  state.phase = "encounter";
-  state.notice = "";
-  state.outcome = null;
-}
-
-function end(state: Episode, outcome: string, prompt: Line) {
-  say(state, prompt);
-  state.outcome = outcome;
-  state.phase = "resolved";
-}
-
-function resolveCall(state: Episode, outcome: string) {
-  state.callOutcome = outcome;
-  if (outcome === "agreed_arrive_now") {
-    state.parcel = "home";
-    end(state, outcome, line("davide", "Va bene, l'aspetto qui sotto. A subito!", "All right, I'll wait downstairs. See you in a moment!"));
-  } else if (outcome === "agreed_neighbor") {
-    state.parcel = "neighbor";
-    end(state, outcome, line("davide", "Perfetto, lo lascio alla vicina. Buona giornata!", "Perfect, I'll leave it with the neighbor. Have a good day!"));
-  } else {
-    state.parcel = "kiosk";
-    end(state, outcome, line("davide", outcome === "defer_callback" ? "Va bene, lo lascio all'edicola. Lo può ritirare lì." : "Non la sento… Le lascio il pacco all'edicola.", "I'll leave your parcel at the newspaper kiosk. You can collect it there."));
-  }
-}
-
-function resolveCompany(state: Episode, outcome: string) {
-  state.company = outcome === "accepted_company" ? "accepted" : outcome === "declined_company" ? "declined" : "ignored";
-  say(state, line("chiara", state.company === "accepted" ? "Volentieri! Che bello vederti." : state.company === "declined" ? "Certo, tranquillo! Ci vediamo lunedì." : "Vabbè, ci vediamo lunedì!", state.company === "accepted" ? "Gladly! Lovely to see you." : "All right, see you Monday!"));
-  const e = state.encounter!;
-  e.beat = "resume";
-  e.patience = 3;
-  e.help = 0;
-  say(state, line("nino", state.company === "accepted" ? "Allora, per due? Per lei abbiamo pasta al pomodoro. Cosa prende?" : "Eccomi. Oggi abbiamo pasta al pomodoro. Cosa prende?", "Here I am. Today we have pasta with tomato sauce. What would you like?"));
-}
-
-function capEncounter(state: Episode) {
-  const e = state.encounter!;
-  if (e.id === "call") return resolveCall(state, "patience_out");
-  if (e.id === "market") {
-    state.items = [...new Set([...state.items, "item:pomodori"])];
-    return end(state, state.items.includes("item:basilico") ? "shopping_done" : "basil_missing", line("rita", "Le do i pomodori, va bene? Ecco qui. Buona giornata!", "I'll give you the tomatoes, all right? Here you go. Have a good day!"));
-  }
-  if (e.id === "lunch" && e.beat === "company") return resolveCompany(state, "ignored");
-  if (e.id === "lunch") {
-    state.lunchOrdered = true;
-    return end(state, "daily_special", line("nino", "Le porto il piatto del giorno. Si rilassi, arrivo subito!", "I'll bring you the dish of the day. Relax, I'll be right back!"));
-  }
-  state.parcel = "collected";
-  return end(state, "parcel_collected", line("davide", "Ecco il suo pacco. Buona giornata!", "Here's your parcel. Have a good day!"));
-}
-
-function repair(state: Episode, move: Move): boolean {
-  const e = state.encounter!;
-  if (move === "answer_call" && e.id !== "call") return false;
-  if (move === "defer_callback" && e.id !== "call") return false;
-  if (move === "ask_identity" && e.id !== "call") return false;
-  if (!["answer_call", "ask_identity", "ask_wait", "ask_slower", "ask_repeat", "not_understood", "defer_callback"].includes(move)) return false;
-  state.repairMoves = [...new Set([...state.repairMoves, move])];
-  const speaker = e.prompt.speaker === "learner" ? "nino" : e.prompt.speaker;
-  if (move === "defer_callback") resolveCall(state, "defer_callback");
-  else if (move === "answer_call" || move === "ask_identity") {
-    e.identityKnown = move === "ask_identity" || e.identityKnown;
-    e.beat = "delivery";
-    say(state, deliveryLine(state.seed));
-  } else if (move === "ask_wait") {
-    e.waitMs = 15_000;
-    e.lines.push(line(speaker, "Certo, prego.", "Of course, take your time."));
-    state.notice = "A moment to breathe. They're waiting for you.";
-  } else if (move === "ask_slower" || move === "not_understood") {
-    e.slowed = true;
-    const simple = e.id === "call" ? line("davide", "Ho un pacco. Sono sotto casa. Può scendere?", "I have a parcel. I'm downstairs. Can you come down?")
-      : e.id === "market" ? line("rita", "Cosa vuole? Pomodori? Basilico?", "What would you like? Tomatoes? Basil?")
-      : e.beat === "company" ? line("chiara", "Ciao! Posso sedermi qui?", "Hi! Can I sit here?")
-      : e.beat === "order" ? line("nino", "Cosa vuole da bere? Acqua?", "What would you like to drink? Water?")
-      : e.beat === "collect" ? line(speaker, "Un pacco per lei. Come si chiama?", "A parcel for you. What's your name?")
-      : line("nino", "Cosa vuole mangiare? Pasta?", "What would you like to eat? Pasta?");
-    say(state, simple);
-  } else if (move === "ask_repeat") {
-    e.repeats += 1;
-    e.slowed = true;
-    state.notice = "One more time, a little slower.";
-    if (e.repeats % 3 === 0) {
-      e.patience = Math.max(0, e.patience - 1);
-      if (e.patience === 0) capEncounter(state);
+function finish(pack: EpisodePack, s: Episode, success: boolean, outcome: string) {
+  const e = s.encounter!, run = runFor(s)!, m = missionFor(pack, run.missionId)!;
+  if (run.status !== "active") return;
+  const cents = m.priceParameter ? Math.round(Number(run.parameters[m.priceParameter]) * 100) : 0;
+  success = success && Number.isSafeInteger(cents) && cents >= 0 && s.walletCents >= cents;
+  run.status = success ? "completed" : "failed"; run.outcome = success ? outcome : "unfinished";
+  run.phrases = e.lines.filter(l => l.speaker === "learner").map(l => l.text).slice(-8);
+  if (success) {
+    s.walletCents -= cents; run.spentCents = cents;
+    for (const reward of m.rewards) {
+      const key = interpolate(reward.label, run.parameters, s.name);
+      const quantity = reward.quantityParameter ? Number(run.parameters[reward.quantityParameter]) : 1;
+      if (Number.isSafeInteger(quantity) && quantity > 0 && quantity <= 99) s.bag[key] = (s.bag[key] ?? 0) + quantity;
     }
+    s.items = Object.keys(s.bag);
   }
+  const relationship = s.relationships[m.characterId] ?? { meetings: 0, warmth: 0 };
+  s.relationships[m.characterId] = { meetings: relationship.meetings + 1, warmth: Math.max(-10, Math.min(10, relationship.warmth + (success ? 1 : -1))) };
+  s.outcome = run.outcome; s.phase = "resolved";
+  s.timeSlot = s.board.filter(r => ["completed", "failed"].includes(r.status)).length >= 3 ? "evening" : "afternoon";
+  if (success) say(s, { speaker: m.characterId, text: interpolate(m.result.text, run.parameters, s.name), translation: interpolate(m.result.translation, run.parameters, s.name) });
+  // A failed exchange keeps its last truthful line. Silence and turn caps never fabricate purchases.
+  // Nothing is a dead end: an unfinished mission comes back as a fresh attempt with the same situation.
+  if (!success) {
+    const attempt = (run.attempt ?? 0) + 1;
+    s.board.push({ ...run, id: `${run.id.split("#")[0]}#${attempt}`, attempt, status: "available", facts: [], outcome: null, spentCents: 0, phrases: [] });
+  }
+}
+
+/** The board as the learner sees it: the latest attempt of each mission, in board order. */
+export function visibleBoard(s: Pick<Episode, "board">): MissionRun[] {
+  const latest = new Map<string, MissionRun>();
+  for (const run of s.board) latest.set(run.missionId, run);
+  return [...new Set(s.board.map(r => r.missionId))].map(id => latest.get(id)!);
+}
+
+/** Past this many turns the character proposes the whole deal; a clear yes then completes it. */
+export function wrapUpTurn(m: MissionDefinition) { return Math.max(3, m.maxTurns - 3); }
+/** The hard cap, a few turns after wrap-up, only for exchanges that are going nowhere. */
+export function hardTurnCap(m: MissionDefinition) { return m.maxTurns + 3; }
+function repair(pack: EpisodePack, s: Episode, move: Move) {
+  const e = s.encounter!;
+  if (!["answer_call", "ask_identity", "ask_wait", "ask_slower", "ask_repeat", "not_understood", "defer_callback"].includes(move)) return false;
+  s.repairMoves = [...new Set([...s.repairMoves, move])];
+  if (move === "ask_wait") e.waitMs = pack.rules.waitMs;
+  if (move === "ask_repeat") e.repeats += 1;
+  if (["ask_slower", "ask_repeat", "not_understood"].includes(move)) e.slowed = true;
+  if (move === "defer_callback") finish(pack, s, false, "deferred");
   return true;
 }
-
-/** A failed model never grants facts. Authored intents let the learner finish without a provider. */
-function offlineResult(state: Episode, text: string): TurnResult {
-  const t = normalize(text);
-  const e = state.encounter!;
-  const facts = e.id === "market" ? [t.includes("pomodor") ? "item:pomodori" : "", t.includes("basilic") ? "item:basilico" : ""].filter(Boolean) : [];
-  let outcome: string | null = null;
-  if (e.id === "call" && e.beat === "delivery") {
-    if (/vicin/.test(t)) outcome = "agreed_neighbor";
-    else if (/arrivo|scendo|vengo/.test(t)) outcome = "agreed_arrive_now";
+function reply(pack: EpisodePack, s: Episode, text: string, supplied?: TurnResult, offline = false) {
+  const e = s.encounter!, run = runFor(s)!, m = missionFor(pack, e.missionId)!;
+  const stage = m.stages.find(stage => stage.id === e.beat)!;
+  e.lines.push({ speaker: "learner", text, translation: "" }); e.elapsedMs = 0; e.help = 0;
+  const local = pack.detectRepair(text);
+  if (local && repair(pack, s, local)) return;
+  const result = supplied ?? (offline ? pack.classifyFallback(s, text) : null);
+  if (!result) return;
+  const isRepair = repair(pack, s, result.learnerMove);
+  if (s.phase === "resolved") return;
+  if (!isRepair) e.turn += 1;
+  if (m.generatedContext && result.situation && !e.situation) e.situation = result.situation.slice(0, 500);
+  const allowed = missionPermissions(pack, s);
+  run.facts = [...new Set([...run.facts, ...result.facts.filter(f => allowed.facts.includes(f))])];
+  if (result.languageNote && result.languageNote.learnerSaid.trim().length >= 2 && text.includes(result.languageNote.learnerSaid) && s.notes.length < 6) s.notes.push({ learnerSaid: result.languageNote.learnerSaid.slice(0, 600), better: result.languageNote.better.slice(0, 600), why: result.languageNote.why.slice(0, 400) });
+  for (const line of result.npcLines.filter(line => allowed.cast.includes(line.speakerId)).slice(0, 1)) say(s, { speaker: line.speakerId, text: line.text.slice(0, 450), translation: line.translation.slice(0, 500) });
+  if (result.proposedOutcome && allowed.outcomes.includes(result.proposedOutcome) && stage.requiredFacts.every(f => run.facts.includes(f))) {
+    const next = m.stages[m.stages.indexOf(stage) + 1];
+    if (!next) return finish(pack, s, true, result.proposedOutcome);
+    e.beat = next.id; e.patience = pack.rules.patience;
+    say(s, { speaker: m.characterId, text: interpolate(next.opening.text, run.parameters, s.name), translation: interpolate(next.opening.translation, run.parameters, s.name) });
   }
-  if (e.beat === "company") outcome = /non posso|preferisco|un altra|no grazie/.test(t) ? "declined_company" : /certo|sied|volentieri|si|va bene/.test(t) ? "accepted_company" : null;
-  if (e.beat === "resume" && /pasta|piatto|pomodoro|vorrei|prendo/.test(t)) outcome = "order_placed";
-  return { npcLines: [], learnerMove: "request", facts, proposedOutcome: outcome, npcMood: "neutral", languageNote: null };
+  if (e.turn >= hardTurnCap(m)) finish(pack, s, false, "turn_limit");
+  e.lines = e.lines.slice(-24);
 }
-
-function applyReply(state: Episode, text: string, supplied?: TurnResult, offline = false) {
-  const e = state.encounter!;
-  const move = detectRepair(text) ?? supplied?.learnerMove;
-  e.lines.push({ speaker: "learner", it: text, en: "" });
-  e.elapsedMs = 0;
-  e.help = 0;
-  state.notice = "";
-  if (move && repair(state, move)) return;
-  e.repeats = 0;
-  e.turn += 1;
-  const result = supplied ?? (offline ? offlineResult(state, text) : null);
-  const permitted = turnPermissions(e.id, e.beat);
-  if (result) {
-    state.items = [...new Set([...state.items, ...result.facts.filter(f => permitted.facts.includes(f))])];
-    if (result.languageNote && state.notes.length < 3) state.notes.push(result.languageNote);
-    for (const npc of result.npcLines.filter(n => permitted.cast.includes(n.speakerId)).slice(0, 2)) {
-      say(state, line(npc.speakerId, npc.it.slice(0, 350), npc.en.slice(0, 400)));
-    }
-    if (result.proposedOutcome && permitted.outcomes.includes(result.proposedOutcome)) {
-      if (e.id === "call") return resolveCall(state, result.proposedOutcome);
-      if (e.beat === "company") return resolveCompany(state, result.proposedOutcome);
-      if (result.proposedOutcome === "order_placed") {
-        state.lunchOrdered = true;
-        return end(state, "order_placed", line("nino", "Perfetto. La pasta arriva subito. Buon appetito!", "Perfect. Your pasta will be right out. Enjoy your meal!"));
-      }
-    }
+function randomEvent(pack: EpisodePack, s: Episode) {
+  const game = pack.game;
+  if (!game || s.phase !== "exploring" || !s.walking || s.pendingEvent || s.elapsedMs - s.lastEventMs < game.eventCooldownMs) return;
+  s.lastEventMs = s.elapsedMs;
+  if (draw(s) >= game.eventChance) return;
+  const eligible = game.events.filter(event => !event.missionId || !s.board.some(r => r.missionId === event.missionId && r.status !== "available"));
+  if (!eligible.length) return;
+  const event = choose(s, eligible); s.pendingEvent = event.id;
+  if (event.missionId && !s.board.some(r => r.missionId === event.missionId)) {
+    const m = missionFor(pack, event.missionId);
+    if (m && missionUnlocked(s, m)) s.board.push(makeRun(s, m));
   }
-  if (e.id === "parcel") {
-    state.parcel = "collected";
-    return end(state, "parcel_collected", line(e.prompt.speaker === "rita" ? "rita" : "davide", "Ecco il suo pacco. Buona giornata!", "Here's your parcel. Have a good day!"));
-  }
-  if (e.id === "call" && e.beat === "hello") {
-    e.beat = "delivery";
-    return say(state, deliveryLine(state.seed));
-  }
-  if (e.id === "market") {
-    if (state.items.length === 2 && e.turn >= 2) return end(state, "shopping_done", line("rita", "Pomodori e basilico, ecco qua. Buona giornata!", "Tomatoes and basil, here you go. Have a good day!"));
-    e.beat = e.turn === 1 ? "quantity" : "extra";
-    if (offline || !result?.npcLines.length) say(state, e.turn === 1
-      ? line("rita", "Mezzo chilo, va bene? Vuole anche del basilico?", "Half a kilo, all right? Would you like some basil too?")
-      : line("rita", state.seed % 2 ? "E dei limoni? O le manca solo il basilico?" : "Vuole anche delle zucchine? O solo il basilico?", "Anything else? Or just the basil?"));
-  }
-  if (e.id === "lunch" && e.beat === "order" && e.turn >= 2) {
-    e.beat = "company";
-    e.patience = 3;
-    say(state, companyLine(state));
-  } else if (offline && e.id === "lunch" && e.beat === "order") {
-    say(state, line("nino", "Un'acqua, certo. E da mangiare? Oggi abbiamo pasta al pomodoro.", "Water, of course. And to eat? Today we have pasta with tomato sauce."));
-  }
-  if (e.turn >= (e.id === "market" ? 8 : e.id === "lunch" ? 10 : 7)) capEncounter(state);
-  else if (offline && e.id === "call") say(state, line("davide", "Scusi, la linea è disturbata. Può scendere, o lo lascio alla vicina?", "Sorry, the line is bad. Can you come down, or shall I leave it with the neighbor?"));
+  if (event.kind === "call") { s.phase = "ringing"; s.ringMs = 0; }
+  s.notice = event.text; s.revision += 1;
 }
-
-export function episodeReducer(current: Episode, event: EpisodeEvent): Episode {
-  if (event.type === "restart_encounter") {
-    if (!current.checkpoint || !current.encounter) return current;
-    const restored = { ...structuredClone(current.checkpoint), checkpoint: null };
-    begin(restored, current.encounter.id);
-    restored.revision = current.revision + 1;
-    return restored;
-  }
-  const s = structuredClone(current);
-  s.revision += event.type === "tick" ? 0 : 1;
+export function episodeReducer(pack: EpisodePack, current: Episode, event: EpisodeEvent): Episode {
+  if (current.packId !== pack.id) return current;
+  const s = structuredClone(current); s.revision += event.type === "tick" ? 0 : 1;
   switch (event.type) {
     case "start":
-      s.name = event.name.trim().slice(0, 32) || "Alex";
-      s.phase = "exploring";
-      s.notice = "A sunny Saturday. Start at the market; lunch can wait.";
-      break;
-    case "move":
-      if (s.phase !== "exploring") return current;
+      if (s.phase !== "intro") return current;
+      s.name = event.name.trim().slice(0, 32) || "Alex"; s.phase = "exploring"; break;
+    case "select_mission":
+      if (s.phase !== "exploring" || !s.board.some(r => r.missionId === event.missionId && r.status === "available")) return current;
+      s.selectedMission = event.missionId; break;
+    case "interact": {
+      if (s.phase !== "exploring" || !pack.places.some(p => p.id === event.place)) return current;
       s.place = event.place;
-      if (s.marketVisited && !s.callTriggered) {
-        s.phase = "ringing"; s.callTriggered = true; s.ringMs = 0; break;
-      }
-      if (event.place === "mercato") begin(s, "market");
-      else if ((event.place === "casa" && s.parcel === "home") || (event.place === "edicola" && s.parcel === "kiosk")) begin(s, "parcel");
-      else if (event.place === "trattoria" && ["collected", "neighbor"].includes(s.parcel)) begin(s, "lunch");
-      else s.notice = event.place === "trattoria" ? "Nino: «Siamo ancora chiusi. Apriamo alle dodici e mezza!»" : event.place === "edicola" ? "Today's newspapers, a shady bench. No parcel here yet." : event.place === "casa" ? "Your front door. The parcel hasn't arrived yet." : "A little shade by the fountain. Where to next?";
+      const candidates = s.board.filter(r => r.status === "available" && missionFor(pack, r.missionId)?.place === event.place);
+      const run = candidates.find(r => r.missionId === s.selectedMission) ?? candidates[0];
+      if (run) begin(pack, s, run);
       break;
-    case "answer":
-      if (s.phase === "ringing") begin(s, "call");
-      break;
-    case "miss_call":
-      if (s.phase !== "ringing") return current;
-      begin(s, "call"); resolveCall(s, "missed");
-      break;
+    }
+    case "walked": if (s.phase === "exploring") { s.walking = true; randomEvent(pack, s); } break;
+    case "stopped": s.walking = false; break;
+    case "accept_event": case "answer": {
+      const event = pack.game?.events.find(e => e.id === s.pendingEvent);
+      if (!event || !["exploring", "ringing"].includes(s.phase)) return current;
+      const run = s.board.find(r => r.missionId === event.missionId && r.status === "available");
+      if (run && event.kind === "call") begin(pack, s, run);
+      else if (run) s.selectedMission = run.missionId;
+      s.pendingEvent = null; break;
+    }
+    case "miss_call": case "dismiss_event":
+      s.pendingEvent = null; if (s.phase === "ringing") s.phase = "exploring"; break;
+    case "npc_greeting": {
+      if (s.phase !== "encounter" || !s.encounter || s.encounter.greeted) return current;
+      const allowed = missionPermissions(pack, s);
+      const line = event.result.npcLines.find(l => allowed.cast.includes(l.speakerId));
+      // The generated greeting replaces the authored opening (its offline fallback); a person opens once.
+      if (line) { s.encounter.lines = s.encounter.lines.filter(l => l.speaker === "learner"); say(s, { speaker: line.speakerId, text: line.text.slice(0, 450), translation: line.translation.slice(0, 500) }); }
+      if (activeMission(pack, s)?.generatedContext && event.result.situation && !s.encounter.situation) s.encounter.situation = event.result.situation.slice(0, 500);
+      s.encounter.greeted = true; break;
+    }
     case "reply":
       if (s.phase !== "encounter" || !s.encounter || !event.text.trim()) return current;
-      applyReply(s, event.text.trim().slice(0, 1200), event.result, event.offline);
-      break;
+      reply(pack, s, event.text.trim().slice(0, 1200), event.result, event.offline); break;
     case "help":
-      if (!s.encounter || s.phase !== "encounter") return current;
-      s.encounter.help = Math.min(3, s.encounter.help + 1);
-      s.encounter.maxHelp = Math.max(s.encounter.maxHelp, s.encounter.help);
-      s.maxHelp = Math.max(s.maxHelp, s.encounter.help);
-      break;
+      if (s.phase !== "encounter" || !s.encounter) return current;
+      s.encounter.help = Math.min(3, s.encounter.help + 1); s.encounter.maxHelp = Math.max(s.encounter.maxHelp, s.encounter.help); s.maxHelp = Math.max(s.maxHelp, s.encounter.help); break;
+    case "draft_activity": if (s.encounter && s.phase === "encounter") s.encounter.elapsedMs = 0; break;
     case "continue":
       if (s.phase !== "resolved") return current;
-      s.phase = s.lunchOrdered ? "postcard" : "exploring";
-      s.encounter = null;
-      s.notice = s.parcel === "home" ? "Davide is waiting downstairs. Head home for your parcel." : s.parcel === "kiosk" ? "Your parcel is at the edicola. Drop by and collect it." : ["collected", "neighbor"].includes(s.parcel) ? "12:30. The tables at Nino's are ready." : "Your phone is in your pocket. Where to next?";
-      break;
+      s.phase = "exploring"; s.encounter = null; s.checkpoint = null; s.selectedMission = s.board.find(r => r.status === "available")?.missionId ?? null; break;
+    case "restart_encounter": {
+      // An attempt is final once rewards or relationship effects have been applied.
+      if (!s.checkpoint || s.phase !== "encounter" || !s.encounter) return current;
+      const restored: Episode = { ...structuredClone(s.checkpoint), checkpoint: null, revision: s.revision };
+      const run = restored.board.find(r => r.id === s.encounter!.runId); if (run) begin(pack, restored, run);
+      return restored;
+    }
+    case "rest":
+      if (s.phase !== "exploring") return current;
+      s.timeSlot = s.timeSlot === "morning" ? "afternoon" : "evening"; s.walking = false; break;
+    case "end_day":
+      if (s.phase !== "exploring") return current;
+      s.phase = "postcard"; s.timeSlot = "evening"; s.pendingEvent = null; break;
+    case "next_day": {
+      if (s.phase !== "postcard") return current;
+      const next = createEpisode(pack, learnerDaySeed(String(s.seed), pack.id, s.day + 1), s.band === "low" ? 1 : s.band === "mid" ? 3 : 5, s.attempt + 1);
+      Object.assign(next, { day: s.day + 1, name: s.name, phase: "exploring", walletCents: s.walletCents, bag: s.bag, relationships: s.relationships, revision: s.revision });
+      board(pack, next); return next;
+    }
     case "tick": {
-      const ms = Math.max(0, Math.min(event.ms, 1000));
-      if (s.phase === "intro" || s.phase === "postcard" || s.phase === "resolved") return current;
+      const ms = Number.isFinite(event.ms) ? Math.max(0, Math.min(1000, event.ms)) : 0;
+      if (!["exploring", "ringing", "encounter"].includes(s.phase)) return current;
       s.elapsedMs += ms;
-      if (s.phase === "exploring" && !s.callTriggered && s.elapsedMs >= 45_000) {
-        s.callTriggered = true; s.phase = "ringing"; s.ringMs = 0; s.revision += 1;
-      } else if (s.phase === "ringing") {
-        s.ringMs += ms;
-        if (s.ringMs >= 18_000) { begin(s, "call"); resolveCall(s, "missed"); s.revision += 1; }
-      } else if (s.phase === "encounter" && s.encounter) {
+      if (s.phase === "exploring") randomEvent(pack, s);
+      if (s.phase === "ringing") { s.ringMs += ms; if (s.ringMs >= pack.rules.ringMs) { s.pendingEvent = null; s.phase = "exploring"; } }
+      if (s.phase === "encounter" && s.encounter) {
         const e = s.encounter;
-        if (e.waitMs > 0) { e.waitMs = Math.max(0, e.waitMs - ms); break; }
-        e.elapsedMs += ms;
-        const threshold = s.band === "low" ? 9000 : s.band === "mid" ? 7000 : 6000;
-        if (e.elapsedMs >= threshold) {
-          e.elapsedMs = 0; e.patience -= 1; s.silenceTicks += 1; e.nudged = true;
-          if (e.patience <= 0) { capEncounter(s); s.revision += 1; }
+        if (e.waitMs > 0) e.waitMs = Math.max(0, e.waitMs - ms);
+        else {
+          e.elapsedMs += ms;
+          if (e.elapsedMs >= pack.rules.silenceMs[s.band]) { e.elapsedMs = 0; e.patience -= 1; s.silenceTicks += 1; e.nudged = true; if (e.patience <= 0) finish(pack, s, false, "silence"); }
         }
       }
       break;
@@ -275,7 +239,6 @@ export function episodeReducer(current: Episode, event: EpisodeEvent): Episode {
   }
   return s;
 }
-
 export function snapshotEpisode(state: Episode): EpisodeSnapshot {
   const snapshot = { ...state };
   delete (snapshot as Partial<Episode>).checkpoint;

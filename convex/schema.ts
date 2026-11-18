@@ -1,3 +1,4 @@
+import { lifeTables } from "./domains/life_episode/tables";
 import { catchUpPeriodValidator } from "./domains/learning_plan/catch_up_validators";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
@@ -122,6 +123,7 @@ import {
 } from "./schemaValidators";
 
 export default defineSchema({
+  ...lifeTables,
   journeyInvitations: defineTable({
     learningProfileId: v.id("learningProfiles"),
     kind: v.union(v.literal("catch_up"), v.literal("everyday_1000")),

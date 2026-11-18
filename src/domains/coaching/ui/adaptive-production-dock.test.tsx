@@ -11,7 +11,7 @@ const { request, readSituation, noop } = vi.hoisted(() => ({ request: vi.fn(), r
 vi.mock("convex/react", () => ({ useAction: () => readSituation }));
 vi.mock("@/domains/roleplay/client/use-roleplay-coach", () => ({ useRoleplayCoach: () => ({ isSending: false, messages: [], sendPrompt: noop }) }));
 vi.mock("@/domains/learning-profile/ui/language-context", () => ({ useLanguage: () => ({ language: "it" }) }));
-vi.mock("@/domains/coaching/client/use-production-assistance", () => ({ useProductionAssistance: () => request }));
+vi.mock("@/domains/coaching/client/use-production-assistance", () => ({ useProductionAssistance: () => request, useProductionTranscription: () => readSituation }));
 vi.mock("@/domains/coaching/client/production-assistance-observability", () => ({ captureProductionAssistanceEvent: noop }));
 vi.mock("@/platform/sensory/sound-effects", () => ({ useSoundEffects: () => ({ playSound: noop }) }));
 vi.mock("@/platform/audio/use-audio-recorder", () => ({

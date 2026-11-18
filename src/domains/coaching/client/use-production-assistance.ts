@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { createContext, useCallback, useContext } from "react";
 import { useAction } from "convex/react";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { api } from "../../../../convex/_generated/api";
@@ -15,6 +15,19 @@ type ProductionAssistanceClientRequest = Omit<
   "surface" | "conversationContext" | "learningTarget"
 >;
 
+/** Scoped adapters let mock surfaces reuse the production composer without live AI calls. */
+export type ProductionAssistanceServices = {
+  request: (request: ProductionAssistanceClientRequest) => Promise<ProductionAssistanceResult>;
+  transcribe: (audio: { base64Audio: string; mimeType: string }) => Promise<string>;
+};
+export const ProductionAssistanceServicesContext = createContext<ProductionAssistanceServices | null>(null);
+
+export function useProductionTranscription() {
+  const services = useContext(ProductionAssistanceServicesContext);
+  const action = useAction(api.platform.ai.interface.transcribe);
+  return services?.transcribe ?? action;
+}
+
 export function useProductionAssistance({
   learningProfileId,
   surface,
@@ -26,6 +39,7 @@ export function useProductionAssistance({
   conversationContext?: string;
   learningTarget?: string;
 }) {
+  const services = useContext(ProductionAssistanceServicesContext);
   const requestAction = useAction(
     api.domains.coaching.production_assistance_actions_interface.request,
   );
@@ -33,6 +47,7 @@ export function useProductionAssistance({
   return useCallback(async (
     request: ProductionAssistanceClientRequest,
   ): Promise<ProductionAssistanceResult> => {
+    if (services) return services.request(request);
     return await requestAction({
       learningProfileId,
       surface,
@@ -40,5 +55,5 @@ export function useProductionAssistance({
       learningTarget,
       ...request,
     });
-  }, [conversationContext, learningProfileId, learningTarget, requestAction, surface]);
+  }, [conversationContext, learningProfileId, learningTarget, requestAction, services, surface]);
 }

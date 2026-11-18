@@ -20,6 +20,7 @@ import {
   type AiUsage,
 } from "../observability/ai_telemetry_core";
 import { TTS_AUDIO_FORMAT } from "../../../src/platform/audio/encoding";
+import { conversationalPcmToMp3 } from "./speech_encoding";
 import {
   contextAwareMeaningPrompt,
   contextAwareMeaningSchema,
@@ -275,6 +276,7 @@ export async function structuredOutput<T extends z.ZodType>(
     timeoutMs?: number;
     maxRetries?: number;
     telemetryProperties?: Record<string, string | number | boolean>;
+    onUsage?: (usage: AiUsage | undefined) => void;
   },
 ): Promise<z.infer<T>> {
   const kind = options.model;
@@ -319,6 +321,7 @@ export async function structuredOutput<T extends z.ZodType>(
             `AI returned invalid structured output for ${options.name}`,
           );
         }
+        options.onUsage?.(langChainUsage(result.raw as LangChainResponse));
         return {
           response: result.raw as LangChainResponse,
           value: result.parsed as z.infer<T>,
@@ -851,3 +854,47 @@ export const generateSpeechFile = async (
   });
   return new Uint8Array(await response.arrayBuffer());
 };
+
+/** Conversational MP3 for Life. Keep provider credentials and execution here. */
+export async function generateConversationalSpeechFile(
+  text: string,
+  options: { voice: string; language: string },
+): Promise<Uint8Array> {
+  return await observeGeneration({
+    operation: "life_speech", provider: "openrouter",
+    model: SPECIALIZED_AI_MODELS.conversationalSpeech,
+    input: text,
+    modelParameters: { voice: options.voice, response_format: "pcm" },
+    properties: { "life.language": options.language },
+    baseUrl: "https://openrouter.ai/api/v1",
+  }, async () => {
+    // A client timeout falls back to browser speech while this request can still warm its cache.
+    const signal = AbortSignal.timeout(15_000);
+    const request = () => fetch("https://openrouter.ai/api/v1/audio/speech", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${getOpenRouterApiKey()}`, "Content-Type": "application/json" },
+      // The live Gemini adapter rejects MP3 even though the model page advertises it.
+      body: JSON.stringify({ model: SPECIALIZED_AI_MODELS.conversationalSpeech, input: text, voice: options.voice, response_format: "pcm" }),
+      signal,
+    });
+    let response = await request();
+    if (response.status === 429) {
+      await response.body?.cancel();
+      await new Promise(resolve => setTimeout(resolve, 300));
+      response = await request();
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => null) as { error?: { message?: unknown } } | null;
+      const detail = typeof body?.error?.message === "string" ? body.error.message.slice(0,400) : "Provider unavailable";
+      throw Object.assign(new Error(`Conversational speech failed (${response.status}): ${detail}`), { status: response.status });
+    }
+    if (!response.headers.get("content-type")?.startsWith("audio/")) throw new Error("Speech provider returned non-audio data");
+    const bytes = conversationalPcmToMp3(await response.arrayBuffer());
+    if (!bytes.length || bytes.length > 700_000) throw new Error("Speech audio has an invalid size");
+    return {
+      value: bytes, output: { format: "mp3", bytes: bytes.length },
+      completionId: response.headers.get("x-generation-id") ?? undefined,
+      httpStatus: response.status,
+    };
+  });
+}

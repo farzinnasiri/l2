@@ -107,6 +107,7 @@ export type WideEventType =
   | "omnipresent_coach_continue"
   | "proactive_l2_invitation"
   | "production_assistance"
+  | "life_episode_interaction"
   | "learning_plan_agreed"
   | "learning_plan_target_date_changed"
   | "learning_plan_restarted"

@@ -51,6 +51,29 @@ Production Assistance prompt operations are in
 - draft checking - identifies one consequential issue and an optional replacement
 - meaning expression - turns an intended meaning into level-appropriate language support
 
+## Life Episode experiment
+
+`convex/domains/life_episode/prompts/mission-turn.prompt.ts` composes the shared
+`naturalItalianSpeechPrompt` from `convex/platform/ai/prompts/natural-italian-speech.prompt.ts`
+with a pack character card, bounded per-learner character memory, daily mood,
+mission parameters, complication, permitted stage facts/outcomes, level band and
+recent conversation. The first generated station variant can add private
+character context; it cannot change the mission's mechanics or invent learner
+biography. Opening greetings use the same boundary and can recall confirmed
+previous purchases. The pure engine remains the referee.
+
+`memory-writer.prompt.ts` selects up to three exact learner quotes after a
+conversation. The store checks each quote against the saved transcript and
+bounds facts, open threads and episode logs. Confirmed names and purchases are
+saved deterministically; the memory prompt excludes health details from recall. The
+`lifeMemory` workload uses Gemini Flash Lite through the shared AI service.
+`lifeEncounterTurn` continues to use GPT-6.1 Terra at low effort. Latency and token
+usage are recorded with mission turn receipts and normal AI traces.
+
+The legacy `encounter-turn.prompt.ts` / `italian-neighborhood.prompt.ts` and old
+`life_episode.turn` action remain for the currently deployed frontend contract.
+New gameplay uses the mission action and pack-owned permissions instead.
+
 ## Scene Description
 
 Scene Description prompt operations are owned by `convex/domains/scene_description/prompts/`:
@@ -147,3 +170,7 @@ Appointment reminder copy is in `convex/domains/coach_access/prompts/`:
 
 - `convex/domains/practice_partners/prompts/partner.prompt.ts` - Partner biography, personal texting voice with examples, persona-preserving edits, and dated conversation policy. Creation saves an MBTI writing profile sampled from trait-compatible types, with variable axis strengths, then samples work, education, and adult age directions. GPT-6 Luna with high reasoning generates natural biographical prose. Friendship, romance, and colleague relationships have distinct setup and reply instructions. Replies use the saved profile, persona, user display name, local time, and full stored history as shared memory, with relationship familiarity inferred from actual exchanges. There is no compaction or separate memory or relationship state engine; recall is limited by model context capacity. Cosmetic edits retain the person and skip generation; trait edits preserve unaffected axes. Texts can show hesitation, disagreement, mood, slang, or affection without forced imperfections or question quotas. Texting rhythm does not schedule artificial delivery delays.
 - `convex/domains/coaching/prompts/production-assistance.prompt.ts` - private L2 Production Dock help for composing a message to a Partner.
+
+Life encounters also use the existing production-assistance prompt with surface
+`life_episode`, bounded recent dialogue and encounter context. It helps the learner
+write a reply to the in-world character and cannot advance the episode.

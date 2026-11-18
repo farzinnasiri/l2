@@ -12,7 +12,7 @@ import type { SensoryUIConfig } from "@/platform/sensory/sensory-ui/config/confi
 import type { SoundRole } from "@/platform/sensory/sensory-ui/config/sound-roles";
 import { SoundEffectsContextProvider } from "@/platform/sensory/sound-effects";
 import { L2_SOUND_FILES } from "@/platform/sensory/sensory-ui/config/l2-pack";
-import { decodeAudioData } from "@/platform/sensory/sensory-ui/config/engine";
+import { decodeAudioData, getAudioContext } from "@/platform/sensory/sensory-ui/config/engine";
 
 const SOUND_STORAGE_KEY = "l2-sound-effects-enabled";
 
@@ -59,11 +59,23 @@ function SoundEffectsBridge({
     // or close plays without a fetch delay.
     useEffect(() => {
         if (!enabled) return;
+        // Creating the audio engine takes ~150-300 ms on macOS. Create it (suspended) while the browser
+        // is idle after load; the first gesture then only resumes it and decodes, which is cheap, so it
+        // never lands on someone's first drag or key press in a game.
+        const idle = typeof window.requestIdleCallback === "function"
+            ? window.requestIdleCallback(() => { try { getAudioContext(); } catch { /* audio unavailable */ } }, { timeout: 3000 })
+            : window.setTimeout(() => { try { getAudioContext(); } catch { /* audio unavailable */ } }, 1500);
         const preload = () => {
+            window.removeEventListener("pointerdown", preload);
+            window.removeEventListener("keydown", preload);
             for (const file of L2_SOUND_FILES) void decodeAudioData(file).catch(() => undefined);
         };
-        window.addEventListener("pointerdown", preload, { once: true });
-        return () => window.removeEventListener("pointerdown", preload);
+        window.addEventListener("pointerdown", preload);
+        window.addEventListener("keydown", preload);
+        return () => {
+            if (typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idle); else window.clearTimeout(idle);
+            window.removeEventListener("pointerdown", preload); window.removeEventListener("keydown", preload);
+        };
     }, [enabled]);
 
     const playSound = useCallback((role: SoundRole) => {
