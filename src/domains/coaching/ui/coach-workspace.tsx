@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AudioLines, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Eye, Flag, Image as ImageIcon, Images, Languages, Loader2, MessageCircle, Plus, RotateCcw, Sparkles, Volume2, VolumeX, Wrench, X } from "lucide-react";
+import { ArrowUp, AudioLines, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Eye, Flag, Image as ImageIcon, Images, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider
 import { useAudioRecorder } from "@/platform/audio/use-audio-recorder";
 import { useRoleplayPace } from "@/domains/roleplay/client/use-roleplay-pace";
 import { useRoleplaySession } from "@/domains/roleplay/client/use-roleplay-session";
+import { LiveWaveform } from "@/platform/audio/live-waveform";
 import { convertBlobToBase64 } from "@/platform/audio/encoding";
 import type { CoachMessage, CoachMessageImage, CoachSession } from "@/domains/coaching/model";
 import type { RoleplayReview, RoleplayReviewTermCandidate } from "@/domains/roleplay/model";
@@ -66,8 +67,16 @@ import { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { withStableRenderKeys, coachMessageFromDoc, coachSessionFromView, shouldKeepLocalCoachMessages } from "@/domains/coaching/client/projections";
 import { roleplayMessageFromDoc } from "@/domains/roleplay/client/projections";
 import { SURFACE_CARD } from "@/constants/ui";
-import { COMPOSER_ATTACH_CLASS } from "@/domains/coaching/ui/composer-parts";
-import { ConversationComposer } from "@/domains/coaching/ui/conversation-composer";
+import {
+    COMPOSER_MIC_CLASS,
+    COMPOSER_ATTACH_CLASS,
+    COMPOSER_SEND_CLASS,
+    COMPOSER_SURFACE_CLASS,
+    COMPOSER_EMBEDDED_SURFACE_CLASS,
+    ComposerIdlePrompt,
+    ComposerLanguageCharacters,
+    ComposerSendReveal,
+} from "@/domains/coaching/ui/composer-parts";
 import { cn } from "@/lib/utils";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { calculateRoleplayPaceTargetMs } from "@/domains/roleplay/pace";
@@ -2311,6 +2320,22 @@ export function CoachWorkspace() {
         }, 0);
     }, []);
 
+    // Keep textarea height stable across input/value/layout changes
+    const resizeTextarea = useCallback(() => {
+        const el = textareaRef.current;
+        if (!el) return;
+
+        const maxHeight = 200;
+        el.style.height = "0px";
+        const nextHeight = Math.min(el.scrollHeight, maxHeight);
+        el.style.height = `${nextHeight}px`;
+        el.style.overflowY = el.scrollHeight > maxHeight ? "auto" : "hidden";
+    }, []);
+
+    useLayoutEffect(() => {
+        resizeTextarea();
+    }, [input, productionTemplate, resizeTextarea]);
+
     useEffect(() => {
         const previousTemplate = previousProductionTemplateRef.current;
         previousProductionTemplateRef.current = productionTemplate;
@@ -2325,6 +2350,15 @@ export function CoachWorkspace() {
         }, 0);
         return () => window.clearTimeout(timer);
     }, [productionTemplate]);
+
+    useEffect(() => {
+        const el = textareaRef.current;
+        if (!el || typeof ResizeObserver === "undefined") return;
+
+        const observer = new ResizeObserver(() => resizeTextarea());
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [resizeTextarea]);
 
     // ==========================================================================
     // Render
@@ -3410,23 +3444,25 @@ export function CoachWorkspace() {
                                 showNextStepAction={false}
                             />
                         )}
-                        <ConversationComposer
-                            value={input}
-                            onChange={setInput}
-                            onSend={handleSend}
-                            language={effectiveLanguage}
-                            inputRef={textareaRef}
-                            onInsertCharacter={(character) => handleInsertProductionText(character, false)}
-                            placeholder={isWelcome ? "" : isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : sceneDescriptionDockActive ? `Describe what you notice in ${langConfig.label}…` : isReadingLabSurfaceActive ? "Talk with L2 about this reading…" : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Say anything in ${effectiveLangConfig.label}…`}
-                            idlePrompt={isWelcome ? idlePrompt : undefined}
-                            embedded={showAdaptiveProductionDock || isRoleplayConversationActive || readingLabDockActive || sceneDescriptionDockActive}
-                            className={cn(hasReachedLimit && "pointer-events-none opacity-50")}
-                            layoutDependency={isWelcome}
-                            isRecording={isRecording} audioStream={audioStream} duration={duration}
-                            onVoice={handleVoiceClick} onCancelRecording={handleCancelRecording}
-                            processing={isProcessing} sending={isSending} loading={isLoadingSession}
-                            sendBlocked={isPreparingConversationImages || productionSendBlocked || hasReachedLimit}
-                            leading={<>
+                        <motion.div layout={reduceMotion ? false : "position"} layoutDependency={isWelcome}
+                            transition={{ layout: { duration: 0.28, ease: MOTION_EASE_OUT } }}
+                            className={cn(
+                            (showAdaptiveProductionDock || isRoleplayConversationActive || readingLabDockActive || sceneDescriptionDockActive)
+                                ? COMPOSER_EMBEDDED_SURFACE_CLASS : COMPOSER_SURFACE_CLASS,
+                            welcomeStyles.mobileComposer,
+                            hasReachedLimit && "pointer-events-none opacity-50",
+                        )}>
+                        {isRecording && audioStream ? (
+                            <div className="flex-1 px-4 h-[54px] flex items-center self-center">
+                                <LiveWaveform
+                                    audioStream={audioStream}
+                                    onStop={handleStopRecording}
+                                    onCancel={handleCancelRecording}
+                                    duration={duration}
+                                />
+                            </div>
+                        ) : (
+                            <>
                             {conversationImagesAllowed && (
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
@@ -3486,8 +3522,7 @@ export function CoachWorkspace() {
                                     onRemove={removePendingConversationImage}
                                 />
                             )}
-                            </>}
-                            templateEditor={productionTemplate ? (
+                            {productionTemplate ? (
                                 <ProductionTemplateField
                                     template={productionTemplate}
                                     draft={input}
@@ -3499,8 +3534,35 @@ export function CoachWorkspace() {
                                     onHintsShown={handleProductionTemplateHintsShown}
                                     onSend={handleSend}
                                 />
-                            ) : undefined}
-                            actions={<>
+                            ) : (
+                                <div className={cn("relative min-w-0 flex-1 self-center", welcomeStyles.composerWriting)}>
+                                <textarea
+                                    ref={textareaRef}
+                                    placeholder={isWelcome ? "" : isRoleplayConversationActive || isGuidedLearningConversationActive ? `Reply in ${langConfig.label}...` : sceneDescriptionDockActive ? `Describe what you notice in ${langConfig.label}…` : isReadingLabSurfaceActive ? "Talk with L2 about this reading…" : activeConversationFocus?.kind === "terms" ? activeConversationFocus.terms.length === 1 ? `Ask about “${activeConversationFocus.terms[0]?.term}”, or try using it...` : "Talk with L2 using these terms..." : activeConversationFocus?.hasPassage ? "Ask about this passage..." : activeConversationFocus?.kind === "reading" ? "Ask about this reading..." : `Say anything in ${effectiveLangConfig.label}…`}
+                                    aria-label="Message L2"
+                                    value={input}
+                                    onChange={(e) => {
+                                        setInput(e.target.value);
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                                            e.preventDefault();
+                                            handleSend();
+                                        }
+                                    }}
+                                    enterKeyHint="send"
+                                    lang={isRoleplayConversationActive || isGuidedLearningConversationActive || sceneDescriptionDockActive ? effectiveLanguage : undefined}
+                                    disabled={isProcessing || isLoadingSession}
+                                    className="block flex-1 bg-transparent dark:bg-transparent border-0 shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 appearance-none min-h-[54px] max-h-[200px] py-[15px] px-2 sm:px-6 min-w-0 text-[16px] leading-6 placeholder:text-muted-foreground/60 resize-none overflow-y-hidden w-full self-center"
+                                />
+                                {isWelcome && !input && <ComposerIdlePrompt text={idlePrompt} />}
+                                </div>
+                            )}
+                            </>
+                        )}
+
+                        {/* Actions Group */}
+                        <div className={cn("flex items-center gap-2 h-12 mb-[3px] pr-2 shrink-0", welcomeStyles.composerActions)}>
                             {FEATURES.SPEAKING_ENABLED && !catchUpConversation && language === "it" && learningProfileId && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !isSceneDescriptionActive && (
                                 <Button
                                     type="button"
@@ -3515,8 +3577,49 @@ export function CoachWorkspace() {
                                     <span>Speak with L2</span>
                                 </Button>
                             )}
-                            </>}
-                        />
+                            <ComposerLanguageCharacters
+                                language={effectiveLanguage}
+                                disabled={isProcessing || isSending || isLoadingSession || isRecording}
+                                onInsert={(character) => handleInsertProductionText(character, false)}
+                            />
+                            {/* Mic button */}
+                            <Button
+                                onClick={handleVoiceClick}
+                                size="icon"
+                                disabled={isProcessing || isSending}
+                                variant={isRecording ? "default" : "ghost"}
+                                className={cn(COMPOSER_MIC_CLASS, !isRecording && "hover:bg-muted")}
+                            >
+                                {isProcessing ? (
+                                    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                                ) : isRecording ? (
+                                    <Square className="h-4 w-4 fill-current" />
+                                ) : (
+                                    <Mic className="h-5 w-5 text-muted-foreground" />
+                                )}
+                                <span className="sr-only">
+                                    {isProcessing ? "Processing..." : isRecording ? "Stop dictating" : "Dictate a message"}
+                                </span>
+                            </Button>
+
+                            {/* Send button */}
+                            <ComposerSendReveal visible={Boolean(input.trim())}>
+                                        <Button
+                                            onClick={handleSend}
+                                            size="icon"
+                                            disabled={isProcessing || isRecording || isSending || isPreparingConversationImages || productionSendBlocked}
+                                            className={COMPOSER_SEND_CLASS}
+                                        >
+                                            {isSending ? (
+                                                <Loader2 className="h-5 w-5 animate-spin" />
+                                            ) : (
+                                                <ArrowUp className="h-6 w-6 stroke-[2.5px]" />
+                                            )}
+                                            <span className="sr-only">Send</span>
+                                        </Button>
+                            </ComposerSendReveal>
+                        </div>
+                        </motion.div>
                     </ConversationDockSurface>
                 </div>
             </motion.div>

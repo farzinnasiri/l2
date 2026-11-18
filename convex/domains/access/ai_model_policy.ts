@@ -12,7 +12,6 @@ export type AiTextWorkload =
   | "readingCoach"
   | "roleplayLive"
   | "lifeEncounterTurn"
-  | "lifeMemory"
   | "roleplayCoach"
   | "translation"
   | "meaningGeneration"
@@ -64,15 +63,6 @@ const TERRA_LOW = {
   reasoningEffort: "low",
 } as const satisfies AiModelRoute;
 
-// Life conversation turns: a person replying in real time. Without reasoning, Terra answers about a
-// second sooner, and it classified the referee's facts as accurately as low on our checks
-// (negations, broken Italian, injection attempts; see design-explorations/life-episode/perf).
-const TERRA_NONE = {
-  provider: "openai",
-  model: "gpt-6.1-terra",
-  reasoningEffort: "none",
-} as const satisfies AiModelRoute;
-
 const TERRA_MEDIUM = {
   provider: "openai",
   model: "gpt-6.1-terra",
@@ -96,8 +86,7 @@ export const STANDARD_AI_MODEL_POLICY = {
     guidedLearningLessonNotes: TERRA_LOW,
     readingCoach: TERRA_LOW,
     roleplayLive: TERRA_LOW,
-    lifeEncounterTurn: TERRA_NONE,
-    lifeMemory: { provider: "openrouter", model: "google/gemini-3.1-flash-lite" },
+    lifeEncounterTurn: TERRA_LOW,
     roleplayCoach: TERRA_LOW,
     translation: TERRA_LOW,
     meaningGeneration: TERRA_LOW,

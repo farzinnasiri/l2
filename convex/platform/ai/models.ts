@@ -18,7 +18,6 @@ export type {
 export const SPECIALIZED_AI_MODELS = {
   transcription: "gpt-4o-transcribe",
   speech: "gpt-4o-mini-tts",
-  conversationalSpeech: "google/gemini-3.8-flash-lite-tts",
   conversationRecallEmbedding: "text-embedding-3-small",
 } as const;
 

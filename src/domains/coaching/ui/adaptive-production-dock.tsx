@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { useAction } from "convex/react";
 import { CornerDownRight, Lightbulb, ScanText } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { api } from "../../../../convex/_generated/api";
 import type { L2Expression } from "@/platform/sensory/model";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
 import { useAudioRecorder } from "@/platform/audio/use-audio-recorder";
@@ -14,7 +16,7 @@ import {
   captureProductionAssistanceEvent,
   type ProductionAssistanceClientAction,
 } from "@/domains/coaching/client/production-assistance-observability";
-import { useProductionAssistance, useProductionTranscription } from "@/domains/coaching/client/use-production-assistance";
+import { useProductionAssistance } from "@/domains/coaching/client/use-production-assistance";
 import type {
   ProductionAssistanceIntent,
   ProductionAssistanceSurface,
@@ -168,7 +170,7 @@ export function AdaptiveProductionDock({
     conversationContext,
     learningTarget: targetLabel,
   });
-  const transcribeAudio = useProductionTranscription();
+  const transcribeAudio = useAction(api.platform.ai.interface.transcribe);
   const {
     isRecording,
     startRecording,
@@ -722,7 +724,7 @@ export function AdaptiveProductionDock({
         />
 
         {!activeTemplate && (inlineActions.length > 0 || showNextStepAction || showCheckAction || additionalAction) && (
-          <div className="col-span-2 ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 sm:col-auto sm:gap-1.5">
+          <div className="col-span-2 ml-auto flex shrink-0 items-center gap-1 sm:col-auto sm:gap-1.5">
             {inlineActions.map((action) => (
               <ProductionDockAction
                 key={action.label}

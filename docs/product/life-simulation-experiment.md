@@ -1,6 +1,6 @@
 # Life Simulation Experiment: "Sabato in Piazzetta"
 
-Status: implemented experiment, second iteration. Italian content pack only. Not connected to Practice selection,
+Status: experiment spec, v1. Italian only. Not connected to Practice selection,
 Learning Plan, Activity Evidence or SRS. Lives behind a feature flag at its own
 route.
 
@@ -37,17 +37,11 @@ A ringing phone, your own name called across a room, a second speaker breaking
 into a conversation. Space, time and consequences make that surprise real in a
 way a chat transcript cannot.
 
-## Scope
-
-The second iteration keeps the same bounded story and deterministic consequences,
-but replaces the fixed image and click destinations with a navigable tile world.
-This changes movement and asset composition, not the errands or AI authority.
-
-## Original designs considered
+## Two designs considered
 
 | | A. Diorama episode (chosen) | B. Open life sim |
 |---|---|---|
-| World | A bounded isometric neighborhood | Unbounded town generation |
+| World | One fixed isometric block, 5 hotspots, a fixed walk graph | Scrolling tile town, free movement, collision |
 | Time | Story beats with diegetic gates | Day clock, NPC schedules, needs |
 | Content | 3 authored Encounters, 2 Interruptions, 2 scripted micro-beats, seeded variants | Generated scenarios, inventory, relationships, multiple days |
 | AI | One bounded turn call per learner utterance | Planner, NPC agents, world generation |
@@ -72,7 +66,7 @@ them to the glossary unless the experiment graduates.
 
 ## The episode
 
-**Place:** *Piazzetta dei Limoni*, a sunny Saturday morning. Five places on a
+**Place:** *Piazzetta dei Limoni*, a sunny Saturday morning. Five hotspots on a
 loop of cobbled paths:
 
 1. **Casa**: the learner's ochre building, with a green door and an intercom. The avatar starts here.
@@ -139,7 +133,7 @@ Each move lights a chip on the end postcard the first time it is used.
 ### Deterministic consequences
 
 **Market**
-- The AI reports facts from the closed set `shopping:primary` and `shopping:secondary`. The Errand is done only when both are confirmed.
+- The AI reports facts from the closed set `item:pomodori` and `item:basilico`. The Errand is done only when both are confirmed.
 - If one item is missing, the Errand stays open and the stall stays active. Coming back gives Rita's line "Ancora qui? Cosa le serve?"
 - If the turn cap (8) is hit, Rita bags the tomatoes by default with the authored line "Le do i pomodori, va bene?" Basil stays open.
 
@@ -212,10 +206,11 @@ learner. Examples:
 
 ## AI responsibilities and bounded schema
 
-**The engine owns:** Errands, Encounter and Beat state machines, gates, Interruption triggers, timers and
+**The engine owns:** the world, avatar position, walk graph, hotspots and gates,
+Errands, Encounter and Beat state machines, Interruption triggers, timers and
 patience, Repair Move effects, turn caps, fallbacks, help ladder, seeds,
 consequences, completion and the postcard. It is pure TypeScript with
-serializable state and snapshot/restore. The client owns continuous world position, movement and collision.
+serializable state and snapshot/restore.
 
 **The AI owns** one thing: given the current Beat, it speaks as the cast and
 classifies the learner's utterance into closed enums.
@@ -233,11 +228,11 @@ Input, built by the engine:
 
 ```ts
 {
-  packId, encounterId, beatId, band, slowed: boolean, learnerName,
+  encounterId, beatId, band, slowed: boolean, learnerName,
   cast: [{ id, name, role, speakingStyle, privateFacts }],   // authored
   beatGoal: string,                                          // authored, English
   allowedMoves: LearnerMove[], allowedOutcomes: string[], allowedFacts: string[],
-  transcript: last 12 lines [{ speaker, text, translation }],
+  transcript: last 12 lines [{ speaker, it }],
   learnerUtterance: string, preclassifiedMove?: LearnerMove  // from local matcher
 }
 ```
@@ -246,12 +241,12 @@ Output (zod, strict):
 
 ```ts
 {
-  npcLines: Array<{ speakerId: CastId; text: string /* ≤ 25 words */; translation: string }>, // 1–2
+  npcLines: Array<{ speakerId: CastId; it: string /* ≤ 25 words */; en: string }>, // 1–2
   learnerMove: "answer_call" | "ask_identity" | "ask_wait" | "ask_slower" | "ask_repeat"
              | "not_understood" | "defer_callback" | "greeting" | "confirm" | "decline"
              | "request" | "provide_info" | "small_talk" | "closing" | "off_topic"
              | "unintelligible",
-  facts: string[],                 // subset of allowedFacts, e.g. "shopping:secondary"
+  facts: string[],                 // subset of allowedFacts, e.g. "item:basilico"
   proposedOutcome: string | null,  // must be in allowedOutcomes
   npcMood: "neutral" | "warm" | "impatient" | "confused",
   languageNote: { learnerSaid: string; better: string; why: string } | null
@@ -279,27 +274,35 @@ lot of the game feel. v1 does not use realtime or full-duplex voice.
 
 The world is the screen. Dialogue never replaces it.
 
-The world occupies the available viewport with a camera following the learner.
-Conversations use a bounded dock immediately below it. On phones the dock grows
-with its content while retaining a visible world above; incoming calls still
-use the full screen. Header, errands and controls use ordinary L2 surfaces.
+**Desktop and tablet landscape (≥ 1024px)**
 
-**Movement.** WASD and arrow keys walk continuously. A touch joystick provides
-the same controls on phones. Buildings, water and marked props block movement.
-Pointer destinations use a path around those obstacles. Approaching an entrance
-reveals **Talk**; E or the visible button starts the encounter. Selecting a
-building walks toward it and never teleports or automatically starts a dialogue.
-Zoom and a small map help navigate the larger neighborhood. Walking away from
-the market can trigger the courier call while the learner is in motion.
+```
+┌────────────────────────────────────────────────────────────┐
+│ [Errands card]                              [12:30] [🔊] │
+│                                                            │
+│              isometric block, full-bleed                   │
+│        (camera eases toward the active hotspot)            │
+│                                                            │
+│  ┌ NPC portrait + patience ring ─────────────┐   (L2 face) │
+│  │ "Mezzo chilo di pomodori?"   [▶ replay]   │             │
+│  │ [🎤 hold Space]  [type…]       [? help]   │             │
+│  └───────────────────────────────────────────┘             │
+└────────────────────────────────────────────────────────────┘
+```
 
-**Composer.** Chat, existing sessions and life encounters use the same
-`ConversationComposer`: expanding text, IME-safe Enter, Shift+Enter, language
-characters, dictation waveform, cancellation and explicit send. Life also uses
-the existing Adaptive Production Dock for next-step suggestions, checking,
-meaning-to-language help and fill-in frames. Assistance receives the current
-encounter and recent lines through the existing bounded context input. It has
-no authority to change the world. The learner edits and sends every suggestion.
-Chat-specific image attachments and conversation focus remain owned by Chat.
+**Phone (< 640px, portrait)**: the world takes the top ~58% and the camera
+follows the avatar. The Errands card collapses to a pill. The Encounter dock
+takes the bottom ~42%, with the mic button in thumb reach, keyboard behind a
+toggle, and help as an icon next to the L2 face. **An incoming call takes the
+full screen like a real phone**: caller "Numero sconosciuto", accept and
+decline buttons. Once answered, it shows a call timer, the caller ID card,
+mute, and the reply mic. On desktop the call slides up as a phone-shaped panel
+at the bottom right and the world dims.
+
+**Movement.** Tap or click a hotspot, or tap the ground near one, and the avatar
+walks the walk graph. On keyboard, Tab and arrow keys cycle hotspots and Enter
+walks. There is no free movement or collision. Hotspots show a soft ring and a
+name label in Italian. The active Errand's hotspot gets a small bouncing marker.
 
 **HUD.** The HUD uses L2 tokens: Inter, card surfaces, a single accent, the
 companion face. There are no coins, XP, stars or levels. Motion and sound follow
@@ -307,22 +310,39 @@ companion face. There are no coins, XP, stars or levels. Motion and sound follow
 
 ## Art direction
 
-A warm, restrained isometric neighborhood assembled from reusable SVG terrain,
-buildings, props and characters. Content packs own layout, palettes, appearances
-and labels. The original full-map painting and character atlas are removed.
-See `docs/product/life-episode-art.md` for the small asset contract. A new scene
-or building should require coordinates and pieces, not another painted map.
+The look is a cozy, premium indie isometric diorama, in the family of the
+reference farm image. It should be adult and warm rather than childish. The
+world is a painted Italian corner; the UI on top of it is calm L2. Use a warm
+Mediterranean palette: terracotta, ochre, cream plaster, sage and olive greens,
+with sky-blue accents. Late-morning light comes from the upper left, and the
+12:30 clock jump shifts to a slightly warmer grade with a CSS filter.
+Characters are small chibi-proportioned adults (about 3 heads tall) with clear
+silhouettes, plus bust portraits in the same style for the dock.
+
+**Asset list for the parent agent:** 1 block background at 3840×2160, with no
+text and no people. 1 optional transparent foreground layer for tree and
+awning occlusion. 1 avatar sprite set (idle and walk, 2 directions, mirrored for
+the other 2). 4 NPC sprites with 4 matching bust portraits (Rita, Davide, Nino,
+Chiara). Prop sprites for the parcel, the plate and the shopping bag. Place
+names and signs are rendered in the DOM, not baked into the art.
+
+**Recommended background prompt:**
+
+> True isometric (2:1) cozy diorama of a single small Italian neighborhood block on a sunny Saturday morning, floating on a soft cream background with ~8% empty margin, 16:9, 3840×2160. Premium indie cozy-game illustration: clean soft shapes, gentle ambient occlusion, subtle painterly texture, crisp edges. Center: a small cobblestone piazzetta with a round stone fountain and a lemon tree in a large terracotta pot. Top-left: a three-storey ochre apartment building with green wooden shutters, flower-box balconies, a dark green front door with a brass intercom panel and two stone steps. Top-right: a trattoria with a terracotta tile roof, a burgundy-and-cream awning, three small outdoor tables with checkered cloths and wicker chairs. Bottom-left: a fruit and vegetable market stall with a green-and-white striped awning, crates of red tomatoes, potted basil, lemons and zucchini. Bottom-right: a small green newspaper kiosk and a wooden bench under a plane tree. Wide, clear cobblestone paths connect all five places in a loop, with open walkable space in front of every doorway and stall. Warm Mediterranean palette of terracotta, ochre, cream plaster, sage and olive greens, soft sky-blue accents; late-morning light from the upper left with soft long shadows. No people, no animals, no vehicles, no text or lettering on signs, no UI, no logos. Calm, adult, lived-in mood.
+
+Generate the sprites with the same style sentence and lighting, on transparent
+backgrounds.
 
 ## States
 
 - **Episode:** `intro → exploring → in_encounter → (interruption) → … → ending → postcard`. Pausing is available from any state.
 - **Encounter:** `approaching → npc_speaking → awaiting_learner (patience running) → resolving → beat_complete | encounter_complete`.
 - **Call:** `ringing → answered_waiting (Davide silent until the learner speaks) → in_call → ended | missed → voicemail`.
-- **Loading:** walking covers the latency of starting an Encounter. During an AI turn, the NPC shows a "…" bubble above the character, or line hiss on the phone. The patience timer is paused while the engine waits.
+- **Loading:** walking covers the latency of starting an Encounter. During an AI turn, the NPC shows a "…" bubble on the sprite, or line hiss on the phone. The patience timer is paused while the engine waits.
 - **Learner with no Italian profile:** "This episode is Italian-only for now." and a link back.
 - **Mic denied or unavailable:** the keyboard becomes primary. Nothing else changes.
 - **Sound off:** captions are forced on everywhere, including calls, and the ringtone becomes a visual vibration. The episode stays complete with no sound.
-- **Reduced motion:** direct movement and the following camera remain functional; decorative walking and ring animations stop. Patience uses a segmented bar.
+- **Reduced motion:** the avatar jumps between nodes with a fade, there is no camera easing, and the patience ring becomes a segmented bar.
 
 ## Retry and completion
 
@@ -353,7 +373,7 @@ Excluded from v1:
 ## Acceptance criteria
 
 1. With the flag on, an authenticated Italian learner can open `/life` and play from the intro to the postcard on desktop and on a 390px-wide phone, with no horizontal scroll.
-2. The avatar walks to all five places using keyboard, pointer paths or touch controls, respects collision and interacts only nearby. The Trattoria refuses entry with Nino's line until the parcel and call are resolved and the clock has jumped.
+2. The avatar walks between all five hotspots by pointer and by keyboard. The Trattoria refuses entry with Nino's line until the parcel and call are resolved and the clock has jumped.
 3. The phone rings on the first walk after the market, or 45s after the start. A missed call, `defer_callback`, patience running out, `agreed_arrive_now` and `agreed_neighbor` each lead to the parcel consequence in the table, and every branch completes the parcel Errand.
 4. Each of the six Repair Moves, said or typed in a common variant, produces its deterministic effect before or without an AI call. `ask_repeat` replays the line locally; `ask_slower` makes later NPC audio slower.
 5. Staying silent in an Encounter drains patience according to the band, and Repair Moves do not. During an Interruption, the coach's freeze nudge appears once.
@@ -375,65 +395,3 @@ Excluded from v1:
 
 - `DESIGN.md` is calm and restrained, and says the sound system fetches no audio files. This episode needs illustrative world art and a diegetic ringtone. The proposal: treat world art and world audio as content inside the experiment, keep the HUD on L2 tokens, and refresh `DESIGN.md` only if the experiment graduates.
 - Whether Encounter turns count against the coach usage budget. Default to whatever roleplay turns do.
-
-## Implementation decisions
-
-- Direct authenticated route `/life`, enabled by `FEATURES.LIFE_EPISODE_ENABLED`.
-  It has no navigation or Practice entry. An Italian Learning Profile is required.
-- `life_episode_turn` is an ephemeral Coach Access capability. It uses the same
-  availability and `roleplay_turn` AI budget as Roleplay without creating a
-  durable Coach Session or saving the game. Failed generations release their claim.
-- Repair actions and parcel collection run locally. General replies use the
-  bounded turn action. The shared AI service handles its normal provider fallback;
-  a failed turn offers an explicit retry and an authored suggested-line path.
-- Voice is record, transcribe, review, send. The transcript never sends itself.
-  NPC speech uses the shared player and persistent cache, including the telephone
-  filter. The incoming-call cue reuses the semantic notification sound.
-- The world uses SVG pieces and a small shared collision grid with bounded pathfinding.
-  No graphics/game package was added. Positions stay local and reset for a new day.
-  Terrain is memoized; movement updates the player, camera and depth ordering.
-- Chat and this experiment now use one shared composer. Existing production help
-  remains on its normal authenticated, traced and budgeted backend path.
-- Timers pause while the learner writes, focuses the composer/help, records,
-  listens, waits for AI, hides the tab or opens Pause.
-- The one authored parcel beat accepts a name or acknowledgment and has a bounded
-  fallback. With sound off all dialogue and English glosses remain visible.
-- Engine and action tests cover consequence branches, model-output boundaries,
-  ownership, Coach Access, duplicate turn IDs and failed-turn accounting. Browser
-  QA uses the existing development test identity and normal Coach Schedule UI.
-
-## Language and world boundary
-
-Italian is the first content pack, not an engine assumption. `EpisodePack` in
-`src/domains/life-episode/episode-pack.ts` supplies the target language and text
-direction, cast, entrances, tile layout, building pieces and palettes, authored dialogue and help,
-repair matching, explicit offline replies, timers, caps and seed variation.
-`packs/italian-neighborhood.ts` owns the current episode's content; `packs/index.ts`
-selects only registered packs for the active Learning Language. Unavailable
-languages show an honest unavailable state rather than borrowing Italian content.
-
-The engine keeps the bounded neighborhood structure: grocery shopping, parcel
-routing, a call and a restaurant interruption. Its state uses role IDs such as
-`courier` and `restaurant`, `text` / `translation`, and neutral shopping facts.
-A new language can replace the world and tune the existing rules without
-rewriting these transitions. A fundamentally different game loop would be a
-separate product decision; v1 is not a generic game-building framework.
-
-Cultural facts and human-editable AI policy live in the backend pack prompt
-(`prompts/italian-neighborhood.prompt.ts`). The shared turn prompt uses the
-server-selected pack, validates its language against the owned Learning Profile,
-and retains the same closed outcomes. TTS follows the pack language; transcription
-follows the matching profile. A non-shipped Japanese contract probe tests another
-script, timing and seed configuration against the same engine.
-
-Review fixes: mixed repair-and-agreement replies preserve the earned outcome;
-a draft counts as learner activity; captions inside calls have an independent
-preference; missed-call headers and the final quiet-moment count reflect state.
-
-Second-iteration verification: collision/path tests visit every entrance and cover
-water, buildings, boundaries and added map rows. A live 390px browser playthrough
-completed shopping, answered the walking interruption, collected the parcel at
-home, accepted the colleague and ordered lunch. Keyboard walking, pointer paths,
-joystick dragging, accent insertion, live draft checking and contextual help
-were exercised. No page errors or horizontal overflow were observed. Physical
-microphone input and mobile hardware were not part of that check.

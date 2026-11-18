@@ -124,12 +124,6 @@ import type * as domains_learning_profile_preparation_actions_interface from "..
 import type * as domains_learning_profile_preparation_interface from "../domains/learning_profile/preparation_interface.js";
 import type * as domains_learning_profile_projection from "../domains/learning_profile/projection.js";
 import type * as domains_life_episode_actions_interface from "../domains/life_episode/actions_interface.js";
-import type * as domains_life_episode_commands from "../domains/life_episode/commands.js";
-import type * as domains_life_episode_interface from "../domains/life_episode/interface.js";
-import type * as domains_life_episode_memory from "../domains/life_episode/memory.js";
-import type * as domains_life_episode_mission_actions_interface from "../domains/life_episode/mission_actions_interface.js";
-import type * as domains_life_episode_speech_actions_interface from "../domains/life_episode/speech_actions_interface.js";
-import type * as domains_life_episode_tables from "../domains/life_episode/tables.js";
 import type * as domains_practice_actions_interface from "../domains/practice/actions_interface.js";
 import type * as domains_practice_coach_context from "../domains/practice/coach_context.js";
 import type * as domains_practice_interface from "../domains/practice/interface.js";
@@ -197,7 +191,6 @@ import type * as platform_ai_reading_generation from "../platform/ai/reading_gen
 import type * as platform_ai_reading_import from "../platform/ai/reading_import.js";
 import type * as platform_ai_reading_lab from "../platform/ai/reading_lab.js";
 import type * as platform_ai_service from "../platform/ai/service.js";
-import type * as platform_ai_speech_encoding from "../platform/ai/speech_encoding.js";
 import type * as platform_notifications_catch_up_email from "../platform/notifications/catch_up_email.js";
 import type * as platform_notifications_coach_appointment_email from "../platform/notifications/coach_appointment_email.js";
 import type * as platform_notifications_email from "../platform/notifications/email.js";
@@ -339,12 +332,6 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_profile/preparation_interface": typeof domains_learning_profile_preparation_interface;
   "domains/learning_profile/projection": typeof domains_learning_profile_projection;
   "domains/life_episode/actions_interface": typeof domains_life_episode_actions_interface;
-  "domains/life_episode/commands": typeof domains_life_episode_commands;
-  "domains/life_episode/interface": typeof domains_life_episode_interface;
-  "domains/life_episode/memory": typeof domains_life_episode_memory;
-  "domains/life_episode/mission_actions_interface": typeof domains_life_episode_mission_actions_interface;
-  "domains/life_episode/speech_actions_interface": typeof domains_life_episode_speech_actions_interface;
-  "domains/life_episode/tables": typeof domains_life_episode_tables;
   "domains/practice/actions_interface": typeof domains_practice_actions_interface;
   "domains/practice/coach_context": typeof domains_practice_coach_context;
   "domains/practice/interface": typeof domains_practice_interface;
@@ -412,7 +399,6 @@ declare const fullApi: ApiFromModules<{
   "platform/ai/reading_import": typeof platform_ai_reading_import;
   "platform/ai/reading_lab": typeof platform_ai_reading_lab;
   "platform/ai/service": typeof platform_ai_service;
-  "platform/ai/speech_encoding": typeof platform_ai_speech_encoding;
   "platform/notifications/catch_up_email": typeof platform_notifications_catch_up_email;
   "platform/notifications/coach_appointment_email": typeof platform_notifications_coach_appointment_email;
   "platform/notifications/email": typeof platform_notifications_email;

@@ -351,31 +351,6 @@ Shared Dialog, AlertDialog, DropdownMenu, Select, Tabs, Switch, and pagination p
 
 Sound is globally optional and never used on hover, every keystroke, or decorative motion. Reduced motion is a visual preference and does not mute sound; the learner's own sound setting is the only switch (`reducedMotion: "force-on"` in the L2 Sensory UI config). Hero roles are explicitly enabled for practice completion, completed reading imports, and onboarding completion.
 
-Spoken content uses the shared TTS player and cache. Its optional telephone
-filter narrows speech to 300–3400 Hz for in-world calls; it does not alter the
-interface sound pack. Episode environments are content assembled from reusable
-terrain, building, prop and character pieces; navigation and collision use world
-coordinates. Keep controls on L2 surfaces and typography. The camera follows
-continuous movement. Drag the world to orbit, wheel or pinch to zoom, and use a
-short stationary tap to walk. Movement follows the live camera heading; after
-walking begins, the view gently returns behind the learner. Conversation and
-call framing temporarily take over and retain the exploration orbit. Reduced
-motion cuts camera changes. Conversations occupy a bounded dock adjoining the
-world on phones. Chat and session surfaces reuse `ConversationComposer`, with optional
-surface-specific actions supplied by their owner. Muting an episode keeps captions on.
-
-Spatial episode UI uses raised paper and Inter, with the learner accent on navigation and interaction marks. Speech and call content share world anchors and clamp clear of the HUD and measured composer. The production dock stays screen-fixed. Concealed phone speech stays outside the accessibility tree until explicitly revealed; reveal and replay remain reachable without sound. Speech-generation pending stays in the existing replay icon, with `aria-busy` and a quiet opacity pulse; reduced motion uses dimming only. Patience hugs the in-world speaker’s hair as a thin halo arc, separate from speech; low patience uses the learning-warning token. Spatial panels and the companion avoid projected character bounds as well as each other.
-
-World signage stays quiet: show nearby place signs or the on-screen current target, and hide lower-priority labels when projected bounds overlap speech, people or other signs. District names appear briefly on entry. Physical scenery uses its city palette; reconstructed light uses a translucent additive learner accent with a surface rim, rather than wireframe edges. Decorative scans and traffic freeze with reduced motion and avoid off-screen React updates.
-
-Keep conversation approaches free of tall furniture. During talk and phone framing, static scenery that crosses the camera's sight line yields locally to the person in focus; the rest of the city remains solid. This clearance also applies inside merged scenery batches.
-
-The episode phone holds a compact daily mission board; selecting a mission sets
-the world wayfinder. Wallet and bag reflect completed transactions, while the
-postcard uses actual missions and learner phrases. Persistent-day conflicts
-use an authored explanation with a “Reload saved day” action. Never display
-raw backend exception text, internal paths or request identifiers in the game.
-
 Everyday 1000 uses milestone sound only for starting the Journey, unlocking a new band, and completing the full Journey. Its daily ten-Term session keeps the normal Practice completion cue, and full-Journey completion replaces that cue rather than layering a second sound over it. Activation and unlock failures use the recoverable error role alongside visible feedback. Discovery, automatic Today Activity insertion, progress rendering, and eligibility changes remain silent; shared Dialog and Tabs primitives continue to own their structural cues.
 
 ### Signature Motion Moments

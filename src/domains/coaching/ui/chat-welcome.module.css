@@ -404,6 +404,13 @@
   /* Phone composer: writing (and any tray, waveform or template) owns a
      full-width row; attach and actions share the row beneath it. Used for
      Home and every active conversation so drafting never collapses. */
+  .mobileComposer { display: flex; flex-wrap: wrap; align-items: center; padding: 4px 8px 6px; border-radius: 24px; }
+  .mobileComposer > * { flex: 1 1 100%; min-width: 0; }
+  .mobileComposer > button { flex: 0 0 44px; order: 1; margin: 0; width: 44px; height: 44px; }
+  .composerWriting { width: 100%; }
+  .composerWriting textarea { min-height: 48px; padding: 12px 8px; }
+  .mobileComposer > .composerActions { flex: 1 1 auto; order: 2; justify-content: flex-end; gap: 2px; height: 44px; margin: 0; padding: 0; }
+  .composerActions button { min-height: 44px; }
   /* Three equal columns that can never exceed the row, however long a label. */
   .learningActions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding-top: 2px; padding-bottom: 0; }
   .learningActions > button, .learningActions > a { min-width: 0; min-height: 52px; padding-inline: 6px; box-shadow: none; border-color: transparent; font-size: 12px; white-space: normal; text-align: center; line-height: 1.2; }

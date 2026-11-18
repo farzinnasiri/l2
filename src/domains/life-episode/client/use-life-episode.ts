@@ -1,186 +1,158 @@
 "use client";
 
-import { createDraftStore } from "./draft-store";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createEpisode, episodeReducer } from "../engine";
-import type { Episode, EpisodeEvent } from "../model";
-import { createWideEvent } from "@/platform/observability/wide-events";
+import { useAction } from "convex/react";
+import { api } from "../../../../convex/_generated/api";
+import type { Id } from "../../../../convex/_generated/dataModel";
+import { createEpisode, detectRepair, episodeReducer } from "../engine";
+import type { EpisodeEvent, Move, TurnResult } from "../model";
+import { posthog } from "@/platform/observability/posthog";
+import { useTTS } from "@/platform/audio/tts-context";
+import { Speed } from "@/platform/audio/model";
+import { convertBlobToBase64 } from "@/platform/audio/encoding";
 import { useAudioRecorder } from "@/platform/audio/use-audio-recorder";
 import { useSoundEffects } from "@/platform/sensory/sound-effects";
-import { missionFor, type EpisodePack } from "../episode-pack";
-import type { EpisodeServices } from "./mock-services";
-import { episodeServiceError } from "./errors";
-import { useEpisodeVoice } from "./use-episode-voice";
+import { deliveryLine } from "../content";
 
-/** Owns the deterministic episode plus the transient UI state around it. AI and transcription arrive through `services`. */
-export function useLifeEpisode(pack: EpisodePack, services: EpisodeServices, proficiency: number) {
-  const [state, setState] = useState(() => createEpisode(pack, 1, proficiency));
-  const stateRef = useRef(state);
-  const pendingEvents = useRef<EpisodeEvent[]>([]);
-  const [loading, setLoading] = useState(Boolean(services.load));
-  const [saving, setSaving] = useState(false);
+export function useLifeEpisode(learningProfileId: Id<"learningProfiles">, proficiency: number) {
+  const [state, setState] = useState(() => createEpisode(1, proficiency));
+  const [episodeId, setEpisodeId] = useState(() => crypto.randomUUID());
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
-  const [needsReload, setNeedsReload] = useState(false);
-  const serviceError = useCallback((failure: unknown) => {
-    const friendly = episodeServiceError(failure);
-    setError(friendly.message); setNeedsReload(friendly.reload);
-  }, []);
-  const [captions, setCaptions] = useState(false);
-  const [draftStore] = useState(createDraftStore);
-  const [hasDraft, setHasDraft] = useState(false);
-  const setDraftState = useCallback((next: string | ((current: string) => string)) => {
-    const value = typeof next === "function" ? next(draftStore.get()) : next;
-    draftStore.set(value); setHasDraft(Boolean(value.trim()));
-  }, [draftStore]);
-  const [lastReply, setLastReply] = useState<{ text: string; at: number } | null>(null);
-  const episodeIdRef = useRef<string | null>(null);
-  useEffect(() => { episodeIdRef.current = crypto.randomUUID(); }, [state.attempt]);
-  const track = useCallback((action: string, outcome: "success" | "error" = "success") => {
-    const event = createWideEvent("life_episode_interaction")
-      .set("event.source", "client").set("episode.action", action).set("episode.pack", pack.id)
-      .set("episode.session_id", episodeIdRef.current ?? "starting").set("episode.mock", services.mode !== "real")
-      .set("episode.encounter", state.encounter?.id ?? "none").set("episode.phase", state.phase);
-    if (outcome === "success") event.success().emit(); else event.failure("Episode service failed").emit();
-  }, [pack.id, state.encounter?.id, state.phase, services.mode]);
-  useEffect(() => {
-    if (state.phase === "ringing" || state.phase === "resolved" || state.phase === "postcard") track(state.phase);
-  }, [state.phase, track]);
+  const [fallback, setFallback] = useState(false);
+  const [captions, setCaptions] = useState(true);
+  const [draft, setDraft] = useState("");
+  const [moving, setMoving] = useState(false);
   const request = useRef(0);
   const locked = useRef(false);
+  const movement = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const turn = useAction(api.domains.life_episode.actions_interface.turn);
+  const transcribe = useAction(api.platform.ai.interface.transcribe);
   const recorder = useAudioRecorder();
   const { cancelRecording } = recorder;
-  const voice = useEpisodeVoice(pack, episodeIdRef, services.mode === "mock");
-  const { speak, stop } = voice;
+  const tts = useTTS();
+  const { play, prefetch, stop, isLoading, isPlaying } = tts;
   const { enabled: sound, setEnabled: setSound, playSound } = useSoundEffects();
-  const restore = useCallback((next: Episode) => { stateRef.current = next; setState(next); }, []);
-  const dispatch = useCallback((event: EpisodeEvent) => {
-    const next = episodeReducer(pack, stateRef.current, event);
-    if (next === stateRef.current) return;
-    if (services.checkpoint && event.type !== "npc_greeting" && !(event.type === "reply" && event.result)) {
-      // Consecutive keystrokes reset the same clock. Keep a checkpoint atomic and bounded.
-      if (event.type !== "draft_activity" || pendingEvents.current.at(-1)?.type !== "draft_activity") pendingEvents.current.push(event);
-    }
-    restore(next);
-  }, [pack, restore, services]);
-  const flush = useCallback(async () => {
-    if (!services.checkpoint || !pendingEvents.current.length) return;
-    const events = pendingEvents.current.splice(0);
-    setSaving(true);
-    try { await services.checkpoint(events); }
-    catch (error) { pendingEvents.current.unshift(...events); throw error; }
-    finally { setSaving(false); }
-  }, [services]);
-  useEffect(() => {
-    if (!services.load) return;
-    let cancelled = false;
-    services.load().then(next => { if (!cancelled) { pendingEvents.current = []; restore(next); setLoading(false); } }).catch(() => { if (!cancelled) { setError("Couldn't load your day. Reload to try again."); setNeedsReload(true); } });
-    return () => { cancelled = true; };
-  }, [services, restore]);
-  // Persist at game checkpoints and every two active minutes, never per frame or keystroke.
-  useEffect(() => {
-    if (loading) return;
-    void flush().catch(serviceError);
-  }, [state.phase, state.day, loading, flush, serviceError]);
-  useEffect(() => {
-    if (loading) return;
-    const save = () => { if (!document.hidden) void flush().catch(serviceError); };
-    const timer = setInterval(save, 120000);
-    const hidden = () => { if (document.hidden) void flush().catch(() => undefined); };
-    document.addEventListener("visibilitychange", hidden);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", hidden); };
-  }, [flush, loading, serviceError]);
-  const greetingRequest = useRef("");
-  useEffect(() => {
-    const e = state.encounter;
-    if (!services.greeting || !e || e.greeted || loading || state.phase !== "encounter" || greetingRequest.current === e.runId) return;
-    greetingRequest.current = e.runId;
-    locked.current = true; setBusy(true);
-    const token = ++request.current;
-    void (async () => {
-      try {
-        await flush();
-        const result = await services.greeting!({ pack, state: stateRef.current, utterance: "" });
-        if (token !== request.current) return;
-        if (result.savedState) restore(result.savedState); else dispatch({ type: "npc_greeting", result });
-      } catch (failure) { if (token === request.current) serviceError(failure); }
-      finally { if (token === request.current) { locked.current = false; setBusy(false); } }
-    })();
-  }, [state.phase, state.encounter, services, loading, flush, pack, restore, dispatch, serviceError]);
+  const dispatch = useCallback((event: EpisodeEvent) => setState(s => episodeReducer(s, event)), []);
 
-  // Time is active time: hidden tabs, menus, speech, recording and pending turns never consume patience.
+  // Time is active time: hidden tabs, menus, audio, recording, travel and AI never consume patience.
   useEffect(() => {
-    if (needsReload || loading || paused || busy || working || voice.speaking || voice.pending || recorder.isRecording || hasDraft) return;
-    const timer = setInterval(() => { if (!document.hidden) dispatch({ type: "tick", ms: 250 }); }, 250);
+    if (paused || busy || moving || isLoading || isPlaying || recorder.isRecording) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) dispatch({ type: "tick", ms: 250 });
+    }, 250);
     return () => clearInterval(timer);
-  }, [needsReload, loading, paused, busy, working, voice.speaking, voice.pending, recorder.isRecording, hasDraft, dispatch]);
+  }, [paused, busy, moving, isLoading, isPlaying, recorder.isRecording, dispatch]);
 
   const prompt = state.encounter?.prompt;
-  const call = missionFor(pack, state.encounter?.missionId)?.kind === "event";
-  const slow = (state.encounter?.slowed ?? false) || state.band === "low";
-  const active = (state.phase === "encounter" || state.phase === "resolved") && (!services.greeting || state.encounter?.greeted || Boolean(error));
-  const replay = useCallback(() => { if (prompt && sound && !paused && !recorder.isRecording) speak(prompt.text, { speaker: prompt.speaker, slow: true, phone: call }); }, [prompt, sound, paused, recorder.isRecording, speak, call]);
+  const promptText = prompt?.it;
+  const call = state.encounter?.id === "call";
+  const slowed = state.encounter?.slowed ?? false;
+  const active = state.phase === "encounter" || state.phase === "resolved";
+  const speed = slowed || state.band === "low" ? Speed.Slow : Speed.Normal;
+  const replay = useCallback(() => {
+    if (prompt && sound) void play(prompt.it, { languageOverride: "Italian", speedOverride: speed, telephone: call });
+  }, [prompt, sound, play, speed, call]);
 
   useEffect(() => {
-    if (active && sound && !paused && !recorder.isRecording && prompt?.text) speak(prompt.text, { speaker: prompt.speaker, slow, phone: call });
+    if (active && sound && !paused && promptText) void play(promptText, { languageOverride: "Italian", speedOverride: speed, telephone: call });
     return () => stop();
-  }, [active, sound, paused, recorder.isRecording, state.encounter?.id, prompt?.text, prompt?.speaker, slow, call, speak, stop]);
+  }, [active, sound, paused, promptText, speed, call, play, stop]); // One voiced beat, independent of timer ticks.
+
+  // Warm the important authored openings through the app's existing persistent speech cache.
+  useEffect(() => {
+    if (state.phase !== "exploring" || !sound || state.callTriggered) return;
+    void prefetch(deliveryLine(state.seed).it, { languageOverride: "Italian", speedOverride: Speed.Slow });
+  }, [state.phase, state.callTriggered, state.seed, prefetch, sound]);
 
   useEffect(() => {
     if (state.phase !== "ringing" || !sound || paused) return;
     playSound("notification.info");
-    const timer = setInterval(() => { if (!document.hidden) playSound("notification.info"); }, 2600);
+    const timer = setInterval(() => { if (!document.hidden) playSound("notification.info"); }, 3000);
     return () => clearInterval(timer);
   }, [state.phase, sound, paused, playSound]);
 
-  useEffect(() => { if (state.phase === "resolved" && sound) playSound("notification.success"); }, [state.phase, sound, playSound]);
-  useEffect(() => { if (state.phase === "postcard") playSound("hero.complete"); }, [state.phase, playSound]);
+  const lastOutcome = useRef<string | null>(null);
+  useEffect(() => {
+    if (state.phase !== "resolved" || !state.encounter) { lastOutcome.current = null; return; }
+    const key = `${episodeId}:${state.encounter.id}:${state.outcome}:${state.revision}`;
+    if (lastOutcome.current === key) return;
+    lastOutcome.current = key;
+    posthog.capture("life_encounter_completed", {
+      episodeId, encounterId: state.encounter.id, outcome: state.outcome,
+      turns: state.encounter.turn, silenceTicks: state.silenceTicks,
+      repairMoves: state.repairMoves, maxHelpLevel: state.encounter.maxHelp,
+    });
+    if (state.encounter.id === "call") posthog.capture("life_call_resolved", { episodeId, outcome: state.callOutcome });
+  }, [state, episodeId]);
+
+  const completed = useRef<string | null>(null);
+  useEffect(() => {
+    if (state.phase !== "postcard" || completed.current === episodeId) return;
+    completed.current = episodeId;
+    posthog.capture("life_episode_completed", {
+      episodeId, durationS: Math.round(state.elapsedMs / 1000), seed: state.seed, attempt: state.attempt,
+      callOutcome: state.callOutcome, company: state.company, items: state.items,
+      silenceTicks: state.silenceTicks, repairMoves: state.repairMoves, maxHelpLevel: state.maxHelp,
+    });
+    playSound("hero.complete");
+  }, [state, episodeId, playSound]);
 
   const resetTransient = useCallback(() => {
     request.current += 1; locked.current = false;
-    setBusy(false); setError(""); setDraftState(""); setLastReply(null);
+    if (movement.current) clearTimeout(movement.current);
+    setMoving(false); setBusy(false); setError(""); setFallback(false); setDraft("");
     stop(); cancelRecording();
-  }, [stop, cancelRecording, setDraftState]);
+  }, [stop, cancelRecording]);
+
+  useEffect(() => () => {
+    request.current += 1;
+    if (movement.current) clearTimeout(movement.current);
+  }, []);
 
   function restart() {
     resetTransient();
-    if (stateRef.current.phase === "postcard") dispatch({ type: "next_day" });
-    else if (!services.load) restore(createEpisode(pack, stateRef.current.seed + 1, proficiency, stateRef.current.attempt + 1));
-    else return;
-    setPaused(false);
+    setState(s => createEpisode(s.seed + 1, proficiency, s.attempt + 1));
+    setEpisodeId(crypto.randomUUID()); setPaused(false);
   }
 
-  async function send(text = draftStore.get()) {
+  async function send(text = draft, modality: "text" | "voice" = "text", useAuthored = false) {
     const e = state.encounter;
     const content = text.trim();
-    if (!e || state.phase !== "encounter" || !content || locked.current || paused || needsReload) return;
+    if (!e || state.phase !== "encounter" || !content || locked.current || paused) return;
     stop(); setError("");
-    setLastReply({ text: content, at: Date.now() });
-    const local = pack.detectRepair(content);
-    if (local) {
-      dispatch({ type: "reply", text: content });
+    const local = detectRepair(content);
+    const callOnly: Move[] = ["answer_call", "ask_identity", "defer_callback"];
+    if ((local && (!callOnly.includes(local) || e.id === "call")) || e.id === "parcel" || useAuthored) {
+      dispatch({ type: "reply", text: content, offline: true });
       if (local === "ask_repeat") replay();
-      setDraftState(current => current.trim() === content ? "" : current);
+      setDraft(current => current.trim() === content ? "" : current);
+      if (local) posthog.capture("life_repair_used", { episodeId, encounterId: e.id, move: local, inputModality: modality });
+      setFallback(false);
       return;
     }
     const token = ++request.current;
     locked.current = true; setBusy(true);
-    setDraftState(current => current.trim() === content ? "" : current);
+    const args = {
+      learningProfileId, episodeId, turnId: crypto.randomUUID(), encounterId: e.id, beat: e.beat,
+      slowed: e.slowed, seed: state.seed, name: state.name, items: state.items,
+      history: e.lines.slice(-12), utterance: content,
+    };
     try {
-      track("turn_requested");
-      await flush();
-      const result = await services.turn({ pack, state, utterance: content });
+      const result = await turn(args);
       if (request.current !== token) return;
-      track("turn_completed");
-      if (result.savedState) restore(result.savedState);
-      else dispatch({ type: "reply", text: content, result });
-    } catch (failure) {
+      dispatch({ type: "reply", text: content, result: result as TurnResult });
+      setDraft(current => current.trim() === content ? "" : current);
+      setFallback(false);
+      posthog.capture("life_reply_sent", { episodeId, encounterId: e.id, inputModality: modality, move: result.learnerMove });
+    } catch (cause) {
       if (request.current !== token) return;
-      track("turn_failed", "error");
-      serviceError(failure);
-      setDraftState(content);
+      const message = cause instanceof Error ? cause.message : "Connection unavailable";
+      const gated = /COACH_|AI_DAILY_LIMIT|profile|Unauthenticated|Unauthorized|already handled/i.test(message);
+      setError(gated ? "This episode uses your role-play access. Check your coach availability and try again." : "The connection slipped. Try your reply again, or use the suggested line to keep going.");
+      setFallback(!gated);
+      posthog.capture("life_ai_turn_failed", { episodeId, encounterId: e.id, accessDenied: gated });
     } finally {
       if (request.current === token) { locked.current = false; setBusy(false); }
     }
@@ -194,36 +166,40 @@ export function useLifeEpisode(pack: EpisodePack, services: EpisodeServices, pro
     try {
       const blob = await recorder.stopRecording();
       if (!blob || blob.size === 0) return;
-      track("transcription_requested");
-      const text = await services.transcribe(blob, state, pack);
-      track("transcription_completed");
+      const text = await transcribe({ base64Audio: await convertBlobToBase64(blob), mimeType: blob.type });
       if (request.current !== token) return;
-      dispatch({ type: "draft_activity" });
-      setDraftState(current => current.trim() ? `${current.trim()} ${text}` : text);
+      setDraft(text); // Reviewing the transcript preserves learner control and repair detection.
+      posthog.capture("life_voice_drafted", { episodeId, encounterId: state.encounter?.id });
     } catch {
-      if (request.current === token) setError("Couldn't hear that. Record again or type your reply.");
+      if (request.current === token) setError("Couldn't hear that. You can record again or type your reply.");
     } finally {
       if (request.current === token) { locked.current = false; setBusy(false); }
     }
   }
 
+  function move(place: Parameters<typeof episodeReducer>[1] & { type: "move" }) {
+    if (moving || paused || state.phase !== "exploring") return;
+    setMoving(true);
+    // World motion and interaction share one commit; the next encounter waits for arrival.
+    movement.current = setTimeout(() => { dispatch(place); setMoving(false); }, 220);
+  }
+
+  function help() {
+    dispatch({ type: "help" });
+    posthog.capture("life_coach_help_used", { episodeId, encounterId: state.encounter?.id, beatId: state.encounter?.beat, level: Math.min(3, (state.encounter?.help ?? 0) + 1) });
+  }
+
+  function start(name: string) {
+    dispatch({ type: "start", name });
+    posthog.capture("life_episode_started", { episodeId, seed: state.seed, attempt: state.attempt, band: state.band });
+  }
+
   return {
-    state, dispatch, paused, busy, loading, saving, needsReload,
-    reload: () => window.location.reload(), setWorking, captions, setCaptions, sound, draftStore, hasDraft, lastReply,
-    error: error || recorder.error,
-    pause: () => { setPaused(true); stop(); recorder.cancelRecording(); },
-    resume: () => setPaused(false),
-    toggleSound: () => { setSound(!sound); if (sound) stop(); },
-    // Only starting or clearing a draft resets the silence timer; keystrokes in between don't touch game state.
-    setDraft: (text: string) => { const had = Boolean(draftStore.get().trim()); setDraftState(text); if (had !== Boolean(text.trim())) dispatch({ type: "draft_activity" }); },
-    send, start: (name: string) => { track("started"); dispatch({ type: "start", name }); }, restart,
-    help: () => { track("help_opened"); dispatch({ type: "help" }); },
+    state, dispatch, paused, pause: () => { setPaused(true); stop(); recorder.cancelRecording(); }, resume: () => setPaused(false),
+    busy, error: error || recorder.error, fallback, captions: captions || !sound, setCaptions,
+    sound, toggleSound: () => { setSound(!sound); if (sound) stop(); },
+    draft, setDraft, moving, move, send, help, start, restart,
     restartEncounter: () => { resetTransient(); dispatch({ type: "restart_encounter" }); setPaused(false); },
-    // With real characters the authored opening is only a fallback; show "thinking" until they greet.
-    awaitingGreeting: state.phase === "encounter" && Boolean(services.greeting) && !state.encounter?.greeted && !error,
-    replay, speaking: voice.speaking, voicePending: voice.pending, recording: recorder.isRecording, audioStream: recorder.audioStream,
-    recordingDuration: recorder.duration, cancelRecording, toggleRecording,
+    replay, speaking: isPlaying || isLoading, recording: recorder.isRecording, toggleRecording,
   };
 }
-
-export type LifeEpisodeGame = ReturnType<typeof useLifeEpisode>;
