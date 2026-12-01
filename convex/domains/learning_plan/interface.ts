@@ -1,7 +1,9 @@
 import { ensureCatchUpActivity, CATCH_UP_ACTIVITY_ID } from "./catch_up";
 import { ConvexError, v } from "convex/values";
-import { env, internalMutation, mutation, query, type MutationCtx } from "../../_generated/server";
+import { api } from "../../_generated/api";
+import { env, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "../../_generated/server";
 import type { Doc } from "../../_generated/dataModel";
+import { FEATURES } from "../../../src/constants/features";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { collectLearningPlanState } from "./evidence";
 import { learningPlanOverview } from "./overview";
@@ -21,12 +23,65 @@ import { learningActivityAvailability } from "./availability";
 import type { Id } from "../../_generated/dataModel";
 import { evidenceLaunchKind } from "./activity_identity";
 import { recordPreferenceSignal } from "./preferences";
+import { UNIFIED_READING_BASIS_VERSION } from "./level_readiness";
+import { speakingAvailability } from "../speaking/sessions";
+import { reconcileLearningPlanStatus } from "./plan_status";
+
+const activityStartCapabilities = {
+  reading_lab: "reading_lab_start",
+  roleplay: "roleplay_start",
+  guided_learning: "guided_learning_start",
+  scene_description: "scene_description_start",
+} as const;
+
+async function onDemandActivityDenial(
+  ctx: QueryCtx | MutationCtx,
+  learningProfileId: Id<"learningProfiles">,
+  kind: Doc<"masteryMissions">["launch"]["kind"],
+  now: number,
+): Promise<{ code: string; availableAt?: number } | null> {
+  if (kind === "speaking") {
+    const available = await speakingAvailability(ctx, learningProfileId);
+    return available.canStart || ("canUseCycleAllowance" in available && available.canUseCycleAllowance)
+      ? null : { code: "COACH_CAPABILITY_UNAVAILABLE" };
+  }
+  if (kind === "reading_lab" || kind === "roleplay" || kind === "guided_learning" || kind === "scene_description") {
+    const { capabilities } = await ctx.runQuery(api.domains.coach_access.availability_interface.getStatus, {
+      learningProfileId,
+      presentationNow: now,
+    });
+    const decision = capabilities[activityStartCapabilities[kind]];
+    if (!decision.allowed) {
+      return {
+        code: decision.code ?? "COACH_CAPABILITY_UNAVAILABLE",
+        ...(decision.availableAt == null ? {} : { availableAt: decision.availableAt }),
+      };
+    }
+  }
+  return null;
+}
 
 const dateArgs = {
   learningProfileId: v.id("learningProfiles"),
   localDate: v.string(),
   timeZone: v.string(),
 };
+
+function retiredReadingSuggestion(activity: { activityId: string; status: Doc<"masteryMissions">["status"] }) {
+  return !FEATURES.DAILY_DELIVERY_ENABLED && activity.activityId === "digest_unread"
+    && (activity.status === "pending" || activity.status === "blocked");
+}
+
+async function removeRetiredReadingSuggestions(ctx: MutationCtx, planId: Id<"masteryPlans">) {
+  if (FEATURES.DAILY_DELIVERY_ENABLED) return;
+  const retired = (await liveLearningPlanActivities(ctx, planId)).filter(retiredReadingSuggestion);
+  if (retired.length === 0) return;
+  const now = Date.now();
+  for (const activity of retired) {
+    await ctx.db.patch(activity._id, { status: "replaced", replacedAt: now, updatedAt: now });
+  }
+  await reconcileLearningPlanStatus(ctx, planId, now);
+}
 
 async function insertActivities(ctx: MutationCtx, input: {
   plan: Doc<"masteryPlans">;
@@ -161,8 +216,14 @@ export async function ensureLearningPlan(ctx: MutationCtx, input: {
       )
     )
   ) {
+    if ((learningProfile.readinessBasisVersion ?? 0) < UNIFIED_READING_BASIS_VERSION) {
+      await collectLearningPlanState(ctx, {
+        userId, learningProfileId: learningProfile._id, localDate, timeZone, now: Date.now(),
+      });
+    }
     await ensureEverydayJourneyActivity(ctx, existing);
     await ensureCatchUpActivity(ctx, existing);
+    await removeRetiredReadingSuggestions(ctx, existing._id);
     return existing._id;
   }
 
@@ -176,11 +237,13 @@ export async function ensureLearningPlan(ctx: MutationCtx, input: {
       now,
     }),
     resolveCoachEntitlement(ctx, userId),
-    coachAppointmentForLocalDate(ctx, learningProfile._id, localDate, timeZone),
+    FEATURES.CALENDAR_GATED_ACCESS_ENABLED
+      ? coachAppointmentForLocalDate(ctx, learningProfile._id, localDate, timeZone)
+      : null,
   ]);
   const planned = planDailyActivities(state, {
-    coachWindow: Boolean(appointment) || entitlement.unrestricted,
-    coachActivityCount: appointment
+    coachWindow: !FEATURES.CALENDAR_GATED_ACCESS_ENABLED || Boolean(appointment) || entitlement.unrestricted,
+    coachActivityCount: !FEATURES.CALENDAR_GATED_ACCESS_ENABLED || appointment
       ? entitlement.settings.appointmentMissionCounts[state.trainingRhythm]
       : 0,
   });
@@ -268,11 +331,45 @@ export async function ensureLearningPlan(ctx: MutationCtx, input: {
   return planId;
 }
 
+export async function todayLearningPlanOverview(
+  ctx: QueryCtx,
+  input: Parameters<typeof learningPlanOverview>[1],
+): Promise<Awaited<ReturnType<typeof learningPlanOverview>>> {
+  const overview = await learningPlanOverview(ctx, input);
+  const plan = overview.plan;
+  if (!plan || (FEATURES.DAILY_DELIVERY_ENABLED && FEATURES.CALENDAR_GATED_ACCESS_ENABLED)) return overview;
+
+  const now = input.now ?? Date.now();
+  const visible = plan.activities.filter((activity) => !retiredReadingSuggestion(activity));
+  const activities = await Promise.all(visible.map(async (activity) => {
+    if (FEATURES.CALENDAR_GATED_ACCESS_ENABLED || activity.availability !== "coach_window"
+      || activity.status === "completed") return activity;
+    const denial = await onDemandActivityDenial(ctx, input.learningProfileId,
+      activity.launchKind === "reading" ? "digest" : activity.launchKind, now);
+    return {
+      ...activity,
+      availability: "anytime" as const,
+      status: denial ? "blocked" as const : activity.status === "blocked" ? "pending" as const : activity.status,
+    };
+  }));
+  const base = activities.filter((activity) => activity.cycle === 0);
+  return {
+    ...overview,
+    plan: {
+      ...plan,
+      needsPublish: plan.needsPublish || visible.length !== plan.activities.length,
+      activities,
+      totalCount: activities.length,
+      baseComplete: base.length > 0 && base.every((activity) => activity.status === "completed"),
+    },
+  };
+}
+
 const getOverview = query({
   args: dateArgs,
   handler: async (ctx, args) => {
     const { userId } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    return await learningPlanOverview(ctx, { userId, ...args });
+    return await todayLearningPlanOverview(ctx, { userId, ...args });
   },
 });
 
@@ -315,7 +412,8 @@ const ensureForPreparation = internalMutation({
         q.eq("learningProfileId", learningProfile._id),
       )
       .unique();
-    const timeZone = schedule?.timeZone ?? "UTC";
+    const timeZone = (FEATURES.CALENDAR_GATED_ACCESS_ENABLED ? undefined : learningProfile.budgetTimeZone)
+      ?? schedule?.timeZone ?? "UTC";
     return await ensureLearningPlan(ctx, {
       userId: user._id,
       learningProfile,
@@ -330,6 +428,7 @@ const ensureForAppointment = internalMutation({
   args: { appointmentId: v.id("coachAppointmentOccurrences") },
   returns: v.union(v.null(), v.id("masteryPlans")),
   handler: async (ctx, args) => {
+    if (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED) return null;
     const appointment = await ctx.db.get(args.appointmentId);
     if (!appointment || (appointment.status !== "scheduled" && appointment.status !== "attended")) return null;
     if (appointment.localDate !== localDateAt(Date.now(), appointment.timeZone)) return null;
@@ -422,24 +521,28 @@ const openActivity = mutation({
     if (activity.status === "completed" || activity.status === "replaced") {
       throw new ConvexError("This learning activity is no longer available");
     }
-    if (activity.status === "blocked") throw new ConvexError("This learning activity needs to be swapped");
+    const availability = learningActivityAvailability(activity);
+    const onDemand = !FEATURES.CALENDAR_GATED_ACCESS_ENABLED && availability === "coach_window";
+    if (activity.status === "blocked" && !onDemand) throw new ConvexError("This learning activity needs to be swapped");
     if (activity.launch.kind === "speaking" && env.SPEAKING_ENABLED !== "true") {
       throw new ConvexError("Speaking is not available");
     }
-    const availability = learningActivityAvailability(activity);
-    if (availability === "coach_window") {
+    const now = Date.now();
+    if (onDemand) {
+      const denial = await onDemandActivityDenial(ctx, learningProfile._id, activity.launch.kind, now);
+      if (denial) throw new ConvexError(denial);
+    } else if (availability === "coach_window") {
       const entitlement = await resolveCoachEntitlement(ctx, userId);
       if (activity.launch.kind === "speaking" || !entitlement.unrestricted) {
-        const now = Date.now();
         if (!await activeCoachAppointment(ctx, learningProfile._id, now)) {
           throw new ConvexError({ code: "COACH_CAPABILITY_UNAVAILABLE" });
         }
       }
     }
-    const now = Date.now();
-    if (activity.status === "pending" || !activity.preferenceOpenedAt) {
+    const starting = activity.status === "pending" || activity.status === "blocked";
+    if (starting || !activity.preferenceOpenedAt) {
       await ctx.db.patch(args.activityId, {
-        ...(activity.status === "pending" ? { status: "in_progress" as const, startedAt: now } : {}),
+        ...(starting ? { status: "in_progress" as const, startedAt: now } : {}),
         preferenceOpenedAt: activity.preferenceOpenedAt ?? now,
         updatedAt: now,
       });
@@ -485,7 +588,8 @@ const swapActivity = mutation({
       now: Date.now(),
     });
     const entitlement = await resolveCoachEntitlement(ctx, userId);
-    const hasCoachWindow = Boolean(plan.appointmentOccurrenceId) && !freeSwap;
+    const hasCoachWindow = !FEATURES.CALENDAR_GATED_ACCESS_ENABLED
+      || (Boolean(plan.appointmentOccurrenceId) && !freeSwap);
     const candidates = planDailyActivities(state, {
       cycle: 1,
       existingActivityIds: activities.map((item) => item.activityId),
@@ -545,7 +649,7 @@ const addMore = mutation({
       now: Date.now(),
     });
     const entitlement = await resolveCoachEntitlement(ctx, userId);
-    const hasCoachWindow = Boolean(plan.appointmentOccurrenceId);
+    const hasCoachWindow = !FEATURES.CALENDAR_GATED_ACCESS_ENABLED || Boolean(plan.appointmentOccurrenceId);
     const plannedCount = live.filter((activity) => activity.activityId !== EVERYDAY_1000_ACTIVITY_ID && activity.activityId !== CATCH_UP_ACTIVITY_ID).length;
     const extra = planDailyActivities(state, {
       cycle: 1,

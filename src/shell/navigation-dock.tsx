@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { Suspense, useEffect } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { Home, Library, BookOpen, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ import { useAuth } from "@/domains/identity/ui/auth-context";
 import { shouldShowFloatingDock } from "@/shell/navigation-visibility";
 import { beginCompanionFlightFromHome } from "@/platform/sensory/l2-face/companion-flight";
 import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
+import { FEATURES } from "@/constants/features";
 
 type NavItem = {
     name: string;
@@ -22,12 +23,12 @@ type NavItem = {
 };
 
 const NAV_ITEMS: NavItem[] = [
-    {
+    ...(FEATURES.DAILY_DELIVERY_ENABLED ? [{
         name: READING_CONFIG.featureName,
         path: READING_CONFIG.featureRoute,
         icon: BookOpen,
         hasBadge: true,
-    },
+    }] : []),
     {
         name: "Home",
         path: "/home",
@@ -68,20 +69,27 @@ function isNavItemActive(path: string, pathname: string | null) {
     return pathname === path || pathname.startsWith(`${path}/`);
 }
 
+function FeedRedirect() {
+    const router = useRouter();
+    const params = useSearchParams();
+
+    useEffect(() => {
+        // The existing reader and reading activities still resolve through this route.
+        if (params.get("reading") || params.get("activity")) return;
+        router.replace("/library");
+    }, [params, router]);
+
+    return null;
+}
+
 export function FloatingDock() {
     const pathname = usePathname();
     const router = useRouter();
     const { playSound } = useSoundEffects();
     const { user, loading: authLoading } = useAuth();
+    const { unreadCount } = useReadingNavigation();
 
-    // Safely try to use content context (may not be available yet)
-    let unreadCount = 0;
-    try {
-        const content = useReadingNavigation();
-        unreadCount = content.unreadCount;
-    } catch {
-        // Context not available, show no badge
-    }
+    const redirectFeed = !FEATURES.DAILY_DELIVERY_ENABLED && pathname === READING_CONFIG.featureRoute;
 
     if (!shouldShowFloatingDock({ pathname, authLoading, signedIn: !!user })) {
         return null;
@@ -89,6 +97,7 @@ export function FloatingDock() {
 
     return (
         <div data-navigation-dock data-screen-inert className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 transition-opacity duration-[var(--duration-ui)] sm:bottom-6">
+            {redirectFeed && <Suspense fallback={null}><FeedRedirect /></Suspense>}
             <motion.nav
                 aria-label="Main"
                 className="flex items-center gap-2.5 rounded-full border bg-card/95 p-2.5 shadow-lg ring-1 ring-border/50 backdrop-blur-md"

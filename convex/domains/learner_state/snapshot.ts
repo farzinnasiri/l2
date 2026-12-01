@@ -1,3 +1,4 @@
+import { FEATURES } from "../../../src/constants/features";
 import type { Doc } from "../../_generated/dataModel";
 import type { TrainingRhythm } from "../../../src/domains/learning-profile/model";
 import type { LearningPlanState } from "../learning_plan/state";
@@ -162,13 +163,16 @@ export function deriveLearnerState(input: {
 }): LearnerStateSnapshot {
   const baseline = LEARNER_STATE_POLICY.rhythmBaselines[input.state.trainingRhythm];
   const learning = deriveLearningMeasures(input.state);
-  const scheduleFit = deriveScheduleFit(input.appointments);
-  const expectedAppointmentsPer14 = (input.schedule?.weeklySlots.length ?? 0) * 2;
+  const calendarGated = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
+  const scheduleFit = deriveScheduleFit(calendarGated ? input.appointments : []);
+  const expectedAppointmentsPer14 = calendarGated ? (input.schedule?.weeklySlots.length ?? 0) * 2 : 0;
   const reasons = [
     `${input.state.activeDaysLast14} active days against a ${baseline.expectedActiveDaysPer14}-day baseline`,
-    scheduleFit.observedAppointments > 0
-      ? `${scheduleFit.attendedAppointments} attended and ${scheduleFit.missedAppointments} missed recent appointments`
-      : "no recent appointment outcomes",
+    ...(calendarGated ? [
+      scheduleFit.observedAppointments > 0
+        ? `${scheduleFit.attendedAppointments} attended and ${scheduleFit.missedAppointments} missed recent appointments`
+        : "no recent appointment outcomes",
+    ] : []),
     input.state.daysSinceActivity === null
       ? "no meaningful activity in the recent window"
       : `last meaningful activity ${input.state.daysSinceActivity} day${input.state.daysSinceActivity === 1 ? "" : "s"} ago`,

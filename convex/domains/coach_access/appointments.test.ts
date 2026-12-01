@@ -1,13 +1,18 @@
 import { convexTest } from "convex-test";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
 import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
+import { FEATURES } from "../../../src/constants/features";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 
 installDeterministicTestClock();
+const mutableFeatures = FEATURES as { CALENDAR_GATED_ACCESS_ENABLED: boolean };
+const defaultCalendarGating = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
+beforeEach(() => { mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = true; });
+afterEach(() => { mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = defaultCalendarGating; });
 
 async function account() {
   const t = convexTest(schema, modules);

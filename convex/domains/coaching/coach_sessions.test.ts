@@ -1,10 +1,14 @@
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
+import * as aiService from "../../platform/ai/service";
+import * as recall from "./recall/retrieval";
 
 const modules = import.meta.glob("/convex/**/*.*s");
+
+afterEach(() => vi.restoreAllMocks());
 
 async function fixture() {
   const t = convexTest(schema, modules);
@@ -154,6 +158,40 @@ async function fixture() {
 }
 
 describe("coach sessions", () => {
+  it.each(["provider error", "provider timeout", "context preparation error"])("releases a failed Main Chat turn after %s and lets the same turn retry", async (failure) => {
+    const { t, learner, learningProfileId } = await fixture();
+    const session = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
+    const error = failure === "provider timeout"
+      ? new DOMException("Conversation timed out", "AbortError")
+      : new Error(failure);
+    const prepare = vi.spyOn(recall, "retrieveConversationRecall").mockResolvedValue({
+      excerpts: [],
+      diagnostics: { status: "skipped", retrieval: "none", lexicalCandidates: 0, vectorCandidates: 0, excerptCount: 0, characters: 0, embeddingFailed: false },
+    });
+    const reply = vi.spyOn(aiService, "conversationToolOutput").mockResolvedValue({
+      move: { kind: "react", note: "Answer the greeting" }, bubbles: ["Ciao!"],
+      expression: null, suggestions: null, catchUpProgress: null,
+    });
+    if (failure === "context preparation error") prepare.mockRejectedValueOnce(error);
+    else reply.mockRejectedValueOnce(error);
+    const args = { coachSessionId: session.id, clientTurnId: "retryable-turn", expectedTurnCount: 0, content: "Ciao" };
+
+    await expect(learner.action(api.domains.coaching.actions_interface.sendTurn, args)).rejects.toThrow(error.message);
+    expect(await learner.query(api.domains.coaching.interface.listTurns, { coachSessionId: session.id })).toEqual([]);
+    const claims = () => t.run((ctx) => ctx.db.query("coachAccessClaims").collect());
+    expect(await claims()).toMatchObject([{ status: "released" }]);
+    expect(await t.run((ctx) => ctx.db.get(session.generalConversationId!))).toMatchObject({ turnCount: 0 });
+
+    await expect(learner.action(api.domains.coaching.actions_interface.sendTurn, args)).resolves.toMatchObject({
+      turnCount: 1, assistantMessage: { content: "Ciao!" },
+    });
+    // An ambiguous client retry also returns the already persisted pair.
+    await expect(learner.action(api.domains.coaching.actions_interface.sendTurn, args)).resolves.toMatchObject({ turnCount: 1 });
+    expect(await learner.query(api.domains.coaching.interface.listTurns, { coachSessionId: session.id })).toHaveLength(2);
+    expect(await claims()).toMatchObject([{ status: "consumed" }]);
+    expect(reply).toHaveBeenCalledTimes(failure === "context preparation error" ? 1 : 2);
+  });
+
   it("admits invitations for the saved proficiency without borrowing another level's templates", async () => {
     const { t, learner, learningProfileId } = await fixture();
     await t.run((ctx) => ctx.db.patch(learningProfileId, { proficiency: 0 }));

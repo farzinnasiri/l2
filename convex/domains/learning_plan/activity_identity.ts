@@ -25,7 +25,8 @@ export type ActivityEvidenceSourceKind =
   | "scene_description_session"
   | "term"
   | "exposure_entry"
-  | "speaking_session";
+  | "speaking_session"
+  | "life_session";
 
 export function evidenceLaunchKind(
   launch: Doc<"masteryMissions">["launch"],
@@ -35,12 +36,12 @@ export function evidenceLaunchKind(
 
 export function learningActivityKey(
   family: ActivityFamily,
-  launchKind: ActivityEvidenceLaunchKind,
+  launchKind: Doc<"activityEvidence">["launchKind"],
 ) {
   return `${family}:${launchKind}`;
 }
 
-export function learningActivityLabel(kind: ActivityEvidenceLaunchKind) {
+export function learningActivityLabel(kind: Doc<"activityEvidence">["launchKind"]) {
   switch (kind) {
     case "catch_up": return "Catch up with L2";
     case "practice": return "Practice";
@@ -52,5 +53,6 @@ export function learningActivityLabel(kind: ActivityEvidenceLaunchKind) {
     case "capture": return "Term capture";
     case "exposure": return "Italian in your day";
     case "speaking": return "Speak with L2";
+    case "life": return "L2 Life";
   }
 }

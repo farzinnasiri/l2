@@ -105,6 +105,7 @@ export type WideEventType =
   | "conversation_recall_index"
   | "learner_portrait_refresh"
   | "omnipresent_coach_interaction"
+  | "life_episode_interaction"
   | "omnipresent_coach_continue"
   | "proactive_l2_invitation"
   | "production_assistance"

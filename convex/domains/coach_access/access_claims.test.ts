@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { internal } from "../../_generated/api";
+import { FEATURES } from "../../../src/constants/features";
 import { createCoachAccessFixture } from "./access_claims.fixture";
 import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
 
 installDeterministicTestClock();
+const mutableFeatures = FEATURES as { CALENDAR_GATED_ACCESS_ENABLED: boolean };
+const defaultCalendarGating = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
+beforeEach(() => { mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = true; });
+afterEach(() => { mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = defaultCalendarGating; });
 
 describe("coach access enforcement", () => {
   it("allows one standard 30-turn general conversation outside appointments", async () => {

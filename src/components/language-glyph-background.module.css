@@ -1,0 +1,35 @@
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  color: var(--foreground);
+  pointer-events: none;
+}
+
+.column {
+  position: fixed;
+  inset-block: 0;
+  display: none;
+  width: max(4rem, (100vw - 48rem) / 2);
+  overflow: hidden;
+}
+
+.left { left: 0; }
+.right { right: 0; }
+.mask { position: absolute; inset: 0; }
+
+.glyph {
+  position: absolute;
+  opacity: 0.12;
+  user-select: none;
+  will-change: transform;
+}
+
+:global(.dark) .layer:not([data-dark="false"]) .glyph,
+.layer[data-dark="true"] .glyph {
+  opacity: 0.09;
+}
+
+@media (min-width: 1024px) {
+  .column { display: block; }
+}

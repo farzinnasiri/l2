@@ -120,9 +120,24 @@ import {
   partnerContextValidator,
   partnerExpressionValidator,
   partnerStatusValidator,
+  learnerOutcomeSourceValidator,
+  learnerOutcomeSupportValidator,
+  learnerOutcomeResultValidator,
+  learnerOutcomeBlockerValidator,
+  checkInChannelValidator,
+  checkInDeliveryStatusValidator,
+  roleplayChannelValidator,
+  roleplayExerciseRefValidator,
+  roleplayMessageInputValidator,
+  roleplayMessageSupportFlagsValidator,
+  roleplayMessageAnnotationValidator,
+  readingLabNewsSourceValidator,
 } from "./schemaValidators";
 
+import { lifeTables } from "./domains/life_episode/tables";
+
 export default defineSchema({
+  ...lifeTables,
   journeyInvitations: defineTable({
     learningProfileId: v.id("learningProfiles"),
     kind: v.union(v.literal("catch_up"), v.literal("everyday_1000")),
@@ -248,6 +263,8 @@ export default defineSchema({
     exposureChannels: v.optional(v.array(exposureChannelValidator)),
     voice: v.optional(v.string()),
     speed: v.optional(v.string()),
+    budgetTimeZone: v.optional(v.string()),
+    readinessBasisVersion: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -306,6 +323,7 @@ export default defineSchema({
     learningPlanId: v.optional(v.id("masteryPlans")),
     attemptCount: v.number(),
     attemptLimit: v.optional(v.number()),
+    preparationVersion: v.optional(v.number()),
     error: v.optional(v.string()),
     startedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),
@@ -1708,12 +1726,19 @@ export default defineSchema({
     consumedAt: v.optional(v.number()),
     comprehensionEstimate: v.optional(readingComprehensionEstimateValidator),
     comprehensionRecordedAt: v.optional(v.number()),
+    savedAt: v.optional(v.number()),
+    newsSources: v.optional(v.array(readingLabNewsSourceValidator)),
+    newsAsOfDate: v.optional(v.string()),
     masteryMissionId: v.optional(v.id("masteryMissions")),
   })
     .index("by_learningProfileId_and_status_and_createdAt", [
       "learningProfileId",
       "status",
       "createdAt",
+    ])
+    .index("by_learningProfileId_and_savedAt", [
+      "learningProfileId",
+      "savedAt",
     ])
     .index("by_sessionId_and_createdAt", ["sessionId", "createdAt"])
     .index("by_sessionId_and_clientRequestId", [
@@ -1802,6 +1827,12 @@ export default defineSchema({
     clientRequestId: v.optional(v.string()),
     coachSessionId: v.optional(v.id("coachSessions")),
     status: roleplayStatusValidator,
+    channel: v.optional(roleplayChannelValidator),
+    exerciseRef: v.optional(roleplayExerciseRefValidator),
+    briefGoals: v.optional(v.array(v.string())),
+    greetingAudioStorageId: v.optional(v.id("_storage")),
+    greetingAudioVoice: v.optional(v.string()),
+    retryOfSessionId: v.optional(v.id("roleplaySessions")),
     request: roleplayRequestValidator,
     scenario: v.optional(roleplayScenarioValidator),
     currentSceneIndex: v.number(),
@@ -1852,6 +1883,10 @@ export default defineSchema({
     clientTurnId: v.optional(v.string()),
     paceTargetMs: v.optional(v.number()),
     responseTiming: v.optional(roleplayResponseTimingValidator),
+    actualInput: v.optional(roleplayMessageInputValidator),
+    supportFlags: v.optional(roleplayMessageSupportFlagsValidator),
+    heardThroughMs: v.optional(v.number()),
+    annotations: v.optional(v.array(roleplayMessageAnnotationValidator)),
     createdAt: v.number(),
   })
     .index("by_roleplaySessionId_and_createdAt", [
@@ -1894,4 +1929,162 @@ export default defineSchema({
       "roleplaySessionId",
       "replyToClientMessageId",
     ]),
+
+  // Unified traceable capability & transfer observation ledger owned by learner_state.
+  learnerOutcomes: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    outcomeKey: v.string(),
+    rubricVersion: v.number(),
+    source: learnerOutcomeSourceValidator,
+    sourceSessionId: v.string(),
+    sourceTurnId: v.string(),
+    criterionKey: v.string(),
+    variantKey: v.string(),
+    attemptedAt: v.number(),
+    promptModality: v.union(v.literal("audio"), v.literal("written")),
+    responseModality: v.union(v.literal("spoken"), v.literal("typed")),
+    support: learnerOutcomeSupportValidator,
+    result: learnerOutcomeResultValidator,
+    blocker: v.optional(learnerOutcomeBlockerValidator),
+    evidenceKey: v.string(),
+    recordedAt: v.number(),
+  })
+    .index("by_learningProfileId_and_evidenceKey", [
+      "learningProfileId",
+      "evidenceKey",
+    ])
+    .index("by_learningProfileId_and_outcomeKey_and_attemptedAt", [
+      "learningProfileId",
+      "outcomeKey",
+      "attemptedAt",
+    ])
+    .index("by_learningProfileId_and_attemptedAt", [
+      "learningProfileId",
+      "attemptedAt",
+    ]),
+
+  // Authored real-world & phrase Challenge enrollments owned by learning_plan.
+  challengeEnrollments: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    challengeKey: v.string(),
+    edition: v.number(),
+    status: v.union(v.literal("active"), v.literal("completed"), v.literal("paused")),
+    currentStepKey: v.string(),
+    revision: v.number(),
+    startedAt: v.number(),
+    updatedAt: v.number(),
+    completedAt: v.optional(v.number()),
+  })
+    .index("by_learningProfileId_and_challengeKey", [
+      "learningProfileId",
+      "challengeKey",
+    ])
+    .index("by_learningProfileId_and_status", [
+      "learningProfileId",
+      "status",
+    ]),
+
+  challengeStepResults: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    enrollmentId: v.id("challengeEnrollments"),
+    challengeKey: v.string(),
+    stepKey: v.string(),
+    sourceAttemptKey: v.string(),
+    criterionKeys: v.array(v.string()),
+    completedAt: v.number(),
+  })
+    .index("by_enrollmentId_and_stepKey_and_sourceAttemptKey", [
+      "enrollmentId",
+      "stepKey",
+      "sourceAttemptKey",
+    ])
+    .index("by_enrollmentId_and_completedAt", [
+      "enrollmentId",
+      "completedAt",
+    ]),
+
+  // Idempotent turn-slot & inline card action receipts for Main Chat Agent Harness v2.
+  chatActionReceipts: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    conversationId: v.id("chatSessions"),
+    messageId: v.optional(v.id("chatMessages")),
+    clientTurnId: v.optional(v.string()),
+    cardRevision: v.optional(v.number()),
+    action: v.string(),
+    submissionId: v.string(),
+    fingerprint: v.string(),
+    status: v.union(v.literal("pending"), v.literal("completed"), v.literal("failed")),
+    resultJson: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_conversationId_and_clientTurnId", [
+      "conversationId",
+      "clientTurnId",
+    ])
+    .index("by_messageId_and_cardRevision_and_action", [
+      "messageId",
+      "cardRevision",
+      "action",
+    ])
+    .index("by_learningProfileId_and_submissionId", [
+      "learningProfileId",
+      "submissionId",
+    ]),
+
+  // Teacher Agreement opt-in check-in preference (replaces calendar appointment schedules).
+  checkInPreferences: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    revision: v.number(),
+    enabled: v.boolean(),
+    timeZone: v.string(),
+    weeklyDaysTarget: v.optional(v.number()),
+    weekday: v.number(),
+    localMinute: v.number(),
+    channel: checkInChannelValidator,
+    nextDueAt: v.number(),
+    pausedUntil: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_learningProfileId", ["learningProfileId"])
+    .index("by_enabled_and_nextDueAt", ["enabled", "nextDueAt"]),
+
+  checkInDeliveries: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    localWeekKey: v.string(),
+    channel: checkInChannelValidator,
+    prefRevision: v.number(),
+    dueAt: v.number(),
+    status: checkInDeliveryStatusValidator,
+    leaseUntil: v.optional(v.number()),
+    attempt: v.number(),
+    nextAttemptAt: v.number(),
+    providerId: v.optional(v.string()),
+    messagePreview: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_learningProfileId_and_localWeekKey_and_channel", [
+      "learningProfileId",
+      "localWeekKey",
+      "channel",
+    ])
+    .index("by_status_and_nextAttemptAt", ["status", "nextAttemptAt"]),
+
+  // Shared grounded news evidence bundles for Reading Lab Today's News (never stores personalized prose).
+  newsEvidenceBundles: defineTable({
+    cacheKey: v.string(),
+    language: v.string(),
+    region: v.string(),
+    topic: v.string(),
+    asOfDate: v.string(),
+    policyVersion: v.number(),
+    sources: v.array(readingLabNewsSourceValidator),
+    factsJson: v.string(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+  })
+    .index("by_cacheKey", ["cacheKey"])
+    .index("by_expiresAt", ["expiresAt"]),
 });

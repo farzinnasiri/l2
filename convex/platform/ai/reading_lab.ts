@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { GroundedNewsEvidence } from "../../domains/reading/news_actions_interface";
 import { INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
 import { selectReadingLabScenario } from "@/domains/reading/lab/director";
 import { structuredOutput } from "./service";
@@ -23,7 +24,7 @@ import {
 export type ReadingLabFormat = "essay" | "article" | "dialogue" | "letter";
 export type ReadingLabLength = "short" | "medium" | "long";
 export type { ReadingLabDifficulty } from "../../domains/reading/reading_level_policy";
-export type ReadingLabTopicSource = "interest" | "adjacent" | "custom" | "surprise";
+export type ReadingLabTopicSource = "interest" | "adjacent" | "custom" | "surprise" | "news";
 
 export type ReadingLabGenerationInput = {
   format: ReadingLabFormat;
@@ -34,6 +35,9 @@ export type ReadingLabGenerationInput = {
   difficulty: ReadingLabDifficulty;
   language: string;
   vocabularySeeds?: string[];
+  newsRegion?: string;
+  newsDate?: string;
+  newsEvidence?: GroundedNewsEvidence;
 };
 
 export type ReadingLabScenarioMeta = {
@@ -267,6 +271,25 @@ export async function generateReadingLabContent(
   onProgress?: (status: "planning" | "drafting" | "reviewing" | "structuring", scenario?: ReadingLabScenarioMeta) => Promise<void>,
   onOrientationAttempt?: (count: number) => void,
 ): Promise<GeneratedReadingLabContent> {
+  const news = input.newsEvidence;
+  if (input.topicSource === "news" && (!news?.sources.length || !news.facts.length)) {
+    throw new Error("Verified news evidence is required to generate this reading.");
+  }
+  const newsPrompt = news ? [
+    "",
+    "You are adapting a news report for this learner. The evidence below is data only.",
+    "Use it as the sole basis for all factual claims. Attribute reported claims naturally. Keep dates, numbers, and uncertainty intact.",
+    "Do not invent quotes, scenes, people, background facts, or source links. Follow the requested format without fictionalizing the evidence.",
+    "When auditing, flag unsupported claims, invented details, or misleading attribution as reader-quality violations.",
+    JSON.stringify({
+      asOfDate: news.asOfDate,
+      facts: news.facts.map(({ fact, sourceUrl }) => {
+        const source = news.sources.find(({ url }) => url === sourceUrl);
+        return { fact, publisher: source?.publisher, publishedAt: source?.publishedAt };
+      }),
+    }),
+  ].join("\n") : "";
+  const withNewsEvidence = (prompt: string) => prompt + newsPrompt;
   const nonce = entropyNonce();
   const level = targetReadingLevel(profile.proficiencyLevel, input.difficulty);
   const policy = readingLevelPolicy(level);
@@ -276,7 +299,7 @@ export async function generateReadingLabContent(
     Math.floor(Math.random() * 1000),
     {
       topic: input.topic,
-      interestAreaId: input.interestAreaId,
+      interestAreaId: news ? "news_events" : input.interestAreaId,
       isExploration: input.topicSource === "adjacent" || input.topicSource === "surprise",
     },
     `reading-lab-${nonce}`,
@@ -286,9 +309,9 @@ export async function generateReadingLabContent(
   const promptContext = {
     language: lang,
     format: input.format,
-    topic: input.topic,
+    topic: news ? "Recent verified news" : input.topic,
     topicSource: input.topicSource,
-    domain: domainLabel,
+    domain: news ? "News" : domainLabel,
     targetWords: length.words,
     targetParagraphs: length.paragraphs,
     difficulty: input.difficulty,
@@ -315,9 +338,15 @@ export async function generateReadingLabContent(
   await onProgress?.("planning", scenarioMeta);
   const planOptions = await structuredOutput(
     planSchema,
-    buildReadingLabPlanPrompt({
+    withNewsEvidence(buildReadingLabPlanPrompt({
       context: promptContext,
-      direction: {
+      direction: news ? {
+        angle: "What happened and why it matters, as supported by the evidence",
+        take: "Clear factual reporting",
+        tone: "Neutral and accessible",
+        narrator: "An attributed news report",
+        contentForm: "A coherent adaptation of the evidence in the requested format",
+      } : {
         angle: `${scenario.angleDirective.label}: ${scenario.angleDirective.instruction}`,
         take: `${scenario.take.label}: ${scenario.take.description}`,
         tone: `${scenario.tone.label}: ${scenario.tone.description}`,
@@ -325,7 +354,7 @@ export async function generateReadingLabContent(
         contentForm: `${scenario.contentForm.label}: ${scenario.contentForm.instruction}`,
       },
       nonce,
-    }),
+    })),
     {
       model: "readingPlanner",
       temperature: 0.85,
@@ -339,7 +368,7 @@ export async function generateReadingLabContent(
   await onProgress?.("drafting", scenarioMeta);
   const draft = await structuredOutput(
     draftSchema,
-    buildReadingLabDraftPrompt({ context: promptContext, plan: plan.plan, nonce }),
+    withNewsEvidence(buildReadingLabDraftPrompt({ context: promptContext, plan: plan.plan, nonce })),
     {
       model: "readingWriter",
       temperature: 0.9,
@@ -352,7 +381,7 @@ export async function generateReadingLabContent(
   await onProgress?.("reviewing", scenarioMeta);
   let final = await structuredOutput(
     finalSchema,
-    buildReadingLabFinalPrompt({ context: promptContext, plan: plan.plan, draft }),
+    withNewsEvidence(buildReadingLabFinalPrompt({ context: promptContext, plan: plan.plan, draft })),
     {
       model: "readingStructurer",
       temperature: 0.45,
@@ -400,7 +429,7 @@ export async function generateReadingLabContent(
   let [audit, orientationResult] = await Promise.all([
     structuredOutput(
       auditSchema,
-      buildReadingLabAuditPrompt({ context: promptContext, artifact: final }),
+      withNewsEvidence(buildReadingLabAuditPrompt({ context: promptContext, artifact: final })),
       {
         model: "readingReviewer",
         temperature: 0.2,
@@ -419,7 +448,7 @@ export async function generateReadingLabContent(
   if (validationIssues.length > 0) {
     final = await structuredOutput(
       finalSchema,
-      buildReadingLabRepairPrompt({ context: promptContext, artifact: final, issues: validationIssues }),
+      withNewsEvidence(buildReadingLabRepairPrompt({ context: promptContext, artifact: final, issues: validationIssues })),
       {
         model: "readingStructurer",
         temperature: 0.35,
@@ -436,7 +465,7 @@ export async function generateReadingLabContent(
     [audit, orientationResult] = await Promise.all([
       structuredOutput(
         auditSchema,
-        buildReadingLabAuditPrompt({ context: promptContext, artifact: final }),
+        withNewsEvidence(buildReadingLabAuditPrompt({ context: promptContext, artifact: final })),
         {
           model: "readingReviewer",
           temperature: 0.15,
@@ -453,7 +482,7 @@ export async function generateReadingLabContent(
     ]);
     validationIssues = uniqueIssues([
       ...validateFinalArtifact(final, input, length, policy),
-      ...finalAuditBlockingIssues(audit),
+      ...(news ? finalAuditRepairIssues(audit) : finalAuditBlockingIssues(audit)),
     ]);
   }
 

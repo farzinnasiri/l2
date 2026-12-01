@@ -31,6 +31,19 @@ export type GuidedLearningRecommendation = {
   lastEngagedAt: number;
 };
 
+const EARLY_ITALIAN_COMMUNICATION_TARGETS: readonly string[] = [
+  "conversation.start",
+  "conversation.small-talk",
+  "negotiation.request",
+  "repair.repeat",
+  "repair.slow",
+];
+
+function communicationPriority(familyId?: string, targetId?: string) {
+  const order = EARLY_ITALIAN_COMMUNICATION_TARGETS.indexOf(`${familyId}.${targetId}`);
+  return order < 0 ? EARLY_ITALIAN_COMMUNICATION_TARGETS.length : order;
+}
+
 function attemptCount(
   progress: GuidedLearningProgressSnapshot | undefined,
   sessionKey: string,
@@ -112,10 +125,12 @@ function communicationRecommendation(input: {
   languageCode: LanguageCode;
   levelId: number;
   progress: GuidedLearningProgressSnapshot[];
+  prioritizeEarlyExchanges: boolean;
 }): GuidedLearningRecommendation | null {
+  const contentLevel = learningContentLevel(input.levelId);
   const entries = COMMUNICATION_FAMILIES.flatMap((family) =>
     family.targets.map((target) => {
-      const topicId = `${input.languageCode}.communication.${family.id}.${target.id}.l${input.levelId}`;
+      const topicId = `${input.languageCode}.communication.${family.id}.${target.id}.l${contentLevel}`;
       const progress = input.progress.find((item) => item.topicId === topicId);
       return { family, target, topicId, progress };
     })
@@ -126,9 +141,12 @@ function communicationRecommendation(input: {
       (right.progress?.lastPracticedAt ?? 0)
       - (left.progress?.lastPracticedAt ?? 0)
     )[0];
-  const selected = failed ?? [...entries].sort((left, right) =>
-    (left.progress?.lastPassedAt ?? 0) - (right.progress?.lastPassedAt ?? 0)
-  )[0];
+  const selected = failed ?? entries.sort((left, right) => {
+    const coverageOrder = (left.progress?.lastPassedAt ?? 0) - (right.progress?.lastPassedAt ?? 0);
+    if (coverageOrder || !input.prioritizeEarlyExchanges) return coverageOrder;
+    return communicationPriority(left.family.id, left.target.id)
+      - communicationPriority(right.family.id, right.target.id);
+  })[0];
   if (!selected) return null;
   return {
     track: "communication",
@@ -157,9 +175,15 @@ export function nextGuidedLearningRecommendation(input: {
   levelId: number;
   progress: GuidedLearningProgressSnapshot[];
 }): GuidedLearningRecommendation | null {
+  const prioritizeEarlyExchanges = input.languageCode === "it"
+    && (input.levelId === 0 || input.levelId === 1);
+  const communication = communicationRecommendation({ ...input, prioritizeEarlyExchanges });
+  const preferCommunicationOnTie = prioritizeEarlyExchanges && communication !== null
+    && communicationPriority(communication.selection.familyId, communication.selection.targetId)
+      < EARLY_ITALIAN_COMMUNICATION_TARGETS.length;
   const recommendations = [
     essentialsRecommendation(input),
-    communicationRecommendation(input),
+    communication,
   ].filter((item): item is GuidedLearningRecommendation => Boolean(item));
   return recommendations.sort((left, right) => {
     if (left.retry !== right.retry) return left.retry ? -1 : 1;
@@ -167,6 +191,7 @@ export function nextGuidedLearningRecommendation(input: {
     if (left.lastEngagedAt !== right.lastEngagedAt) {
       return left.lastEngagedAt - right.lastEngagedAt;
     }
-    return left.track === "essentials" ? -1 : 1;
+    const preferredTrack = preferCommunicationOnTie ? "communication" : "essentials";
+    return left.track === preferredTrack ? -1 : 1;
   })[0] ?? null;
 }

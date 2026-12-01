@@ -1,8 +1,12 @@
 "use node";
 
 import { z } from "zod";
+import { FEATURES } from "../../../src/constants/features";
 import { v } from "convex/values";
-import type { FunctionReturnType } from "convex/server";
+import { makeFunctionReference, type FunctionReturnType } from "convex/server";
+import webpush from "web-push";
+import type { Id } from "../../_generated/dataModel";
+import { pushDeliveryAvailable, type PushTarget } from "../../platform/notifications/push";
 import { internal } from "../../_generated/api";
 import { internalAction } from "../../_generated/server";
 import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
@@ -87,6 +91,7 @@ const dispatchEmailDue = internalAction({
   args: { cursor: v.optional(v.string()), presentationNow: v.optional(v.number()) },
   returns: v.number(),
   handler: async (ctx, args) => {
+    if (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED) return 0;
     const presentationNow = args.presentationNow ?? Date.now();
     const page = await ctx.runQuery(internal.domains.coach_access.reminders_interface.due, {
       cursor: args.cursor,
@@ -130,6 +135,42 @@ const dispatchEmailDue = internalAction({
       });
     }
     return enqueued;
+  },
+});
+
+const claimCheckInPush = makeFunctionReference<
+  "mutation",
+  { deliveryId: Id<"checkInDeliveries"> },
+  (PushTarget & { message: string }) | null
+>("domains/coach_access/check_in_interface:claimCheckInPush");
+
+const finishCheckInPush = makeFunctionReference<
+  "mutation",
+  { deliveryId: Id<"checkInDeliveries">; sent: boolean },
+  null
+>("domains/coach_access/check_in_interface:finishCheckInPush");
+
+export const deliverCheckInPush = internalAction({
+  args: { deliveryId: v.id("checkInDeliveries") },
+  returns: v.null(),
+  handler: async (ctx, { deliveryId }): Promise<null> => {
+    const target = await ctx.runMutation(claimCheckInPush, { deliveryId });
+    if (!target) return null;
+    let sent = false;
+    try {
+      if (pushDeliveryAvailable()) {
+        await webpush.sendNotification(
+          { endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } },
+          JSON.stringify({ title: "Your L2 check-in", body: target.message, url: "/" }),
+          { TTL: 300 },
+        );
+        sent = true;
+      }
+    } catch {
+      // The provider can accept a request without returning a response.
+    }
+    await ctx.runMutation(finishCheckInPush, { deliveryId, sent });
+    return null;
   },
 });
 

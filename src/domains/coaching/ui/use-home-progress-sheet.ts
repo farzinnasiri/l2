@@ -5,6 +5,7 @@ import { animate, useReducedMotion } from "framer-motion";
 import {
   clampHomeSheetClosed,
   HOME_SHEET_GESTURE_PX,
+  HOME_SHEET_SPRING,
   homeSheetTransformY,
   nextHomeSheetPage,
   resistedHomeSheetDelta,
@@ -65,9 +66,7 @@ export function useHomeProgressSheet(enabled: boolean, landingRef: { current: HT
     }
     settling.current = animate(from, to, {
       type: "spring",
-      mass: 0.8,
-      stiffness: 320,
-      damping: 32,
+      ...HOME_SHEET_SPRING,
       onUpdate: apply,
       onComplete: onSettled,
     });

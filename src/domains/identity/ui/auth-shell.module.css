@@ -1,0 +1,56 @@
+.shell {
+  box-sizing: border-box;
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 2.5rem 1rem;
+  background: linear-gradient(to bottom, var(--primary-surface), var(--background) 28rem);
+  color: var(--foreground);
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+.brand {
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: none;
+}
+
+.brand a {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: inherit;
+  border-radius: 1rem;
+}
+
+.brand a:focus-visible {
+  outline: 2px solid var(--ring);
+}
+
+.heading {
+  text-align: center;
+}
+
+.heading h1 {
+  margin: 0;
+  font-family: var(--auth-title-font, inherit);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2rem;
+  letter-spacing: -0.025em;
+}
+
+.heading p {
+  margin: 0.25rem 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.cardBox {
+  border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%);
+}

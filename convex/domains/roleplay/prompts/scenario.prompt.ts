@@ -5,6 +5,8 @@ import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import type { RoleplayCastMode, RoleplayDifficulty, RoleplayPressure, RoleplayScenario } from "@/domains/roleplay/model";
 import type { LearningTarget } from "@/domains/guided-learning/learning-target";
 import { isLanguageCode, LANGUAGES } from "@/domains/learning-profile/languages";
+import type { Doc } from "../../../_generated/dataModel";
+import { roleplayParticipantIdentity } from "./participant.prompt";
 
 export type RoleplayGenerationInput = {
   situation: string;
@@ -13,6 +15,10 @@ export type RoleplayGenerationInput = {
   difficulty?: RoleplayDifficulty;
   castMode: RoleplayCastMode;
   language: string;
+  channel?: Doc<"roleplaySessions">["channel"];
+  exerciseRef?: Doc<"roleplaySessions">["exerciseRef"];
+  briefGoals?: string[];
+  retryContext?: string;
 };
 
 export const roleplayScenarioSchema = z.object({
@@ -24,6 +30,7 @@ export const roleplayScenarioSchema = z.object({
   relationshipContext: z.string(),
   stakes: z.string(),
   objective: z.string(),
+  briefGoals: z.array(z.string()).min(2).max(3),
   pressure: z.enum(["gentle", "realistic", "chaotic"]),
   castMode: z.enum(["one", "multi", "moving"]),
   characters: z.array(z.object({
@@ -107,19 +114,35 @@ function difficultyInstruction(difficulty: RoleplayDifficulty | undefined) {
 export async function generateRoleplayScenario(
   profile: CoachProfile,
   input: RoleplayGenerationInput,
-): Promise<RoleplayScenario> {
+): Promise<RoleplayScenario & { briefGoals: string[] }> {
   const language = languageName(profile, input);
   const level = levelGuidance(profile.proficiencyLevel);
+  const channel = input.channel ?? "in_person";
+  const channelInstruction = {
+    call: 'This is a phone call. Open with "Pronto?" in Italian or a natural business greeting in the learning language. Keep the opener and expected replies to one or two short spoken sentences. Progress through what the callers can hear and say. Do not script visible gestures, physical stage actions, or scene changes that require seeing the other caller.',
+    text_messages: "This is an SMS or WhatsApp thread. Open with a short, plausible message bubble. Use a natural conversational register with short replies that fit an asynchronous exchange.",
+    in_person: "This is a face-to-face exchange. Ground the dialogue in the setting and what both people can reasonably see and hear.",
+  }[channel];
 
   const prompt = `
-Design a concrete human situation for a live ${language} conversation.
+Design a concrete human situation for a ${language} conversation.
 
 This is not a language-class scenario. Build a small believable world with people, stakes, roles, and prior context. The conversation must feel like the participant entered a real moment already in progress.
 
 LANGUAGE SPOKEN IN THE SCENE: ${language}
 PARTICIPANT'S CURRENT LANGUAGE RANGE: ${level}
+${roleplayParticipantIdentity(profile.displayName)}
 SITUATION THE PARTICIPANT REQUESTED:
 ${input.situation}
+
+CHANNEL: ${channel}
+${channelInstruction}
+
+${input.exerciseRef ? `SEEDED EXERCISE: ${JSON.stringify(input.exerciseRef)}
+Use the requested situation to elicit the referenced capability and criterion in this variant. Give the counterpart a concrete reason to elicit it. Keep the internal identifiers out of learner-facing text.` : ""}
+${input.briefGoals?.length ? `REQUESTED LEARNER OBJECTIVES: ${JSON.stringify(input.briefGoals)}` : ""}
+${input.retryContext ? `PREVIOUS SCENARIO: ${input.retryContext}
+Keep the practical objective and vary one detail or counterpart follow-up so the learner has to respond to new information.` : ""}
 
 ${input.learningFocus ? `LEARNING FOCUS:
 Capability: ${input.learningFocus.label}
@@ -158,8 +181,10 @@ REQUIREMENTS FOR THE SITUATION:
 - The in-scene characters are regular people inside their own world. They must not know about any product, practice mode, or outside framing.
 - The coach is separate and not part of this scenario object.
 - The scenario should train survivability: understand, ask, repair, continue.
+- briefGoals must contain two or three crisp, observable learner objectives in English, such as "Ask for a table for two", "Handle an unavailable time slot", and "Give your name clearly". Match them to this scenario.
+- Counterpart follow-up is required in every beginner or everyday scene sequence: plan at least one realistic follow-up question or minor twist after the initial exchange. Put the counterpart move and an observable successful response into that scene's setup and success criteria so the live character knows when to use it.
 - Include what the counterpart needs to find out or clarify, rather than building every scene around the participant's opening request. Let a plausible follow-up change what the participant needs to say next; successCriteria must allow an appropriate short reply or alternative wording.
-- For an Italian scene, illustrative exchange patterns include an order followed by an optional offer ("Nient'altro?"), or a price question followed by a unit clarification ("Sono cinque euro al chilo"). These examples apply to those particular situations only; they are not required phrases, an exhaustive set of moves, or scenarios to introduce. Choose fresh counterpart wording and information needs from the user's actual situation, relationship, and level. Do not add a food or shopping scene unless requested.
+- Italian examples include "Altro?", "Al banco o al tavolo?", "Liscia o gassata?", "Siamo pieni alle 20, va bene alle 20:30?", and "A che nome?". Choose a follow-up that belongs to the actual situation, relationship, and level. Do not introduce the example situations unless requested.
 - Keep the opening character message natural and in ${language}.
 - The opener must sound like this specific character in this specific situation. Avoid neutral textbook openings.
 - Include English translations for every scene setup and the opener.
@@ -183,5 +208,5 @@ Return only the structured scenario.
     temperature: 0.7,
     name: "roleplay_scenario",
     accessPlanKey: profile.accessPlanKey,
-  }) as RoleplayScenario;
+  });
 }

@@ -21,12 +21,44 @@ import type { LearningPlanState } from "./state";
 import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
 import { speakingBudgetProjection } from "../coach_access/speaking_budget";
 import { nextGuidedLearningRecommendation } from "../../../src/domains/guided-learning/recommendation";
+import { FEATURES } from "../../../src/constants/features";
+import {
+  rebaseExaminationProgress,
+  UNIFIED_READING_BASIS_VERSION,
+} from "./level_readiness";
 
 export type { ActivityEvidenceSnapshot } from "./activity_history";
 
 type ReadCtx = QueryCtx | MutationCtx;
 const DAY_MS = 86_400_000;
 const SRS_INTERVAL_DAYS = [0, 1, 3, 7, 30];
+
+async function completedReadingSources(
+  ctx: ReadCtx,
+  profileId: Id<"learningProfiles">,
+  legacyCompletions: Doc<"digestItems">[],
+) {
+  // Saving or revisiting a reading uses the same source document. Its Activity
+  // Evidence receipt is another representation of that completion.
+  const sources = new Set<string>(legacyCompletions.map((item) => item._id));
+  for (const status of ["complete", "in_progress", "unread"] as const) {
+    const readings = ctx.db.query("digestItems")
+      .withIndex("by_learningProfileId_and_isDeleted_and_status_and_completedAt", (q) => {
+        const byStatus = q.eq("learningProfileId", profileId).eq("isDeleted", false).eq("status", status);
+        return status === "complete" ? byStatus : byStatus.gt("completedAt", null);
+      });
+    for await (const reading of readings) {
+      sources.add(reading._id);
+    }
+  }
+  const pieces = ctx.db.query("readingLabPieces")
+    .withIndex("by_learningProfileId_and_status_and_createdAt", (q) =>
+      q.eq("learningProfileId", profileId).eq("status", "ready"));
+  for await (const piece of pieces) {
+    if (piece.consumedAt !== undefined) sources.add(piece._id);
+  }
+  return sources.size;
+}
 
 function daysSince(timestamp: number | null | undefined, now: number) {
   return timestamp ? Math.max(0, Math.floor((now - timestamp) / DAY_MS)) : null;
@@ -87,6 +119,31 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   }
 
   const activeTerms = history.terms.filter((term) => !term.isArchived);
+  const legacyCompletions = history.deliveryReadings.filter((item) => item.status === "complete");
+  const readinessEvidence = {
+    proficiencyLevel: profile.proficiency ?? 1,
+    activeTermCount: activeTerms.filter((term) => term.status >= 1 || term.reviewCount > 0).length,
+    masteredTermCount: activeTerms.filter((term) => term.status >= 4).length,
+    completedReadingCount: await completedReadingSources(ctx, profile._id, legacyCompletions),
+    activeDaysLast14: history.battery.activeDays,
+  };
+  let examinationProgress = profile.examinationProgress;
+  if ((profile.readinessBasisVersion ?? 0) < UNIFIED_READING_BASIS_VERSION) {
+    if (examinationProgress?.level === readinessEvidence.proficiencyLevel) {
+      examinationProgress = {
+        ...examinationProgress,
+        ...rebaseExaminationProgress(readinessEvidence, legacyCompletions.length, examinationProgress),
+      };
+    }
+    // Queries project the same transition until a Learning Plan or Examination
+    // mutation can persist it. Subsequent Examination baselines use this basis.
+    if ("patch" in ctx.db) {
+      await ctx.db.patch(profile._id, {
+        examinationProgress,
+        readinessBasisVersion: UNIFIED_READING_BASIS_VERSION,
+      });
+    }
+  }
   const profileConfig = profileConfiguration(profile);
   const todayExposure = history.exposureByDate.get(input.localDate);
   const generatedTarget = dailyExposureTarget({
@@ -100,8 +157,13 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   const speakingBudget = env.SPEAKING_ENABLED === "true"
     && profile.language === "it"
     && user
-    && schedule?.status === "active"
-    ? await speakingBudgetProjection(ctx, { user, schedule, now: input.now })
+    && (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED || schedule?.status === "active")
+    ? await speakingBudgetProjection(ctx, {
+        user,
+        timeZone: (FEATURES.CALENDAR_GATED_ACCESS_ENABLED ? undefined : profile.budgetTimeZone)
+          ?? schedule?.timeZone ?? "UTC",
+        now: input.now,
+      })
     : null;
 
   return {
@@ -109,9 +171,9 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     learningLanguage: profile.language,
     localDate: input.localDate,
     timeZone: input.timeZone,
-    proficiencyLevel: profile.proficiency ?? 1,
+    ...readinessEvidence,
     desiredLanguageSelf: profileConfig.desiredLanguageSelf,
-    examinationProgress: profile.examinationProgress,
+    examinationProgress,
     interestAreas: profile.domains ?? [],
     trainingRhythm: profileConfig.trainingRhythm,
     exposureChannels: profileConfig.exposureChannels,
@@ -119,13 +181,8 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     dailyActivityCredits: history.battery.dailyCredits,
     heatmap: history.battery.heatmap,
     daysSinceActivity: history.battery.daysSinceActivity,
-    activeDaysLast14: history.battery.activeDays,
     lastMeaningfulActivityAt: history.lastMeaningfulActivityAt,
     totalTermCount: activeTerms.length,
-    activeTermCount: activeTerms.filter(
-      (term) => term.status >= 1 || term.reviewCount > 0,
-    ).length,
-    masteredTermCount: activeTerms.filter((term) => term.status >= 4).length,
     overdueTerms: activeTerms.filter((term) => {
       if (!term.lastReviewedAt) return true;
       return input.now - term.lastReviewedAt
@@ -137,10 +194,7 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     hardTerms: activeTerms.filter(
       (term) => term.reviewCount >= 2 && term.status <= 2,
     ).length,
-    completedReadingCount: history.deliveryReadings.filter(
-      (item) => item.status === "complete",
-    ).length,
-    unreadReadings: history.deliveryReadings
+    unreadReadings: (FEATURES.DAILY_DELIVERY_ENABLED ? history.deliveryReadings : [])
       .filter((item) => item.status !== "complete")
       .map((item) => ({
         id: String(item._id),

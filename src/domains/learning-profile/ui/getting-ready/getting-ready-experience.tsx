@@ -34,6 +34,8 @@ import {
 import { GettingReadyReveal } from "./getting-ready-reveal";
 import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
+import { preparationFailureMessage } from "./preparation-error";
+
 const EASE_OUT = MOTION_EASE_OUT;
 type PreparationStatus = NonNullable<
     FunctionReturnType<typeof api.domains.learning_profile.preparation_interface.get>
@@ -76,13 +78,30 @@ export function GettingReadyExperience({
     termPreparation: TermPreparationState;
     preparationStatus: PreparationStatus | null;
     preparationError: string | null;
-    onRetryPreparation: () => void;
+    onRetryPreparation: () => Promise<unknown>;
     onCompleteWelcome: (startEverydayJourney: boolean) => Promise<void>;
 }) {
     const router = useRouter();
     const reduceMotion = useReducedMotion() === true;
     const { playSound } = useSoundEffects();
     const [finishing, setFinishing] = useState(false);
+    const [retrying, setRetrying] = useState(false);
+    const [retryFailed, setRetryFailed] = useState(false);
+
+    useEffect(() => {
+        if (preparationError) console.error("Learning Profile preparation failed:", preparationError);
+    }, [preparationError]);
+
+    async function retryPreparation() {
+        if (retrying) return;
+        setRetrying(true);
+        setRetryFailed(false);
+        try { await onRetryPreparation(); }
+        catch (error) {
+            console.error("Learning Profile preparation retry failed:", error);
+            setRetryFailed(true);
+        } finally { setRetrying(false); }
+    }
 
     const beats = plan.beats;
     const [beatIndex, setBeatIndex] = useState(0);
@@ -217,11 +236,8 @@ export function GettingReadyExperience({
         } catch (error) {
             setFinishing(false);
             if (startEverydayJourney) playSound("notification.error");
-            toast.error(
-                error instanceof Error
-                    ? error.message
-                    : "Could not finish your personalized setup.",
-            );
+            console.error("Learning Profile welcome could not finish:", error);
+            toast.error("Could not finish your personalized setup. Please try again.");
         }
     };
 
@@ -317,13 +333,13 @@ export function GettingReadyExperience({
                                 ) : (
                                     <StatusLine key={activeBeat.id} lines={activeBeat.statusLines} reduceMotion={reduceMotion} />
                                 )}
-                                {preparationStatus === "failed" && (
+                                {(preparationStatus === "failed" || retryFailed) && (
                                     <div className="mt-2.5">
                                         <p className="text-xs text-destructive">
-                                            {preparationError ?? "I couldn’t finish preparing everything."}
+                                            {preparationFailureMessage(plan.languageLabel)}
                                         </p>
-                                        <Button variant="outline" size="sm" className="mt-2" onClick={onRetryPreparation}>
-                                            Try again
+                                        <Button variant="outline" size="sm" className="mt-2" disabled={retrying} onClick={() => void retryPreparation()}>
+                                            {retrying ? "Retrying…" : "Try again"}
                                         </Button>
                                     </div>
                                 )}

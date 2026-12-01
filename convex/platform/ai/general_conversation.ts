@@ -7,6 +7,7 @@ import type { PhrasePackRequest } from "../../../src/domains/vocabulary/phrase-p
 import { clampPhrasePackCount } from "../../../src/domains/vocabulary/phrase-pack";
 import { normalizeTermLabel } from "../../../src/domains/vocabulary/labels";
 import type { BaseMessageLike } from "@langchain/core/messages";
+import { LEGACY_PHRASE_PACK_PROMPT, MAIN_CHAT_HARNESS_PROMPT } from "../../../src/domains/coaching/prompts/general-conversation.prompt";
 
 export const CONVERSATION_MOVES = [
   "react",
@@ -26,7 +27,7 @@ export const CONVERSATION_MOVES = [
 
 export type ConversationMove = (typeof CONVERSATION_MOVES)[number];
 
-const generalConversationReplySchema = z.object({
+const conversationReplySchema = z.object({
   catchUpProgress: z.object({
     meaningful: z.boolean().describe("Whether the current learner message meaningfully communicates their day in the Learning Language."),
     independent: z.boolean().describe("Whether the learner contributed their own meaning rather than copying your wording."),
@@ -41,6 +42,9 @@ const generalConversationReplySchema = z.object({
   bubbles: z.array(z.string().trim().min(1)).min(1).max(4).describe("What L2 sends, as chat bubbles in order. One bubble is often right, and a bubble can be a single word or emoji; split into 2-4 short bubbles when that is how a person would text this. Reference material the learner asked for stays in one bubble. Never include JSON, phrase lists, or expression metadata."),
   expression: z.enum(L2_EXPRESSIONS).nullable().describe("A new visible L2 face expression, or null when the face should remain unchanged."),
   suggestions: z.array(z.string().trim().min(1).max(100)).min(2).max(4).nullable().describe("Optional 2-4 distinct short replies the learner can tap to send verbatim when choosing or authorizing a next action. Include a defer or change-direction option. Null for ordinary conversation, practice answers, or while gathering. Never include tool instructions, hidden actions, or claims on the learner's behalf."),
+});
+
+const generalConversationReplySchema = conversationReplySchema.extend({
   phrasePack: z.object({
     place: z.string().min(1).describe("The place or situation the learner named."),
     count: z.number().int().min(6).max(16).describe("How many phrases to gather."),
@@ -67,7 +71,22 @@ export async function runGeneralConversationTurn(
   workload: Extract<AiTextWorkload, "generalConversation" | "contextualCoach"> = "generalConversation",
   tools?: ConversationTool[],
 ): Promise<GeneralConversationReply> {
-  const providerMessages: BaseMessageLike[] = messages.map((message) => ({
+  const harness = tools?.some(({ name }) => name === "offer");
+  const prompt = messages.map((message): CoachPromptMessage => {
+    if (message.role !== "system") return message;
+    if (message.content.startsWith("THIS IS A CHAT\n")) {
+      const guidance = harness ? MAIN_CHAT_HARNESS_PROMPT : LEGACY_PHRASE_PACK_PROMPT;
+      return { ...message, content: `${message.content}\n\n${guidance}` };
+    }
+    if (harness && message.content.startsWith("PHRASES IN THIS TALK\n")) {
+      return { ...message, content: message.content.replace(
+        "Use save_phrase_pack only when the learner asks. Use the message ID and exact selected terms; pass null for terms to save the whole card.",
+        "Direct the learner to the card's save control when they ask to save a legacy pack.",
+      ) };
+    }
+    return message;
+  });
+  const providerMessages: BaseMessageLike[] = prompt.map((message) => ({
     role: message.role,
     content: message.images?.length
       ? [
@@ -79,19 +98,27 @@ export async function runGeneralConversationTurn(
         ]
       : message.content,
   }));
-  const response = tools ? await conversationToolOutput(generalConversationReplySchema, providerMessages, tools, { model: workload, accessPlanKey, telemetryProperties: coachPromptTelemetry(messages) }) : await structuredOutput(
-    generalConversationReplySchema,
-    providerMessages,
-    {
-      name: "chat_general_turn",
-      model: workload,
-      temperature: 0.78,
-      // The completion budget includes reasoning as well as the short reply.
-      maxTokens: workload === "generalConversation" ? 2_048 : 240,
-      accessPlanKey,
-      telemetryProperties: coachPromptTelemetry(messages),
-    },
-  );
+  // Responses requires a JSON object at the root. Keep each closed union under
+  // request on the wire while executors receive the original domain input.
+  const providerTools = harness && tools ? tools.map((tool): ConversationTool => {
+    const schema = z.strictObject({ request: tool.schema });
+    return {
+      ...tool, schema,
+      execute: (input) => tool.execute(schema.parse(input).request),
+    };
+  }) : tools;
+  const toolOptions = { model: workload, accessPlanKey, telemetryProperties: coachPromptTelemetry(prompt) };
+  const response: z.infer<typeof conversationReplySchema> & Partial<z.infer<typeof generalConversationReplySchema>> = providerTools
+    ? await conversationToolOutput(harness ? conversationReplySchema : generalConversationReplySchema, providerMessages, providerTools, toolOptions)
+    : await structuredOutput(generalConversationReplySchema, providerMessages, {
+        name: "chat_general_turn",
+        model: workload,
+        temperature: 0.78,
+        // The completion budget includes reasoning as well as the short reply.
+        maxTokens: workload === "generalConversation" ? 2_048 : 240,
+        accessPlanKey,
+        telemetryProperties: toolOptions.telemetryProperties,
+      });
   const phrasePack = response.phrasePack
     ? {
         place: response.phrasePack.place.trim(),

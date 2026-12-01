@@ -4,6 +4,7 @@ import type { QueryCtx } from "../../_generated/server";
 import type { CoachSurfaceContext, CoachSurfaceRef } from "../../../src/domains/l2-presence/model";
 import { finalizeCoachSurfaceContext } from "../../../src/domains/l2-presence/context";
 import { resolveChatHomeCoachContext } from "./home_surface_context";
+import { resolveLifeCoachContext } from "../life_episode/coach_context";
 import { resolvePracticeCoachContext } from "../practice/coach_context";
 import {
   resolveReadingCoachContext,
@@ -23,6 +24,9 @@ export async function resolveCoachSurfaceContext(
 ): Promise<CoachSurfaceContext> {
   let draft;
   switch (surface.kind) {
+    case "life":
+      draft = await resolveLifeCoachContext(ctx, learningProfile, surface);
+      break;
     case "home":
       draft = await resolveChatHomeCoachContext(ctx, learningProfile, surface);
       break;

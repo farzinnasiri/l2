@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { isSettled, repulsionOffset, springStep, type Point, type SpringState } from "./glyph-drift";
+import styles from "./language-glyph-background.module.css";
 
 type MarginGlyph = {
     character: string;
@@ -242,11 +243,9 @@ function MarginColumn({
     register: (index: number, element: HTMLSpanElement | null) => void;
 }) {
     return (
-        <div
-            className={`fixed inset-y-0 ${side}-0 hidden w-[max(4rem,calc((100vw-48rem)/2))] overflow-hidden lg:block`}
-        >
+        <div className={`${styles.column} ${side === "left" ? styles.left : styles.right}`}>
             <div
-                className="absolute inset-0"
+                className={styles.mask}
                 style={{
                     maskImage: side === "left"
                         ? "linear-gradient(90deg, black 0%, black 55%, transparent 100%)"
@@ -260,7 +259,7 @@ function MarginColumn({
                     <span
                         key={`${side}-${glyph.character}-${index}`}
                         ref={(element) => { register(index, element); }}
-                        className="absolute select-none text-foreground opacity-[0.12] will-change-transform dark:opacity-[0.09]"
+                        className={styles.glyph}
                         style={{
                             left: `${glyph.x}%`,
                             top: `${glyph.y}%`,
@@ -279,7 +278,7 @@ function MarginColumn({
     );
 }
 
-export function LanguageGlyphBackground() {
+export function LanguageGlyphBackground({ color, dark }: { color?: string; dark?: boolean } = {}) {
     const elements = useRef<(HTMLSpanElement | null)[]>([]);
     const register = useCallback((index: number, element: HTMLSpanElement | null) => {
         elements.current[index] = element;
@@ -288,7 +287,7 @@ export function LanguageGlyphBackground() {
     useGlyphDrift(elements);
 
     return (
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
+        <div aria-hidden="true" className={styles.layer} data-dark={dark} style={{ color }}>
             <MarginColumn side="left" register={register} />
             <MarginColumn side="right" register={register} />
         </div>

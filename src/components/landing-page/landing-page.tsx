@@ -1,5 +1,4 @@
 import { ArrowRight, Plus } from "lucide-react";
-import Link from "next/link";
 
 import { L2Face } from "@/platform/sensory/l2-face/l2-face";
 import {
@@ -13,6 +12,7 @@ import {
   Reveal,
 } from "./landing-page-interactions";
 import styles from "./landing-page.module.css";
+import { LandingLink } from "./landing-link";
 
 const QUESTIONS: Array<{ question: string; answer: string }> = [
   {
@@ -45,22 +45,22 @@ export default function LandingPage() {
       </a>
 
       <header className={styles.header}>
-        <Link className={styles.brand} href="/" aria-label="L2 home">
+        <LandingLink className={styles.brand} href="/" aria-label="L2 home">
           <L2Face expression="happy" size="dock" />
           <span className={styles.brandCopy}>
             <strong>L2</strong>
             <small>Your language teacher</small>
           </span>
-        </Link>
+        </LandingLink>
         <nav className={styles.nav} aria-label="Main navigation">
           <a href="#how">How I teach</a>
           <a href="#refuse">What I refuse</a>
           <a href="#questions">Ask me</a>
           <LandingLanguageIndicator />
-          <Link href="/sign-in">Sign in</Link>
-          <Link className={styles.navCta} href="/sign-up">
+          <LandingLink href="/sign-in">Sign in</LandingLink>
+          <LandingLink className={styles.navCta} href="/sign-up">
             Start with me <ArrowRight aria-hidden="true" />
-          </Link>
+          </LandingLink>
         </nav>
       </header>
 
@@ -145,10 +145,10 @@ export default function LandingPage() {
                 belonging to you.
               </p>
               <div className={styles.finalActions}>
-                <Link className={styles.finalButton} href="/sign-up">
+                <LandingLink className={styles.finalButton} href="/sign-up">
                   Start with me <ArrowRight aria-hidden="true" />
-                </Link>
-                <Link href="/sign-in">We&apos;ve already met</Link>
+                </LandingLink>
+                <LandingLink href="/sign-in">We&apos;ve already met</LandingLink>
               </div>
             </div>
           </Reveal>
@@ -159,7 +159,7 @@ export default function LandingPage() {
 
       <footer className={styles.footer}>
         <div className={styles.footerStatement}>
-          <Link href="/" aria-label="L2 home">L2</Link>
+          <LandingLink href="/" aria-label="L2 home">L2</LandingLink>
           <p>I&apos;ll remember where we left off.</p>
         </div>
         <nav className={styles.footerNav} aria-label="Footer navigation">
@@ -171,8 +171,8 @@ export default function LandingPage() {
           </div>
           <div>
             <p>Your account</p>
-            <Link href="/sign-up">Start learning</Link>
-            <Link href="/sign-in">Sign in</Link>
+            <LandingLink href="/sign-up">Start learning</LandingLink>
+            <LandingLink href="/sign-in">Sign in</LandingLink>
           </div>
         </nav>
         <div className={styles.footerBottom}>

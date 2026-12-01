@@ -87,6 +87,7 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
     recentPlans,
     exposureEntries,
     recordedEvidence,
+    lifeEngagement,
   ] = await Promise.all([
     input.evidence?.terms ?? ctx.db.query("terms")
       .withIndex("by_learningProfileId_and_createdAt", (q) =>
@@ -135,6 +136,11 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
         .gte("occurredAt", input.now - 112 * DAY_MS))
       .order("desc")
       .take(500),
+    ctx.db.query("lifeDailyEngagement")
+      .withIndex("by_profile_date", (q) => q
+        .eq("learningProfileId", input.learningProfileId)
+        .eq("localDate", input.localDate))
+      .take(32),
   ]);
 
   const activeTerms = terms.filter((term) => !term.isArchived);
@@ -250,6 +256,14 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
         exposure.effectiveMinutes,
         exposure.targetEffectiveMinutes,
       ),
+    });
+  }
+
+  for (const engagement of lifeEngagement) {
+    activityCredits.push({
+      date: engagement.localDate,
+      credits: 0,
+      immersionMinutes: engagement.activeSeconds / 60,
     });
   }
 

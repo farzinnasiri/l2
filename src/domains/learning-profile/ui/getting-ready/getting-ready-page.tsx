@@ -22,6 +22,7 @@ export default function GettingReadyPage() {
     const { learner, learningProfile, loading } = useOnboarding();
     const router = useRouter();
     const preparationStartedFor = useRef<string | null>(null);
+    const [startError, setStartError] = useState<string | null>(null);
     const [presentationNow] = useState(() => Date.now());
     const ensurePreparation = useMutation(
         api.domains.learning_profile.preparation_interface.ensure,
@@ -54,6 +55,9 @@ export default function GettingReadyPage() {
         preparationStartedFor.current = learningProfile.learningProfileId;
         void ensurePreparation({
             learningProfileId: learningProfile.learningProfileId,
+        }).catch((error: unknown) => {
+            console.error("Learning Profile preparation could not begin:", error);
+            setStartError("Could not begin preparation.");
         });
     }, [ensurePreparation, learningProfile, preparation?.status]);
 
@@ -115,10 +119,11 @@ export default function GettingReadyPage() {
         <GettingReadyExperience
             plan={plan}
             termPreparation={termPreparation}
-            preparationStatus={preparation?.status ?? null}
-            preparationError={preparation?.error ?? null}
+            preparationStatus={startError ? "failed" : preparation?.status ?? null}
+            preparationError={startError ?? preparation?.error ?? null}
             onRetryPreparation={() => {
-                void ensurePreparation({
+                setStartError(null);
+                return ensurePreparation({
                     learningProfileId: learningProfile.learningProfileId,
                     retry: true,
                 });

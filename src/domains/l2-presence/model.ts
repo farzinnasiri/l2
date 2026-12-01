@@ -21,6 +21,16 @@ export type PracticeSurfaceTaskType = "context-inference" | "meaning-recall" | "
 
 export type CoachSurfaceRef =
   | {
+      kind: "life";
+      packId: string;
+      placeId?: string;
+      characterId?: string;
+      missionId?: string;
+      timeSlot?: string;
+      clockLabel?: string;
+      recentLine?: string;
+    }
+  | {
       kind: "home";
       localDate: string;
       timeZone: string;
@@ -130,6 +140,9 @@ export type OpenL2CoachRequest = {
 export function coachSurfaceScopeKey(surface: CoachSurfaceRef) {
   switch (surface.kind) {
     case "home": return "home";
+    case "life": return `life:${JSON.stringify([
+      surface.packId, surface.placeId, surface.characterId, surface.missionId,
+    ])}`;
     case "reading_list": return `reading-list:${surface.filter}`;
     case "reading": return `reading:${surface.readingId}`;
     case "reading_lab_list": return "reading-lab-list";

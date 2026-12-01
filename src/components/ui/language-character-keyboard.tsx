@@ -9,12 +9,7 @@ import { ICON_BUTTON } from "@/constants/ui";
 import { cn } from "@/lib/utils";
 import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
-const SPECIAL_CHARACTERS: Record<LanguageCode, { label: string; characters: string[] }> = {
-  it: { label: "Italian", characters: ["à", "è", "é", "ì", "ò", "ù"] },
-  de: { label: "German", characters: ["ä", "ö", "ü", "ß"] },
-  es: { label: "Spanish", characters: ["á", "é", "í", "ñ", "ó", "ú", "¿", "¡"] },
-  fr: { label: "French", characters: ["à", "â", "ç", "é", "è", "ê", "ë", "î", "ï", "ô", "ù", "û", "ü", "œ"] },
-};
+import { SPECIAL_CHARACTERS } from "@/domains/learning-profile/language-characters";
 
 export const LANGUAGE_CHARACTER_TRIGGER_CLASS = cn(
   ICON_BUTTON,

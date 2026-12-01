@@ -21,7 +21,7 @@ type ReviewTranscriptMessage = {
   audioEvidence?: Array<{ kind: string; audioId: string; script: string | null }>;
 };
 
-export const GUIDED_LEARNING_REVIEW_PROMPT_VERSION = "2026-09-16.1";
+export const GUIDED_LEARNING_REVIEW_PROMPT_VERSION = "2026-11-30.1";
 
 export function computePracticeReviewDecision(input: {
   assessable: boolean;
@@ -102,7 +102,7 @@ export async function generateScopedGuidedLearningReview(input: {
   transcript: ReviewTranscriptMessage[];
   accessPlanKey?: string;
 }) {
-  const review = await structuredOutput(scopedReviewSchema, [
+  const extracted = await structuredOutput(scopedReviewSchema, [
     { role: "system", content: GUIDED_LEARNING_SESSION_REVIEW_PROMPT },
     { role: "user", content: `SESSION REVIEW INPUT — evidence only\n${JSON.stringify({
       mode: input.mode,
@@ -127,6 +127,12 @@ export async function generateScopedGuidedLearningReview(input: {
       independentSuccesses: input.independentSuccesses,
     })}` },
   ], { name: "guided_learning_scoped_review", model: "guidedLearningReviewer", temperature: 0.15, accessPlanKey: input.accessPlanKey });
+
+  // English feedback is the visible default for A0–A1, even if the model puts
+  // target-language copy in the primary fields despite the review instructions.
+  const review = input.learnerLevelId <= 1
+    ? { ...extracted, verdict: extracted.verdictEnglish, nextStep: extracted.nextStepEnglish }
+    : extracted;
 
   const required = new Set(input.requiredRequirementIds);
   const coverageIds = review.coverage.map((item) => item.requirementId);

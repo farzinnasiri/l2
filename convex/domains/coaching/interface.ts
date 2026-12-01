@@ -1,14 +1,15 @@
+import type { Id } from "../../_generated/dataModel";
 import { proficiencyBand } from "../../../src/domains/learning-profile/proficiency";
 import { catchUpProgressValidator } from "../learning_plan/catch_up_validators";
 import { activeCatchUpForConversation, recordCatchUpTurn } from "../learning_plan/catch_up";
 import { savedPhrasePackTerms, savePhrasePackTerms } from "../vocabulary/interface";
 import { PHRASE_PACK_SAVE_SUGGESTIONS } from "../../../src/domains/coaching/chat-suggestions";
-import { ConvexError, v } from "convex/values";
+import { ConvexError, v, type Infer, type ObjectType } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
-import { internalMutation, internalQuery, mutation, query } from "../../_generated/server";
-import { internal } from "../../_generated/api";
+import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "../../_generated/server";
+import { api, internal } from "../../_generated/api";
 import { assignedAccessPlanKey } from "../access/plans";
-import { chatMessageUiValidator, coachQuickActionValidator, conversationFocusRequestValidator, l2ExpressionValidator, phrasePackValidator, phrasePackRequestValidator } from "../../schemaValidators";
+import { chatMessageCardV2Validator, chatMessageUiValidator, coachQuickActionValidator, conversationFocusRequestValidator, l2ExpressionValidator, phrasePackValidator, phrasePackRequestValidator } from "../../schemaValidators";
 import { maybeUserId } from "../identity/interface";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { requireActiveCoachWindow } from "../coach_access/access";
@@ -27,6 +28,12 @@ import {
 } from "./sessions";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { appendCoachTurn, getCoachTurnByClientId } from "./turns";
+import {
+  applyCardActionArgs,
+  applyCardActionImpl,
+  cardActionResultValidator,
+  type CardActionResult,
+} from "./cards";
 import {
   proactiveInvitationTemplateById,
   firstNameForProactiveInvitation,
@@ -430,6 +437,146 @@ const getTurnByClientId = internalQuery({
     const { generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
     if (!generalConversation) throw new ConvexError("General conversation not found");
     return await getCoachTurnByClientId(ctx, generalConversation, args.clientTurnId);
+  },
+});
+
+export const applyCardAction = mutation({
+  args: applyCardActionArgs,
+  returns: cardActionResultValidator,
+  handler: applyCardActionImpl,
+});
+
+const conversationCardValidator = v.object({
+  messageId: v.id("chatMessages"),
+  card: chatMessageCardV2Validator,
+});
+
+export const getConversationCards = query({
+  args: { learningProfileId: v.id("learningProfiles"), generalConversationId: v.id("chatSessions") },
+  returns: v.array(conversationCardValidator),
+  handler: async (ctx, args): Promise<Array<Infer<typeof conversationCardValidator>>> => {
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const conversation = await ctx.db.get(args.generalConversationId);
+    if (conversation?.learningProfileId !== learningProfile._id) throw new ConvexError("Conversation not found");
+    const messages = await ctx.db.query("chatMessages").withIndex("by_sessionId_and_ui_kind", (q) =>
+      q.eq("sessionId", conversation._id).eq("ui.kind", "card_v2")).order("desc").take(DEFAULT_TURN_MESSAGE_LIMIT);
+    return messages.flatMap(({ _id, role, ui }) => role === "assistant" && ui?.kind === "card_v2"
+      ? [{ messageId: _id, card: ui }]
+      : []);
+  },
+});
+
+const harnessActivityValidator = v.object({
+  id: v.id("masteryMissions"),
+  title: v.string(),
+  kind: v.string(),
+  revision: v.number(),
+});
+
+type HarnessActivity = Infer<typeof harnessActivityValidator>;
+
+export const listHarnessActivities = internalQuery({
+  args: { learningProfileId: v.id("learningProfiles") },
+  returns: v.array(harnessActivityValidator),
+  handler: async (ctx, { learningProfileId }): Promise<HarnessActivity[]> => {
+    await requireCompletedLearningProfile(ctx, learningProfileId);
+    const groups = await Promise.all((["pending", "in_progress"] as const).map((status) =>
+      ctx.db.query("masteryMissions").withIndex("by_learningProfileId_and_status", (q) =>
+        q.eq("learningProfileId", learningProfileId).eq("status", status)).order("desc").take(3)));
+    return groups.flat().filter(({ launch }) => launch.kind !== "catch_up" && launch.kind !== "capture")
+      .sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 3)
+      .map((activity) => ({
+        id: activity._id, title: activity.title, kind: activity.launch.kind, revision: activity.updatedAt,
+      }));
+  },
+});
+
+const harnessTurnEffectValidator = v.union(
+  v.object({ kind: v.literal("offer"), card: chatMessageCardV2Validator }),
+  v.object({ kind: v.literal("apply"), result: cardActionResultValidator }),
+);
+type HarnessTurnEffect = Infer<typeof harnessTurnEffectValidator>;
+
+const harnessTurnArgs = {
+  generalConversationId: v.id("chatSessions"),
+  clientTurnId: v.string(),
+  requestFingerprint: v.string(),
+};
+
+type HarnessTurnArgs = ObjectType<typeof harnessTurnArgs>;
+
+async function readHarnessTurnEffect(
+  ctx: QueryCtx,
+  args: HarnessTurnArgs,
+): Promise<HarnessTurnEffect | null> {
+  const receipt = await ctx.db.query("chatActionReceipts").withIndex("by_conversationId_and_clientTurnId", (q) =>
+    q.eq("conversationId", args.generalConversationId).eq("clientTurnId", args.clientTurnId)).unique();
+  if (!receipt) return null;
+  if (receipt.fingerprint !== args.requestFingerprint) throw new ConvexError("Turn ID already used");
+  return receipt.resultJson ? JSON.parse(receipt.resultJson) as HarnessTurnEffect : null;
+}
+
+export const getHarnessTurnEffect = internalQuery({
+  args: harnessTurnArgs,
+  returns: v.union(harnessTurnEffectValidator, v.null()),
+  handler: async (ctx, args): Promise<HarnessTurnEffect | null> => {
+    await requireOwnedGeneralConversation(ctx, args.generalConversationId);
+    return readHarnessTurnEffect(ctx, args);
+  },
+});
+
+async function persistHarnessTurnEffect(
+  ctx: MutationCtx,
+  args: HarnessTurnArgs,
+  learningProfileId: Id<"learningProfiles">,
+  effect: HarnessTurnEffect,
+) {
+  const now = Date.now();
+  await ctx.db.insert("chatActionReceipts", {
+    learningProfileId, conversationId: args.generalConversationId,
+    clientTurnId: args.clientTurnId, submissionId: `turn:${args.generalConversationId}:${args.clientTurnId}`,
+    action: effect.kind, fingerprint: args.requestFingerprint, status: "completed",
+    resultJson: JSON.stringify(effect), createdAt: now, updatedAt: now,
+  });
+  return effect;
+}
+
+export const stageHarnessOffer = internalMutation({
+  args: { ...harnessTurnArgs, expectedTurnCount: v.number(), card: chatMessageCardV2Validator },
+  returns: harnessTurnEffectValidator,
+  handler: async (ctx, args): Promise<HarnessTurnEffect> => {
+    const { generalConversation } = await requireOwnedGeneralConversation(ctx, args.generalConversationId);
+    const previous = await readHarnessTurnEffect(ctx, args);
+    if (previous) return previous;
+    if (generalConversation.turnCount !== args.expectedTurnCount) throw new ConvexError("COACH_TURN_CONFLICT");
+    return persistHarnessTurnEffect(ctx, args, generalConversation.learningProfileId, { kind: "offer", card: args.card });
+  },
+});
+
+export const applyHarnessTurnCard = internalMutation({
+  args: {
+    ...harnessTurnArgs,
+    expectedTurnCount: v.number(),
+    messageId: applyCardActionArgs.messageId,
+    expectedCardRevision: applyCardActionArgs.expectedCardRevision,
+    action: v.union(v.literal("primary"), v.literal("save_selection")),
+    itemKeys: applyCardActionArgs.itemKeys,
+  },
+  returns: harnessTurnEffectValidator,
+  handler: async (ctx, args): Promise<HarnessTurnEffect> => {
+    const { generalConversation } = await requireOwnedGeneralConversation(ctx, args.generalConversationId);
+    const previous = await readHarnessTurnEffect(ctx, args);
+    if (previous) return previous;
+    if (generalConversation.turnCount !== args.expectedTurnCount) throw new ConvexError("COACH_TURN_CONFLICT");
+    const message = await ctx.db.get(args.messageId);
+    if (message?.sessionId !== generalConversation._id) throw new ConvexError("Card not found");
+    const result: CardActionResult = await ctx.runMutation(api.domains.coaching.interface.applyCardAction, {
+      learningProfileId: generalConversation.learningProfileId,
+      messageId: args.messageId, expectedCardRevision: args.expectedCardRevision,
+      action: args.action, itemKeys: args.itemKeys,
+      submissionId: `apply:${args.generalConversationId}:${args.clientTurnId}`,
+    });
+    return persistHarnessTurnEffect(ctx, args, generalConversation.learningProfileId, { kind: "apply", result });
   },
 });
 

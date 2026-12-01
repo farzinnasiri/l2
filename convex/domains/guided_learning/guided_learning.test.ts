@@ -228,6 +228,7 @@ describe("guided learning", () => {
     const reviewInstructions = buildGuidedLearningReviewInstructions({
       target,
       learningLanguageName: "Italian",
+      proficiencyLevel: 3,
       existingMemory: memory,
     });
     expect(reviewInstructions).toContain("Coverage estimate: 30%");

@@ -20,7 +20,7 @@ import { COMPOSER_MIC_CLASS, COMPOSER_SEND_CLASS, COMPOSER_EMBEDDED_SURFACE_CLAS
 import { ReadingSelectionPopover } from "@/domains/reading/ui/selection-popover";
 import { clearSelectionHighlight } from "@/domains/reading/ui/selection-highlight";
 import type { ReadingSelection } from "@/domains/reading/model";
-import { FEATURES } from "@/constants/features";
+import { PARTNERS_ENABLED } from "@/domains/practice-partners/feature";
 import { LANGUAGES, useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { useTTS } from "@/platform/audio/tts-context";
 import { useAudioRecorder } from "@/platform/audio/use-audio-recorder";
@@ -296,7 +296,7 @@ export function PartnersExperience({ onExit }: { onExit: () => void }) {
     playSound("navigation.backward");
   }
 
-  if (!FEATURES.PARTNERS_ENABLED) return null;
+  if (!PARTNERS_ENABLED) return null;
   const transition = reduceMotion ? { duration: 0 } : { duration: 0.22, ease: MOTION_EASE_OUT };
   return <main className={`${styles.page} ${view === "thread" ? styles.conversationPage : ""}`} data-partners-page=""><div className={styles.shell}>
     {view !== "thread" && <div className={styles.practiceNav}><button type="button" onClick={leaveCurrentView}><ArrowLeft size={18} />{isEditing ? "Back to Partners" : isCreating && partners.length > 0 ? "Back to Partners" : "Back to Home"}</button></div>}

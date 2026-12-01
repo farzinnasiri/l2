@@ -1,0 +1,7 @@
+packages: []
+allowBuilds:
+  '@expo/ngrok-bin': false
+  esbuild: true
+  fsevents: false
+  browser-tabs-lock: false
+  core-js: false

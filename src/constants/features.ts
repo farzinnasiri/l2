@@ -26,8 +26,6 @@ export const FEATURES = {
   ADAPTIVE_PRODUCTION_DOCK_ENABLED: true,
   /** Generate a bounded visual prompt for supported scene-description practice */
   SCENE_DESCRIPTION_ENABLED: true,
-  /** Persistent Partner setup and conversations */
-  PARTNERS_ENABLED: true,
   /** Wide event logging - only active in development */
   WIDE_EVENTS_ENABLED: process.env.NODE_ENV === "development",
   /** Clerk owns email verification for email/password signups */
@@ -46,4 +44,11 @@ export const FEATURES = {
   LEARNING_PLAN_FOLLOW_UP_ENABLED: true,
   /** Pilot the bounded, appointment-only Speak with L2 experience */
   SPEAKING_ENABLED: process.env.NEXT_PUBLIC_SPEAKING_ENABLED === "true",
+  /** V3 evolution flags: independently gated rollout switches */
+  DAILY_DELIVERY_ENABLED: false,
+  CALENDAR_GATED_ACCESS_ENABLED: false,
+  CHAT_AGENT_HARNESS_V2_ENABLED: true,
+  READING_LAB_NEWS_ENABLED: true,
+  PRACTICE_CALLS_ENABLED: true,
+  REAL_WORLD_CHALLENGES_ENABLED: true,
 } as const;

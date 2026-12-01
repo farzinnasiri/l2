@@ -5,8 +5,12 @@ import { action, type ActionCtx } from "../../_generated/server";
 import { api, internal } from "../../_generated/api";
 import {
   learningTargetValidator,
+  roleplayChannelValidator,
   roleplayDifficultyValidator,
   roleplayCastModeValidator,
+  roleplayExerciseRefValidator,
+  roleplayMessageInputValidator,
+  roleplayMessageSupportFlagsValidator,
   roleplayPressureValidator,
 } from "../../schemaValidators";
 import { generateRoleplayScenario } from "./prompts/scenario.prompt";
@@ -37,6 +41,7 @@ import {
 import { calculateRoleplayReviewScore } from "../../../src/domains/roleplay/policy";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
+import { generateSpeechFile } from "../../platform/ai/service";
 
 type StoredLearningFocus = {
   id: Id<"learningActions">;
@@ -46,7 +51,14 @@ type StoredLearningFocus = {
   count: number;
 };
 
+type SentRoleplayTurn = {
+  session: Doc<"roleplaySessions"> | null;
+  messages: (Doc<"roleplayMessages"> | null)[];
+  voiceStyleCue?: string;
+};
+
 const ROLEPLAY_GRACE_TURNS = 2;
+const ROLEPLAY_GREETING_VOICE = "female-1";
 
 const situationSuggestionModeValidator = v.union(
   v.literal("surprise"),
@@ -96,6 +108,10 @@ const generateScenario = action({
     castMode: roleplayCastModeValidator,
     learningActivityId: v.optional(v.id("masteryMissions")),
     clientRequestId: v.string(),
+    channel: v.optional(roleplayChannelValidator),
+    exerciseRef: v.optional(roleplayExerciseRefValidator),
+    briefGoals: v.optional(v.array(v.string())),
+    retryOfSessionId: v.optional(v.id("roleplaySessions")),
   },
   handler: async (ctx, args): Promise<Doc<"roleplaySessions"> | null> => {
     const launchContext = await ctx.runQuery(internal.domains.coaching.interface.getLaunchContext, {
@@ -117,9 +133,11 @@ const generateScenario = action({
       .set("request.language", language)
       .set("request.pressure", args.pressure)
       .set("request.cast_mode", args.castMode)
+      .set("roleplay.channel", args.channel ?? "in_person")
       .set("request.learning_focus", args.learningFocus?.id ?? "none")
       .startTiming("total");
     let pending: Doc<"roleplaySessions"> | null = null;
+    let greetingAudioStorageId: Id<"_storage"> | undefined;
     try {
       const situation = boundedText(args.situation, "Situation", 1200);
       const learningFocus = args.learningFocus ? {
@@ -141,6 +159,10 @@ const generateScenario = action({
           language,
         },
         learningActivityId: args.learningActivityId,
+        channel: args.channel,
+        exerciseRef: args.exerciseRef,
+        briefGoals: args.briefGoals,
+        retryOfSessionId: args.retryOfSessionId,
         appointmentOccurrenceId: reservation.appointmentId,
         accessLeaseExpiresAt: reservation.leaseExpiresAt,
         retryIncomplete: reservation.acquired,
@@ -160,7 +182,20 @@ const generateScenario = action({
         return pending;
       }
       const activePending = pending;
-      const { scenario, prompt } = await withL2AiTrace({
+      const prior = activePending.retryOfSessionId
+        ? await ctx.runQuery(api.domains.roleplay.interface.get, { roleplaySessionId: activePending.retryOfSessionId })
+        : null;
+      const retryContext = prior?.scenario
+        ? prior.scenario.scenes.map((scene) => `${scene.setup} ${scene.successCriteria.join(" ")}`).join("\n")
+        : undefined;
+      const generationInput = {
+        ...activePending.request,
+        channel: activePending.channel ?? "in_person" as const,
+        exerciseRef: activePending.exerciseRef,
+        briefGoals: activePending.briefGoals,
+        retryContext,
+      };
+      const { scenario, prompt, briefGoals } = await withL2AiTrace({
         actorId: String(profile._id),
         feature: "roleplay_setup",
         sessionId: String(activePending._id),
@@ -170,35 +205,49 @@ const generateScenario = action({
         },
       }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
-        const generatedScenario = await generateRoleplayScenario(profile, {
-          situation,
-          learningFocus,
-          pressure: args.pressure,
-          difficulty: args.difficulty,
-          castMode: args.castMode,
-          language,
-        });
-        const simulationPrompt = await compileRoleplaySimulationPrompt(profile, generatedScenario, {
-          situation,
-          pressure: args.pressure,
-          difficulty: args.difficulty,
-          castMode: args.castMode,
-          language,
-        });
-        return { scenario: generatedScenario, prompt: simulationPrompt };
+        const { briefGoals, ...scenario } = await generateRoleplayScenario(profile, generationInput);
+        const prompt = await compileRoleplaySimulationPrompt(profile, scenario, generationInput);
+        return { scenario, prompt, briefGoals };
       });
 
+      if (activePending.channel === "call") {
+        event.startTiming("greeting_audio");
+        try {
+          const bytes = await generateSpeechFile(scenario.opener.content, {
+            voiceId: ROLEPLAY_GREETING_VOICE,
+            instructions: `Speak naturally in ${generationInput.language} as if answering the phone. Keep the delivery crisp and conversational.`,
+            responseFormat: "mp3",
+          });
+          const audioBuffer = new ArrayBuffer(bytes.byteLength);
+          new Uint8Array(audioBuffer).set(bytes);
+          greetingAudioStorageId = await ctx.storage.store(new Blob([audioBuffer], { type: "audio/mpeg" }));
+          event.set("roleplay.greeting_audio", "stored");
+        } catch {
+          event.set("roleplay.greeting_audio", "failed");
+        } finally {
+          event.endTiming("greeting_audio");
+        }
+      }
       const completed = await ctx.runMutation(internal.domains.roleplay.interface.completeScenario, {
         id: activePending._id as Id<"roleplaySessions">,
         scenario,
         prompt,
+        briefGoals,
+        greetingAudioStorageId,
+        greetingAudioVoice: greetingAudioStorageId ? ROLEPLAY_GREETING_VOICE : undefined,
         coachAccessClaimId: reservation.claimId,
       }) as Doc<"roleplaySessions"> | null;
+      greetingAudioStorageId = undefined;
       event.endTiming("total").set("roleplay.id", String(activePending._id)).success();
       await ctx.runMutation(internal.domains.coach_access.interface.consume, { claimId: reservation.claimId });
       await scheduleWideEvent(ctx, event);
       return completed;
     } catch (error) {
+      if (greetingAudioStorageId) {
+        await ctx.storage.delete(greetingAudioStorageId).catch(() => {
+          event.set("roleplay.greeting_audio", "cleanup_failed");
+        });
+      }
       if (pending) {
         await ctx.runMutation(internal.domains.roleplay.interface.fail, {
           id: pending._id as Id<"roleplaySessions">,
@@ -290,8 +339,11 @@ const sendRoleplayTurn = action({
     activeResponseMs: v.optional(v.number()),
     systemWaitMs: v.optional(v.number()),
     usedTranslation: v.optional(v.boolean()),
+    actualInput: v.optional(roleplayMessageInputValidator),
+    supportFlags: v.optional(roleplayMessageSupportFlagsValidator),
+    heardThroughMs: v.optional(v.number()),
   },
-  handler: async (ctx, args): Promise<unknown> => {
+  handler: async (ctx, args): Promise<SentRoleplayTurn> => {
     const content = boundedText(args.content, "Reply", 2000);
     const persistedTurn = await ctx.runQuery(internal.domains.roleplay.interface.getTurnByClientId, {
       roleplaySessionId: args.roleplaySessionId,
@@ -346,6 +398,8 @@ const sendRoleplayTurn = action({
     const usedCoach = coachMessages.some((message) => (
       message.role === "user" && message.helpedBeforeTurnIndex === helpedBeforeTurnIndex
     ));
+    const usedTranslation = args.usedTranslation === true || args.supportFlags?.usedTranslation === true;
+    const supportFlags = usedTranslation ? { ...args.supportFlags, usedTranslation } : args.supportFlags;
     const responseTiming = args.responseMs === undefined
       ? undefined
       : normalizeRoleplayResponseTiming({
@@ -354,7 +408,7 @@ const sendRoleplayTurn = action({
           targetMs: responseTargetMs,
           systemWaitMs: args.systemWaitMs,
           usedCoach,
-          usedTranslation: args.usedTranslation ?? false,
+          usedTranslation,
         });
 
     let output;
@@ -368,7 +422,9 @@ const sendRoleplayTurn = action({
         event.set("ai.trace_id", trace.traceId);
         return await generateRoleplayTurn({
           scenario,
+          channel: session.channel,
           proficiencyLevel: profile.proficiencyLevel,
+          participantName: profile.displayName,
           simulationPrompt: simulationPromptDoc?.simulationPrompt,
           difficulty: session.request.difficulty,
           currentSceneIndex: session.currentSceneIndex,
@@ -406,6 +462,10 @@ const sendRoleplayTurn = action({
         clientTurnId: args.clientTurnId,
         expectedTurnCount: args.expectedTurnCount,
         userContent: content,
+        actualInput: args.actualInput,
+        supportFlags,
+        heardThroughMs: args.heardThroughMs,
+        voiceStyleCue: output.voiceStyleCue,
         npcMessages: output.npcMessages,
         ...(output.sceneEvent ? { sceneEvent: output.sceneEvent } : {}),
         ...(output.sceneEventTranslation ? { sceneEventTranslation: output.sceneEventTranslation } : {}),
@@ -594,15 +654,29 @@ async function generateReviewForSession(
       roleplaySessionId: args.roleplaySessionId,
     }) as Doc<"roleplaySessions"> | null;
     if (!session) throw new ConvexError("Roleplay not found");
-    const profile = await requireAiAccess(ctx, "roleplay_review", 50, session.learningProfileId);
     const scenario = requireScenario(session);
     const roleplayMessages = await ctx.runQuery(api.domains.roleplay.interface.listMessages, {
       roleplaySessionId: args.roleplaySessionId,
     }) as Doc<"roleplayMessages">[];
+    if (!roleplayMessages.some((message) => message.role === "user" && message.content.trim())) {
+      // Recheck the durable guard before charging usage or invoking a reviewer.
+      const empty = await ctx.runMutation(internal.domains.roleplay.interface.beginReview, { id: session._id });
+      return empty.session;
+    }
+    const profile = await requireAiAccess(ctx, "roleplay_review", 50, session.learningProfileId);
     const pace = summarizeRoleplayPace(roleplayMessages);
 
     const transcript = roleplayMessages
-      .map((message) => `[${message.role === "npc" ? message.speakerName : message.role}] ${message.content}`)
+      .map((message) => JSON.stringify({
+        role: message.role,
+        speakerName: message.speakerName,
+        content: message.content,
+        ...(message.role === "user" ? {
+          messageId: message._id,
+          actualInput: message.actualInput,
+          supportFlags: message.supportFlags,
+        } : {}),
+      }))
       .join("\n");
     const storedLearningFocuses = await ctx.runQuery(api.domains.learning_plan.learning_focus_interface.listForReviewer, {
       learningProfileId: session.learningProfileId,
@@ -629,16 +703,19 @@ The roleplay is over. Review what the learner actually understood, expressed, re
 HOW TO REVIEW IT
 - Be honest, specific, and not humiliating.
 - Judge only from the completed transcript and reliable pace information. Do not raise or lower a score merely because of the learner's starting level estimate.
-- Write learner-facing review text in ${learningLanguageName}, with English translations included in the structured fields where requested.
+- Write learner-facing explanations in ${profile.proficiencyLevel <= 1 ? "clear English with short target-language examples" : learningLanguageName}, with English translations included in the structured fields where requested.
 - Make the review useful for a retry: identify the most important thing that worked, the most important breakdown, and the clearest next move.
 `.trim() },
     ] as const;
 
-    const generatedReview = await generateRoleplayReview({
+    const { learningFocusObservation, turnAnnotations, ...generatedReview } = await generateRoleplayReview({
       promptFoundation: l2PromptFoundation,
       learningLanguageName,
+      proficiencyLevel: profile.proficiencyLevel,
+      channel: session.channel,
       scenario,
       ...(session.request.learningFocus ? { learningTarget: session.request.learningFocus } : {}),
+      exerciseRef: session.exerciseRef,
       pace: pace ?? null,
       transcript,
       existingLearningFocuses,
@@ -654,7 +731,6 @@ HOW TO REVIEW IT
         ...(candidate.contextPhrase ? { contextPhrase: candidate.contextPhrase } : {}),
       })),
     };
-    delete (review as { learningFocusObservation?: unknown }).learningFocusObservation;
 
     const criteria = review.criteria.map((criterion) => ({
       ...criterion,
@@ -668,9 +744,15 @@ HOW TO REVIEW IT
     return await ctx.runMutation(internal.domains.roleplay.interface.finalizeReview, {
       id: args.roleplaySessionId,
       review: { ...review, criteria, score },
-      observation: generatedReview.learningFocusObservation
+      turnAnnotations: turnAnnotations?.map(({ messageId, excerpt, repairExample, ...annotation }) => ({
+        ...annotation,
+        messageId: messageId as Id<"roleplayMessages">,
+        ...(excerpt !== null ? { excerpt } : {}),
+        ...(repairExample !== null ? { repairExample } : {}),
+      })),
+      observation: learningFocusObservation
         ? (() => {
-            const observation = generatedReview.learningFocusObservation;
+            const observation = learningFocusObservation;
             const learningFocusId = observation.matchKey ? learningFocusIds.get(observation.matchKey) : undefined;
             return {
               ...(learningFocusId ? { learningFocusId } : {}),

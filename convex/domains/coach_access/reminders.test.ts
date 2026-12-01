@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { convexTest } from "convex-test";
 import { internal } from "../../_generated/api";
 import schema from "../../schema";
+import { FEATURES } from "../../../src/constants/features";
 
 const modules = import.meta.glob("/convex/**/*.*s");
+const mutableFeatures = FEATURES as { CALENDAR_GATED_ACCESS_ENABLED: boolean };
+const defaultCalendarGating = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
+beforeEach(() => { mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = true; });
+afterEach(() => { mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = defaultCalendarGating; });
 
 describe("coach appointment reminders", () => {
   it("selects only notification-enabled appointments at their configured lead time", async () => {

@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useReducedMotion } from "framer-motion";
 
-export function useComposerTypewriter(prompts: readonly string[], active: boolean) {
-  const reduceMotion = useReducedMotion();
+export function useComposerTypewriter(prompts: readonly string[], active: boolean, reduceMotion: boolean) {
   const [displayed, setDisplayed] = useState("");
 
   useEffect(() => {
@@ -17,7 +15,7 @@ export function useComposerTypewriter(prompts: readonly string[], active: boolea
       return;
     }
     let index = 0;
-    let timer: number;
+    let timer: ReturnType<typeof setTimeout>;
     const type = () => {
       const prompt = prompts[index] ?? "";
       let length = 0;
@@ -25,7 +23,7 @@ export function useComposerTypewriter(prompts: readonly string[], active: boolea
       const tick = () => {
         length += 1;
         setDisplayed(prompt.slice(0, length));
-        timer = window.setTimeout(() => {
+        timer = setTimeout(() => {
           if (length < prompt.length) tick();
           else {
             index = (index + 1) % prompts.length;
@@ -36,7 +34,7 @@ export function useComposerTypewriter(prompts: readonly string[], active: boolea
       tick();
     };
     type();
-    return () => window.clearTimeout(timer);
+    return () => clearTimeout(timer);
   }, [active, prompts, reduceMotion]);
 
   return displayed;

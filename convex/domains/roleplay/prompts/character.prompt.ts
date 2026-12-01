@@ -4,6 +4,7 @@ import type { CoachProfile } from "@/domains/coaching/model-runtime";
 import { proficiencyDefinition } from "@/domains/learning-profile/proficiency";
 import type { RoleplayGenerationInput } from "./scenario.prompt";
 import type { RoleplayScenario } from "@/domains/roleplay/model";
+import { roleplayParticipantIdentity } from "./participant.prompt";
 
 export type CompiledRoleplayPrompt = {
   model: string;
@@ -95,6 +96,8 @@ Write the private identity prompt for a live ${input.language || profile.learnin
 LEARNING LANGUAGE: ${input.language || profile.learningLanguage}
 ORIGINAL USER REQUEST: ${input.situation}
 
+${roleplayParticipantIdentity(profile.displayName)}
+
 PARTICIPANT'S LANGUAGE RANGE (private constraints, never announced):
 ${proficiency.band}: ${proficiency.desc}
 ${proficiency.vocabulary} ${proficiency.sentenceLength}
@@ -161,6 +164,6 @@ export async function compileRoleplaySimulationPrompt(
   return {
     model: aiModelRoute("roleplayPromptCompiler", profile.accessPlanKey).primary.model,
     promptCompilerInput,
-    simulationPrompt: repairCharacterPrompt(rawSimulationPrompt, primaryCharacterName(scenario)),
+    simulationPrompt: `${repairCharacterPrompt(rawSimulationPrompt, primaryCharacterName(scenario))}\n\n${roleplayParticipantIdentity(profile.displayName)}`,
   };
 }

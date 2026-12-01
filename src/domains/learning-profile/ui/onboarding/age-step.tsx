@@ -2,21 +2,13 @@
 
 import { useMemo } from "react";
 import { ChevronDown } from "lucide-react";
+import { birthYearBounds } from "@/domains/learning-profile/birth-year";
 
 interface AgeStepProps {
     name: string;
     value: number;
     onChange: (value: number) => void;
     onNext: () => void;
-}
-
-/** L2 is for teens and adults; the list spans the last century. */
-const MINIMUM_AGE = 13;
-const MAXIMUM_AGE = 100;
-
-export function birthYearBounds(now = new Date()) {
-    const year = now.getFullYear();
-    return { earliest: year - MAXIMUM_AGE, latest: year - MINIMUM_AGE };
 }
 
 /**

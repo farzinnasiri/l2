@@ -246,6 +246,7 @@ export const learningActivitySlotKindValidator = v.union(
 );
 
 export const activityEvidenceLaunchKindValidator = v.union(
+  v.literal("life"),
   v.literal("catch_up"),
   v.literal("practice"),
   v.literal("reading"),
@@ -259,6 +260,7 @@ export const activityEvidenceLaunchKindValidator = v.union(
 );
 
 export const activityEvidenceSourceKindValidator = v.union(
+  v.literal("life_session"),
   v.literal("catch_up_session"),
   v.literal("practice_session"),
   v.literal("reading"),
@@ -321,6 +323,38 @@ export const phrasePackValidator = v.object({
   phrases: v.array(phrasePackItemValidator),
 });
 
+export const chatCardTemplateValidator = v.union(
+  v.literal("phrase_pack"),
+  v.literal("plan_proposal"),
+  v.literal("session_launch"),
+  v.literal("challenge_card"),
+  v.literal("attempt_receipt"),
+);
+
+export const chatCardPhaseValidator = v.union(
+  v.literal("offered"),
+  v.literal("working"),
+  v.literal("ready"),
+  v.literal("applied"),
+  v.literal("failed"),
+  v.literal("withdrawn"),
+);
+
+export const chatMessageCardV2Validator = v.object({
+  kind: v.literal("card_v2"),
+  version: v.literal(2),
+  template: chatCardTemplateValidator,
+  cardRevision: v.number(),
+  phase: chatCardPhaseValidator,
+  title: v.string(),
+  subtitle: v.optional(v.string()),
+  snapshotJson: v.string(),
+  ownerRefJson: v.string(),
+  expectedOwnerRevision: v.optional(v.number()),
+  jobGeneration: v.optional(v.number()),
+  lastResultJson: v.optional(v.string()),
+});
+
 export const chatMessageUiValidator = v.union(
   v.object({
     kind: v.literal("phrase_pack_gathering"),
@@ -330,6 +364,51 @@ export const chatMessageUiValidator = v.union(
     kind: v.literal("phrase_pack"),
     pack: phrasePackValidator,
   }),
+  chatMessageCardV2Validator,
+);
+
+export const learnerOutcomeSourceValidator = v.union(
+  v.literal("guided"),
+  v.literal("roleplay"),
+  v.literal("life"),
+);
+
+export const learnerOutcomeSupportValidator = v.union(
+  v.literal("none"),
+  v.literal("replay"),
+  v.literal("transcript"),
+  v.literal("hint"),
+  v.literal("model"),
+  v.literal("unknown"),
+);
+
+export const learnerOutcomeResultValidator = v.union(
+  v.literal("met"),
+  v.literal("partial"),
+  v.literal("missed"),
+  v.literal("uncertain"),
+);
+
+export const learnerOutcomeBlockerValidator = v.union(
+  v.literal("heard_choice"),
+  v.literal("retrieve_reply"),
+  v.literal("repair"),
+  v.literal("register"),
+);
+
+export const checkInChannelValidator = v.union(
+  v.literal("in_app"),
+  v.literal("email"),
+  v.literal("push"),
+);
+
+export const checkInDeliveryStatusValidator = v.union(
+  v.literal("pending"),
+  v.literal("sending"),
+  v.literal("sent"),
+  v.literal("skipped"),
+  v.literal("expired"),
+  v.literal("failed"),
 );
 
 export const learningPlanStatusValidator = v.union(v.literal("active"), v.literal("completed"));
@@ -787,6 +866,16 @@ const coachReadingListFilterValidator = v.union(
 );
 
 export const coachSurfaceRefValidator = v.union(
+  v.object({
+    kind: v.literal("life"),
+    packId: v.string(),
+    placeId: v.optional(v.string()),
+    characterId: v.optional(v.string()),
+    missionId: v.optional(v.string()),
+    timeSlot: v.optional(v.string()),
+    clockLabel: v.optional(v.string()),
+    recentLine: v.optional(v.string()),
+  }),
   v.object({
     kind: v.literal("home"),
     localDate: v.string(),
@@ -1310,6 +1399,43 @@ export const roleplayScenarioValidator = v.object({
   turnTimeLimitSeconds: v.number(),
 });
 
+export const roleplayChannelValidator = v.union(
+  v.literal("in_person"),
+  v.literal("text_messages"),
+  v.literal("call"),
+);
+
+export const roleplayExerciseRefValidator = v.object({
+  challengeKey: v.optional(v.string()),
+  edition: v.optional(v.number()),
+  outcomeKey: v.string(),
+  criterionKey: v.string(),
+  variantKey: v.string(),
+  rubricVersion: v.number(),
+});
+
+export const roleplayMessageInputValidator = v.union(
+  v.literal("typed"),
+  v.literal("transcribed"),
+);
+
+export const roleplayMessageSupportFlagsValidator = v.object({
+  transcriptVisible: v.optional(v.boolean()),
+  replayed: v.optional(v.boolean()),
+  usedSuggestion: v.optional(v.boolean()),
+  usedTranslation: v.optional(v.boolean()),
+  editedTranscript: v.optional(v.boolean()),
+});
+
+export const roleplayMessageAnnotationValidator = v.object({
+  criterionKey: v.string(),
+  judgment: v.union(v.literal("worked"), v.literal("try_again"), v.literal("uncertain")),
+  explanation: v.string(),
+  repairExample: v.optional(v.string()),
+  excerpt: v.optional(v.string()),
+  reviewerVersion: v.number(),
+});
+
 export const roleplayRequestValidator = v.object({
   situation: v.string(),
   learningFocus: v.optional(learningTargetValidator),
@@ -1317,6 +1443,8 @@ export const roleplayRequestValidator = v.object({
   difficulty: v.optional(roleplayDifficultyValidator),
   castMode: roleplayCastModeValidator,
   language: v.string(),
+  channel: v.optional(roleplayChannelValidator),
+  exerciseRef: v.optional(roleplayExerciseRefValidator),
 });
 
 export const roleplayReviewCriterionValidator = v.object({
@@ -1424,7 +1552,17 @@ export const readingLabTopicSourceValidator = v.union(
   v.literal("adjacent"),
   v.literal("custom"),
   v.literal("surprise"),
+  v.literal("news"),
 );
+
+export const readingLabNewsSourceValidator = v.object({
+  title: v.string(),
+  publisher: v.string(),
+  url: v.string(),
+  publishedAt: v.optional(v.string()),
+  eventDate: v.optional(v.string()),
+  checkedAt: v.number(),
+});
 
 export const readingLabStatusValidator = v.union(
   v.literal("queued"),
@@ -1445,6 +1583,8 @@ export const readingLabRequestValidator = v.object({
   difficulty: readingLabDifficultyValidator,
   language: v.string(),
   vocabularySeeds: v.optional(v.array(v.string())),
+  newsRegion: v.optional(v.string()),
+  newsDate: v.optional(v.string()),
 });
 
 export const readingLabScenarioValidator = v.object({

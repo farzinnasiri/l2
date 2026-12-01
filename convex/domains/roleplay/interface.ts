@@ -1,7 +1,13 @@
 import { ConvexError, v } from "convex/values";
-import { internalMutation, internalQuery, mutation, query } from "../../_generated/server";
+import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "../../_generated/server";
+import type { Doc, Id } from "../../_generated/dataModel";
 import {
+  roleplayChannelValidator,
   roleplayCoachToolTypeValidator,
+  roleplayExerciseRefValidator,
+  roleplayMessageAnnotationValidator,
+  roleplayMessageInputValidator,
+  roleplayMessageSupportFlagsValidator,
   roleplayRequestValidator,
   roleplayResponseTimingValidator,
   roleplayReviewValidator,
@@ -15,10 +21,18 @@ import { emitSuccess } from "../../platform/observability/wide_events";
 import { markCoachResultPersisted } from "../coach_access/claims";
 import { requireOwnedRoleplaySession } from "./sessions";
 import { requireOwnedCoachSession } from "../coaching/sessions";
+import { authoredChallengeByKey } from "../../../src/domains/challenges/packs";
 
 const ROLEPLAY_LIMITS = {
   defaultMessageLimit: 120,
   defaultCoachMessageLimit: 80,
+};
+
+const setupOptions = {
+  channel: v.optional(roleplayChannelValidator),
+  exerciseRef: v.optional(roleplayExerciseRefValidator),
+  briefGoals: v.optional(v.array(v.string())),
+  retryOfSessionId: v.optional(v.id("roleplaySessions")),
 };
 
 const get = query({
@@ -32,7 +46,13 @@ const get = query({
     if (!session) return null;
     const profile = await ctx.db.get(session.learningProfileId);
     if (!profile || profile.userId !== userId) return null;
-    return session;
+    return {
+      ...session,
+      channel: session.channel ?? "in_person" as const,
+      greetingAudioUrl: session.greetingAudioStorageId
+        ? await ctx.storage.getUrl(session.greetingAudioStorageId)
+        : null,
+    };
   },
 });
 
@@ -124,9 +144,22 @@ const getPromptDebug = internalQuery({
 const start = mutation({
   args: {
     roleplaySessionId: v.id("roleplaySessions"),
+    ...setupOptions,
   },
   handler: async (ctx, args) => {
     const { session, userId } = await requireOwnedRoleplaySession(ctx, args.roleplaySessionId);
+    const channel = session.channel ?? "in_person";
+    const briefGoals = args.briefGoals?.slice(0, 3);
+    if (
+      (args.channel !== undefined && args.channel !== channel)
+      || (args.retryOfSessionId !== undefined && args.retryOfSessionId !== session.retryOfSessionId)
+      || (args.exerciseRef && Object.entries(args.exerciseRef).some(([key, value]) =>
+        session.exerciseRef?.[key as keyof NonNullable<typeof session.exerciseRef>] !== value))
+      || (briefGoals && (briefGoals.length !== session.briefGoals?.length
+        || briefGoals.some((goal, index) => goal !== session.briefGoals?.[index])))
+    ) {
+      throw new ConvexError("Roleplay setup does not match the prepared scenario");
+    }
     if (!session.scenario) throw new ConvexError("Roleplay scenario is not ready");
     if (session.status === "active") return session;
     if (session.status !== "ready") throw new ConvexError("Roleplay is not ready");
@@ -193,6 +226,12 @@ const finish = mutation({
     await ctx.db.patch(args.roleplaySessionId, {
       status: "completed",
       completedAt: now,
+      ...(session.turnCount === 0 ? {
+        review: undefined,
+        reviewStatus: "ready" as const,
+        reviewGenerationStartedAt: undefined,
+        reviewError: undefined,
+      } : {}),
       updatedAt: now,
     });
     if (session.coachSessionId) {
@@ -202,7 +241,7 @@ const finish = mutation({
         updatedAt: now,
       });
     }
-    await completeLearningActivity(ctx, {
+    if (session.turnCount > 0) await completeLearningActivity(ctx, {
       userId,
       learningProfileId: session.learningProfileId,
       activityId: session.masteryMissionId,
@@ -230,10 +269,19 @@ const createPending = internalMutation({
     appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
     accessLeaseExpiresAt: v.optional(v.number()),
     retryIncomplete: v.optional(v.boolean()),
+    ...setupOptions,
   },
   handler: async (ctx, args) => {
-    const { generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
-    if (!generalConversation) throw new ConvexError("General conversation not found");
+    const { generalConversation, learningProfile } = await requireOwnedCoachSession(ctx, args.coachSessionId);
+    if (!generalConversation || generalConversation.learningProfileId !== learningProfile._id) {
+      throw new ConvexError("General conversation not found");
+    }
+    if (args.retryOfSessionId) {
+      const priorSession = await ctx.db.get(args.retryOfSessionId);
+      if (priorSession?.learningProfileId !== learningProfile._id) {
+        throw new ConvexError("Roleplay retry source not found");
+      }
+    }
     const existing = await ctx.db.query("roleplaySessions")
       .withIndex("by_chatSessionId_and_clientRequestId", (q) => q.eq("chatSessionId", generalConversation._id).eq("clientRequestId", args.clientRequestId))
       .unique();
@@ -253,12 +301,18 @@ const createPending = internalMutation({
     }
 
     const now = Date.now();
+    const channel = args.channel ?? args.request.channel ?? "in_person";
+    const exerciseRef = args.exerciseRef ?? args.request.exerciseRef;
     const id = await ctx.db.insert("roleplaySessions", {
       learningProfileId: generalConversation.learningProfileId,
       chatSessionId: generalConversation._id,
       clientRequestId: args.clientRequestId,
       status: "draft",
-      request: args.request,
+      channel,
+      exerciseRef,
+      briefGoals: args.briefGoals?.slice(0, 3),
+      retryOfSessionId: args.retryOfSessionId,
+      request: { ...args.request, channel, exerciseRef },
       masteryMissionId: args.learningActivityId,
       currentSceneIndex: 0,
       turnCount: 0,
@@ -290,6 +344,9 @@ const completeScenario = internalMutation({
   args: {
     id: v.id("roleplaySessions"),
     scenario: roleplayScenarioValidator,
+    briefGoals: v.optional(v.array(v.string())),
+    greetingAudioStorageId: v.optional(v.id("_storage")),
+    greetingAudioVoice: v.optional(v.string()),
     prompt: v.object({
       model: v.string(),
       promptCompilerInput: v.string(),
@@ -326,6 +383,9 @@ const completeScenario = internalMutation({
       status: "ready",
       scenario: args.scenario,
       maxTurns: args.scenario.maxTurns,
+      briefGoals: session.briefGoals?.length ? session.briefGoals : args.briefGoals?.slice(0, 3),
+      greetingAudioStorageId: args.greetingAudioStorageId,
+      greetingAudioVoice: args.greetingAudioVoice,
       updatedAt: now,
     });
     if (session.coachSessionId) {
@@ -358,12 +418,15 @@ const appendTurn = internalMutation({
     completed: v.boolean(),
     graceTurns: v.optional(v.number()),
     responseTiming: v.optional(roleplayResponseTimingValidator),
+    actualInput: v.optional(roleplayMessageInputValidator),
+    supportFlags: v.optional(roleplayMessageSupportFlagsValidator),
+    heardThroughMs: v.optional(v.number()),
+    voiceStyleCue: v.optional(v.string()),
     nextPaceTargetMs: v.optional(v.number()),
     coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
   },
   handler: async (ctx, args) => {
     const { session } = await requireOwnedRoleplaySession(ctx, args.id);
-    if (session.status !== "active") throw new ConvexError("Roleplay is not active");
     const existing = await ctx.db
       .query("roleplayMessages")
       .withIndex("by_roleplaySessionId_and_clientTurnId", (q) =>
@@ -384,6 +447,7 @@ const appendTurn = internalMutation({
       });
       return { session, messages };
     }
+    if (session.status !== "active") throw new ConvexError("Roleplay is not active");
     if (session.turnCount !== args.expectedTurnCount) {
       throw new ConvexError("ROLEPLAY_TURN_CONFLICT");
     }
@@ -410,6 +474,9 @@ const appendTurn = internalMutation({
       sequence: sequence++,
       clientTurnId: args.clientTurnId,
       responseTiming: args.responseTiming,
+      actualInput: args.actualInput,
+      supportFlags: args.supportFlags,
+      heardThroughMs: args.heardThroughMs,
       createdAt: now,
     }));
     if (args.sceneEvent) {
@@ -467,6 +534,7 @@ const appendTurn = internalMutation({
     return {
       session: await ctx.db.get(args.id),
       messages: await Promise.all(createdIds.map((id) => ctx.db.get(id))),
+      ...(args.voiceStyleCue ? { voiceStyleCue: args.voiceStyleCue } : {}),
     };
   },
 });
@@ -555,6 +623,9 @@ const beginReview = internalMutation({
   handler: async (ctx, args) => {
     const { session } = await requireOwnedRoleplaySession(ctx, args.id);
     if (session.status !== "completed") throw new ConvexError("Roleplay is not completed");
+    if (!await hasConfirmedLearnerReply(ctx, session._id)) {
+      return { shouldGenerate: false, session: await completeUnassessedRoleplay(ctx, session) };
+    }
     if (session.review) return { shouldGenerate: false, session };
     const now = Date.now();
     const leaseIsFresh = session.reviewStatus === "generating"
@@ -571,10 +642,138 @@ const beginReview = internalMutation({
   },
 });
 
+async function hasConfirmedLearnerReply(ctx: MutationCtx, id: Id<"roleplaySessions">) {
+  const messages = await ctx.db.query("roleplayMessages")
+    .withIndex("by_roleplaySessionId_and_sequence", (q) => q.eq("roleplaySessionId", id))
+    .order("desc")
+    .take(ROLEPLAY_LIMITS.defaultMessageLimit);
+  return messages.some((message) => message.role === "user" && Boolean(message.content.trim()));
+}
+
+async function completeUnassessedRoleplay(ctx: MutationCtx, session: Doc<"roleplaySessions">) {
+  await ctx.db.patch(session._id, {
+    review: undefined,
+    reviewStatus: "ready",
+    reviewGenerationStartedAt: undefined,
+    reviewError: undefined,
+    updatedAt: Date.now(),
+  });
+  return await ctx.db.get(session._id);
+}
+
+type TurnAnnotation = NonNullable<Doc<"roleplayMessages">["annotations"]>[number];
+
+function roleplayOutcomeSupport(
+  turns: Doc<"roleplayMessages">[],
+  usedCoach: boolean,
+): Doc<"learnerOutcomes">["support"] {
+  const flags = turns.map((turn) => turn.supportFlags);
+  if (flags.some((flag) => flag?.usedSuggestion)) return "model";
+  if (usedCoach || flags.some((flag) => flag?.usedTranslation)
+    || turns.some((turn) => turn.responseTiming?.usedCoach || turn.responseTiming?.usedTranslation)) return "hint";
+  if (flags.some((flag) => flag?.transcriptVisible || flag?.editedTranscript)) return "transcript";
+  if (flags.some((flag) => flag?.replayed)) return "replay";
+  return flags.every((flag) => flag !== undefined) ? "none" : "unknown";
+}
+
+async function recordRoleplayOutcome(
+  ctx: MutationCtx,
+  session: Doc<"roleplaySessions">,
+  exercise: NonNullable<Doc<"roleplaySessions">["exerciseRef"]>,
+  annotations: ReadonlyMap<Id<"roleplayMessages">, TurnAnnotation[]>,
+  now: number,
+) {
+  const messages = await ctx.db.query("roleplayMessages")
+    .withIndex("by_roleplaySessionId_and_sequence", (q) => q.eq("roleplaySessionId", session._id))
+    .order("desc")
+    .take(ROLEPLAY_LIMITS.defaultMessageLimit);
+  const turns = messages.filter((message) => message.role === "user");
+  const criterionFor = (turn: Doc<"roleplayMessages">) =>
+    annotations.get(turn._id)?.find((annotation) => annotation.criterionKey === exercise.criterionKey);
+  const evidence = turns.find((turn) => criterionFor(turn)) ?? turns[0];
+  // The ledger requires a response modality and a real learner turn.
+  if (!evidence?.actualInput) return;
+
+  const coachMessages = await ctx.db.query("roleplayCoachMessages")
+    .withIndex("by_roleplaySessionId_and_createdAt", (q) => q.eq("roleplaySessionId", session._id))
+    .order("desc")
+    .take(ROLEPLAY_LIMITS.defaultCoachMessageLimit);
+  const learnerTurnIndexes = new Set(turns.map((turn) => turn.turnIndex));
+  const usedCoach = coachMessages.some((message) =>
+    message.role === "coach" && message.helpedBeforeTurnIndex !== undefined
+    && learnerTurnIndexes.has(message.helpedBeforeTurnIndex));
+  const judgment = criterionFor(evidence)?.judgment;
+  const evidenceKey = `roleplay:${session._id}:${exercise.criterionKey}`;
+  const observation = {
+    learningProfileId: session.learningProfileId,
+    outcomeKey: exercise.outcomeKey,
+    rubricVersion: exercise.rubricVersion,
+    source: "roleplay",
+    sourceSessionId: session._id,
+    sourceTurnId: evidence._id,
+    criterionKey: exercise.criterionKey,
+    variantKey: exercise.variantKey,
+    attemptedAt: evidence.createdAt,
+    promptModality: session.channel === "call" ? "audio" : "written",
+    responseModality: evidence.actualInput === "transcribed" ? "spoken" : "typed",
+    support: roleplayOutcomeSupport(turns, usedCoach),
+    result: judgment === "worked" ? "met" : judgment === "try_again" ? "missed" : "uncertain",
+    evidenceKey,
+    recordedAt: now,
+  } satisfies Omit<Doc<"learnerOutcomes">, "_id" | "_creationTime">;
+  const existing = await ctx.db.query("learnerOutcomes")
+    .withIndex("by_learningProfileId_and_evidenceKey", (q) =>
+      q.eq("learningProfileId", session.learningProfileId).eq("evidenceKey", evidenceKey))
+    .unique();
+  if (existing) await ctx.db.patch(existing._id, observation);
+  else await ctx.db.insert("learnerOutcomes", observation);
+
+  if (exercise.challengeKey && observation.result === "met") {
+    const challenge = authoredChallengeByKey(exercise.challengeKey);
+    const step = challenge?.steps.find((entry) =>
+      entry.outcomeKey === exercise.outcomeKey && entry.criterionKey === exercise.criterionKey);
+    if (challenge && step) {
+      const enrollment = await ctx.db.query("challengeEnrollments")
+        .withIndex("by_learningProfileId_and_challengeKey", (q) =>
+          q.eq("learningProfileId", session.learningProfileId).eq("challengeKey", challenge.challengeKey))
+        .unique();
+      if (enrollment && enrollment.status === "active") {
+        const sourceAttemptKey = `roleplay:${session._id}`;
+        const existingResult = await ctx.db.query("challengeStepResults")
+          .withIndex("by_enrollmentId_and_stepKey_and_sourceAttemptKey", (q) =>
+            q.eq("enrollmentId", enrollment._id).eq("stepKey", step.stepKey).eq("sourceAttemptKey", sourceAttemptKey))
+          .unique();
+        if (!existingResult) {
+          await ctx.db.insert("challengeStepResults", {
+            learningProfileId: session.learningProfileId,
+            enrollmentId: enrollment._id,
+            challengeKey: challenge.challengeKey,
+            stepKey: step.stepKey,
+            sourceAttemptKey,
+            criterionKeys: [exercise.criterionKey],
+            completedAt: now,
+          });
+          if (enrollment.currentStepKey === step.stepKey) {
+            const ordered = [...challenge.steps].sort((a, b) => a.order - b.order);
+            const idx = ordered.findIndex((entry) => entry.stepKey === step.stepKey);
+            const nextStep = idx >= 0 ? ordered[idx + 1] : undefined;
+            await ctx.db.patch(enrollment._id, nextStep
+              ? { currentStepKey: nextStep.stepKey, revision: enrollment.revision + 1, updatedAt: now }
+              : { status: "completed", completedAt: now, revision: enrollment.revision + 1, updatedAt: now });
+          }
+        }
+      }
+    }
+  }
+}
+
 const finalizeReview = internalMutation({
   args: {
     id: v.id("roleplaySessions"),
     review: roleplayReviewValidator,
+    turnAnnotations: v.optional(v.array(roleplayMessageAnnotationValidator.omit("reviewerVersion").extend({
+      messageId: v.id("roleplayMessages"),
+    }))),
     observation: v.union(v.object({
       learningFocusId: v.optional(v.id("learningActions")),
       canonicalIssue: v.string(),
@@ -586,13 +785,38 @@ const finalizeReview = internalMutation({
   handler: async (ctx, args) => {
     const { session } = await requireOwnedRoleplaySession(ctx, args.id);
     if (session.status !== "completed") throw new ConvexError("Roleplay is not completed");
+    if (!await hasConfirmedLearnerReply(ctx, session._id)) {
+      return await completeUnassessedRoleplay(ctx, session);
+    }
+    const annotations = new Map<Id<"roleplayMessages">, TurnAnnotation[]>();
+    for (const { messageId, ...annotation } of args.turnAnnotations ?? []) {
+      const message = await ctx.db.get(messageId);
+      if (!message || message.roleplaySessionId !== session._id || message.role !== "user") {
+        throw new ConvexError("Review annotation must cite a learner message from this roleplay");
+      }
+      if (annotation.excerpt !== undefined && !message.content.includes(annotation.excerpt)) {
+        throw new ConvexError("Review annotation excerpt does not match the learner message");
+      }
+      const turnAnnotations = annotations.get(messageId) ?? [];
+      if (turnAnnotations.length >= 2) {
+        throw new ConvexError("A learner message can have at most two review annotations");
+      }
+      turnAnnotations.push({ ...annotation, reviewerVersion: 1 });
+      annotations.set(messageId, turnAnnotations);
+    }
     if (session.review) return session;
+    const now = Date.now();
+    for (const [messageId, turnAnnotations] of annotations) {
+      await ctx.db.patch(messageId, { annotations: turnAnnotations });
+    }
+    if (session.exerciseRef) {
+      await recordRoleplayOutcome(ctx, session, session.exerciseRef, annotations, now);
+    }
     const nextActions = await applyLearningFocusObservation(ctx, {
       roleplaySessionId: args.id,
       observation: args.observation,
     });
     const review = { ...args.review, nextActions };
-    const now = Date.now();
     await ctx.db.patch(args.id, {
       review,
       reviewStatus: "ready",

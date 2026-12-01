@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowUp, AudioLines, BookOpen, Bookmark, BrainCircuit, ChevronRight, Clock3, Eye, Flag, Image as ImageIcon, Images, Languages, Loader2, MessageCircle, Mic, Plus, RotateCcw, Sparkles, Square, Volume2, VolumeX, Wrench, X } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { ChatLearningActions } from "./chat-learning-actions";
 
@@ -26,6 +27,7 @@ import { useRoleplaySession } from "@/domains/roleplay/client/use-roleplay-sessi
 import { LiveWaveform } from "@/platform/audio/live-waveform";
 import { convertBlobToBase64 } from "@/platform/audio/encoding";
 import type { CoachMessage, CoachMessageImage, CoachSession } from "@/domains/coaching/model";
+import type { ChatMessageCardV2 } from "@/domains/vocabulary/phrase-pack";
 import type { RoleplayReview, RoleplayReviewTermCandidate } from "@/domains/roleplay/model";
 import { CoachMessageBubble } from "@/domains/coaching/ui/coach-message";
 import { AdaptiveProductionDock } from "@/domains/coaching/ui/adaptive-production-dock";
@@ -39,6 +41,7 @@ import {
 } from "@/domains/coaching/production-assistance";
 import { ReadingLabSessionFlow } from "@/domains/reading/ui/reading-lab-session";
 import { ReadingLabDock } from "@/domains/reading/ui/reading-lab-dock";
+import { RoleplayCompletedResult } from "@/domains/roleplay/ui/roleplay-completed-result";
 import { RoleplayFlow } from "@/domains/roleplay/ui/roleplay-flow";
 import { RoleplayTurnDock } from "@/domains/roleplay/ui/roleplay-turn-dock";
 import { roleplayProductionAssistanceContext } from "@/domains/roleplay/production-assistance-context";
@@ -136,7 +139,7 @@ import { useConversationGoalCompletion } from "./use-conversation-goal-completio
 import { useCatchUpClock } from "@/domains/learning-plan/client/use-catch-up-clock";
 import { CatchUpJourneyDialog } from "@/domains/learning-plan/ui/catch-up-journey";
 import { usePlanCommitmentLink } from "./use-plan-commitment-link";
-import { useComposerTypewriter } from "@/domains/coaching/ui/use-composer-typewriter";
+import { useComposerTypewriter } from "@/domains/coaching/use-composer-typewriter";
 import welcomeStyles from "./chat-welcome.module.css";
 import { homeComposerHints, latestChatSuggestions } from "../chat-suggestions";
 import { useHomeChatSuggestions } from "@/domains/coaching/client/use-home-chat-suggestions";
@@ -188,6 +191,134 @@ type PendingConversationImage = {
     imageId?: Id<"conversationImages">;
     uploading?: boolean;
 };
+
+const chatCardSnapshot = z.object({
+    items: z.array(z.object({ itemKey: z.string(), term: z.string(), translation: z.string() })).optional(),
+    summary: z.string().optional(),
+    report: z.string().optional(),
+    situation: z.string().optional(),
+    topic: z.string().optional(),
+    weeklyRhythm: z.string().optional(),
+    goals: z.array(z.object({ id: z.string(), title: z.string() })).optional(),
+});
+const chatCardResult = z.object({
+    savedItemKeys: z.array(z.string()).optional(),
+    route: z.string().optional(),
+});
+const chatCardPrimaryLabel: Record<ChatMessageCardV2["template"], string> = {
+    phrase_pack: "Save all",
+    plan_proposal: "Agree to plan",
+    session_launch: "Open session",
+    challenge_card: "Join Challenge",
+    attempt_receipt: "Save attempt",
+};
+
+function parseChatCardJson<T>(schema: z.ZodType<T>, json: string | undefined) {
+    if (!json) return undefined;
+    try {
+        const value = schema.safeParse(JSON.parse(json));
+        return value.success ? value.data : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+function ChatCardV2({ card, messageId, learningProfileId, onOpenRoleplay, onOpenReadingLab }: {
+    card: ChatMessageCardV2;
+    messageId: Id<"chatMessages">;
+    learningProfileId: Id<"learningProfiles"> | null | undefined;
+    onOpenRoleplay: () => void;
+    onOpenReadingLab: () => void;
+}) {
+    const router = useRouter();
+    const applyCardAction = useMutation(api.domains.coaching.interface.applyCardAction);
+    const submission = useRef<{ revision: number; id: string } | null>(null);
+    const [pending, setPending] = useState(false);
+    const [appliedRevision, setAppliedRevision] = useState<number>();
+    const snapshot = parseChatCardJson(chatCardSnapshot, card.snapshotJson);
+    const result = parseChatCardJson(chatCardResult, card.lastResultJson);
+    const phrases = card.template === "phrase_pack" ? snapshot?.items ?? [] : [];
+    const saved = new Set(result?.savedItemKeys);
+    const allSaved = phrases.length > 0 && phrases.every(({ itemKey }) => saved.has(itemKey));
+    const active = card.phase === "offered" || card.phase === "ready";
+    const detail = snapshot?.summary ?? snapshot?.report ?? snapshot?.situation ?? snapshot?.topic ?? snapshot?.weeklyRhythm;
+
+    function openSession(route: string) {
+        if (route === "/home?mode=roleplay") return onOpenRoleplay();
+        if (route === "/home?mode=reading_lab") return onOpenReadingLab();
+        if (/^\/(?:home|feed|practice|life)(?:\?|$)/u.test(route)) router.push(route);
+    }
+
+    async function apply() {
+        if (!learningProfileId || pending) return;
+        setPending(true);
+        try {
+            if (submission.current?.revision !== card.cardRevision) {
+                submission.current = { revision: card.cardRevision, id: crypto.randomUUID() };
+            }
+            const response = await applyCardAction({
+                learningProfileId, messageId, expectedCardRevision: card.cardRevision,
+                action: "primary", submissionId: submission.current.id,
+            });
+            if (response.status !== "applied") {
+                toast.error("This card has changed or is no longer available.");
+                return;
+            }
+            setAppliedRevision(response.cardRevision);
+            const route = card.template === "session_launch"
+                ? parseChatCardJson(chatCardResult, response.resultJson)?.route : undefined;
+            if (route) openSession(route);
+        } catch {
+            toast.error("Couldn’t apply this card. Try again.");
+        } finally {
+            setPending(false);
+        }
+    }
+
+    const status = allSaved ? "Saved to Library" : {
+        offered: null, ready: null, applied: "Completed", withdrawn: "Dismissed",
+        working: "Preparing…", failed: "Unavailable",
+    }[card.phase];
+
+    return (
+        <div className="space-y-3">
+            <div>
+                <p className="text-sm font-semibold break-words">{card.title}</p>
+                {card.subtitle && <p className="text-xs text-muted-foreground break-words">{card.subtitle}</p>}
+            </div>
+            {detail && <p className="text-sm break-words">{detail}</p>}
+            {card.template === "plan_proposal" && !!snapshot?.goals?.length && (
+                <ul className="list-disc space-y-1 pl-5 text-sm break-words">
+                    {snapshot.goals.map(({ id, title }) => <li key={id}>{title}</li>)}
+                </ul>
+            )}
+            {phrases.length > 0 && (
+                <ul className="divide-y divide-border">
+                    {phrases.map(({ itemKey, term, translation }) => (
+                        <li key={itemKey} className="py-2 text-sm break-words">
+                            <strong>{term}</strong>
+                            <p className="text-xs text-muted-foreground">{translation}</p>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {status && <p role="status" className="text-xs text-muted-foreground">{status}</p>}
+            {active && !allSaved && (card.template !== "phrase_pack" || phrases.length > 0) && (
+                <Button type="button" size="sm" variant="outline"
+                    disabled={!learningProfileId || pending || (appliedRevision ?? 0) > card.cardRevision}
+                    onClick={() => void apply()}
+                >
+                    {pending ? "Working…" : chatCardPrimaryLabel[card.template]}
+                </Button>
+            )}
+            {card.phase === "applied" && card.template === "session_launch" && result?.route && (
+                <Button type="button" size="sm" variant="outline" onClick={() => openSession(result.route!)}>
+                    Open session
+                </Button>
+            )}
+        </div>
+    );
+}
 
 type RoleplayCanvasMessage = {
     id: string;
@@ -506,7 +637,6 @@ export function CoachWorkspace() {
     const chooserHandoffTimerRef = useRef<number | null>(null);
     const isMountedRef = useRef(true);
     const syncedMessageSessionIdRef = useRef<string | null>(null);
-    const reviewGenerationSessionRef = useRef<string | null>(null);
     const guidedReviewGenerationSessionRef = useRef<string | null>(null);
     const sceneReviewGenerationSessionRef = useRef<string | null>(null);
     const selectedSessionDoc = useQuery(
@@ -622,6 +752,9 @@ export function CoachWorkspace() {
             ? { roleplaySessionId: activeRoleplaySessionId }
             : "skip",
     );
+    const roleplayHasConfirmedReplies = roleplayMessageDocs?.some(
+        (message) => message.role === "user" && Boolean(message.content.trim()),
+    ) === true;
     const resumableGuidedLearningSession = useQuery(
         api.domains.guided_learning.interface.getForCoachSession,
         isGuidedLearningActive && shouldResumeSessionArtifact && session?.id && sessionBelongsToActiveProfile
@@ -1064,16 +1197,6 @@ export function CoachWorkspace() {
             setShouldResumeSessionArtifact(true);
         }
     }, [isReadingLabActive, sessionReadingPiece?.status]);
-
-    useEffect(() => {
-        if (!activeRoleplaySessionId || sessionRoleplay?.status !== "completed" || sessionRoleplayReview) return;
-        if (reviewGenerationSessionRef.current === activeRoleplaySessionId) return;
-        reviewGenerationSessionRef.current = activeRoleplaySessionId;
-        void generateRoleplayReview({ roleplaySessionId: activeRoleplaySessionId }).catch((error) => {
-            console.error("Failed to generate roleplay review:", error);
-            reviewGenerationSessionRef.current = null;
-        });
-    }, [activeRoleplaySessionId, generateRoleplayReview, sessionRoleplay?.status, sessionRoleplayReview]);
 
     const requestGuidedLearningReview = useCallback(async (sessionId: Id<"guidedLearningSessions">) => {
         guidedReviewGenerationSessionRef.current = sessionId;
@@ -2478,7 +2601,7 @@ export function CoachWorkspace() {
         event.success().emit();
         void sendGeneralTurn(message);
     };
-    const idlePrompt = useComposerTypewriter(homeComposerHints(language), isWelcome && !input.trim());
+    const idlePrompt = useComposerTypewriter(homeComposerHints(language), isWelcome && !input.trim(), Boolean(reduceMotion));
     useEffect(() => {
         setWelcomeSurfaceActive(isWelcome && !speakingOpen);
     }, [isWelcome, speakingOpen]);
@@ -2909,6 +3032,10 @@ export function CoachWorkspace() {
 
                                 {isRoleplayConversationActive && sessionRoleplay?.status === "completed" && (
                                     <MessageScrollerItem scrollAnchor>
+                                        <RoleplayCompletedResult key={activeRoleplaySessionId}
+                                            messages={roleplayMessageDocs} hasReview={Boolean(sessionRoleplayReview)}
+                                            generateReview={() => generateRoleplayReview({ roleplaySessionId: activeRoleplaySessionId! })}
+                                            onRetry={handleStartRoleplay}>
                                         <RoleplayReviewCard
                                             review={sessionRoleplayReview}
                                             isLoading={!sessionRoleplayReview}
@@ -2920,6 +3047,7 @@ export function CoachWorkspace() {
                                             currentTTSText={currentTTSText}
                                             isTTSPlaying={isTTSPlaying}
                                         />
+                                        </RoleplayCompletedResult>
                                     </MessageScrollerItem>
                                 )}
 
@@ -3000,7 +3128,7 @@ export function CoachWorkspace() {
                                                 )}
 
                                                 <div className="min-w-0">
-                                                {msg.ui?.kind === "phrase_pack_gathering" || msg.ui?.kind === "phrase_pack" ? (
+                                                {msg.ui?.kind === "phrase_pack_gathering" || msg.ui?.kind === "phrase_pack" || msg.ui?.kind === "card_v2" ? (
                                                     <>
                                                     {msg.content && (
                                                         <div className="mb-3">
@@ -3016,6 +3144,11 @@ export function CoachWorkspace() {
                                                     >
                                                         {msg.ui.kind === "phrase_pack_gathering" ? (
                                                             <PhrasePackGathering place={msg.ui.place} />
+                                                        ) : msg.ui.kind === "card_v2" ? (
+                                                            <ChatCardV2 card={msg.ui} messageId={msg.id as Id<"chatMessages">}
+                                                                learningProfileId={learningProfileId}
+                                                                onOpenRoleplay={handleStartRoleplay} onOpenReadingLab={handleStartReadingLab}
+                                                            />
                                                         ) : (
                                                             <PhrasePackCard pack={msg.ui.pack} messageId={msg.id as Id<"chatMessages">} />
                                                         )}
@@ -3392,7 +3525,7 @@ export function CoachWorkspace() {
                                 }}
                             />
                         )}
-                        {isRoleplayConversationActive && (
+                        {isRoleplayConversationActive && (sessionRoleplay?.status !== "completed" || (roleplayHasConfirmedReplies && sessionRoleplayReview)) && (
                             <RoleplayTurnDock
                                 learningProfileId={learningProfileId!}
                                 roleplaySessionId={activeRoleplaySessionId!}

@@ -17,7 +17,6 @@ import {
   Trophy,
   Volume2,
 } from "lucide-react";
-import Link from "next/link";
 import {
   AnimatePresence,
   motion,
@@ -55,6 +54,7 @@ import {
 } from "./landing-language";
 import { teachingPillarIndex } from "./landing-page-scroll";
 import styles from "./landing-page.module.css";
+import { LandingLink } from "./landing-link";
 import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 const EASE_OUT = MOTION_EASE_OUT;
@@ -786,9 +786,9 @@ export function HeroCompanion() {
           teacher who picks up where you left off.
         </h1>
         <div className={styles.heroActions}>
-          <Link className={styles.primaryCta} href="/sign-up">
+          <LandingLink className={styles.primaryCta} href="/sign-up">
             Start learning {languageLabel} <ArrowRight aria-hidden="true" />
-          </Link>
+          </LandingLink>
           <a className={styles.textCta} href="#how">
             See how I teach <ArrowDown aria-hidden="true" />
           </a>

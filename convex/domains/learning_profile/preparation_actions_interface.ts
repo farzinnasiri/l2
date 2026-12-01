@@ -1,5 +1,6 @@
 "use node";
 
+import { FEATURES } from "../../../src/constants/features";
 import { v } from "convex/values";
 import { internalAction } from "../../_generated/server";
 import { internal } from "../../_generated/api";
@@ -64,44 +65,38 @@ const run = internalAction({
       if (generatedTermCount === null) {
         throw new Error("Term preparation lost its active claim");
       }
-      const delivery = await generateDailyDelivery(ctx, {
-        learningProfileId: args.learningProfileId,
-        requestedCount: claim.requestedReadingCount,
-        date: claim.localDate,
-        claimKey: "learning_profile_preparation",
-      });
-      if (delivery.reason === "failed") {
-        throw new Error("Daily Delivery generation failed");
-      }
-      const generatedReadingCount = delivery.generated;
-      if (
-        generatedReadingCount < claim.requestedReadingCount
-        || delivery.readingIds.length < claim.requestedReadingCount
-      ) {
-        throw new Error("Daily Delivery did not persist the requested Readings");
-      }
-      const readingsAdvanced = await ctx.runMutation(
-        internal.domains.learning_profile.preparation_interface.completeReadings,
-        {
+      let generatedReadingCount = 0;
+      if (FEATURES.DAILY_DELIVERY_ENABLED && claim.requestedReadingCount > 0) {
+        const delivery = await generateDailyDelivery(ctx, {
           learningProfileId: args.learningProfileId,
-          attemptCount: claim.attemptCount,
-          readingIds: delivery.readingIds,
-        },
-      );
-      if (!readingsAdvanced) throw new Error("Daily Delivery preparation lost its active claim");
+          requestedCount: claim.requestedReadingCount,
+          date: claim.localDate,
+          claimKey: "learning_profile_preparation",
+        });
+        if (delivery.reason === "failed") {
+          throw new Error("Daily Delivery generation failed");
+        }
+        generatedReadingCount = delivery.generated;
+        if (
+          generatedReadingCount < claim.requestedReadingCount
+          || delivery.readingIds.length < claim.requestedReadingCount
+        ) {
+          throw new Error("Daily Delivery did not persist the requested Readings");
+        }
+        const readingsAdvanced = await ctx.runMutation(
+          internal.domains.learning_profile.preparation_interface.completeReadings,
+          {
+            learningProfileId: args.learningProfileId,
+            attemptCount: claim.attemptCount,
+            readingIds: delivery.readingIds,
+          },
+        );
+        if (!readingsAdvanced) throw new Error("Daily Delivery preparation lost its active claim");
+      }
 
-      const planId = await ctx.runMutation(
-        internal.domains.learning_plan.interface.ensureForPreparation,
-        { learningProfileId: args.learningProfileId },
-      );
-      if (!planId) throw new Error("The first Learning Plan was not persisted");
       const ready = await ctx.runMutation(
         internal.domains.learning_profile.preparation_interface.completePlan,
-        {
-          learningProfileId: args.learningProfileId,
-          attemptCount: claim.attemptCount,
-          learningPlanId: planId,
-        },
+        { learningProfileId: args.learningProfileId, attemptCount: claim.attemptCount },
       );
       if (!ready) throw new Error("Learning Plan preparation lost its active claim");
       event

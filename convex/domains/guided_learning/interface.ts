@@ -32,6 +32,7 @@ import {
   guidedLearningTurnBudget,
 } from "../../../src/domains/guided-learning/policy";
 import { markCoachResultPersisted } from "../coach_access/claims";
+import { recordLearnerOutcome } from "../learner_state/outcomes";
 import { completeLearningActivity } from "../learning_plan/evidence";
 import { requireOwnedGuidedLearningSession } from "./sessions";
 import { requireOwnedCoachSession } from "../coaching/sessions";
@@ -995,6 +996,50 @@ const finalizeReview = internalMutation({
         topicId: topic.id,
         ...values,
       });
+    }
+    if (topic?.kind === "communication_target" && args.review.coverage?.some((item) => item.evidence.length > 0)) {
+      const messages = await ctx.db.query("guidedLearningMessages")
+        .withIndex("by_guidedLearningSessionId_and_sequence", (q) => q.eq("guidedLearningSessionId", session._id))
+        .order("desc")
+        .take(400);
+      const messagesById = new Map<string, Doc<"guidedLearningMessages">>(
+        messages.map((message) => [message._id, message]),
+      );
+      const requirementIds = new Set(topic.requirements.map((item) => item.id));
+      const [, , familyId, targetId] = topic.id.split(".");
+      const outcomeKey = `${topic.languageCode}:${familyId}_${targetId}`.replaceAll("-", "_");
+      for (const { requirementId, evidence } of args.review.coverage) {
+        if (!requirementIds.has(requirementId)) continue;
+        for (const assessment of evidence) {
+          const learner = messagesById.get(assessment.learnerMessageId);
+          const task = messagesById.get(assessment.taskMessageId);
+          if (
+            learner?.role !== "user"
+            || task?.role !== "assistant"
+            || learner.respondingToTaskMessageId !== task._id
+            || !task.nextTask?.requirementIds.includes(requirementId)
+          ) continue;
+          const variantKey = task.nextTask.contextKey.trim().toLowerCase().replace(/\s+/g, " ");
+          if (!variantKey) continue;
+          const hintObserved = Boolean(learner.assistance?.length || task.nextTask.answerRevealing);
+          await recordLearnerOutcome(ctx, {
+            learningProfileId: session.learningProfileId,
+            outcomeKey,
+            rubricVersion: 1,
+            source: "guided",
+            sourceSessionId: session._id,
+            sourceTurnId: learner._id,
+            criterionKey: requirementId,
+            variantKey,
+            attemptedAt: learner.createdAt,
+            promptModality: learner.audioEvidence?.some((item) => item.kind === "listening_stimulus") ? "audio" : "written",
+            responseModality: learner.audioEvidence?.some((item) => item.kind === "learner_speech") ? "spoken" : "typed",
+            support: hintObserved ? "hint" : assessment.result === "supported" || !learner.assistance ? "unknown" : "none",
+            result: assessment.result === "struggling" ? "missed" : "met",
+            recordedAt: now,
+          });
+        }
+      }
     }
     await ctx.db.patch(session._id, {
       status: session.endedEarly ? "ended_incomplete" : "completed",

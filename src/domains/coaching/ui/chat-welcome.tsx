@@ -1,9 +1,10 @@
 "use client";
 
+import { useMascotGaze } from "./use-mascot-gaze";
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDown, ArrowRight, BookOpen, BrainCircuit, ChevronRight, Images, Loader2, MessageSquareText, UsersRound, X } from "lucide-react";
-import { FEATURES } from "@/constants/features";
+import { PARTNERS_ENABLED } from "@/domains/practice-partners/feature";
 import { HomeGreeting } from "@/domains/coaching/ui/chat-greeting";
 import { firstName, type DashboardData } from "@/domains/coaching/ui/chat-home-data";
 import { selectHomeGreeting } from "@/domains/coaching/chat-home-model";
@@ -23,52 +24,6 @@ const HOME_PROMPTS = [
   { label: "Plan my next 10 minutes", message: "Based on my current Home plan, what should I do in the next 10 minutes?", quickAction: "home_next" as const },
   { label: "Give me the small version", message: "Give me the smallest useful version of today's plan.", quickAction: "home_minimum" as const },
 ];
-
-function useMascotGaze() {
-  const reduceMotion = useReducedMotion();
-  const faceRef = useRef<HTMLButtonElement>(null);
-  const lastPoint = useRef<{ x: number; y: number } | null>(null);
-  const idleTimer = useRef<number | null>(null);
-  const [gaze, setGaze] = useState({ x: 0, y: 0 });
-  const [watching, setWatching] = useState(false);
-
-  useEffect(() => {
-    if (reduceMotion || !window.matchMedia("(pointer: fine)").matches) return;
-    const reset = () => {
-      setGaze({ x: 0, y: 0 });
-      setWatching(false);
-    };
-    const handlePointerMove = (event: PointerEvent) => {
-      const previous = lastPoint.current;
-      if (!previous) {
-        lastPoint.current = { x: event.clientX, y: event.clientY };
-        return;
-      }
-      if (Math.hypot(event.clientX - previous.x, event.clientY - previous.y) < 26) return;
-      lastPoint.current = { x: event.clientX, y: event.clientY };
-      const rect = faceRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
-      setGaze({
-        x: Math.max(-1, Math.min(1, (event.clientX - centerX) / (window.innerWidth * 0.34))),
-        y: Math.max(-1, Math.min(1, (event.clientY - centerY) / (window.innerHeight * 0.34))),
-      });
-      setWatching(true);
-      if (idleTimer.current !== null) window.clearTimeout(idleTimer.current);
-      idleTimer.current = window.setTimeout(reset, 900);
-    };
-    window.addEventListener("pointermove", handlePointerMove, { passive: true });
-    window.addEventListener("blur", reset);
-    return () => {
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("blur", reset);
-      if (idleTimer.current !== null) window.clearTimeout(idleTimer.current);
-    };
-  }, [reduceMotion]);
-
-  return { faceRef, gaze, watching };
-}
 
 export function ChatWelcome({
   data,
@@ -208,7 +163,7 @@ function practiceChoices({ onStart, onStartRoleplay, onStartGuidedLearning, onSt
     { label: "Roleplay", descriptionId: "practice.actOutScene" as const, icon: MessageSquareText, tone: styles.roleplayIcon, onClick: onStartRoleplay },
     { label: "Learn with L2", descriptionId: "practice.buildSkill" as const, icon: BrainCircuit, tone: styles.guidedIcon, onClick: onStartGuidedLearning },
     { label: "Describe a Scene", description: "Turn what you notice into language.", icon: Images, tone: styles.sceneIcon, onClick: onStartSceneDescription },
-    ...(FEATURES.PARTNERS_ENABLED ? [{ label: "Partners", description: "Someone to text in your learning language.", icon: UsersRound, tone: styles.partnersIcon, onClick: onOpenPartners }] : []),
+    ...(PARTNERS_ENABLED ? [{ label: "Partners", description: "Someone to text in your learning language.", icon: UsersRound, tone: styles.partnersIcon, onClick: onOpenPartners }] : []),
   ];
 }
 

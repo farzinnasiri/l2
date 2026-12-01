@@ -1,6 +1,10 @@
-import Link from "next/link";
-import type { ReactNode } from "react";
-import { L2Mark } from "@/components/l2-mark";
+import type { CSSProperties, ReactNode } from "react";
+import styles from "./auth-shell.module.css";
+
+const copy = {
+    signIn: { title: "Welcome back", subtitle: "Pick up where you left off." },
+    signUp: { title: "Start with L2", subtitle: "A few minutes of setup, then your first conversation." },
+};
 
 /**
  * Clerk appearance that maps its variables onto L2's semantic tokens, so the
@@ -24,20 +28,24 @@ export const L2_AUTH_APPEARANCE = {
         fontFamily: "var(--font-inter), ui-sans-serif, system-ui, sans-serif",
     },
     elements: {
-        cardBox: "shadow-lg border border-border/60",
+        cardBox: styles.cardBox,
     },
 };
 
 /** One continuous frame from the landing page into authentication. */
-export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+export function AuthShell({ mode, homeLink, style, children }: {
+    mode: keyof typeof copy;
+    homeLink: ReactNode;
+    style?: CSSProperties;
+    children: ReactNode;
+}) {
+    const { title, subtitle } = copy[mode];
     return (
-        <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-[linear-gradient(to_bottom,var(--primary-surface),var(--background)_28rem)] px-4 py-10">
-            <Link href="/" className="flex flex-col items-center gap-3 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="L2 home">
-                <L2Mark className="size-14" priority />
-            </Link>
-            <div className="space-y-1 text-center">
-                <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-                <p className="text-sm text-muted-foreground">{subtitle}</p>
+        <main className={styles.shell} style={style}>
+            <div className={styles.brand}>{homeLink}</div>
+            <div className={styles.heading}>
+                <h1>{title}</h1>
+                <p>{subtitle}</p>
             </div>
             {children}
         </main>

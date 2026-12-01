@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { api, internal } from "../../_generated/api";
+import { FEATURES } from "../../../src/constants/features";
 import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
 import { createReadingFixture, generatedReadingInput, READING_TEST_DATE } from "./reading.fixture";
 
 installDeterministicTestClock();
+const mutableFeatures = FEATURES as { DAILY_DELIVERY_ENABLED: boolean };
+const defaultDailyDelivery = FEATURES.DAILY_DELIVERY_ENABLED;
+beforeEach(() => { mutableFeatures.DAILY_DELIVERY_ENABLED = true; });
+afterEach(() => { mutableFeatures.DAILY_DELIVERY_ENABLED = defaultDailyDelivery; });
 const DATE = READING_TEST_DATE;
 
 describe("daily reading delivery claims", () => {

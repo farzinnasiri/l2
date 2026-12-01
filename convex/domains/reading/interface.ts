@@ -1,3 +1,4 @@
+import { FEATURES } from "../../../src/constants/features";
 import { learningContentLevel } from "../../../src/domains/learning-profile/proficiency";
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "../../_generated/server";
@@ -133,6 +134,16 @@ const generationStatus = query({
     const state = await currentDailyDeliveryState(ctx, learningProfile._id, user?.timezoneOffsetMinutes);
     const unreadCount = state.unread.length;
 
+    if (!FEATURES.DAILY_DELIVERY_ENABLED) {
+      return {
+        shouldGenerate: false,
+        reason: "Daily Delivery is disabled.",
+        hasStale: state.hasStale,
+        unreadCount,
+        generatedCount: state.generatedCount,
+      };
+    }
+
     if (unreadCount >= READING_CONFIG.maxUnfinishedItems) {
       return {
         shouldGenerate: false,
@@ -170,6 +181,9 @@ const prepareGeneration = internalMutation({
     claimKey: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    if (!FEATURES.DAILY_DELIVERY_ENABLED) {
+      return { shouldGenerate: false as const, reason: "daily_delivery_disabled" };
+    }
     const learningProfile = await ctx.db.get(args.learningProfileId);
     if (!learningProfile) return { shouldGenerate: false as const, reason: "profile_missing" };
     const user = await ctx.db.get(learningProfile.userId);

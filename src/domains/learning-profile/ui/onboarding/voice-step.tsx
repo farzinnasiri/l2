@@ -6,22 +6,25 @@ import { cn } from "@/lib/utils";
 import { DEFAULT_VOICE, VOICES } from "@/platform/audio/tts-config";
 import { Speed } from "@/platform/audio/model";
 import { Rabbit, Turtle, Volume2 } from "lucide-react";
+import { useLanguage } from "../language-context";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 
 const VOICE_DEMO_TEXT = "This is how your daily words and stories will sound.";
 const SPEED_DEMO_TEXT = "You can slow playback down while learning, then return to default speed.";
 
 export function VoiceStep() {
+    const { profile } = useLanguage();
+    const canPreview = profile?.setupStatus === "completed";
     const { voice, setVoice, speed, setSpeed, play } = useTTS();
 
     const previewVoice = (voiceId: string) => {
         setVoice(voiceId);
-        void play(VOICE_DEMO_TEXT);
+        if (canPreview) void play(VOICE_DEMO_TEXT);
     };
 
     const previewSpeed = (nextSpeed: Speed) => {
         setSpeed(nextSpeed);
-        void play(SPEED_DEMO_TEXT);
+        if (canPreview) void play(SPEED_DEMO_TEXT);
     };
 
     return (
@@ -70,6 +73,7 @@ export function VoiceStep() {
                                             variant={selected ? "default" : "outline"}
                                             className="shrink-0 rounded-full"
                                             onClick={() => previewVoice(option.id)}
+                                            disabled={!canPreview}
                                             aria-label={`Preview ${option.label}`}
                                         >
                                             <Volume2 className="h-4 w-4" />
@@ -79,6 +83,7 @@ export function VoiceStep() {
                             );
                         })}
                     </div>
+                    {!canPreview && <p className="text-xs text-muted-foreground">Voice previews are available after setup.</p>}
                 </fieldset>
 
                 <section className="space-y-3">

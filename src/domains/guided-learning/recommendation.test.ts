@@ -2,22 +2,53 @@ import { describe, expect, it } from "vitest";
 import { nextGuidedLearningRecommendation } from "./recommendation";
 import type { GuidedLearningProgressSnapshot } from "./recommendation";
 
-function next(progress: GuidedLearningProgressSnapshot[] = []) {
+function next(progress: GuidedLearningProgressSnapshot[] = [], levelId = 1) {
   return nextGuidedLearningRecommendation({
     languageCode: "it",
-    levelId: 1,
+    levelId,
     progress,
   });
 }
 
 describe("Learn with L2 recommendations", () => {
-  it("starts with the first available lesson, then advances its practices in order", () => {
-    const topicId = "it.a1.nouns-and-articles";
-    expect(next()).toMatchObject({
-      track: "essentials",
-      selection: { mode: "lesson", topicId, practiceSlotId: null },
+  it.each([0, 1])("starts Italian level %i with functional exchanges on the A1 content IDs", (levelId) => {
+    expect(next([], levelId)).toMatchObject({
+      track: "communication",
+      selection: {
+        mode: "practice",
+        topicId: "it.communication.conversation.start.l1",
+        familyId: "conversation",
+        targetId: "start",
+      },
     });
+  });
 
+  it("prioritizes small talk, requests, and repair before opening a grammar chapter on a tie", () => {
+    const progress: GuidedLearningProgressSnapshot[] = [];
+    const targets = [
+      "conversation.start",
+      "conversation.small-talk",
+      "negotiation.request",
+      "repair.repeat",
+      "repair.slow",
+    ];
+    for (const target of targets) {
+      const topicId = `it.communication.${target}.l1`;
+      expect(next(progress)?.selection.topicId).toBe(topicId);
+      progress.push({
+        topicId,
+        passedPracticeSlotIds: [],
+        latestPracticePassed: true,
+        lastPassedAt: 100,
+        updatedAt: 100,
+      });
+    }
+    expect(next(progress)?.track).toBe("essentials");
+    expect(next([], 2)?.track).toBe("essentials");
+  });
+
+  it("continues an open chapter with its next unfinished practice", () => {
+    const topicId = "it.a1.nouns-and-articles";
     expect(next([{
       topicId,
       lessonCompletedAt: 100,
@@ -83,21 +114,21 @@ describe("Learn with L2 recommendations", () => {
     });
   });
 
-  it("recommends the latest failed communication target before new coverage", () => {
+  it("recommends the latest failed communication target even if it was selected outside the early sequence", () => {
     expect(next([{
-      topicId: "it.communication.repair.repeat.l1",
+      topicId: "it.communication.information.details.l1",
       passedPracticeSlotIds: [],
       latestPracticePassed: false,
       latestPracticeSlotId: null,
       lastPracticedAt: 400,
       updatedAt: 400,
-    }])).toMatchObject({
+    }], 0)).toMatchObject({
       track: "communication",
       retry: true,
       selection: {
-        topicId: "it.communication.repair.repeat.l1",
-        familyId: "repair",
-        targetId: "repeat",
+        topicId: "it.communication.information.details.l1",
+        familyId: "information",
+        targetId: "details",
       },
     });
   });

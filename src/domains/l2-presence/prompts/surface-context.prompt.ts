@@ -40,6 +40,8 @@ function surfaceCoachingGuidance(context: CoachSurfaceContext) {
       return "Help the learner choose among the visible Reading Lab texts using only the verified titles, topics, formats, progress, and reading times. Recommend a useful encounter or revisit, not merely completion.";
     case "term_library":
       return "Help the learner choose or connect visible Terms using only the verified list. Prefer useful language in context over card-management advice.";
+    case "life":
+      return "Tutor the learner through the present L2 Life conversation. Use the saved mission goal, the NPC's confirmed lines, and the current venue. Offer one usable phrase or a small repair move when needed. Leave room for the learner to speak and avoid inventing progress or shared history.";
     case "home":
       return "Help the learner make sense of today's Home plan and choose a useful next step. Use only verified activities and progress, and keep the recommendation realistic.";
   }

@@ -90,11 +90,22 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    files: ["expo/metro.config.cjs", "expo/src/**/*.{ts,tsx}"],
+    rules: {
+      // Metro needs literal require() calls to include native image assets.
+      "@typescript-eslint/no-require-imports": ["error", {
+        allow: ["\\.(?:png|jpg|webp|svg|mp3)$", "^node:path$", "^expo/metro-config$"],
+      }],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
+    "expo/.expo/**",
+    "expo/dist/**",
     "build/**",
     "next-env.d.ts",
     "convex/_generated/**",

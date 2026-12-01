@@ -1,6 +1,7 @@
 export type ActivityCredit = {
   date: string;
   credits: number;
+  immersionMinutes?: number;
 };
 
 function heatmapLevel(score: number) {
@@ -24,10 +25,13 @@ export function calculateLanguageBattery(activities: ActivityCredit[], dates: st
   }, 0);
   const activeDays = dailyCredits.filter((score) => score > 0).length;
   const todayScore = dailyCredits[dailyCredits.length - 1] ?? 0;
+  const todayLifeMinutes = activities.reduce((minutes, activity) =>
+    activity.date === dates.at(-1) ? minutes + (activity.immersionMinutes ?? 0) : minutes, 0);
   const languageBattery = Math.round(Math.min(100,
     Math.min(1, weightedActivity / 28) * 55
       + Math.min(1, activeDays / 10) * 30
-      + Math.min(1, todayScore / 3) * 15,
+      + Math.min(1, todayScore / 3) * 15
+      + Math.min(1, todayLifeMinutes / 30) * 16.5,
   ));
   let daysSinceActivity: number | null = null;
   for (let index = dailyCredits.length - 1; index >= 0; index -= 1) {

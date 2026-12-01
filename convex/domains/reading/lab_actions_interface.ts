@@ -1,6 +1,6 @@
 "use node";
 
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { action } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import {
@@ -16,6 +16,11 @@ import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observa
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
 
+import { FEATURES } from "../../../src/constants/features";
+import { getNewsEvidence, type GroundedNewsEvidence } from "./news_actions_interface";
+
+const NEWS_REGION_BY_LANGUAGE = { it: "Italy", de: "Germany", es: "Spain", fr: "France" };
+
 type GenerateReadingLabResult = Doc<"readingLabPieces"> | null;
 
 function storedScenario(scenario: ReadingLabScenarioMeta | undefined) {
@@ -28,7 +33,8 @@ const generate = action({
   args: {
     generalConversationId: v.id("chatSessions"),
     format: readingLabFormatValidator,
-    topic: v.string(),
+    topic: v.optional(v.string()),
+    newsRegion: v.optional(v.string()),
     topicSource: readingLabTopicSourceValidator,
     interestAreaId: v.optional(v.string()),
     length: readingLabLengthValidator,
@@ -40,6 +46,10 @@ const generate = action({
     const learningProfile = await ctx.runQuery(internal.domains.coaching.general_conversations_interface.getLearningProfile, {
       generalConversationId: args.generalConversationId,
     });
+    const isNews = args.topicSource === "news";
+    if (isNews && !FEATURES.READING_LAB_NEWS_ENABLED) {
+      throw new ConvexError("Today's News is currently unavailable.");
+    }
     const reservation = await ctx.runMutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId: learningProfile._id,
       capability: "reading_lab_start",
@@ -51,12 +61,18 @@ const generate = action({
       .setUser(String(profile._id), { proficiencyLevel: profile.proficiencyLevel })
       .set("request.language", language)
       .set("request.format", args.format)
+      .set("reading.topic_source", args.topicSource)
       .set("request.length", args.length)
       .startTiming("total");
     let pendingSession: Doc<"readingLabPieces"> | null = null;
     let orientationAttemptCount = 0;
     try {
-      const topic = boundedText(args.topic, "Topic", 500);
+      const topic = isNews
+        ? boundedText(args.topic?.trim() || "Top stories", "Topic", 100)
+        : boundedText(args.topic ?? "", "Topic", 500);
+      const newsRegion = isNews
+        ? boundedText(args.newsRegion?.trim() || NEWS_REGION_BY_LANGUAGE[learningProfile.language], "News region", 100)
+        : undefined;
       const vocabularySeeds: string[] = await ctx.runQuery(internal.domains.reading.lab_seeds_interface.selectSeeds, {
         learningProfileId: learningProfile._id,
         length: args.length,
@@ -71,8 +87,8 @@ const generate = action({
         difficulty: args.difficulty,
         language,
         vocabularySeeds,
+        newsRegion,
       };
-      const requestWithInterestArea = args.interestAreaId ? { ...request, interestAreaId: args.interestAreaId } : request;
       const storedRequest = args.interestAreaId ? { ...request, domainId: args.interestAreaId } : request;
       const pendingResult = await ctx.runMutation(internal.domains.reading.lab_interface.createPending, {
         generalConversationId: args.generalConversationId,
@@ -90,10 +106,14 @@ const generate = action({
           await ctx.runMutation(internal.domains.coach_access.interface.settleByAccessKey, {
             accessKey: `reading-lab:${args.generalConversationId}:${args.clientRequestId}`,
           });
+        } else if (reservation.acquired && pendingSession.status === "failed") {
+          await ctx.runMutation(internal.domains.coach_access.interface.release, { claimId: reservation.claimId });
         }
         return pendingSession;
       }
       const activeSession = pendingSession;
+      const { domainId, ...storedInput } = activeSession.request;
+      let newsEvidence: GroundedNewsEvidence | undefined;
       const generated = await withL2AiTrace({
         actorId: String(profile._id),
         feature: "reading_lab_generation",
@@ -105,9 +125,21 @@ const generate = action({
         },
       }, async (trace) => {
         event.set("ai.trace_id", trace.traceId);
+        if (storedInput.topicSource === "news") {
+          if (!storedInput.newsDate || !storedInput.newsRegion || !pendingResult.newsLocalMidnight) {
+            throw new Error("The news request is missing its region or local date.");
+          }
+          newsEvidence = await getNewsEvidence(ctx, {
+            language: storedInput.language,
+            region: storedInput.newsRegion,
+            topic: storedInput.topic,
+            localDate: storedInput.newsDate,
+          }, pendingResult.newsLocalMidnight);
+          event.set("reading.news_source_count", newsEvidence.sources.length);
+        }
         return await generateReadingLabContent(
           profile,
-          requestWithInterestArea,
+          { ...storedInput, interestAreaId: domainId, newsEvidence },
           async (status, scenario) => {
             await ctx.runMutation(internal.domains.reading.lab_interface.updateProgress, {
               id: activeSession._id as Id<"readingLabPieces">,
@@ -132,6 +164,8 @@ const generate = action({
         coachPrompt: generated.coachPrompt,
         scenario: storedScenario(generated.scenario)!,
         coachAccessClaimId: reservation.claimId,
+        newsSources: newsEvidence?.sources,
+        newsAsOfDate: newsEvidence?.asOfDate,
       }) as GenerateReadingLabResult;
       event
         .endTiming("total")
@@ -147,7 +181,9 @@ const generate = action({
       if (pendingSession) {
         await ctx.runMutation(internal.domains.reading.lab_interface.fail, {
           id: pendingSession._id as Id<"readingLabPieces">,
-          error: error instanceof Error ? error.message : "Reading generation failed.",
+          error: error instanceof ConvexError && typeof error.data === "string"
+            ? error.data
+            : error instanceof Error ? error.message : "Reading generation failed.",
         });
       }
       event.endTiming("total").failure(error instanceof Error ? error : "Unknown error");

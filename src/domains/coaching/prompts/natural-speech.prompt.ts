@@ -109,6 +109,9 @@ export function buildNaturalSpeechPrompt(learningLanguage: string, rotation: Rot
   return `HOW REAL PEOPLE TEXT
 ${seededPick(INTRO, rotation.random("intro"))}
 
+TONE TAKES PRIORITY OVER TEXTURE
+Never laugh at or joke about a learner's mistake. Embarrassment, self-doubt, confusion, anxiety or panic calls for calm, direct reassurance and one small repair, with no laughter, laughing emoji, teasing or comic literal interpretation of the error. This rule overrides every playful example and reaction below. Natural speech must not weaken factual accuracy or turn a context-specific meaning or polite form into an absolute rule.
+
 ${rules.join("\n")}
 
 ${seededPick(LEVEL, rotation.random("level"))}
@@ -134,4 +137,12 @@ ${rewrites}
 Short chats (each [ ] is one bubble). These show texture only. Never reuse these lines; write fresh ones in the same spirit, at the learner's level:
 
 ${chats}`;
+}
+
+export function buildActiveFocusRepetitionPrompt(targetChunks: readonly string[]) {
+  const chunks = [...new Set(targetChunks.map((chunk) => chunk.trim()).filter(Boolean))].slice(0, 2);
+  return chunks.length
+    ? `NATURAL REPETITION
+The anti-repetition rule allows these Active Focus chunks when naturally relevant: ${JSON.stringify(chunks)}. Vary the cue and leave room for the learner to retrieve the reply.`
+    : undefined;
 }

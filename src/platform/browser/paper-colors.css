@@ -1,0 +1,27 @@
+:root {
+  --background: oklch(0.995 0.004 252);
+  --foreground: oklch(0.17 0.008 252);
+  --card: oklch(0.999 0.003 252);
+  --primary: oklch(0.22 0.01 252);
+  --primary-foreground: oklch(0.985 0.004 252);
+  --muted-foreground: oklch(0.54 0.012 252);
+  --border: oklch(0.91 0.01 252);
+  --ring: oklch(0.66 0.02 252);
+  --primary-soft: oklch(0.97 0.008 252);
+  --primary-soft-foreground: oklch(0.22 0.01 252);
+  --primary-surface: oklch(0.985 0.006 252);
+}
+
+.dark {
+  --background: oklch(0.16 0.008 252);
+  --foreground: oklch(0.985 0.004 252);
+  --card: oklch(0.21 0.01 252);
+  --primary: oklch(0.92 0.008 252);
+  --primary-foreground: oklch(0.21 0.01 252);
+  --muted-foreground: oklch(0.71 0.012 252);
+  --border: oklch(0.985 0.004 252 / 10%);
+  --ring: oklch(0.56 0.012 252);
+  --primary-soft: oklch(0.27 0.014 252);
+  --primary-soft-foreground: oklch(0.985 0.004 252);
+  --primary-surface: oklch(0.21 0.01 252);
+}

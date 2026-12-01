@@ -5,69 +5,26 @@ import { animate, motion, type PanInfo, useMotionValue, useReducedMotion } from 
 import { cn } from "@/lib/utils";
 import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
+import {
+  COMPANION_POSITION_KEY, companionBounds, nearestCompanionEdge, parseCompanionPosition, placeCompanion,
+  settleCompanion, type CompanionPosition, type L2CompanionAnchor,
+} from "./companion-position";
 
-const EDGE_GAP = 16;
-const DEFAULT_TOP_RATIO = 0.28;
-const POSITION_KEY = "l2:companion-position";
+export type { L2CompanionAnchor } from "./companion-position";
+
 /** Movement below this reads as a tap that happened to wobble, not a drag. */
 const TAP_MOVEMENT_TOLERANCE = 4;
 
-type StoredPosition = {
-  edge: "left" | "right" | "top";
-  offsetRatio: number;
-};
-
-function nearestEdge(left: number, top: number, maxLeft: number): StoredPosition["edge"] {
-  const distances: Array<[StoredPosition["edge"], number]> = [
-    ["left", Math.abs(left - EDGE_GAP)],
-    ["right", Math.abs(maxLeft - left)],
-    ["top", Math.abs(top - EDGE_GAP)],
-  ];
-  return distances.reduce((nearest, candidate) => candidate[1] < nearest[1] ? candidate : nearest)[0];
-}
-
-function maxSideTop(companionHeight: number): number {
-  // Keep side-docked positions visibly owned by a side edge instead of allowing
-  // the lower corners to read as an unsupported bottom-edge attachment.
-  const bottomExclusion = Math.max(EDGE_GAP, companionHeight);
-  return Math.max(EDGE_GAP, window.innerHeight - companionHeight - bottomExclusion);
-}
-
-export type L2CompanionAnchor = {
-  edge: StoredPosition["edge"];
-  left: number;
-  top: number;
-  size: number;
-};
-
 export function companionEdgePlacement(width: number, height: number, preference = readStoredPosition()) {
-  const availableWidth = Math.max(0, window.innerWidth - width - EDGE_GAP * 2);
-  const availableSideHeight = Math.max(0, maxSideTop(height) - EDGE_GAP);
-  const left = preference.edge === "top"
-    ? EDGE_GAP + availableWidth * preference.offsetRatio
-    : preference.edge === "left"
-      ? EDGE_GAP
-      : EDGE_GAP + availableWidth;
-  const top = preference.edge === "top" ? EDGE_GAP : EDGE_GAP + availableSideHeight * preference.offsetRatio;
-  return { left, top, edge: preference.edge, size: width };
+  return placeCompanion(preference, companionBounds(window.innerWidth, window.innerHeight, width, 0, height), width);
 }
 
-function readStoredPosition(): StoredPosition {
+function readStoredPosition() {
   try {
-    const value = JSON.parse(window.localStorage.getItem(POSITION_KEY) ?? "null") as (Partial<StoredPosition> & {
-      side?: "left" | "right";
-      topRatio?: number;
-    }) | null;
-    if ((value?.edge === "left" || value?.edge === "right" || value?.edge === "top") && typeof value.offsetRatio === "number") {
-      return { edge: value.edge, offsetRatio: Math.max(0, Math.min(1, value.offsetRatio)) };
-    }
-    if ((value?.side === "left" || value?.side === "right") && typeof value.topRatio === "number") {
-      return { edge: value.side, offsetRatio: Math.max(0, Math.min(1, value.topRatio)) };
-    }
+    return parseCompanionPosition(window.localStorage.getItem(COMPANION_POSITION_KEY));
   } catch {
-    // A blocked or malformed local preference should not hide the companion.
+    return parseCompanionPosition(null);
   }
-  return { edge: "right", offsetRatio: DEFAULT_TOP_RATIO };
 }
 
 export function DraggableL2Companion({
@@ -122,7 +79,7 @@ export function DraggableL2Companion({
     });
   }, [reduceMotion, x, y]);
 
-  const placeFromPreference = useCallback((preference: StoredPosition, duration = 0.16) => {
+  const placeFromPreference = useCallback((preference: CompanionPosition, duration = 0.16) => {
     const width = companionRef.current?.offsetWidth ?? 82;
     const height = companionRef.current?.offsetHeight ?? 82;
     const next = companionEdgePlacement(width, height, preference);
@@ -157,22 +114,14 @@ export function DraggableL2Companion({
       return;
     }
     const rect = element.getBoundingClientRect();
-    const maxLeft = Math.max(EDGE_GAP, window.innerWidth - rect.width - EDGE_GAP);
-    const maxTop = maxSideTop(rect.height);
-    const projectedLeft = Math.max(EDGE_GAP, Math.min(maxLeft, rect.left + info.velocity.x * 0.12));
-    const projectedTop = rect.top + info.velocity.y * 0.08;
-    const boundedTop = Math.max(EDGE_GAP, Math.min(maxTop, projectedTop));
-    const edge = nearestEdge(projectedLeft, boundedTop, maxLeft);
-    const x = edge === "left" ? EDGE_GAP : edge === "right" ? maxLeft : projectedLeft;
-    const y = edge === "top" ? EDGE_GAP : boundedTop;
-    const offsetRatio = edge === "top"
-      ? maxLeft === EDGE_GAP ? 0 : (x - EDGE_GAP) / (maxLeft - EDGE_GAP)
-      : maxTop === EDGE_GAP ? 0 : (y - EDGE_GAP) / (maxTop - EDGE_GAP);
-    moveTo(x, y);
-    onAnchorChange?.({ edge, left: x, top: y, size: rect.width });
+    const bounds = companionBounds(window.innerWidth, window.innerHeight, rect.width, 0, rect.height);
+    const position = settleCompanion(rect.left, rect.top, info.velocity.x, info.velocity.y, bounds);
+    const next = placeCompanion(position, bounds, rect.width);
+    moveTo(next.left, next.top);
+    onAnchorChange?.(next);
     onDraggingChange?.(false);
     try {
-      window.localStorage.setItem(POSITION_KEY, JSON.stringify({ edge, offsetRatio } satisfies StoredPosition));
+      window.localStorage.setItem(COMPANION_POSITION_KEY, JSON.stringify(position));
     } catch {
       // Position persistence is optional; dragging still works without storage.
     }
@@ -205,9 +154,9 @@ export function DraggableL2Companion({
     }
     const rect = companionRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const maxLeft = Math.max(EDGE_GAP, window.innerWidth - rect.width - EDGE_GAP);
+    const { maxLeft } = companionBounds(window.innerWidth, window.innerHeight, rect.width);
     onAnchorChange?.({
-      edge: nearestEdge(rect.left, rect.top, maxLeft),
+      edge: nearestCompanionEdge(rect.left, rect.top, maxLeft),
       left: rect.left,
       top: rect.top,
       size: rect.width,

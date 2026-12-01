@@ -11,24 +11,15 @@ import {
 import type { SensoryUIConfig } from "@/platform/sensory/sensory-ui/config/config";
 import type { SoundRole } from "@/platform/sensory/sensory-ui/config/sound-roles";
 import { SoundEffectsContextProvider } from "@/platform/sensory/sound-effects";
-import { L2_SOUND_FILES } from "@/platform/sensory/sensory-ui/config/l2-pack";
+import { L2_SOUND_CATEGORIES, L2_SOUND_FILES, L2_SOUND_VOLUME } from "@/platform/sensory/sensory-ui/config/l2-pack";
 import { decodeAudioData } from "@/platform/sensory/sensory-ui/config/engine";
 
 const SOUND_STORAGE_KEY = "l2-sound-effects-enabled";
 
 const L2_SOUND_CONFIG: Partial<SensoryUIConfig> = {
     theme: "l2",
-    volume: 0.38,
-    categories: {
-        // Taps, toggles and navigation are too frequent to deserve sound; their
-        // motion and state already explain them. Surfaces opening and closing,
-        // outcomes and milestones use the soft SND01 sounds.
-        interaction: false,
-        overlay: true,
-        navigation: false,
-        notification: true,
-        hero: true,
-    },
+    volume: L2_SOUND_VOLUME,
+    categories: L2_SOUND_CATEGORIES,
     // Reduced motion is a visual need; the learner's sound setting alone
     // decides whether interface sound plays.
     reducedMotion: "force-on",

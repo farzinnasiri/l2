@@ -1,3 +1,4 @@
+import { FEATURES } from "../../../src/constants/features";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { mutation, query, type MutationCtx } from "../../_generated/server";
@@ -18,6 +19,7 @@ import { addLocalDays, instantForLocal, localDateAt, nextLocalMidnight } from ".
 import type { CoachCapability, CoachPolicySettings } from "../../../src/domains/coach-access/model";
 import { internal } from "../../_generated/api";
 import { emitSuccess } from "../../platform/observability/wide_events";
+import { COACH_CAPABILITIES, coachCapabilityDefinition } from "./capabilities";
 import { activeCoachAppointment, nextAvailabilityWindow } from "./appointments";
 import { setLearningPlanAppointmentAvailability } from "../learning_plan/coach_appointments";
 
@@ -78,12 +80,13 @@ function decisions(input: {
   next: Doc<"coachAppointmentOccurrences"> | null;
   remaining: number;
   policy: CoachPolicySettings;
-  now: number;
+  calendarGated: boolean;
+  resetsAt: number;
 }) {
   const result = {} as Record<CoachCapability, { allowed: boolean; code?: string; availableAt?: number; appointmentId?: Id<"coachAppointmentOccurrences">; leaseExpiresAt?: number }>;
   const structured = new Set(input.policy.enabledStructuredFlows);
   const availableAt = input.next?.startAt;
-  const available = input.unrestricted || Boolean(input.active);
+  const available = !input.calendarGated || input.unrestricted || Boolean(input.active);
   const unavailable = { allowed: false, code: "COACH_CAPABILITY_UNAVAILABLE", ...(availableAt ? { availableAt } : {}) };
   const allowed = { allowed: true, ...(input.active ? { appointmentId: input.active._id, leaseExpiresAt: input.active.endAt + input.policy.structuredFlowGraceMinutes * 60_000 } : {}) };
   result.general_conversation = input.unrestricted
@@ -92,7 +95,7 @@ function decisions(input: {
       ? allowed
       : input.remaining > 0
         ? { allowed: true }
-        : { allowed: false, code: "COACH_DAILY_BUDGET_EXHAUSTED", availableAt };
+        : { allowed: false, code: "COACH_DAILY_BUDGET_EXHAUSTED", availableAt: input.calendarGated ? availableAt : input.resetsAt };
   result.conversation_focus = available ? allowed : unavailable;
   result.reading_lab_start = available && structured.has("reading_lab") ? allowed : unavailable;
   result.reading_lab_discuss = available && structured.has("reading_lab") ? allowed : unavailable;
@@ -179,14 +182,16 @@ const getStatus = query({
     policy: coachPolicySettingsValidator,
   }),
   handler: async (ctx, args) => {
-    const { userId, schedule } = await profileSchedule(ctx, args.learningProfileId);
+    const { userId, learningProfile, schedule } = await profileSchedule(ctx, args.learningProfileId);
     const entitlement = await resolveCoachEntitlement(ctx, userId);
-    const timeZone = schedule?.timeZone ?? "UTC";
+    const calendarGated = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
+    const timeZone = (calendarGated ? undefined : learningProfile.budgetTimeZone) ?? schedule?.timeZone ?? "UTC";
+    const resetsAt = nextLocalMidnight(args.presentationNow, timeZone);
     const localDate = localDateAt(args.presentationNow, timeZone);
     const [usage, active, upcomingWindow] = await Promise.all([
       ctx.db.query("coachUsageDays").withIndex("by_learningProfileId_and_localDate", (q) => q.eq("learningProfileId", args.learningProfileId).eq("localDate", localDate)).unique(),
-      activeCoachAppointment(ctx, args.learningProfileId, args.presentationNow),
-      nextAvailabilityWindow(ctx, args.learningProfileId, args.presentationNow),
+      calendarGated ? activeCoachAppointment(ctx, args.learningProfileId, args.presentationNow) : null,
+      calendarGated ? nextAvailabilityWindow(ctx, args.learningProfileId, args.presentationNow) : null,
     ]);
     const next = upcomingWindow?.appointment ?? null;
     const unrestricted = entitlement.unrestricted;
@@ -198,13 +203,35 @@ const getStatus = query({
       active?.endAt,
       next?.startAt,
       entitlement.accessGrantExpiresAt,
+      calendarGated ? undefined : resetsAt,
     ].filter((value): value is number => value !== undefined && value > args.presentationNow)
       .sort((a, b) => a - b)[0] ?? null;
+    const capabilities = decisions({
+      unrestricted, active, next, remaining, policy: entitlement.settings, calendarGated, resetsAt,
+    });
+    if (!calendarGated && !unrestricted) {
+      const capabilitiesWithAi = (Object.keys(COACH_CAPABILITIES) as CoachCapability[])
+        .filter((capability) => capabilities[capability].allowed && coachCapabilityDefinition(capability).ai);
+      const aiKinds = new Set(capabilitiesWithAi.map((capability) => coachCapabilityDefinition(capability).ai!.kind));
+      const aiCounts = new Map(await Promise.all([...aiKinds].map(async (kind) => {
+        const row = await ctx.db.query("aiUsage")
+          .withIndex("by_userId_and_date_and_kind", (q) =>
+            q.eq("userId", userId).eq("date", localDate).eq("kind", kind))
+          .unique();
+        return [kind, row?.count ?? 0] as const;
+      })));
+      for (const capability of capabilitiesWithAi) {
+        const { kind, fallbackDailyLimit } = coachCapabilityDefinition(capability).ai!;
+        if ((aiCounts.get(kind) ?? 0) >= (entitlement.settings.operationalAiLimits[kind] ?? fallbackDailyLimit)) {
+          capabilities[capability] = { allowed: false, code: "AI_DAILY_LIMIT_REACHED", availableAt: resetsAt };
+        }
+      }
+    }
     return {
-      state: active || unrestricted ? "available" as const : "limited" as const,
-      accessMode: unrestricted ? "unrestricted" as const : active ? "available" as const : "limited" as const,
-      scheduleRequired: !schedule && !unrestricted,
-      schedule: schedule
+      state: !calendarGated || active || unrestricted ? "available" as const : "limited" as const,
+      accessMode: unrestricted ? "unrestricted" as const : !calendarGated || active ? "available" as const : "limited" as const,
+      scheduleRequired: calendarGated && !schedule && !unrestricted,
+      schedule: calendarGated && schedule
         ? { timeZone: schedule.timeZone, weeklySlots: schedule.weeklySlots }
         : null,
       timeZone,
@@ -223,9 +250,9 @@ const getStatus = query({
         sessionLimit: entitlement.settings.limitedSessionsPerLocalDay,
         sessionsUsed,
         sessionsRemaining: unrestricted ? entitlement.settings.limitedSessionsPerLocalDay : Math.max(0, entitlement.settings.limitedSessionsPerLocalDay - sessionsUsed),
-        resetsAt: nextLocalMidnight(args.presentationNow, timeZone),
+        resetsAt,
       },
-      capabilities: decisions({ unrestricted, active, next, remaining, policy: entitlement.settings, now: args.presentationNow }),
+      capabilities,
       policy: entitlement.settings,
     };
   },
@@ -274,6 +301,7 @@ const saveRecurringSchedule = mutation({
   },
   returns: v.id("coachSchedules"),
   handler: async (ctx, args) => {
+    if (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED) throw new ConvexError({ code: "COACH_CAPABILITY_UNAVAILABLE" });
     const { userId, schedule } = await profileSchedule(ctx, args.learningProfileId);
     const entitlement = await resolveCoachEntitlement(ctx, userId);
     const draft = validateScheduleDraft(args.draft, entitlement.settings, entitlement.unrestricted);
@@ -381,6 +409,7 @@ const cancelAppointment = mutation({
   args: { learningProfileId: v.id("learningProfiles"), appointmentId: v.id("coachAppointmentOccurrences") },
   returns: v.null(),
   handler: async (ctx, args) => {
+    if (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED) throw new ConvexError({ code: "COACH_CAPABILITY_UNAVAILABLE" });
     const { userId, schedule } = await profileSchedule(ctx, args.learningProfileId);
     const appointment = await ctx.db.get(args.appointmentId);
     if (!schedule || !appointment || appointment.learningProfileId !== args.learningProfileId || appointment.scheduleId !== schedule._id) throw new ConvexError("Appointment not found");
@@ -406,6 +435,7 @@ const rescheduleAppointment = mutation({
   args: { learningProfileId: v.id("learningProfiles"), appointmentId: v.id("coachAppointmentOccurrences"), targetLocalDate: v.string(), targetStartMinute: v.number() },
   returns: v.id("coachAppointmentOccurrences"),
   handler: async (ctx, args) => {
+    if (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED) throw new ConvexError({ code: "COACH_CAPABILITY_UNAVAILABLE" });
     const { userId, schedule } = await profileSchedule(ctx, args.learningProfileId);
     const [appointment, entitlement] = await Promise.all([ctx.db.get(args.appointmentId), resolveCoachEntitlement(ctx, userId)]);
     if (!schedule || !appointment || appointment.learningProfileId !== args.learningProfileId || appointment.scheduleId !== schedule._id) throw new ConvexError("Appointment not found");
@@ -452,6 +482,7 @@ const restoreAppointment = mutation({
   args: { learningProfileId: v.id("learningProfiles"), exceptionId: v.id("coachScheduleExceptions") },
   returns: v.null(),
   handler: async (ctx, args) => {
+    if (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED) throw new ConvexError({ code: "COACH_CAPABILITY_UNAVAILABLE" });
     const { userId, schedule } = await profileSchedule(ctx, args.learningProfileId);
     const exception = await ctx.db.get(args.exceptionId);
     if (!schedule || !exception || exception.scheduleId !== schedule._id || exception.status !== "active") throw new ConvexError("Schedule change not found");

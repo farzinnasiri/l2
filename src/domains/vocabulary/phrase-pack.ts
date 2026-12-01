@@ -19,6 +19,36 @@ export type PhrasePackRequest = {
   label: string;
 };
 
+export type ChatCardTemplate =
+  | "phrase_pack"
+  | "plan_proposal"
+  | "session_launch"
+  | "challenge_card"
+  | "attempt_receipt";
+
+export type ChatCardPhase =
+  | "offered"
+  | "working"
+  | "ready"
+  | "applied"
+  | "failed"
+  | "withdrawn";
+
+export type ChatMessageCardV2 = {
+  kind: "card_v2";
+  version: 2;
+  template: ChatCardTemplate;
+  cardRevision: number;
+  phase: ChatCardPhase;
+  title: string;
+  subtitle?: string;
+  snapshotJson: string;
+  ownerRefJson: string;
+  expectedOwnerRevision?: number;
+  jobGeneration?: number;
+  lastResultJson?: string;
+};
+
 export type ChatMessageUi =
   | {
       kind: "phrase_pack_gathering";
@@ -27,7 +57,8 @@ export type ChatMessageUi =
   | {
       kind: "phrase_pack";
       pack: PhrasePack;
-    };
+    }
+  | ChatMessageCardV2;
 
 export const PHRASE_PACK_FOLLOW_UPS = [
   "Want these in your library, or should we just use them in this talk?",

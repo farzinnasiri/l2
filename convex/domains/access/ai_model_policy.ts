@@ -12,7 +12,9 @@ export type AiTextWorkload =
   | "guidedLearningLessonNotes"
   | "readingCoach"
   | "roleplayLive"
+  | "roleplayCallLive"
   | "lifeEncounterTurn"
+  | "lifeMemory"
   | "roleplayCoach"
   | "translation"
   | "meaningGeneration"
@@ -57,13 +59,35 @@ export type AiModelPolicy = {
   imageWorkloads: Record<AiImageWorkload, AiModelRoute>;
 };
 
-// Low is Terra's fast cost-efficient setting: most of the quality gain over
-// no reasoning, with about 1.5s to the first token. Medium is for review and
-// planning. Higher efforts wait much longer for little gain on language work.
-const TERRA_LOW = {
-  provider: "openai",
-  model: "gpt-6.1-terra",
+// Gemini 4 Neon (low) is our primary conversational/pedagogical model on OpenRouter:
+// strong tool calling, persona fidelity, and nuanced language coaching.
+const GEMINI_4_NEON_LOW = {
+  provider: "openrouter",
+  model: "google/gemini-4-neon",
   reasoningEffort: "low",
+} as const satisfies AiModelRoute;
+
+const GEMINI_4_NEON_MEDIUM = {
+  provider: "openrouter",
+  model: "google/gemini-4-neon",
+  reasoningEffort: "medium",
+} as const satisfies AiModelRoute;
+
+// Practice Call replies are 1-2 short spoken sentences where latency matters most,
+// while still needing solid in-character quality (stronger than no-reasoning DeepSeek).
+const GEMINI_4_HYDROGEN_LOW = {
+  provider: "openrouter",
+  model: "google/gemini-4-hydrogen",
+  reasoningEffort: "low",
+  providerSort: "latency",
+} as const satisfies AiModelRoute;
+
+// Keep DeepSeek on simple utility and background workloads.
+const DEEPSEEK_FLASH_LOW = {
+  provider: "openrouter",
+  model: "deepseek/deepseek-v4.1-flash",
+  reasoningEffort: "low",
+  providerSort: "latency",
 } as const satisfies AiModelRoute;
 
 // Translation is short and latency-bound. Measured on 18 Nov 2026: reasoning on costs 60-200 hidden
@@ -75,62 +99,53 @@ const DEEPSEEK_FLASH_FAST = {
   providerSort: "latency",
 } as const satisfies AiModelRoute;
 
-const TERRA_MEDIUM = {
-  provider: "openai",
-  model: "gpt-6.1-terra",
-  reasoningEffort: "medium",
-} as const satisfies AiModelRoute;
-
 export const STANDARD_AI_MODEL_POLICY = {
   key: "standard",
-  version: 15,
-  textFallback: {
-    provider: "openai",
-    model: "chat-latest",
-  },
+  version: 17,
+  textFallback: GEMINI_4_HYDROGEN_LOW,
   workloads: {
-    generalConversation: TERRA_LOW,
-    learnerPortrait: TERRA_LOW,
-    learningPlan: TERRA_MEDIUM,
-    contextualCoach: TERRA_LOW,
-    productionAssistance: TERRA_LOW,
-    guidedLearning: TERRA_LOW,
-    guidedLearningReviewer: TERRA_MEDIUM,
-    guidedLearningLessonNotes: TERRA_LOW,
-    readingCoach: TERRA_LOW,
-    roleplayLive: TERRA_LOW,
-    lifeEncounterTurn: TERRA_LOW,
-    roleplayCoach: TERRA_LOW,
+    generalConversation: GEMINI_4_NEON_LOW,
+    learnerPortrait: DEEPSEEK_FLASH_LOW,
+    learningPlan: GEMINI_4_NEON_MEDIUM,
+    contextualCoach: GEMINI_4_NEON_LOW,
+    productionAssistance: GEMINI_4_NEON_LOW,
+    guidedLearning: GEMINI_4_NEON_LOW,
+    guidedLearningReviewer: GEMINI_4_NEON_MEDIUM,
+    guidedLearningLessonNotes: DEEPSEEK_FLASH_LOW,
+    readingCoach: GEMINI_4_NEON_LOW,
+    roleplayLive: GEMINI_4_NEON_LOW,
+    roleplayCallLive: GEMINI_4_HYDROGEN_LOW,
+    lifeEncounterTurn: GEMINI_4_NEON_LOW,
+    lifeMemory: DEEPSEEK_FLASH_LOW,
+    roleplayCoach: GEMINI_4_NEON_LOW,
     translation: DEEPSEEK_FLASH_FAST,
-    meaningGeneration: TERRA_LOW,
-    termPreparation: TERRA_LOW,
-    practiceDistractors: TERRA_LOW,
-    roleplaySuggestion: TERRA_LOW,
-    dailyReading: TERRA_LOW,
-    roleplayScenario: TERRA_LOW,
-    roleplayPromptCompiler: TERRA_LOW,
-    roleplayReviewer: TERRA_MEDIUM,
-    readingPlanner: TERRA_LOW,
-    readingWriter: TERRA_LOW,
-    readingReviewer: TERRA_MEDIUM,
-    readingStructurer: TERRA_MEDIUM,
-    readingOrientation: TERRA_LOW,
-    appointmentReminderCopy: TERRA_LOW,
-    // PDF import currently depends on OpenRouter's file-parser plugin. Keep this
-    // non-OpenAI workload on OpenRouter until the import adapter moves to the
-    // OpenAI Responses file-input API.
+    meaningGeneration: DEEPSEEK_FLASH_LOW,
+    termPreparation: DEEPSEEK_FLASH_LOW,
+    practiceDistractors: DEEPSEEK_FLASH_LOW,
+    roleplaySuggestion: DEEPSEEK_FLASH_LOW,
+    dailyReading: GEMINI_4_HYDROGEN_LOW,
+    roleplayScenario: GEMINI_4_HYDROGEN_LOW,
+    roleplayPromptCompiler: GEMINI_4_HYDROGEN_LOW,
+    roleplayReviewer: GEMINI_4_NEON_MEDIUM,
+    readingPlanner: GEMINI_4_HYDROGEN_LOW,
+    readingWriter: GEMINI_4_HYDROGEN_LOW,
+    readingReviewer: GEMINI_4_NEON_MEDIUM,
+    readingStructurer: GEMINI_4_HYDROGEN_LOW,
+    readingOrientation: DEEPSEEK_FLASH_LOW,
+    appointmentReminderCopy: DEEPSEEK_FLASH_LOW,
+    // PDF import currently depends on OpenRouter's file-parser plugin.
     readingImport: {
       provider: "openrouter",
       model: "google/gemini-3.1-flash-lite",
     },
-    sceneDescriptionPlanner: TERRA_LOW,
-    sceneDescriptionCoach: TERRA_LOW,
-    sceneDescriptionReviewer: TERRA_MEDIUM,
-    speakingDelegation: TERRA_LOW,
-    phrasePack: TERRA_LOW,
-    partnerSetup: TERRA_MEDIUM,
-    partnerReply: TERRA_LOW,
-    assessmentReviewer: TERRA_MEDIUM,
+    sceneDescriptionPlanner: DEEPSEEK_FLASH_LOW,
+    sceneDescriptionCoach: GEMINI_4_NEON_LOW,
+    sceneDescriptionReviewer: GEMINI_4_NEON_MEDIUM,
+    speakingDelegation: DEEPSEEK_FLASH_LOW,
+    phrasePack: DEEPSEEK_FLASH_LOW,
+    partnerSetup: GEMINI_4_NEON_MEDIUM,
+    partnerReply: GEMINI_4_NEON_LOW,
+    assessmentReviewer: GEMINI_4_NEON_MEDIUM,
   },
   imageWorkloads: {
     sceneDescriptionImage: {

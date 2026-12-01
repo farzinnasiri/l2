@@ -1,20 +1,25 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../_generated/api";
+import { FEATURES } from "../../../src/constants/features";
 import schema from "../../schema";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 const NOW = Date.parse("2026-09-13T18:00:00Z");
 const SDP = "v=0\r\no=- 123 456 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n";
+const mutableFeatures = FEATURES as { CALENDAR_GATED_ACCESS_ENABLED: boolean };
+const defaultCalendarGating = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   process.env.SPEAKING_ENABLED = "true";
+  mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = true;
 });
 
 afterEach(() => {
   delete process.env.SPEAKING_ENABLED;
+  mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = defaultCalendarGating;
   vi.useRealTimers();
 });
 

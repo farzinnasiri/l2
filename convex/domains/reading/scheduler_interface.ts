@@ -1,3 +1,4 @@
+import { FEATURES } from "../../../src/constants/features";
 import { v } from "convex/values";
 import { internalMutation } from "../../_generated/server";
 import { internal } from "../../_generated/api";
@@ -8,6 +9,7 @@ const dispatch = internalMutation({
     cursor: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<{ scheduled: number; hasMore: boolean }> => {
+    if (!FEATURES.DAILY_DELIVERY_ENABLED) return { scheduled: 0, hasMore: false };
     const page = await ctx.db
       .query("users")
       .paginate({

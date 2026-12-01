@@ -1,13 +1,25 @@
 /// <reference types="vite/client" />
 
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FEATURES } from "../../../src/constants/features";
 import { defaultCoachSchedule } from "../../../src/domains/coach-access/policy";
 import { localDateAt } from "../../platform/time/local_calendar";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 
 const modules = import.meta.glob("/convex/**/*.*s");
+const mutableFeatures = FEATURES as { DAILY_DELIVERY_ENABLED: boolean; CALENDAR_GATED_ACCESS_ENABLED: boolean };
+const defaultDaily = FEATURES.DAILY_DELIVERY_ENABLED;
+const defaultCalendar = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
+beforeEach(() => {
+  mutableFeatures.DAILY_DELIVERY_ENABLED = true;
+  mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = true;
+});
+afterEach(() => {
+  mutableFeatures.DAILY_DELIVERY_ENABLED = defaultDaily;
+  mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = defaultCalendar;
+});
 
 function preparedTerms(count: number) {
   return Array.from({ length: count }, (_, index) => ({

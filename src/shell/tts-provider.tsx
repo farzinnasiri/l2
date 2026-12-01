@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import { Speed } from "@/platform/audio/model";
 import { DEFAULT_VOICE, VOICES } from "@/platform/audio/tts-config";
@@ -29,6 +29,9 @@ type AudioContextWindow = Window & typeof globalThis & {
 export function TTSProvider({ children }: { children: React.ReactNode }) {
     const { language, profile } = useLanguage();
     const pathname = usePathname();
+    const readyProfileId = profile?.setupStatus === "completed" ? profile.learningProfileId : null;
+    const speechProfile = useRef(readyProfileId);
+    useLayoutEffect(() => { speechProfile.current = readyProfileId; }, [readyProfileId]);
     const generateSpeech = useAction(api.platform.ai.interface.generateSpeech);
     const [voice, setVoice] = useState<string>(DEFAULT_VOICE);
     const [speed, setSpeed] = useState<Speed>(Speed.Normal);
@@ -45,7 +48,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
     const audioContextRef = useRef<AudioContext | null>(null);
     const sourceNodeRef = useRef<AudioBufferSourceNode | null>(null);
     const playbackResolveRef = useRef<(() => void) | null>(null);
-    const inFlightAudioRef = useRef(new Map<string, Promise<string>>());
+    const inFlightAudioRef = useRef(new Map<string, Promise<string | null>>());
 
     // Request ID to track the latest play request and ignore stale results
     const requestIdRef = useRef<number>(0);
@@ -143,6 +146,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     const loadAudio = useCallback(async (text: string, playbackSpeed: Speed, languageOverride?: string) => {
+        if (!readyProfileId || speechProfile.current !== readyProfileId) return null;
         const languageName = languageOverride ?? LANGUAGES[language].label;
         const cacheKey = getCacheKey(text, voice, playbackSpeed, languageName);
 
@@ -152,6 +156,8 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
         const request = (async () => {
             let base64Audio = await ttsCache.get(cacheKey);
             if (!base64Audio) {
+                // Cache reads are async: setup/profile may have changed while awaiting them.
+                if (speechProfile.current !== readyProfileId) return null;
                 base64Audio = await generateSpeech({ text, speed: playbackSpeed, voiceId: voice, language: languageName });
                 if (!base64Audio) {
                     throw new Error("TTS action returned no audio");
@@ -169,7 +175,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
                 inFlightAudioRef.current.delete(cacheKey);
             }
         }
-    }, [generateSpeech, language, voice]);
+    }, [generateSpeech, language, readyProfileId, voice]);
 
     const prefetchAudio = useCallback(async (text: string, playbackSpeed: Speed, languageOverride?: string) => {
         try {
@@ -180,9 +186,9 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
     }, [loadAudio]);
 
     const prefetch = useCallback(async (text: string, options?: TTSPlayOptions) => {
-        if (!text.trim()) return;
+        if (!readyProfileId || !text.trim()) return;
         await prefetchAudio(text, options?.speedOverride ?? speed, options?.languageOverride);
-    }, [prefetchAudio, speed]);
+    }, [prefetchAudio, readyProfileId, speed]);
 
     const startSource = useCallback((
         audioBuffer: AudioBuffer,
@@ -259,7 +265,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
     // Stop audio when leaving the current route.
     useEffect(() => {
         return () => stop();
-    }, [pathname, stop]);
+    }, [pathname, readyProfileId, stop]);
 
     // Stop audio when tab becomes hidden
     useEffect(() => {
@@ -275,7 +281,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
     }, [stop]);
 
     const play = useCallback(async (text: string, options?: TTSPlayOptions) => {
-        if (!text.trim()) return;
+        if (!readyProfileId || !text.trim()) return;
         const playbackSpeed = options?.speedOverride ?? speed;
 
         const ctx = getAudioContext();
@@ -325,6 +331,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             }
 
             // Decode raw PCM directly instead of waiting on compressed audio decoding.
+            if (!base64Audio) { resetPlaybackState(); return void abandon(); }
             const audioBytes = decodeBase64ToBytes(base64Audio);
             const audioBuffer = await decodeAudioData(audioBytes, ctx, OPENAI_AUDIO_SAMPLE_RATE);
 
@@ -346,9 +353,10 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             toast.error("Failed to generate speech");
             event.endTiming("total").failure(error instanceof Error ? error : "TTS playback failed").emit();
         }
-    }, [speed, voice, getAudioContext, loadAudio, resetPlaybackState, startSource, stopActiveSource]);
+    }, [readyProfileId, speed, voice, getAudioContext, loadAudio, resetPlaybackState, startSource, stopActiveSource]);
 
     const playSequence = useCallback(async (segments: TTSSegment[], options?: TTSSequenceOptions) => {
+        if (!readyProfileId) return;
         const playableSegments = segments.filter(segment => segment.text.trim().length > 0);
         if (playableSegments.length === 0) return;
 
@@ -410,6 +418,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
 
                 if (thisRequestId !== requestIdRef.current || thisSequenceId !== sequenceIdRef.current) return void abandon();
 
+                if (!base64Audio) { resetPlaybackState(); return void abandon(); }
                 const audioBytes = decodeBase64ToBytes(base64Audio);
                 const audioBuffer = await decodeAudioData(audioBytes, ctx, OPENAI_AUDIO_SAMPLE_RATE);
 
@@ -438,7 +447,7 @@ export function TTSProvider({ children }: { children: React.ReactNode }) {
             toast.error("Failed to generate speech");
             event.endTiming("total").failure(error instanceof Error ? error : "TTS sequence failed").emit();
         }
-    }, [speed, voice, getAudioContext, loadAudio, prefetchAudio, resetPlaybackState, startSource, stopActiveSource]);
+    }, [readyProfileId, speed, voice, getAudioContext, loadAudio, prefetchAudio, resetPlaybackState, startSource, stopActiveSource]);
 
     const clearCache = useCallback(async () => {
         await ttsCache.clear();

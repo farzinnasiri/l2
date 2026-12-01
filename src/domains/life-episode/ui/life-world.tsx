@@ -1,9 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, Lock, MapPin } from "lucide-react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { CAST, PLACES } from "../content";
 import type { Episode, Place } from "../model";
 import styles from "./life-episode.module.css";
@@ -12,14 +11,14 @@ export function CastSprite({ index, className = "" }: { index: number; className
   return <span aria-hidden="true" className={`${styles.sprite} ${className}`} style={{ backgroundPosition: `${index * 25}% 0%` }} />;
 }
 
-export function LifeWorld({ state, onMove, disabled }: { state: Episode; onMove: (place: Place) => void; disabled: boolean }) {
+export function LifeWorld({ state, onMove, disabled, art }: { state: Episode; onMove: (place: Place) => void; disabled: boolean; art: ReactNode }) {
   const reduced = useReducedMotion();
   const current = PLACES.find(p => p.id === state.place)!;
   const ready = ["collected", "neighbor"].includes(state.parcel);
   const activeSpeaker = state.encounter?.prompt.speaker;
   return <div className={styles.worldViewport} aria-label="Piazzetta dei Limoni">
     <div className={styles.scene} style={{ "--camera-x": `${(50 - current.walkX) * 0.8}%` } as CSSProperties}>
-      <Image src="/life/piazzetta.png" alt="A sunny Italian piazza with your home, a vegetable market, a fountain, a newspaper kiosk and Nino's trattoria" fill priority sizes="(max-width: 640px) 190vw, 100vw" className={styles.worldArt} />
+      {art}
       <div className={styles.paths} aria-hidden="true">
         {state.phase === "exploring" && <span className={styles.youLabel} style={{ left: `${current.walkX}%`, top: `${current.walkY + 2}%` }}>Tu</span>}
       </div>

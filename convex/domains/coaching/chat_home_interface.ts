@@ -1,7 +1,7 @@
 import { query } from "../../_generated/server";
 import { v } from "convex/values";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
-import { learningPlanOverview } from "../learning_plan/overview";
+import { todayLearningPlanOverview } from "../learning_plan/interface";
 import { readingChatHomeSummary } from "../reading/chat_home_summary";
 import { everydayJourneyProjectionForProfile } from "../vocabulary/everyday_journey";
 import { vocabularyChatHomeSummary } from "../vocabulary/chat_home_summary";
@@ -30,7 +30,7 @@ const get = query({
     ]);
 
     const [learningPlan, everydayJourney] = await Promise.all([
-      learningPlanOverview(ctx, {
+      todayLearningPlanOverview(ctx, {
         userId,
         learningProfileId: learningProfile._id,
         localDate: args.localDate,

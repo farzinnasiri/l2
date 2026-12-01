@@ -1,5 +1,6 @@
 "use node";
 
+import { FEATURES } from "../../../src/constants/features";
 import { v } from "convex/values";
 import { internalAction } from "../../_generated/server";
 import { internal } from "../../_generated/api";
@@ -15,6 +16,7 @@ const dispatchDue = internalAction({
   args: { cursor: v.optional(v.string()), presentationNow: v.optional(v.number()) },
   returns: v.number(),
   handler: async (ctx, args) => {
+    if (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED) return 0;
     if (!pushDeliveryAvailable()) return 0;
     const presentationNow = args.presentationNow ?? Date.now();
     const due = await ctx.runQuery(internal.domains.coach_access.reminders_interface.due, { cursor: args.cursor, presentationNow });
@@ -68,6 +70,7 @@ const retryDelivery = internalAction({
   args: { deliveryId: v.id("coachReminderDeliveries") },
   returns: v.null(),
   handler: async (ctx, args) => {
+    if (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED) return null;
     if (!pushDeliveryAvailable()) return null;
     const retry = await ctx.runMutation(internal.platform.notifications.push_subscriptions_interface.claimRetry, args);
     if (!retry) return null;

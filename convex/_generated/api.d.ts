@@ -26,6 +26,7 @@ import type * as domains_coach_access_appointment_scheduler_interface from "../d
 import type * as domains_coach_access_appointments from "../domains/coach_access/appointments.js";
 import type * as domains_coach_access_availability_interface from "../domains/coach_access/availability_interface.js";
 import type * as domains_coach_access_capabilities from "../domains/coach_access/capabilities.js";
+import type * as domains_coach_access_check_in_interface from "../domains/coach_access/check_in_interface.js";
 import type * as domains_coach_access_claims from "../domains/coach_access/claims.js";
 import type * as domains_coach_access_interface from "../domains/coach_access/interface.js";
 import type * as domains_coach_access_notification_consent from "../domains/coach_access/notification_consent.js";
@@ -44,11 +45,13 @@ import type * as domains_coach_access_speaking_budget from "../domains/coach_acc
 import type * as domains_coaching_actions_interface from "../domains/coaching/actions_interface.js";
 import type * as domains_coaching_briefs from "../domains/coaching/briefs.js";
 import type * as domains_coaching_briefs_interface from "../domains/coaching/briefs_interface.js";
+import type * as domains_coaching_cards from "../domains/coaching/cards.js";
 import type * as domains_coaching_chat_home_interface from "../domains/coaching/chat_home_interface.js";
 import type * as domains_coaching_conversation_images_interface from "../domains/coaching/conversation_images_interface.js";
 import type * as domains_coaching_evals_naturalness from "../domains/coaching/evals/naturalness.js";
 import type * as domains_coaching_focus from "../domains/coaching/focus.js";
 import type * as domains_coaching_general_conversations_interface from "../domains/coaching/general_conversations_interface.js";
+import type * as domains_coaching_harness_tools from "../domains/coaching/harness_tools.js";
 import type * as domains_coaching_home_surface_context from "../domains/coaching/home_surface_context.js";
 import type * as domains_coaching_interface from "../domains/coaching/interface.js";
 import type * as domains_coaching_portrait_actions from "../domains/coaching/portrait/actions.js";
@@ -77,6 +80,8 @@ import type * as domains_learner_state_battery from "../domains/learner_state/ba
 import type * as domains_learner_state_interface from "../domains/learner_state/interface.js";
 import type * as domains_learner_state_model from "../domains/learner_state/model.js";
 import type * as domains_learner_state_mood_interface from "../domains/learner_state/mood_interface.js";
+import type * as domains_learner_state_outcomes from "../domains/learner_state/outcomes.js";
+import type * as domains_learner_state_outcomes_interface from "../domains/learner_state/outcomes_interface.js";
 import type * as domains_learner_state_snapshot from "../domains/learner_state/snapshot.js";
 import type * as domains_learning_plan_activities from "../domains/learning_plan/activities.js";
 import type * as domains_learning_plan_activity_catalog from "../domains/learning_plan/activity_catalog.js";
@@ -90,6 +95,7 @@ import type * as domains_learning_plan_catch_up_interface from "../domains/learn
 import type * as domains_learning_plan_catch_up_opening from "../domains/learning_plan/catch_up_opening.js";
 import type * as domains_learning_plan_catch_up_reminders_interface from "../domains/learning_plan/catch_up_reminders_interface.js";
 import type * as domains_learning_plan_catch_up_validators from "../domains/learning_plan/catch_up_validators.js";
+import type * as domains_learning_plan_challenges_interface from "../domains/learning_plan/challenges_interface.js";
 import type * as domains_learning_plan_coach_appointments from "../domains/learning_plan/coach_appointments.js";
 import type * as domains_learning_plan_commitment_reminder_actions_interface from "../domains/learning_plan/commitment_reminder_actions_interface.js";
 import type * as domains_learning_plan_commitment_reminder_dispatch from "../domains/learning_plan/commitment_reminder_dispatch.js";
@@ -128,6 +134,11 @@ import type * as domains_learning_profile_preparation_actions_interface from "..
 import type * as domains_learning_profile_preparation_interface from "../domains/learning_profile/preparation_interface.js";
 import type * as domains_learning_profile_projection from "../domains/learning_profile/projection.js";
 import type * as domains_life_episode_actions_interface from "../domains/life_episode/actions_interface.js";
+import type * as domains_life_episode_coach_context from "../domains/life_episode/coach_context.js";
+import type * as domains_life_episode_commands from "../domains/life_episode/commands.js";
+import type * as domains_life_episode_interface from "../domains/life_episode/interface.js";
+import type * as domains_life_episode_memory from "../domains/life_episode/memory.js";
+import type * as domains_life_episode_tables from "../domains/life_episode/tables.js";
 import type * as domains_practice_actions_interface from "../domains/practice/actions_interface.js";
 import type * as domains_practice_coach_context from "../domains/practice/coach_context.js";
 import type * as domains_practice_interface from "../domains/practice/interface.js";
@@ -150,6 +161,8 @@ import type * as domains_reading_lab_actions_interface from "../domains/reading/
 import type * as domains_reading_lab_interface from "../domains/reading/lab_interface.js";
 import type * as domains_reading_lab_seeds_interface from "../domains/reading/lab_seeds_interface.js";
 import type * as domains_reading_lab_session from "../domains/reading/lab_session.js";
+import type * as domains_reading_library_interface from "../domains/reading/library_interface.js";
+import type * as domains_reading_news_actions_interface from "../domains/reading/news_actions_interface.js";
 import type * as domains_reading_progress from "../domains/reading/progress.js";
 import type * as domains_reading_reading_level_policy from "../domains/reading/reading_level_policy.js";
 import type * as domains_reading_repository from "../domains/reading/repository.js";
@@ -238,6 +251,7 @@ declare const fullApi: ApiFromModules<{
   "domains/coach_access/appointments": typeof domains_coach_access_appointments;
   "domains/coach_access/availability_interface": typeof domains_coach_access_availability_interface;
   "domains/coach_access/capabilities": typeof domains_coach_access_capabilities;
+  "domains/coach_access/check_in_interface": typeof domains_coach_access_check_in_interface;
   "domains/coach_access/claims": typeof domains_coach_access_claims;
   "domains/coach_access/interface": typeof domains_coach_access_interface;
   "domains/coach_access/notification_consent": typeof domains_coach_access_notification_consent;
@@ -256,11 +270,13 @@ declare const fullApi: ApiFromModules<{
   "domains/coaching/actions_interface": typeof domains_coaching_actions_interface;
   "domains/coaching/briefs": typeof domains_coaching_briefs;
   "domains/coaching/briefs_interface": typeof domains_coaching_briefs_interface;
+  "domains/coaching/cards": typeof domains_coaching_cards;
   "domains/coaching/chat_home_interface": typeof domains_coaching_chat_home_interface;
   "domains/coaching/conversation_images_interface": typeof domains_coaching_conversation_images_interface;
   "domains/coaching/evals/naturalness": typeof domains_coaching_evals_naturalness;
   "domains/coaching/focus": typeof domains_coaching_focus;
   "domains/coaching/general_conversations_interface": typeof domains_coaching_general_conversations_interface;
+  "domains/coaching/harness_tools": typeof domains_coaching_harness_tools;
   "domains/coaching/home_surface_context": typeof domains_coaching_home_surface_context;
   "domains/coaching/interface": typeof domains_coaching_interface;
   "domains/coaching/portrait/actions": typeof domains_coaching_portrait_actions;
@@ -289,6 +305,8 @@ declare const fullApi: ApiFromModules<{
   "domains/learner_state/interface": typeof domains_learner_state_interface;
   "domains/learner_state/model": typeof domains_learner_state_model;
   "domains/learner_state/mood_interface": typeof domains_learner_state_mood_interface;
+  "domains/learner_state/outcomes": typeof domains_learner_state_outcomes;
+  "domains/learner_state/outcomes_interface": typeof domains_learner_state_outcomes_interface;
   "domains/learner_state/snapshot": typeof domains_learner_state_snapshot;
   "domains/learning_plan/activities": typeof domains_learning_plan_activities;
   "domains/learning_plan/activity_catalog": typeof domains_learning_plan_activity_catalog;
@@ -302,6 +320,7 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_plan/catch_up_opening": typeof domains_learning_plan_catch_up_opening;
   "domains/learning_plan/catch_up_reminders_interface": typeof domains_learning_plan_catch_up_reminders_interface;
   "domains/learning_plan/catch_up_validators": typeof domains_learning_plan_catch_up_validators;
+  "domains/learning_plan/challenges_interface": typeof domains_learning_plan_challenges_interface;
   "domains/learning_plan/coach_appointments": typeof domains_learning_plan_coach_appointments;
   "domains/learning_plan/commitment_reminder_actions_interface": typeof domains_learning_plan_commitment_reminder_actions_interface;
   "domains/learning_plan/commitment_reminder_dispatch": typeof domains_learning_plan_commitment_reminder_dispatch;
@@ -340,6 +359,11 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_profile/preparation_interface": typeof domains_learning_profile_preparation_interface;
   "domains/learning_profile/projection": typeof domains_learning_profile_projection;
   "domains/life_episode/actions_interface": typeof domains_life_episode_actions_interface;
+  "domains/life_episode/coach_context": typeof domains_life_episode_coach_context;
+  "domains/life_episode/commands": typeof domains_life_episode_commands;
+  "domains/life_episode/interface": typeof domains_life_episode_interface;
+  "domains/life_episode/memory": typeof domains_life_episode_memory;
+  "domains/life_episode/tables": typeof domains_life_episode_tables;
   "domains/practice/actions_interface": typeof domains_practice_actions_interface;
   "domains/practice/coach_context": typeof domains_practice_coach_context;
   "domains/practice/interface": typeof domains_practice_interface;
@@ -362,6 +386,8 @@ declare const fullApi: ApiFromModules<{
   "domains/reading/lab_interface": typeof domains_reading_lab_interface;
   "domains/reading/lab_seeds_interface": typeof domains_reading_lab_seeds_interface;
   "domains/reading/lab_session": typeof domains_reading_lab_session;
+  "domains/reading/library_interface": typeof domains_reading_library_interface;
+  "domains/reading/news_actions_interface": typeof domains_reading_news_actions_interface;
   "domains/reading/progress": typeof domains_reading_progress;
   "domains/reading/reading_level_policy": typeof domains_reading_reading_level_policy;
   "domains/reading/repository": typeof domains_reading_repository;

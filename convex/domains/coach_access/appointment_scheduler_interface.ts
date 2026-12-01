@@ -1,3 +1,4 @@
+import { FEATURES } from "../../../src/constants/features";
 import { v } from "convex/values";
 import { internalMutation } from "../../_generated/server";
 import { internal } from "../../_generated/api";
@@ -11,6 +12,7 @@ const dispatch = internalMutation({
   args: { cursor: v.optional(v.string()) },
   returns: v.object({ scheduled: v.number(), hasMore: v.boolean() }),
   handler: async (ctx, args) => {
+    if (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED) return { scheduled: 0, hasMore: false };
     const page = await ctx.db.query("coachSchedules")
       .withIndex("by_status_and_updatedAt", (q) => q.eq("status", "active"))
       .paginate({ numItems: 25, cursor: args.cursor ?? null });
@@ -30,6 +32,7 @@ const maintainSchedule = internalMutation({
   args: { scheduleId: v.id("coachSchedules") },
   returns: v.object({ inserted: v.number(), updated: v.number() }),
   handler: async (ctx, args) => {
+    if (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED) return { inserted: 0, updated: 0 };
     const schedule = await ctx.db.get(args.scheduleId);
     if (!schedule || schedule.status !== "active") return { inserted: 0, updated: 0 };
     const profile = await ctx.db.get(schedule.learningProfileId);
@@ -55,6 +58,7 @@ const reconcileMisses = internalMutation({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
+    if (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED) return 0;
     const now = Date.now();
     const appointments = await ctx.db.query("coachAppointmentOccurrences")
       .withIndex("by_status_and_endAt", (q) => q.eq("status", "scheduled").lte("endAt", now - 5 * 60_000))

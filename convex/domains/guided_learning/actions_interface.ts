@@ -444,6 +444,7 @@ async function generateReviewForSession(
       promptFoundation: buildStableCoachContext(profile, runtime.session.request.language),
       target: runtime.session.request.target,
       learningLanguageName: runtime.session.request.language,
+      proficiencyLevel: profile.proficiencyLevel,
       transcript,
       existingMemory: memoryContext(runtime.memory) ?? { coverage: 0, confidence: 0, evidence: [] },
       accessPlanKey: profile.accessPlanKey,

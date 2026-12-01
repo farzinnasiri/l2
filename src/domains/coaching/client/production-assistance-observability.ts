@@ -4,7 +4,7 @@ import { createWideEvent } from "@/platform/observability/wide-events";
 import type {
   ProductionAssistanceIntent,
   ProductionAssistanceSurface,
-} from "@/domains/coaching/production-assistance";
+} from "../production-assistance";
 
 type ProductionAssistanceEventValue = string | number | boolean | string[];
 

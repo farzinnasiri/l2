@@ -1,9 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
-import { internalMutation, mutation, query } from "../../_generated/server";
+import { internalMutation, internalQuery, mutation, query } from "../../_generated/server";
 import type { MutationCtx } from "../../_generated/server";
 import type { Doc } from "../../_generated/dataModel";
 import {
+  readingLabNewsSourceValidator,
   readingLabOrientationValidator,
   readingLabRequestValidator,
   readingComprehensionEstimateValidator,
@@ -16,11 +17,69 @@ import { completeLearningActivity } from "../learning_plan/evidence";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "../learning_profile/interface";
 import { markCoachResultPersisted } from "../coach_access/claims";
+import { assertTimeZone, instantForLocal, localDateAt, nextLocalMidnight } from "../../platform/time/local_calendar";
 import { coachSessionForGeneralConversation } from "../coaching/sessions";
 import {
   readingLabWordStats,
   requireOwnedReadingLabSession,
 } from "./lab_session";
+
+const NEWS_DAILY_LIMIT = 3;
+const LAB_STATUSES = ["queued", "planning", "drafting", "reviewing", "structuring", "ready", "failed"] as const;
+
+function readingLabNewsTimeZone(timeZone: string | undefined) {
+  try {
+    return assertTimeZone(timeZone ?? "UTC");
+  } catch {
+    return "UTC";
+  }
+}
+
+const newsCacheFields = {
+  asOfDate: v.string(),
+  sources: v.array(readingLabNewsSourceValidator),
+  factsJson: v.string(),
+};
+const cachedNewsValidator = v.object(newsCacheFields);
+
+export const getCachedNews = internalQuery({
+  args: { cacheKey: v.string(), now: v.number() },
+  returns: v.union(v.null(), cachedNewsValidator),
+  handler: async (ctx, { cacheKey, now }) => {
+    const entry = await ctx.db.query("newsEvidenceBundles")
+      .withIndex("by_cacheKey", (q) => q.eq("cacheKey", cacheKey))
+      .unique();
+    if (!entry || entry.expiresAt <= now) return null;
+    return { asOfDate: entry.asOfDate, sources: entry.sources, factsJson: entry.factsJson };
+  },
+});
+
+export const cacheNews = internalMutation({
+  args: {
+    ...newsCacheFields,
+    cacheKey: v.string(),
+    language: v.string(),
+    region: v.string(),
+    topic: v.string(),
+    policyVersion: v.number(),
+    createdAt: v.number(),
+    expiresAt: v.number(),
+  },
+  returns: cachedNewsValidator,
+  handler: async (ctx, args) => {
+    const entry = await ctx.db.query("newsEvidenceBundles")
+      .withIndex("by_cacheKey", (q) => q.eq("cacheKey", args.cacheKey))
+      .unique();
+    if (!entry) {
+      await ctx.db.insert("newsEvidenceBundles", args);
+    } else if (entry.expiresAt <= Date.now()) {
+      await ctx.db.replace(entry._id, args);
+    } else {
+      return { asOfDate: entry.asOfDate, sources: entry.sources, factsJson: entry.factsJson };
+    }
+    return { asOfDate: args.asOfDate, sources: args.sources, factsJson: args.factsJson };
+  },
+});
 
 const READING_LAB_LIMITS = {
   listLimit: 20,
@@ -151,7 +210,7 @@ const createPending = internalMutation({
   handler: async (ctx, args) => {
     const session = await ctx.db.get(args.generalConversationId);
     if (!session) throw new ConvexError("Session not found");
-    await requireOwnedLearningProfile(ctx, session.learningProfileId);
+    const { learningProfile } = await requireOwnedLearningProfile(ctx, session.learningProfileId);
     const existing = await ctx.db.query("readingLabPieces")
       .withIndex("by_sessionId_and_clientRequestId", (q) => q.eq("sessionId", args.generalConversationId).eq("clientRequestId", args.clientRequestId))
       .unique();
@@ -165,6 +224,16 @@ const createPending = internalMutation({
         updatedAt: now,
       });
       if (args.retryIncomplete && existing.status !== "ready") {
+        if (existing.request.topicSource === "news") {
+          if (existing.status !== "failed") {
+            await ctx.db.patch(existing._id, {
+              status: "failed",
+              error: "News generation was interrupted. Start a new news reading to try again.",
+              updatedAt: now,
+            });
+          }
+          return { session: await ctx.db.get(existing._id), created: false };
+        }
         await ctx.db.patch(existing._id, {
           status: "queued",
           error: undefined,
@@ -177,12 +246,35 @@ const createPending = internalMutation({
     }
 
     const now = Date.now();
+    const request = { ...args.request };
+    let newsLocalMidnight: number | undefined;
+    if (request.topicSource === "news") {
+      const schedule = learningProfile.budgetTimeZone ? null : await ctx.db.query("coachSchedules")
+        .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfile._id))
+        .unique();
+      const timeZone = readingLabNewsTimeZone(learningProfile.budgetTimeZone ?? schedule?.timeZone);
+      const localDate = localDateAt(now, timeZone);
+      const dayStart = instantForLocal(localDate, 0, timeZone);
+      const attempts = await Promise.all(LAB_STATUSES.map((status) => ctx.db
+        .query("readingLabPieces")
+        .withIndex("by_learningProfileId_and_status_and_createdAt", (q) => q
+          .eq("learningProfileId", session.learningProfileId)
+          .eq("status", status)
+          .gte("createdAt", dayStart))
+        .filter((q) => q.eq(q.field("request.topicSource"), "news"))
+        .take(NEWS_DAILY_LIMIT)));
+      if (attempts.reduce((count, pieces) => count + pieces.length, 0) >= NEWS_DAILY_LIMIT) {
+        throw new ConvexError("You've reached your daily limit of three news readings. Try a Reading Lab story or come back tomorrow.");
+      }
+      request.newsDate = localDate;
+      newsLocalMidnight = nextLocalMidnight(now, timeZone);
+    }
     const id = await ctx.db.insert("readingLabPieces", {
       learningProfileId: session.learningProfileId,
       sessionId: args.generalConversationId,
       clientRequestId: args.clientRequestId,
       status: "queued",
-      request: args.request,
+      request,
       readProgress: 0,
       masteryMissionId: args.learningActivityId,
       completedAt: null,
@@ -198,7 +290,7 @@ const createPending = internalMutation({
       accessLeaseExpiresAt: args.accessLeaseExpiresAt,
       updatedAt: now,
     });
-    return { session: await ctx.db.get(id), created: true };
+    return { session: await ctx.db.get(id), created: true, newsLocalMidnight };
   },
 });
 
@@ -319,10 +411,18 @@ const complete = internalMutation({
     coachPrompt: v.string(),
     scenario: readingLabScenarioValidator,
     coachAccessClaimId: v.optional(v.id("coachAccessClaims")),
+    newsSources: v.optional(v.array(readingLabNewsSourceValidator)),
+    newsAsOfDate: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const { session } = await requireOwnedReadingLabSession(ctx, args.id);
     if (session.status === "ready" || session.status === "failed") throw new ConvexError("Reading generation is already finished");
+
+    if (session.request.topicSource === "news" && (
+      !args.newsSources?.length || !args.newsAsOfDate || args.newsAsOfDate !== session.request.newsDate
+    )) {
+      throw new ConvexError("Verified news evidence is required to complete this reading.");
+    }
 
     const stats = readingLabWordStats(args.paragraphs);
     const now = Date.now();
@@ -334,6 +434,8 @@ const complete = internalMutation({
       paragraphs: args.paragraphs,
       orientation: args.orientation,
       coachPrompt: args.coachPrompt,
+      newsSources: args.newsSources,
+      newsAsOfDate: args.newsAsOfDate,
       scenario: args.scenario,
       wordCount: stats.wordCount,
       estimatedReadTime: stats.estimatedReadTime,

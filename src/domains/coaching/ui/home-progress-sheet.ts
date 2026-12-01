@@ -1,3 +1,5 @@
+export const HOME_SHEET_SPRING = { mass: 0.8, stiffness: 320, damping: 32 } as const;
+
 export const HOME_SHEET_COMMIT = 0.5;
 export const HOME_SHEET_FLICK = 1.2;
 export const HOME_SHEET_FLICK_MIN_PULL = 0.32;

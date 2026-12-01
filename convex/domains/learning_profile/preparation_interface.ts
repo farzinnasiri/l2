@@ -1,3 +1,5 @@
+import { FEATURES } from "../../../src/constants/features";
+import type { Doc, Id } from "../../_generated/dataModel";
 import { v } from "convex/values";
 import {
   internalMutation,
@@ -18,6 +20,29 @@ import {
 import { localDateAt } from "../../platform/time/local_calendar";
 import { desiredLanguageSelfForCompletedProfile } from "./desired_language_self";
 
+const PREPARATION_WITHOUT_READINGS = 2;
+
+function needsReadingRetirement(preparation: Doc<"learningProfilePreparations">) {
+  return !FEATURES.DAILY_DELIVERY_ENABLED
+    && (preparation.preparationVersion ?? 1) < PREPARATION_WITHOUT_READINGS
+    && !learningProfilePreparationIsReady(preparation);
+}
+
+function preparationStatus(preparation: Doc<"learningProfilePreparations">) {
+  if (learningProfilePreparationIsReady(preparation)) return "ready" as const;
+  // Existing clients call ensure when they see "selected". Let them restart an
+  // interrupted V1 preparation immediately after Daily Delivery is retired.
+  if (needsReadingRetirement(preparation)) return "selected" as const;
+  return preparation.status === "ready" ? "pending" as const : preparation.status;
+}
+
+const retiredReadingFields = {
+  preparationVersion: PREPARATION_WITHOUT_READINGS,
+  requestedReadingCount: 0,
+  generatedReadingCount: 0,
+  readingIds: undefined,
+};
+
 const ensure = mutation({
   args: { learningProfileId: v.id("learningProfiles"), retry: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
@@ -25,6 +50,27 @@ const ensure = mutation({
       ctx,
       args.learningProfileId,
     );
+    if (!FEATURES.DAILY_DELIVERY_ENABLED && learningProfile.setupStatus === "completed") {
+      const preparation = await ctx.db.query("learningProfilePreparations")
+        .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfile._id))
+        .unique();
+      if (preparation && needsReadingRetirement(preparation)) {
+        await ctx.db.patch(preparation._id, {
+          ...retiredReadingFields,
+          status: "pending",
+          attemptLimit: Math.max(
+            preparation.attemptLimit ?? PREPARATION_MAX_ATTEMPTS,
+            preparation.attemptCount + 1,
+          ),
+          error: undefined,
+          updatedAt: Date.now(),
+        });
+        await ctx.scheduler.runAfter(0, internal.domains.learning_profile.preparation_actions_interface.run, {
+          learningProfileId: learningProfile._id,
+        });
+        return true;
+      }
+    }
     return await ensureLearningProfilePreparation(ctx, learningProfile, args.retry);
   },
 });
@@ -53,7 +99,7 @@ const get = query({
         )
         .order("desc")
         .take(preparation.generatedTermCount),
-      preparation.readingIds?.length
+      needsReadingRetirement(preparation) || !preparation.requestedReadingCount ? [] : preparation.readingIds?.length
         ? Promise.all(preparation.readingIds.map((id) => ctx.db.get(id)))
             .then((items) => items.filter((item) => item !== null))
         : ctx.db
@@ -65,11 +111,7 @@ const get = query({
             .take(preparation.requestedReadingCount),
     ]);
     return {
-      status: learningProfilePreparationIsReady(preparation)
-        ? "ready" as const
-        : preparation.status === "ready"
-          ? "pending" as const
-          : preparation.status,
+      status: preparationStatus(preparation),
       welcomeCompleted: preparation.welcomeCompletedAt !== undefined,
       error: preparation.error ?? null,
       terms: storedTerms.map((term) => {
@@ -106,11 +148,7 @@ const getGate = query({
       .unique();
     return preparation
       ? {
-          status: learningProfilePreparationIsReady(preparation)
-            ? "ready" as const
-            : preparation.status === "ready"
-              ? "pending" as const
-              : preparation.status,
+          status: preparationStatus(preparation),
           welcomeCompleted: preparation.welcomeCompletedAt !== undefined,
         }
       : null;
@@ -159,17 +197,22 @@ const claim = internalMutation({
         q.eq("learningProfileId", learningProfile._id),
       )
       .unique();
-    if (!preparation || preparation.status === "ready") {
+    if (!preparation || learningProfilePreparationIsReady(preparation)) {
       return { shouldRun: false as const, reason: "not_pending" };
     }
     if (preparation.status === "selected") {
       return { shouldRun: false as const, reason: "not_started" };
     }
+    const retireReadings = needsReadingRetirement(preparation);
+    const attemptLimit = preparation.attemptLimit ?? PREPARATION_MAX_ATTEMPTS;
     const running = preparation.status !== "pending" && preparation.status !== "failed";
-    if (running && Date.now() - preparation.updatedAt < PREPARATION_LEASE_MS) {
+    if (preparation.status === "ready" && !retireReadings) {
+      return { shouldRun: false as const, reason: "not_pending" };
+    }
+    if (!retireReadings && running && Date.now() - preparation.updatedAt < PREPARATION_LEASE_MS) {
       return { shouldRun: false as const, reason: "already_running" };
     }
-    if (preparation.attemptCount >= (preparation.attemptLimit ?? PREPARATION_MAX_ATTEMPTS)) {
+    if (!retireReadings && preparation.attemptCount >= attemptLimit) {
       return { shouldRun: false as const, reason: "attempts_exhausted" };
     }
 
@@ -180,17 +223,21 @@ const claim = internalMutation({
           q.eq("learningProfileId", learningProfile._id),
         )
         .take(500),
-      ctx.db
+      FEATURES.DAILY_DELIVERY_ENABLED ? ctx.db
         .query("coachSchedules")
         .withIndex("by_learningProfileId", (q) =>
           q.eq("learningProfileId", learningProfile._id),
         )
-        .unique(),
+        .unique() : null,
       assignedAccessPlanKey(ctx, user._id),
     ]);
     const attemptCount = preparation.attemptCount + 1;
     const now = Date.now();
     await ctx.db.patch(preparation._id, {
+      ...(retireReadings ? {
+        ...retiredReadingFields,
+        attemptLimit: Math.max(attemptLimit, attemptCount),
+      } : {}),
       status: "preparing_terms",
       attemptCount,
       startedAt: now,
@@ -202,7 +249,7 @@ const claim = internalMutation({
       userId: user._id,
       attemptCount,
       requestedTermCount: preparation.requestedTermCount,
-      requestedReadingCount: preparation.requestedReadingCount,
+      requestedReadingCount: retireReadings ? 0 : preparation.requestedReadingCount,
       termsPrepared: preparation.generatedTermCount >= preparation.requestedTermCount,
       generatedTermCount: preparation.generatedTermCount,
       existingTerms: terms.filter((term) => !term.isArchived).map((term) => term.term),
@@ -254,8 +301,11 @@ const completeTerms = internalMutation({
       await insertPreparedTerms(ctx, learningProfile, args.terms);
       generatedTermCount = args.terms.length;
     }
+    const retireReadings = needsReadingRetirement(preparation);
+    const skipReadings = retireReadings || preparation.preparationVersion === PREPARATION_WITHOUT_READINGS;
     await ctx.db.patch(preparation._id, {
-      status: "preparing_readings",
+      ...(retireReadings ? retiredReadingFields : {}),
+      status: skipReadings ? "preparing_plan" : "preparing_readings",
       generatedTermCount,
       updatedAt: Date.now(),
     });
@@ -304,28 +354,34 @@ const completePlan = internalMutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
     attemptCount: v.number(),
-    learningPlanId: v.id("masteryPlans"),
+    learningPlanId: v.optional(v.id("masteryPlans")),
   },
-  handler: async (ctx, args) => {
-    const [preparation, learningPlan] = await Promise.all([
-      ctx.db
-        .query("learningProfilePreparations")
-        .withIndex("by_learningProfileId", (q) =>
-          q.eq("learningProfileId", args.learningProfileId),
-        )
-        .unique(),
-      ctx.db.get(args.learningPlanId),
-    ]);
+  handler: async (ctx, args): Promise<boolean> => {
+    const preparation = await ctx.db.query("learningProfilePreparations")
+      .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", args.learningProfileId))
+      .unique();
     if (
       !preparation
       || preparation.status !== "preparing_plan"
       || preparation.attemptCount !== args.attemptCount
-      || learningPlan?.learningProfileId !== args.learningProfileId
     ) return false;
+
+    let learningPlanId: Id<"masteryPlans"> | null;
+    if (args.learningPlanId) {
+      const existing = await ctx.db.get(args.learningPlanId);
+      if (existing?.learningProfileId !== args.learningProfileId) return false;
+      learningPlanId = existing._id;
+    } else {
+      learningPlanId = await ctx.runMutation(
+        internal.domains.learning_plan.interface.ensureForPreparation,
+        { learningProfileId: args.learningProfileId },
+      );
+      if (!learningPlanId) throw new Error("The first Learning Plan was not persisted");
+    }
     const now = Date.now();
     await ctx.db.patch(preparation._id, {
       status: "ready",
-      learningPlanId: args.learningPlanId,
+      learningPlanId,
       completedAt: now,
       updatedAt: now,
     });
@@ -349,6 +405,7 @@ const fail = internalMutation({
     if (
       !preparation
       || preparation.status === "ready"
+      || (preparation.status === "pending" && preparation.preparationVersion === PREPARATION_WITHOUT_READINGS)
       || preparation.attemptCount !== args.attemptCount
     ) return false;
     await ctx.db.patch(preparation._id, {

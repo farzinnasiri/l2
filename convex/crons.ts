@@ -55,4 +55,11 @@ crons.interval(
   {},
 );
 
+crons.interval(
+  "teacher agreement check-ins and claim cleanup",
+  { minutes: 5 },
+  internal.domains.coach_access.check_in_interface.tick,
+  {},
+);
+
 export default crons;

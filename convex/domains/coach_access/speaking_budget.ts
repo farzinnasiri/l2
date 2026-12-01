@@ -1,3 +1,4 @@
+import { FEATURES } from "../../../src/constants/features";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { addLocalDays, instantForLocal, localDateAt } from "../../platform/time/local_calendar";
@@ -72,7 +73,7 @@ export async function speakingBudgetProjection(
   ctx: ReadCtx,
   input: {
     user: Doc<"users">;
-    schedule: Doc<"coachSchedules">;
+    timeZone: string;
     now: number;
   },
 ) {
@@ -81,8 +82,18 @@ export async function speakingBudgetProjection(
     windowAt(ctx, input.user._id, "cycle", cycle.startAt),
     latestDayWindow(ctx, input.user._id),
   ]);
-  const timeZone = storedCycle?.timeZone ?? input.schedule.timeZone;
-  const day = speakingEffectiveDayBounds(input.now, timeZone, previousDay);
+  const openDay = !FEATURES.CALENDAR_GATED_ACCESS_ENABLED && previousDay && previousDay.endAt > input.now
+    ? previousDay
+    : null;
+  const timeZone = storedCycle?.timeZone ?? input.timeZone;
+  const dayTimeZone = openDay?.timeZone ?? timeZone;
+  const day = openDay
+    ? {
+      localDate: localDateAt(input.now, dayTimeZone),
+      startAt: openDay.startAt,
+      endAt: openDay.endAt,
+    }
+    : speakingEffectiveDayBounds(input.now, dayTimeZone, previousDay);
   const storedDay = previousDay?.startAt === day.startAt
     ? previousDay
     : await windowAt(ctx, input.user._id, "day", day.startAt);
@@ -102,6 +113,7 @@ export async function speakingBudgetProjection(
     cycle,
     day,
     timeZone,
+    dayTimeZone,
     storedCycle,
     storedDay,
     dailyRemainingSeconds,
@@ -158,8 +170,8 @@ export async function reserveSpeakingUsage(
   ctx: MutationCtx,
   input: {
     user: Doc<"users">;
-    schedule: Doc<"coachSchedules">;
-    appointment: Doc<"coachAppointmentOccurrences">;
+    timeZone: string;
+    appointmentEndsAt?: number;
     requestedSeconds: number;
     allowDailyOverage: boolean;
     requireDailyStartAllowance: boolean;
@@ -170,7 +182,7 @@ export async function reserveSpeakingUsage(
   const availableSeconds = speakingReservationSeconds({
     dailyRemainingSeconds: projection.dailyRemainingSeconds,
     cycleRemainingSeconds: projection.cycleRemainingSeconds,
-    appointmentEndsAt: input.appointment.endAt,
+    appointmentEndsAt: input.appointmentEndsAt,
     dayEndsAt: projection.day.endAt,
     cycleEndsAt: projection.cycle.endAt,
     requestedSeconds: input.requestedSeconds,
@@ -208,7 +220,7 @@ export async function reserveSpeakingUsage(
       kind: "day",
       startAt: projection.day.startAt,
       endAt: projection.day.endAt,
-      timeZone: projection.timeZone,
+      timeZone: projection.dayTimeZone,
       existing: projection.storedDay,
       now: input.now,
     }),
@@ -237,7 +249,7 @@ export async function reserveSpeakingUsage(
 export function speakingReservationSeconds(input: {
   dailyRemainingSeconds: number;
   cycleRemainingSeconds: number;
-  appointmentEndsAt: number;
+  appointmentEndsAt?: number;
   dayEndsAt: number;
   cycleEndsAt: number;
   requestedSeconds: number;
@@ -247,7 +259,7 @@ export function speakingReservationSeconds(input: {
   return Math.max(0, Math.floor(Math.min(
     input.allowDailyOverage ? Number.POSITIVE_INFINITY : input.dailyRemainingSeconds,
     input.cycleRemainingSeconds,
-    (input.appointmentEndsAt - input.now) / 1_000,
+    ((input.appointmentEndsAt ?? Number.POSITIVE_INFINITY) - input.now) / 1_000,
     (input.dayEndsAt - input.now) / 1_000,
     (input.cycleEndsAt - input.now) / 1_000,
     input.requestedSeconds,
