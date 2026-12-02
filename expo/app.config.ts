@@ -17,11 +17,11 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  */
 type Variant = 'development' | 'beta' | 'production';
 
-const VARIANTS: Record<Variant, { name: string; id: string; scheme: string; buildNumber: string }> = {
-  development: { name: 'L2 Dev', id: 'com.oooflabs.l2.dev', scheme: 'l2-dev', buildNumber: '1' },
+const VARIANTS: Record<Variant, { name: string; id: string; scheme: string; icon: string; buildNumber: string }> = {
+  development: { name: 'L2 Dev', id: 'com.oooflabs.l2.dev', scheme: 'l2-dev', icon: './assets/app-icon-dev.png', buildNumber: '1' },
   // Each App Store Connect app counts its own builds: raise before every upload.
-  beta: { name: 'L2 Beta', id: 'com.oooflabs.l2.beta', scheme: 'l2-beta', buildNumber: '1' },
-  production: { name: 'L2', id: 'com.oooflabs.l2', scheme: 'l2', buildNumber: '1' },
+  beta: { name: 'L2 Beta', id: 'com.oooflabs.l2.beta', scheme: 'l2-beta', icon: './assets/app-icon-beta.png', buildNumber: '1' },
+  production: { name: 'L2', id: 'com.oooflabs.l2', scheme: 'l2', icon: './assets/app-icon.png', buildNumber: '1' },
 };
 
 const raw = process.env.APP_VARIANT ?? 'production';
@@ -39,7 +39,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   scheme: variant.scheme,
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
-  icon: './assets/app-icon.png',
+  // Dev and Beta carry a band (scripts/variant-icons.py).
+  icon: variant.icon,
   ios: {
     bundleIdentifier: variant.id,
     buildNumber: variant.buildNumber,
