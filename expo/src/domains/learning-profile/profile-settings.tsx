@@ -1,3 +1,4 @@
+import { goToTab } from '@/shell/navigation';
 import { Host, Picker, Switch } from '@expo/ui';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -58,7 +59,7 @@ export function ProfileSummary({ profile, user, onEdit, onReadingInterests }: {
     <Card style={[summaryStyles.identity, panelTone]}>
       <View style={{ width: 48, height: 48, borderRadius: 24, overflow: 'hidden', backgroundColor: p.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
         <Label color={p.accent}>{initials}</Label>
-        {user?.imageUrl && <Image source={user.imageUrl} alt="" accessible={false} style={{ position: 'absolute', width: 48, height: 48 }} />}
+        {!!user?.imageUrl && <Image source={user.imageUrl} alt="" accessible={false} style={{ position: 'absolute', width: 48, height: 48 }} />}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Label style={summaryStyles.value} numberOfLines={1}>{name}</Label>
@@ -231,7 +232,7 @@ export function TeacherAgreementCard({ learningProfileId }: { learningProfileId:
           </Host>
         </View>
       </>}
-      <Button label={busy ? 'Saving…' : 'Save agreement'} variant="secondary"
+      <Button label={busy ? 'Saving…' : 'Save check-in'} variant="secondary"
         disabled={busy || !canSave || (agreement.enabled && localMinute === null)}
         style={agreementStyles.save} onPress={() => { void saveAgreement(); }} />
       {message && <Label color={message.error ? colors.danger : colors.success} accessibilityLiveRegion="polite">{message.text}</Label>}
@@ -287,7 +288,7 @@ const summaryStyles = StyleSheet.create({
   edit: { minHeight: 24, minWidth: 24, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center' },
   statement: { fontSize: 12, lineHeight: 20 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 14, borderWidth: 1, fontSize: 11, lineHeight: 16 },
+  chip: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 12, borderWidth: 1, fontSize: 11, lineHeight: 16 },
 });
 
 export function EditProfileSection({ section, profile, onCancel }: { section: Editor; profile: Profile; onCancel: () => void }) {
@@ -364,7 +365,7 @@ export function EditProfileSection({ section, profile, onCancel }: { section: Ed
         }
       }
       play('notification.success');
-      router.replace('/home');
+      goToTab('/home');
     } catch {
       play('notification.error');
       setError('Could not update your Learning Profile. Please try again.');

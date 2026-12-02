@@ -1,3 +1,4 @@
+import { duration as motionDuration, easing as motionEasing } from '@/theme/motion';
 import { useMemo, useState } from 'react';
 import { Host, Picker } from '@expo/ui';
 import { Image } from 'expo-image';
@@ -125,7 +126,7 @@ export function InterestAreaFields({ value, onChange }: { value: string[]; onCha
       </Label>
       <ChevronDown size={16} color={p.muted} style={{ transform: [{ rotate: showMore ? '180deg' : '0deg' }] }} />
     </Pressable>
-    {showMore && <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(120)} style={{ gap: 8 }}>
+    {showMore && <Animated.View entering={FadeIn.duration(motionDuration.ui).easing(motionEasing.out)} exiting={FadeOut.duration(motionDuration.press).easing(motionEasing.out)} style={{ gap: 8 }}>
       {moreInterestAreas.map(card)}
     </Animated.View>}
   </>;
@@ -342,7 +343,7 @@ const voiceStyles = StyleSheet.create({
   voiceCopy: { minWidth: 0, flex: 1 },
   description: { fontSize: 12, lineHeight: 16 },
   radio: { alignItems: 'center', justifyContent: 'center', width: 16, height: 16, borderRadius: 8, borderWidth: 1 },
-  radioSelection: { width: 9, height: 9, borderRadius: 5 },
+  radioSelection: { width: 9, height: 9, borderRadius: 8 },
   speeds: { flexDirection: 'row', padding: 4, borderRadius: 8 },
-  speed: { flex: 1, flexDirection: 'row', gap: 12, minHeight: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  speed: { flex: 1, flexDirection: 'row', gap: 12, minHeight: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
 });

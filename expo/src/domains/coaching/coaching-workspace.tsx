@@ -3,8 +3,9 @@ import { Redirect, useIsFocused, useLocalSearchParams, useNavigation, usePathnam
 import { Bookmark, BookOpen, Images, Pencil, X } from 'lucide-react-native';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import {
-  ActivityIndicator, AppState, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
+  ActivityIndicator, AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
 } from 'react-native';
+import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
 import Animated, { FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@backend/_generated/api';
@@ -24,7 +25,6 @@ import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coa
 import { CoachHistory } from './coach-history';
 import { LanguageGlyphs } from '@/components/language-glyphs';
 import { CoachHome, CoachHomeBackdrop, Suggestion, useCoachHomeData } from './coach-home';
-import { HomeSheet, HomeSheetViewport } from './home-sheet';
 import { desktopHomeLayout } from './home-layout';
 import { CoachHomeHeader } from './coach-home-header';
 import { CoachTurns, LatestCoachTurn, coachLayout, useCoachTranscript } from './coach-transcript';
@@ -36,7 +36,7 @@ import { StructuredSession } from './structured-sessions';
 import { StructuredSetup } from './structured-setup';
 import { SpeakingSetup } from './structured-speaking';
 import { SpeakingSession } from './structured-speaking-transcript';
-import { CoachModeChooser, StructuredError, StructuredPage } from './structured-ui';
+import { StructuredError, StructuredPage } from './structured-ui';
 import { MAX_MESSAGE_LENGTH, newClientTurnId, useCoachConversation, type TurnInput } from './use-coach-conversation';
 import { CoachAttachmentPreview, useCoachAttachments } from './coach-attachments';
 import { ProductionAssistance } from './production-assistance';
@@ -45,23 +45,24 @@ import { useCatchUpConversation, CatchUpConversationControls } from '@/domains/l
 import { CatchUpJourney } from '@/domains/learning-plan/catch-up-screen';
 import { PlanningWorkspace } from '@/domains/learning-plan/learning-plan-screen';
 import { PlanRouteProfile, type PlanningParams } from '@/domains/learning-plan/plan-route';
-import type { PlanningFollowUp } from '@/domains/learning-plan/plan-summary';
 import { useConversationGoalCompletion } from '@l2/domains/coaching/ui/use-conversation-goal-completion';
-import { LearningProgressCard } from '@/domains/learning-plan/learning-progress';
 import { CoachScheduleReview, useCoachScheduleReview } from '@/domains/learning-profile/schedule-review';
 import { DailyMoodArrival } from './daily-mood';
 import { ReadingText } from '@/domains/reading/reading-text';
 import { readingFromDoc } from '@l2/domains/reading/client/projections';
 import { CONVERSATION_FOCUS_LIMITS } from '@l2/domains/coaching/policy';
-import { SettingsOverlay } from '@/domains/identity/settings-screen';
 import { startHomeCompanionFlight } from '@/shell/home-companion-flight';
 import { appDestination, coachLinkedRoute } from '@/shell/return-destination';
+import { goBack, goToTab } from '@/shell/navigation';
 import { authoredChallengeByKey, authoredOutcomeByKey } from '@l2/domains/challenges/packs';
 import type { AuthoredChallenge, AuthoredChallengeStep } from '@l2/domains/challenges/model';
 import { runWithOneTransientRetry } from '@l2/domains/coaching/client/transient-action-retry';
 import { roleplayChannelLabel, type CardLaunchIntent } from './chat-card-renderer';
 
 type Profile = NonNullable<ReturnType<typeof useL2>['profile']>;
+const CLEARED_HOME_PARAMS = Object.fromEntries(['coachSessionId', 'sessionId', 'readingLab', 'readingFocus', 'mode', 'activity',
+  'catchUp', 'catchUpProfile', 'planning', 'planCommitment', 'planGoal', 'planIntent', 'planProfile', 'challengeKey',
+  'challengeEdition', 'challengeStep', 'chatDraft', 'fromHome'].map(key => [key, undefined]));
 const generateRoleplay = api.domains.roleplay.actions_interface.generateScenario;
 type RoleplaySetupRequest = Omit<FunctionArgs<typeof generateRoleplay>, 'coachSessionId' | 'clientRequestId'>;
 type CardSessionLaunch = {
@@ -114,7 +115,7 @@ export function CoachingError({ retry }: ErrorBoundaryProps) {
     <View style={[styles.empty, { backgroundColor: colors.background }]}>
       <Label variant="heading">Couldn’t open the conversation</Label>
       <Button label="Try again" onPress={() => void retry()} />
-      <Button label="Back to Home" variant="ghost" onPress={() => { router.replace('/home'); void retry(); }} />
+      <Button label="Back to Home" variant="ghost" onPress={() => { goToTab('/home'); void retry(); }} />
     </View>
   );
 }
@@ -164,9 +165,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const play = useInteractionSound();
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyTrigger = useRef<ComponentRef<typeof View>>(null);
-  const [progressOpen, setProgressOpen] = useState(false);
-  const afterProgress = useRef<(() => void) | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [catchUpMode, setCatchUpMode] = useState<'open' | 'settings' | null>(null);
   const linkedCatchUp = params.catchUp === 'settings' || params.catchUp === 'open' ? params.catchUp : null;
   const activeCatchUpMode = FEATURES.CATCH_UP_JOURNEY_ENABLED ? catchUpMode ?? linkedCatchUp : null;
@@ -274,7 +272,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     attachments.clear(false);
     conversation.reset();
     setHistoryOpen(false);
-    setProgressOpen(false);
     setDraft('');
     setTemplate(null);
     setDictating(false);
@@ -286,15 +283,22 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     follow();
     setSetupPreset(undefined);
     if (!id) {
-      if (path === '/chat' && fromHome === '1' && router.canGoBack()) router.back();
-      else router.replace('/home');
+      if (path === '/chat') goBack('/home');
+      else showInPlace({});
       return;
     }
     if (path === '/home' && isHome && id) {
       router.push({ pathname: '/chat', params: { coachSessionId: id, fromHome: '1' } });
       return;
     }
-    router.replace({ pathname: path === '/chat' ? '/chat' : '/home', params: { coachSessionId: id, fromHome } });
+    showInPlace({ coachSessionId: id, fromHome });
+  }
+
+  // Home is a tab and /chat is a pushed screen. Changing what either shows
+  // keeps the same screen: /chat is replaced by itself, Home changes params.
+  function showInPlace(next: Record<string, string | undefined>) {
+    if (path === '/chat') router.replace({ pathname: '/chat', params: next });
+    else router.setParams({ ...CLEARED_HOME_PARAMS, ...next });
   }
 
   const handleExitGuidedLearning = useCallback(async (leave: () => void) => {
@@ -327,7 +331,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     attachments.clear(false);
     conversation.reset();
     setHistoryOpen(false);
-    setProgressOpen(false);
     setTemplate(null);
     setDictating(false);
     if (path === '/home' && isHome && !preset) {
@@ -341,7 +344,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   function openCardSession(id: Id<'coachSessions'>, reading = false) {
     const destination = { pathname: '/chat' as const, params: { coachSessionId: id, fromHome: '1', readingLab: reading ? '1' : undefined } };
     setCardSetup(null);
-    if (linkedSetup) router.replace(destination);
+    if (linkedSetup && path === '/chat') router.replace(destination);
     else router.push(destination);
   }
 
@@ -357,7 +360,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       if (challenge.stepKey) {
         router.push({ pathname: '/chat', params: { challengeKey: challenge.challengeKey,
           challengeEdition: String(challenge.edition), challengeStep: challenge.stepKey, fromHome: '1' } });
-      } else router.push({ pathname: '/library', params: { tab: 'challenges', challengeKey: challenge.challengeKey } });
+      } else goToTab({ pathname: '/explore', params: { challengeKey: challenge.challengeKey } });
       return;
     }
     const launch = receipt.launch;
@@ -469,7 +472,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const compactHome = isHome && width < 640;
   const compactConversation = width < 640;
   const data = useCoachHomeData(learningProfileId, now, true);
-  const openReadingLab = () => router.push({ pathname: '/chat', params: { readingLab: '1', fromHome: '1' } });
 
   function draftInChat(prompt: string) {
     setTemplate(null);
@@ -487,18 +489,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     }
   }, [cardSessionSetup, focused, params.chatDraft, planningOpen]);
 
-  function openPlanning(followUp?: PlanningFollowUp) {
-    if (FEATURES.CHAT_AGENT_HARNESS_V2_ENABLED && (!followUp || followUp.intent === 'adjust')) {
-      const prompt = followUp ? 'I’d like to adjust my Learning Plan.' : 'I’d like to work on my Learning Plan.';
-      if (isHome || isSupported && !isReadingLab) draftInChat(prompt);
-      else router.push({ pathname: '/chat', params: { fromHome: '1', chatDraft: prompt } });
-      return;
-    }
-    router.push({ pathname: '/chat', params: {
-      planning: '1', fromHome: '1', planGoal: followUp?.goalId, planCommitment: followUp?.commitmentId, planIntent: followUp?.intent,
-    } });
-  }
-  const openCatchUp = (settings = false) => { setProgressOpen(false); setCatchUpMode(settings ? 'settings' : 'open'); };
+  const openCatchUp = (settings = false) => setCatchUpMode(settings ? 'settings' : 'open');
   const newConversation = !isHome && !planningOpen && !mode && !isReadingLab && !cardSessionSetup && fullCoachAccess;
   const turnStatus = roleplay && roleplay.maxTurns > 0
     ? { used: roleplay.turnCount, limit: roleplay.maxTurns, finished: roleplay.status === 'completed' }
@@ -569,14 +560,12 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top}>
       <View style={styles.fill}>
       {isHome ? <CoachHomeBackdrop language={profile.learningLanguage} /> : <LanguageGlyphs />}
-      {!readingFocused && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader data={data} now={now} availability={availability} historyTrigger={historyTrigger}
+      {!readingFocused && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} now={now} availability={availability} historyTrigger={historyTrigger}
         conversationLabel={catchUp ? 'Catch-up' : undefined} completion={completion?.message}
         turnStatus={turnStatus} newConversation={newConversation}
-        onSettings={() => setSettingsOpen(true)} onCatchUp={() => openCatchUp()}
-        onUtilityOpen={() => { setHistoryOpen(false); setProgressOpen(false); }}
+        onUtilityOpen={() => setHistoryOpen(false)}
         historyDisabled={Boolean(coachSessionId && (session === undefined || isSupported && turns === undefined))}
-        onHistory={() => { if (!busy && !attachments.busy) { setProgressOpen(false); setHistoryOpen(true); } }}
-        onProgress={() => setProgressOpen(true)}
+        onHistory={() => { if (!busy && !attachments.busy) setHistoryOpen(true); }}
         onHome={cardSessionSetup ? closeCardSetup : isHome ? undefined : newConversation ? () => void openNewConversation()
           : savedMode === 'guided_learning' ? () => void handleExitGuidedLearning(() => selectSession('')) : () => selectSession('')} /></View>}
       {guidedExitError && <Label color={colors.danger} accessibilityLiveRegion="polite" style={[styles.column, styles.guidedExitError, { backgroundColor: colors.background }]}>Couldn’t pause this lesson. Try again.</Label>}
@@ -597,35 +586,25 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         <>
         <Animated.View key="welcome" style={styles.fill} exiting={welcomeExit}>
           {focused && <HomeArrivalOverlays profileId={learningProfileId} createdAt={profile.createdAt} name={name}
-            recommendation={scheduleReview} blocked={progressOpen || historyOpen || settingsOpen || Boolean(activeCatchUpMode)} />}
-          <HomeSheetViewport desktop={!compactHome && focused}>
+            recommendation={scheduleReview} blocked={historyOpen || Boolean(activeCatchUpMode)} />}
             <ScrollView style={styles.fill} contentContainerStyle={styles.homeContent}
               keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
               <View style={[styles.column, compactHome ? styles.homeContent : styles.desktopHomeColumn]}>
                 <CoachHome profile={profile} name={name} now={now} data={data} availability={availability} compact={compactHome}
                   disabled={!canSend} composer={compactHome ? null : writer} onPrompt={send}
                   showStarters={!draft.trim() && !attachments.busy && !dictating}
-                  scheduleNeedsReview={Boolean(scheduleReview)} progressOpen={progressOpen} onProgressOpenChange={setProgressOpen}
-                  onPlanning={openPlanning} onCatchUp={openCatchUp}
-                  modes={onExpressionChange => <CoachModeChooser profile={profile} availability={availability} compact={compactHome}
-                    onMode={openMode} onReadingLab={openReadingLab}
-                    onExpressionChange={onExpressionChange} />}
-                  onReadingLab={openReadingLab} onPractice={() => {
-                    startHomeCompanionFlight();
-                    router.push('/practice');
-                  }}
-                  onLibrary={() => router.push('/library')} onReadings={() => router.push('/feed')}
+                  scheduleNeedsReview={Boolean(scheduleReview)}
+                  onCatchUp={() => openCatchUp()} onFacePress={() => composerRef.current?.focus()}
                   onOpenSession={adoptSession} />
                 {blocked && <Label variant="muted">Your time with L2 is used up for today. Your Readings and Library stay open.</Label>}
               </View>
             </ScrollView>
-          </HomeSheetViewport>
         </Animated.View>
         </>
       ) : activityId ? (
         <StructuredActivityEntry key={activityId} id={activityId} profile={profile} availability={availability}
           speakingAvailability={speakingAvailability} onExit={() => selectSession('')} onOpen={selectSession} onOpenReading={id => {
-            router.replace({ pathname: path === '/chat' ? '/chat' : '/home', params: { coachSessionId: id, readingLab: '1', fromHome } });
+            showInPlace({ coachSessionId: id, readingLab: '1', fromHome });
           }} />
       ) : setupMode ? (
         !structuredEnabled(setupMode, profile) ? <View style={styles.empty}><Label variant="muted">This Coach mode is unavailable.</Label></View>
@@ -746,7 +725,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
             openFocusAfterTools.current = true;
             setToolsOpen(false);
           }} />
-          <Label variant="caption">Bring in Terms or a Reading.</Label>
+          <Label variant="caption">Bring in some of your words or a reading.</Label>
         </View>}
       </Sheet>
       {focusReadingOpen && activeFocus?.kind === 'reading' && coachSessionId && <FocusedReading
@@ -767,24 +746,14 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         })} />
       <CoachHistory open={historyOpen} learningProfileId={learningProfileId} onClose={() => setHistoryOpen(false)} onOpen={selectSession}
         trigger={Platform.OS === 'web' && !compactConversation ? historyTrigger : undefined} />
-      {!isHome && <HomeSheet open={progressOpen} title={FEATURES.DAILY_DELIVERY_ENABLED ? 'Your progress' : 'Plan & Progress'} onClose={() => setProgressOpen(false)}
-        onClosed={() => {
-          const next = afterProgress.current;
-          afterProgress.current = null;
-          next?.();
-        }}>
-        <LearningProgressCard learningProfileId={learningProfileId} onPlanning={openPlanning} onCatchUp={openCatchUp}
-          onNavigate={next => { afterProgress.current = next; setProgressOpen(false); }} />
-      </HomeSheet>}
-      {settingsOpen && <SettingsOverlay onClose={() => setSettingsOpen(false)} />}
       {activeCatchUpMode && <PlanRouteProfile requested={params.catchUpProfile} parameter="catchUpProfile">{profileId =>
         <CatchUpJourney key={`${profileId}:${activeCatchUpMode}`} learningProfileId={profileId} settings={activeCatchUpMode === 'settings'}
           onDismiss={() => {
             setCatchUpMode(null);
-            if (linkedCatchUp) router.replace(appDestination(path, { ...params, catchUp: undefined, catchUpProfile: undefined }));
+            if (linkedCatchUp) router.setParams({ catchUp: undefined, catchUpProfile: undefined });
           }} onOpen={id => {
             setCatchUpMode(null);
-            if (linkedCatchUp) router.replace({ pathname: '/home', params: { coachSessionId: id } });
+            if (linkedCatchUp) showInPlace({ coachSessionId: id });
             else selectSession(id);
           }} />
       }</PlanRouteProfile>}
@@ -885,7 +854,7 @@ function CardSessionSetup({ launch, learningProfileId, allowed, onOpen, onClose 
       <Label variant="caption">{launch.region}</Label>
       <Label variant="muted">{launch.topic ?? 'Top stories'}</Label>
     </>}
-    {error && <StructuredError message={error} />}
+    {!!error && <StructuredError message={error} />}
     {(channelUnavailable || allowed === false) && <Label variant="muted">
       {channelUnavailable ? 'Practice Calls are currently unavailable.' : 'This activity is unavailable right now.'}
     </Label>}
@@ -963,7 +932,7 @@ function FocusedReading({ profileId, sessionId, focus, onClose, onPassage }: {
         : <ReadingText paragraphs={readingFromDoc(doc).paragraphs} variant="article" translated={false}
           learningProfileId={profileId} startIndex={0} onSelect={() => setError('')} onDiscuss={selection => void attachPassage(selection)} />}
     {saving && <Label accessibilityLiveRegion="polite">Adding the passage…</Label>}
-    {error && <Label color={colors.danger} accessibilityLiveRegion="polite">{error}</Label>}
+    {!!error && <Label color={colors.danger} accessibilityLiveRegion="polite">{error}</Label>}
   </Sheet>;
 }
 

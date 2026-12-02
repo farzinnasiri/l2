@@ -1,10 +1,11 @@
+import { goBack, goToTab } from '@/shell/navigation';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
 import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, usePreventRemove, useRouter, type ErrorBoundaryProps } from "expo-router";
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, FadeInRight, ReduceMotion, useReducedMotion } from "react-native-reanimated";
-import { ArrowLeft } from "lucide-react-native";
+import { ArrowLeft, ChevronLeft } from "lucide-react-native";
 import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
 import { FEATURES } from "@l2/constants/features";
@@ -15,7 +16,7 @@ import type { LanguageCode } from "@l2/domains/learning-profile/languages";
 import { createWideEvent } from "@l2/platform/observability/wide-events";
 import type { L2Expression } from "@l2/platform/sensory/model";
 import { localDateContext } from "@l2/platform/local-date";
-import { Button, Card, Label, Screen, useColors } from "@/components/ui";
+import { Button, Card, HeaderButton, Label, Screen, useColors } from "@/components/ui";
 import { CollectionPaper } from "@/components/collection-header";
 import { Sheet } from "@/components/sheet";
 import { motionTiming } from "@/theme/motion";
@@ -271,7 +272,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
       if (FEATURES.EVERYDAY_1000_ENABLED && journey === undefined) return;
       autoStarted.current = true;
       if (!journey) {
-        setRun({ phase: "choose", message: "Start the Everyday 1000 Journey from your Library first." });
+        setRun({ phase: "choose", message: "Start Everyday 1000 in Practice first." });
         return;
       }
       void begin({ mode: mode ?? PRACTICE_MODES.SMART, scope: "everyday_1000", size: launchSize });
@@ -300,7 +301,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
     }
     if (leave) {
       allowRemove.current = true;
-      router.replace("/home");
+      goToTab("/home");
       return;
     }
     allowRemove.current = hasLaunch;
@@ -514,7 +515,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
     return (
       <View style={styles.workspace}>
         <PracticeSummary summary={run} animate={freshSummary} onRestart={() => reset()}
-          onHome={() => router.replace("/home")} onLibrary={() => router.replace("/library")}>
+          onHome={() => goToTab("/home")} onLibrary={() => goToTab("/library")}>
           {!floatingCoach && <PracticeCoach learningProfileId={profileId} surface={surface} />}
         </PracticeSummary>
         {floatingCoach && <PracticeCompanion expression="excited" scope={coachSurfaceScopeKey(surface)} onPress={() => openPracticeCoach(profileId, surface)} />}
@@ -526,6 +527,8 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   const retry = run.retry;
   return (
     <View style={styles.workspace}>
+      {/* Practice takes the whole window, so it carries its own way back. */}
+      <View style={styles.setupBar}><HeaderButton icon={ChevronLeft} label="Back" onPress={() => goBack('/explore')} /></View>
       <PracticeSetup everydayEnabled={!!journey} subtitle={resolveAdaptivePhrase("practice.chooseReviewStyle", language, proficiency).text}
         onStart={(options) => void begin(options)}>
         {saved && <Button label={saved.run.phase === 'summary' ? 'View last Practice results' : 'Resume Practice'}
@@ -541,6 +544,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
 
 const styles = StyleSheet.create({
   workspace: { flex: 1 },
+  setupBar: { paddingHorizontal: 16, paddingTop: 8 },
   active: { flex: 1, paddingHorizontal: 16 },
   preparing: { flex: 1, justifyContent: "center", alignItems: "center", gap: 16 },
   header: { width: "100%", maxWidth: 672, alignSelf: "center", flexDirection: "row", alignItems: "center",

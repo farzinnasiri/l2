@@ -17,6 +17,7 @@ import { ExaminationReport } from "./examination-report";
 import { ExaminationTask } from "./examination-task";
 import { useExaminationAnswers } from "./use-examination-answers";
 import { useExaminationClock } from "./use-examination-clock";
+import { goBack, goToTab } from '@/shell/navigation';
 
 const title = "Italian level check";
 
@@ -26,7 +27,7 @@ export function AssessmentErrorBoundary({ retry }: ErrorBoundaryProps) {
     <Screen title={title}>
       <Label variant="muted">Could not load this Examination. Please try again.</Label>
       <Button label="Try again" onPress={() => void retry()} />
-      <Button label="Back to Home" variant="secondary" onPress={() => router.replace("/home")} />
+      <Button label="Back to Home" variant="secondary" onPress={() => goToTab("/home")} />
     </Screen>
   );
 }
@@ -40,7 +41,7 @@ export function AssessmentScreen() {
     return (
       <Screen title={title}>
         <Label variant="muted">Available for your Italian Learning Profile.</Label>
-        <Button label="Back to Home" variant="secondary" onPress={() => router.replace("/home")} />
+        <Button label="Back to Home" variant="secondary" onPress={() => goToTab("/home")} />
       </Screen>
     );
   }
@@ -152,8 +153,7 @@ function ExaminationSetup({ learningProfileId, autoStart }: {
   const HistoryIcon = showHistory ? ChevronDown : ChevronRight;
   const startDisabled = !sheetOpen || busy || (!activeId && !canStart);
   const close = () => closeThen(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace("/home");
+    goBack("/home");
   });
   return (
     <>
@@ -244,7 +244,7 @@ const setupStyles = StyleSheet.create({
   skill: { flex: 1, alignItems: "center", gap: 7 },
   skillName: { fontSize: 11, textAlign: "center" },
   level: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  begin: { flexDirection: "row", minHeight: 44, alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 10, marginTop: 8 },
+  begin: { flexDirection: "row", minHeight: 44, alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 12, marginTop: 8 },
   history: { flexDirection: "row", alignItems: "center", minHeight: 32, paddingTop: 8, gap: 6 },
   historyRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8,
     minHeight: 44, borderBottomWidth: 1, paddingVertical: 7 },
@@ -278,7 +278,7 @@ function ExaminationWorkspace({ examinationId }: { examinationId: Id<"examinatio
   const elapsed = useExaminationClock(examinationId, focused && data?.status === "active" && !paused && !exiting);
   const locked = busy || audioBusy;
   const setup = () => router.setParams({ id: "", begin: "" });
-  const home = () => router.replace("/home");
+  const home = () => goToTab("/home");
   const activePosition = data?.status === "active" ? `${data.taskIndex}:${data.questionIndex}` : null;
   useEffect(() => {
     if (!focused || !activePosition || paused) return;
@@ -451,7 +451,7 @@ function ExaminationWorkspace({ examinationId }: { examinationId: Id<"examinatio
       <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets={Platform.OS === "ios"} contentContainerStyle={[workspaceStyles.content, wide && workspaceStyles.contentWide]}>
         {error || answers.error ? <Label color={colors.danger} accessibilityLiveRegion="polite">{answers.error || error}</Label> : null}
-        {answers.error && <Button label="Retry save" variant="secondary" disabled={locked}
+        {!!answers.error && <Button label="Retry save" variant="secondary" disabled={locked}
           onPress={() => void act(() => {}, "Could not save your answers. Try again.")} />}
         {paused ? (
           <View style={workspaceStyles.paused}>
@@ -508,7 +508,7 @@ const workspaceStyles = StyleSheet.create({
   track: { height: 4, borderRadius: 2 },
   footer: { width: "100%", maxWidth: 896, alignSelf: "center", flexDirection: "row", justifyContent: "space-between",
     paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1, gap: 8 },
-  footerButton: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 10, paddingHorizontal: 12 },
+  footerButton: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, paddingHorizontal: 12 },
   footerLabel: { fontSize: 14, lineHeight: 20, fontFamily: "Inter-Medium" },
   centered: { alignItems: "center", paddingVertical: 32, gap: 12 },
   paused: { alignItems: "center", paddingVertical: 80 },

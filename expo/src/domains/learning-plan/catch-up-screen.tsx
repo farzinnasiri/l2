@@ -21,6 +21,7 @@ import { createWideEvent } from '@l2/platform/observability/wide-events';
 import { PlanBack } from './plan-route';
 import { useCatchUpJourney } from './use-learning-clock';
 import { ProgressMeter } from './learning-progress';
+import { TabRedirect } from '@/shell/tab-redirect';
 
 const journeyApi = api.domains.learning_plan.catch_up_interface;
 type Journey = NonNullable<NonNullable<FunctionReturnType<typeof journeyApi.get>>['journey']>;
@@ -57,7 +58,7 @@ export function ReturnTime({ returnAt, timeZone }: { returnAt: number; timeZone:
 export function CatchUpScreen() {
   const { mode, ...params } = useLocalSearchParams();
   if (!FEATURES.CATCH_UP_JOURNEY_ENABLED) return <Screen title="Catch-up Journey"><Label>This Journey is unavailable.</Label><PlanBack /></Screen>;
-  return <Redirect href={appDestination('/home', { ...params, catchUp: mode === 'settings' ? 'settings' : 'open' })} />;
+  return <TabRedirect href={appDestination('/home', { ...params, catchUp: mode === 'settings' ? 'settings' : 'open' })} />;
 }
 
 export function CatchUpJourney({ learningProfileId, settings, onDismiss, onOpen }: {
@@ -115,7 +116,7 @@ export function CatchUpJourney({ learningProfileId, settings, onDismiss, onOpen 
   const active = journey?.status === 'active' && !journey.expired;
   const unfinished = data?.sessions.some(session => session.status === 'active' || session.status === 'paused');
   const canManage = active || journey?.status === 'paused';
-  const language = profile ? LANGUAGES[profile.learningLanguage].label : 'your Learning Language';
+  const language = profile ? LANGUAGES[profile.learningLanguage].label : 'the language';
   const title = settings && journey ? 'Journey settings' : journey ? `Your day, in ${language}` : 'Tell L2 about your day';
 
   function onClosed() {
@@ -134,7 +135,7 @@ export function CatchUpJourney({ learningProfileId, settings, onDismiss, onOpen 
       : !journey && !data?.unlocked ? <>
         <View style={styles.row}>
           <LockKeyhole size={18} color={p.muted} />
-          <Label variant="muted" style={styles.flex}>Complete a Learning Activity to unlock this Journey.</Label>
+          <Label variant="muted" style={styles.flex}>Finish one of today’s activities to unlock this.</Label>
         </View>
       </> : !journey ? <>
         <Label style={{ fontFamily: 'Inter-SemiBold' }}>Your goal</Label>

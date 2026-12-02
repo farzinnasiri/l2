@@ -1,5 +1,7 @@
+import { duration as motionDuration, easing as motionEasing } from '@/theme/motion';
 import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
+import type { FunctionReturnType } from 'convex/server';
 import { useIsFocused, useRouter } from 'expo-router';
 import { ArrowRight, BookOpenText, Brain, Check, ChevronRight, Circle, Flag, Headphones, Image, LibraryBig, LoaderCircle, LockKeyhole, MessageCircle, Mic, Plus, RotateCcw, ScanText, Sparkles } from 'lucide-react-native';
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ComponentRef, type Ref } from 'react';
@@ -19,6 +21,7 @@ import { resolveAdaptivePhrase } from '@l2/domains/learning-profile/adaptive-cop
 import { FEATURES } from '@l2/constants/features';
 import { CatchUpJourney, ReturnTime } from './catch-up-screen';
 import { type LearningOverview } from './learning-progress';
+import { goToTab } from '@/shell/navigation';
 import { formatCalendarDate } from './plan-summary';
 import { useCatchUpJourney, useLearningDate, useServerBoundary } from './use-learning-clock';
 
@@ -27,10 +30,58 @@ type DayPlan = NonNullable<LearningOverview['plan']>;
 type Activity = DayPlan['activities'][number];
 type CompletionSnapshot = { planId: string; ids: string[]; dayComplete: boolean };
 const lastSeenPlan = new Map<Id<'learningProfiles'>, CompletionSnapshot>();
-const activityIcons = {
+export const activityIcons = {
   practice: Brain, reading: BookOpenText, reading_lab: BookOpenText, catch_up: MessageCircle, roleplay: MessageCircle,
   guided_learning: LibraryBig, scene_description: Image, capture: ScanText, speaking: Mic,
 };
+
+type Availability = FunctionReturnType<typeof api.domains.coach_access.availability_interface.getStatus> | undefined;
+
+/** Coach-window activities wait for an appointment unless the learner has unrestricted access. */
+export function activityLocked(item: Activity, availability: Availability) {
+  return item.availability === 'coach_window' && availability?.accessMode !== 'unrestricted' && (
+    item.launchKind === 'speaking' ? !availability?.activeAppointment : availability?.state !== 'available'
+  );
+}
+
+/** The activity L2 would start now: anytime work first, then work with L2, skipping what is locked. */
+export function nextPlannedActivity(plan: LearningOverview['plan'], availability: Availability) {
+  if (!plan || plan.needsPublish) return undefined;
+  const activities = plan.activities.filter(activity => FEATURES.CATCH_UP_JOURNEY_ENABLED || activity.launchKind !== 'catch_up');
+  return [...activities.filter(item => item.availability === 'anytime'), ...activities.filter(item => item.availability === 'coach_window')]
+    .find(item => (item.status === 'pending' || item.status === 'in_progress') && !activityLocked(item, availability));
+}
+
+/** Where an activity opens. Practice is pushed above the tabs; the others open a tab. Catch-up opens in place. */
+export function openActivity(router: ReturnType<typeof useRouter>, activity: Activity) {
+  const params = { activity: activity.id };
+  const pathname = activity.launchKind === 'reading' ? '/feed'
+    : activity.launchKind === 'practice' ? '/practice'
+      : activity.launchKind === 'capture' ? '/library' : '/home';
+  if (pathname === '/practice') router.push({ pathname, params });
+  else goToTab({ pathname, params });
+}
+
+
+/** Today's plan is prepared the first time anything shows it: Home's Up next or the Plan tab. */
+export function useEnsureToday(learningProfileId: Id<'learningProfiles'>, plan: LearningOverview['plan'], loaded = true) {
+  const date = useLearningDate();
+  const ensureToday = useMutation(planApi.ensureToday);
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const prepared = useRef<string | null>(null);
+  const shouldEnsure = !plan || plan.needsPublish;
+  useEffect(() => {
+    if (!loaded || !shouldEnsure) return;
+    const key = `${learningProfileId}:${date.localDate}:${date.timeZone}:${attempt}`;
+    if (prepared.current === key) return;
+    prepared.current = key;
+    void ensureToday({ learningProfileId, ...date }).catch(() => {
+      if (prepared.current === key) setFailed(true);
+    });
+  }, [attempt, date, ensureToday, learningProfileId, loaded, shouldEnsure]);
+  return { shouldEnsure, failed, retry: () => { setFailed(false); setAttempt(value => value + 1); } };
+}
 
 export function TodayActivities({ learningProfileId, overview, presentation = 'island', onNavigate, onAddTime, addTimeRef }: {
   learningProfileId: Id<'learningProfiles'>;
@@ -43,12 +94,10 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   const router = useRouter();
   const focused = useIsFocused();
   const p = useColors();
-  const date = useLearningDate();
   const { profile } = useL2();
   const language = profile ? LANGUAGES[profile.learningLanguage].label : 'the language';
   const island = presentation === 'island';
   const { plan, dueCommitment } = overview;
-  const ensureToday = useMutation(planApi.ensureToday);
   const swapActivity = useMutation(planApi.swapActivity);
   const addMore = useMutation(planApi.addMore);
   const catchUp = useCatchUpJourney(learningProfileId);
@@ -57,8 +106,6 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   const refreshAvailability = useCallback(() => setPresentationNow(Date.now()), []);
   useServerBoundary(availability?.nextTransitionAt, refreshAvailability);
 
-  const [attempt, setAttempt] = useState(0);
-  const [preparationFailed, setPreparationFailed] = useState(false);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string>();
   const [showAllCompleted, setShowAllCompleted] = useState(false);
@@ -68,8 +115,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   const reducedMotion = useReducedMotion();
   const [celebration, setCelebration] = useState<{ ids: string[]; finishesDay: boolean }>();
   const [dayComplete, setDayComplete] = useState(false);
-  const shouldEnsure = !plan || plan.needsPublish;
-  const prepared = useRef<string | null>(null);
+  const { shouldEnsure, failed: preparationFailed, retry: retryPreparation } = useEnsureToday(learningProfileId, plan);
 
   useEffect(() => {
     if (!focused || !plan || plan.needsPublish) return;
@@ -115,15 +161,6 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
     const timer = setTimeout(() => setDayComplete(false), 2_650);
     return () => clearTimeout(timer);
   }, [dayComplete]);
-  useEffect(() => {
-    if (!shouldEnsure) return;
-    const key = `${learningProfileId}:${date.localDate}:${date.timeZone}:${attempt}`;
-    if (prepared.current === key) return;
-    prepared.current = key;
-    void ensureToday({ learningProfileId, ...date }).catch(() => {
-      if (prepared.current === key) setPreparationFailed(true);
-    });
-  }, [attempt, date, ensureToday, learningProfileId, shouldEnsure]);
 
   function navigate(action: () => void) {
     if (onNavigate) onNavigate(action);
@@ -139,7 +176,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
       await action();
     } catch (cause) {
       setError(cause instanceof ConvexError && typeof cause.data === 'string'
-        ? cause.data : 'Could not update this Learning Activity. Try again.');
+        ? cause.data : 'Couldn’t update this activity. Try again.');
     } finally {
       operation.current = false;
       setBusyId(undefined);
@@ -147,29 +184,21 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   }
 
   function openCatchUp() {
-    if (presentation === 'page') setShowJourney(true);
-    else navigate(() => router.setParams({ catchUp: 'open', catchUpProfile: learningProfileId }));
+    setShowJourney(true);
   }
 
   function open(activity: Activity) {
-    const params = { activity: activity.id };
-    if (activity.launchKind === 'catch_up') {
-      openCatchUp();
-      return;
-    }
-    const pathname = activity.launchKind === 'reading' ? '/feed'
-      : activity.launchKind === 'practice' ? '/practice'
-        : activity.launchKind === 'capture' ? '/library' : '/home';
-    navigate(() => router.push({ pathname, params }));
+    if (activity.launchKind === 'catch_up') openCatchUp();
+    else navigate(() => openActivity(router, activity));
   }
 
   function followUp(intent: 'check_in' | 'adjust') {
     if (!dueCommitment) return;
     const params = { view: 'planning', planCommitment: dueCommitment.id, planGoal: dueCommitment.goalId, planIntent: intent };
-    navigate(() => router.push({ pathname: '/plan', params: { ...params, planProfile: learningProfileId } }));
+    navigate(() => goToTab({ pathname: '/plan', params: { ...params, planProfile: learningProfileId } }));
   }
 
-  const addTime = onAddTime ?? (() => navigate(() => router.push({
+  const addTime = onAddTime ?? (() => navigate(() => goToTab({
     pathname: '/plan', params: { view: 'activity', planProfile: learningProfileId },
   })));
   const completedCatchUps = catchUp?.sessions.filter(session => session.status === 'completed').length ?? 0;
@@ -177,15 +206,12 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   const returnLater = completedCatchUps === 1 && !returnAvailable && catchUp?.sessions.length === 1 &&
     catchUp.journey?.status === 'active' && !catchUp.journey.expired && catchUp.nextReturnAt;
   const activities = plan?.activities.filter(activity => FEATURES.CATCH_UP_JOURNEY_ENABLED || activity.launchKind !== 'catch_up') ?? [];
-  const locked = (item: Activity) => item.availability === 'coach_window' && availability?.accessMode !== 'unrestricted' && (
-    item.launchKind === 'speaking' ? !availability?.activeAppointment : availability?.state !== 'available'
-  );
+  const locked = (item: Activity) => activityLocked(item, availability);
   const groups = [
     { id: 'anytime', label: profile ? resolveAdaptivePhrase('plan.anytime', profile.learningLanguage, profile.proficiencyLevel).text : 'Anytime' },
     { id: 'coach_window', label: 'With L2' },
   ].map(group => ({ ...group, activities: activities.filter(item => item.availability === group.id) }));
-  const nextActivity = groups.flatMap(group => group.activities).find(item =>
-    (item.status === 'pending' || item.status === 'in_progress') && !locked(item));
+  const nextActivity = nextPlannedActivity(plan, availability);
   const completedGroups = groupCompleted(plan?.alsoCompleted ?? []);
   const visibleCompleted = showAllCompleted ? completedGroups : completedGroups.slice(0, 3);
   const opensAt = availability?.nextAppointment?.startAt;
@@ -228,7 +254,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
     </View>
     {(dayComplete || celebration) && <Animated.View
       entering={(reducedMotion ? FadeIn : FadeInUp).duration(220).reduceMotion(ReduceMotion.Never)}
-      exiting={FadeOut.duration(160).reduceMotion(ReduceMotion.Never)}
+      exiting={FadeOut.duration(motionDuration.fast).easing(motionEasing.out).reduceMotion(ReduceMotion.Never)}
       key={dayComplete ? 'day' : 'activity'} style={[styles.completion, { backgroundColor: p.success + '18' }]}>
       {dayComplete ? <Sparkles size={17} color={p.success} /> : <Check size={17} color={p.success} />}
       <Text aria-live="polite" accessibilityLiveRegion="polite" style={[styles.strong, { color: p.text }]}>
@@ -257,7 +283,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
     {error ? <Label color={p.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
     {preparationFailed && shouldEnsure ? <View style={styles.section}>
       <Label color={p.danger} accessibilityLiveRegion="polite">Could not prepare today’s activities.</Label>
-      <Button label="Try again" variant="secondary" onPress={() => { setPreparationFailed(false); setAttempt(value => value + 1); }} />
+      <Button label="Try again" variant="secondary" onPress={retryPreparation} />
     </View> : shouldEnsure ? <Label variant="muted" accessibilityLiveRegion="polite">Preparing today’s activities…</Label> : null}
     {plan && !shouldEnsure && <>
       {groups.filter(group => group.activities.length).map(group => <View key={group.id} style={styles.section}>
@@ -298,19 +324,14 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
                 {island ? <View style={[styles.activityIcon, { backgroundColor: p.accentSurface }]}><Icon size={16} color={p.accent} /></View>
                   : <Icon size={16} color={p.muted} />}
                 <View style={styles.copy}>
-                  <Label style={styles.strong} numberOfLines={island ? 1 : 2}>{activity.title}</Label>
-                  {(activity.detail || status) && <Label variant="caption" numberOfLines={island ? 1 : 2}>{activity.detail || status}</Label>}
+                  <Label style={styles.strong} numberOfLines={2}>{activity.title}</Label>
+                  {!!(activity.detail || status) && <Label variant="caption" numberOfLines={2}>{activity.detail || status}</Label>}
                 </View>
                 {!island && !finished && !blocked && !unavailable && !activity.swappable && <ChevronRight size={14} color={p.muted} />}
               </Pressable>
-              {!finished && activity.swappable && (blocked || !plan.swapUsed) && (island
-                ? <Pressable accessibilityRole="button" accessibilityLabel={`Swap ${activity.title}`} disabled={!!busyId}
-                    onPress={() => void act(activity.id, () => swapActivity({ learningProfileId, activityId: activity.id }))}
-                    style={[styles.swap, { borderColor: p.border }]}>
-                    <RotateCcw size={13} color={p.muted} /><Label variant="caption">Swap</Label>
-                  </Pressable>
-                : <IconButton icon={busyId === activity.id ? LoaderCircle : RotateCcw} label={`Swap ${activity.title}`} size={16}
-                    disabled={!!busyId} onPress={() => void act(activity.id, () => swapActivity({ learningProfileId, activityId: activity.id }))} />)}
+              {!finished && activity.swappable && (blocked || !plan.swapUsed) &&
+                <IconButton icon={busyId === activity.id ? LoaderCircle : RotateCcw} label={`Swap ${activity.title}`} size={16}
+                  disabled={!!busyId} onPress={() => void act(activity.id, () => swapActivity({ learningProfileId, activityId: activity.id }))} />}
               {island && !finished && <IconButton icon={unavailable ? LockKeyhole : ArrowRight} label={`Open ${activity.title}`} size={16}
                 disabled={blocked || unavailable || !!busyId} onPress={() => open(activity)} />}
             </View>;
@@ -337,7 +358,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
     {showJourney && <CatchUpJourney learningProfileId={learningProfileId} settings={false}
       onDismiss={() => setShowJourney(false)} onOpen={coachSessionId => {
         setShowJourney(false);
-        router.dismissTo({ pathname: '/home', params: { coachSessionId } });
+        goToTab({ pathname: '/home', params: { coachSessionId } });
       }} />}
   </View>;
 }
@@ -357,11 +378,11 @@ const styles = StyleSheet.create({
   group: { gap: 16 },
   island: { gap: 12 },
   section: { gap: 6 },
-  completion: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 10 },
+  completion: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   copy: { flex: 1, minWidth: 0 },
   strong: { fontFamily: 'Inter-SemiBold', fontSize: 14, lineHeight: 20 },
-  outside: { minHeight: 64, padding: 10, gap: 8, borderRadius: 14, flexDirection: 'row', alignItems: 'center' },
+  outside: { minHeight: 64, padding: 10, gap: 8, borderRadius: 12, flexDirection: 'row', alignItems: 'center' },
   islandOutside: { minHeight: 92, paddingVertical: 16, paddingHorizontal: 18, gap: 14, borderWidth: 1, borderRadius: 16, marginBottom: 8 },
   islandOutsideIcon: { width: 48, height: 48, borderRadius: 24 },
   outsideDetail: { fontSize: 11, lineHeight: 16 },
@@ -375,15 +396,14 @@ const styles = StyleSheet.create({
   commitmentActions: { marginLeft: 40 },
   commitmentButton: { minHeight: 32, paddingVertical: 5, paddingHorizontal: 12, borderRadius: 8 },
   outsideIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  commitment: { gap: 10, padding: 12, borderRadius: 13 },
+  commitment: { gap: 10, padding: 12, borderRadius: 12 },
   marker: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   activity: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth },
-  activityList: { borderWidth: 1, borderRadius: 14, overflow: 'hidden' },
+  activityList: { borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
   firstRow: { borderTopWidth: 0 },
   islandActivity: { minHeight: 68, paddingHorizontal: 12, gap: 8 },
-  activityIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  activityIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   islandMarker: { width: 24, height: 24, borderRadius: 12 },
-  swap: { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 17, paddingHorizontal: 10 },
   activityMain: { flex: 1, minWidth: 0, minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 2 },
   islandActivityMain: { gap: 11, paddingHorizontal: 0, paddingVertical: 9 },
 });

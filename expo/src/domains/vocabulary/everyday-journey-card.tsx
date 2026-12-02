@@ -85,14 +85,14 @@ export function EverydayJourneyCard({ learningProfileId, journey, compact = fals
       <View style={styles.bands} accessibilityLabel="Everyday 1000 journey progress">
         {(journey?.bands ?? initialBands).map(band => <JourneyBand key={band.priority} band={band} color={bandColors[band.priority - 1]} />)}
       </View>
-      {confirmation && <Label variant="muted">Unlock the next band and add its first ten Terms to your Library.</Label>}
+      {confirmation && <Label variant="muted">Unlock the next band and add its first ten words to your Library.</Label>}
       {!journey && compact && <Pressable accessibilityRole="button" onPress={() => setStarting(true)}
         style={({ pressed }) => [styles.title, styles.link, pressed && { opacity: 0.7 }]}>
-        <Label color={colors.accent} style={styles.name}>Start Journey</Label>
+        <Label color={colors.accent} style={styles.name}>Start</Label>
         <ArrowRight size={16} color={colors.accent} />
       </Pressable>}
       {(!compact || canUnlock || journey?.status === "complete") && <View style={styles.actions}>
-        {!journey && <Button label="Start Journey" style={styles.pill} onPress={() => setStarting(true)} />}
+        {!journey && <Button label="Start" style={styles.pill} onPress={() => setStarting(true)} />}
         {canUnlock && <Button label={working ? "Saving…" : confirmation ? "Confirm unlock" : "Unlock next band"}
           style={styles.pill} disabled={working} onPress={() => {
             if (confirmation) void apply();
@@ -101,7 +101,7 @@ export function EverydayJourneyCard({ learningProfileId, journey, compact = fals
         {confirmation && <Button label="Cancel" variant="ghost" style={styles.pill} disabled={working}
           onPress={() => { setConfirmation(false); setError(""); }} />}
         {!confirmation && journey && !compact && <Button
-          label={journey.completedToday || journey.status === "complete" ? "Review Journey Terms" : "Practice Everyday 1000"}
+          label={journey.completedToday || journey.status === "complete" ? "Review these words" : "Practice Everyday 1000"}
           variant="secondary" style={styles.pill} disabled={working}
           onPress={() => router.push({ pathname: "/practice", params: { scope: "everyday_1000", mode: "smart", size: "10" } })} />}
         {compact && journey?.status === "complete" && <Sparkles size={20} color={colors.success} />}

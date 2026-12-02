@@ -1,4 +1,5 @@
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import * as Haptics from 'expo-haptics';
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { L2_SOUND_CATEGORIES, L2_SOUND_NAMES, L2_SOUND_VOLUME } from '@l2/platform/sensory/sensory-ui/config/l2-pack';
@@ -21,6 +22,30 @@ const assets: Record<(typeof L2_SOUND_NAMES)[SoundRole], string | number> = {
   disabled: require('../../../../public/sounds/snd01/disabled.mp3') as string | number,
   celebration: require('../../../../public/sounds/snd01/celebration.mp3') as string | number,
 };
+
+/**
+ * Sound and touch are one feedback language. On iOS and Android each sound
+ * role that marks a commit also gets the matching system haptic, whether or
+ * not sound effects are on. Taps, navigation and overlays stay silent to the
+ * hand: the system already gives sheets and tabs their own feel, and a haptic
+ * on every tap would teach people to turn haptics off.
+ */
+function haptic(role: SoundRole) {
+  if (Platform.OS === 'web') return;
+  const run = (): Promise<void> | undefined => {
+    switch (role) {
+      case 'interaction.toggle': return Haptics.selectionAsync();
+      case 'interaction.confirm': return Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      case 'notification.success':
+      case 'hero.complete':
+      case 'hero.milestone': return Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      case 'notification.warning': return Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      case 'notification.error': return Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      default: return undefined;
+    }
+  };
+  void run()?.catch(() => undefined);
+}
 
 const InteractionSound = createContext<(role?: SoundRole, volume?: number) => void>(() => {});
 
@@ -55,6 +80,7 @@ export function InteractionSoundProvider({ enabled, children }: { enabled: boole
   }, [enabled]);
 
   const play = useCallback((role: SoundRole = 'interaction.tap', volume = 1) => {
+    haptic(role);
     if (!enabled || !L2_SOUND_CATEGORIES[parseRole(role).category]) return;
     const state = playbackState.current;
     const request = ++state.generation;

@@ -49,7 +49,7 @@ export function CoachHistory({ open, learningProfileId, onClose, onOpen, trigger
       const focusLanguage = focused && focused.language !== profile?.learningLanguage ? LANGUAGES[focused.language].label : null;
       const title = reading || coachSession.mode === 'reading_lab' ? 'Reading Lab'
         : mode ? structuredTitles[mode] : focused?.kind === 'reading' ? 'General Conversation · Reading'
-          : focused?.kind === 'terms' ? 'General Conversation · Terms' : 'General Conversation';
+          : focused?.kind === 'terms' ? 'Conversation · Your words' : 'Conversation';
       let detail: string;
       if (reading) {
         const minutes = reading.estimatedReadTime ? Math.max(1, Math.round(reading.estimatedReadTime / 60)) : null;

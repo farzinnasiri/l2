@@ -216,14 +216,14 @@ function Disclosure({ label, detail, expanded, onPress }: { label: string; detai
       style={({ pressed }) => [styles.disclosure, { borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
       <Icon size={16} color={colors.muted} />
       <Label style={[styles.small, { flex: 1, fontFamily: "Inter-SemiBold" }]}>{label}</Label>
-      {detail && <Label variant="caption">{detail}</Label>}
+      {!!detail && <Label variant="caption">{detail}</Label>}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   reportFooter: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 16, borderTopWidth: 1, paddingTop: 16 },
-  done: { minHeight: 44, borderRadius: 10, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 8 },
+  done: { minHeight: 44, borderRadius: 12, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 8 },
   report: { gap: 12 },
   head: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 10, flexWrap: "wrap" },
   dateAndTitle: { gap: 2 },

@@ -133,10 +133,10 @@ export function ReadingGloss({ word, open, learningProfileId, language: pronunci
       {expanded && meaning && (
         <>
           <Label variant="title" style={styles.translation}>{meaning.translation}</Label>
-          {meaning.grammaticalContext && <Label variant="muted">{meaning.grammaticalContext}</Label>}
+          {!!meaning.grammaticalContext && <Label variant="muted">{meaning.grammaticalContext}</Label>}
           <Card variant="quiet">
             <Label variant="muted" style={styles.quote}>“{example?.text ?? selection.context}”</Label>
-            {example?.translation && <Label variant="caption">→ {example.translation}</Label>}
+            {!!example?.translation && <Label variant="caption">→ {example.translation}</Label>}
           </Card>
           <View style={styles.actions}>
             <View style={styles.action}>
@@ -147,7 +147,7 @@ export function ReadingGloss({ word, open, learningProfileId, language: pronunci
           </View>
         </>
       )}
-      {error && <View accessibilityLiveRegion="polite">
+      {!!error && <View accessibilityLiveRegion="polite">
         <Label color={colors.danger}>{error}</Label>
         {expanded && !meaning && <Button label="Try again" variant="secondary" onPress={() => void run("lookup")} />}
       </View>}

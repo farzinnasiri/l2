@@ -45,7 +45,7 @@ export function LifeIntro({ game, defaultName, leave }: { game: LifeGame; defaul
             </Pressable>)}
           </View>
         </View>
-        {game.initError && <Label accessibilityLiveRegion="polite" color={p.danger}>{game.initError}</Label>}
+        {!!game.initError && <Label accessibilityLiveRegion="polite" color={p.danger}>{game.initError}</Label>}
         <Button label={game.starting ? 'Opening the door…' : 'Step outside'} icon={ArrowRight} iconAfter
           disabled={game.starting || !name.trim()} onPress={() => { void game.begin(name, avatar); }} />
       </Card>
@@ -97,7 +97,7 @@ export function LifeNavigation({ game, state, overlay, onOpen, destination }: {
   const mission = game.pack.missions.find(entry => entry.id === state.selectedMissionId);
   const next = game.pack.venues.find(entry => entry.id === (destination?.venueId ?? mission?.placeId));
   return <View pointerEvents="box-none" style={[styles.bottom, overlay && styles.floatingBottom]}>
-    {state.notice && <View style={[styles.notice, { backgroundColor: p.card }]}><Label variant="caption" accessibilityLiveRegion="polite">{state.notice}</Label></View>}
+    {!!state.notice && <View style={[styles.notice, { backgroundColor: p.card }]}><Label variant="caption" accessibilityLiveRegion="polite">{state.notice}</Label></View>}
     {state.phase === 'exploring' && next && next.id !== venue?.id &&
       <View style={[styles.pill, { backgroundColor: p.card }]}>
         <MapPin size={14} color={p.accent} />
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
   spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   intro: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
   welcome: { width: '100%', maxWidth: 470, padding: 20, gap: 18 },
-  avatar: { minWidth: 92, padding: 5, borderWidth: 1, borderRadius: 14, alignItems: 'center', paddingBottom: 8 },
+  avatar: { minWidth: 92, padding: 5, borderWidth: 1, borderRadius: 12, alignItems: 'center', paddingBottom: 8 },
   topBar: { zIndex: 2, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4, minHeight: 54, borderBottomWidth: 1 },
   floatingTop: { position: 'absolute', top: 12, left: 10, right: 10, marginHorizontal: 'auto', width: 'auto', maxWidth: 680, borderWidth: 1, borderRadius: 18, boxShadow: '0 6px 24px #24201624' },
   clock: { flex: 1, gap: 2, minWidth: 64 },

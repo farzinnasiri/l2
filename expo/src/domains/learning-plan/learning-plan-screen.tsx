@@ -2,7 +2,6 @@ import { useQuery } from 'convex/react';
 import { Redirect, useLocalSearchParams, useNavigation, usePreventRemove, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useIsFocused, type NavigationProp } from 'expo-router/react-navigation';
-import { View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Sheet } from '@/components/sheet';
@@ -11,10 +10,10 @@ import { useL2 } from '@/shell/l2-provider';
 import { FEATURES } from '@l2/constants/features';
 import { LANGUAGES } from '@l2/domains/learning-profile/languages';
 import { ExposureForm } from './exposure-form';
-import { LearningProgress, mainChatPlanningDestination, useLearningOverview } from './learning-progress';
+import { mainChatPlanningDestination, useLearningOverview } from './learning-progress';
+import { PlanTab } from './plan-tab';
 import { PlanBack, PlanRouteProfile, planningFollowUp, type PlanningParams } from './plan-route';
 import { PlanningConversation } from './planning-conversation';
-import { TodayActivities } from './today-activities';
 
 type PlanParams = PlanningParams & { view?: string; planProfile?: string };
 
@@ -29,25 +28,25 @@ function LearningPlan({ learningProfileId, params }: { learningProfileId: Id<'le
   const router = useRouter();
   const { profile } = useL2();
   const overview = useLearningOverview(learningProfileId);
-  const directAddTime = params.view === 'activity';
-  const [addTime, setAddTime] = useState(directAddTime);
+  const linkedAddTime = params.view === 'activity';
+  const [addTime, setAddTime] = useState(linkedAddTime);
   const [savingExposure, setSavingExposure] = useState(false);
   const exposureWrite = useRef(false);
   usePreventRemove(savingExposure, () => {});
+  // Plan is a tab, so a link that asks for Add time can arrive while it is open.
+  useEffect(() => { if (linkedAddTime) setAddTime(true); }, [linkedAddTime]);
   function onSavingChange(saving: boolean) {
     exposureWrite.current = saving;
     setSavingExposure(saving);
   }
   const initialFollowUp = planningFollowUp(params);
   const planning = FEATURES.COORDINATED_LEARNING_PLAN_ENABLED && (params.view === 'planning' || !!initialFollowUp);
-  const progress = params.view === 'progress';
   const chatPlanning = planning && FEATURES.CHAT_AGENT_HARNESS_V2_ENABLED && (!initialFollowUp || initialFollowUp.intent === 'adjust');
   const adjustment = useQuery(api.domains.learning_plan.planning_interface.get,
     chatPlanning && initialFollowUp ? { learningProfileId, includeConversation: false } : 'skip');
 
   function close() {
-    if (router.canGoBack()) router.back();
-    else router.replace('/home');
+    router.setParams({ view: undefined, planGoal: undefined, planCommitment: undefined, planIntent: undefined });
   }
 
   if (!profile) return <Waiting label="Opening your Learning Profile…" />;
@@ -60,21 +59,10 @@ function LearningPlan({ learningProfileId, params }: { learningProfileId: Id<'le
   }
   if (planning) return <PlanningWorkspace learningProfileId={learningProfileId} params={params} onClose={close} />;
 
-  const progressLabel = FEATURES.CHAT_AGENT_HARNESS_V2_ENABLED ? 'Plan & Progress' : 'Your progress';
   return <>
-    <Screen title={progress ? progressLabel : 'Learning Plan'}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        <PlanBack />
-        <Button label={progress ? 'Today’s activities' : progressLabel} variant="ghost"
-          onPress={() => router.setParams({ view: progress ? 'today' : 'progress' })} />
-      </View>
-      {!overview ? <Label variant="muted">Loading your Learning Plan…</Label>
-        : progress ? <LearningProgress learningProfileId={learningProfileId} overview={overview} />
-          : <TodayActivities learningProfileId={learningProfileId} overview={overview} presentation="page"
-            onAddTime={() => setAddTime(true)} />}
-    </Screen>
+    <PlanTab learningProfileId={learningProfileId} overview={overview} onAddTime={() => setAddTime(true)} />
     <Sheet open={addTime} title="Add time" variant="adaptive" dismissible={!savingExposure}
-      onClose={() => { if (!exposureWrite.current) setAddTime(false); }} onClosed={directAddTime ? close : undefined}>
+      onClose={() => { if (!exposureWrite.current) setAddTime(false); }} onClosed={linkedAddTime ? close : undefined}>
       {overview ? <ExposureForm learningProfileId={learningProfileId} summary={overview.outsideL2} onSavingChange={onSavingChange} onSaved={() => setAddTime(false)} />
         : <Label variant="muted">Loading today’s activity…</Label>}
     </Sheet>

@@ -428,7 +428,7 @@ function GuidedSetup(props: SetupProps) {
             onPress={() => { setChapterLevel(item.id); setChapterId(null); setSlot(null); }} />;
         })}
       </View>
-      {setup.error && <Button label="Retry chapter progress" variant="secondary" onPress={openChapters} />}
+      {!!setup.error && <Button label="Retry chapter progress" variant="secondary" onPress={openChapters} />}
     </>}
     {stage === 'chapter' && <>
       <SetupHeading>{PROFICIENCY_LEVELS.find(item => item.id === chapterLevel)?.title}</SetupHeading>

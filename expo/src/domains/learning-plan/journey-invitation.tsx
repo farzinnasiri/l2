@@ -96,6 +96,6 @@ const styles = StyleSheet.create({
   container: { alignSelf: 'center', maxWidth: '100%' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   link: { flexDirection: 'row', minHeight: 44, gap: 8, alignItems: 'center', paddingHorizontal: 6, borderRadius: 12 },
-  icon: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   linkLabel: { fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 18 },
 });

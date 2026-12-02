@@ -10,7 +10,6 @@ import {
   settleCompanion, type CompanionPosition,
 } from "@l2/platform/sensory/l2-face/companion-position";
 import { localValue } from "@/platform/storage/local-value";
-import { dockHeight, uiLayout } from "@/theme/layout";
 import { motionTiming } from "@/theme/motion";
 
 let lastPosition: CompanionPosition | undefined;
@@ -21,7 +20,7 @@ function readPosition() {
 }
 
 function boundsFor(width: number, height: number, size: number, docked: boolean) {
-  return companionBounds(width, height, size, docked && Platform.OS !== "web" ? dockHeight + uiLayout.dockBottomWide + 12 : 0);
+  return companionBounds(width, height, size, docked && Platform.OS !== "web" ? 96 : 0);
 }
 
 export const desktopCompanionSize = Platform.OS === "web" ? 82 : 72;

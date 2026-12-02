@@ -1,7 +1,7 @@
 import { useAuth } from '@clerk/expo';
 import { SignIn, SignUp } from '@clerk/expo/web';
 import { Image } from 'expo-image';
-import { Link, Redirect, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { Waiting } from '@/components/ui';
 import { authDestination } from '@/shell/return-destination';
 import { useColors } from '@/theme/appearance';
@@ -34,9 +34,9 @@ export function WebAuthScreen({ signup = false }: { signup?: boolean }) {
     '--font-inter': 'Inter',
     '--auth-title-font': 'Inter-Bold',
   } as const;
-  const homeLink = <Link href="/" asChild><a aria-label="L2 home">
+  const homeLink = <a href="/" aria-label="L2 home">
     <Image source={require('../../../../public/brand/l2-face-smile-transparent.svg')} alt="L2" style={{ width: 56, height: 56 }} />
-  </a></Link>;
+  </a>;
 
   return <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
     <AuthShell mode={signup ? 'signUp' : 'signIn'} homeLink={homeLink} style={appearance}>

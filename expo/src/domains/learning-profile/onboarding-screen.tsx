@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from 'convex/react';
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { BackHandler, Platform, StyleSheet, TextInput, useColorScheme } from 'react-native';
+import { BackHandler, Platform, StyleSheet, TextInput } from 'react-native';
+import { useSystemColorScheme } from '@/theme/color-scheme';
 import { api } from '@backend/_generated/api';
 import { FEATURES } from '@l2/constants/features';
 import { localDateContext } from '@l2/platform/local-date';
@@ -37,6 +38,7 @@ import {
 } from './profile-fields';
 
 const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const SETUP_ORDER: OnboardingStep[] = ['language', 'name', 'proficiencyLevel', 'interestAreas', 'interests', 'coachStyle', 'desiredLanguageSelf', 'life'];
 
 const copy: Partial<Record<OnboardingStep, [string, string?]>> = {
   name: ['What should I call you?'],
@@ -73,7 +75,7 @@ function LearningSetup({ returnLanguage, setSealing, onSealed }: {
   const { profile, user, setLearningLanguage, settings } = useL2();
   const p = useColors();
   const play = useInteractionSound();
-  const systemAppearance = useColorScheme();
+  const systemAppearance = useSystemColorScheme();
   const [flow] = useState(() => {
     const setup = onboardingFlowFor({
       editingSection: null,
@@ -81,7 +83,10 @@ function LearningSetup({ returnLanguage, setSealing, onSealed }: {
       activeSetupStatus: profile?.setupStatus,
     });
     if (!setup || FEATURES.CALENDAR_GATED_ACCESS_ENABLED) return setup;
-    return { ...setup, steps: setup.steps.filter(step => step !== 'coachSchedule' && step !== 'commitment') };
+    // Setup asks only what L2 needs to plan the first day. Birth year, expression style,
+    // appearance and voice keep their defaults and live in Settings; there is no summary
+    // to confirm, and the last answer finishes setup.
+    return { ...setup, steps: SETUP_ORDER.filter(step => setup.steps.includes(step)) };
   });
   const policy = useQuery(api.domains.coach_access.policies_interface.getCurrent,
     FEATURES.CALENDAR_GATED_ACCESS_ENABLED ? {} : 'skip');
@@ -90,7 +95,7 @@ function LearningSetup({ returnLanguage, setSealing, onSealed }: {
   const complete = useMutation(api.domains.learning_profile.interface.completeSetup);
   const [stepIndex, setStep] = useState(0);
   const [reviewIndex, setReviewIndex] = useState<number | null>(null);
-  const [name, setName] = useState(user?.displayName ?? '');
+  const [name, setName] = useState(user?.displayName && !user.displayName.includes('@') ? user.displayName : '');
   const [year, setYear] = useState(user?.birthYear?.toString() ?? '2000');
   const [language, setLanguage] = useState<LanguageCode | null>(profile?.learningLanguage ?? null);
   const [level, setLevel] = useState<ProficiencyLevelId | null>((proficiencyDefinition(profile?.proficiencyLevel ?? -1)?.id as ProficiencyLevelId | undefined) ?? null);
@@ -162,7 +167,7 @@ function LearningSetup({ returnLanguage, setSealing, onSealed }: {
       : step === 'coachStyle' ? style !== null
         : step === 'desiredLanguageSelf' ? (selfPage === 'contexts' ? identity.contexts.length > 0 : validIdentity)
           : step === 'coachSchedule' ? !!schedule && !!allowance && (schedulePage === 'commitment' || validSchedule) : true;
-  const streamlinedFinish = !FEATURES.CALENDAR_GATED_ACCESS_ENABLED && step === 'summary';
+  const streamlinedFinish = !FEATURES.CALENDAR_GATED_ACCESS_ENABLED && stepIndex === flow.steps.length - 1;
   const next = () => {
     if (streamlinedFinish) {
       void finish().then(saved => { if (saved) onSealed(); });
@@ -184,16 +189,16 @@ function LearningSetup({ returnLanguage, setSealing, onSealed }: {
   async function finish() {
     if (lock.current) return false;
     if (level === null || style === null || !selectedLanguage
-      || (FEATURES.CALENDAR_GATED_ACCESS_ENABLED && !validSchedule) || !validIdentity || (first && (!validYear || !name.trim()))) {
+      || (FEATURES.CALENDAR_GATED_ACCESS_ENABLED && !validSchedule) || !validIdentity || (first && !name.trim())
+      || (first && flow?.steps.includes('birthYear') && !validYear)) {
       setError('Go back to review your choices before finishing setup.');
       return false;
     }
     lock.current = true; setBusy(true); setError(''); setSealing(true);
     try {
-      if (first) {
-        await saveAccount({ displayName: name.trim(), birthYear: born });
-        await saveSettings({ theme: appearance, themeColor: accent });
-      }
+      // Only what the learner answered is saved; skipped questions keep their defaults.
+      if (first) await saveAccount({ displayName: name.trim(), ...(flow?.steps.includes('birthYear') && { birthYear: born }) });
+      if (first && flow?.steps.includes('appearance')) await saveSettings({ theme: appearance, themeColor: accent });
       const chosen = profile?.learningLanguage === selectedLanguage ? profile : await setLearningLanguage(selectedLanguage);
       if (!chosen) throw new Error('Learning Profile unavailable');
       await complete({
@@ -229,7 +234,7 @@ function LearningSetup({ returnLanguage, setSealing, onSealed }: {
 
   const languageLabel = selectedLanguage ? LANGUAGES[selectedLanguage].label : 'your new language';
   const firstName = name.trim().split(/\s+/)[0] || 'there';
-  const [heading, description] = step === 'language' ? [`What language do you want to learn, ${firstName}?`]
+  const [heading, description] = step === 'language' ? [name.trim() ? `What language do you want to learn, ${firstName}?` : 'What language do you want to learn?']
     : step === 'proficiencyLevel' ? [`What’s your current ${selectedLanguage ? `${languageLabel} ` : ''}level, ${firstName}?`, 'Choose what you can do today. This is a starting estimate.']
     : step === 'interestAreas' ? [`Let’s tailor this to you, ${firstName}`, 'Pick up to 5 situations you want the language to show up in.']
     : step === 'interests' ? [`What do you want to read about, ${firstName}?`, FEATURES.DAILY_DELIVERY_ENABLED
@@ -265,7 +270,7 @@ function LearningSetup({ returnLanguage, setSealing, onSealed }: {
       ? `${scheduledWeekdays.join(', ')} · ${schedule.weeklySlots.length} ${schedule.weeklySlots.length === 1 ? 'time' : 'times'} a week`
       : 'Not set'],
   ];
-  const primary = streamlinedFinish ? 'Finish setup' : (step === 'desiredLanguageSelf' && selfPage === 'contexts') || (step === 'coachSchedule' && schedulePage !== 'reminders') ? 'Continue'
+  const primary = streamlinedFinish ? 'Start learning' : (step === 'desiredLanguageSelf' && selfPage === 'contexts') || (step === 'coachSchedule' && schedulePage !== 'reminders') ? 'Continue'
     : reviewIndex !== null ? 'Back to review' : step === 'summary' ? 'Looks right'
       : step === 'languageArchetype' && !archetype ? 'Skip for now' : 'Continue';
 

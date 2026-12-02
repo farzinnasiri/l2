@@ -30,13 +30,13 @@ export function ProfileChoice({ label, detail, selected, onPress, multiple, disa
     {...Platform.OS === 'web' && !multiple && { onKeyDown: selectAdjacentRadio }}
     style={({ pressed }) => [{
       flexDirection: 'row', alignItems: 'center', minHeight: 48, minWidth: 0, gap: 10, padding: 12,
-      borderRadius: 14, borderWidth: 1, borderColor: selected ? p.accent : p.border,
+      borderRadius: 12, borderWidth: 1, borderColor: selected ? p.accent : p.border,
       backgroundColor: selected ? p.accentSoft : p.card, opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
     }, style]}>
     {leading}
     <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
       <Label style={{ fontFamily: 'Inter-SemiBold', fontSize: 14 }}>{label}</Label>
-      {detail && <Label variant="caption">{detail}</Label>}
+      {!!detail && <Label variant="caption">{detail}</Label>}
     </View>
     <View style={{ width: 18, height: 18, borderWidth: 1.5, borderColor: selected ? p.accent : p.muted,
       borderRadius: multiple ? 4 : 9, alignItems: 'center', justifyContent: 'center',

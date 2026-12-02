@@ -166,6 +166,6 @@ const styles = StyleSheet.create({
   copy: { fontFamily: 'Inter-SemiBold', fontSize: 13, lineHeight: 18, textAlign: 'left' },
   action: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   replyLabel: { fontFamily: 'Inter-Bold', fontSize: 11, lineHeight: 16 },
-  dismiss: { position: 'absolute', right: 9, top: 9, width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  dismiss: { position: 'absolute', right: 9, top: 9, width: 30, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   error: { paddingRight: 14, paddingBottom: 8 },
 });

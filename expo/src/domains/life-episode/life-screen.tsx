@@ -1,3 +1,4 @@
+import { duration as motionDuration, easing as motionEasing } from '@/theme/motion';
 import { Image } from 'expo-image';
 import { ArrowRight, LockKeyhole, MapPin, MessageCircle, Star } from 'lucide-react-native';
 import { useState } from 'react';
@@ -36,7 +37,7 @@ function BorgoExplorer({ game, pack, state, paused, onVisit }: LifeWorldProps) {
           variant={quarter.id === quarterId ? 'primary' : 'secondary'}
           onPress={() => setSelected({ activeId: activeQuarter.id, quarterId: quarter.id })} />)}
       </ScrollView>
-      <Animated.View key={quarterId} entering={reduced ? undefined : FadeIn.duration(160)} style={styles.venues}>
+      <Animated.View key={quarterId} entering={reduced ? undefined : FadeIn.duration(motionDuration.fast).easing(motionEasing.out)} style={styles.venues}>
         {venues.map(venue => {
           const here = venue.id === state.placeId;
           const open = venueOpenAtMinutes(venue, state.dayMinutes);

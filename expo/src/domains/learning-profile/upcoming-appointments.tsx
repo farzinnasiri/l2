@@ -64,7 +64,7 @@ export function UpcomingAppointments({ schedule, profileId }: { schedule: Schedu
           </>}
           {change.kind === 'cancel' && <Label>Cancel this appointment?</Label>}
           {change.kind === 'restore' && <Label>Restore the original time?</Label>}
-          {error && <Label color={colors.danger}>{error}</Label>}
+          {!!error && <Label color={colors.danger}>{error}</Label>}
           <Button label={busy ? 'Saving…' : change.kind === 'move' ? 'Move appointment' : change.kind === 'cancel' ? 'Confirm cancellation' : 'Restore appointment'}
             disabled={busy || change.kind === 'move' && !validMove} onPress={() => void save()} />
           <Button label="Back" variant="ghost" disabled={busy} onPress={() => setChange(null)} />

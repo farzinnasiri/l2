@@ -14,6 +14,8 @@ import { useState } from 'react';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { KeyboardProvider } from '@/platform/keyboard/keyboard';
+import { useRevealAfterHydration } from '@/theme/reveal';
 import { Label, Screen, Waiting, useColors } from '@/components/ui';
 import { ClerkConnectionContext, useClerkForConvex } from '@/platform/convex/clerk-auth';
 import { L2Provider } from '@/shell/l2-provider';
@@ -43,12 +45,13 @@ function Navigation() {
 
 export default function RootLayout() {
   useInstallableWebApp();
+  useRevealAfterHydration();
   const path = usePathname();
   const [retryCount, setRetryCount] = useState(0);
   const [loaded, fontError] = useFonts({ Inter: Inter_400Regular, 'Inter-Regular': Inter_400Regular, 'Inter-Medium': Inter_500Medium, 'Inter-SemiBold': Inter_600SemiBold, 'Inter-Bold': Inter_700Bold, 'Inter-Black': Inter_900Black });
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
+      <SafeAreaProvider><KeyboardProvider>
         {!convex || !publishableKey ? (
           <Screen title="Connect L2"><Label>Set the Expo public Clerk key and Convex URL in .env.local.</Label></Screen>
         ) : (
@@ -63,7 +66,7 @@ export default function RootLayout() {
             )}
           </ClerkProvider>
         )}
-      </SafeAreaProvider>
+      </KeyboardProvider></SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }

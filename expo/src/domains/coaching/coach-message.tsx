@@ -174,7 +174,7 @@ export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar
     {activeImage && <Sheet open title={activeImage.name} variant="dialog" onClose={() => setActiveImage(null)}>
       <Image source={activeImage.uri} alt={activeImage.name} contentFit="contain" style={styles.fullImage} />
     </Sheet>}
-    {content && <SelectableCoachText text={content} {...selection}>{text}</SelectableCoachText>}
+    {!!content && <SelectableCoachText text={content} {...selection}>{text}</SelectableCoachText>}
     {thinking && <View accessible accessibilityRole="progressbar" accessibilityLabel={waitingLabel} accessibilityLiveRegion="polite"
       style={[styles.thinking, compact && styles.compactThinking]}>
       {[0, 1, 2].map(index => <Animated.View key={index} style={[styles.dot, { backgroundColor: colors.muted },
@@ -238,7 +238,7 @@ export function CoachReplyActions({ text, translation: supplied, allowTranslate 
   }
 
   return <>
-    {open && !busy && (translation || failed) && <Text selectable accessibilityLiveRegion="polite"
+    {open && !busy && !!(translation || failed) && <Text selectable accessibilityLiveRegion="polite"
       style={[styles.translation, { color: colors.muted }]}>
       {failed ? 'Couldn’t translate this reply. Tap Translate to try again.' : translation}
     </Text>}

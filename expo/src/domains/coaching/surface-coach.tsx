@@ -2,14 +2,16 @@ import { useMutation } from 'convex/react';
 import { usePathname, useRouter } from 'expo-router';
 import { Maximize2, Minimize2, X } from 'lucide-react-native';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
 import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
-import { dockHeight, uiLayout } from '@/theme/layout';
+import { useBottomChrome } from '@/shell/bottom-chrome';
+import { uiLayout } from '@/theme/layout';
 import { motionTiming } from '@/theme/motion';
 import { coachSurfaceScopeKey } from '@l2/domains/l2-presence/model';
 import { CoachComposer, type ComposerHandle } from './coach-composer';
@@ -150,12 +152,13 @@ export function ContextualCoachPanel({ learningProfileId, open, onClose, request
     try {
       const next = await continueGeneral({ coachSessionId: sessionId });
       onClose();
-      router.push({ pathname: '/home', params: { coachSessionId: next.id } });
+      router.push({ pathname: '/chat', params: { coachSessionId: next.id, fromHome: '1' } });
     } catch { setOpenError(true); }
     finally { promotion.current = false; setOpening(false); }
   }
 
-  const clearance = docked ? dockHeight + (compact ? uiLayout.dockBottom : uiLayout.dockBottomWide) + 12 : 16;
+  const chrome = useBottomChrome(docked);
+  const clearance = chrome + 12;
   const widthAvailable = Math.min(width, size.width);
   const panelWidth = Math.max(0, Math.min(widthAvailable - 32, compact ? 480 : expanded ? 510 : 360));
   const panelTop = !compact && anchor?.edge === 'top' ? anchor.top + anchor.size + 12 : 16;

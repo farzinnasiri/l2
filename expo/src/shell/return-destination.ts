@@ -3,7 +3,7 @@ import { PRACTICE_MODES } from '@l2/domains/practice/config';
 import { isProfileEditSection } from '@l2/domains/learning-profile/onboarding-flow';
 
 const id = /^[a-z0-9]{20,64}$/;
-const route = /^\/(?:home|chat|library|practice|feed|assessment|settings|plan|life|catch-up|onboarding|welcome|term\/[a-z0-9]{20,64}|reading\/[a-z0-9]{20,64})$/;
+const route = /^\/(?:home|chat|explore|library|practice|feed|assessment|settings|plan|life|catch-up|onboarding|welcome|term\/[a-z0-9]{20,64}|reading\/[a-z0-9]{20,64})$/;
 const practiceModes: string[] = Object.values(PRACTICE_MODES);
 const planSection = /^[a-zA-Z0-9_.:-]{1,128}$/;
 type Params = Record<string, string | string[] | undefined>;
@@ -49,6 +49,7 @@ export function appDestination(path: string, params: Params = {}): Href {
   if (path.startsWith('/reading/')) copy('kind', value => value === 'lab');
   if (path === '/feed') copy('reading', value => id.test(value));
   if (path === '/library') copy('tab', value => ['words', 'challenges', 'readings'].includes(value));
+  if (path === '/explore' || path === '/library') copy('challengeKey', value => planSection.test(value));
   if (path === '/library' || path === '/feed' || path === '/practice' || /^\/(?:reading|term)\//.test(path)) {
     copy('activity', value => id.test(value));
   }

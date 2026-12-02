@@ -98,7 +98,7 @@ export function PlanSummary({ plan, busy = false, attempts = [], onAgree, onDate
                   const done = addressed.has(step.id);
                   const current = step.id === next?.id;
                   const overdue = !done && step.targetDate < localDate;
-                  const stepDate = `${formatGoalDate(step.targetDate).replace(/^By /, '')}${overdue ? ' · Check in' : ''}`;
+                  const stepDate = `${formatGoalDate(step.targetDate).replace(/^By /, '')}${overdue ? ' · Past due' : ''}`;
                   return <View key={step.id} style={styles.step}
                     accessibilityLabel={`${step.title}, ${stepDate}${done ? ', checked in' : current ? ', next step' : ''}`}>
                     <View style={styles.marker}>
@@ -154,7 +154,8 @@ export function formatCalendarDate(value: string) {
 function formatNextDate(value: string | null, localDate: string) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatGoalDate(value);
   const days = Math.round((Date.parse(`${value}T12:00:00Z`) - Date.parse(`${localDate}T12:00:00Z`)) / 86_400_000);
-  if (days < 0) return 'Check in';
+  // A status, not an action: the Check in button below is the action.
+  if (days < 0) return 'Past due';
   if (days === 0) return 'Today';
   if (days === 1) return 'Tomorrow';
   if (days < 7) return `In ${days} days`;
@@ -196,7 +197,7 @@ function GoalDate({ goal, commitments, busy, open, onToggle, onDate }: {
         <Button label="Save date" disabled={busy || !valid || tooEarly || date === goal.targetDate}
           onPress={() => void onDate(goal.id, date)} />
       </View>
-      {tooEarly && latest && <Label variant="caption">
+      {tooEarly && !!latest && <Label variant="caption">
         The last step is {formatCalendarDate(latest)}. Pick that day or later, or ask L2 to adjust the steps.
       </Label>}
     </>}
@@ -207,7 +208,7 @@ const viewIn = FadeIn.duration(motionTiming('ui').duration).easing(motionTiming(
 const viewOut = FadeOut.duration(motionTiming('ui').duration).easing(motionTiming('ui').easing);
 const layoutMotion = LinearTransition.duration(motionTiming('ui').duration).easing(motionTiming('ui').easing);
 const styles = StyleSheet.create({
-  homeButton: { minHeight: 36, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 },
+  homeButton: { minHeight: 36, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
   homeBody: { paddingHorizontal: 20, paddingVertical: 20 },
   homeInset: { paddingHorizontal: 20 },
   card: { overflow: 'hidden' },

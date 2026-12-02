@@ -1,0 +1,124 @@
+import { Image } from 'expo-image';
+import type { ReactNode } from 'react';
+import { Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
+import type { Id } from '@backend/_generated/dataModel';
+import { CollectionHeader, CollectionPaper } from '@/components/collection-header';
+import { Card, Label, useColors } from '@/components/ui';
+import { FEATURES } from '@l2/constants/features';
+import { uiLayout } from '@/theme/layout';
+import { radius, space, useLayoutClass } from '@/theme/tokens';
+import {
+  CatchUpProgress, LanguageLevelCard, PlanningOverview, WeeklyCheckIn, WeekProgress, type LearningOverview,
+} from './learning-progress';
+import { JourneyInvitation } from './journey-invitation';
+import { TodayActivities } from './today-activities';
+
+/**
+ * The Plan tab: what L2 has planned for today, then how the week is going,
+ * then the goal it all serves. It is the only place Today's plan lives; Home
+ * shows just its next activity and the Today pill opens this tab.
+ */
+export function PlanTab({ learningProfileId, overview, onAddTime }: {
+  learningProfileId: Id<'learningProfiles'>;
+  overview: LearningOverview | undefined;
+  onAddTime: () => void;
+}) {
+  const { wide } = useLayoutClass();
+  const today = overview ? <View style={styles.section}>
+    <TodaySummary overview={overview} />
+    <TodayActivities learningProfileId={learningProfileId} overview={overview} onAddTime={onAddTime} />
+  </View> : <Label variant="muted">Loading today’s plan…</Label>;
+  const progress = <>
+    {overview && <Section title="This week"><WeekProgress overview={overview} /></Section>}
+    {FEATURES.COORDINATED_LEARNING_PLAN_ENABLED && <Section title="Your goal">
+      <Card style={styles.flush}><PlanningOverview learningProfileId={learningProfileId} /></Card>
+    </Section>}
+    <JourneyInvitation learningProfileId={learningProfileId} />
+    {overview && <LanguageLevelCard level={overview.level} />}
+    <WeeklyCheckIn learningProfileId={learningProfileId} />
+    {FEATURES.CATCH_UP_JOURNEY_ENABLED && <CatchUpProgress learningProfileId={learningProfileId} />}
+  </>;
+  return <View style={styles.screen}>
+    <CollectionPaper />
+    <CollectionHeader title="Plan" width={wide ? WIDE_LANE : uiLayout.collectionWidth} />
+    <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      <View style={[styles.lane, wide && styles.wideLane]}>
+        {wide ? <>
+          <View style={styles.column}>{today}</View>
+          <View style={styles.column}>{progress}</View>
+        </> : <>{today}{progress}</>}
+      </View>
+    </ScrollView>
+  </View>;
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <View style={styles.section}>
+    <Label variant="caption" style={styles.sectionTitle}>{title}</Label>
+    {children}
+  </View>;
+}
+
+/** Today's landscape with the day's count, in the light of the learner's hour. */
+function TodaySummary({ overview }: { overview: LearningOverview }) {
+  const colors = useColors();
+  const { compact } = useLayoutClass();
+  const plan = overview.plan;
+  const ready = Boolean(plan && !plan.needsPublish);
+  const done = plan?.completedCount ?? 0;
+  const total = plan?.totalCount ?? 0;
+  const progress = !ready ? 0 : total === 0 ? 1 : Math.min(1, done / total);
+  const hour = new Date().getHours();
+  const landscape = hour >= 5 && hour < 11 ? require('../../../../public/images/today-morning.png')
+    : hour >= 11 && hour < 17 ? require('../../../../public/images/today-daytime.png')
+      : hour >= 17 && hour < 21 ? require('../../../../public/images/today-evening.png')
+        : require('../../../../public/images/today-night.png');
+  const size = compact ? 68 : 82;
+  const circumference = 2 * Math.PI * 31;
+  const ring = progress >= 1 ? colors.success : colors.accent;
+  const day = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${overview.localDate}T12:00:00Z`));
+  const sky = Platform.OS === 'web' ? {
+    backgroundImage: `linear-gradient(145deg, color-mix(in oklch, ${colors.warningSoft} 38%, ${colors.card}), color-mix(in oklch, ${colors.accentSurface} 34%, ${colors.card}))`,
+  } as ViewStyle : undefined;
+  return <View accessibilityLabel={ready ? `${day}. ${done} of ${total} activities done` : day}
+    style={[styles.summary, { borderColor: colors.border, backgroundColor: colors.card }, sky]}>
+    <Image source={landscape} accessible={false} alt="" style={styles.landscape} contentFit="contain" contentPosition="bottom" />
+    <View style={styles.summaryRow}>
+      <View style={[styles.ring, { width: size, height: size }]}>
+        <Svg width={size} height={size} viewBox="0 0 72 72" style={StyleSheet.absoluteFill} accessible={false}>
+          <Circle cx={36} cy={36} r={31} fill="none" stroke={colors.muted} strokeOpacity={.18} strokeWidth={5} />
+          {progress > 0 && <Circle cx={36} cy={36} r={31} fill="none" stroke={ring} strokeWidth={5} strokeLinecap="round"
+            strokeDasharray={[circumference, circumference]} strokeDashoffset={circumference * (1 - progress)} transform="rotate(-90 36 36)" />}
+        </Svg>
+        <Label style={styles.count}>{ready ? `${done}/${total}` : '–'}</Label>
+      </View>
+      <View style={styles.summaryCopy}>
+        <Label style={styles.day}>{day}</Label>
+        <Label variant="caption">{!ready ? 'Getting today ready' : progress >= 1 ? 'You’re done for today'
+          : `${total - done} ${total - done === 1 ? 'activity' : 'activities'} to go`}</Label>
+      </View>
+    </View>
+  </View>;
+}
+
+const WIDE_LANE = 1040;
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { paddingHorizontal: uiLayout.mobileGutter, paddingBottom: space.xxl },
+  lane: { width: '100%', maxWidth: uiLayout.collectionWidth, alignSelf: 'center', gap: space.xl },
+  wideLane: { maxWidth: WIDE_LANE, flexDirection: 'row', alignItems: 'flex-start' },
+  column: { flex: 1, minWidth: 0, gap: space.xl },
+  section: { gap: space.sm },
+  sectionTitle: { fontFamily: 'Inter-SemiBold', paddingHorizontal: space.xs },
+  flush: { padding: 0, overflow: 'hidden' },
+  summary: { minHeight: 152, borderWidth: 1, borderRadius: radius.lg, overflow: 'hidden' },
+  landscape: { position: 'absolute', width: '100%', aspectRatio: 3, bottom: 0, left: 0 },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.lg },
+  ring: { alignItems: 'center', justifyContent: 'center' },
+  count: { fontFamily: 'Inter-Bold', fontSize: 20, lineHeight: 24, letterSpacing: -.7, fontVariant: ['tabular-nums'] },
+  summaryCopy: { flex: 1, minWidth: 0, gap: 2 },
+  day: { fontFamily: 'Inter-SemiBold', fontSize: 17, lineHeight: 22 },
+});

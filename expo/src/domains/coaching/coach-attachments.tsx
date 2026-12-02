@@ -160,7 +160,7 @@ async function prepareWebImage(source: globalThis.File): Promise<ImageDraft> {
 export function CoachAttachmentPreview({ attachments }: { attachments: ReturnType<typeof useCoachAttachments> }) {
   const colors = useColors();
   return <>
-    {attachments.error && <Label color={colors.danger} variant="caption">{attachments.error}</Label>}
+    {!!attachments.error && <Label color={colors.danger} variant="caption">{attachments.error}</Label>}
     {attachments.images.length > 0 && <View style={styles.preview}>
       {attachments.images.map(photo => <View key={photo.id} style={styles.thumbnail}>
         <Image source={photo.uri} alt={photo.name} contentFit="cover" style={styles.image} />
@@ -176,7 +176,7 @@ export function CoachAttachmentPreview({ attachments }: { attachments: ReturnTyp
 const styles = StyleSheet.create({
   preview: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 6, paddingHorizontal: 8 },
   thumbnail: { width: 64, height: 64 },
-  image: { width: '100%', height: '100%', borderRadius: 10 },
+  image: { width: '100%', height: '100%', borderRadius: 12 },
   removeTarget: { position: 'absolute', right: 0, top: 0, width: 44, height: 44, alignItems: 'flex-end', padding: 3 },
   remove: { width: 22, height: 22, borderRadius: 11, justifyContent: 'center', alignItems: 'center' },
 });

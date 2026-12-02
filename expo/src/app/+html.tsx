@@ -33,12 +33,18 @@ export default function RootHTML({ children, pathname }: PropsWithChildren<{ pat
           <meta name="twitter:card" content="summary" />
         </> : <meta name="robots" content="noindex" />}
         <ScrollViewStyleReset />
+        {/* App pages render on the server without the learner's theme; show them once the client has applied it. */}
+        {!publicPage && <style>{`
+          html { background-color: #fbfeff; } html.dark { background-color: #0b0e11; }
+          html:not([data-l2-ready]) #root { visibility: hidden; }
+        `}</style>}
+        <noscript><style>{'#root { visibility: visible !important; }'}</style></noscript>
         <style>{`body { font-family: Inter, system-ui, sans-serif; }
           ::highlight(l2-coach-text) { background-color: color-mix(in srgb, currentColor 21%, transparent); }
-          [data-l2-dock-tab] { transition: transform 160ms ease-out, background-color 160ms ease-out; }
-          [data-l2-dock-tab]:hover:not([aria-current=page]) { background-color: color-mix(in srgb, currentColor 8%, transparent); }
-          @media (prefers-reduced-motion: no-preference) { [data-l2-dock-tab]:active { transform: scale(.96); } }
-          @media (prefers-reduced-motion: reduce) { [data-l2-dock-tab] { transition: none; } }
+          [data-l2-nav-item] { transition: background-color 120ms cubic-bezier(.23,1,.32,1), opacity 120ms cubic-bezier(.23,1,.32,1); }
+          @media (hover: hover) { [data-l2-nav-item]:hover:not([aria-current=page]) { background-color: color-mix(in srgb, currentColor 6%, transparent); } }
+          [data-l2-nav-item]:active { opacity: .7; }
+          [data-l2-nav-item]:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
         `}</style>
         <script dangerouslySetInnerHTML={{ __html: browserAppearanceBootstrap }} />
         {headNodes}

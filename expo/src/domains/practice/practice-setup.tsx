@@ -18,7 +18,7 @@ const modesByScope = [
   { mode: PRACTICE_MODES.RANDOM, scope: "all", label: "Random", Icon: Dices,
     description: "A pure shuffle for variety and surprise" },
   { mode: PRACTICE_MODES.SMART, scope: "everyday_1000", label: "Everyday 1000", Icon: Route,
-    description: "Practice only the high-frequency Terms in your Journey" },
+    description: "Practice only your Everyday 1000 words" },
 ] as const;
 const durations = [{ label: "Short", size: 5, time: "~5 min" }, { label: "Long", size: 10, time: "~10 min" }] as const;
 const timing = motionTiming("fast");
@@ -112,9 +112,9 @@ export function PracticeSetup({ everydayEnabled, subtitle, onStart, children }: 
         <View style={styles.actions}>
           <Pressable accessibilityRole="button" onPress={() => onStart({ mode: mode.mode, scope: mode.scope, size })}
             style={({ pressed }) => [styles.start, { backgroundColor: colors.accent, opacity: pressed ? 0.78 : 1 }]}>
-            <Label color={colors.onAccent} style={styles.durationLabel}>Start {duration.label} Session</Label>
+            <Label color={colors.onAccent} style={styles.durationLabel}>Start a {duration.label.toLowerCase()} session</Label>
           </Pressable>
-          <Label variant="caption" style={[styles.center, styles.count]}>{size} Terms · {size * 2} tasks</Label>
+          <Label variant="caption" style={[styles.center, styles.count]}>{size} words · {size * 2} tasks</Label>
           {children}
         </View>
       </View>

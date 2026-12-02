@@ -12,8 +12,8 @@ import { readingFromDoc } from "@l2/domains/reading/client/projections";
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from "@l2/domains/learning-profile/adaptive-copy";
 import { FEATURES } from "@l2/constants/features";
 
-import { Button, Card, Label, Screen, useColors } from "@/components/ui";
-import { CollectionAddButton, CollectionPaper, collectionScrollClearance } from "@/components/collection-header";
+import { Button, Card, HeaderButton, Label, Screen, useColors } from "@/components/ui";
+import { CollectionPaper } from "@/components/collection-header";
 import { LanguageProfileSwitcher } from "@/domains/learning-profile/language-profile-switcher";
 import { useL2 } from "@/shell/l2-provider";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
@@ -181,12 +181,8 @@ function Feed({ learningProfileId }: { learningProfileId: Id<"learningProfiles">
               <Label variant="caption" style={styles.subtitle}>{resolve("feed.subtitle")}</Label>
             </View>
             <View style={styles.headerActions}>
-              <LanguageProfileSwitcher style={styles.languageSwitcher} />
-              {wide && FEATURES.READING_IMPORT_ENABLED && <Pressable accessibilityRole="button" onPress={openImport}
-                style={({ pressed }) => [styles.wideAdd, { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 }]}>
-                <Plus size={16} color={colors.onAccent} />
-                <Label color={colors.onAccent} style={styles.tabLabel}>Add reading</Label>
-              </Pressable>}
+              {FEATURES.READING_IMPORT_ENABLED && <HeaderButton icon={Plus} label="Add reading" onPress={openImport} />}
+              <LanguageProfileSwitcher />
             </View>
           </View>
           <ScrollView ref={rail} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.tabs, wide && styles.tabsWide]}>
@@ -301,8 +297,7 @@ function Feed({ learningProfileId }: { learningProfileId: Id<"learningProfiles">
       <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.companionLayer, !wide && styles.mobileCompanion]}>
         <ReadingCompanion learningProfileId={learningProfileId} surface={companion} suspended={importOpen || !focused} docked />
       </View>
-      {!wide && FEATURES.READING_IMPORT_ENABLED && <CollectionAddButton label="Add reading" onPress={openImport} />}
-      {(deleted.length > 0 || error) && <View pointerEvents="box-none" style={styles.toastLane}>
+      {!!(deleted.length > 0 || error) && <View pointerEvents="box-none" style={styles.toastLane}>
         {deleted.map((reading) => (
           <RemovalToast key={reading.id} reading={reading} disabled={!!busy} onExpire={clearDeleted}
             onUndo={() => void act("undo", "Couldn’t restore this reading.", async () => {
@@ -358,12 +353,12 @@ const webHeaderBlur = Platform.OS === "web" ? { backdropFilter: "blur(24px)" } a
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { width: "100%", maxWidth: uiLayout.collectionWidth, alignSelf: "center", paddingTop: 24, paddingHorizontal: uiLayout.mobileGutter, paddingBottom: collectionScrollClearance, gap: 12 },
+  content: { width: "100%", maxWidth: uiLayout.collectionWidth, alignSelf: "center", paddingTop: 24, paddingHorizontal: uiLayout.mobileGutter, paddingBottom: 32, gap: 12 },
   header: { borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 1 },
   headerContent: { width: "100%", maxWidth: uiLayout.collectionWidth, alignSelf: "center", padding: uiLayout.mobileGutter, gap: 16 },
   headerRow: { flexDirection: "row", alignItems: "flex-start", gap: 16 },
   heading: { flex: 1, minWidth: 0 },
-  title: { fontFamily: "Inter-Bold", fontSize: 24, lineHeight: 32, letterSpacing: -0.5 },
+  title: { fontFamily: "Inter-Bold", fontSize: 32, lineHeight: 38, letterSpacing: -0.8 },
   subtitle: { fontFamily: "Inter-SemiBold", fontSize: 12, lineHeight: 16 },
   companionLayer: { zIndex: 54 },
   mobileCompanion: { top: -58 },
@@ -380,7 +375,7 @@ const styles = StyleSheet.create({
   emptyTitle: { textAlign: "center" },
   emptyText: { maxWidth: 360, fontSize: 16, lineHeight: 24, textAlign: "center" },
   labIcon: { width: 36, height: 36, alignItems: "center", justifyContent: "center", borderRadius: 18 },
-  toastLane: { position: "absolute", bottom: collectionScrollClearance, width: "100%", maxWidth: 420, paddingHorizontal: 16, alignSelf: "center", zIndex: 12, gap: 8 },
+  toastLane: { position: "absolute", bottom: 24, width: "100%", maxWidth: 420, paddingHorizontal: 16, alignSelf: "center", zIndex: 12, gap: 8 },
   toast: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 10 },
   toastText: { flex: 1, gap: 2 },
 });

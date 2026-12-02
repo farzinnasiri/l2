@@ -220,8 +220,8 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
     <Label variant="heading">{scenario?.title ?? 'Roleplay'}</Label>
     <Label>{scenario?.objective}</Label>
     <Label variant="muted">{scenario?.setting}</Label>
-    {(scenario?.participantRole || scenario?.learnerRole) && <Label>Your role · {scenario.participantRole || scenario.learnerRole}</Label>}
-    {scenario?.participantContext && <Label>{scenario.participantContext}</Label>}
+    {!!(scenario?.participantRole || scenario?.learnerRole) && <Label>Your role · {scenario.participantRole || scenario.learnerRole}</Label>}
+    {!!scenario?.participantContext && <Label>{scenario.participantContext}</Label>}
     {scenario?.characters.map(person => <Label key={person.id} variant="muted">{person.name} · {person.role}</Label>)}
   </>;
   if (status === 'ready') return <StructuredPage>
@@ -270,7 +270,7 @@ function RoleplaySession({ id, session, availability, underOverlayHeader, onRest
           <Label variant="caption" color={colors.accent}>Time to land the conversation.</Label>
         </View>}
       <View style={paceStyles.controls}>
-        {canContinue && prompt && paceTarget && <RoleplayPace key={prompt._id} target={paceTarget} elapsed={turn.sending && submittedTiming?.clientTurnId === turn.pending?.clientTurnId
+        {canContinue && prompt && !!paceTarget && <RoleplayPace key={prompt._id} target={paceTarget} elapsed={turn.sending && submittedTiming?.clientTurnId === turn.pending?.clientTurnId
           ? submittedTiming?.activeResponseMs ?? pace.elapsed : pace.elapsed} submitted={turn.sending} />}
         <StructuredFinish accessibilityLabel="Finish roleplay" disabled={operation.busy || turn.sending || help.busy} onPress={() => void end()} />
       </View>
@@ -325,7 +325,7 @@ function StructuredFinish({ accessibilityLabel, disabled, busy, detail, onPress 
       {busy ? <ActivityIndicator size="small" color={colors.accent} /> : <Flag size={14} color={colors.muted} />}
       <Label variant="caption">Finish</Label>
     </Pressable>
-    {detail && tooltip && <View accessibilityRole="tooltip" style={[paceStyles.finishTooltip, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    {!!detail && tooltip && <View accessibilityRole="tooltip" style={[paceStyles.finishTooltip, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <Label variant="caption">{detail}</Label>
     </View>}
   </View>;

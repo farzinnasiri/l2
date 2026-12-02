@@ -33,12 +33,12 @@ export function StructuredActivityEntry({ id, profile, availability, speakingAva
       const coachLaunch = resolveCoachLearningActivityEntry(launch);
       if (!subscribed) return;
       if (!coachLaunch) {
-        setError('This Learning Activity opens elsewhere.');
+        setError('This activity opens somewhere else.');
         return;
       }
       setActivity({ id, launch: coachLaunch });
     }).catch(reason => {
-      if (subscribed) setError(structuredError(reason, 'Couldn’t open this Learning Activity.'));
+      if (subscribed) setError(structuredError(reason, 'Couldn’t open this activity.'));
     });
     return () => { subscribed = false; };
   }, [id, learningProfileId, open, version]);
@@ -51,13 +51,13 @@ export function StructuredActivityEntry({ id, profile, availability, speakingAva
       setVersion(current => current + 1);
     }} />
   </StructuredPage>;
-  if (!activity) return <Waiting label="Opening your Learning Activity…" />;
+  if (!activity) return <Waiting label="Opening your activity…" />;
   if (activity.launch.kind === 'reading_lab') return <StructuredPage setup>
     <ReadingLabSetup learningProfileId={learningProfileId} activityId={id} interestAreas={profile.interestAreas}
       preset={activity.launch} allowed={availability?.capabilities.reading_lab_start.allowed === true} onSession={onOpenReading} onExit={onExit} />
   </StructuredPage>;
   const mode = structuredMode(activity.launch.kind);
-  if (!mode || !structuredEnabled(mode, profile)) return <StructuredPage><Label>This Learning Activity is unavailable.</Label></StructuredPage>;
+  if (!mode || !structuredEnabled(mode, profile)) return <StructuredPage><Label>This activity isn’t available.</Label></StructuredPage>;
   return mode === 'speaking'
     ? <SpeakingSetup profile={profile} availability={speakingAvailability} activity={activity} onExit={onExit} />
     : <StructuredSetup key={mode} mode={mode} profile={profile} availability={availability} activity={activity} onOpen={onOpen} onExit={onExit} />;

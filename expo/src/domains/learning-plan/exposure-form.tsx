@@ -234,7 +234,7 @@ function Option({ title, detail, icon: Icon, selected, disabled, onPress }: {
     </View>}
     <View style={styles.fill}>
       <Label style={styles.strong}>{title}</Label>
-      {detail && <Label variant="caption">{detail}</Label>}
+      {!!detail && <Label variant="caption">{detail}</Label>}
     </View>
     {selected && <Check size={16} color={p.accent} />}
   </Pressable>;
@@ -251,5 +251,5 @@ const styles = StyleSheet.create({
   strong: { fontFamily: 'Inter-SemiBold', fontSize: 14, lineHeight: 20 },
   option: { flexDirection: 'row', alignItems: 'center', minHeight: 52, minWidth: 100, gap: 8, padding: 10, borderWidth: 1, borderRadius: 12 },
   optionIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  disclosure: { minHeight: 48, flex: 1, borderWidth: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 3, padding: 4 },
+  disclosure: { minHeight: 48, flex: 1, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 3, padding: 4 },
 });

@@ -1,3 +1,4 @@
+import { duration as motionDuration, easing as motionEasing } from '@/theme/motion';
 import { useState } from 'react';
 import { Redirect, router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -26,7 +27,7 @@ export default function WelcomeRoute() {
             <Label variant="heading">L2</Label>
             <Button label="Sign in" variant="ghost" onPress={() => router.push('/sign-in')} />
           </View>
-          <Animated.View key={language} entering={reduced ? undefined : FadeInUp.duration(260)} style={styles.hero}>
+          <Animated.View key={language} entering={reduced ? undefined : FadeInUp.duration(motionDuration.surface).easing(motionEasing.out)} style={styles.hero}>
             <PreparationFace expression={demo.expression} accessory={demo.accessory} size={146} />
             <Label color={p.accent}>Hi, I’m L2.</Label>
             <Label variant="title" style={styles.center}>Your {LANGUAGES[language].label} teacher who picks up where you left off.</Label>

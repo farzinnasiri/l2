@@ -145,7 +145,7 @@ function FocusChoices({ open, profileId, sessionId, focus, onClose, onCreated, o
         </Pressable>
       ))}
     </View>
-    <Field {...{ ref: searchControl }} label={kind === 'terms' ? 'Search Terms' : 'Search Readings'} value={search}
+    <Field {...{ ref: searchControl }} label={kind === 'terms' ? 'Search your words' : 'Search your readings'} value={search}
       editable={!working} onChangeText={next => { setSearch(next); setPage(1); }} />
     <View style={styles.row}>
       {kind === 'terms' ? <>
@@ -178,7 +178,7 @@ function FocusChoices({ open, profileId, sessionId, focus, onClose, onCreated, o
       })}
     </ScrollView>}
     {entries === undefined ? <Label variant="muted">Loading…</Label>
-      : !entries.length ? <Label variant="muted">{kind === 'terms' ? 'No matching Terms.' : 'No matching Readings.'}</Label> : null}
+      : !entries.length ? <Label variant="muted">{kind === 'terms' ? 'No matching words.' : 'No matching readings.'}</Label> : null}
     {entries?.slice((activePage - 1) * pageSize, activePage * pageSize).map(row => <Pressable key={row.id}
       accessibilityRole={kind === 'terms' ? 'checkbox' : 'radio'} accessibilityState={{ checked: row.checked }}
       disabled={working} onPress={row.onSelect} style={[styles.choice, { borderColor: colors.border, backgroundColor: row.checked ? colors.accentSoft : colors.card }]}>

@@ -1,5 +1,6 @@
 import { Laptop, Moon, Sun } from 'lucide-react-native';
-import { Pressable, StyleSheet, View, useColorScheme } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSystemColorScheme } from '@/theme/color-scheme';
 import { THEME_COLORS, type ThemeColor } from '@l2/platform/browser/theme-colors';
 import { palette, type Appearance } from '@/theme/appearance';
 import { Label } from './ui';
@@ -18,7 +19,7 @@ export function AppearancePicker({ mode, color, onModeChange, onColorChange, dis
   onColorChange: (next: ThemeColor) => void;
   disabled?: boolean;
 }) {
-  const system = useColorScheme();
+  const system = useSystemColorScheme();
   const play = useInteractionSound();
   const p = palette((mode === 'system' ? system : mode) === 'dark', color);
 
@@ -69,7 +70,7 @@ const styles = StyleSheet.create({
   picker: { gap: 16 },
   group: { gap: 12 },
   label: { fontSize: 14, lineHeight: 20, fontFamily: 'Inter-Medium' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12 },
   mode: { flex: 1, minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     columnGap: 10, paddingHorizontal: 2, borderWidth: 1, borderRadius: 8 },
   swatches: { flexWrap: 'wrap', gap: 12 },

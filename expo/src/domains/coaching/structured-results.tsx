@@ -76,7 +76,7 @@ export function RoleplayResult({ review, profileId, actions, messages }: {
         <Label variant="caption" color={colors.accent}>{String(index + 1).padStart(2, '0')}</Label>
         <View style={reviewStyles.grow}>
           <Label style={reviewStyles.term}>{action.title}</Label>
-          {action.detail && <Label variant="muted" style={reviewStyles.description}>{action.detail}</Label>}
+          {!!action.detail && <Label variant="muted" style={reviewStyles.description}>{action.detail}</Label>}
         </View>
         <Label variant="caption" color={colors.accent}>{action.count}x</Label>
       </View>)}
@@ -268,7 +268,7 @@ function ReviewText({ text, translation, centered, labeled }: { text: string; tr
         <Languages size={16} color={colors.muted} /><Label variant="caption" style={reviewStyles.actionLabel}>{translationLabel}</Label>
       </Pressable> : <IconButton icon={Languages} selected={open} disabled={operation.busy} label={translationLabel} onPress={toggle} />}
     </View>
-    {open && english && <Label style={[reviewStyles.translation, { backgroundColor: colors.mutedSurface }]}>{english}</Label>}
+    {open && !!english && <Label style={[reviewStyles.translation, { backgroundColor: colors.mutedSurface }]}>{english}</Label>}
     <StructuredError message={operation.error} />
   </View>;
 }
@@ -334,7 +334,7 @@ function ReviewTerm({ candidate, profileId }: {
         <Bookmark size={16} color={savedId ? colors.accent : colors.muted} fill={savedId ? colors.accent : 'none'} />
       </Pressable>
     </View>
-    {outcome && <Label variant="caption" accessibilityLiveRegion="polite">{outcome}</Label>}
+    {!!outcome && <Label variant="caption" accessibilityLiveRegion="polite">{outcome}</Label>}
     <StructuredError message={operation.error} />
   </View>;
 }
@@ -367,7 +367,7 @@ function RoleplayPaceBreakdown({ pace }: { pace: NonNullable<RoleplayReview['pac
 }
 
 const reviewStyles = StyleSheet.create({
-  moment: { borderRadius: 14, padding: 12, gap: 10 },
+  moment: { borderRadius: 12, padding: 12, gap: 10 },
   momentQuote: { fontFamily: 'Inter-SemiBold' },
   momentNote: { gap: 4 },
   momentBadge: { alignSelf: 'flex-start', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 },

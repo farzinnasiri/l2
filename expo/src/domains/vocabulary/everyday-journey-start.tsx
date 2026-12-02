@@ -1,3 +1,4 @@
+import { duration as motionDuration, easing as motionEasing } from '@/theme/motion';
 import { useMutation } from 'convex/react';
 import { useRouter } from 'expo-router';
 import { Check } from 'lucide-react-native';
@@ -18,7 +19,7 @@ import { useL2 } from '@/shell/l2-provider';
 import { motionTiming } from '@/theme/motion';
 
 const preparation = [
-  ['Finding your first ten Terms', 28],
+  ['Finding your first ten words', 28],
   ['Checking your Term Library', 62],
   ['Adding today’s Practice', 88],
   ['Ready', 100],
@@ -104,7 +105,7 @@ export function EverydayJourneyStart({ learningProfileId, open, onClose }: {
       <CoachFace size={wide ? 100 : 76} expression={phase === 'ready' ? 'excited' : phase === 'preparing' ? 'thinking' : 'happy'} />
       <Label variant="heading" style={styles.heroTitle}>{title}</Label>
     </View>} bodyStyle={styles.body}>
-    <Animated.View key={phase} entering={reduceMotion ? FadeIn.duration(120) : FadeInRight.duration(timing.duration).easing(timing.easing)}
+    <Animated.View key={phase} entering={reduceMotion ? FadeIn.duration(motionDuration.press).easing(motionEasing.out) : FadeInRight.duration(timing.duration).easing(timing.easing)}
       style={styles.panel}>
       {phase === 'invitation' && <>
         <Label>Every day you’ll learn {EVERYDAY_JOURNEY_POLICY.termsPerStep} of the most useful {language} words.</Label>
@@ -124,7 +125,7 @@ export function EverydayJourneyStart({ learningProfileId, open, onClose }: {
         <Label variant="caption" accessibilityLiveRegion="polite">{stepLabel} · {percent}%</Label>
       </>}
       {phase === 'ready' && <>
-        <View style={styles.readiness}><Check size={21} color={p.success} /><Label>Your first ten {language} Terms are ready.</Label></View>
+        <View style={styles.readiness}><Check size={21} color={p.success} /><Label>Your first ten {language} words are ready.</Label></View>
         <View accessibilityLabel="Everyday 1000 Journey path" style={styles.path}>
           {EVERYDAY_BANDS.map((band, index) => <View key={band.priority} style={styles.stop}>
             <View style={[styles.mark, { backgroundColor: index === 0 ? p.accent : p.mutedSurface }]} />

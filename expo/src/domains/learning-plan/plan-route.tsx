@@ -8,6 +8,7 @@ import { Button, Label, Screen, Waiting } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
 import { FEATURES } from '@l2/constants/features';
 import type { PlanningFollowUp } from './plan-summary';
+import { goBack } from '@/shell/navigation';
 
 export type PlanningParams = { planGoal?: string; planCommitment?: string; planIntent?: string };
 
@@ -21,8 +22,7 @@ export function planningFollowUp(params: PlanningParams): PlanningFollowUp | und
 export function PlanBack({ label = 'Back to Home' }: { label?: string }) {
   const router = useRouter();
   return <Button label={label} variant="ghost" onPress={() => {
-    if (router.canGoBack()) router.back();
-    else router.replace('/home');
+    goBack('/home');
   }} />;
 }
 

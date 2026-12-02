@@ -447,7 +447,7 @@ function Reconstruction(props: TaskProps & { task: Sentence | Listening; prompt:
           {state.remainingTokens.map((token) => word("bank", token))}
         </View>
       </View>
-      {editing && editIndex >= 0 && active && (
+      {!!editing && editIndex >= 0 && active && (
         <View style={{ flexDirection: "row", justifyContent: "center" }}>
           <IconButton icon={ArrowLeft} label="Move word left" disabled={editIndex === 0}
             onPress={() => dispatch({ type: "move", tokenId: editing, toIndex: editIndex - 1 })} />
@@ -514,10 +514,10 @@ function Feedback({ task, language, answer, attempted, title, evidence, onContin
 
 const styles = StyleSheet.create({
   center: { textAlign: "center" },
-  recallCard: { gap: 24, borderWidth: 2, borderRadius: 14 },
+  recallCard: { gap: 24, borderWidth: 2, borderRadius: 12 },
   recallPrompt: { fontSize: 24, lineHeight: 39, textAlign: "center", fontFamily: "Inter-Medium" },
   recallTranslation: { borderWidth: 1, borderStyle: "dashed", borderRadius: 12, padding: 16 },
-  audioCard: { minHeight: 192, alignItems: "center", justifyContent: "center", gap: 20, borderWidth: 2, borderRadius: 14, padding: 24 },
+  audioCard: { minHeight: 192, alignItems: "center", justifyContent: "center", gap: 20, borderWidth: 2, borderRadius: 12, padding: 24 },
   audioLabel: { fontFamily: "Inter-Medium" },
   checkAudio: { minHeight: 48, borderRadius: 12 },
   audioAction: { minHeight: 36, paddingVertical: 8 },
@@ -529,13 +529,13 @@ const styles = StyleSheet.create({
   editable: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 20,
     borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 },
   editableLabel: { fontSize: 12, lineHeight: 16, fontFamily: "Inter-SemiBold" },
-  sentenceBoard: { alignContent: "center", justifyContent: "center", gap: 8, borderWidth: 2, borderRadius: 14,
+  sentenceBoard: { alignContent: "center", justifyContent: "center", gap: 8, borderWidth: 2, borderRadius: 12,
     boxShadow: "0 1px 3px #0d10131a, 0 1px 2px #0d101312" },
   sentenceHint: { position: "absolute", top: 14, left: 16, right: 16, fontSize: 12, lineHeight: 16,
     textAlign: "center", fontFamily: "Inter-Medium" },
   sentenceStart: { minWidth: 96, minHeight: 40, paddingHorizontal: 12, alignItems: "center", justifyContent: "center",
     borderWidth: 2, borderStyle: "dashed", borderRadius: 16 },
-  meaning: { borderRadius: 14, alignItems: "center", gap: 4, paddingVertical: 8 },
+  meaning: { borderRadius: 12, alignItems: "center", gap: 4, paddingVertical: 8 },
   bankLabel: { textAlign: "center", fontFamily: "Inter-Bold", fontSize: 11, lineHeight: 16, letterSpacing: 1.76, textTransform: "uppercase" },
   checkSentence: { minHeight: 44, borderRadius: 12, paddingVertical: 8 },
 });
@@ -559,7 +559,7 @@ function SentenceComparison({ prompt, tokens, translation }: {
             {words.map((word, index) => (
               <Label key={index} color={!submitted ? colors.text : word === prompt.answerWords[index] ? colors.onSuccessSoft : colors.onWarningSoft}
                 style={{ backgroundColor: submitted && word === prompt.answerWords[index] ? colors.successSoft : colors.card,
-                  borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 }}>{word}</Label>
+                  borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}>{word}</Label>
             ))}
             {!words.length && <Label variant="muted">No sentence submitted.</Label>}
             {prompt.hasTrailingOmission && <Label variant="muted">…</Label>}

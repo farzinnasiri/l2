@@ -5,7 +5,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
 import { Globe, LogOut, Palette, Save, User, Volume2, X } from 'lucide-react-native';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { api } from '@backend/_generated/api';
 import { FEATURES } from '@l2/constants/features';
 import { DEFAULT_VOICE } from '@l2/platform/audio/tts-config';
@@ -28,9 +28,7 @@ import { clearLanguageSetupReturn, rememberLanguageSetupReturn } from '@/domains
 import { ttsCache } from '@/platform/audio/tts-cache';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
-import Animated, { FadeIn, SlideInDown, useReducedMotion } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { motionTiming } from '@/theme/motion';
+import { goBack } from '@/shell/navigation';
 
 const tabs = [
   { id: 'profile', label: 'Profile', icon: User },
@@ -44,34 +42,6 @@ type TabKeyEvent = Parameters<NonNullable<ComponentProps<typeof Pressable>['onKe
 export function SettingsScreen() {
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   return <SettingsContent requestedEdit={edit} />;
-}
-
-export function SettingsOverlay({ onClose }: { onClose: () => void }) {
-  const colors = useColors();
-  const { width } = useWindowDimensions();
-  const [edit, setEdit] = useState<ProfileEditSection>();
-  const locked = useRef(false);
-  const setLocked = useCallback((value: boolean) => { locked.current = value; }, []);
-  const reduced = useReducedMotion();
-  const { bottom } = useSafeAreaInsets();
-  const desktop = width >= 640;
-  function dismiss() {
-    if (locked.current) return;
-    if (edit) setEdit(undefined);
-    else onClose();
-  }
-  return <Modal transparent accessibilityLabel="Settings" onRequestClose={dismiss}>
-    <View style={[styles.overlay, desktop && styles.centeredOverlay]}>
-      <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={dismiss} />
-      <Animated.View accessibilityViewIsModal accessibilityLabel="Settings"
-        entering={reduced ? undefined : desktop ? FadeIn.duration(180) : SlideInDown.duration(280).easing(motionTiming('ui', 'drawer').easing)}
-        style={[styles.sheet, { backgroundColor: colors.background, paddingBottom: desktop ? 0 : bottom },
-          desktop ? [styles.dialog, { borderColor: colors.border }] : { borderTopWidth: 1, borderColor: colors.border }]}>
-        <SettingsContent requestedEdit={edit} overlay={{ onClose, setEdit, setLocked }} />
-        {!desktop && <View pointerEvents="none" style={[styles.handle, { backgroundColor: colors.muted }]} />}
-      </Animated.View>
-    </View>
-  </Modal>;
 }
 
 function SettingsContent({ requestedEdit, overlay }: {
@@ -142,8 +112,7 @@ function SettingsContent({ requestedEdit, overlay }: {
 
   function leaveSettings() {
     if (overlay) overlay.onClose();
-    else if (router.canGoBack()) router.back();
-    else router.replace('/home');
+    else goBack('/home');
   }
 
   function close() {
@@ -152,12 +121,12 @@ function SettingsContent({ requestedEdit, overlay }: {
 
   function cancelEdit() {
     if (overlay) overlay.setEdit();
-    else router.replace('/settings');
+    else router.setParams({ edit: undefined });
   }
 
   function openEditor(section: ProfileEditSection) {
     if (overlay) overlay.setEdit(section);
-    else router.push({ pathname: '/settings', params: { edit: section } });
+    else router.setParams({ edit: section });
   }
 
   if (edit === 'coachSchedule' && FEATURES.CALENDAR_GATED_ACCESS_ENABLED) {
@@ -445,7 +414,7 @@ const styles = StyleSheet.create({
   handle: { position: 'absolute', top: 8, alignSelf: 'center', width: 40, height: 6, borderRadius: 3, opacity: .25 },
   close: { position: 'absolute', top: 10, right: -14 },
   tabs: { flexDirection: 'row', alignItems: 'center', minHeight: 48, borderRadius: 12, padding: 4, gap: 2 },
-  tab: { flex: 1, paddingVertical: 6, gap: 2, minHeight: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, paddingVertical: 6, gap: 2, minHeight: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   tabWide: { flexDirection: 'row', gap: 6 },
   tabSelected: { boxShadow: '0 1px 2px #0d10131a' },
   tabLabel: { fontSize: 11, lineHeight: 16, fontFamily: 'Inter-SemiBold', textAlign: 'center' },
@@ -456,7 +425,7 @@ const styles = StyleSheet.create({
   settingsGroup: { gap: 12 },
   settingHeading: { fontFamily: 'Inter-Medium', fontSize: 14, lineHeight: 20 },
   settingHint: { fontSize: 12, lineHeight: 16 },
-  settingCard: { borderRadius: 10, padding: 12 },
+  settingCard: { borderRadius: 12, padding: 12 },
   settingCopy: { flex: 1, minWidth: 0 },
   soundCard: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   soundActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },

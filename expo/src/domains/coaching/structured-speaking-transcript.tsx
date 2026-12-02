@@ -24,13 +24,13 @@ export function SpeakingSession({ id, onExit, error }: { id: Id<'speakingSession
   return <StructuredPage>
     <Label variant="title">Speaking transcript</Label>
     <Label variant="muted">{status}</Label>
-    {error && <Label variant="muted">{error}</Label>}
+    {!!error && <Label variant="muted">{error}</Label>}
     {onExit && <Button label="Back to Chat" onPress={onExit} variant="ghost" />}
     {!transcript.length && <Label variant="muted">No transcript was recorded.</Label>}
-    {(transcript.length > 0 || session.externalConclusion) && <ScrollView style={transcriptStyles.viewport} contentContainerStyle={transcriptStyles.lines}
+    {!!(transcript.length > 0 || session.externalConclusion) && <ScrollView style={transcriptStyles.viewport} contentContainerStyle={transcriptStyles.lines}
       nestedScrollEnabled accessibilityLabel="Saved transcript">
       <SpeakingCaptions blocks={transcript} />
-      {session.externalConclusion && <Card variant="quiet">
+      {!!session.externalConclusion && <Card variant="quiet">
         <Label variant="heading">Conversation recap</Label>
         <Label>{session.externalConclusion}</Label>
       </Card>}

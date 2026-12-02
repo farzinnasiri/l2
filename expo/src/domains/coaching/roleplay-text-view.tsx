@@ -58,7 +58,7 @@ export function RoleplayTextView({ session, messages, language, underOverlayHead
       <View style={[textStyles.scene, { backgroundColor: colors.mutedSurface }]}>
         <Label variant="caption">Scene</Label>
         <Label>{session.scenario?.scenes[0]?.setupTranslation || session.scenario?.scenes[0]?.setup || session.scenario?.setting}</Label>
-        {session.scenario?.participantContext && <Label variant="muted">{session.scenario.participantContext}</Label>}
+        {!!session.scenario?.participantContext && <Label variant="muted">{session.scenario.participantContext}</Label>}
         <RoleplayGoals session={session} />
       </View>
       {messages.filter(message => message.role !== 'scene' || message.turnIndex > 0).map(message => {
@@ -136,7 +136,7 @@ const textStyles = StyleSheet.create({
   avatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   contact: { flex: 1, minWidth: 0, gap: 2 },
   goals: { borderRadius: 16, padding: 14 },
-  scene: { gap: 8, padding: 14, borderRadius: 14 },
+  scene: { gap: 8, padding: 14, borderRadius: 12 },
   message: { maxWidth: '85%', alignSelf: 'flex-start' },
   mine: { alignSelf: 'flex-end' },
   bubble: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10, gap: 6 },

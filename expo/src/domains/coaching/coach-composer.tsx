@@ -287,7 +287,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
     </View>
   ) : (
     <View style={[styles.writing, stacked && styles.stackedWriting, { minHeight: writingHeight }]}>
-      {Platform.OS === 'web' && value && <Text aria-hidden pointerEvents="none"
+      {Platform.OS === 'web' && !!value && <Text aria-hidden pointerEvents="none"
         onLayout={({ nativeEvent }) => setInputHeight(Math.min(200, Math.max(48, nativeEvent.layout.height)))}
         style={[styles.inputText, (desktopHome || wideEmbedded) && styles.desktopHomeInput, webMeasurement]}>{value + '\u200b'}</Text>}
       <TextInput
@@ -387,7 +387,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
       {Platform.OS === 'web' && <style href="l2-coach-composer" precedence="default">{composerWebCss}</style>}
       {attachments}
       {lengthNotice && <Label variant="caption" color={colors.danger} accessibilityLiveRegion="polite">This would exceed the message length limit.</Label>}
-      {micError && <Label variant="caption" color={colors.danger}>{micError}</Label>}
+      {!!micError && <Label variant="caption" color={colors.danger}>{micError}</Label>}
       {showCharacters && characters && Platform.OS !== 'web' && <View nativeID={characterKeyboardId} accessibilityLabel={`${characters.label} special characters`}
         style={[styles.characterTray, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Button label={capitals ? 'Lowercase' : 'Uppercase'} variant="ghost" onPress={() => setCapitals(!capitals)} />
@@ -492,7 +492,7 @@ const composerWebCss = `
 const styles = StyleSheet.create({
   outer: { gap: 7 },
   characterPopover: { position: 'absolute', bottom: '100%', right: 0, marginBottom: 8, zIndex: 5,
-    borderWidth: 1, borderRadius: 14, padding: 6, boxShadow: '0 8px 24px #10182720' },
+    borderWidth: 1, borderRadius: 12, padding: 6, boxShadow: '0 8px 24px #10182720' },
   characterHeader: { flexDirection: 'row', alignItems: 'center', paddingLeft: 10 },
   glyphs: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
   dropArea: { borderWidth: 2, borderStyle: 'dashed', borderRadius: 24, alignItems: 'center', justifyContent: 'center', zIndex: 4 },

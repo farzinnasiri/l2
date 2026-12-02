@@ -191,7 +191,7 @@ export function RoleplayCallView({ session, messages, language, underOverlayHead
         <Label variant="caption" color={colors.accent}>Practice Call</Label>
         <Label variant="title">{name}</Label>
         {!!role && <Label variant="muted">{role}</Label>}
-        {session.scenario?.title && session.scenario.title !== name && <Label>{session.scenario.title}</Label>}
+        {!!session.scenario?.title && session.scenario.title !== name && <Label>{session.scenario.title}</Label>}
         <Label variant="caption" style={[callStyles.badge, { backgroundColor: colors.mutedSurface }]}>
           {supportOptions.find(option => option.id === (session.request.difficulty ?? 'adaptive'))?.label}
         </Label>
@@ -315,7 +315,7 @@ const callStyles = StyleSheet.create({
   stage: { gap: 16 },
   identity: { alignItems: 'center', gap: 6 },
   center: { textAlign: 'center' },
-  badge: { borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10, marginTop: 4 },
+  badge: { borderRadius: 12, paddingVertical: 4, paddingHorizontal: 10, marginTop: 4 },
   halo: { padding: 5, borderRadius: 48, borderWidth: 1, marginBottom: 4 },
   avatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
   timer: { fontVariant: ['tabular-nums'] },

@@ -33,14 +33,14 @@ export function TermIconAction({ icon: Icon, label, onPress, color, background, 
   );
 }
 
-export function TermCompanion({ label, onPress, expression = "neutral", disabled, lower }: {
-  label: string; onPress: () => void; expression?: L2Expression; disabled?: boolean; lower?: boolean;
+export function TermCompanion({ label, onPress, expression = "neutral", disabled, lower, suspended }: {
+  label: string; onPress: () => void; expression?: L2Expression; disabled?: boolean; lower?: boolean; suspended?: boolean;
 }) {
   const surface = useCoachSurface();
   const showingCoach = surface?.open && surface.request.surface.kind === (lower ? "term" : "term_library");
   return <ContextualCompanionFace label={label} expression={expression} open={!!showingCoach}
     onPress={onPress} onClose={() => { if (showingCoach) dismissCoachSurface(); }}
-    docked={!lower} disabled={disabled} mobilePlacement={lower ? "lower" : "upper"} mobileSize={60} />;
+    docked={!lower} disabled={disabled} suspended={suspended} mobilePlacement={lower ? "lower" : "upper"} mobileSize={60} />;
 }
 
 export function TermDeleteSheet({ term, open, onClose, onRemoved }: {
@@ -88,7 +88,7 @@ export function TermDeleteSheet({ term, open, onClose, onRemoved }: {
     <Sheet open={open} onClose={close} title={title} variant="dialog" maxWidth={512} dismissible={!busy}>
       <Label variant="muted">
         {journey
-          ? "It leaves your Library. Your Everyday 1000 Journey progress is kept."
+          ? "It leaves your Library. Your Everyday 1000 progress is kept."
           : "Its meanings, notes and review history are deleted. This can’t be undone."}
       </Label>
       {error && <View accessibilityRole="alert"><Label color={colors.danger}>Couldn’t delete this Term. Try again.</Label></View>}

@@ -276,7 +276,7 @@ export function ReadingImport({ open, learningProfileId, onImported, onClose, on
             )}
           </View>
         )}
-        {(text || photos.length > 0 || pdf.length > 0) && <Button label="Clear draft" variant="ghost" disabled={!!busy} onPress={resetImport} />}
+        {!!(text || photos.length > 0 || pdf.length > 0) && <Button label="Clear draft" variant="ghost" disabled={!!busy} onPress={resetImport} />}
         {!!error && <View accessibilityLiveRegion="polite"><Label color={colors.danger}>{error}</Label></View>}
       </>}
     </Sheet>
@@ -366,9 +366,9 @@ const styles = StyleSheet.create({
   choices: { flexDirection: 'row', gap: 8 },
   choice: { flex: 1, minHeight: 80, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 8 },
   fields: { gap: 8 },
-  fileChoice: { flexGrow: 1, minHeight: 48, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 6 },
+  fileChoice: { flexGrow: 1, minHeight: 48, borderWidth: 1, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 6 },
   actionLabel: { fontFamily: 'Inter-SemiBold', fontSize: 14, lineHeight: 20 },
-  input: { borderWidth: 1, borderRadius: 10, padding: 14, minHeight: 208, textAlignVertical: 'top', fontFamily: 'Inter-Regular', fontSize: 16 },
+  input: { borderWidth: 1, borderRadius: 12, padding: 14, minHeight: 208, textAlignVertical: 'top', fontFamily: 'Inter-Regular', fontSize: 16 },
   count: { textAlign: 'right' },
   photos: { padding: 12, borderRadius: 12 },
   photoHeading: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
   photoRow: { gap: 8 },
   photoItem: { alignItems: 'center', gap: 2 },
   photoActions: { flexDirection: 'row' },
-  preview: { width: 56, height: 80, borderRadius: 6 },
+  preview: { width: 56, height: 80, borderRadius: 8 },
   page: { position: 'absolute', bottom: 4, right: 4, width: 20, lineHeight: 20, textAlign: 'center', borderRadius: 10, fontSize: 10, overflow: 'hidden' },
   processing: { gap: 20 },
   scan: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },

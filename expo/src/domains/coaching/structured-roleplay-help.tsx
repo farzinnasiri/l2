@@ -165,7 +165,7 @@ export function useRoleplayHelp({ id, draft, prompt, turnCount, disabled, canRea
           {panel === 'review_summary' && explanations.length > 0 && !ask.busy && <Label variant="muted">Your explanation request is waiting.</Label>}
           {ask.busy && <Label variant="muted" accessibilityLiveRegion="polite">L2 is replying…</Label>}
           <StructuredError message={ask.error} />
-          {panel === 'coach' && ask.error && coachRequest && !coachRequest.toolType && <Button label="Try again"
+          {panel === 'coach' && !!ask.error && coachRequest && !coachRequest.toolType && <Button label="Try again"
             variant="secondary" disabled={disabled || ask.busy} onPress={() => sendQuestion(coachRequest.content, false)} />}
           {reviewTools.filter(tool => tool.type === panel && ask.error && coachRequest?.toolType === tool.type).map(tool =>
             <Button key={tool.type} label="Try again" variant="secondary" disabled={disabled || ask.busy} onPress={() => { if (coachRequest) sendReviewRequest(coachRequest.content, tool.type); }} />)}

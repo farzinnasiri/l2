@@ -325,7 +325,7 @@ export function ExaminationRecording({ response, onChange, onBusyChange, disable
             ? `${Math.round(response.audioSeconds)}s recorded` : `Up to ${recordingLimitSeconds / 60} minutes`}</Label>
         )}
       </View>
-      {!busy && !recording.isRecording && previewSource && (Platform.OS === "web" ? (
+      {!busy && !recording.isRecording && !!previewSource && (Platform.OS === "web" ? (
         <audio ref={webPreview} controls preload="metadata" src={previewSource} aria-label="Your recorded answer"
           style={{ width: "100%", height: 44 }} />
       ) : (

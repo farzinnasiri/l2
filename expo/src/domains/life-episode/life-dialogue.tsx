@@ -137,7 +137,7 @@ export function LifeDialogue({ game, state, dialogue, overlay, showVenue, coachO
         <SaveButton game={game} line={{ text: note.better, translation: note.why }} context={note.learnerSaid} source={source} />
       </View>}
       {!canTalk && <Label variant="muted">Live dialogue is available during your Coach time. You can still explore the Borgo.</Label>}
-      {game.turnError && <View style={styles.inline}>
+      {!!game.turnError && <View style={styles.inline}>
         <Label variant="caption" color={p.danger} style={styles.identity} accessibilityLiveRegion="polite">{game.turnError}</Label>
         <Button label="Retry" variant="secondary" disabled={busy || !canTalk} onPress={() => {
           void game.retryTurn().then(sent => {
@@ -145,7 +145,7 @@ export function LifeDialogue({ game, state, dialogue, overlay, showVenue, coachO
           });
         }} />
       </View>}
-      {game.speech.playbackError && <Label variant="caption" accessibilityLiveRegion="polite" color={p.danger}>{game.speech.playbackError}</Label>}
+      {!!game.speech.playbackError && <Label variant="caption" accessibilityLiveRegion="polite" color={p.danger}>{game.speech.playbackError}</Label>}
       {hasVenueActions && dialogue.channel === 'in_person' && <View style={styles.inline}>
         <Button label={`Venue actions · ${venue.name}`} variant="secondary" disabled={busy} onPress={() => { close(); showVenue(); }} />
       </View>}
@@ -166,7 +166,7 @@ export function LifeDialogue({ game, state, dialogue, overlay, showVenue, coachO
       </ScrollView>}
       {showAccents && <View style={styles.inline}>{accents.map(accent => <Button label={accent} key={accent} variant="secondary"
         style={styles.accent} disabled={!canReply} onPress={() => insert(accent, true)} />)}</View>}
-      {dictation.recordingError && <Label variant="caption" color={p.danger} accessibilityLiveRegion="polite">{dictation.recordingError}</Label>}
+      {!!dictation.recordingError && <Label variant="caption" color={p.danger} accessibilityLiveRegion="polite">{dictation.recordingError}</Label>}
       {dictation.transcribing && <Label variant="caption">Transcribing…</Label>}
       <View style={styles.inline}>
         <TextInput ref={input} value={draft} onChangeText={setDraft} accessibilityLabel="Reply in Italian" placeholder={dialogue.channel === 'phone' && !dialogue.turn ? 'Pronto?' : 'Rispondi in italiano…'}
@@ -199,7 +199,7 @@ function LifeLine({ line, phone, source, game }: { line: LifeText & { speakerId:
     <View style={styles.inline}>
       <IconButton icon={Volume2} label="Play this line" disabled={game.dictation.recording || game.dictation.transcribing}
         onPress={() => game.playLine(line, phone)} />
-      {line.translation && <IconButton icon={Languages} label={translated ? 'Hide English translation' : 'Show English translation'}
+      {!!line.translation && <IconButton icon={Languages} label={translated ? 'Hide English translation' : 'Show English translation'}
         selected={translated} onPress={() => setTranslated(value => !value)} />}
       <SaveButton game={game} line={line} context={line.text} source={source} />
     </View>
@@ -222,7 +222,7 @@ const styles = StyleSheet.create({
   messages: { padding: 12, gap: 9 },
   goal: { padding: 10, borderRadius: 12, gap: 4 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  bubble: { borderRadius: 14, paddingHorizontal: 11, paddingTop: 8, paddingBottom: 4, alignSelf: 'flex-start', maxWidth: '96%' },
+  bubble: { borderRadius: 12, paddingHorizontal: 11, paddingTop: 8, paddingBottom: 4, alignSelf: 'flex-start', maxWidth: '96%' },
   mine: { alignSelf: 'flex-end', paddingBottom: 8 },
   pending: { gap: 6 },
   smallButton: { minHeight: 38, paddingHorizontal: 7, alignSelf: 'flex-start' },

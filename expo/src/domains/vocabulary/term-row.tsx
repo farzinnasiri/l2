@@ -1,47 +1,37 @@
 import { useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
 import { Star, Trash2 } from "lucide-react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
-import Animated, { cancelAnimation, FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, { cancelAnimation, FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { Doc } from "@backend/_generated/dataModel";
 import { FEATURES } from "@l2/constants/features";
 import { everydayBand } from "@l2/domains/vocabulary/everyday-journey";
-import { normalizeTermLabel, normalizeTermLabels, termHasLabel } from "@l2/domains/vocabulary/labels";
 import { Card, Label, useColors } from "@/components/ui";
-import { motionTiming } from "@/theme/motion";
+import { motionTiming, project, rubberband, spring } from "@/theme/motion";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
 import { LevelProgressRing, TERM_STATUSES, formatReviewCount, termStatusColor } from "./level-progress-ring";
 import { PronunciationButton } from "./pronunciation-button";
-import { CoachButton, TERM_COACH_PROMPTS } from "./vocabulary-controls";
 
 const SWIPE_DISTANCE = 80;
 const SWIPE_COMMIT = 60;
 const SWIPE_TAP_GUARD = 50;
 const TermLinkTarget = Platform.OS === "web" ? View : Pressable;
-const rowLayout = LinearTransition.duration(motionTiming("ui").duration).easing(motionTiming("ui").easing);
 const rowEntry = FadeIn.duration(motionTiming("fast").duration).easing(motionTiming("fast").easing);
 const rowExit = FadeOut.duration(motionTiming("press").duration).easing(motionTiming("press").easing);
 
-export function TermRow({ term, wide, animate, onFavorite, onLabels, onDelete, onError }: {
+export function TermRow({ term, wide, onFavorite, onDelete }: {
   term: Doc<"terms">;
   wide: boolean;
-  animate: boolean;
   onFavorite: (term: Doc<"terms">) => Promise<void>;
-  onLabels: (term: Doc<"terms">, labels: string[]) => Promise<boolean>;
   onDelete: (term: Doc<"terms">) => void;
-  onError: (message: string) => void;
 }) {
   const p = useColors();
   const play = useInteractionSound();
   const reduced = useReducedMotion();
   const [swiped, setSwiped] = useState<"favorite" | "delete" | null>(null);
-  const [labelDraft, setLabelDraft] = useState("");
-  const [labelFocused, setLabelFocused] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [linkFocused, setLinkFocused] = useState(false);
-  const writing = useRef(false);
   const offset = useSharedValue(0);
   const swipeOrigin = useSharedValue(0);
   const dragging = useSharedValue(false);
@@ -55,22 +45,22 @@ export function TermRow({ term, wide, animate, onFavorite, onLabels, onDelete, o
   }));
   const recentlySwiped = () => dragging.get() || Date.now() - lastSwipe.current < SWIPE_TAP_GUARD;
 
-  function settle(next: typeof swiped) {
+  function settle(next: typeof swiped, velocity = 0) {
     setSwiped(next);
     const destination = next === "favorite" ? SWIPE_DISTANCE : next === "delete" ? -SWIPE_DISTANCE : 0;
-    offset.set(reduced ? destination : withSpring(destination, { duration: 250, dampingRatio: 0.9 }));
+    offset.set(reduced ? destination : withSpring(destination, { ...spring.snap, velocity }));
   }
 
-  function finishSwipe(canceled: boolean, translation: number) {
+  function finishSwipe(canceled: boolean, projected: number, velocity: number) {
     lastSwipe.current = Date.now();
-    const next = canceled ? swiped : translation > SWIPE_COMMIT ? "favorite" : translation < -SWIPE_COMMIT ? "delete" : null;
-    if (next && !canceled) play("interaction.subtle");
-    settle(next);
+    const next = canceled ? swiped : projected > SWIPE_COMMIT ? "favorite" : projected < -SWIPE_COMMIT ? "delete" : null;
+    if (next && next !== swiped && !canceled) play("interaction.subtle");
+    settle(next, velocity);
     dragging.set(false);
   }
 
   const pan = usePanGesture({
-    enabled: !labelFocused && !saving, activeOffsetX: [-12, 12], failOffsetY: [-10, 10], maxPointers: 1,
+    activeOffsetX: [-12, 12], failOffsetY: [-10, 10], maxPointers: 1,
     onActivate: () => {
       "worklet";
       cancelAnimation(offset);
@@ -79,45 +69,24 @@ export function TermRow({ term, wide, animate, onFavorite, onLabels, onDelete, o
     },
     onUpdate: ({ translationX }) => {
       "worklet";
-      offset.set(Math.max(-SWIPE_DISTANCE, Math.min(SWIPE_DISTANCE, swipeOrigin.get() + translationX)));
+      const next = swipeOrigin.get() + translationX;
+      const past = Math.abs(next) - SWIPE_DISTANCE;
+      offset.set(past > 0 ? Math.sign(next) * (SWIPE_DISTANCE + rubberband(past, SWIPE_DISTANCE)) : next);
     },
-    onDeactivate: ({ canceled, translationX }) => {
+    onDeactivate: ({ canceled, velocityX }) => {
       "worklet";
-      scheduleOnRN(finishSwipe, !!canceled, translationX);
+      scheduleOnRN(finishSwipe, !!canceled, offset.get() + project(velocityX), velocityX);
     },
   });
-
-  async function addLabel() {
-    if (writing.current || !labelDraft.trim()) return;
-    const value = normalizeTermLabel(labelDraft);
-    if (!value) {
-      onError("Use a shorter label.");
-      return;
-    }
-    const labels = normalizeTermLabels([...(term.labels ?? []), value]);
-    if (!termHasLabel(labels, value)) {
-      onError("This Term has reached its label limit. Edit it to replace a label.");
-      return;
-    }
-    writing.current = true;
-    setSaving(true);
-    try {
-      if (await onLabels(term, labels)) setLabelDraft("");
-    } finally {
-      writing.current = false;
-      setSaving(false);
-    }
-  }
 
   const favoriteLabel = term.favorite ? `Remove ${term.term} from favorites` : `Add ${term.term} to favorites`;
   const deleteLabel = term.catalogTrack === "everyday_1000" ? `Remove ${term.term} from Library` : `Delete ${term.term}`;
   const catalogBand = term.catalogTrack === "everyday_1000" && term.catalogPriority
     ? everydayBand(term.catalogPriority).label : null;
-  const showCoach = FEATURES.CONVERSATION_FOCUS_ENABLED && FEATURES.OMNIPRESENT_COACH_AI_ENABLED;
   const fixedActions = reduced && swiped;
   const rowUnavailable = Boolean(swiped);
   return (
-    <Animated.View layout={reduced ? undefined : rowLayout} entering={animate ? rowEntry : undefined} exiting={rowExit}
+    <Animated.View
       style={styles.row}>
       <Animated.View pointerEvents={swiped === "favorite" && !reduced ? "auto" : "none"}
         style={[styles.swipe, { left: 0, backgroundColor: p.warning }, favoriteStyle]}>
@@ -164,27 +133,16 @@ export function TermRow({ term, wide, animate, onFavorite, onLabels, onDelete, o
                 {term.meanings[0]?.translation || "No translation"}
                 {term.meanings.length > 1 && <Text style={{ fontSize: 12, color: p.accent }}>{`  +${term.meanings.length - 1} more`}</Text>}
               </Text>
-              <View style={styles.labels} pointerEvents="box-none">
+              {(catalogBand || !!term.labels?.length) && <View style={styles.labels} pointerEvents="none">
                 {catalogBand && <Text numberOfLines={1} pointerEvents="none"
                   style={[styles.tag, { color: p.accent, backgroundColor: p.accent + "14", borderColor: p.accent + "33" }]}>
                   Everyday 1000 · {catalogBand}
                 </Text>}
                 {term.labels?.map(label => <Text key={label} numberOfLines={1} pointerEvents="none"
                   style={[styles.tag, { color: p.muted, backgroundColor: p.mutedSurface }]}>{label}</Text>)}
-                <TextInput accessibilityLabel={`Add a label to ${term.term}`} placeholder="+ Label"
-                  placeholderTextColor={p.muted} returnKeyType="done" value={labelDraft} onChangeText={setLabelDraft}
-                  onFocus={() => setLabelFocused(true)} onBlur={() => setLabelFocused(false)} onSubmitEditing={() => void addLabel()}
-                  editable={!saving && !rowUnavailable} enterKeyHint="done"
-                  style={[styles.labelField, { color: p.muted, borderColor: labelFocused ? p.focus : "transparent", backgroundColor: labelFocused ? p.background : "transparent" }]} />
-              </View>
+              </View>}
             </View>
             <View style={[styles.actions, wide && styles.actionsWide]} pointerEvents="box-none">
-              {showCoach && (
-                <CoachButton learningProfileId={term.learningProfileId} surface={{ kind: "term", termId: term._id }}
-                  contextLabel={term.term} prompt={{ ...TERM_COACH_PROMPTS[2], message: "Help me use this term naturally." }}
-                  prompts={TERM_COACH_PROMPTS} placeholder="Ask about this term…" label={`Talk with L2 about ${term.term}`}
-                  disabled={rowUnavailable} canOpen={() => !recentlySwiped()} compact sendOnOpen />
-              )}
               {wide && <View style={styles.status} pointerEvents="none" aria-hidden>
                 <Label color={term.status === 1 ? p.onWarningSoft : termStatusColor(term.status, p)} style={styles.statusLabel}>{TERM_STATUSES[term.status]}</Label>
                 <Label color={p.muted} style={styles.reviews}>{formatReviewCount(term.reviewCount)}</Label>
@@ -221,8 +179,6 @@ const styles = StyleSheet.create({
   labels: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4, marginTop: 6 },
   tag: { fontFamily: "Inter-SemiBold", fontSize: 11, lineHeight: 16, maxWidth: "100%",
     paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: "transparent" },
-  labelField: { width: 80, maxWidth: "100%", minHeight: 24, borderRadius: 12, borderWidth: 1,
-    fontFamily: "Inter-Regular", fontSize: 11, paddingVertical: 2, paddingHorizontal: 8 },
   actions: { flexDirection: "row", alignItems: "center", gap: 4 },
   actionsWide: { gap: 12 },
   status: { alignItems: "flex-end" },

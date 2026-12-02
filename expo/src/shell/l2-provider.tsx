@@ -2,7 +2,8 @@ import { useAuth, useUser } from '@clerk/expo';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { Platform } from 'react-native';
+import { useSystemColorScheme } from '@/theme/color-scheme';
 import { api } from '@backend/_generated/api';
 import type { LanguageCode } from '@l2/domains/learning-profile/languages';
 import { ExaminationDrafts } from '@/domains/assessment/examination-drafts';
@@ -50,7 +51,7 @@ export function L2Provider({ children }: { children: ReactNode }) {
   const settings = useQuery(api.domains.identity.settings_interface.get, user ? {} : 'skip');
   const createProfile = useMutation(api.domains.learning_profile.interface.create);
   const setActive = useMutation(api.domains.learning_profile.interface.setActive);
-  const system = useColorScheme();
+  const system = useSystemColorScheme();
   const [preview, setSettingsPreview] = useState<SettingsPreview | null>(null);
   const [synced, setSynced] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);

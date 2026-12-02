@@ -60,7 +60,7 @@ function launchLabel(launch?: CardLaunch | ActivityLaunch) {
     case 'life': return 'Borgo Life';
     case 'practice': return 'Practice';
     case 'guided_learning': return 'Learn with L2';
-    case 'activity': return 'Learning Activity';
+    case 'activity': return 'Activity';
     default: return undefined;
   }
 }
@@ -231,7 +231,7 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
       const steps = progress?.totalSteps ?? challenge?.steps?.length;
       const continuing = phase === 'applied' || progress?.status === 'active' || progress?.status === 'paused';
       content = <>
-        {challenge?.summary && <Label variant="muted">{challenge.summary}</Label>}
+        {!!challenge?.summary && <Label variant="muted">{challenge.summary}</Label>}
         {steps && catalog ? <Label variant="caption">{progress?.completedSteps ?? 0} of {steps} steps completed</Label> : null}
         {progress?.status === 'completed' ? <Confirmation>Challenge completed</Confirmation> :
           active ? <Button label={continuing ? 'Continue' : 'Join challenge'} disabled={!canApply || !catalog} onPress={primary} />
@@ -257,7 +257,7 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
   return <Card style={[styles.card, phase === 'withdrawn' && styles.dismissed]}>
     <View style={styles.heading}>
       <Label variant="heading">{card.title}</Label>
-      {subtitle && <Label variant="muted" numberOfLines={card.template === 'session_launch' ? 1 : undefined}>{subtitle}</Label>}
+      {!!subtitle && <Label variant="muted" numberOfLines={card.template === 'session_launch' ? 1 : undefined}>{subtitle}</Label>}
     </View>
     {content ?? <Label variant="muted">This card is unavailable.</Label>}
     {busy && <View style={styles.status} accessibilityLiveRegion="polite">
@@ -287,11 +287,11 @@ function PlanChanges({ proposed, current }: { proposed: PlanningDraft; current?:
   const rows = [
     { label: 'Goals', before: current && activeGoals(current), next: activeGoals(proposed) },
     { label: 'Commitments', before: current && commitments(current), next: commitments(proposed) },
-    { label: 'Teacher Agreement', before: current && rhythm(current), next: rhythm(proposed) },
+    { label: 'Weekly check-in', before: current && rhythm(current), next: rhythm(proposed) },
   ];
   return rows.filter(row => row.next || row.before).map(({ label, before, next }) => <View key={label} style={styles.heading}>
     <Label variant="caption">{label}</Label>
-    {before && before !== next && <Label variant="muted">Current · {before}</Label>}
+    {!!before && before !== next && <Label variant="muted">Current · {before}</Label>}
     <Label>{!next ? 'None proposed' : before && before !== next ? `Proposed · ${next}` : next}</Label>
   </View>);
 }

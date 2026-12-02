@@ -211,7 +211,7 @@ export function buildCandidates(input: LearningPlanState, options: {
     candidates.push({
       activityId: "practice_overdue",
       family: "retrieval",
-      title: `Review ${Math.min(practiceSize, input.overdueTerms)} Terms that are due`,
+      title: input.overdueTerms === 1 ? "Review the word that’s due" : `Review ${Math.min(practiceSize, input.overdueTerms)} words that are due`,
       detail: "A quick recall round so they stick.",
       reasonCode: "terms_due",
       launch: { kind: "practice", mode: "smart", size: practiceSize, sessionPurpose: "Recover due vocabulary" },
@@ -226,7 +226,7 @@ export function buildCandidates(input: LearningPlanState, options: {
     candidates.push({
       activityId: "practice_hardest",
       family: "retrieval",
-      title: "Practice the Terms you find hardest",
+      title: "Practice the words you find hardest",
       detail: "Another go at the words that keep slipping.",
       reasonCode: "hard_terms",
       launch: { kind: "practice", mode: "hardest", size: practiceSize, sessionPurpose: "Repair difficult vocabulary" },
@@ -241,7 +241,7 @@ export function buildCandidates(input: LearningPlanState, options: {
     candidates.push({
       activityId: "practice_newest",
       family: "retrieval",
-      title: "Practice your newest Terms",
+      title: "Practice your newest words",
       detail: "Use them while you still remember where you found them.",
       reasonCode: "fresh_terms",
       launch: { kind: "practice", mode: "newest", size: practiceSize, sessionPurpose: "Stabilize recent vocabulary" },

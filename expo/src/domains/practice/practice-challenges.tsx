@@ -10,7 +10,7 @@ import { createWideEvent } from '@l2/platform/observability/wide-events';
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { useLearningDate } from '@/domains/learning-plan/use-learning-clock';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
-import { EverydayJourneyCard } from './everyday-journey-card';
+import { EverydayJourneyCard } from '@/domains/vocabulary/everyday-journey-card';
 
 type Challenge = FunctionReturnType<typeof api.domains.learning_plan.challenges_interface.listChallenges>['authored'][number];
 
@@ -22,10 +22,11 @@ const channelLabels = {
 
 export function challengeProgressLabel(challenge: Challenge) {
   const unit = challenge.kind === 'exchanges' ? 'exchanges' : 'steps';
-  return `${challenge.completedSteps} / ${challenge.totalSteps} ${unit}`;
+  return `${challenge.completedSteps} of ${challenge.totalSteps} ${unit}`;
 }
 
-export function LibraryChallengesTab({ learningProfileId, challengeKey }: {
+/** Challenges in the Practice tab, with Everyday 1000 first. */
+export function PracticeChallenges({ learningProfileId, challengeKey }: {
   learningProfileId: Id<'learningProfiles'>;
   challengeKey?: string;
 }) {
@@ -43,10 +44,10 @@ export function LibraryChallengesTab({ learningProfileId, challengeKey }: {
   return <>
     {featured && <ChallengeCard key={featured.challengeKey} challenge={featured} learningProfileId={learningProfileId} style={cardStyle} />}
     {FEATURES.EVERYDAY_1000_ENABLED && <EverydayJourneyCard journey={journey} learningProfileId={learningProfileId} style={cardStyle} />}
-    {!catalog && <Label variant="muted">Loading Challenges…</Label>}
+    {!catalog && <Label variant="muted">Loading challenges…</Label>}
     {authored.filter(challenge => challenge !== featured).map(challenge =>
       <ChallengeCard key={challenge.challengeKey} challenge={challenge} learningProfileId={learningProfileId} style={cardStyle} />)}
-    {catalog && !authored.length && !FEATURES.EVERYDAY_1000_ENABLED && <Label variant="muted">No Challenges available yet.</Label>}
+    {catalog && !authored.length && !FEATURES.EVERYDAY_1000_ENABLED && <Label variant="muted">No challenges yet.</Label>}
   </>;
 }
 
@@ -81,13 +82,13 @@ function ChallengeCard({ challenge, learningProfileId, style }: {
       const next = status === 'active' ? challenge : await enroll({ learningProfileId, challengeKey: challenge.challengeKey });
       event.success().emit();
       if (next.currentStepKey && mounted.current && navigation.isFocused()) {
-        router.push({ pathname: '/home', params: {
-          challengeKey: next.challengeKey, challengeEdition: String(next.edition), challengeStep: next.currentStepKey,
+        router.push({ pathname: '/chat', params: {
+          fromHome: '1', challengeKey: next.challengeKey, challengeEdition: String(next.edition), challengeStep: next.currentStepKey,
         } });
       }
     } catch {
       play('notification.error');
-      setError('Couldn’t open this Challenge. Try again.');
+      setError('Couldn’t open this challenge. Try again.');
       event.failure('Challenge launch failed').emit();
     } finally {
       pending.current = false;
@@ -107,7 +108,7 @@ function ChallengeCard({ challenge, learningProfileId, style }: {
     {error ? <Label color={colors.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
     <View style={styles.footer}>
       <View style={styles.progress}>
-        {status === 'active' && challenge.currentStepTitle && <Label style={styles.step}>{challenge.currentStepTitle}</Label>}
+        {status === 'active' && !!challenge.currentStepTitle && <Label style={styles.step}>{challenge.currentStepTitle}</Label>}
         <Label variant="caption">{challengeProgressLabel(challenge)}</Label>
       </View>
       {status === 'completed'

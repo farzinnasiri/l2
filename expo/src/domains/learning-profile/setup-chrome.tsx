@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronLeft, Pencil, Save, X } from 'lucide-react-native';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { IconButton, Label, useColors } from '@/components/ui';
@@ -76,13 +77,13 @@ export function SetupChrome({ children, page, title, subtitle, kicker, progress,
   const p = useColors();
   const progressValue = progress ? Math.round(progress.step / progress.total * 100) : 0;
   return <KeyboardAvoidingView style={[styles.fill, { backgroundColor: p.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    {(onCancel || editing || progress) && <View style={[styles.bar, { borderBottomColor: p.border }]}>
+    {!!(onCancel || editing || progress) && <View style={[styles.bar, { borderBottomColor: p.border }]}>
       <View style={styles.barInner}>
         {onCancel && !progress && <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }}
           style={styles.action} onPress={onCancel}>
           <X color={p.muted} size={16} /><Label variant="caption">Cancel</Label>
         </Pressable>}
-        {editing && <Label style={styles.editorTitle} variant="caption">{editing}</Label>}
+        {!!editing && <Label style={styles.editorTitle} variant="caption">{editing}</Label>}
         {progress && <View style={styles.progress} accessibilityRole="progressbar"
           accessibilityLabel="Learning Profile setup" accessibilityValue={{ min: 0, max: progress.total, now: progress.step, text: `Step ${progress.step} of ${progress.total}` }}>
           <View style={[styles.track, { backgroundColor: p.mutedSurface }]}>
@@ -94,7 +95,7 @@ export function SetupChrome({ children, page, title, subtitle, kicker, progress,
           style={styles.action} onPress={onCancel}>
           <X color={p.muted} size={16} /><Label variant="caption">Cancel setup</Label>
         </Pressable>}
-        {editing && <Pressable accessibilityRole="button" disabled={disabled || busy} accessibilityState={{ disabled: disabled || busy }}
+        {!!editing && <Pressable accessibilityRole="button" disabled={disabled || busy} accessibilityState={{ disabled: disabled || busy }}
           style={[styles.action, styles.editSave, { backgroundColor: p.accent, opacity: disabled || busy ? 0.45 : 1 }]}
           onPress={onPrimary}>
           <Save size={16} color={p.onAccent} /><Label variant="caption" color={p.onAccent}>{primary}</Label>
@@ -106,9 +107,9 @@ export function SetupChrome({ children, page, title, subtitle, kicker, progress,
       <ScrollView key={page} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
         style={styles.fill} contentContainerStyle={styles.content}>
         <View style={styles.titleGroup}>
-          {kicker && <Label variant="muted" style={[styles.center, styles.kicker]}>{kicker}</Label>}
+          {!!kicker && <Label variant="muted" style={[styles.center, styles.kicker]}>{kicker}</Label>}
           <Label variant="title" accessibilityLiveRegion="polite" style={styles.center}>{title}</Label>
-          {subtitle && <Label variant="muted" style={styles.center}>{subtitle}</Label>}
+          {!!subtitle && <Label variant="muted" style={styles.center}>{subtitle}</Label>}
         </View>
         {children}
       </ScrollView>

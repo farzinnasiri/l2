@@ -17,7 +17,7 @@ export type ActivityEntry = { id: Id<'masteryMissions'>; launch: CoachLearningAc
 export const structuredTitles = {
   roleplay: 'Roleplay',
   guided_learning: 'Learn with L2',
-  scene_description: 'Describe a Scene',
+  scene_description: 'Describe a scene',
   speaking: 'Speak with L2',
 } satisfies Record<StructuredMode, string>;
 

@@ -74,7 +74,7 @@ export function ReadingTile({ title, hook, medium, minutes, progress, complete, 
               </>
             )}
           </View>
-          {hook && (
+          {!!hook && (
             <Text pointerEvents="none" numberOfLines={2} style={[styles.hook, { color: colors.muted }]}>💡 {hook}</Text>
           )}
           <View pointerEvents="box-none" style={styles.metadata}>
@@ -86,7 +86,7 @@ export function ReadingTile({ title, hook, medium, minutes, progress, complete, 
               <Clock size={14} color={colors.muted} />
               <Label style={[styles.metaText, { color: colors.muted }]}>{minutes} min</Label>
             </View>
-            {source && <>
+            {!!source && <>
               <View pointerEvents="none"><Label variant="caption" style={styles.dot}>•</Label></View>
               <View pointerEvents="none" style={styles.metaItem}>
                 <ExternalLink size={14} color={colors.muted} />
@@ -110,7 +110,7 @@ export function ReadingTile({ title, hook, medium, minutes, progress, complete, 
             <Label color={colors.accent} style={[styles.status, styles.new, { backgroundColor: colors.accentSoft }]}>New</Label>
           )}
         </View>
-        {footerActions && <View pointerEvents="box-none" style={styles.footerActions}>{footerActions}</View>}
+        {!!footerActions && <View pointerEvents="box-none" style={styles.footerActions}>{footerActions}</View>}
       </View>
     </Card>
   );
@@ -129,8 +129,8 @@ const styles = StyleSheet.create({
   metaText: { fontFamily: "Inter-Regular", fontSize: 14, lineHeight: 20 },
   medium: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, fontSize: 11, lineHeight: 16, fontFamily: "Inter-SemiBold" },
   dot: { opacity: 0.5 },
-  progress: { borderRadius: 10, overflow: "hidden" },
-  fill: { height: "100%", borderRadius: 10 },
+  progress: { borderRadius: 12, overflow: "hidden" },
+  fill: { height: "100%", borderRadius: 12 },
   icon: { alignItems: "center", justifyContent: "center" },
   footer: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 20 },
   withActions: { minHeight: 40 },

@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
   groupHeading: { flexDirection: "row", alignItems: "center", gap: 8 },
   groupLabel: { flex: 1, fontFamily: "Inter-Bold" },
   tags: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  tag: { flexDirection: "row", flexWrap: "wrap", gap: 5, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
+  tag: { flexDirection: "row", flexWrap: "wrap", gap: 5, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
   aside: { fontStyle: "italic" },
   actions: { flexDirection: "row", gap: 10 },
   action: { flex: 1 },

@@ -45,7 +45,7 @@ export function useSceneControls(scene: SceneDescriptionSession | undefined) {
     <Pressable accessibilityLabel="Open full scene" accessibilityRole="button" disabled={!imageUrl} onPress={openViewer}
       style={[styles.canvas, { backgroundColor: colors.mutedSurface }]}>
       {image('cover')}
-      {imageUrl && <View pointerEvents="none" style={[styles.maximize, { backgroundColor: colors.card }]}><Maximize2 color={colors.text} size={16} /></View>}
+      {!!imageUrl && <View pointerEvents="none" style={[styles.maximize, { backgroundColor: colors.card }]}><Maximize2 color={colors.text} size={16} /></View>}
     </Pressable>
     <View style={[styles.caption, { borderColor: colors.border }]}>
       <Label variant="caption" style={styles.title}>{title}</Label>

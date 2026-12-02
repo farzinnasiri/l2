@@ -1,6 +1,7 @@
 import { useIsFocused } from "expo-router";
-import { useRef, type ComponentRef, type ReactNode, type RefObject } from "react";
-import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { hideCoachDock, newCoachDockId, showCoachDock } from "@/shell/coach-dock";
 import { GestureDetector } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import type { L2Expression } from "@l2/platform/sensory/model";
@@ -23,7 +24,22 @@ export function ContextualCompanionFace({ label, expression, open, onPress, onCl
   const compact = width < 640;
   const size = compact ? mobileSize : desktopCompanionSize;
   const mobileTop = Math.max(132, height * 0.323);
-  const visible = focused && !suspended && (!compact || !open);
+  // Tab screens on iOS and phone browsers dock the coach above the tab bar
+  // instead of floating it over their rows. Android keeps the floating face
+  // in the corner, where Material puts a screen's main action.
+  const dockable = compact && docked && Platform.OS !== "android";
+  const visible = focused && !suspended && (!compact || !open) && !dockable;
+  const [dockId] = useState(newCoachDockId);
+  const press = useRef(() => {});
+  press.current = () => { if (open) onClose(); else onPress(); };
+  useEffect(() => {
+    if (!dockable || !focused || suspended) return;
+    showCoachDock({ id: dockId, label, expression, open, disabled, press: () => press.current() });
+  }, [disabled, dockId, dockable, expression, focused, label, open, suspended]);
+  useEffect(() => {
+    if (!dockable || !focused || suspended) hideCoachDock(dockId);
+  }, [dockId, dockable, focused, suspended]);
+  useEffect(() => () => hideCoachDock(dockId), [dockId]);
   const suppressPressUntil = useRef(0);
   const { style, gesture, anchor, moving, view } = useCompanionAnchor({
     width, height, size, compact, mobileTop, docked, active: visible,

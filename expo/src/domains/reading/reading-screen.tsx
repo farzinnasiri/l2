@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery } from "convex/react";
 import { AlignLeft, ArrowLeft, Bookmark, BookmarkCheck, Check, ChevronLeft, ChevronRight, ExternalLink, FileText, Headphones, Languages, LayoutList, MessageCircle } from "lucide-react-native";
 import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeOut, ReduceMotion, useReducedMotion } from "react-native-reanimated";
@@ -23,6 +23,7 @@ import { uiLayout } from "@/theme/layout";
 import { motionTiming } from "@/theme/motion";
 import { ReadingIcon, ReadingProgress } from "./reading-tile";
 import { ReadingText } from "./reading-text";
+import { goBack, readingsHref } from '@/shell/navigation';
 
 type Selection = { text: string; context: string };
 
@@ -33,8 +34,6 @@ export function ReadingScreen() {
   const { user, loading, learningProfileId } = useL2();
   return (
     <>
-      <Stack.Screen options={{ headerShown: false, presentation: kind === "lab" ? "card" : "transparentModal",
-        animation: kind === "lab" ? "default" : "none" }} />
       {loading ? <Screen><ActivityIndicator /></Screen>
         : !id || !user || !learningProfileId ? <ReadingUnavailable />
         : kind === "lab"
@@ -84,8 +83,7 @@ function ReadingUnavailable() {
   const router = useRouter();
   return <Screen title="Reading unavailable">
     <Button label="Close Reading" onPress={() => {
-      if (router.canGoBack()) router.back();
-      else router.replace("/feed");
+      goBack(readingsHref);
     }} />
   </Screen>;
 }
@@ -179,8 +177,7 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
   const stopNarration = narration.stop;
   const close = useCallback(() => {
     stopNarration();
-    if (router.canGoBack()) router.back();
-    else router.replace("/feed");
+    goBack(readingsHref);
   }, [router, stopNarration]);
 
   useReaderFocus(back);
@@ -341,7 +338,7 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
                 style={[readerStyles.centerStage, { minHeight: height * 0.5 }]}>
                 <Card variant="raised" style={[readerStyles.centerCard, readerStyles.orientation]}>
                   <Label variant="title" style={readerStyles.startTitle}>{reading.title}</Label>
-                  {reading.hook && <Label variant="muted" style={[readerStyles.centered, readerStyles.hook]}>💡 {reading.hook}</Label>}
+                  {!!reading.hook && <Label variant="muted" style={[readerStyles.centered, readerStyles.hook]}>💡 {reading.hook}</Label>}
                   <Label variant="muted" style={[readerStyles.centered, readerStyles.readTime]}>
                     {readingMinutes(reading.estimatedReadTime)} min read    •    {
                       mode === "sentence" ? `${sentences.length} sentences` : mode === "paragraph" ? `${paragraphs.length} paragraph${paragraphs.length === 1 ? "" : "s"}` : "Full article"
@@ -556,8 +553,7 @@ function LabReader({ session, learningProfileId }: { session: Doc<"readingLabPie
   const allowDiscuss = FEATURES.CONVERSATION_FOCUS_ENABLED && FEATURES.OMNIPRESENT_COACH_AI_ENABLED;
 
   const close = useCallback(() => {
-    if (router.canGoBack()) router.back();
-    else router.replace("/feed");
+    goBack(readingsHref);
   }, [router]);
 
   useReaderFocus(back);

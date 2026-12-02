@@ -1,13 +1,14 @@
-import type { ComponentRef, ComponentType, ReactNode, Ref } from 'react';
-import { useInteractionSound } from '@/platform/audio/interaction-sound';
-import type { SoundRole } from '@l2/platform/sensory/sensory-ui/config/sound-roles';
-import { uiLayout } from '@/theme/layout';
+import { useState, type ComponentRef, type ComponentType, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
-  type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
+  type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
-
+import Animated from 'react-native-reanimated';
+import { useInteractionSound } from '@/platform/audio/interaction-sound';
+import type { SoundRole } from '@l2/platform/sensory/sensory-ui/config/sound-roles';
 import { useColors } from '@/theme/appearance';
+import { cssEasing, duration } from '@/theme/motion';
+import { control, radius, space, type } from '@/theme/tokens';
 
 export { ColorsContext, palette, useColors, type Appearance, type ThemeColor } from '@/theme/appearance';
 
@@ -22,11 +23,41 @@ export function Label({ children, color, style, variant = 'body', ...textProps }
   return (
     <Text {...textProps} accessibilityRole={variant === 'title' || variant === 'heading' ? 'header' : undefined}
       aria-level={variant === 'title' ? 1 : variant === 'heading' ? 2 : undefined}
-      style={[styles.text, styles[variant], { color: color ?? (variant === 'caption' || variant === 'muted' ? colors.muted : colors.text) }, style]}>
+      style={[type[variant], { color: color ?? (variant === 'caption' || variant === 'muted' ? colors.muted : colors.text) }, style]}>
       {children}
     </Text>
   );
 }
+
+/**
+ * Press feedback for button-like controls: a 3% scale on press-in, released
+ * on press-out. Full-width rows use a background highlight instead.
+ */
+export function PressableScale({ children, style, contentStyle, disabled, ...props }: Omit<PressableProps, 'style' | 'children'> & {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  contentStyle?: StyleProp<ViewStyle>;
+  ref?: Ref<ComponentRef<typeof Pressable>>;
+}) {
+  const [pressed, setPressed] = useState(false);
+  // Placement belongs to the touch target; appearance belongs to the part that scales.
+  const flat = StyleSheet.flatten(contentStyle) ?? {};
+  const outer: Record<string, unknown> = {};
+  const inner: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(flat)) (OUTER_KEYS.has(key) ? outer : inner)[key] = value;
+  return (
+    <Pressable {...props} disabled={disabled} pressRetentionOffset={16} style={[outer as ViewStyle, style]}
+      onPressIn={event => { setPressed(true); props.onPressIn?.(event); }}
+      onPressOut={event => { setPressed(false); props.onPressOut?.(event); }}>
+      <Animated.View style={[pressable, inner as ViewStyle, (outer.flex !== undefined || outer.flexGrow !== undefined) && styles.fill,
+        pressed && !disabled && styles.pressed]}>{children}</Animated.View>
+    </Pressable>
+  );
+}
+
+const OUTER_KEYS = new Set(['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'margin', 'marginTop', 'marginBottom',
+  'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical', 'marginStart', 'marginEnd', 'width', 'minWidth', 'maxWidth',
+  'position', 'top', 'bottom', 'left', 'right', 'zIndex']);
 
 export function Button({ label, onPress, disabled, selected, sound, icon: Icon, iconAfter, style, variant = 'primary' }: {
   label: string;
@@ -42,19 +73,20 @@ export function Button({ label, onPress, disabled, selected, sound, icon: Icon, 
   const colors = useColors();
   const play = useInteractionSound();
   const primary = variant === 'primary';
-  const icon = Icon && <Icon size={16} color={primary ? colors.onAccent : colors.text} />;
+  const ink = primary ? colors.onAccent : variant === 'ghost' ? colors.accent : colors.text;
+  const icon = Icon && <Icon size={16} color={ink} />;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, selected }}
+    <PressableScale accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, selected }}
       disabled={disabled} onPress={() => { if (sound) play(sound); onPress(); }}
-      style={({ pressed }) => [styles.button, {
+      contentStyle={[styles.button, {
         borderColor: variant === 'secondary' ? colors.border : 'transparent',
         backgroundColor: primary ? colors.accent : variant === 'secondary' ? colors.card : 'transparent',
-        opacity: disabled ? 0.45 : pressed ? 0.78 : 1,
+        opacity: disabled ? 0.45 : 1,
       }, Icon && styles.iconLabel, style]}>
       {!iconAfter && icon}
-      <Label color={primary ? colors.onAccent : colors.text} style={styles.buttonLabel}>{label}</Label>
+      <Text style={[styles.buttonLabel, { color: ink }]}>{label}</Text>
       {iconAfter && icon}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -70,7 +102,7 @@ export function IconButton({ ref, icon: Icon, label, onPress, disabled, selected
 }) {
   const p = useColors();
   return <Pressable ref={ref} accessibilityRole="button" accessibilityLabel={label}
-    accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress}
+    accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress} hitSlop={4}
     style={({ pressed }) => [styles.iconButton, {
       backgroundColor: pressed || selected ? p.mutedSurface : 'transparent',
       opacity: disabled ? 0.45 : 1,
@@ -79,13 +111,35 @@ export function IconButton({ ref, icon: Icon, label, onPress, disabled, selected
   </Pressable>;
 }
 
+/**
+ * The round control used in screen headers: profile, language, history,
+ * settings, add. One size and one shape across Home, Library and Readings.
+ */
+export function HeaderButton({ ref, icon: Icon, label, onPress, disabled, accented, children, expanded }: {
+  ref?: Ref<ComponentRef<typeof Pressable>>;
+  icon?: ComponentType<{ size: number; color: string }>;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  accented?: boolean;
+  expanded?: boolean;
+  children?: ReactNode;
+}) {
+  const p = useColors();
+  return <PressableScale ref={ref} accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
+    accessibilityState={{ disabled, expanded }} onPress={onPress} hitSlop={2}
+    contentStyle={[styles.headerButton, { borderColor: p.border, backgroundColor: p.card, opacity: disabled ? 0.45 : 1 }]}>
+    {children ?? (Icon && <Icon size={20} color={accented ? p.accent : p.text} />)}
+  </PressableScale>;
+}
+
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
   const colors = useColors();
   return (
     <View style={styles.field}>
       <Label variant="caption">{label}</Label>
       <TextInput accessibilityLabel={label} placeholderTextColor={colors.muted} {...props}
-        style={[styles.text, styles.input, { color: colors.text, backgroundColor: colors.card, borderColor: colors.border }, props.style]} />
+        style={[type.body, styles.input, { color: colors.text, backgroundColor: colors.card, borderColor: colors.border }, props.style]} />
     </View>
   );
 }
@@ -96,14 +150,14 @@ export function Card({ children, style, variant = 'plain' }: {
   variant?: 'plain' | 'raised' | 'quiet' | 'elevated';
 }) {
   const colors = useColors();
-  return <View style={[styles.card, variant === 'raised' && styles.raisedCard, {
+  return <View style={[styles.card, {
     backgroundColor: variant === 'quiet' ? colors.accentSurface : colors.card,
     borderColor: colors.border,
-  }, variant === 'elevated' && {
-    borderRadius: 24,
+  }, variant === 'raised' && styles.raisedCard, variant === 'elevated' && {
+    borderRadius: radius.xl,
     borderWidth: colors.dark ? 1 : 0,
     boxShadow: colors.dark ? '0 10px 35px #00000033' : '0 10px 35px #1118270d, 0 1px 3px #11182708',
-    padding: 22,
+    padding: space.xl,
   }, style]}>{children}</View>;
 }
 
@@ -116,16 +170,16 @@ export function Screen({ children, scroll = true, title, subtitle }: {
   const colors = useColors();
   const content = (
     <View style={[styles.content, !scroll && styles.fill]}>
-      {(title || subtitle) && <View style={styles.headingGroup}>
-        {title && <Label variant="title">{title}</Label>}
-        {subtitle && <Label variant="muted">{subtitle}</Label>}
+      {!!(title || subtitle) && <View style={styles.headingGroup}>
+        {!!title && <Label variant="title">{title}</Label>}
+        {!!subtitle && <Label variant="muted">{subtitle}</Label>}
       </View>}
       {children}
     </View>
   );
   return scroll ? (
     <ScrollView style={[styles.fill, { backgroundColor: colors.background }]} keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} keyboardDismissMode="interactive"
       contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.scrollContent}>
       {content}
     </ScrollView>
@@ -142,25 +196,30 @@ export function Waiting({ label = 'Loading L2…' }: { label?: string }) {
   );
 }
 
+// Reanimated CSS transition: runs on the UI thread on native and as a CSS transition on web.
+const pressable = {
+  transform: [{ scale: 1 }],
+  transitionProperty: 'transform',
+  transitionDuration: duration.press,
+  transitionTimingFunction: cssEasing.out,
+} as ViewStyle;
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   scrollContent: { flexGrow: 1 },
-  content: { alignSelf: 'center', width: '100%', maxWidth: 760, padding: 20, gap: 16 },
-  headingGroup: { gap: 4 },
-  text: { fontFamily: 'Inter-Regular' },
-  title: { fontFamily: 'Inter-SemiBold', fontSize: 30, lineHeight: 38, letterSpacing: -0.6 },
-  heading: { fontFamily: 'Inter-SemiBold', fontSize: 19, lineHeight: 26 },
-  body: { fontSize: 16, lineHeight: 23 },
-  muted: { fontSize: 14, lineHeight: 21 },
-  caption: { fontSize: 13, lineHeight: 18 },
-  button: { minHeight: 46, paddingHorizontal: 16, paddingVertical: 10, borderWidth: 1, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
-  iconLabel: { flexDirection: 'row', gap: 8 },
-  buttonLabel: { fontFamily: 'Inter-SemiBold', fontSize: 14, textAlign: 'center' },
-  iconButton: { width: uiLayout.iconTarget, height: uiLayout.iconTarget, borderRadius: uiLayout.iconTarget / 2,
-    alignItems: 'center', justifyContent: 'center' },
-  card: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 10 },
-  raisedCard: { borderRadius: uiLayout.cardRadius, boxShadow: '0 1px 3px #0d10131a, 0 1px 2px #0d101312' },
+  content: { alignSelf: 'center', width: '100%', maxWidth: 760, padding: space.lg + space.xs, gap: space.lg },
+  headingGroup: { gap: space.xs },
+  pressed: { transform: [{ scale: 0.97 }] },
+  button: { minHeight: control.min + 2, paddingHorizontal: space.lg, paddingVertical: 10, borderWidth: 1, borderRadius: radius.md,
+    justifyContent: 'center', alignItems: 'center' },
+  iconLabel: { flexDirection: 'row', gap: space.sm },
+  buttonLabel: { ...type.label, fontSize: 15, textAlign: 'center' },
+  iconButton: { width: control.icon, height: control.icon, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  headerButton: { width: control.icon, height: control.icon, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  card: { borderWidth: 1, borderRadius: radius.lg, padding: space.lg, gap: 10 },
+  raisedCard: { boxShadow: '0 1px 3px #0d10131a, 0 1px 2px #0d101312' },
   field: { gap: 6 },
-  input: { minHeight: 48, borderRadius: 12, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 9, fontSize: 16 },
-  waiting: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, padding: 24 },
+  input: { minHeight: control.regular, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: space.md, paddingVertical: 9 },
+  waiting: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.md, padding: space.xl },
 });

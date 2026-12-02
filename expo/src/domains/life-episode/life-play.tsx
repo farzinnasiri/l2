@@ -1,7 +1,8 @@
 import { Redirect, useIsFocused, useRouter } from 'expo-router';
 import { Footprints, MessageCircle } from 'lucide-react-native';
 import { useMemo, useRef, useState, type ComponentRef, type ComponentType } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
 import { FEATURES } from '@l2/constants/features';
 import { characterVenueAtTime, formatGameClock, timeSlotForMinutes } from '@l2/domains/life-episode/clock';
 import type { LifeGameState } from '@l2/domains/life-episode/game-model';
@@ -18,6 +19,7 @@ import { LifeDialogue } from './life-dialogue';
 import { LifeIntro, LifeNavigation, LifePhaseCards, LifeSheets, LifeTopBar, type LifeSheet } from './life-hud';
 import { charactersAt, missionAt, type LifeDestination } from './life-world-model';
 import { useLifeGame, type LifeGame } from './use-life-game';
+import { TabRedirect } from '@/shell/tab-redirect';
 
 export type LifeWorldProps = {
   game: LifeGame;
@@ -40,7 +42,7 @@ type WorldComponent = ComponentType<LifeWorldProps>;
 export function LifePlay({ World, overlay = false }: { World: WorldComponent; overlay?: boolean }) {
   const { loading, profile, learningProfileId, user } = useL2();
   const router = useRouter();
-  if (!FEATURES.LIFE_EPISODE_ENABLED) return <Redirect href="/home" />;
+  if (!FEATURES.LIFE_EPISODE_ENABLED) return <TabRedirect href="/home" />;
   if (loading) return <Waiting label="Opening Life…" />;
   const pack = profile && lifeWorldPackForLanguage(profile.learningLanguage);
   if (!pack || !learningProfileId) return <Screen title="Life" subtitle="Italian pilot">
@@ -159,11 +161,11 @@ function LifeExperience({ game, state, World, navigation, overlay, leave }: {
       }} onMap={openMap} />
     {overlay && <LifeTopBar game={game} state={state} leave={leave} overlay />}
     {!dialogue && <View pointerEvents="box-none" style={overlay ? styles.overlaidHint : styles.hint}>
-      {game.syncError && <View style={[styles.feedback, { backgroundColor: p.card }]}>
+      {!!game.syncError && <View style={[styles.feedback, { backgroundColor: p.card }]}>
         <Label variant="caption" accessibilityLiveRegion="polite">{game.syncError}</Label>
         {game.syncCanRetry && <Button label="Retry" variant="ghost" onPress={game.checkpoint} />}
       </View>}
-      {notice && !activeSheet && <View style={[styles.feedback, { backgroundColor: p.card }]}>
+      {!!notice && !activeSheet && <View style={[styles.feedback, { backgroundColor: p.card }]}>
         <Label variant="caption" accessibilityLiveRegion="polite">{notice}</Label>
       </View>}
       {overlay && exploring && !activeSheet && nearbyCharacter && <View style={[styles.feedback, { backgroundColor: p.card }]}>
@@ -193,5 +195,5 @@ const styles = StyleSheet.create({
   root: { flex: 1, position: 'relative', overflow: 'hidden' },
   hint: { alignItems: 'center' },
   overlaidHint: { position: 'absolute', bottom: 106, left: 8, right: 8, zIndex: 3, alignItems: 'center', gap: 6 },
-  feedback: { flexDirection: 'row', gap: 6, alignItems: 'center', borderRadius: 14, paddingHorizontal: 8, paddingVertical: 2, maxWidth: '95%' },
+  feedback: { flexDirection: 'row', gap: 6, alignItems: 'center', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 2, maxWidth: '95%' },
 });

@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   tile: { flexBasis: 0, flexGrow: 1, minWidth: 0 },
   option: { flex: 1, minHeight: 96, paddingHorizontal: 5, paddingVertical: 11, justifyContent: 'center', alignItems: 'center',
-    gap: 8, borderWidth: 1, borderRadius: 14 },
+    gap: 8, borderWidth: 1, borderRadius: 12 },
   optionWide: { minHeight: 112 },
   icon: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center', boxShadow: '0 1px 2px #1118270c' },
   optionLabel: { fontFamily: 'Inter-SemiBold', textAlign: 'center', fontSize: 12, lineHeight: 16 },

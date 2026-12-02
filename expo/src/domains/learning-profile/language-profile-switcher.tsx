@@ -1,16 +1,23 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { Check, ChevronDown } from 'lucide-react-native';
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useRouter } from 'expo-router';
+import { ChevronDown } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from '@l2/domains/learning-profile/languages';
-import { Sheet, type SheetAnchor } from '@/components/sheet';
+import { ActionMenu } from '@/components/action-menu';
 import { Label, useColors } from '@/components/ui';
+import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
+import { control, radius, space, type } from '@/theme/tokens';
 import { clearLanguageSetupReturn, rememberLanguageSetupReturn } from './language-setup-return';
 
-export function LanguageProfileSwitcher({ showLabel, align = 'end', style, appearance, onSelect, disabled }: {
-  showLabel?: boolean;
-  align?: Extract<SheetAnchor['align'], 'start' | 'end'>;
+/**
+ * Switches the active Learning Profile. In headers it is a round flag button
+ * that matches the other header controls; in forms (`appearance="field"`) it
+ * looks like a picker. Both open the platform menu.
+ */
+export function LanguageProfileSwitcher({ style, appearance, onSelect, disabled }: {
+  /** Kept for callers that positioned the old popover. Menus position themselves. */
+  align?: 'start' | 'end';
   style?: StyleProp<ViewStyle>;
   appearance?: 'field';
   onSelect?: (language: LanguageCode) => void;
@@ -18,29 +25,28 @@ export function LanguageProfileSwitcher({ showLabel, align = 'end', style, appea
 }) {
   const p = useColors();
   const router = useRouter();
+  const play = useInteractionSound();
   const { profile, profiles, loading, setLearningLanguage } = useL2();
-  const trigger = useRef<ComponentRef<typeof Pressable>>(null);
-  const selected = useRef<LanguageCode | null>(null);
-  const [anchor, setAnchor] = useState<SheetAnchor>();
-  const [open, setOpen] = useState(false);
   const [changing, setChanging] = useState(false);
   const [error, setError] = useState(false);
-  useFocusEffect(useCallback(() => () => setOpen(false), []));
+  useEffect(() => {
+    if (!error) return;
+    const timeout = setTimeout(() => setError(false), 4000);
+    return () => clearTimeout(timeout);
+  }, [error]);
   if (!profile) return null;
   const current = profile.learningLanguage;
   const language = LANGUAGES[current];
   const field = appearance === 'field';
-  const unavailable = loading || changing || disabled;
 
-  function settleSelection() {
-    const next = selected.current;
-    selected.current = null;
-    if (!next || next === current || changing) return;
+  function choose(next: LanguageCode) {
+    if (next === current || changing) return;
     if (onSelect) {
       onSelect(next);
       return;
     }
     setChanging(true);
+    setError(false);
     rememberLanguageSetupReturn(current);
     void setLearningLanguage(next).then(result => {
       if (!result) throw new Error('Learning Profile unavailable');
@@ -49,51 +55,41 @@ export function LanguageProfileSwitcher({ showLabel, align = 'end', style, appea
       } else clearLanguageSetupReturn();
     }).catch(() => {
       clearLanguageSetupReturn();
+      play('notification.error');
       setError(true);
-      setOpen(true);
     }).finally(() => setChanging(false));
   }
 
-  return <>
-    <Pressable ref={trigger} accessibilityRole="button" accessibilityLabel={`Switch language. Current language: ${language.label}`}
-      aria-haspopup="dialog" accessibilityState={{ expanded: open, disabled: unavailable }}
-      disabled={unavailable} onPress={() => {
-        setError(false);
-        trigger.current?.measureInWindow((x, y, width, height) => {
-          setAnchor({ x, y, width, height, align });
-          setOpen(true);
-        });
-      }} style={[styles.trigger, field && [styles.field, { backgroundColor: p.background }], style]}>
-      <Label style={field ? styles.optionFlag : styles.flag}>{language.flag}</Label>
-      {(showLabel || field) && <Label numberOfLines={1} style={field ? styles.fieldLabel : styles.language}>{language.label}</Label>}
-      {field && <ChevronDown size={16} color={p.muted} />}
-    </Pressable>
-    <Sheet title="Learning profiles" open={open} onClose={() => setOpen(false)} onClosed={settleSelection}
-      anchor={anchor} anchorWidth={field ? anchor?.width : align === 'start' ? 290 : 232} compact={field} bodyStyle={styles.body}>
-      {LANGUAGE_CODES.map(code => {
+  return <View style={style}>
+    <ActionMenu title="Learning profiles" label={`Switch language. Current language: ${language.label}`}
+      disabled={loading || changing || disabled}
+      items={LANGUAGE_CODES.map(code => {
         const option = profiles.find(item => item.learningLanguage === code);
-        const active = code === current;
-        return <Pressable key={code} accessibilityRole="button" accessibilityState={{ selected: active }}
-          onPress={() => { selected.current = code; setOpen(false); }}
-          style={({ pressed }) => [styles.option, { backgroundColor: pressed ? p.mutedSurface : undefined }]}>
-          <Label style={styles.optionFlag}>{LANGUAGES[code].flag}</Label>
-          <View style={styles.optionName}><Label>{LANGUAGES[code].label}</Label></View>
-          {active ? <Check size={16} color={p.accent} /> : option?.setupStatus !== 'completed' && <Label variant="caption">Set up</Label>}
-        </Pressable>;
+        const setUp = code !== current && option?.setupStatus !== 'completed';
+        return { id: code, title: `${LANGUAGES[code].flag}  ${LANGUAGES[code].label}${setUp ? ' · Set up' : ''}`, checked: code === current };
       })}
-      {error && <Label variant="caption" color={p.danger} accessibilityLiveRegion="polite">Could not switch Learning Language. Try again.</Label>}
-    </Sheet>
-  </>;
+      onSelect={id => choose(id as LanguageCode)}>
+      {field ? <View style={[styles.field, { backgroundColor: p.background, borderColor: p.border }]}>
+        <Label style={styles.flag}>{language.flag}</Label>
+        <Label numberOfLines={1} style={styles.fieldLabel}>{language.label}</Label>
+        <ChevronDown size={16} color={p.muted} />
+      </View> : <View style={[styles.round, { borderColor: p.border, backgroundColor: p.card }]}>
+        <Label style={styles.flag}>{language.flag}</Label>
+      </View>}
+    </ActionMenu>
+    {error && <Label variant="caption" color={p.danger} accessibilityLiveRegion="polite" style={[styles.error, field && styles.fieldError]}>
+      Couldn’t switch. Try again.
+    </Label>}
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  trigger: { minWidth: 44, minHeight: 44, borderRadius: 22, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' },
-  field: { minHeight: 36, borderRadius: 8, paddingHorizontal: 12, gap: 8, boxShadow: '0 1px 2px #0d10131a' },
-  fieldLabel: { flex: 1, fontSize: 14, lineHeight: 20 },
-  flag: { fontSize: 18, lineHeight: 26 },
-  language: { fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 16, flexShrink: 1 },
-  body: { paddingHorizontal: 8, paddingTop: 0, gap: 0 },
-  option: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, borderRadius: 10 },
-  optionFlag: { fontSize: 16 },
-  optionName: { flex: 1 },
+  round: { width: control.icon, height: control.icon, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center', justifyContent: 'center' },
+  field: { minHeight: control.min, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: space.md, gap: space.sm,
+    flexDirection: 'row', alignItems: 'center' },
+  fieldLabel: { ...type.body, flex: 1 },
+  flag: { fontSize: 20, lineHeight: 26 },
+  error: { position: 'absolute', top: control.icon + space.xs, right: 0, width: 180, textAlign: 'right' },
+  fieldError: { position: 'relative', top: 0, width: undefined, textAlign: 'left', marginTop: space.xs },
 });

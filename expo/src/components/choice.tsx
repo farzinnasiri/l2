@@ -22,7 +22,7 @@ export function Choice({ label, detail, selected, onPress, disabled, accessibili
       }]}>
       <View style={styles.copy}>
         <Label>{label}</Label>
-        {detail && <Label variant="caption">{detail}</Label>}
+        {!!detail && <Label variant="caption">{detail}</Label>}
       </View>
       {selected && <Check size={18} color={p.accent} />}
     </Pressable>
@@ -30,6 +30,6 @@ export function Choice({ label, detail, selected, onPress, disabled, accessibili
 }
 
 const styles = StyleSheet.create({
-  choice: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1, borderRadius: 13 },
+  choice: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1, borderRadius: 12 },
   copy: { flex: 1, gap: 3 },
 });

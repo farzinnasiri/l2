@@ -1,3 +1,4 @@
+import { duration as motionDuration, easing as motionEasing } from '@/theme/motion';
 import { useQuery } from 'convex/react';
 import { clearPreloadedSource, preload, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -182,7 +183,7 @@ function BeatCopy({ beat, name, progress = 0, speaking = false }: BeatCopyProps 
     </Animated.View>
     {regions.map((line, index) => {
       const focused = speaking && index === Math.min(active, regions.length - 1);
-      return <Animated.View key={line} entering={reduced ? undefined : FadeInUp.duration(250).delay(index * 90)}
+      return <Animated.View key={line} entering={reduced ? undefined : FadeInUp.duration(motionDuration.surface).easing(motionEasing.out).delay(index * 90)}
         style={{ gap: 6, opacity: speaking && !focused ? 0.55 : 1, padding: 8, borderRadius: 12,
           backgroundColor: focused ? p.accentSoft : 'transparent' }}>
         {beat.id === 'deal' && (index === 0 || index === L2_PROMISES.length) &&
@@ -219,7 +220,7 @@ function CommitmentSeal({ name }: { name: string }) {
       transform: [{ scale: 0.78 + 0.22 * progress }, { rotate: `${-6 * (1 - progress)}deg` }],
     };
   });
-  return <Animated.View accessibilityLiveRegion="assertive" entering={reduced ? undefined : FadeIn.duration(240)}
+  return <Animated.View accessibilityLiveRegion="assertive" entering={reduced ? undefined : FadeIn.duration(motionDuration.surface).easing(motionEasing.out)}
     style={[StyleSheet.absoluteFill, { backgroundColor: p.background, alignItems: 'center', justifyContent: 'center', gap: 24 }]}>
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: 310, height: 310, borderRadius: 155,
       borderColor: p.success, borderWidth: 2 }, ring]} />
@@ -264,7 +265,7 @@ function Narration({ url, beat, name }: BeatCopyProps & { url: string }) {
       progress={duration ? Math.min(1, status.currentTime / duration) : 0} />
     <Button label={status.playing ? 'Pause L2' : 'Hear L2 say this'} variant="secondary"
       onPress={() => { if (status.playing) player.pause(); else void play(); }} />
-    {(error || status.error) && <Label variant="caption" accessibilityLiveRegion="polite">
+    {!!(error || status.error) && <Label variant="caption" accessibilityLiveRegion="polite">
       Narration is unavailable. You can read the promise here.
     </Label>}
   </>;

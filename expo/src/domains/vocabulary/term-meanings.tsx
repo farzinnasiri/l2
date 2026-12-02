@@ -132,7 +132,7 @@ export function TermMeanings({ meanings, onChange, language, disabled, compact, 
       onPress={() => { setAdding(true); play("overlay.expand"); }}
       style={({ pressed }) => [styles.manual, !compact && styles.detailManual, { borderColor: p.border, backgroundColor: pressed ? p.mutedSurface : p.background }]}>
       <Plus size={16} color={p.text} />
-      <Label style={styles.strong}>{compact && !meanings.length ? "Add Translation Manually" : "Add Manually"}</Label>
+      <Label style={styles.strong}>{compact && !meanings.length ? "Add a translation" : "Add a meaning"}</Label>
     </Pressable>}
   </View>;
 }

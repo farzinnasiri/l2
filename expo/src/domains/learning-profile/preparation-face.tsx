@@ -1,3 +1,4 @@
+import { duration as motionDuration, easing as motionEasing } from '@/theme/motion';
 import { View } from 'react-native';
 import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import { Circle, G, Path, Rect, Svg } from 'react-native-svg';
@@ -77,7 +78,7 @@ export function PreparationFace({ expression, size, accessory, colors }: {
       </Svg>
     </View>}
     {accessory && position && <Animated.View key={accessory} pointerEvents="none"
-      entering={reduced ? undefined : FadeInUp.duration(300)}
+      entering={reduced ? undefined : FadeInUp.duration(motionDuration.surface).easing(motionEasing.out)}
       style={{ position: 'absolute', left: position.left * size, top: position.top * size,
         width: position.width * size, height: position.height * size }}>
       {art[accessory]}

@@ -163,7 +163,7 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
       return mounted.current;
     } catch (cause) {
       fail(cause instanceof ConvexError && typeof cause.data === "string"
-        ? cause.data : "Couldn’t save this Term. Check your connection and try again.");
+        ? cause.data : "Couldn’t save this. Check your connection and try again.");
       return false;
     } finally {
       inFlight.current = false;
@@ -197,7 +197,7 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
       surface: { kind: "term", termId: baseline._id },
       contextLabel: term.trim(),
       prompts: TERM_COACH_PROMPTS,
-      placeholder: "Ask about this term…",
+      placeholder: "Ask about this word…",
     });
   }
 
@@ -210,13 +210,13 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
   const form = (
     <View style={styles.form}>
       <View style={styles.group}>
-        <Label style={initial ? styles.fieldLabel : styles.label}>Term</Label>
+        <Label style={initial ? styles.fieldLabel : styles.label}>Word or phrase</Label>
         <View style={styles.row}>
           {initial && FEATURES.TTS_ENABLED && language && (
             <PronunciationButton key={term} text={term}
               language={language} label="Play pronunciation" circle disabled={busySaving} />
           )}
-          <TextInput accessibilityLabel="Term" accessibilityLanguage={language} {...Platform.OS === "web" && { lang: language }}
+          <TextInput accessibilityLabel="Word or phrase" accessibilityLanguage={language} {...Platform.OS === "web" && { lang: language }}
             autoFocus={open === true} autoCapitalize="none" autoCorrect={false} maxLength={300} editable={!busy} value={term}
             placeholder={initial ? undefined : `e.g. ${language ? EXAMPLES[language] : "a word or phrase"}`}
             placeholderTextColor={p.muted} onSubmitEditing={submitOnEnter} onChangeText={text => {
@@ -240,7 +240,7 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
             style={({ pressed }) => [styles.suggestButton, { borderColor: p.border, backgroundColor: pressed ? p.mutedSurface : p.card,
               opacity: busy || !term.trim() ? 0.55 : 1 }]}>
             {busy === "suggest" ? <ActivityIndicator size="small" color={p.accent} /> : <Wand2 size={16} color={p.text} />}
-            <Label style={styles.label}>Generate More</Label>
+            <Label style={styles.label}>Suggest more</Label>
           </Pressable>
         </View>}
         {showSuggestions && <MeaningSuggestions suggestions={suggestions} selected={selected} loading={busy === "suggest"}
@@ -255,7 +255,7 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
           <TermMeanings meanings={meanings} onChange={setMeanings} language={language} disabled={!!busy} compact={!initial} onSubmitEditing={submitOnEnter} />
         </>}
         {!initial && !meanings.length && !showSuggestions && (
-          <Label variant="caption">Use the magic wand to auto-generate, or add manually. If left empty, a single translation will be auto-generated.</Label>
+          <Label variant="caption">Tap the wand for suggestions, or add your own. If you leave this empty, L2 adds a translation.</Label>
         )}
       </View>
 
@@ -282,19 +282,19 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
         <Label style={styles.fieldLabel}>Notes</Label>
         <TextInput accessibilityLabel="Notes" value={notes} onChangeText={value => setNotes(value === (baseline?.notes ?? "") ? undefined : value)} editable={!busy} multiline
           style={[styles.input, styles.notes, { color: p.text, backgroundColor: p.background, borderColor: p.input }]} />
-      </View> : <Field label="Notes (Optional)" placeholder="Grammar, usage notes…" value={notes}
+      </View> : <Field label="Notes (optional)" placeholder="Grammar, usage notes…" value={notes}
         onChangeText={setNotes} editable={!busy} multiline />}
       <LevelSlider value={level} onChange={value => setLevel(value === baseline?.status ? undefined : value)} reviewCount={initial?.reviewCount} disabled={!!busy} />
       {!!error && <View accessibilityRole="alert"><Label color={p.danger}>{error}</Label></View>}
       {!!notice && !error && <View accessibilityLiveRegion="polite" role="status"><Label color={p.success}>{notice}</Label></View>}
-      <Button label={busy === "save" ? "Saving…" : initial ? "Save Changes" : "Add Term"}
+      <Button label={busy === "save" ? "Saving…" : initial ? "Save" : "Add to Library"}
         disabled={!!busy || !term.trim()} style={initial && styles.detailButton} onPress={() => void save()} />
     </View>
   );
 
   if (open !== undefined) {
     return (
-      <Sheet open={open} onClose={onCancel} title="Add New Term" variant="dialog" maxWidth={512} dismissible={!busySaving}>
+      <Sheet open={open} onClose={onCancel} title="Add a word or phrase" variant="dialog" maxWidth={512} dismissible={!busySaving}>
         {form}
       </Sheet>
     );
@@ -308,23 +308,23 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
         <View style={styles.lane}>
           <View style={[styles.row, styles.split]}>
             <Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={busySaving} onPress={onCancel} style={styles.back}>
-              <ArrowLeft size={16} color={p.text} /><Label style={styles.label}>Back</Label>
+              <ArrowLeft size={16} color={p.text} /><Label style={styles.label}>{initial ? "Cancel" : "Back"}</Label>
             </Pressable>
             {initial && <View style={styles.row}>
               {hasTalk && (
                 <Button label={dirty ? "Save & talk with L2" : "Talk with L2"} variant="secondary" icon={MessageCircle}
                   style={styles.detailButton} onPress={() => void talk()} disabled={!!busy} />
               )}
-              <TermIconAction icon={Trash2} label={initial.catalogTrack === "everyday_1000" ? "Remove Term from Library" : "Delete Term"}
-                background={p.danger} color={p.onAccent} disabled={!!busy} onPress={() => setPendingDelete(true)} />
+              <TermIconAction icon={Trash2} label={initial.catalogTrack === "everyday_1000" ? "Remove from Library" : "Delete"}
+                color={p.danger} disabled={!!busy} onPress={() => setPendingDelete(true)} />
             </View>}
           </View>
-          {!initial && <Label variant="title">Add New Term</Label>}
+          {!initial && <Label variant="title">Add a word or phrase</Label>}
           {form}
         </View>
       </ScrollView>
       {hasCoach && !pendingDelete && (
-        <TermCompanion label="Ask L2 about this term" expression="thinking" lower disabled={!!busy} onPress={() => void talk()} />
+        <TermCompanion label="Ask L2 about this word" expression="thinking" lower disabled={!!busy} onPress={() => void talk()} />
       )}
       {initial && <TermDeleteSheet term={initial} open={pendingDelete} onClose={() => setPendingDelete(false)} onRemoved={() => onRemoved?.()} />}
     </View>

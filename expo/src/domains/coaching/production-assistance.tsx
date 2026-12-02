@@ -332,7 +332,7 @@ export function ProductionAssistance({
         </> : result?.kind === 'check' ? <>
           <Label style={styles.emphasis}>{result.title}</Label>
           <Label variant="muted">{result.explanation}</Label>
-          {result.replacement && !isStale && <Button label="Use suggested wording" variant="secondary" disabled={disabled} onPress={() => {
+          {!!result.replacement && !isStale && <Button label="Use suggested wording" variant="secondary" disabled={disabled} onPress={() => {
             accept(result.replacement!);
             onAssistanceUsed?.('correction');
             track('select_replacement', 'check');
@@ -350,7 +350,7 @@ export function ProductionAssistance({
           <CornerDownRight size={16} color={colors.accent} />
         </Pressable>)}
         {!localSlot && open === 'check' && !value.trim() && <Label variant="muted">Write something first.</Label>}
-        {!busy && !localSlot && open !== 'express_meaning' && (isStale || !result && (open !== 'check' || value.trim())) &&
+        {!busy && !localSlot && open !== 'express_meaning' && !!(isStale || !result && (open !== 'check' || value.trim())) &&
           <Button label={open === 'check' ? 'Check again' : error ? 'Try again' : 'Refresh help'} variant="secondary"
             disabled={disabled || open === 'check' && !value.trim()} onPress={() => void request(open)} />}
       </ScrollView>
@@ -373,12 +373,12 @@ export function ProductionAssistance({
             <ChevronRight size={14} color={colors.accent} style={expressing && styles.expandedChevron} />
           </Animated.View>}
         </Pressable>)}
-      {(leadingActions || !template && showHelpActions && (!checkOnly || readingWording || !!value.trim())) && <View style={[styles.actions, wide && styles.actionsWide]}>
+      {!!(leadingActions || !template && showHelpActions && (!checkOnly || readingWording || !!value.trim())) && <View style={[styles.actions, wide && styles.actionsWide]}>
         {leadingActions}
         {!template && showHelpActions && (!checkOnly || !!value.trim()) && <>
         {readingWording && button('express_meaning', 'Help me say it', Lightbulb, !value.trim())}
         {!checkOnly && button('next_step', nextLabel, NextIcon, !value.trim())}
-        {(!checkOnly || value.trim()) && button('check', 'Check my words', issue ? AlertCircle : check ? Check : ScanText, issue)}
+        {!!(!checkOnly || value.trim()) && button('check', 'Check my words', issue ? AlertCircle : check ? Check : ScanText, issue)}
         </>}
       </View>}
     </View>

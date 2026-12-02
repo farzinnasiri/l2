@@ -28,7 +28,7 @@ export function StartConversationFocus({ profileId, focus, disabled }: {
     lock.current = true; setWorking(true); setError(false);
     try {
       const session = await create({ learningProfileId: profileId, focus });
-      router.push({ pathname: '/home', params: { coachSessionId: session.id } });
+      router.push({ pathname: '/chat', params: { coachSessionId: session.id, fromHome: '1' } });
     } catch { setError(true); }
     finally { lock.current = false; setWorking(false); }
   }

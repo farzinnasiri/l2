@@ -1,135 +1,24 @@
-import { useRouter } from 'expo-router';
 import type { Doc } from '@backend/_generated/dataModel';
 import type { LanguageCode } from '@l2/domains/learning-profile/languages';
-import { ArrowLeft, BookOpen, BrainCircuit, Check, ChevronRight, Footprints, Images, MessageSquareText, Send } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronRight, Send } from 'lucide-react-native';
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type ViewStyle, type TextInputProps } from 'react-native';
-import Animated, { FadeIn, FadeInLeft, FadeInRight, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInLeft, FadeInRight, ReduceMotion } from 'react-native-reanimated';
 import { motionTiming } from '@/theme/motion';
 import { uiLayout } from '@/theme/layout';
 import { Button, Card, Label, useColors, Waiting } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { FEATURES } from '@l2/constants/features';
-import { resolveAdaptivePhrase } from '@l2/domains/learning-profile/adaptive-copy';
 import type { ProductionAssistanceSurface } from '@l2/domains/coaching/production-assistance';
 import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coach-composer';
 import { LatestCoachTurn, coachLayout } from './coach-transcript';
 import { MessageMarkdown } from './message-markdown';
 import { CoachReplyActions, SelectableCoachText, TurnBubble } from './coach-message';
 import { ProductionAssistance } from './production-assistance';
-import { HomeSheet } from './home-sheet';
 import { conversationLayout, conversationMask } from './conversation-layout';
-import { desktopHomeSpacing } from './home-layout';
-import { startAllowed, structuredEnabled, type Availability, type CoachProfile, type StructuredMode } from './structured-model';
 
 const compactThreadMask = { maskImage: 'linear-gradient(to bottom, transparent 68px, black 68px)' } as ViewStyle;
-
-const practiceOptions = [
-  { mode: 'reading_lab', label: 'Reading Lab', descriptionId: 'practice.writeReading', Icon: BookOpen,
-    ink: '#1976c6', tint: '#eff6ff' },
-  { mode: 'roleplay', label: 'Roleplay', descriptionId: 'practice.actOutScene', Icon: MessageSquareText,
-    ink: '#14945b', tint: '#ecfdf5' },
-  { mode: 'guided_learning', label: 'Learn with L2', descriptionId: 'practice.buildSkill', Icon: BrainCircuit,
-    ink: '#7645cf', tint: '#f5f0ff' },
-  { mode: 'scene_description', label: 'Describe a Scene', detail: 'Turn what you notice into language.', Icon: Images,
-    ink: '#dd7227', tint: '#fff4ea' },
-] as const;
-
-export function CoachModeChooser({ profile, availability, onMode, compact, onReadingLab, onExpressionChange }: {
-  profile: CoachProfile;
-  availability: Availability | undefined;
-  onMode: (mode: StructuredMode) => void;
-  compact: boolean;
-  onReadingLab: () => void;
-  onExpressionChange?: (active: boolean) => void;
-}) {
-  const colors = useColors();
-  const router = useRouter();
-  const { height } = useWindowDimensions();
-  const [exploring, setExploring] = useState(false);
-  const afterExplore = useRef<(() => void) | null>(null);
-  const choices = practiceOptions.map(option => {
-    const mode = option.mode;
-    const allowed = mode === 'reading_lab' ? availability?.capabilities.reading_lab_start.allowed
-      : structuredEnabled(mode, profile) && startAllowed(mode, availability);
-    const phrase = 'descriptionId' in option ? resolveAdaptivePhrase(option.descriptionId, profile.learningLanguage, profile.proficiencyLevel) : undefined;
-    return {
-      ...option,
-      detail: mode === 'reading_lab' && FEATURES.READING_LAB_NEWS_ENABLED ? 'Stories & Today’s News'
-        : mode === 'roleplay' && FEATURES.PRACTICE_CALLS_ENABLED ? 'Calls, Texts & Real-World Scenes'
-        : phrase ? mode === 'reading_lab' && phrase.languageTag ? phrase.text + '\n(' + phrase.english + ')' : phrase.text
-          : 'detail' in option ? option.detail : undefined,
-      onPress: allowed ? mode === 'reading_lab' ? onReadingLab : () => onMode(mode) : undefined,
-    };
-  });
-  const close = () => setExploring(false);
-  const closeThen = (launch: () => void) => {
-    if (afterExplore.current !== null) return;
-    afterExplore.current = launch;
-    close();
-  };
-
-  return <View style={[styles.section, !compact && { gap: desktopHomeSpacing(height).related }]}
-    accessibilityRole="navigation" accessibilityLabel="Ways to practice">
-    <View style={[styles.practiceHeading, !compact && styles.desktopPracticeHeading]}>
-      <Label variant="heading" style={styles.practiceTitle}>Practice</Label>
-      <Pressable accessibilityRole="button" aria-haspopup="dialog" accessibilityState={{ expanded: exploring }}
-        onPress={() => setExploring(true)} style={[styles.explore, !compact && styles.desktopExplore]}>
-        <Label color={colors.accent} style={styles.exploreLabel}>Explore all</Label><ChevronRight size={16} color={colors.accent} />
-      </Pressable>
-    </View>
-    <View style={[styles.practiceGrid, compact && styles.practiceGridCompact]}>
-      {choices.map(choice => <PracticeEntry {...choice} key={choice.mode} compact={compact} onExpressionChange={onExpressionChange} />)}
-    </View>
-    <HomeSheet open={exploring} onPullOpen={() => setExploring(true)} title="Practice" closeLabel="Close Practice" onClose={close}
-      onClosed={() => {
-        const launch = afterExplore.current;
-        afterExplore.current = null;
-        launch?.();
-      }}>
-      <View style={styles.practiceSheetRows}>
-        {choices.map(({ onPress, ...choice }) => <PracticeEntry {...choice} key={choice.mode} sheet
-          onPress={onPress && (() => closeThen(onPress))} />)}
-        {FEATURES.LIFE_EPISODE_ENABLED && profile.learningLanguage === 'it' && <PracticeEntry
-          label="Life · Borgo delle Tessere" detail="Walk the Italian neighborhood and talk with locals."
-          Icon={Footprints} tint="#f3ebdd" ink="#826444" sheet onPress={() => closeThen(() => router.push('/life'))} />}
-      </View>
-    </HomeSheet>
-  </View>;
-}
-
-function PracticeEntry({ label, Icon, ink, tint, compact, sheet, detail, onPress, onExpressionChange }: {
-  label: string; Icon: typeof BookOpen; ink: string; tint: string;
-  compact?: boolean; sheet?: boolean; detail?: string; onPress?: () => void; onExpressionChange?: (active: boolean) => void;
-}) {
-  const colors = useColors();
-  const { width } = useWindowDimensions();
-  const reduceMotion = useReducedMotion();
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  return <Pressable accessibilityRole="button" disabled={!onPress} onPress={onPress}
-    onHoverIn={() => { setHovered(true); onExpressionChange?.(true); }}
-    onHoverOut={() => { setHovered(false); onExpressionChange?.(false); }}
-    onFocus={() => { setFocused(true); onExpressionChange?.(true); }}
-    onBlur={() => { setFocused(false); onExpressionChange?.(false); }}
-    style={({ pressed }) => [styles.practiceOption, compact && styles.practiceOptionCompact, sheet && styles.practiceSheetOption, {
-      backgroundColor: pressed || hovered ? colors.accentSurface : sheet ? colors.background : colors.card,
-      borderColor: pressed ? colors.accent : colors.border,
-      transform: hovered && width >= 640 && !reduceMotion && onPress ? [{ translateY: -2 }] : undefined,
-      ...(Platform.OS === 'web' && focused ? { outlineColor: colors.accent, outlineStyle: 'solid' as const, outlineWidth: 2, outlineOffset: 3 } : {}),
-      opacity: onPress ? 1 : sheet ? .55 : .45,
-    }]}>
-    <View style={[styles.practiceIcon, compact && styles.practiceIconCompact, { backgroundColor: tint }]}>
-      <Icon size={20} strokeWidth={1.8} color={ink} />
-    </View>
-    <View style={styles.practiceCopy}>
-      <Label style={[styles.practiceLabel, compact && styles.practiceLabelCompact, sheet && styles.practiceSheetLabel]}>{label}</Label>
-      {sheet && <Label variant="caption">{detail}</Label>}
-    </View>
-    {sheet && (onPress ? <ChevronRight size={16} color={colors.muted} /> : <Label variant="caption">Soon</Label>)}
-  </Pressable>;
-}
 
 export function StructuredPage({ children, resetOn, setup }: { children: ReactNode; resetOn?: string; setup?: boolean }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -234,7 +123,7 @@ export function Choice({ label, detail, selected, onPress, disabled, icon: Icon,
     </View>}
     <View style={styles.choiceCopy}>
       <Label style={[styles.choiceTitle, Icon && styles.illustratedChoiceTitle]}>{label}</Label>
-      {detail && <Label variant={Icon ? 'muted' : 'caption'} color={colors.muted}
+      {!!detail && <Label variant={Icon ? 'muted' : 'caption'} color={colors.muted}
         style={!Icon && styles.choiceDetail}>{detail}</Label>}
     </View>
     {Icon ? <ChevronRight color={colors.muted} size={16} /> : selected ? (
@@ -267,7 +156,7 @@ export function Options<T extends string>({ options, value, onChange }: {
       return <Pressable key={id} accessibilityRole="radio" accessibilityState={{ checked: current }} onPress={() => onChange(id)}
         style={({ pressed }) => [styles.segment, twoColumns && { flexBasis: '48%' }, { backgroundColor: current ? colors.accent : pressed ? colors.accentSoft : 'transparent' }]}>
         <Label style={styles.segmentLabel} color={current ? colors.onAccent : colors.muted}>{label}</Label>
-        {detail && <Label style={styles.segmentDetail} variant="caption" color={current ? colors.onAccent + 'b3' : colors.muted + 'b3'}>{detail}</Label>}
+        {!!detail && <Label style={styles.segmentDetail} variant="caption" color={current ? colors.onAccent + 'b3' : colors.muted + 'b3'}>{detail}</Label>}
       </Pressable>;
     })}
   </View>;
@@ -297,7 +186,7 @@ export function StructuredMessage({ mine, scene, speaker, content, translation, 
   const colors = useColors();
   if (mine) return <TurnBubble mine content={content} />;
   return <Card style={scene ? styles.sceneMessage : styles.reply} variant={scene ? 'quiet' : 'plain'}>
-    {(scene || speaker) && <Label variant="caption" color={colors.accent}>{scene ? 'Scene' : speaker}</Label>}
+    {!!(scene || speaker) && <Label variant="caption" color={colors.accent}>{scene ? 'Scene' : speaker}</Label>}
     <SelectableCoachText text={content}>{scene || plainText
       ? <Text selectable style={{ color: colors.text, fontSize: 15, lineHeight: 23 }}>{content}</Text>
       : <MessageMarkdown text={content} />}</SelectableCoachText>
@@ -368,19 +257,19 @@ export function StructuredThread({ children, controls, dockActions, panel, refer
         setAway(!following.current);
         updateReference();
       }} scrollEventThrottle={16}>
-      {reference && <View onLayout={({ nativeEvent: { layout } }) => {
+      {!!reference && <View onLayout={({ nativeEvent: { layout } }) => {
         referenceBottom.current = layout.y + layout.height;
         updateReference();
       }}>{reference}</View>}
       {children}
     </ScrollView>
-    {reference && referencePassed && floatingReference && <View pointerEvents="box-none" style={[styles.floatingReference, underOverlayHeader && styles.floatingReferenceOverlay]}>
+    {!!reference && referencePassed && !!floatingReference && <View pointerEvents="box-none" style={[styles.floatingReference, underOverlayHeader && styles.floatingReferenceOverlay]}>
       {floatingReference}
     </View>}
-    {referencePassed && sideReference && <View pointerEvents="box-none" style={[styles.sideReference, underOverlayHeader && styles.sideReferenceOverlay]}>{sideReference}</View>}
+    {referencePassed && !!sideReference && <View pointerEvents="box-none" style={[styles.sideReference, underOverlayHeader && styles.sideReferenceOverlay]}>{sideReference}</View>}
     {away && <LatestCoachTurn unread={0} onPress={() => latest(false)} />}
     </View>
-    {reviewDock && <View style={[styles.reviewDock, wide && styles.reviewDockWide]}>
+    {!!reviewDock && <View style={[styles.reviewDock, wide && styles.reviewDockWide]}>
       <View style={[conversationLayout.productionSurface, { backgroundColor: colors.background, borderColor: colors.accent + '40' }]}>
         {panel}
         {reviewDock}
@@ -390,7 +279,7 @@ export function StructuredThread({ children, controls, dockActions, panel, refer
         </View>
       </View>
     </View>}
-    {(controls || dockActions || onSend) && <View style={[styles.reviewDock, wide && styles.reviewDockWide, styles.activeDock]}>
+    {!!(controls || dockActions || onSend) && <View style={[styles.reviewDock, wide && styles.reviewDockWide, styles.activeDock]}>
       {controls}
       <Animated.View layout={coachLayout} style={(showAssistance || Boolean(panel)) && [conversationLayout.productionSurface, { backgroundColor: colors.background, borderColor: colors.accent + '33' }]}>
         {panel}
@@ -403,7 +292,7 @@ export function StructuredThread({ children, controls, dockActions, panel, refer
             if (inserted !== false) onSuggestionUsed?.();
             return inserted;
           }} replace={text => { onSuggestionUsed?.(); composer.current?.replace(text); }} />}
-        {!showAssistance && (assistance?.faceOverride || dockActions) && <View style={styles.dockTools}>
+        {!showAssistance && !!(assistance?.faceOverride || dockActions) && <View style={styles.dockTools}>
           {assistance?.faceOverride}{dockActions}
         </View>}
         {onSend && <CoachComposer ref={composer} value={draft} onChange={value => {
@@ -487,25 +376,6 @@ export const styles = StyleSheet.create({
   dockTools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   fill: { flex: 1 },
   section: { gap: 10 },
-  practiceHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  desktopPracticeHeading: { paddingHorizontal: 3 },
-  practiceTitle: { fontFamily: 'Inter-Bold', fontSize: 15, lineHeight: 20, letterSpacing: -.35 },
-  explore: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 3 },
-  desktopExplore: { minHeight: 36 },
-  exploreLabel: { fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 16 },
-  practiceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
-  practiceGridCompact: { gap: 7 },
-  practiceOption: { flexBasis: '22%', flexGrow: 1, minHeight: 58, borderWidth: 1, borderRadius: 18, paddingHorizontal: 11,
-    flexDirection: 'row', alignItems: 'center', gap: 9 },
-  practiceOptionCompact: { flexBasis: '46%', minHeight: 56, borderRadius: 15, paddingHorizontal: 10, gap: 7 },
-  practiceIcon: { width: 34, height: 34, borderRadius: 11, justifyContent: 'center', alignItems: 'center' },
-  practiceIconCompact: { width: 30, height: 30, borderRadius: 9 },
-  practiceCopy: { flex: 1, minWidth: 0, gap: 2 },
-  practiceLabel: { fontFamily: 'Inter-Bold', fontSize: 12, lineHeight: 16 },
-  practiceLabelCompact: { fontSize: 13, lineHeight: 17 },
-  practiceSheetRows: { gap: 8 },
-  practiceSheetOption: { flexBasis: 'auto', minHeight: 70, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, gap: 14 },
-  practiceSheetLabel: { fontSize: 14, lineHeight: 19 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   column: { width: '100%', maxWidth: uiLayout.collectionWidth, alignSelf: 'center', padding: 16, gap: 12 },
   setupLane: { maxWidth: uiLayout.collectionWidth + 2 * uiLayout.mobileGutter, paddingTop: 0, paddingBottom: 8 },

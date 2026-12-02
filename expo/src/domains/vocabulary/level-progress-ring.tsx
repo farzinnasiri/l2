@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
-import { Activity, Check, GraduationCap, Sprout, Star } from "lucide-react-native";
+import { Activity, Check, GraduationCap, Sparkle, Sprout } from "lucide-react-native";
 import Animated, { interpolateColor, useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Circle } from "react-native-svg";
 import { useColors } from "@/components/ui";
@@ -8,7 +8,8 @@ import type { Palette } from "@/theme/appearance";
 import { motionTiming } from "@/theme/motion";
 
 export const TERM_STATUSES = ["New", "Learning", "Practicing", "Confident", "Mastered"] as const;
-const STATUS_ICONS = [Star, Sprout, Activity, GraduationCap, Check] as const;
+// "New" is a sparkle, not a star: the star means a favorite everywhere in L2.
+const STATUS_ICONS = [Sparkle, Sprout, Activity, GraduationCap, Check] as const;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export function termStatusColor(status: number, colors: Palette) {
