@@ -95,13 +95,14 @@ const dateArgs = {
   timeZone: v.string(),
 };
 
+/** Unstarted activities from retired features: daily readings and the Catch-up Journey. */
 function retiredReadingSuggestion(activity: { activityId: string; status: Doc<"masteryMissions">["status"] }) {
-  return !FEATURES.DAILY_DELIVERY_ENABLED && activity.activityId === "digest_unread"
-    && (activity.status === "pending" || activity.status === "blocked");
+  const retired = (!FEATURES.DAILY_DELIVERY_ENABLED && activity.activityId === "digest_unread")
+    || (!FEATURES.CATCH_UP_JOURNEY_ENABLED && activity.activityId === CATCH_UP_ACTIVITY_ID);
+  return retired && (activity.status === "pending" || activity.status === "blocked");
 }
 
 async function removeRetiredReadingSuggestions(ctx: MutationCtx, planId: Id<"masteryPlans">) {
-  if (FEATURES.DAILY_DELIVERY_ENABLED) return;
   const retired = (await liveLearningPlanActivities(ctx, planId)).filter(retiredReadingSuggestion);
   if (retired.length === 0) return;
   const now = Date.now();
