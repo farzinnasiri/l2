@@ -26,7 +26,6 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import {
   boundedText,
   MAX_CHAT_MESSAGE_CHARACTERS,
-  requireAiAccess,
 } from "../../platform/ai/access";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
@@ -40,17 +39,7 @@ import { readPackSnapshot } from "./cards";
 import { authoredOutcomeByKey } from "../../../src/domains/challenges/packs";
 import { buildActiveFocusPrompt } from "../../../src/domains/coaching/prompts/general-conversation.prompt";
 import { buildActiveFocusRepetitionPrompt } from "../../../src/domains/coaching/prompts/natural-speech.prompt";
-import { structuredOutput } from "../../platform/ai/service";
-import {
-  planningReplySchema,
-  reconcilePlannedGoalIdentities,
-  validatePlanningReply,
-} from "../../../src/domains/learning-plan/planning-draft";
-import {
-  buildPlanWithL2Prompt,
-  buildPlanWithL2SavedContext,
-  PLAN_WITH_L2_DAILY_TURN_LIMIT,
-} from "../learning_plan/prompts/plan-with-l2.prompt";
+import { draftCustomChallenge } from "../learning_plan/challenge_builder";
 
 
 type CoachReservation = {
@@ -479,26 +468,9 @@ const sendTurn = action({
             excludeTerms: [...new Set([...shown, ...saved.phrases.map(({ term }) => term)])],
           });
         },
-        draftPlan: async (change, snapshot) => {
-          const draftingProfile = await requireAiAccess(ctx, "plan_with_l2_turn", PLAN_WITH_L2_DAILY_TURN_LIMIT, learningProfile._id);
-          const agreement = snapshot.agreement;
-          const reply = await structuredOutput(planningReplySchema, [
-            { role: "system", content: buildPlanWithL2Prompt({
-              profile: draftingProfile, currentDate: new Date().toISOString().slice(0, 10),
-            }) },
-            { role: "system", content: buildPlanWithL2SavedContext({
-              freshPlanningConversation: false, captured: agreement?.reply.understanding ?? null,
-              agreed: agreement?.agreed ?? null, proposal: agreement?.proposal ?? null,
-              recentAttempts: snapshot.attempts, reportedGoalId: null, reportedCommitmentId: null,
-              selectedAmbitions: [], activeCheckIn: null, checkInFollowUp: null,
-            }) },
-            { role: "user", content: `Learner's original message: ${JSON.stringify(content)}\nRequested preview: ${JSON.stringify(change)}` },
-          ], { name: "chat_plan_preview", model: "learningPlan", maxTokens: 9_000, accessPlanKey: draftingProfile.accessPlanKey });
-          const goals = agreement?.reply.understanding.goals ?? [];
-          const draft = reply.plan ? reconcilePlannedGoalIdentities(reply, goals) : reply;
-          if (draft.plan) validatePlanningReply(draft, goals.map(({ id }) => id));
-          return draft;
-        },
+        draftChallenge: (request) => draftCustomChallenge(ctx, {
+          learningProfileId: learningProfile._id, ...request, correlationId: args.clientTurnId,
+        }),
       }) : undefined;
 
       event.startTiming("ai_call");

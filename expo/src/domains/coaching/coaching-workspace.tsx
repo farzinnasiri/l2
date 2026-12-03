@@ -1,5 +1,5 @@
 import { useAction, useMutation, useQuery } from 'convex/react';
-import { Redirect, useIsFocused, useLocalSearchParams, useNavigation, usePathname, usePreventRemove, useRouter, type ErrorBoundaryProps } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useNavigation, usePathname, usePreventRemove, useRouter, type ErrorBoundaryProps } from 'expo-router';
 import { Bookmark, BookOpen, Images, Pencil, X } from 'lucide-react-native';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import {
@@ -41,17 +41,12 @@ import { MAX_MESSAGE_LENGTH, newClientTurnId, useCoachConversation, type TurnInp
 import { CoachAttachmentPreview, useCoachAttachments } from './coach-attachments';
 import { ProductionAssistance } from './production-assistance';
 import { usePersistentComposer } from './persistent-composer';
-import { useCatchUpConversation, CatchUpConversationControls } from '@/domains/learning-plan/catch-up-conversation';
-import { CatchUpJourney } from '@/domains/learning-plan/catch-up-screen';
-import { PlanningWorkspace } from '@/domains/learning-plan/learning-plan-screen';
-import { PlanRouteProfile, type PlanningParams } from '@/domains/learning-plan/plan-route';
-import { useConversationGoalCompletion } from '@l2/domains/coaching/ui/use-conversation-goal-completion';
 import { CoachScheduleReview, useCoachScheduleReview } from '@/domains/learning-profile/schedule-review';
 import { ReadingText } from '@/domains/reading/reading-text';
 import { readingFromDoc } from '@l2/domains/reading/client/projections';
 import { CONVERSATION_FOCUS_LIMITS } from '@l2/domains/coaching/policy';
 import { startHomeCompanionFlight } from '@/shell/home-companion-flight';
-import { appDestination, coachLinkedRoute } from '@/shell/return-destination';
+import { appDestination } from '@/shell/return-destination';
 import { goBack, goToTab } from '@/shell/navigation';
 import { authoredOutcomeByKey } from '@l2/domains/challenges/packs';
 import type { AuthoredChallenge, AuthoredChallengeStep } from '@l2/domains/challenges/model';
@@ -60,7 +55,7 @@ import { roleplayChannelLabel, type CardLaunchIntent } from './chat-card-rendere
 
 type Profile = NonNullable<ReturnType<typeof useL2>['profile']>;
 const CLEARED_HOME_PARAMS = Object.fromEntries(['coachSessionId', 'sessionId', 'readingLab', 'readingFocus', 'mode', 'activity',
-  'catchUp', 'catchUpProfile', 'planning', 'planCommitment', 'planGoal', 'planIntent', 'planProfile', 'chatDraft', 'fromHome'].map(key => [key, undefined]));
+  'chatDraft', 'fromHome'].map(key => [key, undefined]));
 const generateRoleplay = api.domains.roleplay.actions_interface.generateScenario;
 type RoleplaySetupRequest = Omit<FunctionArgs<typeof generateRoleplay>, 'coachSessionId' | 'clientRequestId'>;
 type CardSessionLaunch = {
@@ -87,11 +82,8 @@ const SEND_ERRORS = {
 
 export function CoachingWorkspace() {
   const { learningProfileId, loading, profile, user } = useL2();
-  const params = useLocalSearchParams();
   if (loading) return <Waiting label="Getting Home ready…" />;
   if (!learningProfileId || !profile) return <Waiting label="Opening your Learning Profile…" />;
-  const linked = coachLinkedRoute(params);
-  if (linked) return <Redirect href={linked} />;
   return <ProfileWorkspace key={learningProfileId} profile={profile} name={user?.displayName} />;
 }
 
@@ -113,11 +105,10 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const path = usePathname();
   const focused = useIsFocused();
   const colors = useColors();
-  const params = useLocalSearchParams<PlanningParams & { coachSessionId?: string; sessionId?: string; readingLab?: string; readingFocus?: string; mode?: string; activity?: string;
-    fromHome?: string; planning?: string; planProfile?: string; catchUp?: string; catchUpProfile?: string; chatDraft?: string }>();
+  const params = useLocalSearchParams<{ coachSessionId?: string; sessionId?: string; readingLab?: string; readingFocus?: string; mode?: string; activity?: string;
+    fromHome?: string; chatDraft?: string }>();
   const { readingLab, mode: requestedMode, activity: requestedActivity, fromHome } = params;
   const requestedSessionId = parseSessionId(params.coachSessionId) ?? parseSessionId(params.sessionId);
-  const planningOpen = FEATURES.COORDINATED_LEARNING_PLAN_ENABLED && params.planning === '1';
   const setupMode = structuredMode(requestedMode);
   const activityId = typeof requestedActivity === 'string' && /^[a-z0-9]{20,64}$/.test(requestedActivity)
     ? requestedActivity as Id<'masteryMissions'> : null;
@@ -127,7 +118,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const learningProfileId = profile.learningProfileId;
   const cardSessionSetup = cardSetup;
   const [localSession, setLocalSession] = useState<Id<'coachSessions'> | null>(null);
-  const coachSessionId = planningOpen || setupMode || activityId || readingLab === '1' && !requestedSessionId ? null
+  const coachSessionId = setupMode || activityId || readingLab === '1' && !requestedSessionId ? null
     : localSession ?? parseSessionId(requestedSessionId);
   const { top } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -145,9 +136,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const play = useInteractionSound();
   const [historyOpen, setHistoryOpen] = useState(false);
   const historyTrigger = useRef<ComponentRef<typeof View>>(null);
-  const [catchUpMode, setCatchUpMode] = useState<'open' | 'settings' | null>(null);
-  const linkedCatchUp = params.catchUp === 'settings' || params.catchUp === 'open' ? params.catchUp : null;
-  const activeCatchUpMode = FEATURES.CATCH_UP_JOURNEY_ENABLED ? catchUpMode ?? linkedCatchUp : null;
   const [readingDiscussion, setReadingDiscussion] = useState<{ id: Id<'readingLabPieces'>; open: boolean; passage?: ReadingLabPassage } | null>(null);
   const [now, setNow] = useState(Date.now);
   const conversation = useCoachConversation({ learningProfileId, coachSessionId, selectSession: adoptSession });
@@ -168,13 +156,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const focus = useQuery(api.domains.coaching.interface.getConversationFocus,
     FEATURES.CONVERSATION_FOCUS_ENABLED && session?.mode === 'general' && session.origin === 'chat' && !session.readingLabSessionId
       ? { coachSessionId: session.id } : 'skip');
-  const catchUp = useCatchUpConversation(
-    FEATURES.CATCH_UP_JOURNEY_ENABLED && session?.mode === 'general' && session.origin === 'chat' && !session.readingLabSessionId
-      ? session.id : null);
-  const completion = useConversationGoalCompletion(catchUp ? {
-    id: catchUp._id, label: 'Catch-up', status: catchUp.status,
-    completionMessage: catchUp.ordinal === 2 ? 'Second catch-up complete · Bonus earned' : 'Catch-up complete',
-  } : null);
   const roleplay = useQuery(api.domains.roleplay.interface.get, session?.roleplaySessionId && session.mode === 'roleplay'
     ? { roleplaySessionId: session.roleplaySessionId } : 'skip');
   const guided = useQuery(api.domains.guided_learning.interface.get,
@@ -191,14 +172,14 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const loadingSavedReading = Boolean((session?.readingLabSessionId || session?.mode === 'reading_lab') && article === undefined);
   const savedMode = session?.origin === 'chat' ? structuredMode(session.mode) : null;
   const mode = setupMode ?? savedMode;
-  const isHome = !planningOpen && !coachSessionId && !isReadingLab && !pending && !setupMode && !activityId && !cardSessionSetup;
+  const isHome = !coachSessionId && !isReadingLab && !pending && !setupMode && !activityId && !cardSessionSetup;
   const isSupported = session && session.origin === 'chat' && (session.mode === 'general' || session.mode === 'reading_lab');
   const activeFocus = focus?.status === 'active' ? focus : null;
   const effectiveLanguage = activeFocus?.language ?? profile.learningLanguage;
   const openingPending = activeFocus?.openingStatus === 'pending';
   // A previously started Reading Lab may still have a valid lease. The action
   // rechecks the lease and appointment before sending, including after expiry.
-  const blocked = !isReadingLab && !catchUp?.active && (activeFocus?.available
+  const blocked = !isReadingLab && (activeFocus?.available
     ? availability?.capabilities.conversation_focus.allowed === false
     : availability?.capabilities.general_conversation.allowed === false);
   const canSend = !busy && !pending && !blocked && !openingPending && !readingSetup && !(activeFocus && !activeFocus.available) && (!coachSessionId || Boolean(isSupported && turns !== undefined));
@@ -211,13 +192,13 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const { follow, away, unread, scrollProps } = useCoachTranscript(scroller, messages, !loadedArticle || !!loadedArticle.consumedAt, coachSessionId);
   const fullCoachAccess = availability?.capabilities.conversation_focus.allowed === true;
-  const showFocusPicker = FEATURES.CONVERSATION_FOCUS_ENABLED && fullCoachAccess && !catchUp?.active
+  const showFocusPicker = FEATURES.CONVERSATION_FOCUS_ENABLED && fullCoachAccess
     && !isReadingLab && !mode && !activityId;
   const latest = messages.at(-1);
   const scheduleReview = useCoachScheduleReview(learningProfileId, now, focused && isHome
     && FEATURES.CALENDAR_GATED_ACCESS_ENABLED && FEATURES.COACH_SCHEDULE_REVIEW_ENABLED);
   const productionEnabled = FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED && !blocked && !activeFocus
-    && !isHome && !mode && !activityId && !cardSessionSetup && !readingSetup && !catchUp?.active
+    && !isHome && !mode && !activityId && !cardSessionSetup && !readingSetup
     && (isReadingLab ? Boolean(loadedArticle && readingDiscussionOpen) : Boolean(isSupported || pending));
   useEffect(() => { if (!productionEnabled) setTemplate(null); }, [productionEnabled]);
 
@@ -459,16 +440,15 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     router.setParams({ chatDraft: undefined });
   });
   useEffect(() => {
-    if (focused && !planningOpen && !cardSessionSetup && typeof params.chatDraft === 'string' && params.chatDraft.trim()) {
+    if (focused && !cardSessionSetup && typeof params.chatDraft === 'string' && params.chatDraft.trim()) {
       consumeChatDraft(params.chatDraft.trim());
     }
-  }, [cardSessionSetup, focused, params.chatDraft, planningOpen]);
+  }, [cardSessionSetup, focused, params.chatDraft]);
 
-  const openCatchUp = (settings = false) => setCatchUpMode(settings ? 'settings' : 'open');
-  const newConversation = !isHome && !planningOpen && !mode && !isReadingLab && !cardSessionSetup && fullCoachAccess;
+  const newConversation = !isHome && !mode && !isReadingLab && !cardSessionSetup && fullCoachAccess;
   const turnStatus = roleplay && roleplay.maxTurns > 0
     ? { used: roleplay.turnCount, limit: roleplay.maxTurns, finished: roleplay.status === 'completed' }
-    : !catchUp && !planningOpen && !mode && availability?.accessMode === 'limited' ? availability.limitedChat : undefined;
+    : !mode && availability?.accessMode === 'limited' ? availability.limitedChat : undefined;
 
   async function openNewConversation() {
     if (busy || dictating || attachments.busy || creatingConversation.current) return;
@@ -496,7 +476,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     template={productionEnabled ? template : null} onTemplateChange={setTemplate}
     language={effectiveLanguage} homeLanguage={isHome ? profile.learningLanguage : undefined}
     placeholder={isReadingLab ? 'Talk with L2 about this reading…' : focusPlaceholder ?? `Say anything in ${LANGUAGES[effectiveLanguage].label}…`}
-    speak={!mode && !activityId && !isReadingLab && !catchUp && structuredEnabled('speaking', profile)
+    speak={!mode && !activityId && !isReadingLab && structuredEnabled('speaking', profile)
       ? () => openMode('speaking') : undefined}
     disabled={!canSend || attachments.busy} attach={canAttach || showFocusPicker ? anchor => { rememberFocusPickerTrigger(); setToolsAnchor(anchor); setToolsOpen(true); } : undefined}
     onDropImages={canAttach ? files => void attachments.addDroppedImages(files) : undefined}
@@ -505,7 +485,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const focusActions = activeFocus?.kind === 'terms' ? (activeFocus.terms.length === 1
     ? [{ id: 'term_nuance', label: 'Explain the nuance' }, { id: 'term_use', label: 'Use it naturally' }] as const
     : [{ id: 'terms_connect', label: 'Connect these terms' }, { id: 'terms_use', label: 'Use these terms' }] as const) : READING_QUICK_ACTIONS;
-  const conversationReady = !planningOpen && !setupMode && !activityId && !cardSessionSetup && !savedMode && session !== null && (!session || Boolean(isSupported))
+  const conversationReady = !setupMode && !activityId && !cardSessionSetup && !savedMode && session !== null && (!session || Boolean(isSupported))
     && !loadingSavedReading && !readingSetup;
   const showConversationDock = !readingFocused && conversationReady && (!isHome || compactHome);
   const showPersistentWriter = Platform.OS === 'web' && !compactConversation
@@ -528,7 +508,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const webConversation = Platform.OS === 'web' && !isHome && conversationReady && !isReadingLab;
   const webSetup = Platform.OS === 'web' && Boolean(cardSessionSetup || readingSetup || setupMode && setupMode !== 'speaking');
   const setupClearance = webSetup && (compactConversation ? styles.setupCompact : styles.setupWide);
-  const overlayHeader = webConversation || webSetup || Platform.OS === 'web' && (savedMode === 'guided_learning' || savedMode === 'roleplay' || savedMode === 'scene_description' || planningOpen);
+  const overlayHeader = webConversation || webSetup || Platform.OS === 'web' && (savedMode === 'guided_learning' || savedMode === 'roleplay' || savedMode === 'scene_description');
 
   return (
     <KeyboardAvoidingView style={[styles.fill, { backgroundColor: colors.background }]}
@@ -536,7 +516,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       <View style={styles.fill}>
       {isHome ? <CoachHomeBackdrop language={profile.learningLanguage} /> : <LanguageGlyphs />}
       {!readingFocused && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} now={now} availability={availability} historyTrigger={historyTrigger}
-        conversationLabel={catchUp ? 'Catch-up' : undefined} completion={completion?.message}
         turnStatus={turnStatus} newConversation={newConversation}
         onUtilityOpen={() => setHistoryOpen(false)}
         historyDisabled={Boolean(coachSessionId && (session === undefined || isSupported && turns === undefined))}
@@ -545,9 +524,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
           : savedMode === 'guided_learning' ? () => void handleExitGuidedLearning(() => selectSession('')) : () => selectSession('')} /></View>}
       {guidedExitError && <Label color={colors.danger} accessibilityLiveRegion="polite" style={[styles.column, styles.guidedExitError, { backgroundColor: colors.background }]}>Couldn’t pause this lesson. Try again.</Label>}
       {newConversationError && <Label color={colors.danger} accessibilityLiveRegion="polite" style={styles.column}>Couldn’t start a new conversation. Try again.</Label>}
-      {planningOpen ? <PlanRouteProfile requested={params.planProfile} parameter="planProfile">{profileId =>
-        <PlanningWorkspace learningProfileId={profileId} params={params} embedded onClose={() => selectSession('')} />}
-      </PlanRouteProfile> : cardSessionSetup ? (
+      {cardSessionSetup ? (
         <View style={[styles.fill, setupClearance]}>
           <CardSessionSetup launch={cardSessionSetup} learningProfileId={learningProfileId}
             allowed={availability?.capabilities[cardSessionSetup.kind === 'news' ? 'reading_lab_start' : 'roleplay_start'].allowed}
@@ -561,7 +538,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         <>
         <Animated.View key="welcome" style={styles.fill} exiting={welcomeExit}>
           {focused && <HomeArrivalOverlays profileId={learningProfileId} name={name}
-            recommendation={scheduleReview} blocked={historyOpen || Boolean(activeCatchUpMode)} />}
+            recommendation={scheduleReview} blocked={historyOpen} />}
             <ScrollView style={styles.fill} contentContainerStyle={styles.homeContent}
               keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
               <View style={[styles.column, compactHome ? styles.homeContent : styles.desktopHomeColumn]}>
@@ -569,7 +546,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
                   disabled={!canSend} composer={compactHome ? null : writer} onPrompt={send}
                   showStarters={!draft.trim() && !attachments.busy && !dictating}
                   scheduleNeedsReview={Boolean(scheduleReview)}
-                  onCatchUp={() => openCatchUp()} onFacePress={() => composerRef.current?.focus()}
+                  onFacePress={() => composerRef.current?.focus()}
                   onOpenSession={adoptSession} />
                 {blocked && <Label variant="muted">Your time with L2 is used up for today. Your Readings and Library stay open.</Label>}
               </View>
@@ -619,8 +596,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
                 if (!readingDiscussionOpen) play('overlay.expand');
                 setReadingDiscussion({ id: loadedArticle._id, open: true, passage });
               }} />}
-              {catchUp && coachSessionId && <CatchUpConversationControls coachSessionId={coachSessionId} disabled={busy}
-                onOpenJourney={() => openCatchUp()} />}
               {coachSessionId && turns === undefined && !pending && !messages.length ? <ActivityIndicator color={colors.accent} /> : null}
               {turns && !messages.length && !pending && !loadedArticle && !activeFocus
                 ? <Label variant="muted">Say hello or tell L2 what you’d like to work on.</Label> : null}
@@ -721,17 +696,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         })} />
       <CoachHistory open={historyOpen} learningProfileId={learningProfileId} onClose={() => setHistoryOpen(false)} onOpen={selectSession}
         trigger={Platform.OS === 'web' && !compactConversation ? historyTrigger : undefined} />
-      {activeCatchUpMode && <PlanRouteProfile requested={params.catchUpProfile} parameter="catchUpProfile">{profileId =>
-        <CatchUpJourney key={`${profileId}:${activeCatchUpMode}`} learningProfileId={profileId} settings={activeCatchUpMode === 'settings'}
-          onDismiss={() => {
-            setCatchUpMode(null);
-            if (linkedCatchUp) router.setParams({ catchUp: undefined, catchUpProfile: undefined });
-          }} onOpen={id => {
-            setCatchUpMode(null);
-            if (linkedCatchUp) showInPlace({ coachSessionId: id });
-            else selectSession(id);
-          }} />
-      }</PlanRouteProfile>}
       </View>
     </KeyboardAvoidingView>
   );

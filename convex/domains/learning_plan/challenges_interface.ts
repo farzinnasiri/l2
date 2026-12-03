@@ -1,6 +1,6 @@
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
-import { mutation, query, type QueryCtx } from "../../_generated/server";
+import { internalMutation, internalQuery, mutation, query, type QueryCtx } from "../../_generated/server";
 import type { AuthoredChallenge } from "../../../src/domains/challenges/model";
 import {
   isLockInActivity,
@@ -15,11 +15,15 @@ import { emitSuccess } from "../../platform/observability/wide_events";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { liveLearningPlanActivities } from "./activities";
 import { ensureLearningPlan } from "./interface";
+import { customChallengeValidator } from "./challenge_validators";
 import {
   challengeEnrollment,
+  customChallengeRow,
   enrollmentChallenge,
   enrollmentStatus,
+  isCustomChallengeKey,
   keepGoing,
+  latestChallenge,
   lockInChallenges,
   metStepKeys,
   startLockIn,
@@ -43,7 +47,12 @@ const challengeSummary = v.object({
   status: v.union(v.literal("available"), status),
   metCount: v.number(),
   endsOn: v.union(v.string(), v.null()),
+  /** Made with L2 rather than authored. */
+  custom: v.boolean(),
+  finale: v.union(v.string(), v.null()),
 });
+
+const finaleView = v.union(v.object({ title: v.string(), detail: v.string(), done: v.boolean() }), v.null());
 
 const lockInView = v.object({
   challengeKey: v.string(),
@@ -65,6 +74,8 @@ const lockInView = v.object({
     current: v.boolean(),
   })),
   metCount: v.number(),
+  custom: v.boolean(),
+  finale: finaleView,
   today: v.object({
     minutes: v.number(),
     minutesLeft: v.number(),
@@ -116,6 +127,8 @@ async function view(
       current: effective === "active" && step.stepKey === enrollment.currentStepKey,
     })),
     metCount: met.size,
+    custom: isCustomChallengeKey(challenge.challengeKey),
+    finale: challenge.finale ? { ...challenge.finale, done: enrollment.finaleDoneAt !== undefined } : null,
     today: {
       minutes: minutes(block),
       minutesLeft: minutes(block) - minutes(done),
@@ -134,13 +147,9 @@ export const listChallenges = query({
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const localDate = validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
-    const latest = new Map<string, AuthoredChallenge>();
-    for (const challenge of lockInChallenges(learningProfile.language)) {
-      if ((latest.get(challenge.challengeKey)?.edition ?? -1) < challenge.edition) latest.set(challenge.challengeKey, challenge);
-    }
-    return await Promise.all([...latest.values()].map(async (challenge) => {
+    return await Promise.all((await lockInChallenges(ctx, learningProfile)).map(async (challenge) => {
       const enrollment = await challengeEnrollment(ctx, learningProfile._id, challenge.challengeKey);
-      const owned = enrollment && enrollmentChallenge(enrollment);
+      const owned = enrollment && await enrollmentChallenge(ctx, enrollment);
       return {
         challengeKey: challenge.challengeKey,
         title: challenge.title,
@@ -152,6 +161,8 @@ export const listChallenges = query({
         status: enrollment && owned ? enrollmentStatus(enrollment, localDate) : "available" as const,
         metCount: enrollment && owned ? (await metStepKeys(ctx, enrollment, owned)).size : 0,
         endsOn: enrollment?.endsOn ?? null,
+        custom: isCustomChallengeKey(challenge.challengeKey),
+        finale: challenge.finale?.title ?? null,
       };
     }));
   },
@@ -168,7 +179,7 @@ export const getLockIn = query({
       .withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", "active"))
       .take(4);
     for (const enrollment of recent) {
-      const challenge = enrollmentChallenge(enrollment);
+      const challenge = await enrollmentChallenge(ctx, enrollment);
       if (challenge) return await view(ctx, enrollment, challenge, localDate);
     }
     // Show a result for a week after it happened.
@@ -178,7 +189,7 @@ export const getLockIn = query({
         .withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", finished))
         .take(20);
       const latest = enrollments.filter((item) => item.updatedAt >= weekAgo).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-      const challenge = latest && enrollmentChallenge(latest);
+      const challenge = latest && await enrollmentChallenge(ctx, latest);
       if (latest && challenge) return await view(ctx, latest, challenge, localDate);
     }
     return null;
@@ -272,3 +283,101 @@ export const keepGoingToday = mutation({
   },
 });
 
+
+/** The learner did the finale for real during this attempt (or takes it back). */
+export const setFinaleDone = mutation({
+  args: { ...dateArgs, challengeKey: v.string(), done: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const localDate = validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
+    const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
+    const challenge = enrollment && await enrollmentChallenge(ctx, enrollment);
+    if (!enrollment || !challenge?.finale) throw new ConvexError("This challenge has no finale");
+    const effective = enrollmentStatus(enrollment, localDate);
+    if (effective !== "active" && effective !== "completed") throw new ConvexError("This lock-in has ended");
+    const now = Date.now();
+    await ctx.db.patch(enrollment._id, {
+      finaleDoneAt: args.done ? now : undefined, revision: enrollment.revision + 1, updatedAt: now,
+    });
+    if (args.done) {
+      await emitSuccess(ctx, "lock_in_finale_done", String(userId), {
+        "learning_profile.id": String(learningProfile._id), "challenge.key": args.challengeKey,
+      });
+    }
+    return null;
+  },
+});
+
+/** Remove a Challenge made with L2 that isn't running. Past results stay. */
+export const removeCustom = mutation({
+  args: { learningProfileId: v.id("learningProfiles"), challengeKey: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    const row = await customChallengeRow(ctx, learningProfile._id, args.challengeKey);
+    if (!row) return null;
+    const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
+    if (enrollment?.status === "active") throw new ConvexError("Stop this lock-in first");
+    await ctx.db.delete(row._id);
+    return null;
+  },
+});
+
+const MAX_DRAFTS = 3;
+
+/** Keep a Challenge L2 just wrote as a draft until the learner locks in. Older drafts go. */
+export const saveCustomDraft = internalMutation({
+  args: { learningProfileId: v.id("learningProfiles"), request: v.string(), challenge: customChallengeValidator },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (!isCustomChallengeKey(args.challenge.challengeKey)) throw new ConvexError("Invalid custom Challenge key");
+    const drafts = await ctx.db.query("customChallenges")
+      .withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", args.learningProfileId).eq("status", "draft"))
+      .order("desc")
+      .take(20);
+    for (const draft of drafts.slice(MAX_DRAFTS - 1)) await ctx.db.delete(draft._id);
+    const now = Date.now();
+    await ctx.db.insert("customChallenges", {
+      learningProfileId: args.learningProfileId, challengeKey: args.challenge.challengeKey, status: "draft",
+      request: args.request, challenge: args.challenge, createdAt: now, updatedAt: now,
+    });
+    return null;
+  },
+});
+
+/** A Challenge this learner can see, authored or made with L2, for chat cards. */
+export const getForHarness = internalQuery({
+  args: { learningProfileId: v.id("learningProfiles"), challengeKey: v.string() },
+  returns: v.union(customChallengeValidator, v.null()),
+  handler: async (ctx, args) => {
+    const learningProfile = await ctx.db.get(args.learningProfileId);
+    if (!learningProfile) return null;
+    const challenge = await latestChallenge(ctx, learningProfile, args.challengeKey);
+    if (!challenge) return null;
+    const { steps, ...rest } = challenge;
+    return { ...rest, steps: steps.map(({ entries: _entries, lifeMissionId: _life, ...step }) => step) };
+  },
+});
+
+/** The Challenges L2 can offer in chat: the running one first. */
+export const listForHarness = internalQuery({
+  args: { learningProfileId: v.id("learningProfiles") },
+  returns: v.array(v.object({
+    challengeKey: v.string(), edition: v.number(), title: v.string(), summary: v.string(),
+    days: v.number(), dailyMinutes: v.number(), custom: v.boolean(), running: v.boolean(),
+  })),
+  handler: async (ctx, args) => {
+    const learningProfile = await ctx.db.get(args.learningProfileId);
+    if (!learningProfile) return [];
+    const rows = await Promise.all((await lockInChallenges(ctx, learningProfile)).map(async (challenge) => {
+      const enrollment = await challengeEnrollment(ctx, learningProfile._id, challenge.challengeKey);
+      return {
+        challengeKey: challenge.challengeKey, edition: challenge.edition, title: challenge.title, summary: challenge.summary,
+        days: challenge.days, dailyMinutes: challenge.dailyMinutes, custom: isCustomChallengeKey(challenge.challengeKey),
+        running: enrollment?.status === "active",
+      };
+    }));
+    return rows.sort((left, right) => Number(right.running) - Number(left.running));
+  },
+});

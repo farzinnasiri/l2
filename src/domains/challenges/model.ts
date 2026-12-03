@@ -36,10 +36,14 @@ export type AuthoredChallengeStep = {
   phrases: ChallengePhrase[];
   /** The last step: one roleplay that puts the whole outcome together. */
   finalTest?: boolean;
-  entries: AuthoredExchangeEntry[];
+  /** Example service turns, for authors and tests. Custom Challenges have none. */
+  entries?: AuthoredExchangeEntry[];
 };
 
 export type ChallengePhrase = { term: string; translation: string };
+
+/** The real-world finale: do the thing for real, then say so. */
+export type ChallengeFinale = { title: string; detail: string };
 
 export type AuthoredChallenge = {
   challengeKey: string;
@@ -55,5 +59,7 @@ export type AuthoredChallenge = {
   days: number;
   /** About how long one day's block takes. */
   dailyMinutes: number;
+  /** Doing it for real, outside L2. The learner marks it done. */
+  finale?: ChallengeFinale;
   steps: AuthoredChallengeStep[];
 };

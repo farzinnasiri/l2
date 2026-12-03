@@ -1,8 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useQuery } from 'convex/react';
-import { api } from '@backend/_generated/api';
-import type { Id } from '@backend/_generated/dataModel';
-import { FEATURES } from '@l2/constants/features';
+import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { localDateContext } from '@l2/platform/local-date';
 
@@ -48,11 +44,3 @@ export function useLearningDate() {
   return date;
 }
 
-export function useCatchUpJourney(learningProfileId: Id<'learningProfiles'> | null) {
-  const [refreshKey, setRefreshKey] = useState(0);
-  const refresh = useCallback(() => setRefreshKey(key => key + 1), []);
-  const data = useQuery(api.domains.learning_plan.catch_up_interface.get,
-    FEATURES.CATCH_UP_JOURNEY_ENABLED && learningProfileId ? { learningProfileId, refreshKey } : 'skip');
-  useServerBoundary(data?.nextRefreshAt, refresh);
-  return data;
-}

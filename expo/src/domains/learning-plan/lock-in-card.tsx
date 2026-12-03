@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import type { FunctionReturnType } from 'convex/server';
-import { Check, Circle, CircleDot, Flag, Timer } from 'lucide-react-native';
+import { Check, Circle, CircleCheckBig, CircleDot, Flag, MapPin, Timer } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
@@ -45,6 +45,7 @@ export function LockInCard({ learningProfileId, lockIn }: { learningProfileId: I
   const extend = useMutation(challengesApi.extend);
   const stop = useMutation(challengesApi.stop);
   const keepGoing = useMutation(challengesApi.keepGoingToday);
+  const setFinaleDone = useMutation(challengesApi.setFinaleDone);
   const respond = useMutation(api.domains.learner_state.mood_interface.respond);
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState('');
@@ -110,6 +111,23 @@ export function LockInCard({ learningProfileId, lockIn }: { learningProfileId: I
       })}
     </View>
 
+    {lockIn.finale && (active || lockIn.status === 'completed') && <View style={[styles.panel, styles.finale, { borderColor: colors.border }]}>
+      <View style={styles.row}>
+        {lockIn.finale.done ? <CircleCheckBig size={16} color={colors.success} /> : <MapPin size={16} color={colors.accent} />}
+        <Label variant="caption" style={[styles.kicker, styles.fill]} color={lockIn.finale.done ? colors.success : colors.accent}>
+          {lockIn.finale.done ? 'Done for real' : `For real · by ${formatLockInDate(lockIn.endsOn)}`}
+        </Label>
+      </View>
+      <Label style={styles.strong}>{lockIn.finale.title}</Label>
+      {!lockIn.finale.done && <Label variant="caption">{lockIn.finale.detail}</Label>}
+      <Button label={busy === 'finale' ? 'Saving…' : lockIn.finale.done ? 'Undo' : 'I did it'}
+        variant={lockIn.finale.done ? 'ghost' : 'secondary'} style={styles.finaleButton} disabled={!!busy}
+        onPress={() => void act('finale', async () => {
+          await setFinaleDone({ ...args, challengeKey: lockIn.challengeKey, done: !lockIn.finale?.done });
+          if (!lockIn.finale?.done) play('notification.success');
+        })} />
+    </View>}
+
     {active && lockIn.needsMood && <View style={[styles.panel, { backgroundColor: colors.accentSurface }]}>
       <Label style={styles.strong}>How’s today?</Label>
       <Label variant="caption">On a low day the block skips Learn. The deadline stays.</Label>
@@ -141,7 +159,9 @@ export function LockInCard({ learningProfileId, lockIn }: { learningProfileId: I
       </>}
     </View>}
 
-    {lockIn.status === 'completed' && <Label>You met {lockIn.metCount} of {lockIn.steps.length} steps, final test included.</Label>}
+    {lockIn.status === 'completed' && <Label>
+      You passed the final test{lockIn.finale?.done ? ' and did it for real' : ''}. {lockIn.metCount} of {lockIn.steps.length} steps met.
+    </Label>}
     {lockIn.status === 'expired' && <Label>{lockIn.metCount} of {lockIn.steps.length} steps met before the deadline.</Label>}
 
     {error ? <Label color={colors.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
@@ -182,4 +202,6 @@ const styles = StyleSheet.create({
   moods: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   mood: { minHeight: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, justifyContent: 'center' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
+  finale: { borderWidth: StyleSheet.hairlineWidth },
+  finaleButton: { alignSelf: 'flex-start', marginTop: 2 },
 });

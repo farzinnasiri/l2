@@ -1,26 +1,14 @@
 import { useMutation } from 'convex/react';
-import { useNavigation, useRouter } from 'expo-router';
+import { useNavigation } from 'expo-router';
 import { useIsFocused, type NavigationProp, type ParamListBase } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Label, Screen, Waiting } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
-import { FEATURES } from '@l2/constants/features';
-import type { PlanningFollowUp } from './plan-summary';
 import { goBack } from '@/shell/navigation';
 
-export type PlanningParams = { planGoal?: string; planCommitment?: string; planIntent?: string };
-
-export function planningFollowUp(params: PlanningParams): PlanningFollowUp | undefined {
-  if (!FEATURES.LEARNING_PLAN_FOLLOW_UP_ENABLED || typeof params.planGoal !== 'string') return undefined;
-  const intent = params.planIntent;
-  return { goalId: params.planGoal, commitmentId: params.planCommitment,
-    intent: intent === 'adjust' || intent === 'report' || intent === 'help' ? intent : 'check_in' };
-}
-
 export function PlanBack({ label = 'Back to Home' }: { label?: string }) {
-  const router = useRouter();
   return <Button label={label} variant="ghost" onPress={() => {
     goBack('/home');
   }} />;
@@ -28,7 +16,7 @@ export function PlanBack({ label = 'Back to Home' }: { label?: string }) {
 
 export function PlanRouteProfile({ requested, parameter, children }: {
   requested?: string;
-  parameter: 'planProfile' | 'catchUpProfile';
+  parameter: 'planProfile';
   children: (profileId: Id<'learningProfiles'>) => ReactNode;
 }) {
   const { learningProfileId, profiles, loading } = useL2();

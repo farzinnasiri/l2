@@ -7,14 +7,8 @@ import type { ActionCtx } from "../../_generated/server";
 import schema from "../../schema";
 import { authoredChallengeByKey } from "../../../src/domains/challenges/packs";
 import type { ChatMessageCardV2, PhrasePack } from "../../../src/domains/vocabulary/phrase-pack";
-import { coordinatedPlan, planningReply } from "../learning_plan/planning.fixture";
-import {
-  buildAttemptReceiptCard,
-  buildChallengeCard,
-  buildPhrasePackCard,
-  buildPlanProposalCard,
-  buildSessionLaunchCard,
-} from "./cards";
+import type { AuthoredChallenge } from "../../../src/domains/challenges/model";
+import { buildChallengeCard, buildPhrasePackCard, buildSessionLaunchCard } from "./cards";
 import { buildHarnessTools, recoverHarnessTurn } from "./harness_tools";
 import { generateCoachReply } from "./reply";
 
@@ -55,6 +49,24 @@ async function fixture() {
 }
 
 const challenge = authoredChallengeByKey("it_bar_restaurant")!;
+const interview: AuthoredChallenge = {
+  challengeKey: "custom_interview", edition: 1, language: "it", title: "Job interview in Italian",
+  libraryLabel: "Work", outcome: "Answer interview questions about your work without English.",
+  summary: "Introduce yourself, explain your work, and ask a question back.", days: 5, dailyMinutes: 25,
+  finale: { title: "Do a mock interview with a friend", detail: "Ten minutes, Italian only." },
+  steps: [1, 2, 3].map((order) => ({
+    stepKey: `s${order}`, order, title: `Step ${order}`, summary: "Practice.", outcomeKey: `custom_interview:s${order}`,
+    criterionKey: "answer_questions", variantKey: `s${order}_main`, alternateVariantKey: `s${order}_changed`, rubricVersion: 1,
+    preferredChannel: "in_person" as const,
+    roleplaySeed: {
+      situation: "An interviewer asks about your work.", pressure: order === 3 ? "realistic" as const : "gentle" as const,
+      briefGoals: ["Answer the question."], requiredFollowUp: "Ask “Di cosa si occupa?”.",
+      targetChunks: ["Mi occupo di software."], acceptableShortReplies: ["Sì."],
+    },
+    phrases: order === 3 ? [] : [{ term: `Frase ${order}`, translation: `Phrase ${order}` }],
+    ...(order === 3 ? { finalTest: true } : {}),
+  })),
+};
 const market: PhrasePack = {
   place: "Produce stall", label: "Market",
   phrases: [
@@ -135,22 +147,22 @@ test("launch opens an owned Activity through the owner mutation and persists its
   expect(await t.run((ctx) => ctx.db.get(activityId))).toMatchObject({ status: "in_progress" });
 });
 
-test("Plan activation and real-world attempt recording respect the agreed revision", async () => {
+test("a Challenge made with L2 locks in from its chat card and stays in the list", async () => {
   const { t, learner, learningProfileId, addCard } = await fixture();
-  const plan = coordinatedPlan();
-  const planMessage = await addCard(buildPlanProposalCard(planningReply(plan), 0));
-  const accept = (message: Doc<"chatMessages">, submissionId: string) => learner.mutation(api.domains.coaching.interface.applyCardAction, {
-    learningProfileId, messageId: message._id, expectedCardRevision: 1, action: "primary", submissionId,
-  });
-  expect(await t.run((ctx) => ctx.db.query("learningPlanAgreements").collect())).toEqual([]);
-  expect(await accept(planMessage, "agree")).toMatchObject({ status: "applied" });
-  const report = "I answered two questions from my colleagues.";
-  const stale = await addCard(buildAttemptReceiptCard(plan.goals[0], report, 0));
-  expect(await accept(stale, "outdated-attempt")).toEqual({ status: "owner_changed" });
-  const current = await addCard(buildAttemptReceiptCard(plan.goals[0], report, 1));
-  expect(await accept(current, "attempt")).toMatchObject({ status: "applied" });
-  expect(await t.run((ctx) => ctx.db.query("learningGoalAttempts").collect())).toMatchObject([{ goalId: "work", report }]);
-  expect(await t.run((ctx) => ctx.db.query("learningPlanVersions").collect())).toHaveLength(1);
+  await t.run((ctx) => ctx.db.insert("customChallenges", {
+    learningProfileId, challengeKey: interview.challengeKey, status: "draft", request: "job interview",
+    challenge: interview, createdAt: 1, updatedAt: 1,
+  }));
+  const card = await addCard(buildChallengeCard(interview));
+  expect(await learner.mutation(api.domains.coaching.interface.applyCardAction, {
+    learningProfileId, messageId: card._id, expectedCardRevision: 1, action: "primary", submissionId: "lock-in",
+  })).toMatchObject({ status: "applied" });
+  const state = await t.run(async (ctx) => ({
+    enrollments: await ctx.db.query("challengeEnrollments").collect(),
+    rows: await ctx.db.query("customChallenges").collect(),
+  }));
+  expect(state.enrollments).toMatchObject([{ challengeKey: interview.challengeKey, status: "active", currentStepKey: "s1" }]);
+  expect(state.rows).toMatchObject([{ status: "saved" }]);
 });
 
 test("inspect has no durable effect and the single offer survives retry before turn commit", async () => {
@@ -161,7 +173,7 @@ test("inspect has no durable effect and the single offer survives retry before t
     buildHarnessTools({
       ctx, learningProfile: { _id: learningProfileId, language: "it" }, activeFocus: null, focusChunks: [],
       history: [], learnerMessage: "I want to practice at restaurants", turn, recovered,
-      onOffer, generatePack: async () => market, draftPlan: async () => planningReply(),
+      onOffer, generatePack: async () => market, draftChallenge: async () => interview,
     });
   const [inspect, offer, apply] = makeTools();
   const inspected = await inspect.execute({ view: "challenge" });
@@ -196,7 +208,7 @@ test("conversational apply rejects uncertain or ambiguous assent and recovers an
   const makeTools = (learnerMessage: string, history: Doc<"chatMessages">[]) => buildHarnessTools({
     ctx, learningProfile: { _id: learningProfileId, language: "it" }, activeFocus: null, focusChunks: [],
     history, learnerMessage, turn, recovered: null, onOffer: vi.fn(),
-    draftPlan: async () => planningReply(), generatePack: async () => market,
+    draftChallenge: async () => interview, generatePack: async () => market,
   });
   const input = { cardMessageId: card._id, choice: "primary" };
   expect(await makeTools("Maybe later", [card])[2].execute(input)).toHaveProperty("error");
@@ -211,27 +223,27 @@ test("conversational apply rejects uncertain or ambiguous assent and recovers an
   })).toEqual({ kind: "apply", result });
 });
 
-test("OpenRouter inspect then parallel respond and offer stages one reviewable Plan without applying it", async () => {
+test("OpenRouter inspect then parallel respond and offer stages one Challenge made with L2 without starting it", async () => {
   const { t, actionCtx: ctx, learningProfileId, generalConversationId } = await fixture();
-  const turn = { generalConversationId, clientTurnId: "openrouter-plan", requestFingerprint: "plan-request", expectedTurnCount: 1 };
+  const turn = { generalConversationId, clientTurnId: "openrouter-challenge", requestFingerprint: "challenge-request", expectedTurnCount: 1 };
   const onOffer = vi.fn();
-  const draftPlan = vi.fn(async () => planningReply());
+  const draftChallenge = vi.fn(async () => interview);
   const tools = buildHarnessTools({
     ctx, learningProfile: { _id: learningProfileId, language: "it" }, activeFocus: null, focusChunks: [],
-    history: [], learnerMessage: "Help me plan my week", turn, recovered: null,
-    onOffer, draftPlan, generatePack: async () => market,
+    history: [], learnerMessage: "Make me a challenge for a job interview", turn, recovered: null,
+    onOffer, draftChallenge, generatePack: async () => market,
   });
   const reply = {
-    move: { kind: "help", note: "Review the proposal" }, bubbles: ["How does this plan look?"],
-    expression: null, catchUpProgress: null, suggestions: ["Use this plan", "Change it"],
+    move: { kind: "help", note: "Review the challenge" }, bubbles: ["Here's your challenge. Lock in?"],
+    expression: null, catchUpProgress: null, suggestions: ["Start it", "Change it"],
   };
   const call = (name: string, args: unknown) => ({
     id: `call-${name}`, type: "function", function: { name, arguments: JSON.stringify(args) },
   });
   const calls = [
-    [call("inspect", { request: { view: "plan" } })],
+    [call("inspect", { request: { view: "challenge" } })],
     // Gemini can put respond before the consequential tool in the same step.
-    [call("respond", reply), call("offer", { request: { kind: "plan", change: "Plan a lighter week" } })],
+    [call("respond", reply), call("offer", { request: { kind: "make_challenge", goal: "A job interview in Italian", days: 5 } })],
   ];
   const fetch = vi.fn<(input: unknown, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({
     id: "gen-plan", model: "google/gemini-4-neon", object: "chat.completion", created: 0,
@@ -252,20 +264,20 @@ test("OpenRouter inspect then parallel respond and offer stages one reviewable P
     });
     await expect(generateCoachReply({
       profile, learningLanguage: "it", flow: { kind: "general" }, history: [],
-      userMessage: "Help me plan my week",
+      userMessage: "Make me a challenge for a job interview",
     }, tools))
-      .resolves.toMatchObject({ content: "How does this plan look?" });
+      .resolves.toMatchObject({ content: "Here's your challenge. Lock in?" });
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(draftPlan).toHaveBeenCalledTimes(1);
+    expect(draftChallenge).toHaveBeenCalledWith({ goal: "A job interview in Italian", days: 5, depth: "full" });
     expect(onOffer).toHaveBeenCalledTimes(1);
-    expect(await recoverHarnessTurn(ctx, turn)).toMatchObject({ kind: "offer", card: { template: "plan_proposal", phase: "offered" } });
-    expect(await t.run((db) => db.db.query("learningPlanAgreements").collect())).toEqual([]);
+    expect(await recoverHarnessTurn(ctx, turn)).toMatchObject({ kind: "offer", card: { template: "challenge_card", phase: "offered" } });
+    expect(await t.run((db) => db.db.query("challengeEnrollments").collect())).toEqual([]);
     const body = JSON.parse(String(fetch.mock.calls[0][1]?.body));
     const system = body.messages.filter((message: { role: string }) => message.role === "system")
       .map((message: { content: string }) => message.content).join("\n");
     // These are behavioral prompt contracts at the actual provider boundary.
     expect(system).toContain("never ask permission to create or gather it again");
-    for (const template of ["phrase_pack", "session_launch", "plan_proposal", "challenge_card", "attempt_receipt"]) {
+    for (const template of ["phrase_pack", "session_launch", "challenge_card"]) {
       expect(system).toContain(template);
     }
     expect(system).toContain("An attached card is not proof of saving, starting, accepting or recording");

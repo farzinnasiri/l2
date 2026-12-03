@@ -1,6 +1,6 @@
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { BatteryCharging, CheckCircle2, LockKeyhole, Milestone } from 'lucide-react-native';
 import { StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { api } from '@backend/_generated/api';
@@ -58,13 +58,6 @@ export function WeekProgress({ overview }: { overview: LearningOverview }) {
     <ProgressMeter label="Language battery" value={percentage} color={batteryColor(percentage, p)} height={6} />
     <Label variant="muted">{activityRecency(overview.daysSinceActivity)}</Label>
   </Card>;
-}
-
-export function mainChatPlanningDestination(adjusting: boolean, focus?: string): Href {
-  const chatDraft = adjusting
-    ? focus ? `Can we adjust my Learning Plan for “${focus}”?` : 'Can we adjust my Learning Plan?'
-    : 'Can you help me make a Learning Plan?';
-  return { pathname: '/home', params: { chatDraft } };
 }
 
 export function LanguageLevelCard({ level, onNavigate, style }: {

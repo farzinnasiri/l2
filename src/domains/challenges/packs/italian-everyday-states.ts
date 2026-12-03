@@ -9,7 +9,11 @@ export const ITALIAN_EVERYDAY_STATES: AuthoredChallenge = {
   outcome: "Say how you are, react to a friend's news, and make a casual plan without freezing.",
   summary: "Check in, say what you need, keep a text going, react naturally, and settle where and when to meet.",
   days: 6,
-  dailyMinutes: 40,
+  dailyMinutes: 45,
+  finale: {
+    title: "Have a real check-in with an Italian speaker",
+    detail: "By text, call or in person: say how you are, react to their news, and keep it going for a few turns in Italian.",
+  },
   steps: [
     {
       stepKey: "morning_check_in",

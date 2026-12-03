@@ -10,7 +10,6 @@ describe('route policy', () => {
     expect(tabForPath('/explore')).toBe('explore');
     expect(tabForPath('/practice')).toBe('explore');
     expect(tabForPath('/plan')).toBe('plan');
-    expect(tabForPath('/catch-up')).toBe('plan');
     expect(tabForPath('/library')).toBe('library');
     expect(tabForPath('/term/abcdefghijklmnopqrstu')).toBe('library');
     expect(tabForPath('/reading/abcdefghijklmnopqrstu')).toBe(FEATURES.DAILY_DELIVERY_ENABLED ? 'feed' : 'library');

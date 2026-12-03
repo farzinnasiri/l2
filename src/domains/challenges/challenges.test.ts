@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { effectiveLockInStatus, lockInDay, lockInDaysLeft, lockInEndsOn, lockInStepParts, orderedChallengeSteps } from "./lock-in";
 import { ALL_AUTHORED_CHALLENGES } from "./packs";
+import { challengeProblems } from "./validate";
 import { normalizeTermLabel } from "../vocabulary/labels";
 
 describe("authored Challenges", () => {
@@ -23,7 +24,7 @@ describe("authored Challenges", () => {
         expect(step.roleplaySeed.requiredFollowUp.trim(), step.stepKey).not.toBe("");
         expect(step.roleplaySeed.briefGoals.length, step.stepKey).toBeGreaterThan(0);
         for (const goal of step.roleplaySeed.briefGoals) expect(goal.trim(), step.stepKey).not.toBe("");
-        for (const entry of step.entries) {
+        for (const entry of step.entries ?? []) {
           expect(entry.alternateCueText.trim(), entry.itemKey).not.toBe("");
           expect(entry.alternateCueText, entry.itemKey).not.toBe(entry.cueText);
         }
@@ -44,6 +45,8 @@ describe("authored Challenges", () => {
         expect(step.phrases.length, step.stepKey).toBeGreaterThan(0);
         expect(step.learn, step.stepKey).toBeDefined();
       }
+      expect(challenge.finale?.title.trim(), challenge.challengeKey).toBeTruthy();
+      expect(challengeProblems(challenge), challenge.challengeKey).toEqual([]);
     }
   });
 });

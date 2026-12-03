@@ -52,7 +52,6 @@ function LearningRoutes() {
             <Stack.Screen name="practice" />
             <Stack.Screen name="assessment" />
             <Stack.Screen name="life" options={{ gestureEnabled: false }} />
-            <Stack.Screen name="catch-up" />
             <Stack.Screen name="settings" options={{ presentation: Platform.OS === 'web' ? 'card' : 'modal' }} />
           </Stack>
         </AppFrame>

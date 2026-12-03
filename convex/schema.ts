@@ -1,4 +1,5 @@
 import { catchUpPeriodValidator } from "./domains/learning_plan/catch_up_validators";
+import { customChallengeValidator } from "./domains/learning_plan/challenge_validators";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { taskValidator, reportValidator, applicationValidator } from "./domains/assessment/validators";
@@ -1980,6 +1981,8 @@ export default defineSchema({
     endsOn: v.string(),
     timeZone: v.string(),
     extendedAt: v.optional(v.number()),
+    /** The learner said they did the finale for real during this attempt. */
+    finaleDoneAt: v.optional(v.number()),
     updatedAt: v.number(),
     completedAt: v.optional(v.number()),
   })
@@ -1991,6 +1994,22 @@ export default defineSchema({
       "learningProfileId",
       "status",
     ]),
+
+  /**
+   * Challenges a learner made with L2. A draft becomes saved when the learner
+   * locks in; saved ones stay in their list to retry.
+   */
+  customChallenges: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    challengeKey: v.string(),
+    status: v.union(v.literal("draft"), v.literal("saved")),
+    request: v.string(),
+    challenge: customChallengeValidator,
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_learningProfileId_and_challengeKey", ["learningProfileId", "challengeKey"])
+    .index("by_learningProfileId_and_status", ["learningProfileId", "status"]),
 
   challengeStepResults: defineTable({
     learningProfileId: v.id("learningProfiles"),

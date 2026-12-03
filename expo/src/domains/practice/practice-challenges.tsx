@@ -10,26 +10,34 @@ import { Button, Card, Label, useColors } from '@/components/ui';
 import { useLearningDate } from '@/domains/learning-plan/use-learning-clock';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { goToTab } from '@/shell/navigation';
+import { useL2 } from '@/shell/l2-provider';
 import { formatLockInDate, LOCK_IN_EXTENSION_DAYS, lockInEndsOn } from '@l2/domains/challenges/lock-in';
+import { LANGUAGES } from '@l2/domains/learning-profile/languages';
+import { MakeChallenge } from './make-challenge';
 
 const challengesApi = api.domains.learning_plan.challenges_interface;
 type Challenge = FunctionReturnType<typeof challengesApi.listChallenges>[number];
 
-/** The Challenges a learner can lock in to. The active one comes first. */
+/** The Challenges a learner can lock in to, then making one with L2. The active one comes first. */
 export function ChallengeList({ learningProfileId }: { learningProfileId: Id<'learningProfiles'> }) {
   const colors = useColors();
   const date = useLearningDate();
+  const { profile } = useL2();
+  const language = profile ? LANGUAGES[profile.learningLanguage].label : 'your language';
   const catalog = useQuery(challengesApi.listChallenges, { learningProfileId, ...date });
   const cardStyle = [styles.card, {
     borderColor: colors.dark ? colors.border : colors.border + '99',
     boxShadow: colors.dark ? '0 4px 20px #00000033' : '0 4px 20px #1118270a',
   }];
   if (!catalog) return <Label variant="muted">Loading challenges…</Label>;
-  if (!catalog.length) return <Label variant="muted">No challenges for this language yet.</Label>;
   const lockedIn = catalog.some(challenge => challenge.status === 'active');
   const ordered = [...catalog].sort((left, right) => Number(right.status === 'active') - Number(left.status === 'active'));
-  return <>{ordered.map(challenge => <ChallengeCard key={challenge.challengeKey} challenge={challenge} lockedIn={lockedIn}
-    learningProfileId={learningProfileId} style={cardStyle} />)}</>;
+  return <>
+    {!catalog.length && <Label variant="muted">No ready-made challenges for {language} yet. Make one with L2.</Label>}
+    {ordered.map(challenge => <ChallengeCard key={challenge.challengeKey} challenge={challenge} lockedIn={lockedIn}
+      learningProfileId={learningProfileId} style={cardStyle} />)}
+    <MakeChallenge learningProfileId={learningProfileId} language={language} lockedIn={lockedIn} />
+  </>;
 }
 
 function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
@@ -42,6 +50,7 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
   const play = useInteractionSound();
   const date = useLearningDate();
   const start = useMutation(challengesApi.start);
+  const remove = useMutation(challengesApi.removeCustom);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -73,7 +82,9 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
 
   return <Card style={style}>
     <View style={styles.copy}>
-      {active && <Label variant="caption" color={colors.accent} style={styles.kicker}>Locked in</Label>}
+      {(active || challenge.custom) && <Label variant="caption" color={active ? colors.accent : colors.muted} style={styles.kicker}>
+        {[active && 'Locked in', challenge.custom && 'Made with L2'].filter(Boolean).join(' · ')}
+      </Label>}
       <Label variant="heading" style={styles.title}>{challenge.title}</Label>
       <Label variant="muted">{challenge.outcome}</Label>
     </View>
@@ -82,6 +93,7 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
       <Fact Icon={Clock3} label={`about ${challenge.dailyMinutes} min a day`} />
       <Fact Icon={Flag} label="final test" />
     </View>
+    {challenge.finale && <Label variant="caption">For real: {challenge.finale}</Label>}
     {result && !active && <Label variant="caption" color={challenge.status === 'completed' ? colors.success : colors.muted}>{result}</Label>}
     {error ? <Label color={colors.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
     {active ? <View style={styles.footer}>
@@ -100,6 +112,9 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
         <Button label="Not now" variant="ghost" disabled={busy} onPress={() => setConfirming(false)} />
       </View>
     </View> : <View style={styles.footer}>
+      {challenge.custom ? <Button label="Remove" variant="ghost" style={styles.pill} disabled={busy}
+        onPress={() => void remove({ learningProfileId, challengeKey: challenge.challengeKey })
+          .catch(() => setError('Couldn’t remove this challenge. Try again.'))} /> : null}
       <View style={styles.fill} />
       <Button label={challenge.status === 'available' ? 'Start' : 'Start again'} variant="secondary" style={styles.pill}
         onPress={() => { play('interaction.toggle'); setConfirming(true); }} />

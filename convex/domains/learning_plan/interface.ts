@@ -6,7 +6,7 @@ import type { Doc } from "../../_generated/dataModel";
 import { FEATURES } from "../../../src/constants/features";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { collectLearningPlanState } from "./evidence";
-import { learningPlanOverview } from "./overview";
+import { activityMinutes, learningPlanOverview } from "./overview";
 import { LEARNING_PLAN_MAX_PLANNED_ACTIVITIES, LEARNING_PLAN_POLICY_VERSION } from "./policy";
 import { planDailyActivities, type PlannedActivity } from "./planner";
 import { localDateAt, validatedLocalDate } from "../../platform/time/local_calendar";
@@ -19,6 +19,7 @@ import {
   ensureEverydayJourneyActivity,
   EVERYDAY_1000_ACTIVITY_ID,
 } from "./everyday_activity";
+import { EVERYDAY_JOURNEY_POLICY } from "../../../src/domains/vocabulary/everyday-journey";
 import { learningActivityAvailability } from "./availability";
 import type { Id } from "../../_generated/dataModel";
 import { evidenceLaunchKind } from "./activity_identity";
@@ -27,6 +28,25 @@ import { UNIFIED_READING_BASIS_VERSION } from "./level_readiness";
 import { speakingAvailability } from "../speaking/sessions";
 import { reconcileLearningPlanStatus } from "./plan_status";
 import { activeLockIn, ensureLockInDay } from "./lock_in";
+
+/** Between lock-ins the day is maintenance: about half an hour, Everyday 1000 included. */
+export const MAINTENANCE_MINUTES = 30;
+
+async function fitMaintenance(ctx: MutationCtx, learningProfileId: Id<"learningProfiles">, activities: PlannedActivity[]) {
+  const journey = await ctx.db.query("everydayTermJourneys")
+    .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfileId))
+    .unique();
+  let left = MAINTENANCE_MINUTES - (journey && journey.status !== "complete" ? EVERYDAY_JOURNEY_POLICY.termsPerStep : 0);
+  const kept: PlannedActivity[] = [];
+  for (const activity of activities) {
+    const minutes = activityMinutes({ launch: storedActivityLaunch(activity.launch) });
+    // Activities come in priority order; keep the first, then whatever still fits.
+    if (kept.length && minutes > left) continue;
+    kept.push(activity);
+    left -= minutes;
+  }
+  return kept;
+}
 
 /** A lock-in owns the day; otherwise Everyday 1000 and catch-up join L2's plan. */
 async function ensureDayCommitments(ctx: MutationCtx, plan: Doc<"masteryPlans">) {
@@ -255,7 +275,10 @@ export async function ensureLearningPlan(ctx: MutationCtx, input: {
       ? entitlement.settings.appointmentMissionCounts[state.trainingRhythm]
       : 0,
   });
-  const planned = lockedIn ? { ...suggested, activities: [] } : suggested;
+  const planned = {
+    ...suggested,
+    activities: lockedIn ? [] : await fitMaintenance(ctx, learningProfile._id, suggested.activities),
+  };
   if (existing) {
     const activities = await liveLearningPlanActivities(ctx, existing._id);
     const preserved = activities.filter((activity) =>

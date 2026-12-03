@@ -11,6 +11,10 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
   summary: "Order at the counter, get a table, book by phone, change an order, pay, and recover when you miss a reply.",
   days: 7,
   dailyMinutes: 45,
+  finale: {
+    title: "Order and pay somewhere real, in Italian only",
+    detail: "At an Italian bar or restaurant, or a call to book one: order, handle one follow-up, and pay without switching to English.",
+  },
   steps: [
     {
       stepKey: "bar_espresso",

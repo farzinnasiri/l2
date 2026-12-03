@@ -31,17 +31,59 @@ import { reconcileLearningPlanStatus } from "./plan_status";
 type Enrollment = Doc<"challengeEnrollments">;
 type DbCtx = Pick<QueryCtx, "db">;
 
-export function lockInChallenges(language: string) {
-  return FEATURES.REAL_WORLD_CHALLENGES_ENABLED ? authoredChallengesForLanguage(language) : [];
+/** Challenges made with L2 have keys like `custom_…`; authored ones never do. */
+export const CUSTOM_CHALLENGE_PREFIX = "custom_";
+
+export function isCustomChallengeKey(challengeKey: string) {
+  return challengeKey.startsWith(CUSTOM_CHALLENGE_PREFIX);
 }
 
-export function latestChallenge(language: string, challengeKey: string) {
-  return lockInChallenges(language)
-    .filter((challenge) => challenge.challengeKey === challengeKey)
-    .sort((left, right) => right.edition - left.edition)[0];
+export function customChallengeRow(ctx: DbCtx, learningProfileId: Id<"learningProfiles">, challengeKey: string) {
+  return ctx.db.query("customChallenges")
+    .withIndex("by_learningProfileId_and_challengeKey", (q) =>
+      q.eq("learningProfileId", learningProfileId).eq("challengeKey", challengeKey))
+    .unique();
 }
 
-export function enrollmentChallenge(enrollment: Enrollment) {
+function latestAuthored(language: string) {
+  const latest = new Map<string, AuthoredChallenge>();
+  if (!FEATURES.REAL_WORLD_CHALLENGES_ENABLED) return latest;
+  for (const challenge of authoredChallengesForLanguage(language)) {
+    if ((latest.get(challenge.challengeKey)?.edition ?? -1) < challenge.edition) latest.set(challenge.challengeKey, challenge);
+  }
+  return latest;
+}
+
+/** Every Challenge this Learning Profile can lock in to: the authored ones, then the ones made with L2. */
+export async function lockInChallenges(ctx: DbCtx, learningProfile: Pick<Doc<"learningProfiles">, "_id" | "language">) {
+  const custom = FEATURES.REAL_WORLD_CHALLENGES_ENABLED ? await ctx.db.query("customChallenges")
+    .withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", "saved"))
+    .order("desc")
+    .take(20) : [];
+  return [
+    ...latestAuthored(learningProfile.language).values(),
+    ...custom.filter((row) => row.challenge.language === learningProfile.language).map((row) => row.challenge),
+  ];
+}
+
+/** The newest edition of a Challenge, including an unsaved draft made with L2. */
+export async function latestChallenge(
+  ctx: DbCtx,
+  learningProfile: Pick<Doc<"learningProfiles">, "_id" | "language">,
+  challengeKey: string,
+): Promise<AuthoredChallenge | undefined> {
+  if (!FEATURES.REAL_WORLD_CHALLENGES_ENABLED) return undefined;
+  if (isCustomChallengeKey(challengeKey)) {
+    const row = await customChallengeRow(ctx, learningProfile._id, challengeKey);
+    return row?.challenge.language === learningProfile.language ? row.challenge : undefined;
+  }
+  return latestAuthored(learningProfile.language).get(challengeKey);
+}
+
+export async function enrollmentChallenge(ctx: DbCtx, enrollment: Enrollment): Promise<AuthoredChallenge | undefined> {
+  if (isCustomChallengeKey(enrollment.challengeKey)) {
+    return (await customChallengeRow(ctx, enrollment.learningProfileId, enrollment.challengeKey))?.challenge;
+  }
   const challenge = authoredChallengeByKey(enrollment.challengeKey);
   return challenge?.edition === enrollment.edition ? challenge : undefined;
 }
@@ -69,7 +111,7 @@ export async function activeLockIn(ctx: DbCtx, learningProfileId: Id<"learningPr
       q.eq("learningProfileId", learningProfileId).eq("status", "active"))
     .take(4);
   for (const enrollment of active) {
-    const challenge = enrollmentChallenge(enrollment);
+    const challenge = await enrollmentChallenge(ctx, enrollment);
     if (challenge && enrollmentStatus(enrollment, localDate) === "active") return { enrollment, challenge };
   }
   return null;
@@ -97,8 +139,12 @@ export async function startLockIn(ctx: MutationCtx, input: {
   now: number;
 }) {
   const { learningProfile, localDate, timeZone, now } = input;
-  const challenge = latestChallenge(learningProfile.language, input.challengeKey);
+  const challenge = await latestChallenge(ctx, learningProfile, input.challengeKey);
   if (!challenge) throw new ConvexError("Challenge not found");
+  if (isCustomChallengeKey(challenge.challengeKey)) {
+    const row = await customChallengeRow(ctx, learningProfile._id, challenge.challengeKey);
+    if (row?.status === "draft") await ctx.db.patch(row._id, { status: "saved", updatedAt: now });
+  }
   const first = orderedChallengeSteps(challenge)[0];
   if (!first) throw new ConvexError("Challenge has no steps");
 
@@ -121,6 +167,7 @@ export async function startLockIn(ctx: MutationCtx, input: {
     endsOn: lockInEndsOn(localDate, challenge.days),
     timeZone,
     extendedAt: undefined,
+    finaleDoneAt: undefined,
     completedAt: undefined,
     updatedAt: now,
   };
@@ -280,7 +327,7 @@ export async function ensureLockInDay(ctx: MutationCtx, plan: Doc<"masteryPlans"
   const now = Date.now();
   let owner: { enrollment: Enrollment; challenge: AuthoredChallenge } | null = null;
   for (const enrollment of enrollments) {
-    const challenge = enrollmentChallenge(enrollment);
+    const challenge = await enrollmentChallenge(ctx, enrollment);
     if (!challenge) continue;
     if (enrollmentStatus(enrollment, enrollmentLocalDate(enrollment, now)) === "expired") {
       await ctx.db.patch(enrollment._id, { status: "expired", revision: enrollment.revision + 1, updatedAt: now });
@@ -353,7 +400,7 @@ export async function recordLockInStepMet(ctx: MutationCtx, input: {
 }) {
   const enrollment = await challengeEnrollment(ctx, input.learningProfileId, input.challengeKey);
   if (!enrollment || enrollment.status !== "active") return;
-  const challenge = enrollmentChallenge(enrollment);
+  const challenge = await enrollmentChallenge(ctx, enrollment);
   const step = challenge?.steps.find((entry) =>
     entry.outcomeKey === input.outcomeKey && entry.criterionKey === input.criterionKey);
   if (!challenge || !step) return;

@@ -18,11 +18,9 @@ import { Button, IconButton, Label, useColors } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
 import { LANGUAGES } from '@l2/domains/learning-profile/languages';
 import { resolveAdaptivePhrase } from '@l2/domains/learning-profile/adaptive-copy';
-import { FEATURES } from '@l2/constants/features';
-import { CatchUpJourney, ReturnTime } from './catch-up-screen';
 import { type LearningOverview } from './learning-progress';
 import { goToTab } from '@/shell/navigation';
-import { useCatchUpJourney, useLearningDate, useServerBoundary } from './use-learning-clock';
+import { useLearningDate, useServerBoundary } from './use-learning-clock';
 
 const planApi = api.domains.learning_plan.interface;
 type DayPlan = NonNullable<LearningOverview['plan']>;
@@ -46,7 +44,7 @@ export function activityLocked(item: Activity, availability: Availability) {
 /** The activity L2 would start now: the lock-in block first, then anytime work, then work with L2, skipping what is locked. */
 export function nextPlannedActivity(plan: LearningOverview['plan'], availability: Availability) {
   if (!plan || plan.needsPublish) return undefined;
-  const activities = plan.activities.filter(activity => FEATURES.CATCH_UP_JOURNEY_ENABLED || activity.launchKind !== 'catch_up');
+  const activities = plan.activities.filter(activity => activity.launchKind !== 'catch_up');
   return [...activities.filter(item => item.lockIn), ...activities.filter(item => !item.lockIn && item.availability === 'anytime'),
     ...activities.filter(item => !item.lockIn && item.availability === 'coach_window')]
     .find(item => (item.status === 'pending' || item.status === 'in_progress') && !activityLocked(item, availability));
@@ -100,7 +98,6 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   const { plan } = overview;
   const swapActivity = useMutation(planApi.swapActivity);
   const addMore = useMutation(planApi.addMore);
-  const catchUp = useCatchUpJourney(learningProfileId);
   const [presentationNow, setPresentationNow] = useState(Date.now);
   const availability = useQuery(api.domains.coach_access.availability_interface.getStatus, { learningProfileId, presentationNow });
   const refreshAvailability = useCallback(() => setPresentationNow(Date.now()), []);
@@ -109,7 +106,6 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string>();
   const [showAllCompleted, setShowAllCompleted] = useState(false);
-  const [showJourney, setShowJourney] = useState(false);
   const operation = useRef(false);
   const play = useInteractionSound();
   const reducedMotion = useReducedMotion();
@@ -183,23 +179,14 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
     }
   }
 
-  function openCatchUp() {
-    setShowJourney(true);
-  }
-
   function open(activity: Activity) {
-    if (activity.launchKind === 'catch_up') openCatchUp();
-    else navigate(() => openActivity(router, activity));
+    navigate(() => openActivity(router, activity));
   }
 
   const addTime = onAddTime ?? (() => navigate(() => goToTab({
     pathname: '/plan', params: { view: 'activity', planProfile: learningProfileId },
   })));
-  const completedCatchUps = catchUp?.sessions.filter(session => session.status === 'completed').length ?? 0;
-  const returnAvailable = completedCatchUps === 1 && catchUp?.canStart;
-  const returnLater = completedCatchUps === 1 && !returnAvailable && catchUp?.sessions.length === 1 &&
-    catchUp.journey?.status === 'active' && !catchUp.journey.expired && catchUp.nextReturnAt;
-  const activities = plan?.activities.filter(activity => FEATURES.CATCH_UP_JOURNEY_ENABLED || activity.launchKind !== 'catch_up') ?? [];
+  const activities = plan?.activities.filter(activity => activity.launchKind !== 'catch_up') ?? [];
   const locked = (item: Activity) => activityLocked(item, availability);
   const block = activities.filter(item => item.lockIn);
   const blockMinutesLeft = block.filter(item => item.status !== 'completed').reduce((total, item) => total + item.minutes, 0);
@@ -322,9 +309,6 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
         </View>
       </View>)}
       {!activities.length && <Label variant="muted">No activities on today’s plan.</Label>}
-      {completedCatchUps > 1 && <Label color={p.success}>Return bonus earned</Label>}
-      {returnAvailable && <Button label="Catch up again" variant="secondary" disabled={!!busyId} onPress={openCatchUp} />}
-      {returnLater && catchUp?.journey ? <ReturnTime returnAt={returnLater} timeZone={catchUp.journey.timeZone} /> : null}
       {/* A lock-in grows with Keep going on its card instead. */}
       {plan.baseComplete && !plan.supplementalAdded && !block.length &&
         <Button label="Add more activities" variant="secondary" disabled={!!busyId}
@@ -339,11 +323,6 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
           onPress={() => setShowAllCompleted(value => !value)} />}
       </View>}
     </>}
-    {showJourney && <CatchUpJourney learningProfileId={learningProfileId} settings={false}
-      onDismiss={() => setShowJourney(false)} onOpen={coachSessionId => {
-        setShowJourney(false);
-        goToTab({ pathname: '/home', params: { coachSessionId } });
-      }} />}
   </View>;
 }
 

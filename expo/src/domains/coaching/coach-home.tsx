@@ -115,7 +115,7 @@ let homeArrived = false;
  * a few ways to start. Everything else to do lives in Practice, and the full
  * day lives in Plan.
  */
-export function CoachHome({ profile, data, name, now, availability, composer, compact, disabled, showStarters = true, onPrompt, onOpenSession, onFacePress, onCatchUp, scheduleNeedsReview }: {
+export function CoachHome({ profile, data, name, now, availability, composer, compact, disabled, showStarters = true, onPrompt, onOpenSession, onFacePress, scheduleNeedsReview }: {
   profile: Profile;
   data: HomeData | undefined;
   name?: string;
@@ -129,7 +129,6 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
   onPrompt: (input: TurnInput) => void;
   onOpenSession: (id: Id<'coachSessions'>) => void;
   onFacePress: () => void;
-  onCatchUp: () => void;
 }) {
   const focused = useIsFocused();
   const { height } = useWindowDimensions();
@@ -233,7 +232,7 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
     style={styles.startersScroll} contentContainerStyle={[styles.starters, !compact && styles.desktopStarters]}>
     {suggestions.map((suggestion, index) => <Starter key={suggestion.message} {...suggestion} wide={!compact} onPress={() => sendStarter(suggestion.message, index)} />)}
   </ScrollView>;
-  const upNext = <UpNext learningProfileId={profileId} data={data} availability={availability} onCatchUp={onCatchUp} />;
+  const upNext = <UpNext learningProfileId={profileId} data={data} availability={availability} />;
   const links = <View style={[styles.links, !compact && styles.desktopLinks]}>
     <HomeLink label="Capture" icon={Plus} compact={compact} onPress={() => setCapture(true)} />
     <HomeLink label="Add time" icon={Headphones} compact={compact} disabled={!data} onPress={() => setAddTime(true)} />
@@ -324,8 +323,8 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
  * The one answer Home gives to "what should I do now?": the next activity on
  * Today's plan. The rest of the day is a tap away in Plan.
  */
-function UpNext({ learningProfileId, data, availability, onCatchUp }: {
-  learningProfileId: Id<'learningProfiles'>; data: HomeData | undefined; availability: CoachAvailability | undefined; onCatchUp: () => void;
+function UpNext({ learningProfileId, data, availability }: {
+  learningProfileId: Id<'learningProfiles'>; data: HomeData | undefined; availability: CoachAvailability | undefined;
 }) {
   const colors = useColors();
   const nav = useRouter();
@@ -342,7 +341,7 @@ function UpNext({ learningProfileId, data, availability, onCatchUp }: {
     : ready ? 'The rest opens during your time with L2.' : failed ? 'Couldn’t prepare today. Open Plan to try again.'
       : data ? 'Getting today ready…' : undefined;
   const openPlan = () => goToTab('/plan');
-  const start = next ? () => next.launchKind === 'catch_up' ? onCatchUp() : openActivity(nav, next) : complete ? undefined : openPlan;
+  const start = next ? () => openActivity(nav, next) : complete ? undefined : openPlan;
   const action = next ? (next.status === 'in_progress' ? 'Resume' : 'Start') : 'Open Plan';
   // One row: the whole card starts the activity. Today's count lives in the
   // Today pill above, so the card doesn't repeat it.

@@ -31,7 +31,7 @@ function activityHref(activity: Doc<"masteryMissions">) {
 }
 
 /** About how long an activity takes, for its row. Lock-in parts carry their own estimate. */
-function activityMinutes(activity: Doc<"masteryMissions">) {
+export function activityMinutes(activity: Pick<Doc<"masteryMissions">, "launch" | "estimatedMinutes">) {
   if (activity.estimatedMinutes !== undefined) return activity.estimatedMinutes;
   switch (activity.launch.kind) {
     case "practice": return activity.launch.size;

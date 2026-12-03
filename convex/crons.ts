@@ -34,14 +34,6 @@ crons.interval(
 );
 
 crons.interval(
-  "send learning plan commitment reminders",
-  { hours: 1 },
-  internal.domains.learning_plan.commitment_reminder_actions_interface
-    .dispatchDue,
-  {},
-);
-
-crons.interval(
   "clean up delivered coach reminder emails",
   { hours: 24 },
   internal.domains.coach_access.reminders_interface.cleanupDeliveredEmails,
@@ -49,16 +41,9 @@ crons.interval(
 );
 
 crons.interval(
-  "send catch-up journey reminders",
-  { minutes: 15 },
-  internal.domains.learning_plan.catch_up_reminders_interface.dispatch,
-  {},
-);
-
-crons.interval(
-  "teacher agreement check-ins and claim cleanup",
+  "release expired coach access claims",
   { minutes: 5 },
-  internal.domains.coach_access.check_in_interface.tick,
+  internal.domains.coach_access.interface.releaseExpired,
   {},
 );
 

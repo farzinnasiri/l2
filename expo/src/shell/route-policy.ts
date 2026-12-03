@@ -7,7 +7,7 @@ export function tabForPath(path: string): TabName | null {
   if (path === '/feed' || path.startsWith('/reading/')) return FEATURES.DAILY_DELIVERY_ENABLED ? 'feed' : 'library';
   if (path === '/library' || path.startsWith('/term/')) return 'library';
   if (path === '/explore' || path === '/practice') return 'explore';
-  if (path === '/plan' || path === '/catch-up') return 'plan';
+  if (path === '/plan') return 'plan';
   if (path === '/home' || path === '/chat') return 'home';
   return null;
 }

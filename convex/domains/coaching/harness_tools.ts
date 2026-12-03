@@ -4,19 +4,13 @@ import { api, internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { ActionCtx } from "../../_generated/server";
 import type { ConversationTool } from "../../platform/ai/service";
-import {
-  authoredChallengeByKey,
-  authoredChallengesForLanguage,
-  authoredOutcomeByKey,
-} from "../../../src/domains/challenges/packs";
+import { authoredOutcomeByKey } from "../../../src/domains/challenges/packs";
+import type { AuthoredChallenge } from "../../../src/domains/challenges/model";
 import type { ChatMessageCardV2, PhrasePack, PhrasePackRequest } from "../../../src/domains/vocabulary/phrase-pack";
-import type { PlanningReply } from "../../../src/domains/learning-plan/planning-draft";
 import type { ActiveOutcomeFocus } from "../learner_state/outcomes";
 import {
-  buildAttemptReceiptCard,
   buildChallengeCard,
   buildPhrasePackCard,
-  buildPlanProposalCard,
   buildSessionLaunchCard,
   isActiveCard,
   readPackSnapshot,
@@ -38,10 +32,13 @@ const offerSchema = z.union([
   z.strictObject({ kind: z.literal("news"), region: text(80), topic: text(140).nullish() }),
   z.strictObject({ kind: z.literal("pack"), place: text(300), label: text(24), count: z.number().int().min(6).max(16) }),
   z.strictObject({ kind: z.literal("existing_pack"), handle }),
-  z.strictObject({ kind: z.literal("plan"), change: text(500) }),
-  z.strictObject({ kind: z.literal("agreement"), change: text(500) }),
   z.strictObject({ kind: z.literal("challenge"), key: handle }),
-  z.strictObject({ kind: z.literal("attempt"), goalHandle: handle, report: text(1000) }),
+  z.strictObject({
+    kind: z.literal("make_challenge"),
+    goal: text(600),
+    days: z.number().int().min(3).max(21).nullish(),
+    depth: z.enum(["short", "full"]).nullish(),
+  }),
 ]);
 
 const applySchema = z.union([
@@ -49,13 +46,7 @@ const applySchema = z.union([
   z.strictObject({ cardMessageId: handle, choice: z.literal("save_selection"), itemKeys: z.array(text(32)).min(1).max(32) }),
 ]);
 
-type PlanningSnapshot = {
-  agreement: Doc<"learningPlanAgreements"> | null;
-  attempts: Doc<"learningGoalAttempts">[];
-};
-
 type Candidate =
-  | { kind: "goal"; id: string; title: string; revision: number }
   | { kind: "activity"; id: Id<"masteryMissions">; title: string; activityKind: string; revision: number }
   | { kind: "pack"; pack: PhrasePack };
 
@@ -76,7 +67,7 @@ type HarnessContext = {
   turn: TurnArgs;
   recovered: Awaited<ReturnType<typeof recoverHarnessTurn>>;
   generatePack: (request: PhrasePackRequest) => Promise<PhrasePack>;
-  draftPlan: (change: string, snapshot: PlanningSnapshot) => Promise<PlanningReply>;
+  draftChallenge: (request: { goal: string; days: number; depth: "short" | "full" }) => Promise<AuthoredChallenge>;
   onOffer: (card: ChatMessageCardV2) => void;
 };
 
@@ -159,16 +150,12 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
   };
   let reads = 0;
   let effectUsed = Boolean(context.recovered);
-  let plan: Promise<PlanningSnapshot> | undefined;
-  const readPlan = () => plan ??= ctx.runQuery(api.domains.learning_plan.planning_interface.get, {
-    learningProfileId, includeConversation: false,
-  });
   const target = context.recovered ? null : assentTarget(context.history, context.learnerMessage);
 
   return [
     {
       name: "inspect",
-      description: "Read up to three owned Plan, Challenge, Library pack or Active Focus candidates. At most two reads. Use returned handles verbatim this turn; nothing is shown to the learner.",
+      description: "Read up to three owned Plan activity, Challenge, Library pack or Active Focus candidates. At most two reads. Use returned handles verbatim this turn; nothing is shown to the learner.",
       schema: inspectSchema,
       execute: async (input) => {
         const request = inspectSchema.parse(input);
@@ -176,29 +163,20 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
         reads += 1;
         switch (request.view) {
           case "plan": {
-            const [{ agreement }, activities] = await Promise.all([
-              readPlan(),
-              ctx.runQuery(internal.domains.coaching.interface.listHarnessActivities, { learningProfileId }),
-            ]);
-            const revision = agreement?.revision ?? 0;
-            const goals = agreement?.agreed?.goals ?? [];
-            const options = [
-              ...goals.slice(0, activities.length ? 2 : 3).map(({ id, title }) => ({ kind: "goal" as const, id, title, revision })),
-              ...activities.map(({ id, title, kind, revision: activityRevision }) => ({ kind: "activity" as const, id, title, activityKind: kind, revision: activityRevision })),
-            ];
+            const activities = await ctx.runQuery(internal.domains.coaching.interface.listHarnessActivities, { learningProfileId });
             return {
-              revision,
-              proposal: agreement?.proposal?.title ?? null,
-              candidates: options.slice(0, 3).map((candidate) => ({
-                handle: register(candidate), kind: candidate.kind, title: candidate.title, revision: candidate.revision,
-                ...(candidate.kind === "activity" ? { activityKind: candidate.activityKind } : {}),
+              candidates: activities.slice(0, 3).map(({ id, title, kind, revision }) => ({
+                handle: register({ kind: "activity", id, title, activityKind: kind, revision }),
+                kind: "activity", title, revision, activityKind: kind,
               })),
             };
           }
-          case "challenge":
-            return { candidates: (FEATURES.REAL_WORLD_CHALLENGES_ENABLED ? authoredChallengesForLanguage(learningProfile.language) : [])
-              .filter((item) => !request.key || item.challengeKey === request.key).slice(0, 3)
-              .map(({ challengeKey, edition, title, summary }) => ({ challengeKey, edition, title, summary })) };
+          case "challenge": {
+            const challenges = FEATURES.REAL_WORLD_CHALLENGES_ENABLED
+              ? await ctx.runQuery(internal.domains.learning_plan.challenges_interface.listForHarness, { learningProfileId })
+              : [];
+            return { candidates: challenges.filter((item) => !request.key || item.challengeKey === request.key).slice(0, 4) };
+          }
           case "phrases": {
             const pack = await ctx.runQuery(api.domains.vocabulary.interface.findPhrasePack, { learningProfileId, label: request.label });
             return {
@@ -216,7 +194,7 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
     },
     {
       name: "offer",
-      description: "Stage one preview card. Activity requires an inspected candidate (or 'practice' / 'life'); existing_pack requires an inspected handle. Offer plan changes for review; plan reads the current Plan and drafts the proposal itself, so no inspect is needed first. Agreement shows a saved proposal. Attempt needs an inspected agreed Goal and the learner's reported words.",
+      description: "Stage one preview card. Activity requires an inspected candidate (or 'practice' / 'life'); existing_pack requires an inspected handle; challenge requires an inspected challengeKey. make_challenge has L2 write a new lock-in Challenge for the learner's goal and shows it to lock in; nothing starts until they confirm.",
       schema: offerSchema,
       execute: async (input) => {
         const request = offerSchema.parse(input);
@@ -261,32 +239,20 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
             card = buildPhrasePackCard(candidate.pack, true);
             break;
           }
-          case "plan":
-          case "agreement": {
-            const snapshot = await readPlan();
-            const revision = snapshot.agreement?.revision ?? 0;
-            const existing = request.kind === "agreement";
-            const reply = existing
-              ? snapshot.agreement && { ...snapshot.agreement.reply, plan: snapshot.agreement.proposal }
-              : await context.draftPlan(request.change, snapshot);
-            if (!reply?.plan) return { error: "No Plan proposal to present. Ask the learner a short clarifying question." };
-            card = buildPlanProposalCard(reply, revision, existing);
-            break;
-          }
           case "challenge": {
-            const challenge = authoredChallengeByKey(request.key);
-            if (!FEATURES.REAL_WORLD_CHALLENGES_ENABLED || challenge?.language !== learningProfile.language) return { error: "Challenge is unavailable" };
+            const challenge = FEATURES.REAL_WORLD_CHALLENGES_ENABLED
+              ? await ctx.runQuery(internal.domains.learning_plan.challenges_interface.getForHarness, { learningProfileId, challengeKey: request.key })
+              : null;
+            if (!challenge) return { error: "Challenge is unavailable. Inspect challenges first." };
             card = buildChallengeCard(challenge);
             break;
           }
-          case "attempt": {
-            const goal = candidates.get(request.goalHandle);
-            if (goal?.kind !== "goal") return { error: "Inspect the agreed Plan before offering an attempt receipt" };
-            if (![context.learnerMessage, ...context.history.filter((message) => message.role === "user").map(({ content }) => content)]
-              .some((report) => report.toLowerCase().includes(request.report.toLowerCase()))) {
-              return { error: "Quote the learner's own report" };
-            }
-            card = buildAttemptReceiptCard(goal, request.report, goal.revision);
+          case "make_challenge": {
+            if (!FEATURES.REAL_WORLD_CHALLENGES_ENABLED) return { error: "Challenges are unavailable" };
+            const challenge = await context.draftChallenge({
+              goal: request.goal, days: request.days ?? 7, depth: request.depth ?? "full",
+            });
+            card = buildChallengeCard(challenge);
             break;
           }
         }

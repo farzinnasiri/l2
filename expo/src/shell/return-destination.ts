@@ -3,7 +3,7 @@ import { PRACTICE_MODES } from '@l2/domains/practice/config';
 import { isProfileEditSection } from '@l2/domains/learning-profile/onboarding-flow';
 
 const id = /^[a-z0-9]{20,64}$/;
-const route = /^\/(?:home|chat|explore|library|practice|feed|assessment|settings|plan|life|catch-up|onboarding|welcome|term\/[a-z0-9]{20,64}|reading\/[a-z0-9]{20,64})$/;
+const route = /^\/(?:home|chat|explore|library|practice|feed|assessment|settings|plan|life|onboarding|welcome|term\/[a-z0-9]{20,64}|reading\/[a-z0-9]{20,64})$/;
 const practiceModes: string[] = Object.values(PRACTICE_MODES);
 const planSection = /^[a-zA-Z0-9_.:-]{1,128}$/;
 type Params = Record<string, string | string[] | undefined>;
@@ -17,26 +17,17 @@ export function appDestination(path: string, params: Params = {}): Href {
     if (typeof value === 'string' && valid(value)) query.set(name, value);
   }
 
-  if (path === '/chat' || path === '/home' || path === '/catch-up') {
+  if (path === '/chat' || path === '/home') {
     copy('coachSessionId', value => id.test(value));
     copy('readingLab', value => value === '1');
     copy('readingFocus', value => value === '1');
     copy('fromHome', value => value === '1');
-    if (path !== '/catch-up') copy('mode', value => ['roleplay', 'guided_learning', 'scene_description', 'speaking'].includes(value));
+    copy('mode', value => ['roleplay', 'guided_learning', 'scene_description', 'speaking'].includes(value));
     copy('activity', value => id.test(value));
-    if (path !== '/catch-up') copy('catchUp', value => value === 'open' || value === 'settings');
-    copy('catchUpProfile', value => id.test(value));
-    copy('planning', value => value === '1');
   }
-  if (path === '/plan' || path === '/chat' || path === '/home' || path === '/catch-up') {
-    copy('planCommitment', value => planSection.test(value));
-    copy('planGoal', value => planSection.test(value));
-    copy('planIntent', value => ['report', 'adjust', 'check_in', 'help'].includes(value));
+  if (path === '/plan') {
     copy('planProfile', value => id.test(value));
-  }
-  if (path === '/plan') copy('view', value => ['today', 'planning', 'progress', 'activity'].includes(value));
-  if (path === '/catch-up') {
-    copy('mode', value => value === 'settings');
+    copy('view', value => ['today', 'progress', 'activity'].includes(value));
   }
   if (path === '/settings' || path === '/onboarding') copy('edit', isProfileEditSection);
   if (path === '/onboarding' || path === '/welcome') {
@@ -62,14 +53,6 @@ export function appDestination(path: string, params: Params = {}): Href {
 
   const search = query.toString();
   return (search ? `${path}?${search}` : path) as Href;
-}
-
-export function coachLinkedRoute(params: Params): Href | null {
-  if (params.planning !== '1' && typeof params.planCommitment === 'string' && typeof params.planGoal === 'string' &&
-    planSection.test(params.planCommitment) && planSection.test(params.planGoal)) {
-    return appDestination('/chat', { ...params, planning: '1' });
-  }
-  return null;
 }
 
 function parseAppDestination(value: Params[string]): Href | undefined {

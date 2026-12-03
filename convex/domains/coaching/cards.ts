@@ -5,7 +5,6 @@ import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { savePhrasePackTerms } from "../vocabulary/interface";
 import { FEATURES } from "../../../src/constants/features";
-import { authoredChallengeByKey } from "../../../src/domains/challenges/packs";
 import type { AuthoredChallenge } from "../../../src/domains/challenges/model";
 import {
   validatePlanningReply,
@@ -17,7 +16,7 @@ import type {
 } from "../../../src/domains/vocabulary/phrase-pack";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { localDateAt } from "../../platform/time/local_calendar";
-import { startLockIn } from "../learning_plan/lock_in";
+import { latestChallenge, startLockIn } from "../learning_plan/lock_in";
 
 type CardFields = Pick<ChatMessageCardV2, "template" | "title" | "subtitle" | "expectedOwnerRevision">;
 
@@ -255,7 +254,7 @@ export async function applyCardActionImpl(
       }
       case "challenge_card": {
         const { challengeKey, edition } = JSON.parse(current.ownerRefJson) as { challengeKey: string; edition: number };
-        const definition = authoredChallengeByKey(challengeKey);
+        const definition = await latestChallenge(ctx, learningProfile, challengeKey);
         if (!FEATURES.REAL_WORLD_CHALLENGES_ENABLED) return { status: "unavailable" };
         if (definition?.edition !== edition || definition.language !== learningProfile.language) {
           return { status: "owner_changed" };
