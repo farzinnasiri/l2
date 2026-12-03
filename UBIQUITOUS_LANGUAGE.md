@@ -49,7 +49,9 @@ See [Lock-in Challenges](docs/product/lock-in-challenges.md).
 
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
-| **Challenge** | An authored, outcome-shaped unit of learning: a real-life outcome, ordered steps, a number of days, daily minutes and a final test. | Course, mission, quest |
+| **Challenge** | An outcome-shaped unit of learning: a real-life outcome, ordered steps, a number of days, daily minutes, a final test and a finale. Authored by L2's team or made with L2. | Course, mission, quest |
+| **Made with L2** | A Challenge L2 wrote for the learner's own goal. A draft until they lock in, then kept in their list. | Custom plan, generated course |
+| **Finale** | The real-world thing a Challenge leads to, done outside L2 before the deadline. The learner marks it done. | Commitment, mission, homework |
 | **Lock-in** | One attempt at a Challenge with a start date and a fixed end date. At most one is active per Learning Profile; it completes when the final test is met, expires after its last day, or stops. It may be extended once by three days. | Streak, enrollment (in product copy), sprint |
 | **Daily Block** | The lock-in's share of today's plan: the current step's phrases, Learn part and roleplay, with estimated minutes. | Lesson, session |
 | **Final Test** | The Challenge's last step: one roleplay of the whole outcome. Meeting it completes the lock-in. | Exam, Examination |
@@ -60,8 +62,7 @@ See [Lock-in Challenges](docs/product/lock-in-challenges.md).
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
 | **Journey** | An optional, sustained learning path with an explicit target and saved progress for one Learning Profile. | Campaign, challenge, streak |
-| **Catch-up Journey** | A Journey of 30, 60, or 90 distinct days spent talking about real life with L2, within a forgiving completion window. | Daily diary course, mandatory check-in |
-| **Catch-up** | A bounded activity in general chat about the learner's day. Its completion is separate from the conversation's lifecycle. | Coaching session, journal entry |
+| **Catch-up Journey** | Retired. Replaced by the "Your Day, in Italian" Challenge. | Daily diary course, mandatory check-in |
 
 ## Vocabulary and practice
 

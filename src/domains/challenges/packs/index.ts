@@ -1,10 +1,19 @@
 import type { AuthoredChallenge } from "../model";
 import { ITALIAN_BAR_RESTAURANT } from "./italian-bar-restaurant";
+import { ITALIAN_ERRANDS } from "./italian-errands";
 import { ITALIAN_EVERYDAY_STATES } from "./italian-everyday-states";
+import { ITALIAN_GETTING_AROUND } from "./italian-getting-around";
+import { ITALIAN_MAKING_FRIENDS } from "./italian-making-friends";
+import { ITALIAN_YOUR_DAY } from "./italian-your-day";
 
+/** In list order: the easiest way back in first. */
 export const ALL_AUTHORED_CHALLENGES: readonly AuthoredChallenge[] = [
+  ITALIAN_YOUR_DAY,
   ITALIAN_BAR_RESTAURANT,
   ITALIAN_EVERYDAY_STATES,
+  ITALIAN_GETTING_AROUND,
+  ITALIAN_MAKING_FRIENDS,
+  ITALIAN_ERRANDS,
 ];
 
 export function authoredChallengesForLanguage(language: string) {

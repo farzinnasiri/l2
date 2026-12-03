@@ -81,11 +81,36 @@ deadline does not move. A neutral or good day keeps the full block.
   new end date; the Library phrases stay.
 - **Stop** ends the attempt now. Nothing is deleted.
 
+### Finale: doing it for real
+
+Each Challenge ends with a **finale**: one small real-world thing to do before
+the deadline, such as ordering at a real bar. It shows on the lock-in card
+with **I did it**; the learner's word is the record (`finaleDoneAt`). The
+final test completes the lock-in; the finale is the point of it. This replaces
+the planning conversation's dated commitments, which could sit overdue for
+months.
+
+## Make a Challenge with L2
+
+The learner says what they want to be able to do and by when, picks 5, 7, 10
+or 14 days and a short (phrases and a roleplay, about 25 minutes) or full
+(adds a lesson, about 45 minutes) day. L2 writes a Challenge from the same
+parts as the authored ones: steps from easiest to hardest, phrases, a final
+test and a finale. It has fewer steps than days, so a step can be repeated.
+
+It's a draft until the learner locks in; then it's saved in their Challenge
+list to retry, marked "Made with L2", and can be removed when it isn't
+running. In Main Chat, L2 offers the same thing as a challenge card when the
+learner wants to get ready for something. Rules live in
+`src/domains/challenges/make-challenge.ts` and `validate.ts`; the generator is
+`convex/domains/learning_plan/challenge_builder.ts`.
+
 ## Maintenance
 
-Without an active Challenge, today's plan is L2's light plan: review, Everyday
-1000, catch-up and time outside L2. The Plan tab shows the Language Battery,
-the Language Level and the Challenges to start.
+Without an active Challenge, today's plan is L2's light plan of about 30
+minutes, Everyday 1000 included: L2 keeps its highest-priority activities and
+drops what doesn't fit. "Add more activities" is still there. The Plan tab
+shows the Language Battery, the Language Level and the Challenges to start.
 
 ## What this replaces
 
@@ -93,16 +118,23 @@ the Language Level and the Challenges to start.
   ("Teacher agreement"): a Challenge carries its own schedule.
 - The 16-week consistency heatmap: finished Challenges are the history.
 - Learning goals with dated real-world commitments from the planning
-  conversation: the Challenge's outcome and final test take their place.
-  Planning with L2 returns as "Make a Challenge with L2", which builds a
-  custom Challenge from the same parts.
+  conversation: the Challenge's outcome, final test and finale take their
+  place. Planning with L2 is now "Make a Challenge with L2".
+- The 30-day Catch-up Journey: it's the "Your Day, in Italian" Challenge.
 - Daily Mood as a Home sheet.
+
+The retired planning and Catch-up backends are switched off by feature flag
+and their screens, reminder crons and reminder code are gone. Their tables and
+the remaining backend modules are still in the code; removing them is a
+separate cleanup.
 
 ## Persistence
 
 `challengeEnrollments` holds one row per Learning Profile and Challenge: the
 current attempt's `startedOn`, `endsOn`, `timeZone`, `currentStepKey`, status
-(`active`, `completed`, `expired`, `stopped`) and `extendedAt`.
+(`active`, `completed`, `expired`, `stopped`), `extendedAt` and
+`finaleDoneAt`. Challenges made with L2 live in `customChallenges` (keys start
+with `custom_`), as a draft until the learner locks in and saved after.
 `challengeStepResults` records each met step; an attempt counts results
 recorded since its `startedAt`. Expiry is decided from the local date and
 persisted the next time today's plan is prepared.

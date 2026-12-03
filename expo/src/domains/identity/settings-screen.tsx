@@ -152,7 +152,7 @@ function SettingsContent({ requestedEdit, overlay }: {
       <View style={[styles.panel, !overlay && width >= 640 && { borderWidth: 1, borderRadius: 20, backgroundColor: activePalette.background },
         { borderColor: activePalette.border }]}>
         <View style={[styles.header, width < 640 && overlay && styles.headerCompact]}>
-          <Label variant="heading" style={width < 640 && overlay ? styles.headingCompact : undefined}>{editingInterests ? 'Reading interests' : 'Settings'}</Label>
+          <Label variant="heading" style={width < 640 && overlay ? styles.headingCompact : undefined}>{editingInterests ? 'Topics to read about' : 'Settings'}</Label>
           <View style={styles.close}><IconButton icon={X} label="Close Settings" size={16} disabled={busy} onPress={close} /></View>
         </View>
         {!editingInterests && <View accessibilityRole="tablist" accessibilityLabel="Settings panels"
@@ -263,7 +263,7 @@ function SettingsContent({ requestedEdit, overlay }: {
             await saveProfile({ learningProfileId: profile.learningProfileId, interests: interestDraft });
             play('notification.success');
             setInterestDraft(null);
-            setNotice('Reading interests saved');
+            setNotice('Topics saved');
           }, 'Could not save reading interests. Please try again.')} />
         </View>}
         {!editingInterests && <View style={[styles.footer, styles.saveFooter, width < 640 && overlay && styles.footerCompact, { borderColor: activePalette.border }]}>

@@ -42,6 +42,7 @@ export function ProfileSummary({ profile, user, onEdit, onReadingInterests }: {
   const initials = (user?.displayName || user?.email || 'L2').split(/[\s@._-]+/).filter(Boolean)
     .slice(0, 2).map(word => word[0].toUpperCase()).join('');
   const coach = COACH_STYLES.find(item => item.id === profile.coachStyle);
+  const archetype = languageArchetypeFor(profile.learningLanguage, profile.languageArchetype);
   const topics = profile.interests.map(id => interestById(id)).flatMap(item => item ? [`${item.emoji} ${item.label}`] : []);
   const domains = profile.interestAreas.map(id => INTEREST_AREA_LABELS[id]).filter(Boolean)
     .map(area => `${area.icon} ${area.label}`);
@@ -67,14 +68,6 @@ export function ProfileSummary({ profile, user, onEdit, onReadingInterests }: {
       <SummaryRow label="Born" value={user?.birthYear?.toString() ?? ''} onEdit={() => onEdit('birthYear')} />
       <SummaryRow label="Learning" value={`${language.flag} ${language.label}`} onEdit={() => onEdit('language')} />
       <SummaryRow label="Proficiency" value={proficiencyDefinition(profile.proficiencyLevel)?.title ?? 'Not selected'} onEdit={() => onEdit('proficiencyLevel')} />
-      <SummaryRow label="Domains" onEdit={() => onEdit('interestAreas')}>
-        <SummaryChips items={domains} />
-      </SummaryRow>
-      <SummaryRow label="Reading interests" editText onEdit={onReadingInterests}>
-        {topics.length ? <SummaryChips items={topics} accented />
-          : <Label variant="caption" style={summaryStyles.email}>Using your interest areas until you choose specific interests.</Label>}
-      </SummaryRow>
-      <SummaryRow label="Voice Persona" value={coach ? `${coach.icon} ${coach.title}` : 'Regular'} onEdit={() => onEdit('coachStyle')} />
       <SummaryRow label={`Your ${language.label} self`} onEdit={() => onEdit('desiredLanguageSelf')}>
         <Label style={summaryStyles.statement}>{desiredLanguageSelfStatement(language.label, profile.desiredLanguageSelf)}</Label>
         <View style={summaryStyles.chips}>
@@ -82,9 +75,28 @@ export function ProfileSummary({ profile, user, onEdit, onReadingInterests }: {
           <SummaryChips items={qualities} />
         </View>
       </SummaryRow>
-      {FEATURES.LANGUAGE_ARCHETYPES_ENABLED && <SummaryRow label="Your expression style"
-        value={languageArchetypeFor(profile.learningLanguage, profile.languageArchetype)?.name ?? 'Still discovering'}
-        onEdit={() => onEdit('languageArchetype')} />}
+      <SummaryRow label="How L2 talks with you">
+        <Label style={summaryStyles.statement}>
+          {[coach ? `${coach.icon} ${coach.title}` : 'Regular',
+            FEATURES.LANGUAGE_ARCHETYPES_ENABLED && (archetype ? `${archetype.name} style` : 'style still open')]
+            .filter(Boolean).join(' · ')}
+        </Label>
+        <View style={summaryStyles.chips}>
+          <EditChip label="Persona" onPress={() => onEdit('coachStyle')} />
+          {FEATURES.LANGUAGE_ARCHETYPES_ENABLED && <EditChip label="Expression style" onPress={() => onEdit('languageArchetype')} />}
+        </View>
+      </SummaryRow>
+      <SummaryRow label="What you care about">
+        <Label variant="caption" style={summaryStyles.email}>Situations</Label>
+        <SummaryChips items={domains} />
+        <Label variant="caption" style={summaryStyles.email}>Topics to read about</Label>
+        {topics.length ? <SummaryChips items={topics} accented />
+          : <Label variant="caption" style={summaryStyles.email}>None picked yet. Reading Lab uses your situations.</Label>}
+        <View style={summaryStyles.chips}>
+          <EditChip label="Situations" onPress={() => onEdit('interestAreas')} />
+          <EditChip label="Topics" onPress={onReadingInterests} />
+        </View>
+      </SummaryRow>
       <SummaryRow label="Language life"
         value={`${profile.trainingRhythm[0].toUpperCase() + profile.trainingRhythm.slice(1)} · ${profile.exposureChannels.length || 1} exposure ${profile.exposureChannels.length === 1 ? 'source' : 'sources'}`}
         onEdit={() => onEdit('life')} />
@@ -124,6 +136,15 @@ function SummaryRow({ label, value, onEdit, editText, children }: {
   </View>;
 }
 
+function EditChip({ label, onPress }: { label: string; onPress: () => void }) {
+  const colors = useColors();
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${label.toLowerCase()}`} onPress={onPress}
+    style={({ pressed }) => [summaryStyles.editChip, { borderColor: colors.mutedSurface + '80', opacity: pressed ? 0.7 : 1 }]}>
+    <Pencil size={11} color={colors.muted} />
+    <Label variant="caption" style={summaryStyles.rowLabel}>{label}</Label>
+  </Pressable>;
+}
+
 function SummaryChips({ items, accented }: { items: string[]; accented?: boolean }) {
   const colors = useColors();
   return <View style={summaryStyles.chips}>{items.map(item => <Label key={item}
@@ -144,6 +165,7 @@ const summaryStyles = StyleSheet.create({
   edit: { minHeight: 24, minWidth: 24, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center' },
   statement: { fontSize: 12, lineHeight: 20 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  editChip: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 28, paddingHorizontal: 10, borderRadius: 14, borderWidth: 1 },
   chip: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 12, borderWidth: 1, fontSize: 11, lineHeight: 16 },
 });
 
