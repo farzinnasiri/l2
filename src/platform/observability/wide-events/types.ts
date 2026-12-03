@@ -77,6 +77,10 @@ export type WideEventType =
   | "everyday_1000_interaction"
   | "everyday_1000_activate"
   | "everyday_1000_step_complete"
+  | "lock_in_start"
+  | "lock_in_extend"
+  | "lock_in_stop"
+  | "lock_in_keep_going"
   | "everyday_1000_priority_unlock"
   | "everyday_1000_complete"
   // Term Management

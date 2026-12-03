@@ -42,7 +42,7 @@ export async function ensureEverydayJourneyActivity(
     cycle: 0,
     activityId: EVERYDAY_1000_ACTIVITY_ID,
     family: "retrieval",
-    title: `Everyday 1000 · ${EVERYDAY_JOURNEY_POLICY.termsPerStep} Terms`,
+    title: `Everyday 1000 · ${EVERYDAY_JOURNEY_POLICY.termsPerStep} new terms`,
     detail: `${everydayBand(journey.activePriority).label} · Step ${journey.activeStep} of ${EVERYDAY_JOURNEY_POLICY.stepsPerPriority}`,
     reasonCode: "everyday_1000_journey",
     status: completed ? "completed" : "pending",

@@ -8,6 +8,8 @@ import {
   validatedLocalDate,
 } from "../../platform/time/local_calendar";
 import { emitSuccess } from "../../platform/observability/wide_events";
+import { LOCK_IN_LIGHT_DAY_MOODS } from "../../../src/domains/challenges/lock-in";
+import { lightenLockInDay } from "../learning_plan/lock_in";
 
 const getForToday = query({
   args: {
@@ -61,6 +63,8 @@ const respond = mutation({
         ...value,
       });
     }
+    // A low day keeps the lock-in's deadline but drops today's unstarted Learn part.
+    if (LOCK_IN_LIGHT_DAY_MOODS.has(args.response)) await lightenLockInDay(ctx, args.learningProfileId, localDate);
     await emitSuccess(ctx, "daily_mood_check_in", String(userId), {
       "daily_mood.learning_profile_id": String(args.learningProfileId),
       "daily_mood.value": args.response,

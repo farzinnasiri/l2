@@ -117,6 +117,7 @@ const startSession = mutation({
     let mode = args.mode;
     let scope = args.scope ?? "all";
     let sessionSize = args.sessionSize;
+    let explicitTermIds = args.termIds;
     if (args.learningActivityId) {
       const activity = await ctx.db.get(args.learningActivityId);
       if (!activity || activity.learningProfileId !== learningProfile._id || activity.launch.kind !== "practice") throw new ConvexError("Practice Activity not found");
@@ -124,23 +125,28 @@ const startSession = mutation({
       mode = activity.launch.mode;
       scope = activity.launch.scope ?? "all";
       sessionSize = activity.launch.size;
+      // A lock-in's Words part practises exactly its phrases.
+      explicitTermIds = activity.launch.termIds ?? explicitTermIds;
       if (activity.status === "pending") {
         await ctx.db.patch(activity._id, { status: "in_progress", startedAt: Date.now(), updatedAt: Date.now() });
       }
     }
-    if (scope === "everyday_1000" && args.termIds?.length) {
+    if (scope === "everyday_1000" && explicitTermIds?.length) {
       throw new ConvexError("Everyday 1000 Practice chooses its Journey Terms");
     }
     let candidates: TermDoc[] | null = null;
     let everydayJourney: Awaited<ReturnType<typeof readEverydayPracticeCandidates>> = null;
     let terms: TermDoc[];
-    if (args.termIds?.length) {
-      const requestedIds = validateExplicitPracticeTermIds(args.termIds, sessionSize);
+    if (explicitTermIds?.length) {
+      const requestedIds = validateExplicitPracticeTermIds(explicitTermIds, sessionSize);
       const requestedTerms = await Promise.all(requestedIds.map((termId) => ctx.db.get(termId)));
-      if (requestedTerms.some((term) => !term || term.learningProfileId !== learningProfile._id || term.isArchived)) {
+      const available = requestedTerms.filter((term): term is TermDoc =>
+        term !== null && term.learningProfileId === learningProfile._id && !term.isArchived);
+      // A planned set skips phrases archived since it was planned; a hand-picked set must be whole.
+      if (!args.termIds?.length ? available.length === 0 : available.length !== requestedTerms.length) {
         throw new ConvexError("Practice terms are unavailable");
       }
-      terms = requestedTerms as TermDoc[];
+      terms = available;
     } else {
       everydayJourney = scope === "everyday_1000"
         ? await readEverydayPracticeCandidates(ctx, learningProfile._id)

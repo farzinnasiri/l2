@@ -295,7 +295,7 @@ When L2 detects a recurring Coach Schedule mismatch, Home may open one proactive
 
 ### Navigation
 
-The Expo client uses platform navigation with four tabs, each with one job: **Home** (talk with L2), **Practice** (everything the learner can choose to do: review, the practice modes and Challenges), **Library** (what they saved: Words & phrases and Readings) and **Plan** (today's activities, the week, the Language Battery, the goal, level and weekly check-in). Read joins them when Daily Delivery is on. iOS uses the system tab bar, which iOS 26 draws as the floating Liquid Glass bar; Android uses the Material bar; phone-width browsers draw a floating pill to match iOS; wide browsers use a sidebar with Settings at its foot (see [the Expo UI contract](docs/architecture/expo-ui-contract.md)). Home's Today pill shows today's count and, on desktop, the Battery, and opens the Plan tab; there is no separate Today or progress sheet.
+The Expo client uses platform navigation with four tabs, each with one job: **Home** (talk with L2), **Practice** (the Challenges to lock in to, then free practice: review, the practice modes and Everyday 1000), **Library** (what they saved: Words & phrases and Readings) and **Plan** (the active lock-in and today's block, or, without one, the maintenance plan, the Language Battery, level and the Challenges to start; see [Lock-in Challenges](docs/product/lock-in-challenges.md)). Read joins them when Daily Delivery is on. iOS uses the system tab bar, which iOS 26 draws as the floating Liquid Glass bar; Android uses the Material bar; phone-width browsers draw a floating pill to match iOS; wide browsers use a sidebar with Settings at its foot (see [the Expo UI contract](docs/architecture/expo-ui-contract.md)). Home's Today pill shows today's count (labelled "Day N of D" during a lock-in) and, on desktop, the Battery, and opens the Plan tab; there is no separate Today or progress sheet.
 
 ### Omnipresent Coach
 
@@ -321,17 +321,11 @@ Conversation history owns its scroll position. Typing never moves it. New messag
 
 Dialogs scale from the viewport center because they are not anchored to a trigger. Popovers, selects, menus, and tooltips use the Radix transform origin so they emerge from their trigger. Entry uses 180 to 220ms ease-out timing; exit is faster at 100 to 150ms. The first tooltip waits 450ms, while adjacent tooltips may skip the delay for fluent exploration.
 
-The optional **Daily Mood check-in** is L2's first automatic dialog on an
-eligible app visit. It asks one rotating, time-aware human question and offers a
-single five-point response from a low day through high energy; it never asks the
-learner to configure teaching behavior. The five subdued cool-to-warm colors
-form one semantic spectrum and are the narrow exception to the single-accent
-rule: icon, text, focus, and selection remain sufficient without color. The
-middle response preserves L2's standard behavior. Selection is one tap, uses a
-routine interaction cue and brief resolved hold, and closes without a second
-confirmation. Dismissal is allowed. An arrival coordinator permits at most one
-automatic dialog per app visit so Schedule review and Journey unlock surfaces
-remain available inline instead of following it as a popup queue.
+The **Daily Mood check-in** is not an automatic dialog. During a lock-in, the
+Plan tab's lock-in card asks "How's today?" before the day's block starts,
+with five one-tap answers. A low answer drops the Learn part from today's block
+and keeps the deadline; the other answers change nothing. Outside a lock-in L2
+does not ask.
 
 ### Practice Feedback
 
@@ -477,7 +471,7 @@ Examination answers autosave with a quiet status beside the question count. Leav
 
 ## V3 Navigation, Chat Cards & Multi-Channel Roleplay
 
-**Navigation & Library.** Navigation has four spaces (Home, Practice, Library and Plan; see Navigation). Library groups saved material under two segments: **Words & phrases** and **Readings** (imported readings and saved Reading Lab pieces). Challenges, with Everyday 1000 first, live in Practice.
+**Navigation & Library.** Navigation has four spaces (Home, Practice, Library and Plan; see Navigation). Library groups saved material under two segments: **Words & phrases** and **Readings** (imported readings and saved Reading Lab pieces). Challenges come first in Practice; Everyday 1000 sits with free practice.
 
 **Reloadable inline chat cards (`card_v2`).** Structured coaching actions inside Main Chat—phrase packs, plan proposals, activity launches, Challenge offers, and real-world attempt receipts—render as single-surface inline cards that survive reloads via durable action receipts. Tapping an action shows settled confirmation in place without duplicating cards or losing conversation scroll position; stale proposals explain why they no longer apply.
 

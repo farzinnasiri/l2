@@ -43,6 +43,18 @@ progress UI. Initial proficiency remains a learner estimate.
 | **Examination** | An independent, bounded assessment of language understanding and expression, with feedback after submission. | Coach Session, Practice Session, lesson |
 | **Examination Report** | The saved evidence, skill scores, feedback, and applied level and progress decision from one submitted Examination. | Coach memory, Learning Activity Evidence |
 
+## Lock-in Challenges
+
+See [Lock-in Challenges](docs/product/lock-in-challenges.md).
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Challenge** | An authored, outcome-shaped unit of learning: a real-life outcome, ordered steps, a number of days, daily minutes and a final test. | Course, mission, quest |
+| **Lock-in** | One attempt at a Challenge with a start date and a fixed end date. At most one is active per Learning Profile; it completes when the final test is met, expires after its last day, or stops. It may be extended once by three days. | Streak, enrollment (in product copy), sprint |
+| **Daily Block** | The lock-in's share of today's plan: the current step's phrases, Learn part and roleplay, with estimated minutes. | Lesson, session |
+| **Final Test** | The Challenge's last step: one roleplay of the whole outcome. Meeting it completes the lock-in. | Exam, Examination |
+| **Maintenance** | The day's plan when no lock-in is active: light practice that keeps the language warm. | Free mode, idle |
+
 ## Journeys
 
 | Term | Definition | Aliases to avoid |

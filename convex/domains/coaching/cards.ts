@@ -16,6 +16,8 @@ import type {
   PhrasePack,
 } from "../../../src/domains/vocabulary/phrase-pack";
 import { emitSuccess } from "../../platform/observability/wide_events";
+import { localDateAt } from "../../platform/time/local_calendar";
+import { startLockIn } from "../learning_plan/lock_in";
 
 type CardFields = Pick<ChatMessageCardV2, "template" | "title" | "subtitle" | "expectedOwnerRevision">;
 
@@ -59,9 +61,9 @@ export function buildSessionLaunchCard(title: string, launch: CardLaunch, subtit
 }
 
 export function buildChallengeCard(challenge: AuthoredChallenge) {
-  const { challengeKey, edition, title, subtitle, summary, steps } = challenge;
-  return card({ template: "challenge_card", title, subtitle }, {
-    challengeKey, edition, summary, steps: steps.map(({ stepKey, title }) => ({ stepKey, title })),
+  const { challengeKey, edition, title, outcome, summary, steps, days, dailyMinutes } = challenge;
+  return card({ template: "challenge_card", title, subtitle: `${days} days · about ${dailyMinutes} min a day` }, {
+    challengeKey, edition, outcome, summary, days, dailyMinutes, steps: steps.map(({ stepKey, title }) => ({ stepKey, title })),
   }, { challengeKey, edition });
 }
 
@@ -258,19 +260,14 @@ export async function applyCardActionImpl(
         if (definition?.edition !== edition || definition.language !== learningProfile.language) {
           return { status: "owner_changed" };
         }
-        const first = [...definition.steps].sort((left, right) => left.order - right.order)[0];
-        if (!first) return { status: "unavailable" };
-        const enrolled = await ctx.db.query("challengeEnrollments").withIndex("by_learningProfileId_and_challengeKey", (q) =>
-          q.eq("learningProfileId", learningProfile._id).eq("challengeKey", challengeKey)).unique();
-        if (enrolled && enrolled.edition !== edition) return { status: "owner_changed" };
-        if (enrolled?.status === "paused") {
-          await ctx.db.patch(enrolled._id, { status: "active", revision: enrolled.revision + 1, updatedAt: now });
-        }
-        const enrollmentId = enrolled?._id ?? await ctx.db.insert("challengeEnrollments", {
-          learningProfileId: learningProfile._id, challengeKey, edition, status: "active",
-          currentStepKey: first.stepKey, revision: 1, startedAt: now, updatedAt: now,
+        const latestPlan = await ctx.db.query("masteryPlans")
+          .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id))
+          .order("desc").first();
+        const timeZone = latestPlan?.timeZone ?? learningProfile.budgetTimeZone ?? "UTC";
+        const started = await startLockIn(ctx, {
+          learningProfile, challengeKey, localDate: localDateAt(now, timeZone), timeZone, now,
         });
-        result = { enrollmentId };
+        result = { enrollmentId: started.enrollmentId };
         break;
       }
       case "session_launch": {

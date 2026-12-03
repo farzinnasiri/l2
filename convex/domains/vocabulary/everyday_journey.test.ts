@@ -79,7 +79,7 @@ describe("Everyday 1000 Journey", () => {
 
     expect(after).toHaveLength(before.length + 1);
     expect(everyday).toMatchObject({
-      title: "Everyday 1000 · 10 Terms",
+      title: "Everyday 1000 · 10 new terms",
       status: "pending",
       availability: "anytime",
       launch: { kind: "practice", scope: "everyday_1000", size: 10 },

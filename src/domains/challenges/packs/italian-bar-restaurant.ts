@@ -5,11 +5,12 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
   challengeKey: "it_bar_restaurant",
   edition: 1,
   language: "it",
-  kind: "exchanges",
   title: "Bar & Restaurant Italian",
-  subtitle: "From the first espresso to the bill",
-  summary: "Order at the counter, get a table, and handle the question that comes next.",
-  estimatedSpanLabel: "6 exchanges",
+  libraryLabel: "Bar & Restaurant",
+  outcome: "Order, book and pay at a bar or restaurant without switching to English.",
+  summary: "Order at the counter, get a table, book by phone, change an order, pay, and recover when you miss a reply.",
+  days: 7,
+  dailyMinutes: 45,
   steps: [
     {
       stepKey: "bar_espresso",
@@ -22,7 +23,7 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
       alternateVariantKey: "espresso_with_counter_or_table",
       rubricVersion: 1,
       preferredChannel: "in_person",
-      guidedTargetId: "it.communication.negotiation.request.l1",
+      learn: { familyId: "negotiation", targetId: "request" },
       lifeMissionId: "bar-espresso",
       roleplaySeed: {
         situation: "You're at an Italian bar before work. You want an espresso and intend to drink it at the counter.",
@@ -32,6 +33,13 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
         targetChunks: ["Un caffè, per favore.", "Per me un espresso.", "Al banco, grazie."],
         acceptableShortReplies: ["No, grazie.", "Al banco.", "Sì, una brioche."],
       },
+      phrases: [
+        { term: "Un caffè, per favore.", translation: "A coffee, please." },
+        { term: "Per me un espresso.", translation: "An espresso for me." },
+        { term: "Al banco, grazie.", translation: "At the counter, thanks." },
+        { term: "Sì, una brioche.", translation: "Yes, a croissant." },
+        { term: "No, grazie.", translation: "No, thank you." },
+      ],
       entries: [
         {
           itemKey: "bar_order_coffee",
@@ -68,7 +76,7 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
       alternateVariantKey: "restaurant_terrace_sparkling_water",
       rubricVersion: 1,
       preferredChannel: "in_person",
-      guidedTargetId: "it.communication.negotiation.request.l1",
+      learn: { familyId: "negotiation", targetId: "request" },
       roleplaySeed: {
         situation: "You and a friend arrive at a busy trattoria without a reservation. You need a menu and a bottle of water.",
         pressure: "gentle",
@@ -77,6 +85,15 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
         targetChunks: ["Un tavolo per due.", "Posso avere il menù?", "Una bottiglia d'acqua."],
         acceptableShortReplies: ["Dentro, grazie.", "Fuori, se possibile.", "Liscia, grazie.", "Frizzante, grazie."],
       },
+      phrases: [
+        { term: "Un tavolo per due.", translation: "A table for two." },
+        { term: "Dentro, grazie.", translation: "Inside, thanks." },
+        { term: "Fuori, se possibile.", translation: "Outside, if possible." },
+        { term: "Posso avere il menù?", translation: "Can I have the menu?" },
+        { term: "Una bottiglia d'acqua.", translation: "A bottle of water." },
+        { term: "Liscia, grazie.", translation: "Still, thanks." },
+        { term: "Frizzante, per favore.", translation: "Sparkling, please." },
+      ],
       entries: [
         {
           itemKey: "restaurant_choose_seating",
@@ -124,7 +141,7 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
       alternateVariantKey: "reservation_earlier_slot",
       rubricVersion: 1,
       preferredChannel: "call",
-      guidedTargetId: "it.communication.coordination.arrange.l1",
+      learn: { familyId: "coordination", targetId: "arrange" },
       roleplaySeed: {
         situation: "You call a restaurant to book a table for two tonight at eight. That time isn't available, but you can come a little earlier or later.",
         pressure: "realistic",
@@ -133,6 +150,13 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
         targetChunks: ["Vorrei prenotare un tavolo per due.", "Alle otto.", "Va benissimo.", "A nome Rossi."],
         acceptableShortReplies: ["Va bene.", "Alle otto e mezza va bene.", "Rossi."],
       },
+      phrases: [
+        { term: "Vorrei prenotare un tavolo per due.", translation: "I'd like to book a table for two." },
+        { term: "Alle otto.", translation: "At eight." },
+        { term: "Va benissimo.", translation: "That's perfect." },
+        { term: "A nome Rossi.", translation: "Under the name Rossi." },
+        { term: "Alle otto e mezza va bene.", translation: "Half past eight is fine." },
+      ],
       entries: [
         {
           itemKey: "reservation_request_table",
@@ -180,7 +204,7 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
       alternateVariantKey: "salad_without_onion",
       rubricVersion: 1,
       preferredChannel: "in_person",
-      guidedTargetId: "it.communication.negotiation.request.l1",
+      learn: { familyId: "negotiation", targetId: "request" },
       roleplaySeed: {
         situation: "You're ordering a pizza with a friend and prefer it without onion. In the alternate you order a salad.",
         pressure: "realistic",
@@ -189,6 +213,12 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
         targetChunks: ["Vorrei una pizza.", "Per me l'insalata.", "Senza cipolla, per favore."],
         acceptableShortReplies: ["Senza cipolla.", "Sì, senza cipolla."],
       },
+      phrases: [
+        { term: "Vorrei una pizza.", translation: "I'd like a pizza." },
+        { term: "Per me l'insalata.", translation: "The salad for me." },
+        { term: "Senza cipolla, per favore.", translation: "Without onion, please." },
+        { term: "Sì, esatto.", translation: "Yes, exactly." },
+      ],
       entries: [
         {
           itemKey: "order_request_modification",
@@ -225,7 +255,7 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
       alternateVariantKey: "bill_card_reader_at_register",
       rubricVersion: 1,
       preferredChannel: "in_person",
-      guidedTargetId: "it.communication.negotiation.request.l1",
+      learn: { familyId: "negotiation", targetId: "request" },
       roleplaySeed: {
         situation: "You've finished eating and are ready to leave. You'd prefer to pay by card but have cash if needed.",
         pressure: "gentle",
@@ -234,6 +264,13 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
         targetChunks: ["Il conto, per favore.", "Posso pagare con la carta?", "In contanti."],
         acceptableShortReplies: ["Con la carta.", "In contanti, grazie.", "Va bene, grazie."],
       },
+      phrases: [
+        { term: "Il conto, per favore.", translation: "The bill, please." },
+        { term: "Ci porta il conto?", translation: "Could you bring us the bill?" },
+        { term: "Posso pagare con la carta?", translation: "Can I pay by card?" },
+        { term: "In contanti.", translation: "In cash." },
+        { term: "Vado alla cassa.", translation: "I'll go to the till." },
+      ],
       entries: [
         {
           itemKey: "bill_request",
@@ -270,7 +307,7 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
       alternateVariantKey: "repair_fast_service_choice",
       rubricVersion: 1,
       preferredChannel: "in_person",
-      guidedTargetId: "it.communication.repair.repeat.l1",
+      learn: { familyId: "repair", targetId: "repeat" },
       roleplaySeed: {
         situation: "You're ordering in a noisy café. You catch the start of the server's reply and miss the choice at the end.",
         pressure: "realistic",
@@ -279,6 +316,12 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
         targetChunks: ["Può ripetere, per favore?", "Più piano, per favore.", "Non ho capito."],
         acceptableShortReplies: ["Può ripetere?", "Più piano, per favore.", "Naturale, grazie.", "Da portare via."],
       },
+      phrases: [
+        { term: "Può ripetere, per favore?", translation: "Could you repeat that, please?" },
+        { term: "Più piano, per favore.", translation: "More slowly, please." },
+        { term: "Non ho capito.", translation: "I didn't understand." },
+        { term: "Come, scusi?", translation: "Sorry, what was that?" },
+      ],
       entries: [
         {
           itemKey: "repair_missed_question",
@@ -301,6 +344,57 @@ export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
           register: "either",
           alternateCueText: "Il caffè: qui o da portare via?",
           alternateCueTranslation: "The coffee: here or to go?",
+        },
+      ],
+    },
+    {
+      stepKey: "restaurant_evening_final",
+      order: 7,
+      title: "A whole evening out",
+      summary: "Book, sit down, order with a change, handle what you miss, and pay, all in one go.",
+      outcomeKey: "it:restaurant_evening",
+      criterionKey: "complete_evening_without_english",
+      variantKey: "evening_trattoria_busy_night",
+      alternateVariantKey: "evening_bar_then_trattoria",
+      rubricVersion: 1,
+      preferredChannel: "in_person",
+      finalTest: true,
+      roleplaySeed: {
+        situation: "You booked a trattoria for two tonight. It's busy and the staff speak quickly. Get seated, order one dish with a change, choose your water, deal with a question you miss, and pay at the end.",
+        pressure: "realistic",
+        briefGoals: [
+          "Give your booking name and get seated.",
+          "Order a dish with one change and choose your water.",
+          "Ask for a repeat when you miss something.",
+          "Ask for the bill and pay.",
+        ],
+        requiredFollowUp: "Ask “A che nome?” on arrival, then “Dentro o fuori?”. Ask one fast follow-up the learner may miss, such as “La vuole liscia o gassata?”, and close with “Carta o contanti?”. In the alternate, start at the bar for an aperitivo before the table.",
+        targetChunks: ["A nome Rossi.", "Senza cipolla, per favore.", "Può ripetere, per favore?", "Il conto, per favore."],
+        acceptableShortReplies: ["Dentro, grazie.", "Liscia, grazie.", "Con la carta.", "Sì, esatto."],
+      },
+      phrases: [],
+      entries: [
+        {
+          itemKey: "evening_arrival",
+          cueSpeaker: "Waiter",
+          cueText: "Buonasera! Avete prenotato?",
+          cueTranslation: "Good evening! Do you have a booking?",
+          responseExemplars: ["Sì, a nome Rossi.", "Sì, per due alle otto."],
+          acceptedIntents: ["Confirm the booking and give a name."],
+          register: "formal",
+          alternateCueText: "Buonasera, un aperitivo al banco prima di cena?",
+          alternateCueTranslation: "Good evening, an aperitivo at the bar before dinner?",
+        },
+        {
+          itemKey: "evening_order_and_pay",
+          cueSpeaker: "Waiter",
+          cueText: "Allora, cosa vi porto?",
+          cueTranslation: "So, what can I bring you?",
+          responseExemplars: ["Per me una pizza senza cipolla.", "Il conto, per favore."],
+          acceptedIntents: ["Order with one change.", "Ask for the bill and choose how to pay."],
+          register: "formal",
+          alternateCueText: "Desiderate altro o vi porto il conto?",
+          alternateCueTranslation: "Anything else, or shall I bring the bill?",
         },
       ],
     },

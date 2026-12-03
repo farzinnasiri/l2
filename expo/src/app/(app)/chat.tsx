@@ -5,7 +5,7 @@ import { TabRedirect } from '@/shell/tab-redirect';
 export { CoachingError as ErrorBoundary } from '@/domains/coaching/coaching-workspace';
 
 const DESTINATION_PARAMS = ['coachSessionId', 'sessionId', 'mode', 'planning', 'catchUp', 'readingLab', 'activity',
-  'planCommitment', 'challengeKey', 'chatDraft'];
+  'planCommitment', 'chatDraft'];
 
 export default function ChatRoute() {
   const params = useLocalSearchParams();

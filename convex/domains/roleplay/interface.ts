@@ -21,7 +21,7 @@ import { emitSuccess } from "../../platform/observability/wide_events";
 import { markCoachResultPersisted } from "../coach_access/claims";
 import { requireOwnedRoleplaySession } from "./sessions";
 import { requireOwnedCoachSession } from "../coaching/sessions";
-import { authoredChallengeByKey } from "../../../src/domains/challenges/packs";
+import { recordLockInStepMet } from "../learning_plan/lock_in";
 
 const ROLEPLAY_LIMITS = {
   defaultMessageLimit: 120,
@@ -729,41 +729,14 @@ async function recordRoleplayOutcome(
   else await ctx.db.insert("learnerOutcomes", observation);
 
   if (exercise.challengeKey && observation.result === "met") {
-    const challenge = authoredChallengeByKey(exercise.challengeKey);
-    const step = challenge?.steps.find((entry) =>
-      entry.outcomeKey === exercise.outcomeKey && entry.criterionKey === exercise.criterionKey);
-    if (challenge && step) {
-      const enrollment = await ctx.db.query("challengeEnrollments")
-        .withIndex("by_learningProfileId_and_challengeKey", (q) =>
-          q.eq("learningProfileId", session.learningProfileId).eq("challengeKey", challenge.challengeKey))
-        .unique();
-      if (enrollment && enrollment.status === "active") {
-        const sourceAttemptKey = `roleplay:${session._id}`;
-        const existingResult = await ctx.db.query("challengeStepResults")
-          .withIndex("by_enrollmentId_and_stepKey_and_sourceAttemptKey", (q) =>
-            q.eq("enrollmentId", enrollment._id).eq("stepKey", step.stepKey).eq("sourceAttemptKey", sourceAttemptKey))
-          .unique();
-        if (!existingResult) {
-          await ctx.db.insert("challengeStepResults", {
-            learningProfileId: session.learningProfileId,
-            enrollmentId: enrollment._id,
-            challengeKey: challenge.challengeKey,
-            stepKey: step.stepKey,
-            sourceAttemptKey,
-            criterionKeys: [exercise.criterionKey],
-            completedAt: now,
-          });
-          if (enrollment.currentStepKey === step.stepKey) {
-            const ordered = [...challenge.steps].sort((a, b) => a.order - b.order);
-            const idx = ordered.findIndex((entry) => entry.stepKey === step.stepKey);
-            const nextStep = idx >= 0 ? ordered[idx + 1] : undefined;
-            await ctx.db.patch(enrollment._id, nextStep
-              ? { currentStepKey: nextStep.stepKey, revision: enrollment.revision + 1, updatedAt: now }
-              : { status: "completed", completedAt: now, revision: enrollment.revision + 1, updatedAt: now });
-          }
-        }
-      }
-    }
+    await recordLockInStepMet(ctx, {
+      learningProfileId: session.learningProfileId,
+      challengeKey: exercise.challengeKey,
+      outcomeKey: exercise.outcomeKey,
+      criterionKey: exercise.criterionKey,
+      sourceAttemptKey: `roleplay:${session._id}`,
+      now,
+    });
   }
 }
 

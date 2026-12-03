@@ -1051,6 +1051,8 @@ export default defineSchema({
     slotKey: v.optional(v.string()),
     slotKind: v.optional(learningActivitySlotKindValidator),
     selectionScore: v.number(),
+    /** About how long the activity takes, shown on its row. */
+    estimatedMinutes: v.optional(v.number()),
     preferenceOpenedAt: v.optional(v.number()),
     startedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),
@@ -1964,14 +1966,20 @@ export default defineSchema({
     ]),
 
   // Authored real-world & phrase Challenge enrollments owned by learning_plan.
+  /** One row per Learning Profile and Challenge, holding the current lock-in attempt. */
   challengeEnrollments: defineTable({
     learningProfileId: v.id("learningProfiles"),
     challengeKey: v.string(),
     edition: v.number(),
-    status: v.union(v.literal("active"), v.literal("completed"), v.literal("paused")),
+    status: v.union(v.literal("active"), v.literal("completed"), v.literal("expired"), v.literal("stopped")),
     currentStepKey: v.string(),
     revision: v.number(),
     startedAt: v.number(),
+    // A lock-in runs from startedOn through endsOn, local dates in timeZone.
+    startedOn: v.string(),
+    endsOn: v.string(),
+    timeZone: v.string(),
+    extendedAt: v.optional(v.number()),
     updatedAt: v.number(),
     completedAt: v.optional(v.number()),
   })

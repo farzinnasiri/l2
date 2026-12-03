@@ -3,7 +3,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import type { FunctionReturnType } from 'convex/server';
 import { useIsFocused, useRouter } from 'expo-router';
-import { ArrowRight, BookOpenText, Brain, Check, ChevronRight, Circle, Flag, Headphones, Image, LibraryBig, LoaderCircle, LockKeyhole, MessageCircle, Mic, Plus, RotateCcw, ScanText, Sparkles } from 'lucide-react-native';
+import { ArrowRight, BookOpenText, Brain, Check, ChevronRight, Circle, Headphones, Image, LibraryBig, LoaderCircle, LockKeyhole, MessageCircle, Mic, Plus, RotateCcw, ScanText, Sparkles } from 'lucide-react-native';
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, FadeOut, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
@@ -22,7 +22,6 @@ import { FEATURES } from '@l2/constants/features';
 import { CatchUpJourney, ReturnTime } from './catch-up-screen';
 import { type LearningOverview } from './learning-progress';
 import { goToTab } from '@/shell/navigation';
-import { formatCalendarDate } from './plan-summary';
 import { useCatchUpJourney, useLearningDate, useServerBoundary } from './use-learning-clock';
 
 const planApi = api.domains.learning_plan.interface;
@@ -44,11 +43,12 @@ export function activityLocked(item: Activity, availability: Availability) {
   );
 }
 
-/** The activity L2 would start now: anytime work first, then work with L2, skipping what is locked. */
+/** The activity L2 would start now: the lock-in block first, then anytime work, then work with L2, skipping what is locked. */
 export function nextPlannedActivity(plan: LearningOverview['plan'], availability: Availability) {
   if (!plan || plan.needsPublish) return undefined;
   const activities = plan.activities.filter(activity => FEATURES.CATCH_UP_JOURNEY_ENABLED || activity.launchKind !== 'catch_up');
-  return [...activities.filter(item => item.availability === 'anytime'), ...activities.filter(item => item.availability === 'coach_window')]
+  return [...activities.filter(item => item.lockIn), ...activities.filter(item => !item.lockIn && item.availability === 'anytime'),
+    ...activities.filter(item => !item.lockIn && item.availability === 'coach_window')]
     .find(item => (item.status === 'pending' || item.status === 'in_progress') && !activityLocked(item, availability));
 }
 
@@ -97,7 +97,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   const { profile } = useL2();
   const language = profile ? LANGUAGES[profile.learningLanguage].label : 'the language';
   const island = presentation === 'island';
-  const { plan, dueCommitment } = overview;
+  const { plan } = overview;
   const swapActivity = useMutation(planApi.swapActivity);
   const addMore = useMutation(planApi.addMore);
   const catchUp = useCatchUpJourney(learningProfileId);
@@ -192,12 +192,6 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
     else navigate(() => openActivity(router, activity));
   }
 
-  function followUp(intent: 'check_in' | 'adjust') {
-    if (!dueCommitment) return;
-    const params = { view: 'planning', planCommitment: dueCommitment.id, planGoal: dueCommitment.goalId, planIntent: intent };
-    navigate(() => goToTab({ pathname: '/plan', params: { ...params, planProfile: learningProfileId } }));
-  }
-
   const addTime = onAddTime ?? (() => navigate(() => goToTab({
     pathname: '/plan', params: { view: 'activity', planProfile: learningProfileId },
   })));
@@ -207,10 +201,16 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
     catchUp.journey?.status === 'active' && !catchUp.journey.expired && catchUp.nextReturnAt;
   const activities = plan?.activities.filter(activity => FEATURES.CATCH_UP_JOURNEY_ENABLED || activity.launchKind !== 'catch_up') ?? [];
   const locked = (item: Activity) => activityLocked(item, availability);
+  const block = activities.filter(item => item.lockIn);
+  const blockMinutesLeft = block.filter(item => item.status !== 'completed').reduce((total, item) => total + item.minutes, 0);
   const groups = [
-    { id: 'anytime', label: profile ? resolveAdaptivePhrase('plan.anytime', profile.learningLanguage, profile.proficiencyLevel).text : 'Anytime' },
-    { id: 'coach_window', label: 'With L2' },
-  ].map(group => ({ ...group, activities: activities.filter(item => item.availability === group.id) }));
+    { id: 'lock_in', label: blockMinutesLeft ? `Lock-in block · about ${blockMinutesLeft} min left` : 'Lock-in block',
+      activities: block },
+    ...[
+      { id: 'anytime', label: profile ? resolveAdaptivePhrase('plan.anytime', profile.learningLanguage, profile.proficiencyLevel).text : 'Anytime' },
+      { id: 'coach_window', label: 'With L2' },
+    ].map(group => ({ ...group, activities: activities.filter(item => !item.lockIn && item.availability === group.id) })),
+  ];
   const nextActivity = nextPlannedActivity(plan, availability);
   const completedGroups = groupCompleted(plan?.alsoCompleted ?? []);
   const visibleCompleted = showAllCompleted ? completedGroups : completedGroups.slice(0, 3);
@@ -228,7 +228,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
       }]}>
       <View style={[styles.outsideIcon, island && styles.islandOutsideIcon, { backgroundColor: exposure.completed ? p.accent : p.accentSoft }]}>
         {exposure.completed ? <Check size={20} color={p.onAccent} /> : <>
-          <Svg width="100%" height="100%" viewBox="0 0 40 40" style={StyleSheet.absoluteFill} pointerEvents="none" accessible={false}>
+          <Svg width="100%" height="100%" viewBox="0 0 40 40" style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
             <Ring cx={20} cy={20} r={18.5} stroke={p.accent} strokeOpacity={0.18} fill="none" />
             {exposure.progress > 0 && <Ring cx={20} cy={20} r={18.5} stroke={p.accent} strokeWidth={1.5} fill="none"
               strokeLinecap="round" strokeDasharray={Math.PI * 37} strokeDashoffset={Math.PI * 37 * (1 - Math.min(1, exposure.progress))}
@@ -261,25 +261,6 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
         {dayComplete ? 'That’s the day. Nicely done.' : celebration?.ids.length === 1 ? 'Activity complete' : 'Activities complete'}
       </Text>
     </Animated.View>}
-    {FEATURES.LEARNING_PLAN_FOLLOW_UP_ENABLED && dueCommitment && <View style={styles.section}>
-      <Label variant="caption" style={island && styles.groupLabel}>In real life</Label>
-      <View style={[styles.commitment, { backgroundColor: island ? p.accent + '12' : p.accentSurface }]}>
-        <View style={[styles.row, island && styles.commitmentIntro]}>
-          <View style={[styles.outsideIcon, island && styles.commitmentIcon, { backgroundColor: island ? p.accent + '1f' : p.accentSoft }]}>
-            <Flag size={island ? 14 : 16} color={p.accent} />
-          </View>
-          <View style={styles.copy}>
-            <Label style={styles.strong}>{dueCommitment.title}</Label>
-            <Label variant="caption" style={island && styles.commitmentDetail}>{dueCommitment.timing === 'due' ? 'Due today · Tell L2 how it went'
-              : `Was due ${formatCalendarDate(dueCommitment.targetDate)} · Check in or adjust it`}</Label>
-          </View>
-        </View>
-        <View style={[styles.row, { flexWrap: 'wrap' }, island && styles.commitmentActions]}>
-          <Button label="Check in" style={island && styles.commitmentButton} onPress={() => followUp('check_in')} />
-          <Button label="Adjust plan" variant="ghost" style={island && styles.commitmentButton} onPress={() => followUp('adjust')} />
-        </View>
-      </View>
-    </View>}
     {error ? <Label color={p.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
     {preparationFailed && shouldEnsure ? <View style={styles.section}>
       <Label color={p.danger} accessibilityLiveRegion="polite">Could not prepare today’s activities.</Label>
@@ -325,7 +306,9 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
                   : <Icon size={16} color={p.muted} />}
                 <View style={styles.copy}>
                   <Label style={styles.strong} numberOfLines={2}>{activity.title}</Label>
-                  {!!(activity.detail || status) && <Label variant="caption" numberOfLines={2}>{activity.detail || status}</Label>}
+                  <Label variant="caption" numberOfLines={2}>
+                    {[finished ? status : `${activity.minutes} min`, activity.detail || (!finished ? status : undefined)].filter(Boolean).join(' · ')}
+                  </Label>
                 </View>
                 {!island && !finished && !blocked && !unavailable && !activity.swappable && <ChevronRight size={14} color={p.muted} />}
               </Pressable>
@@ -342,7 +325,8 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
       {completedCatchUps > 1 && <Label color={p.success}>Return bonus earned</Label>}
       {returnAvailable && <Button label="Catch up again" variant="secondary" disabled={!!busyId} onPress={openCatchUp} />}
       {returnLater && catchUp?.journey ? <ReturnTime returnAt={returnLater} timeZone={catchUp.journey.timeZone} /> : null}
-      {plan.baseComplete && !plan.supplementalAdded &&
+      {/* A lock-in grows with Keep going on its card instead. */}
+      {plan.baseComplete && !plan.supplementalAdded && !block.length &&
         <Button label="Add more activities" variant="secondary" disabled={!!busyId}
           onPress={() => void act('more', () => addMore({ learningProfileId, planId: plan.id }))} />}
       {completedGroups.length > 0 && <View style={styles.section}>

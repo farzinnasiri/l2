@@ -108,6 +108,7 @@ function RoleplaySetup(props: SetupProps) {
   const preset: (Extract<SessionPreset, { kind: 'roleplay' }> & {
     channel?: RoleplayChannel;
     exerciseRef?: RoleplayExerciseRef;
+    briefGoals?: string[];
   }) | undefined = launch?.kind === 'roleplay' ? launch : undefined;
   const setup = useLaunch(props);
   const generate = useAction(api.domains.roleplay.actions_interface.generateScenario);
@@ -170,6 +171,7 @@ function RoleplaySetup(props: SetupProps) {
       castMode: channel === 'in_person' ? cast === 'auto' ? automaticCast : cast : 'one' as const,
       channel,
       exerciseRef: preset?.exerciseRef,
+      briefGoals: preset?.briefGoals,
       learningActivityId: props.activity?.id,
     };
     void setup.launch(JSON.stringify(request), async (coachSessionId, clientRequestId) => {

@@ -1,5 +1,5 @@
 import { useQuery } from 'convex/react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { BookOpen, BrainCircuit, Brain, ChevronRight, Footprints, Images, MessageSquareText } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -13,7 +13,9 @@ import { uiLayout } from '@/theme/layout';
 import { radius, space, useLayoutClass } from '@/theme/tokens';
 import { FEATURES } from '@l2/constants/features';
 import { resolveAdaptivePhrase } from '@l2/domains/learning-profile/adaptive-copy';
-import { PracticeChallenges } from './practice-challenges';
+import { EverydayJourneyCard } from '@/domains/vocabulary/everyday-journey-card';
+import { useLearningDate } from '@/domains/learning-plan/use-learning-clock';
+import { ChallengeList } from './practice-challenges';
 
 /** Each mode keeps the colour it has everywhere else in L2. */
 const MODES = [
@@ -24,12 +26,11 @@ const MODES = [
 ] as const;
 
 /**
- * The Practice tab: everything the learner can choose to do. Today's plan is
- * L2's choice and lives in Plan; this is the learner's.
+ * The Practice tab: the challenges to lock in to, then free practice.
+ * Today's plan lives in Plan.
  */
 export function PracticeTab() {
   const { profile, learningProfileId } = useL2();
-  const params = useLocalSearchParams<{ challengeKey?: string }>();
   const [now] = useState(Date.now);
   const availability = useQuery(api.domains.coach_access.availability_interface.getStatus,
     learningProfileId ? { learningProfileId, presentationNow: now } : 'skip');
@@ -39,12 +40,14 @@ export function PracticeTab() {
     <CollectionHeader title="Practice" width={uiLayout.collectionWidth} />
     <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       <View style={styles.lane}>
-        <Review />
-        <Section title="Ways to practice"><Modes profile={profile} availability={availability} /></Section>
-        {FEATURES.REAL_WORLD_CHALLENGES_ENABLED || FEATURES.EVERYDAY_1000_ENABLED
-          ? <Section title="Challenges">
-            <PracticeChallenges learningProfileId={learningProfileId} challengeKey={params.challengeKey} />
-          </Section> : null}
+        {FEATURES.REAL_WORLD_CHALLENGES_ENABLED && <Section title="Lock in">
+          <ChallengeList learningProfileId={learningProfileId} />
+        </Section>}
+        <Section title="Free practice">
+          <Review />
+          <Modes profile={profile} availability={availability} />
+          {FEATURES.EVERYDAY_1000_ENABLED && <EverydayJourney learningProfileId={learningProfileId} />}
+        </Section>
       </View>
     </ScrollView>
   </View>;
@@ -55,6 +58,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     <Label variant="caption" style={styles.sectionTitle}>{title}</Label>
     {children}
   </View>;
+}
+
+function EverydayJourney({ learningProfileId }: { learningProfileId: NonNullable<ReturnType<typeof useL2>['learningProfileId']> }) {
+  const { localDate } = useLearningDate();
+  const journey = useQuery(api.domains.vocabulary.everyday_journey.get, { learningProfileId, localDate });
+  return <EverydayJourneyCard journey={journey} learningProfileId={learningProfileId} />;
 }
 
 function Review() {

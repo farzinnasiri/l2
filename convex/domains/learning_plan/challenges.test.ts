@@ -10,6 +10,7 @@ import { api } from "../../_generated/api";
 import schema from "../../schema";
 import { UNIFIED_READING_BASIS_VERSION } from "./level_readiness";
 import { LEARNING_PLAN_POLICY_VERSION } from "./policy";
+import { recordLockInStepMet } from "./lock_in";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 const challenges = anyApi.domains.learning_plan.challenges_interface as
@@ -54,125 +55,114 @@ async function learnerFixture() {
   return { t, learner: t.withIdentity(identity), ...ids };
 }
 
-it("enrolls once and resumes a paused Challenge in place", async () => {
-  const { t, learner, learningProfileId } = await learnerFixture();
-  const args = { learningProfileId, challengeKey };
-  const [first, retry] = await Promise.all([
-    learner.mutation(challenges.enrollChallenge, args),
-    learner.mutation(challenges.enrollChallenge, args),
+async function lockInFixture() {
+  const fixture = await learnerFixture();
+  const { learner, learningProfileId } = fixture;
+  const dated = { learningProfileId, ...today };
+  return {
+    ...fixture,
+    dated,
+    start: (key = challengeKey) => learner.mutation(challenges.start, { ...dated, challengeKey: key }),
+    ensureToday: () => learner.mutation(planApi.ensureToday, dated),
+    // Completed maintenance work stays on the day; the block is the lock-in rows.
+    todayActivities: async () => ((await learner.query(planApi.getOverview, dated)).plan?.activities ?? [])
+      .filter((activity) => activity.lockIn),
+    lockIn: () => learner.query(challenges.getLockIn, dated),
+  };
+}
+
+it("makes one lock-in's block today's plan, with its phrases in the Library", async () => {
+  const { t, learner, dated, start, ensureToday, todayActivities, lockIn } = await lockInFixture();
+  await ensureToday();
+  expect(await start()).toEqual({ endsOn: "2026-12-06" });
+  const block = await todayActivities();
+  expect(block.map(({ lockIn, minutes, launchKind }) => ({ lockIn, minutes, launchKind }))).toEqual([
+    { lockIn: true, minutes: 10, launchKind: "practice" },
+    { lockIn: true, minutes: 20, launchKind: "guided_learning" },
+    { lockIn: true, minutes: 15, launchKind: "roleplay" },
   ]);
-  expect([first.created, retry.created].sort()).toEqual([false, true]);
-  expect(retry.enrollmentId).toBe(first.enrollmentId);
-  expect(retry.revision).toBe(first.revision);
-  const secondStep = pack.steps[1]!.stepKey;
-  await t.run((ctx) => ctx.db.patch(first.enrollmentId, {
-    status: "paused", currentStepKey: secondStep,
-  }));
-  expect(await learner.mutation(challenges.enrollChallenge, args)).toMatchObject({
-    enrollmentId: first.enrollmentId,
-    currentStepKey: secondStep,
-    revision: first.revision + 1,
-    created: false,
+  const terms = await t.run((ctx) => ctx.db.query("terms").collect());
+  expect(terms.filter((term) => term.labels?.includes(pack.libraryLabel))).toHaveLength(
+    pack.steps.flatMap((step) => step.phrases).length);
+  // L2 provided them, so they aren't the learner's captures.
+  expect(await t.run((ctx) => ctx.db.query("activityEvidence").collect()).then((rows) =>
+    rows.filter((row) => row.family === "capture"))).toHaveLength(0);
+  expect(await learner.mutation(planApi.openActivity, { learningProfileId: dated.learningProfileId, activityId: block[2]!.id }))
+    .toMatchObject({ kind: "roleplay", exerciseRef: { challengeKey, criterionKey: pack.steps[0]!.criterionKey } });
+  expect(await lockIn()).toMatchObject({
+    status: "active", day: 1, days: 7, daysLeft: 7, metCount: 0, needsMood: true,
+    today: { minutes: 45, minutesLeft: 45, parts: 3, partsDone: 0, canKeepGoing: false },
   });
 
-  await expect(t.mutation(challenges.enrollChallenge, args)).rejects.toThrow();
-  await t.run((ctx) => ctx.db.patch(learningProfileId, { language: "es" }));
-  await expect(learner.mutation(challenges.enrollChallenge, args)).rejects.toThrow("Challenge not found");
+  // Starting another Challenge stops this one and replaces its unstarted parts.
+  await start("it_everyday_states");
+  const catalog = await learner.query(challenges.listChallenges, dated);
+  expect(catalog.find((item) => item.challengeKey === challengeKey)?.status).toBe("stopped");
+  const switched = await todayActivities();
+  expect(switched.length).toBeGreaterThan(0);
+  expect(switched.every((activity) => activity.activityId.startsWith("lock_in:it_everyday_states:"))).toBe(true);
 });
 
-it("records attempts once, advances only the current step, and completes the Challenge", async () => {
-  const { t, learner, learningProfileId } = await learnerFixture();
-  const args = { learningProfileId, challengeKey };
-  const { enrollmentId } = await learner.mutation(challenges.enrollChallenge, args);
+it("advances on a met step, completes on the final test, and ignores results after the deadline", async () => {
+  const { t, learningProfileId, start, ensureToday, lockIn } = await lockInFixture();
+  await ensureToday();
+  await start();
   const steps = [...pack.steps].sort((left, right) => left.order - right.order);
-  const record = (index: number, sourceAttemptKey = `attempt-${index}`) =>
-    learner.mutation(challenges.recordChallengeStepCompletion, {
-      ...args,
-      stepKey: steps[index]!.stepKey,
-      criterionKeys: [steps[index]!.criterionKey],
-      sourceAttemptKey,
-    });
+  const meet = (index: number, sourceAttemptKey = `roleplay:${index}`) => t.run((ctx) => recordLockInStepMet(ctx, {
+    learningProfileId, challengeKey, outcomeKey: steps[index]!.outcomeKey,
+    criterionKey: steps[index]!.criterionKey, sourceAttemptKey, now: Date.now(),
+  }));
 
-  // A result from a different step can be stored without moving the current step.
-  const last = steps.length - 1;
-  expect(await record(last, "preview-final")).toMatchObject({
-    recorded: true, currentStepKey: steps[0]!.stepKey, completedSteps: 1,
-  });
-  expect(await record(0)).toMatchObject({
-    recorded: true, currentStepKey: steps[1]!.stepKey, completedSteps: 2,
-  });
-  expect(await record(0)).toMatchObject({
-    recorded: false, currentStepKey: steps[1]!.stepKey, completedSteps: 2,
-  });
-  for (let index = 1; index < last; index++) {
-    expect(await record(index)).toMatchObject({
-      currentStepKey: steps[index + 1]!.stepKey, enrollmentStatus: "active",
-    });
-  }
-  expect(await record(last, "preview-final")).toMatchObject({
-    recorded: false, enrollmentStatus: "active", currentStepKey: steps[last]!.stepKey,
-  });
-  expect(await record(last)).toEqual({
-    recorded: true, enrollmentStatus: "completed", currentStepKey: null,
-    completedSteps: steps.length, totalSteps: steps.length,
-  });
-  expect(await record(last)).toMatchObject({ recorded: false, enrollmentStatus: "completed" });
-  expect(await t.run((ctx) => ctx.db.get(enrollmentId))).toMatchObject({
-    status: "completed", completedAt: now, revision: steps.length + 1,
-  });
+  await meet(1);
+  expect((await lockIn())?.steps.find((step) => step.current)?.stepKey).toBe(steps[0]!.stepKey);
+  await meet(0);
+  await meet(0);
+  expect(await lockIn()).toMatchObject({ metCount: 2 });
+  expect((await lockIn())?.steps.find((step) => step.current)?.stepKey).toBe(steps[2]!.stepKey);
+
+  // After the last day the attempt expires; nothing more counts and the day returns to maintenance.
+  vi.setSystemTime(Date.parse("2026-12-07T12:00:00Z"));
+  const later = { learningProfileId, localDate: "2026-12-07", timeZone: "UTC" };
+  await meet(2);
+  expect(await t.run((ctx) => ctx.db.query("challengeStepResults").collect())).toHaveLength(2);
+  await t.withIdentity({ subject: "challenge-learner", tokenIdentifier: "test|challenge-learner" })
+    .mutation(planApi.ensureToday, later);
+  const enrollment = await t.run((ctx) => ctx.db.query("challengeEnrollments").unique());
+  expect(enrollment?.status).toBe("expired");
+
+  // Trying again starts a fresh attempt; the final test completes it.
+  vi.setSystemTime(now + 3_600_000);
+  await start();
+  expect(await lockIn()).toMatchObject({ status: "active", metCount: 0 });
+  await meet(steps.length - 1, "roleplay:final");
+  expect(await lockIn()).toMatchObject({ status: "completed" });
 });
 
-it("projects the Everyday 1000 catalog and chooses one Continue action in priority order", async () => {
-  const { t, learner, learningProfileId } = await learnerFixture();
-  const catalog = () => learner.query(challenges.listChallenges, { learningProfileId });
-  const next = () => learner.query(challenges.getContinueAction, { learningProfileId, ...today });
-  expect(await catalog()).toMatchObject({
-    everyday1000: null,
-    authored: expect.arrayContaining([expect.objectContaining({
-      challengeKey, status: "available", completedSteps: 0,
-    })]),
-  });
-  expect(await next()).toMatchObject({ kind: "start_challenge" });
-  const journeyId = await t.run((ctx) => ctx.db.insert("everydayTermJourneys", {
-    learningProfileId,
-    language: "it",
-    status: "active",
-    activePriority: 2,
-    activeStep: 2,
-    priority1Introduced: 250,
-    priority1Mastered: 204,
-    priority2Introduced: 20,
-    priority2Mastered: 4,
-    priority3Introduced: 0,
-    priority3Mastered: 0,
-    priority4Introduced: 0,
-    priority4Mastered: 0,
-    createdAt: now,
-    updatedAt: now,
-  }));
-  expect((await catalog()).everyday1000).toEqual({
-    enrolled: true, status: "active", introducedCount: 270, masteredCount: 208, totalCount: 1000,
-  });
-  expect(await next()).toMatchObject({ kind: "everyday_1000" });
-  await t.run((ctx) => ctx.db.patch(journeyId, { lastStepCompletedOn: today.localDate }));
-  expect(await next()).toMatchObject({ kind: "start_challenge" });
-  await t.run((ctx) => ctx.db.patch(journeyId, { lastStepCompletedOn: undefined }));
+it("lightens a low day, keeps going after the block, and extends once", async () => {
+  const { t, learner, dated, start, ensureToday, todayActivities, lockIn } = await lockInFixture();
+  await ensureToday();
+  await start();
+  await learner.mutation(api.domains.learner_state.mood_interface.respond, { ...dated, response: "low" });
+  const light = await todayActivities();
+  expect(light.map((activity) => activity.launchKind)).toEqual(["practice", "roleplay"]);
+  expect(await lockIn()).toMatchObject({ needsMood: false, today: { minutes: 25 } });
 
-  const { enrollmentId } = await learner.mutation(challenges.enrollChallenge, { learningProfileId, challengeKey });
-  const action = await next();
-  expect(action.kind).toBe("challenge_step");
-  expect(JSON.parse(action.routeIntentJson)).toMatchObject({
-    challengeKey, edition: pack.edition, stepKey: pack.steps[0]!.stepKey, channel: pack.steps[0]!.preferredChannel,
-  });
-  expect((await catalog()).authored.find((entry) => entry.challengeKey === challengeKey)).toMatchObject({
-    status: "active", currentStepKey: pack.steps[0]!.stepKey,
-  });
-
+  await expect(learner.mutation(challenges.keepGoingToday, dated)).rejects.toThrow("Finish today's block first");
   await t.run(async (ctx) => {
-    await ctx.db.patch(journeyId, { status: "complete" });
-    await ctx.db.patch(enrollmentId, { status: "completed", currentStepKey: "", completedAt: now });
+    for (const activity of light) await ctx.db.patch(activity.id, { status: "completed", completedAt: now });
   });
-  expect(await next()).toMatchObject({ kind: "practice" });
+  expect((await lockIn())?.today.canKeepGoing).toBe(true);
+  await learner.mutation(challenges.keepGoingToday, dated);
+  expect((await todayActivities()).filter((activity) => activity.status === "pending")).toHaveLength(3);
+
+  expect(await learner.mutation(challenges.extend, { ...dated, challengeKey })).toEqual({ endsOn: "2026-12-09" });
+  await expect(learner.mutation(challenges.extend, { ...dated, challengeKey })).rejects.toThrow("already extended");
+  expect(await lockIn()).toMatchObject({ days: 10, canExtend: false });
+
+  await learner.mutation(challenges.stop, { ...dated, challengeKey });
+  expect(await lockIn()).toBeNull();
+  await ensureToday();
+  expect((await todayActivities()).some((activity) => activity.status === "pending")).toBe(false);
 });
 
 it("counts each consumed reading source once and rebases an existing examination anchor", async () => {

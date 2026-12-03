@@ -17,6 +17,7 @@ import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { readingsHref, goToTab } from '@/shell/navigation';
 import { useL2 } from '@/shell/l2-provider';
 import { batteryColor } from '@/domains/learning-plan/learning-progress';
+import { lockInDayLabel, useLockIn } from '@/domains/learning-plan/lock-in-card';
 import { duration, easing, enter, exit } from '@/theme/motion';
 import { control, radius, space, type, useLayoutClass } from '@/theme/tokens';
 import type { CoachAvailability, HomeData } from './coach-home';
@@ -57,7 +58,8 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
   const colors = useColors();
   const play = useInteractionSound();
   const { compact } = useLayoutClass();
-  const { user, profile } = useL2();
+  const { user, profile, learningProfileId } = useL2();
+  const lockIn = useLockIn(learningProfileId ?? undefined);
   const { signOut } = useClerk();
   const [panel, setPanel] = useState<Panel | null>(null);
   const afterPanel = useRef<(() => void) | null>(null);
@@ -92,6 +94,8 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
   const progress = !ready ? 0 : total === 0 ? 1 : Math.min(1, done / total);
   const complete = ready && progress === 1;
   const tone = todayTone(colors, ready, progress, Boolean(completion));
+  // During a lock-in the pill counts down to the deadline.
+  const dayLabel = lockIn?.status === 'active' ? lockInDayLabel(lockIn) : 'Today';
   const copy = (id: Parameters<typeof resolveAdaptivePhrase>[0]) =>
     resolveAdaptivePhrase(id, profile.learningLanguage, profile.proficiencyLevel).text;
   const titles: Record<Panel, string> = {
@@ -148,11 +152,11 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
   const ringSize = compact ? 24 : 28;
   // The pill is today's status and the way into the Plan tab, where today lives.
   const today = <Animated.View style={[compact ? styles.todaySlot : styles.todaySlotWide, celebrateStyle]}>
-    <PressableScale accessibilityRole="link" accessibilityLabel={ready ? `Today, ${done} of ${total} done. Open Plan` : 'Open today’s plan'}
+    <PressableScale accessibilityRole="link" accessibilityLabel={`${dayLabel}${ready ? `, ${done} of ${total} done` : ''}. Open Plan`}
       onPress={() => { onUtilityOpen(); play('navigation.tab'); goToTab('/plan'); }}
       contentStyle={[styles.today, !compact && styles.todayWide, { backgroundColor: tone.fill, borderColor: colors.border }]}>
       <View style={[styles.ring, { width: ringSize, height: ringSize }]}>
-        <Svg width={ringSize} height={ringSize} viewBox="0 0 32 32" style={StyleSheet.absoluteFill} accessible={false}>
+        <Svg width={ringSize} height={ringSize} viewBox="0 0 32 32" style={StyleSheet.absoluteFill} aria-hidden>
           <Circle cx={16} cy={16} r={13} stroke={tone.ring} strokeOpacity={0.25} strokeWidth={2.5} fill="none" />
           {ready && progress > 0 && <Circle cx={16} cy={16} r={13} stroke={tone.ring} strokeWidth={2.5} fill="none"
             strokeDasharray={[ringCircumference, ringCircumference]} strokeDashoffset={ringCircumference * (1 - progress)}
@@ -160,11 +164,11 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
         </Svg>
         {complete ? <Check size={12} color={tone.ink} /> : <ListChecks size={12} color={tone.ink} />}
       </View>
-      <Text style={[styles.todayLabel, !compact && styles.todayLabelWide, { color: tone.ink }]}>Today</Text>
+      <Text style={[styles.todayLabel, !compact && styles.todayLabelWide, { color: tone.ink }]}>{dayLabel}</Text>
       {ready && <Text style={[styles.count, !compact && styles.countWide, { color: tone.ink, opacity: 0.72 }]}>{done} of {total}</Text>}
-      {!compact && battery !== undefined && <>
+      {!compact && battery !== undefined && lockIn?.status !== 'active' && <>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
-        <Svg width={27} height={14} viewBox="0 0 33 16" accessible={false}>
+        <Svg width={27} height={14} viewBox="0 0 33 16" aria-hidden>
           <Rect x={1} y={1} width={28} height={14} rx={3.5} stroke={tone.ink} strokeOpacity={0.5} strokeWidth={1.5} fill="none" />
           <Path d="M30.5 5.5h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1z" fill={tone.ink} fillOpacity={0.5} />
           {battery > 0 && <Rect x={3} y={3} width={Math.max(2, 24 * battery / 100)} height={10} rx={2} fill={batteryColor(battery, colors)} />}

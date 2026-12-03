@@ -110,6 +110,7 @@ import type * as domains_learning_plan_journey_invitations_interface from "../do
 import type * as domains_learning_plan_learning_focus from "../domains/learning_plan/learning_focus.js";
 import type * as domains_learning_plan_learning_focus_interface from "../domains/learning_plan/learning_focus_interface.js";
 import type * as domains_learning_plan_level_readiness from "../domains/learning_plan/level_readiness.js";
+import type * as domains_learning_plan_lock_in from "../domains/learning_plan/lock_in.js";
 import type * as domains_learning_plan_overview from "../domains/learning_plan/overview.js";
 import type * as domains_learning_plan_plan_awareness from "../domains/learning_plan/plan_awareness.js";
 import type * as domains_learning_plan_plan_status from "../domains/learning_plan/plan_status.js";
@@ -335,6 +336,7 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_plan/learning_focus": typeof domains_learning_plan_learning_focus;
   "domains/learning_plan/learning_focus_interface": typeof domains_learning_plan_learning_focus_interface;
   "domains/learning_plan/level_readiness": typeof domains_learning_plan_level_readiness;
+  "domains/learning_plan/lock_in": typeof domains_learning_plan_lock_in;
   "domains/learning_plan/overview": typeof domains_learning_plan_overview;
   "domains/learning_plan/plan_awareness": typeof domains_learning_plan_plan_awareness;
   "domains/learning_plan/plan_status": typeof domains_learning_plan_plan_status;

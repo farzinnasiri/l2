@@ -1,12 +1,10 @@
 import type { AuthoredChallenge } from "../model";
 import { ITALIAN_BAR_RESTAURANT } from "./italian-bar-restaurant";
-import { ITALIAN_EVERYDAY_200_PILOT } from "./italian-everyday-200";
 import { ITALIAN_EVERYDAY_STATES } from "./italian-everyday-states";
 
 export const ALL_AUTHORED_CHALLENGES: readonly AuthoredChallenge[] = [
   ITALIAN_BAR_RESTAURANT,
   ITALIAN_EVERYDAY_STATES,
-  ITALIAN_EVERYDAY_200_PILOT,
 ];
 
 export function authoredChallengesForLanguage(language: string) {

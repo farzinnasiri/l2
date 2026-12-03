@@ -427,6 +427,15 @@ export const practiceScopeValidator = v.union(
 
 export const practiceSizeValidator = v.union(v.literal(5), v.literal(10));
 
+export const roleplayExerciseRefValidator = v.object({
+  challengeKey: v.optional(v.string()),
+  edition: v.optional(v.number()),
+  outcomeKey: v.string(),
+  criterionKey: v.string(),
+  variantKey: v.string(),
+  rubricVersion: v.number(),
+});
+
 export const learningActivityLaunchValidator = v.union(
   v.object({ kind: v.literal("catch_up"), journeyId: v.id("catchUpJourneys") }),
   v.object({
@@ -435,6 +444,8 @@ export const learningActivityLaunchValidator = v.union(
     scope: v.optional(practiceScopeValidator),
     size: practiceSizeValidator,
     sessionPurpose: v.string(),
+    /** A lock-in's Words part practises exactly these Terms. */
+    termIds: v.optional(v.array(v.id("terms"))),
   }),
   v.object({
     kind: v.literal("digest"),
@@ -455,6 +466,10 @@ export const learningActivityLaunchValidator = v.union(
     difficulty: v.union(v.literal("simple"), v.literal("adaptive"), v.literal("challenge")),
     pressure: v.union(v.literal("gentle"), v.literal("realistic"), v.literal("chaotic")),
     castMode: v.union(v.literal("one"), v.literal("multi"), v.literal("moving")),
+    channel: v.optional(v.union(v.literal("in_person"), v.literal("text_messages"), v.literal("call"))),
+    /** A lock-in roleplay is scored against its Challenge step's criterion. */
+    exerciseRef: v.optional(roleplayExerciseRefValidator),
+    briefGoals: v.optional(v.array(v.string())),
   }),
   v.object({
     kind: v.literal("guided_learning"),
@@ -1404,15 +1419,6 @@ export const roleplayChannelValidator = v.union(
   v.literal("text_messages"),
   v.literal("call"),
 );
-
-export const roleplayExerciseRefValidator = v.object({
-  challengeKey: v.optional(v.string()),
-  edition: v.optional(v.number()),
-  outcomeKey: v.string(),
-  criterionKey: v.string(),
-  variantKey: v.string(),
-  rubricVersion: v.number(),
-});
 
 export const roleplayMessageInputValidator = v.union(
   v.literal("typed"),

@@ -8,6 +8,7 @@ import {
 import { calculateLevelReadiness } from "./level_readiness";
 import { validatedLocalDate } from "../../platform/time/local_calendar";
 import { liveLearningPlanActivities } from "./activities";
+import { isLockInActivity } from "../../../src/domains/challenges/lock-in";
 import { EVERYDAY_1000_ACTIVITY_ID } from "./everyday_activity";
 import { learningActivityAvailability } from "./availability";
 import { learningActivityLabel } from "./activity_identity";
@@ -27,6 +28,20 @@ function activityHref(activity: Doc<"masteryMissions">) {
           ? "/library"
           : "/home";
   return `${route}?activity=${activity._id}`;
+}
+
+/** About how long an activity takes, for its row. Lock-in parts carry their own estimate. */
+function activityMinutes(activity: Doc<"masteryMissions">) {
+  if (activity.estimatedMinutes !== undefined) return activity.estimatedMinutes;
+  switch (activity.launch.kind) {
+    case "practice": return activity.launch.size;
+    case "speaking": return Math.round(activity.launch.plannedSeconds / 60);
+    case "guided_learning": return 20;
+    case "roleplay":
+    case "reading_lab": return 15;
+    case "capture": return 5;
+    default: return 10;
+  }
 }
 
 function activityView(
@@ -56,6 +71,8 @@ function activityView(
         ? ("reading" as const)
         : activity.launch.kind,
     swappable: swappableActivityIds.has(activity.activityId),
+    minutes: activityMinutes(activity),
+    lockIn: isLockInActivity(activity.activityId),
   };
 }
 
@@ -85,7 +102,8 @@ async function learningPlanView(
   );
   const swappableActivityIds = new Set(
     visible
-      .filter((activity) => activity.activityId !== CATCH_UP_ACTIVITY_ID && activity.activityId !== EVERYDAY_1000_ACTIVITY_ID && swappableFamilies.has(activity.family))
+      .filter((activity) => activity.slotKind !== "fixed_commitment" && activity.activityId !== CATCH_UP_ACTIVITY_ID
+        && activity.activityId !== EVERYDAY_1000_ACTIVITY_ID && swappableFamilies.has(activity.family))
       .map((activity) => activity.activityId),
   );
   const base = visible.filter((activity) => activity.cycle === 0);

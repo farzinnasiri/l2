@@ -4,20 +4,21 @@ import { Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'react-na
 import Svg, { Circle } from 'react-native-svg';
 import type { Id } from '@backend/_generated/dataModel';
 import { CollectionHeader, CollectionPaper } from '@/components/collection-header';
-import { Card, Label, useColors } from '@/components/ui';
-import { FEATURES } from '@l2/constants/features';
+import { Label, useColors } from '@/components/ui';
+import { useL2 } from '@/shell/l2-provider';
+import { LANGUAGES } from '@l2/domains/learning-profile/languages';
 import { uiLayout } from '@/theme/layout';
 import { radius, space, useLayoutClass } from '@/theme/tokens';
-import {
-  CatchUpProgress, LanguageLevelCard, PlanningOverview, WeeklyCheckIn, WeekProgress, type LearningOverview,
-} from './learning-progress';
-import { JourneyInvitation } from './journey-invitation';
+import { ChallengeList } from '@/domains/practice/practice-challenges';
+import { LanguageLevelCard, WeekProgress, type LearningOverview } from './learning-progress';
+import { LockInCard, useLockIn, type LockIn } from './lock-in-card';
 import { TodayActivities } from './today-activities';
 
 /**
- * The Plan tab: what L2 has planned for today, then how the week is going,
- * then the goal it all serves. It is the only place Today's plan lives; Home
- * shows just its next activity and the Today pill opens this tab.
+ * The Plan tab. During a lock-in it is the Challenge: the deadline, the path,
+ * and today's block. Without one it is maintenance: a light daily plan, the
+ * Language Battery, and the challenges to lock in to next.
+ * See docs/product/lock-in-challenges.md.
  */
 export function PlanTab({ learningProfileId, overview, onAddTime }: {
   learningProfileId: Id<'learningProfiles'>;
@@ -25,19 +26,25 @@ export function PlanTab({ learningProfileId, overview, onAddTime }: {
   onAddTime: () => void;
 }) {
   const { wide } = useLayoutClass();
-  const today = overview ? <View style={styles.section}>
-    <TodaySummary overview={overview} />
+  const { profile } = useL2();
+  const language = profile ? LANGUAGES[profile.learningLanguage].label : 'language';
+  const lockIn = useLockIn(learningProfileId);
+  const lockedIn = lockIn?.status === 'active';
+  const today = overview && lockIn !== undefined ? <View style={styles.section}>
+    {lockIn && <LockInCard learningProfileId={learningProfileId} lockIn={lockIn} />}
+    <TodaySummary overview={overview} lockIn={lockedIn ? lockIn : null} />
     <TodayActivities learningProfileId={learningProfileId} overview={overview} onAddTime={onAddTime} />
   </View> : <Label variant="muted">Loading today’s plan…</Label>;
   const progress = <>
-    {overview && <Section title="This week"><WeekProgress overview={overview} /></Section>}
-    {FEATURES.COORDINATED_LEARNING_PLAN_ENABLED && <Section title="Your goal">
-      <Card style={styles.flush}><PlanningOverview learningProfileId={learningProfileId} /></Card>
+    {lockIn !== undefined && !lockedIn && <Section title="Lock in">
+      <Label variant="muted" style={styles.sectionIntro}>
+        Daily practice keeps your {language} warm. Learning happens in a lock-in: a few days, a daily block, a deadline and a final test.
+      </Label>
+      <ChallengeList learningProfileId={learningProfileId} />
     </Section>}
-    <JourneyInvitation learningProfileId={learningProfileId} />
+    {/* During a lock-in the deadline is the pressure; the battery is for maintenance. */}
+    {overview && !lockedIn && <WeekProgress overview={overview} />}
     {overview && <LanguageLevelCard level={overview.level} />}
-    <WeeklyCheckIn learningProfileId={learningProfileId} />
-    {FEATURES.CATCH_UP_JOURNEY_ENABLED && <CatchUpProgress learningProfileId={learningProfileId} />}
   </>;
   return <View style={styles.screen}>
     <CollectionPaper />
@@ -61,7 +68,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Today's landscape with the day's count, in the light of the learner's hour. */
-function TodaySummary({ overview }: { overview: LearningOverview }) {
+function TodaySummary({ overview, lockIn }: { overview: LearningOverview; lockIn: LockIn | null }) {
   const colors = useColors();
   const { compact } = useLayoutClass();
   const plan = overview.plan;
@@ -87,7 +94,7 @@ function TodaySummary({ overview }: { overview: LearningOverview }) {
     <Image source={landscape} accessible={false} alt="" style={styles.landscape} contentFit="contain" contentPosition="bottom" />
     <View style={styles.summaryRow}>
       <View style={[styles.ring, { width: size, height: size }]}>
-        <Svg width={size} height={size} viewBox="0 0 72 72" style={StyleSheet.absoluteFill} accessible={false}>
+        <Svg width={size} height={size} viewBox="0 0 72 72" style={StyleSheet.absoluteFill} aria-hidden>
           <Circle cx={36} cy={36} r={31} fill="none" stroke={colors.muted} strokeOpacity={.18} strokeWidth={5} />
           {progress > 0 && <Circle cx={36} cy={36} r={31} fill="none" stroke={ring} strokeWidth={5} strokeLinecap="round"
             strokeDasharray={[circumference, circumference]} strokeDashoffset={circumference * (1 - progress)} transform="rotate(-90 36 36)" />}
@@ -97,7 +104,7 @@ function TodaySummary({ overview }: { overview: LearningOverview }) {
       <View style={styles.summaryCopy}>
         <Label style={styles.day}>{day}</Label>
         <Label variant="caption">{!ready ? 'Getting today ready' : progress >= 1 ? 'You’re done for today'
-          : `${total - done} ${total - done === 1 ? 'activity' : 'activities'} to go`}</Label>
+          : `${total - done} ${total - done === 1 ? 'activity' : 'activities'} to go`}{lockIn ? '' : ' · maintenance'}</Label>
       </View>
     </View>
   </View>;
@@ -113,7 +120,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, minWidth: 0, gap: space.xl },
   section: { gap: space.sm },
   sectionTitle: { fontFamily: 'Inter-SemiBold', paddingHorizontal: space.xs },
-  flush: { padding: 0, overflow: 'hidden' },
+  sectionIntro: { paddingHorizontal: space.xs },
   summary: { minHeight: 152, borderWidth: 1, borderRadius: radius.lg, overflow: 'hidden' },
   landscape: { position: 'absolute', width: '100%', aspectRatio: 3, bottom: 0, left: 0 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.lg },

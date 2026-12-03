@@ -47,22 +47,20 @@ import { PlanningWorkspace } from '@/domains/learning-plan/learning-plan-screen'
 import { PlanRouteProfile, type PlanningParams } from '@/domains/learning-plan/plan-route';
 import { useConversationGoalCompletion } from '@l2/domains/coaching/ui/use-conversation-goal-completion';
 import { CoachScheduleReview, useCoachScheduleReview } from '@/domains/learning-profile/schedule-review';
-import { DailyMoodArrival } from './daily-mood';
 import { ReadingText } from '@/domains/reading/reading-text';
 import { readingFromDoc } from '@l2/domains/reading/client/projections';
 import { CONVERSATION_FOCUS_LIMITS } from '@l2/domains/coaching/policy';
 import { startHomeCompanionFlight } from '@/shell/home-companion-flight';
 import { appDestination, coachLinkedRoute } from '@/shell/return-destination';
 import { goBack, goToTab } from '@/shell/navigation';
-import { authoredChallengeByKey, authoredOutcomeByKey } from '@l2/domains/challenges/packs';
+import { authoredOutcomeByKey } from '@l2/domains/challenges/packs';
 import type { AuthoredChallenge, AuthoredChallengeStep } from '@l2/domains/challenges/model';
 import { runWithOneTransientRetry } from '@l2/domains/coaching/client/transient-action-retry';
 import { roleplayChannelLabel, type CardLaunchIntent } from './chat-card-renderer';
 
 type Profile = NonNullable<ReturnType<typeof useL2>['profile']>;
 const CLEARED_HOME_PARAMS = Object.fromEntries(['coachSessionId', 'sessionId', 'readingLab', 'readingFocus', 'mode', 'activity',
-  'catchUp', 'catchUpProfile', 'planning', 'planCommitment', 'planGoal', 'planIntent', 'planProfile', 'challengeKey',
-  'challengeEdition', 'challengeStep', 'chatDraft', 'fromHome'].map(key => [key, undefined]));
+  'catchUp', 'catchUpProfile', 'planning', 'planCommitment', 'planGoal', 'planIntent', 'planProfile', 'chatDraft', 'fromHome'].map(key => [key, undefined]));
 const generateRoleplay = api.domains.roleplay.actions_interface.generateScenario;
 type RoleplaySetupRequest = Omit<FunctionArgs<typeof generateRoleplay>, 'coachSessionId' | 'clientRequestId'>;
 type CardSessionLaunch = {
@@ -72,17 +70,6 @@ type CardSessionLaunch = {
   | { kind: 'roleplay'; title: string; parentId?: Id<'coachSessions'>; request: RoleplaySetupRequest }
   | { kind: 'news'; region: string; topic?: string }
 );
-
-function challengeRoleplay(challenge: AuthoredChallenge, step: AuthoredChallengeStep): CardSessionLaunch {
-  return {
-    kind: 'roleplay', title: step.title,
-    request: {
-      situation: step.roleplaySeed.situation, pressure: step.roleplaySeed.pressure,
-      difficulty: 'adaptive', castMode: 'one', channel: step.preferredChannel,
-      exerciseRef: challengeExerciseRef(challenge, step), briefGoals: step.roleplaySeed.briefGoals,
-    },
-  };
-}
 
 function challengeExerciseRef(challenge: AuthoredChallenge, step: AuthoredChallengeStep): RoleplaySetupRequest['exerciseRef'] {
   const { outcomeKey, criterionKey, variantKey, rubricVersion } = step;
@@ -127,8 +114,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const focused = useIsFocused();
   const colors = useColors();
   const params = useLocalSearchParams<PlanningParams & { coachSessionId?: string; sessionId?: string; readingLab?: string; readingFocus?: string; mode?: string; activity?: string;
-    fromHome?: string; planning?: string; planProfile?: string; catchUp?: string; catchUpProfile?: string; chatDraft?: string;
-    challengeKey?: string; challengeEdition?: string; challengeStep?: string }>();
+    fromHome?: string; planning?: string; planProfile?: string; catchUp?: string; catchUpProfile?: string; chatDraft?: string }>();
   const { readingLab, mode: requestedMode, activity: requestedActivity, fromHome } = params;
   const requestedSessionId = parseSessionId(params.coachSessionId) ?? parseSessionId(params.sessionId);
   const planningOpen = FEATURES.COORDINATED_LEARNING_PLAN_ENABLED && params.planning === '1';
@@ -139,13 +125,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const [cardSetup, setCardSetup] = useState<CardSessionLaunch | null>(null);
   const launchedCards = useRef(new Map<Id<'chatMessages'>, Id<'coachSessions'>>());
   const learningProfileId = profile.learningProfileId;
-  const linkedChallenge = FEATURES.REAL_WORLD_CHALLENGES_ENABLED && typeof params.challengeKey === 'string' && params.challengeStep
-    ? authoredChallengeByKey(params.challengeKey) : undefined;
-  const challengeStep = linkedChallenge?.steps.find(step => step.stepKey === params.challengeStep);
-  const linkedSetup = linkedChallenge?.language === profile.learningLanguage
-    && linkedChallenge.edition === Number(params.challengeEdition) && challengeStep
-    ? challengeRoleplay(linkedChallenge, challengeStep) : null;
-  const cardSessionSetup = cardSetup ?? linkedSetup;
+  const cardSessionSetup = cardSetup;
   const [localSession, setLocalSession] = useState<Id<'coachSessions'> | null>(null);
   const coachSessionId = planningOpen || setupMode || activityId || readingLab === '1' && !requestedSessionId ? null
     : localSession ?? parseSessionId(requestedSessionId);
@@ -344,23 +324,18 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   function openCardSession(id: Id<'coachSessions'>, reading = false) {
     const destination = { pathname: '/chat' as const, params: { coachSessionId: id, fromHome: '1', readingLab: reading ? '1' : undefined } };
     setCardSetup(null);
-    if (linkedSetup && path === '/chat') router.replace(destination);
-    else router.push(destination);
+    router.push(destination);
   }
 
   function closeCardSetup() {
     if (cardSetup) setCardSetup(null);
-    else if (linkedSetup && router.canGoBack()) router.back();
     else selectSession('');
   }
 
   function launchCard({ messageId, receipt, challenge }: CardLaunchIntent) {
     if (!navigation.isFocused()) return;
     if (challenge) {
-      if (challenge.stepKey) {
-        router.push({ pathname: '/chat', params: { challengeKey: challenge.challengeKey,
-          challengeEdition: String(challenge.edition), challengeStep: challenge.stepKey, fromHome: '1' } });
-      } else goToTab({ pathname: '/explore', params: { challengeKey: challenge.challengeKey } });
+      goToTab('/plan');
       return;
     }
     const launch = receipt.launch;
@@ -412,7 +387,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     else if (!busy) selectSession('');
     return true;
   });
-  const handleAndroidBack = focused && (Boolean(cardSetup) || Boolean(coachSessionId || readingLab === '1' || setupMode || activityId || linkedSetup)
+  const handleAndroidBack = focused && (Boolean(cardSetup) || Boolean(coachSessionId || readingLab === '1' || setupMode || activityId)
     && (Boolean(guided) || path !== '/chat' || fromHome !== '1' || !router.canGoBack()));
   useEffect(() => {
     if (Platform.OS !== 'android' || !handleAndroidBack) return;
@@ -585,7 +560,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       ) : isHome ? (
         <>
         <Animated.View key="welcome" style={styles.fill} exiting={welcomeExit}>
-          {focused && <HomeArrivalOverlays profileId={learningProfileId} createdAt={profile.createdAt} name={name}
+          {focused && <HomeArrivalOverlays profileId={learningProfileId} name={name}
             recommendation={scheduleReview} blocked={historyOpen || Boolean(activeCatchUpMode)} />}
             <ScrollView style={styles.fill} contentContainerStyle={styles.homeContent}
               keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
@@ -870,20 +845,15 @@ function parseSessionId(value: string | null | undefined): Id<'coachSessions'> |
   return value && /^[a-z0-9]{20,64}$/.test(value) ? value as Id<'coachSessions'> : null;
 }
 
-function HomeArrivalOverlays({ profileId, createdAt, name, recommendation, blocked }: {
+function HomeArrivalOverlays({ profileId, name, recommendation, blocked }: {
   profileId: Id<'learningProfiles'>;
-  createdAt: number;
   name?: string;
   recommendation: ReturnType<typeof useCoachScheduleReview>;
   blocked: boolean;
 }) {
-  const [moodBlocking, setMoodBlocking] = useState<boolean>(FEATURES.DAILY_MOOD_CHECK_IN_ENABLED);
-  return <>
-    {FEATURES.DAILY_MOOD_CHECK_IN_ENABLED && <DailyMoodArrival profileId={profileId} createdAt={createdAt} name={name}
-      onBlockingChange={setMoodBlocking} />}
-    {FEATURES.CALENDAR_GATED_ACCESS_ENABLED && <CoachScheduleReview profileId={profileId} name={name}
-      result={recommendation} blocked={blocked || moodBlocking} />}
-  </>;
+  // Daily Mood no longer interrupts Home: a lock-in asks for it on Plan, where it sizes the day.
+  return FEATURES.CALENDAR_GATED_ACCESS_ENABLED ? <CoachScheduleReview profileId={profileId} name={name}
+    result={recommendation} blocked={blocked} /> : null;
 }
 
 type Focus = NonNullable<FunctionReturnType<typeof api.domains.coaching.interface.getConversationFocus>>;

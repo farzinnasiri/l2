@@ -1,10 +1,7 @@
 import { goToTab } from '@/shell/navigation';
-import { Host, Picker, Switch } from '@expo/ui';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useMutation, useQuery } from 'convex/react';
-import type { FunctionReturnType } from 'convex/server';
-import type { Id } from '@backend/_generated/dataModel';
+import { useMutation } from 'convex/react';
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { CalendarClock, ChevronRight, Pencil } from 'lucide-react-native';
@@ -17,9 +14,7 @@ import { DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID, DESIRED_LANGUAGE_SELF_QUALITY_BY_I
 import { COACH_STYLES, INTEREST_AREA_LABELS } from '@l2/domains/learning-profile/profile-options';
 import { languageArchetypeFor } from '@l2/domains/learning-profile/language-archetypes';
 import { interestById } from '@l2/domains/learning-profile/interests';
-import { localDateContext } from '@l2/platform/local-date';
-import { createWideEvent } from '@l2/platform/observability/wide-events';
-import { Button, Card, Field, Label, useColors } from '@/components/ui';
+import { Card, Field, Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { isSupportedBirthYear } from '@l2/domains/learning-profile/birth-year';
@@ -66,10 +61,6 @@ export function ProfileSummary({ profile, user, onEdit, onReadingInterests }: {
         <Label variant="caption" style={summaryStyles.email} numberOfLines={1}>{user?.email ?? 'No email available'}</Label>
       </View>
     </Card>
-    {!FEATURES.CALENDAR_GATED_ACCESS_ENABLED && profile.setupStatus === 'completed' && <>
-      <Label variant="caption" style={summaryStyles.heading}>TEACHER AGREEMENT</Label>
-      <TeacherAgreementCard key={profile.learningProfileId} learningProfileId={profile.learningProfileId} />
-    </>}
     <Card style={[summaryStyles.panel, panelTone]}>
       <SummaryRow label="Name" value={name} onEdit={() => onEdit('name')} />
       <SummaryRow label="Email" value={user?.email ?? 'Not available'} />
@@ -112,141 +103,6 @@ export function ProfileSummary({ profile, user, onEdit, onReadingInterests }: {
     </Card>
   </>;
 }
-
-type CheckInPreference = NonNullable<FunctionReturnType<typeof api.domains.coach_access.check_in_interface.getCheckInPreference>>;
-type AgreementDraft = {
-  enabled: boolean;
-  weeklyDaysTarget: number;
-  weekday: number;
-  time: string;
-  channel: CheckInPreference['channel'];
-};
-
-const checkInWeekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const weeklyTargets = [2, 3, 4, 5];
-
-export function TeacherAgreementCard({ learningProfileId }: { learningProfileId: Id<'learningProfiles'> }) {
-  const stored = useQuery(api.domains.coach_access.check_in_interface.getCheckInPreference, { learningProfileId });
-  const save = useMutation(api.domains.coach_access.check_in_interface.upsertCheckInPreference);
-  const colors = useColors();
-  const play = useInteractionSound();
-  const [deviceZone] = useState(() => localDateContext().timeZone);
-  const [draft, setDraft] = useState<Partial<AgreementDraft>>({});
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error?: boolean }>();
-  const saving = useRef(false);
-  const minute = stored?.localMinute ?? 18 * 60;
-  const storedTime = `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
-  const agreement: AgreementDraft = {
-    enabled: stored?.enabled ?? false,
-    weeklyDaysTarget: stored?.weeklyDaysTarget ?? 3,
-    weekday: stored?.weekday ?? 1,
-    time: storedTime,
-    channel: stored?.channel ?? 'in_app',
-    ...draft,
-  };
-  const timeZone = stored?.timeZone ?? deviceZone;
-  const timeMatch = /^([01]?[0-9]|2[0-3]):([0-5][0-9])$/.exec(agreement.time.trim());
-  const localMinute = timeMatch ? Number(timeMatch[1]) * 60 + Number(timeMatch[2]) : null;
-  const canSave = stored === null || Object.keys(draft).length > 0;
-  const options = weeklyTargets.includes(agreement.weeklyDaysTarget) ? weeklyTargets
-    : [...weeklyTargets, agreement.weeklyDaysTarget].sort((a, b) => a - b);
-  const host = { colorScheme: colors.dark ? 'dark' as const : 'light' as const, seedColor: colors.accent, matchContents: { vertical: true } };
-  const rowBorder = { borderColor: colors.mutedSurface + '4d' };
-
-  function edit(patch: Partial<AgreementDraft>) {
-    setMessage(undefined);
-    setDraft(value => ({ ...value, ...patch }));
-  }
-
-  async function saveAgreement() {
-    if (saving.current || !canSave || (agreement.enabled && localMinute === null)) return;
-    saving.current = true;
-    setBusy(true);
-    setMessage(undefined);
-    const event = createWideEvent('learning_profile_updated').set('learning_profile.id', learningProfileId)
-      .set('learning_profile.updated_fields', ['teacher_agreement']);
-    try {
-      await save({
-        learningProfileId, enabled: agreement.enabled, weeklyDaysTarget: agreement.weeklyDaysTarget,
-        weekday: agreement.weekday, localMinute: localMinute ?? minute, channel: agreement.channel, timeZone,
-        pausedUntil: stored?.pausedUntil,
-      });
-      setDraft({});
-      setMessage({ text: 'Agreement saved.' });
-      play('notification.success');
-      event.success().emit();
-    } catch {
-      setMessage({ text: 'Couldn’t save your agreement. Try again.', error: true });
-      play('notification.error');
-      event.failure('Teacher Agreement update failed').emit();
-    } finally {
-      saving.current = false;
-      setBusy(false);
-    }
-  }
-
-  return <Card style={[summaryStyles.panel, summaryPanelTone(colors)]}>
-    {stored === undefined ? <Label variant="muted">Loading your agreement…</Label> : <>
-      <View style={[summaryStyles.row, summaryStyles.rowLine, rowBorder]}>
-        <Label variant="caption" style={[summaryStyles.rowLabel, agreementStyles.practiceLabel]}>Practice days per week</Label>
-        <Host {...host} matchContents>
-          <Picker selectedValue={agreement.weeklyDaysTarget} accessibilityLabel="Practice days per week"
-            enabled={!busy} onValueChange={weeklyDaysTarget => edit({ weeklyDaysTarget })}>
-            {options.map(days => <Picker.Item key={days} label={`${days} days`} value={days} />)}
-          </Picker>
-        </Host>
-      </View>
-      <View style={[summaryStyles.row, rowBorder]}>
-        <Host {...host} style={agreementStyles.switchHost}>
-          <Switch label="Enable weekly check-in" value={agreement.enabled} disabled={busy} onValueChange={enabled => edit({ enabled })} />
-        </Host>
-      </View>
-      {agreement.enabled && <>
-        <View style={agreementStyles.row}>
-          <View style={agreementStyles.field}>
-            <Label variant="caption">Preferred weekday</Label>
-            <Host {...host}>
-              <Picker selectedValue={agreement.weekday} accessibilityLabel="Preferred weekday"
-                enabled={!busy} onValueChange={weekday => edit({ weekday })}>
-                {checkInWeekdays.map((day, value) => <Picker.Item key={day} label={day} value={value} />)}
-              </Picker>
-            </Host>
-          </View>
-          <View style={agreementStyles.field}>
-            <Field label="Time (24-hour)" value={agreement.time} placeholder="18:00"
-              editable={!busy} maxLength={5} onChangeText={time => edit({ time })} />
-          </View>
-        </View>
-        <Label variant="caption">{timeZone}</Label>
-        {localMinute === null && <Label variant="caption" color={colors.danger}>Enter a time like 18:00.</Label>}
-        <View style={agreementStyles.field}>
-          <Label variant="caption">Delivery channel</Label>
-          <Host {...host}>
-            <Picker<CheckInPreference['channel']> selectedValue={agreement.channel} accessibilityLabel="Delivery channel"
-              enabled={!busy} onValueChange={channel => edit({ channel })}>
-              <Picker.Item label="In-app" value="in_app" />
-              <Picker.Item label="Email" value="email" />
-              {stored?.channel === 'push' && <Picker.Item label="Push (current)" value="push" />}
-            </Picker>
-          </Host>
-        </View>
-      </>}
-      <Button label={busy ? 'Saving…' : 'Save check-in'} variant="secondary"
-        disabled={busy || !canSave || (agreement.enabled && localMinute === null)}
-        style={agreementStyles.save} onPress={() => { void saveAgreement(); }} />
-      {message && <Label color={message.error ? colors.danger : colors.success} accessibilityLiveRegion="polite">{message.text}</Label>}
-    </>}
-  </Card>;
-}
-
-const agreementStyles = StyleSheet.create({
-  practiceLabel: { flexShrink: 1 },
-  switchHost: { alignSelf: 'stretch' },
-  save: { alignSelf: 'flex-start', minHeight: 38, borderRadius: 12, paddingVertical: 6 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' },
-  field: { gap: 6, minWidth: 120 },
-});
 
 function SummaryRow({ label, value, onEdit, editText, children }: {
   label: string; value?: string; onEdit?: () => void; editText?: boolean; children?: ReactNode;

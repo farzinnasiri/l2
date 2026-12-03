@@ -239,7 +239,7 @@ describe("learning plan", () => {
     );
     expect(activity).toMatchObject({
       family: "input",
-      title: "Learn Future plans",
+      title: "Learn: Future plans",
       reasonCode: "guided_learning_next_essential",
       launch: {
         kind: "guided_learning",
@@ -278,7 +278,7 @@ describe("learning plan", () => {
     }));
     expect(result.activities).toContainEqual(expect.objectContaining({
       family: "repair",
-      title: "Continue Ask for repetition",
+      title: "Continue: Ask for repetition",
       reasonCode: "guided_learning_retry",
     }));
   });

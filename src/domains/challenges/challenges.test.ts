@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { countOrthographicWords } from "./model";
+import { effectiveLockInStatus, lockInDay, lockInDaysLeft, lockInEndsOn, lockInStepParts, orderedChallengeSteps } from "./lock-in";
 import { ALL_AUTHORED_CHALLENGES } from "./packs";
-import { ITALIAN_EVERYDAY_200_PILOT } from "./packs/italian-everyday-200";
+import { normalizeTermLabel } from "../vocabulary/labels";
 
 describe("authored Challenges", () => {
   it("gives each challenge, step, and outcome a unique key", () => {
@@ -31,26 +31,40 @@ describe("authored Challenges", () => {
     }
   });
 
-  it("keeps the pilot at two sets of ten phrases with 2–4 words per exemplar", () => {
-    expect(ITALIAN_EVERYDAY_200_PILOT.steps.map((step) => step.entries.length)).toEqual([10, 10]);
-    for (const step of ITALIAN_EVERYDAY_200_PILOT.steps) {
-      for (const entry of step.entries) {
-        expect(entry.responseExemplars.length, entry.itemKey).toBeGreaterThan(1);
-        for (const phrase of entry.responseExemplars) {
-          expect(countOrthographicWords(phrase), phrase).toBeGreaterThanOrEqual(2);
-          expect(countOrthographicWords(phrase), phrase).toBeLessThanOrEqual(4);
-        }
+  it("ends each lock-in with one final test and fits every step before the deadline", () => {
+    for (const challenge of ALL_AUTHORED_CHALLENGES) {
+      const steps = orderedChallengeSteps(challenge);
+      expect(steps.filter((step) => step.finalTest), challenge.challengeKey).toHaveLength(1);
+      expect(steps.at(-1)?.finalTest, challenge.challengeKey).toBe(true);
+      expect(challenge.days, challenge.challengeKey).toBeGreaterThanOrEqual(steps.length);
+      // Phrases are saved to the Library in one batch when the lock-in starts.
+      expect(steps.flatMap((step) => step.phrases).length, challenge.challengeKey).toBeLessThanOrEqual(32);
+      expect(normalizeTermLabel(challenge.libraryLabel), challenge.challengeKey).toBe(challenge.libraryLabel);
+      for (const step of steps.filter((item) => !item.finalTest)) {
+        expect(step.phrases.length, step.stepKey).toBeGreaterThan(0);
+        expect(step.learn, step.stepKey).toBeDefined();
       }
     }
   });
 });
 
-it.each([
-  ["Non c'è male", 3],
-  ["Ho sonno", 2],
-  ["Può ripetere, per favore?", 4],
-  ["  Sono\tun po’ stanca.  ", 4],
-  ["…", 0],
-])("counts orthographic words in %j", (phrase, words) => {
-  expect(countOrthographicWords(phrase)).toBe(words);
+describe("lock-in calendar", () => {
+  it("counts the start day as day 1 and expires only after the last day", () => {
+    const endsOn = lockInEndsOn("2026-12-28", 7);
+    expect(endsOn).toBe("2027-01-03");
+    expect(lockInDay("2026-12-28", "2027-01-03")).toBe(7);
+    expect(lockInDaysLeft(endsOn, "2027-01-03")).toBe(1);
+    expect(effectiveLockInStatus("active", endsOn, "2027-01-03")).toBe("active");
+    expect(effectiveLockInStatus("active", endsOn, "2027-01-04")).toBe("expired");
+    expect(lockInDaysLeft(endsOn, "2027-01-04")).toBe(0);
+    expect(effectiveLockInStatus("completed", endsOn, "2027-01-04")).toBe("completed");
+  });
+
+  it("drops Learn on a light day and keeps the final test to one roleplay", () => {
+    const [first] = orderedChallengeSteps(ALL_AUTHORED_CHALLENGES[0]);
+    const final = orderedChallengeSteps(ALL_AUTHORED_CHALLENGES[0]).at(-1)!;
+    expect(lockInStepParts(first, { lightDay: false })).toEqual(["words", "learn", "roleplay"]);
+    expect(lockInStepParts(first, { lightDay: true })).toEqual(["words", "roleplay"]);
+    expect(lockInStepParts(final, { lightDay: false })).toEqual(["roleplay"]);
+  });
 });

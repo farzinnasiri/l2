@@ -26,6 +26,14 @@ import { recordPreferenceSignal } from "./preferences";
 import { UNIFIED_READING_BASIS_VERSION } from "./level_readiness";
 import { speakingAvailability } from "../speaking/sessions";
 import { reconcileLearningPlanStatus } from "./plan_status";
+import { activeLockIn, ensureLockInDay } from "./lock_in";
+
+/** A lock-in owns the day; otherwise Everyday 1000 and catch-up join L2's plan. */
+async function ensureDayCommitments(ctx: MutationCtx, plan: Doc<"masteryPlans">) {
+  if (await ensureLockInDay(ctx, plan)) return;
+  await ensureEverydayJourneyActivity(ctx, plan);
+  await ensureCatchUpActivity(ctx, plan);
+}
 
 const activityStartCapabilities = {
   reading_lab: "reading_lab_start",
@@ -221,8 +229,7 @@ export async function ensureLearningPlan(ctx: MutationCtx, input: {
         userId, learningProfileId: learningProfile._id, localDate, timeZone, now: Date.now(),
       });
     }
-    await ensureEverydayJourneyActivity(ctx, existing);
-    await ensureCatchUpActivity(ctx, existing);
+    await ensureDayCommitments(ctx, existing);
     await removeRetiredReadingSuggestions(ctx, existing._id);
     return existing._id;
   }
@@ -241,12 +248,14 @@ export async function ensureLearningPlan(ctx: MutationCtx, input: {
       ? coachAppointmentForLocalDate(ctx, learningProfile._id, localDate, timeZone)
       : null,
   ]);
-  const planned = planDailyActivities(state, {
+  const lockedIn = await activeLockIn(ctx, learningProfile._id, localDate);
+  const suggested = planDailyActivities(state, {
     coachWindow: !FEATURES.CALENDAR_GATED_ACCESS_ENABLED || Boolean(appointment) || entitlement.unrestricted,
     coachActivityCount: !FEATURES.CALENDAR_GATED_ACCESS_ENABLED || appointment
       ? entitlement.settings.appointmentMissionCounts[state.trainingRhythm]
       : 0,
   });
+  const planned = lockedIn ? { ...suggested, activities: [] } : suggested;
   if (existing) {
     const activities = await liveLearningPlanActivities(ctx, existing._id);
     const preserved = activities.filter((activity) =>
@@ -291,7 +300,7 @@ export async function ensureLearningPlan(ctx: MutationCtx, input: {
       updatedAt: refreshAt,
     });
     const refreshed = await ctx.db.get(existing._id);
-    if (refreshed) { await ensureEverydayJourneyActivity(ctx, refreshed); await ensureCatchUpActivity(ctx, refreshed); }
+    if (refreshed) await ensureDayCommitments(ctx, refreshed);
     return existing._id;
   }
   const planId = await ctx.db.insert("masteryPlans", {
@@ -321,8 +330,7 @@ export async function ensureLearningPlan(ctx: MutationCtx, input: {
     cycle: 0,
     startOrdinal: 0,
   });
-  await ensureEverydayJourneyActivity(ctx, plan);
-  await ensureCatchUpActivity(ctx, plan);
+  await ensureDayCommitments(ctx, plan);
   await emitSuccess(ctx, "mastery_plan_create", String(userId), {
     "mastery.plan_id": String(planId),
     "mastery.language": learningProfile.language,
@@ -475,7 +483,7 @@ const ensureForAppointment = internalMutation({
         cycle: existing.cycle,
         startOrdinal: live.reduce((next, activity) => Math.max(next, activity.ordinal + 1), 0),
       });
-      if (updated) { await ensureEverydayJourneyActivity(ctx, updated); await ensureCatchUpActivity(ctx, updated); }
+      if (updated) await ensureDayCommitments(ctx, updated);
       return existing._id;
     }
     const now = Date.now();
@@ -505,8 +513,7 @@ const ensureForAppointment = internalMutation({
     if (plan) {
       await linkPlanAppointment(ctx, plan, appointment._id);
       await insertActivities(ctx, { plan, activities: planned.activities, cycle: 0, startOrdinal: 0 });
-      await ensureEverydayJourneyActivity(ctx, plan);
-      await ensureCatchUpActivity(ctx, plan);
+      await ensureDayCommitments(ctx, plan);
     }
     return planId;
   },
@@ -575,6 +582,7 @@ const swapActivity = mutation({
     if (activity.status !== "pending" && activity.status !== "in_progress" && activity.status !== "blocked") throw new ConvexError("Only an unfinished Activity can be swapped");
     if (activity.activityId === CATCH_UP_ACTIVITY_ID) throw new ConvexError("Pause the Catch-up Journey to remove this activity");
     if (activity.activityId === EVERYDAY_1000_ACTIVITY_ID) throw new ConvexError("The Everyday 1000 Activity follows the active Journey");
+    if (activity.slotKind === "fixed_commitment") throw new ConvexError("This activity is part of your lock-in");
     const plan = await ctx.db.get(activity.planId);
     if (!plan) throw new ConvexError("Learning Plan not found");
     const freeSwap = activity.status === "blocked";

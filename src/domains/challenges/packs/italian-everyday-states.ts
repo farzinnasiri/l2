@@ -4,11 +4,12 @@ export const ITALIAN_EVERYDAY_STATES: AuthoredChallenge = {
   challengeKey: "it_everyday_states",
   edition: 1,
   language: "it",
-  kind: "exchanges",
   title: "Everyday States & Natural Reactions",
-  subtitle: "Check in, react, and keep talking",
-  summary: "Tell someone how you're doing, respond to their news, and make small plans together.",
-  estimatedSpanLabel: "5 exchanges",
+  libraryLabel: "Everyday Reactions",
+  outcome: "Say how you are, react to a friend's news, and make a casual plan without freezing.",
+  summary: "Check in, say what you need, keep a text going, react naturally, and settle where and when to meet.",
+  days: 6,
+  dailyMinutes: 40,
   steps: [
     {
       stepKey: "morning_check_in",
@@ -21,7 +22,7 @@ export const ITALIAN_EVERYDAY_STATES: AuthoredChallenge = {
       alternateVariantKey: "morning_check_in_before_work",
       rubricVersion: 1,
       preferredChannel: "in_person",
-      guidedTargetId: "it.communication.conversation.start.l1",
+      learn: { familyId: "conversation", targetId: "start" },
       roleplaySeed: {
         situation: "You run into a neighbor you know in the morning. It's early and you're feeling a little sleepy.",
         pressure: "gentle",
@@ -30,6 +31,13 @@ export const ITALIAN_EVERYDAY_STATES: AuthoredChallenge = {
         targetChunks: ["Come va?", "Non c'è male.", "Ho sonno.", "Bene, grazie. E tu?"],
         acceptableShortReplies: ["Bene, grazie.", "Non c'è male.", "Un po' di sonno.", "Sì, volentieri."],
       },
+      phrases: [
+        { term: "Come va?", translation: "How's it going?" },
+        { term: "Non c'è male.", translation: "Not bad." },
+        { term: "Ho sonno.", translation: "I'm sleepy." },
+        { term: "Bene, grazie. E tu?", translation: "Fine, thanks. And you?" },
+        { term: "Sì, volentieri.", translation: "Yes, gladly." },
+      ],
       entries: [
         {
           itemKey: "morning_greeting",
@@ -66,7 +74,7 @@ export const ITALIAN_EVERYDAY_STATES: AuthoredChallenge = {
       alternateVariantKey: "snack_before_the_bus",
       rubricVersion: 1,
       preferredChannel: "in_person",
-      guidedTargetId: "it.communication.information.answer.l1",
+      learn: { familyId: "information", targetId: "answer" },
       roleplaySeed: {
         situation: "A friend suggests sitting down for lunch. You're hungry, but you only have a few minutes before you need to leave.",
         pressure: "gentle",
@@ -75,6 +83,13 @@ export const ITALIAN_EVERYDAY_STATES: AuthoredChallenge = {
         targetChunks: ["Ho fame.", "Ho fretta.", "Prendiamo qualcosa al volo?"],
         acceptableShortReplies: ["Ho fame, ma ho fretta.", "Sì, al volo.", "Un panino va bene."],
       },
+      phrases: [
+        { term: "Ho fame.", translation: "I'm hungry." },
+        { term: "Ho fretta.", translation: "I'm in a hurry." },
+        { term: "Prendiamo qualcosa al volo?", translation: "Shall we grab something quick?" },
+        { term: "Ho solo cinque minuti.", translation: "I only have five minutes." },
+        { term: "Un panino va bene.", translation: "A sandwich is fine." },
+      ],
       entries: [
         {
           itemKey: "needs_explain_time_limit",
@@ -111,7 +126,7 @@ export const ITALIAN_EVERYDAY_STATES: AuthoredChallenge = {
       alternateVariantKey: "tired_short_walk",
       rubricVersion: 1,
       preferredChannel: "text_messages",
-      guidedTargetId: "it.communication.conversation.small-talk.l1",
+      learn: { familyId: "conversation", targetId: "small-talk" },
       roleplaySeed: {
         situation: "A friend texts after your long day to see whether you still want to go out. You're a little tired and would prefer an easy plan.",
         pressure: "gentle",
@@ -120,6 +135,12 @@ export const ITALIAN_EVERYDAY_STATES: AuthoredChallenge = {
         targetChunks: ["Sono un po' stanco.", "Sono un po' stanca.", "Magari domani.", "Va bene così."],
         acceptableShortReplies: ["Stanca, ma sto bene.", "Meglio domani.", "Sì, solo due passi."],
       },
+      phrases: [
+        { term: "Sono un po' stanco.", translation: "I'm a bit tired (said by a man)." },
+        { term: "Sono un po' stanca.", translation: "I'm a bit tired (said by a woman)." },
+        { term: "Magari domani.", translation: "Maybe tomorrow." },
+        { term: "Va bene così.", translation: "That's fine as it is." },
+      ],
       entries: [
         {
           itemKey: "friend_text_about_state",
@@ -156,7 +177,7 @@ export const ITALIAN_EVERYDAY_STATES: AuthoredChallenge = {
       alternateVariantKey: "friend_new_plan_and_disappointment",
       rubricVersion: 1,
       preferredChannel: "text_messages",
-      guidedTargetId: "it.communication.conversation.follow-up.l1",
+      learn: { familyId: "conversation", targetId: "follow-up" },
       roleplaySeed: {
         situation: "A friend shares something that happened today and how they feel about it. Let the news guide your reaction.",
         pressure: "gentle",
@@ -165,6 +186,13 @@ export const ITALIAN_EVERYDAY_STATES: AuthoredChallenge = {
         targetChunks: ["Che bello!", "Davvero?", "Che peccato.", "Ti capisco."],
         acceptableShortReplies: ["Che bello! Quando inizi?", "Davvero? Racconta!", "Che peccato.", "Ti capisco."],
       },
+      phrases: [
+        { term: "Che bello!", translation: "How lovely!" },
+        { term: "Davvero?", translation: "Really?" },
+        { term: "Che peccato.", translation: "What a shame." },
+        { term: "Ti capisco.", translation: "I understand you." },
+        { term: "Ma dai!", translation: "No way!" },
+      ],
       entries: [
         {
           itemKey: "react_to_good_news",
@@ -201,7 +229,7 @@ export const ITALIAN_EVERYDAY_STATES: AuthoredChallenge = {
       alternateVariantKey: "plan_meeting_in_the_square",
       rubricVersion: 1,
       preferredChannel: "in_person",
-      guidedTargetId: "it.communication.coordination.arrange.l1",
+      learn: { familyId: "coordination", targetId: "arrange" },
       roleplaySeed: {
         situation: "You're deciding where and when to meet a friend. There are two entrances to the park, and you're not yet sure you'll be free at five.",
         pressure: "gentle",
@@ -210,6 +238,14 @@ export const ITALIAN_EVERYDAY_STATES: AuthoredChallenge = {
         targetChunks: ["Allora, a che ora?", "Magari alle sei.", "Boh, non so.", "Cioè, vicino al bar?", "Dai, andiamo!", "Ecco qui."],
         acceptableShortReplies: ["Magari alle sei.", "Non so ancora.", "Quello vicino al bar.", "Sì, proprio lì."],
       },
+      phrases: [
+        { term: "Allora, a che ora?", translation: "So, what time?" },
+        { term: "Magari alle sei.", translation: "Maybe at six." },
+        { term: "Boh, non so.", translation: "Dunno, I'm not sure." },
+        { term: "Cioè, vicino al bar?", translation: "You mean, near the bar?" },
+        { term: "Dai, andiamo!", translation: "Come on, let's go!" },
+        { term: "Ecco qui.", translation: "Here it is." },
+      ],
       entries: [
         {
           itemKey: "glue_open_or_suggest",
@@ -254,6 +290,57 @@ export const ITALIAN_EVERYDAY_STATES: AuthoredChallenge = {
           register: "informal",
           alternateCueText: "Io sono pronto. Partiamo?",
           alternateCueTranslation: "I'm ready. Shall we go?",
+        },
+      ],
+    },
+    {
+      stepKey: "everyday_states_final",
+      order: 6,
+      title: "An evening with a friend",
+      summary: "Check in, say what you need, react to their news, and settle the plan, all in one conversation.",
+      outcomeKey: "it:everyday_evening",
+      criterionKey: "check_in_react_and_plan_without_english",
+      variantKey: "friend_after_work_drink",
+      alternateVariantKey: "friend_texts_then_meets",
+      rubricVersion: 1,
+      preferredChannel: "in_person",
+      finalTest: true,
+      roleplaySeed: {
+        situation: "You meet a friend after a long day. You're tired and hungry, they have news to share, and you need to decide where to go and when.",
+        pressure: "realistic",
+        briefGoals: [
+          "Answer how you are and return the question.",
+          "Say what you need right now.",
+          "React to their news in a way that fits it.",
+          "Agree a time and a place.",
+        ],
+        requiredFollowUp: "Ask “Come stai?”, share one piece of good or bad news, then ask “Allora, dove andiamo?”. In the alternate, start by text and meet in person halfway through.",
+        targetChunks: ["Non c'è male.", "Ho fame.", "Che bello!", "Magari alle sei."],
+        acceptableShortReplies: ["Bene, grazie.", "Ma dai!", "Va bene così.", "Dai, andiamo!"],
+      },
+      phrases: [],
+      entries: [
+        {
+          itemKey: "evening_friend_check_in",
+          cueSpeaker: "Friend",
+          cueText: "Ehi! Come stai? Hai una faccia stanca.",
+          cueTranslation: "Hey! How are you? You look tired.",
+          responseExemplars: ["Un po' stanco, e ho fame.", "Non c'è male, ma ho sonno."],
+          acceptedIntents: ["Say how you are and what you need."],
+          register: "informal",
+          alternateCueText: "Ehi, ci vediamo stasera? Come va la giornata?",
+          alternateCueTranslation: "Hey, are we meeting tonight? How's the day going?",
+        },
+        {
+          itemKey: "evening_friend_news_and_plan",
+          cueSpeaker: "Friend",
+          cueText: "Ho trovato un nuovo lavoro! Allora, dove andiamo?",
+          cueTranslation: "I found a new job! So, where shall we go?",
+          responseExemplars: ["Che bello! Magari al bar vicino al parco?", "Davvero? Dai, andiamo a festeggiare!"],
+          acceptedIntents: ["React to the news.", "Suggest or agree on a place and time."],
+          register: "informal",
+          alternateCueText: "Purtroppo ho perso il treno. A che ora ci vediamo?",
+          alternateCueTranslation: "Unfortunately I missed the train. What time shall we meet?",
         },
       ],
     },

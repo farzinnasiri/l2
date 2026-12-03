@@ -1,5 +1,3 @@
-export type ChallengeKind = "exchanges" | "phrases" | "vocabulary";
-
 export type AuthoredExchangeEntry = {
   itemKey: string;
   cueSpeaker: string;
@@ -31,24 +29,31 @@ export type AuthoredChallengeStep = {
     targetChunks: string[];
     acceptableShortReplies: string[];
   };
-  guidedTargetId?: string;
+  /** The Learn with L2 communication target, taught at the learner's level. */
+  learn?: { familyId: string; targetId: string };
   lifeMissionId?: string;
+  /** Saved to the Library under the Challenge's title when the Challenge starts; the day's Words part. */
+  phrases: ChallengePhrase[];
+  /** The last step: one roleplay that puts the whole outcome together. */
+  finalTest?: boolean;
   entries: AuthoredExchangeEntry[];
 };
+
+export type ChallengePhrase = { term: string; translation: string };
 
 export type AuthoredChallenge = {
   challengeKey: string;
   edition: number;
   language: string;
-  kind: ChallengeKind;
   title: string;
-  subtitle: string;
+  /** The Library label its phrases are saved under (24 characters at most). */
+  libraryLabel: string;
+  /** The real-world capability the Challenge promises, in one sentence. */
+  outcome: string;
   summary: string;
-  estimatedSpanLabel: string;
-  isPilot?: boolean;
+  /** Calendar days from the start day to the deadline, inclusive. */
+  days: number;
+  /** About how long one day's block takes. */
+  dailyMinutes: number;
   steps: AuthoredChallengeStep[];
 };
-
-export function countOrthographicWords(text: string): number {
-  return text.split(/\s+/u).filter((token) => token.replace(/\p{P}+$/u, "")).length;
-}

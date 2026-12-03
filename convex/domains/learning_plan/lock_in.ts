@@ -1,0 +1,388 @@
+import { ConvexError } from "convex/values";
+import type { Doc, Id } from "../../_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import { FEATURES } from "../../../src/constants/features";
+import type { AuthoredChallenge, AuthoredChallengeStep } from "../../../src/domains/challenges/model";
+import { authoredChallengeByKey, authoredChallengesForLanguage } from "../../../src/domains/challenges/packs";
+import {
+  effectiveLockInStatus,
+  isLockInActivity,
+  LOCK_IN_LIGHT_DAY_MOODS,
+  lockInActivityPrefix,
+  lockInEndsOn,
+  lockInPartMinutes,
+  lockInStepParts,
+  orderedChallengeSteps,
+  type LockInPart,
+  type LockInStatus,
+} from "../../../src/domains/challenges/lock-in";
+import { COMMUNICATION_FAMILIES } from "../../../src/domains/guided-learning/communication-catalog";
+import { learningContentLevel } from "../../../src/domains/learning-profile/proficiency";
+import { localDateAt } from "../../platform/time/local_calendar";
+import { savePhrasePackTerms } from "../vocabulary/interface";
+import { liveLearningPlanActivities } from "./activities";
+import { reconcileLearningPlanStatus } from "./plan_status";
+
+/**
+ * Lock-in Challenges: one active Challenge at a time, a fixed end date, and a
+ * daily block that becomes today's plan. See docs/product/lock-in-challenges.md.
+ */
+
+type Enrollment = Doc<"challengeEnrollments">;
+type DbCtx = Pick<QueryCtx, "db">;
+
+export function lockInChallenges(language: string) {
+  return FEATURES.REAL_WORLD_CHALLENGES_ENABLED ? authoredChallengesForLanguage(language) : [];
+}
+
+export function latestChallenge(language: string, challengeKey: string) {
+  return lockInChallenges(language)
+    .filter((challenge) => challenge.challengeKey === challengeKey)
+    .sort((left, right) => right.edition - left.edition)[0];
+}
+
+export function enrollmentChallenge(enrollment: Enrollment) {
+  const challenge = authoredChallengeByKey(enrollment.challengeKey);
+  return challenge?.edition === enrollment.edition ? challenge : undefined;
+}
+
+export function enrollmentStatus(enrollment: Enrollment, localDate: string): LockInStatus {
+  return effectiveLockInStatus(enrollment.status, enrollment.endsOn, localDate);
+}
+
+/** Today in the time zone the lock-in started in. */
+export function enrollmentLocalDate(enrollment: Enrollment, now: number) {
+  return localDateAt(now, enrollment.timeZone);
+}
+
+export function challengeEnrollment(ctx: DbCtx, learningProfileId: Id<"learningProfiles">, challengeKey: string) {
+  return ctx.db.query("challengeEnrollments")
+    .withIndex("by_learningProfileId_and_challengeKey", (q) =>
+      q.eq("learningProfileId", learningProfileId).eq("challengeKey", challengeKey))
+    .unique();
+}
+
+/** The active lock-in, unless its deadline has passed. */
+export async function activeLockIn(ctx: DbCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
+  const active = await ctx.db.query("challengeEnrollments")
+    .withIndex("by_learningProfileId_and_status", (q) =>
+      q.eq("learningProfileId", learningProfileId).eq("status", "active"))
+    .take(4);
+  for (const enrollment of active) {
+    const challenge = enrollmentChallenge(enrollment);
+    if (challenge && enrollmentStatus(enrollment, localDate) === "active") return { enrollment, challenge };
+  }
+  return null;
+}
+
+/** Steps met during the current attempt. */
+export async function metStepKeys(ctx: DbCtx, enrollment: Enrollment, challenge: AuthoredChallenge) {
+  const met = new Set<string>();
+  for (const step of challenge.steps) {
+    const results = await ctx.db.query("challengeStepResults")
+      .withIndex("by_enrollmentId_and_stepKey_and_sourceAttemptKey", (q) =>
+        q.eq("enrollmentId", enrollment._id).eq("stepKey", step.stepKey))
+      .take(20);
+    if (results.some((result) => result.completedAt >= enrollment.startedAt)) met.add(step.stepKey);
+  }
+  return met;
+}
+
+/** Start a new attempt. Any other active lock-in stops: there is one at a time. */
+export async function startLockIn(ctx: MutationCtx, input: {
+  learningProfile: Doc<"learningProfiles">;
+  challengeKey: string;
+  localDate: string;
+  timeZone: string;
+  now: number;
+}) {
+  const { learningProfile, localDate, timeZone, now } = input;
+  const challenge = latestChallenge(learningProfile.language, input.challengeKey);
+  if (!challenge) throw new ConvexError("Challenge not found");
+  const first = orderedChallengeSteps(challenge)[0];
+  if (!first) throw new ConvexError("Challenge has no steps");
+
+  const others = await ctx.db.query("challengeEnrollments")
+    .withIndex("by_learningProfileId_and_status", (q) =>
+      q.eq("learningProfileId", learningProfile._id).eq("status", "active"))
+    .take(10);
+  for (const other of others) {
+    if (other.challengeKey !== challenge.challengeKey) {
+      await ctx.db.patch(other._id, { status: "stopped", revision: other.revision + 1, updatedAt: now });
+    }
+  }
+
+  const attempt = {
+    edition: challenge.edition,
+    status: "active" as const,
+    currentStepKey: first.stepKey,
+    startedAt: now,
+    startedOn: localDate,
+    endsOn: lockInEndsOn(localDate, challenge.days),
+    timeZone,
+    extendedAt: undefined,
+    completedAt: undefined,
+    updatedAt: now,
+  };
+  const existing = await challengeEnrollment(ctx, learningProfile._id, challenge.challengeKey);
+  const enrollmentId = existing
+    ? (await ctx.db.patch(existing._id, { ...attempt, revision: existing.revision + 1 }), existing._id)
+    : await ctx.db.insert("challengeEnrollments", {
+      learningProfileId: learningProfile._id, challengeKey: challenge.challengeKey, revision: 1, ...attempt,
+    });
+
+  const phrases = orderedChallengeSteps(challenge).flatMap((step) => step.phrases);
+  if (phrases.length) {
+    await savePhrasePackTerms(ctx, {
+      learningProfileId: learningProfile._id, place: challenge.title, label: challenge.libraryLabel, phrases,
+      // L2 provides these phrases; they aren't the learner's captures and don't charge the battery.
+      countsAsCapture: false,
+    });
+  }
+  const plan = await planForDate(ctx, learningProfile._id, localDate);
+  if (plan) await ensureLockInDay(ctx, plan);
+  return { enrollmentId, challenge, endsOn: attempt.endsOn };
+}
+
+function planForDate(ctx: DbCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
+  return ctx.db.query("masteryPlans")
+    .withIndex("by_learningProfileId_and_localDate", (q) =>
+      q.eq("learningProfileId", learningProfileId).eq("localDate", localDate))
+    .unique();
+}
+
+async function lightDay(ctx: DbCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
+  const mood = await ctx.db.query("dailyMoodCheckIns")
+    .withIndex("by_learningProfileId_and_localDate", (q) =>
+      q.eq("learningProfileId", learningProfileId).eq("localDate", localDate))
+    .unique();
+  return Boolean(mood && LOCK_IN_LIGHT_DAY_MOODS.has(mood.response));
+}
+
+function communicationTarget(step: AuthoredChallengeStep) {
+  if (!step.learn) return null;
+  const family = COMMUNICATION_FAMILIES.find((item) => item.id === step.learn!.familyId);
+  const target = family?.targets.find((item) => item.id === step.learn!.targetId);
+  return family && target ? { family, target } : null;
+}
+
+async function partActivity(
+  ctx: MutationCtx,
+  plan: Doc<"masteryPlans">,
+  challenge: AuthoredChallenge,
+  step: AuthoredChallengeStep,
+  part: LockInPart,
+): Promise<Pick<Doc<"masteryMissions">, "family" | "title" | "detail" | "launch" | "availability"> | null> {
+  if (part === "words") {
+    const termIds: Id<"terms">[] = [];
+    for (const phrase of step.phrases.slice(0, 10)) {
+      const term = await ctx.db.query("terms")
+        .withIndex("by_learningProfileId_and_termLower", (q) =>
+          q.eq("learningProfileId", plan.learningProfileId).eq("termLower", phrase.term.trim().toLowerCase()))
+        .first();
+      if (term && !term.isArchived) termIds.push(term._id);
+    }
+    if (!termIds.length) return null;
+    return {
+      family: "retrieval",
+      title: `Phrases: ${step.title}`,
+      detail: `${termIds.length} phrases you'll need, said from memory.`,
+      launch: { kind: "practice", mode: "smart", size: 10, sessionPurpose: `Phrases for ${step.title}`, termIds },
+      availability: "anytime",
+    };
+  }
+  if (part === "learn") {
+    const resolved = communicationTarget(step);
+    const profile = await ctx.db.get(plan.learningProfileId);
+    if (!resolved || !profile) return null;
+    const topicId = `${plan.language}.communication.${resolved.family.id}.${resolved.target.id}.l${learningContentLevel(profile.proficiency ?? 1)}`;
+    return {
+      family: "production",
+      title: `Learn: ${resolved.target.label}`,
+      detail: resolved.target.outcome,
+      launch: {
+        kind: "guided_learning",
+        target: {
+          id: topicId, categoryId: resolved.family.id, label: resolved.target.label,
+          outcome: resolved.target.outcome, strategy: "communication",
+        },
+        difficulty: "adaptive",
+        selection: { mode: "practice", topicId, practiceSlotId: null, familyId: resolved.family.id, targetId: resolved.target.id },
+      },
+      availability: "coach_window",
+    };
+  }
+  return {
+    family: "production",
+    title: step.finalTest ? step.title : `Roleplay: ${step.title}`,
+    detail: step.summary,
+    launch: {
+      kind: "roleplay",
+      situation: step.roleplaySeed.situation,
+      difficulty: step.finalTest ? "challenge" : "adaptive",
+      pressure: step.roleplaySeed.pressure,
+      castMode: "one",
+      channel: step.preferredChannel,
+      briefGoals: step.roleplaySeed.briefGoals,
+      exerciseRef: {
+        challengeKey: challenge.challengeKey, edition: challenge.edition, outcomeKey: step.outcomeKey,
+        criterionKey: step.criterionKey, variantKey: step.variantKey, rubricVersion: step.rubricVersion,
+      },
+    },
+    availability: "coach_window",
+  };
+}
+
+async function insertStepBlock(ctx: MutationCtx, plan: Doc<"masteryPlans">, input: {
+  challenge: AuthoredChallenge;
+  step: AuthoredChallengeStep;
+  cycle: 0 | 1;
+  lightDay: boolean;
+}) {
+  const live = await liveLearningPlanActivities(ctx, plan._id);
+  const repeat = live.filter((activity) =>
+    activity.activityId.startsWith(`${lockInActivityPrefix(input.challenge.challengeKey)}${input.step.stepKey}:`)).length;
+  let ordinal = live.reduce((next, activity) => Math.max(next, activity.ordinal + 1), 0);
+  const now = Date.now();
+  for (const part of lockInStepParts(input.step, { lightDay: input.lightDay })) {
+    const activity = await partActivity(ctx, plan, input.challenge, input.step, part);
+    if (!activity) continue;
+    await ctx.db.insert("masteryMissions", {
+      planId: plan._id,
+      learningProfileId: plan.learningProfileId,
+      language: plan.language,
+      ordinal: ordinal++,
+      cycle: input.cycle,
+      activityId: `${lockInActivityPrefix(input.challenge.challengeKey)}${input.step.stepKey}:${part}:${repeat}`,
+      ...activity,
+      reasonCode: "lock_in_challenge",
+      status: "pending",
+      slotKey: `lock_in:${input.step.stepKey}:${part}:${repeat}`,
+      slotKind: "fixed_commitment",
+      selectionScore: 0,
+      estimatedMinutes: lockInPartMinutes(input.step, part),
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+  await reconcileLearningPlanStatus(ctx, plan._id, now);
+}
+
+/**
+ * Make today's plan the active lock-in's block. Returns true while a lock-in
+ * owns the day, so the caller leaves maintenance activities out.
+ */
+export async function ensureLockInDay(ctx: MutationCtx, plan: Doc<"masteryPlans">) {
+  const enrollments = await ctx.db.query("challengeEnrollments")
+    .withIndex("by_learningProfileId_and_status", (q) =>
+      q.eq("learningProfileId", plan.learningProfileId).eq("status", "active"))
+    .take(4);
+  const now = Date.now();
+  let owner: { enrollment: Enrollment; challenge: AuthoredChallenge } | null = null;
+  for (const enrollment of enrollments) {
+    const challenge = enrollmentChallenge(enrollment);
+    if (!challenge) continue;
+    if (enrollmentStatus(enrollment, enrollmentLocalDate(enrollment, now)) === "expired") {
+      await ctx.db.patch(enrollment._id, { status: "expired", revision: enrollment.revision + 1, updatedAt: now });
+      continue;
+    }
+    owner ??= { enrollment, challenge };
+  }
+  if (!owner) return false;
+
+  const live = await liveLearningPlanActivities(ctx, plan._id);
+  if (live.some((activity) => activity.activityId.startsWith(lockInActivityPrefix(owner.challenge.challengeKey)))) return true;
+  // Unstarted maintenance work, and another Challenge's unfinished parts, leave the day.
+  for (const activity of live) {
+    if (activity.status === "pending" || activity.status === "blocked"
+      || (isLockInActivity(activity.activityId) && activity.status === "in_progress")) {
+      await ctx.db.patch(activity._id, { status: "replaced", replacedAt: now, updatedAt: now });
+    }
+  }
+  const step = owner.challenge.steps.find((item) => item.stepKey === owner.enrollment.currentStepKey);
+  if (step) {
+    await insertStepBlock(ctx, plan, {
+      challenge: owner.challenge, step, cycle: 0,
+      lightDay: await lightDay(ctx, plan.learningProfileId, plan.localDate),
+    });
+  }
+  return true;
+}
+
+/** Add the current step's block again after today's is done: lock in harder. */
+export async function keepGoing(ctx: MutationCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
+  const active = await activeLockIn(ctx, learningProfileId, localDate);
+  const plan = await planForDate(ctx, learningProfileId, localDate);
+  if (!active || !plan) throw new ConvexError("No lock-in today");
+  const live = await liveLearningPlanActivities(ctx, plan._id);
+  if (live.some((activity) => isLockInActivity(activity.activityId) && activity.status !== "completed")) {
+    throw new ConvexError("Finish today's block first");
+  }
+  const step = active.challenge.steps.find((item) => item.stepKey === active.enrollment.currentStepKey);
+  if (!step) throw new ConvexError("This lock-in is finished");
+  await insertStepBlock(ctx, plan, { challenge: active.challenge, step, cycle: 1, lightDay: false });
+}
+
+/** A low Daily Mood takes today's unstarted Learn part out of the block. */
+export async function lightenLockInDay(ctx: MutationCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
+  const plan = await planForDate(ctx, learningProfileId, localDate);
+  if (!plan) return;
+  const now = Date.now();
+  let changed = false;
+  for (const activity of await liveLearningPlanActivities(ctx, plan._id)) {
+    if (isLockInActivity(activity.activityId) && activity.activityId.includes(":learn:") && activity.status === "pending") {
+      await ctx.db.patch(activity._id, { status: "replaced", replacedAt: now, updatedAt: now });
+      changed = true;
+    }
+  }
+  if (changed) await reconcileLearningPlanStatus(ctx, plan._id, now);
+}
+
+/**
+ * A roleplay met a Challenge step's criterion. The current step advances;
+ * meeting the final test completes the lock-in. Nothing counts after the
+ * deadline or outside an active attempt.
+ */
+export async function recordLockInStepMet(ctx: MutationCtx, input: {
+  learningProfileId: Id<"learningProfiles">;
+  challengeKey: string;
+  outcomeKey: string;
+  criterionKey: string;
+  sourceAttemptKey: string;
+  now: number;
+}) {
+  const enrollment = await challengeEnrollment(ctx, input.learningProfileId, input.challengeKey);
+  if (!enrollment || enrollment.status !== "active") return;
+  const challenge = enrollmentChallenge(enrollment);
+  const step = challenge?.steps.find((entry) =>
+    entry.outcomeKey === input.outcomeKey && entry.criterionKey === input.criterionKey);
+  if (!challenge || !step) return;
+  if (enrollmentStatus(enrollment, enrollmentLocalDate(enrollment, input.now)) !== "active") return;
+  const existing = await ctx.db.query("challengeStepResults")
+    .withIndex("by_enrollmentId_and_stepKey_and_sourceAttemptKey", (q) =>
+      q.eq("enrollmentId", enrollment._id).eq("stepKey", step.stepKey).eq("sourceAttemptKey", input.sourceAttemptKey))
+    .unique();
+  if (existing) return;
+  await ctx.db.insert("challengeStepResults", {
+    learningProfileId: input.learningProfileId,
+    enrollmentId: enrollment._id,
+    challengeKey: challenge.challengeKey,
+    stepKey: step.stepKey,
+    sourceAttemptKey: input.sourceAttemptKey,
+    criterionKeys: [input.criterionKey],
+    completedAt: input.now,
+  });
+  if (step.finalTest) {
+    await ctx.db.patch(enrollment._id, {
+      status: "completed", completedAt: input.now, revision: enrollment.revision + 1, updatedAt: input.now,
+    });
+    return;
+  }
+  if (enrollment.currentStepKey !== step.stepKey) return;
+  // Steps met out of order are skipped: the next current step is the first one still unmet.
+  const met = await metStepKeys(ctx, enrollment, challenge);
+  const next = orderedChallengeSteps(challenge).find((entry) => !met.has(entry.stepKey));
+  if (next) {
+    await ctx.db.patch(enrollment._id, { currentStepKey: next.stepKey, revision: enrollment.revision + 1, updatedAt: input.now });
+  }
+}

@@ -1,20 +1,17 @@
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { ArrowRight, BatteryCharging, CalendarDays, CheckCircle2, LockKeyhole, MessageCircle, Milestone, Settings2, Target } from 'lucide-react-native';
-import { Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { BatteryCharging, CheckCircle2, LockKeyhole, Milestone } from 'lucide-react-native';
+import { StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import { Button, Card, IconButton, Label, useColors } from '@/components/ui';
+import { Button, Card, Label, useColors } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
 import { FEATURES } from '@l2/constants/features';
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from '@l2/domains/learning-profile/adaptive-copy';
-import { LANGUAGES } from '@l2/domains/learning-profile/languages';
 import { proficiencyBand } from '@l2/domains/learning-profile/proficiency';
 import { PROFICIENCY_LEVELS } from '@l2/domains/learning-profile/profile-options';
-import { PlanSummary, type PlanningFollowUp } from './plan-summary';
-import { useCatchUpJourney, useLearningDate } from './use-learning-clock';
-import { goToTab } from '@/shell/navigation';
+import { useLearningDate } from './use-learning-clock';
 
 export type LearningOverview = FunctionReturnType<typeof api.domains.learning_plan.interface.getOverview>;
 
@@ -48,7 +45,7 @@ function activityRecency(daysSinceActivity: LearningOverview['daysSinceActivity'
   return `Last active ${daysSinceActivity} day${daysSinceActivity === 1 ? '' : 's'} ago`;
 }
 
-/** How the week is going: the Language Battery and the days the learner showed up. */
+/** How warm the language is: the Language Battery and when the learner last showed up. */
 export function WeekProgress({ overview }: { overview: LearningOverview }) {
   const p = useColors();
   const percentage = batteryPercentage(overview.languageBattery);
@@ -60,83 +57,7 @@ export function WeekProgress({ overview }: { overview: LearningOverview }) {
     </View>
     <ProgressMeter label="Language battery" value={percentage} color={batteryColor(percentage, p)} height={6} />
     <Label variant="muted">{activityRecency(overview.daysSinceActivity)}</Label>
-    <Label style={[styles.strong, styles.consistency]}>Consistency</Label>
-    <ConsistencyHeatmap heatmap={overview.heatmap} />
   </Card>;
-}
-
-const WEEKS = 16;
-const WEEK_MARKS: Record<number, string> = { 0: '16w ago', 4: '12w', 8: '8w', 12: '4w', 15: 'Now' };
-const DAY_MARKS = ['Mon', '', 'Wed', '', 'Fri', '', ''];
-
-// Rows are weekdays and columns are weeks, so the week labels sit on their
-// own columns and the day labels on their own rows at every width.
-export function ConsistencyHeatmap({ heatmap, history = false }: { heatmap: number[]; history?: boolean }) {
-  const p = useColors();
-  const shades = [p.mutedSurface, p.accent + '33', p.accent + '66', p.accent + 'a6', p.accent];
-  const gap = history ? 5 : 4;
-  const labelWidth = history ? 30 : 26;
-  const cell = history ? { width: 16 } : { flex: 1 };
-  return <View accessible accessibilityLabel={`Learning activity in the last 16 weeks, ${heatmap.filter(value => value > 0).length} active days`}
-    style={{ width: history ? undefined : '100%', maxWidth: history ? undefined : 390, gap }}>
-    {/* The week marks are positioned in cells of no height, so the row keeps its own. */}
-    <View style={{ flexDirection: 'row', gap, height: 14 }} aria-hidden>
-      <View style={{ width: labelWidth }} />
-      {Array.from({ length: WEEKS }, (_, week) => <View key={week} style={[cell, { overflow: 'visible' }]}>
-        {!!WEEK_MARKS[week] && <Label variant="caption"
-          style={[styles.axis, styles.weekMark, week === WEEKS - 1 && styles.weekMarkEnd]}>{WEEK_MARKS[week]}</Label>}
-      </View>)}
-    </View>
-    {DAY_MARKS.map((day, weekday) => <View key={weekday} style={{ flexDirection: 'row', alignItems: 'center', gap }} aria-hidden>
-      <Label variant="caption" style={[styles.axis, { width: labelWidth }]}>{day}</Label>
-      {Array.from({ length: WEEKS }, (_, week) => <View key={week} style={[cell, { aspectRatio: 1, borderRadius: history ? 4 : 3,
-        backgroundColor: shades[heatmap[week * 7 + weekday] ?? 0] ?? p.mutedSurface }]} />)}
-    </View>)}
-  </View>;
-}
-
-type FoundationProgressProps = {
-  learningProfileId: Id<'learningProfiles'>;
-  onNavigate?: (action: () => void) => void;
-  style?: ViewStyle;
-};
-
-/** The weekly check-in L2 and the learner agreed on. It is changed in Settings. */
-export function WeeklyCheckIn({ learningProfileId, onNavigate, style }: FoundationProgressProps) {
-  const router = useRouter();
-  const p = useColors();
-  const preference = useQuery(api.domains.coach_access.check_in_interface.getCheckInPreference,
-    FEATURES.CALENDAR_GATED_ACCESS_ENABLED ? 'skip' : { learningProfileId });
-  if (FEATURES.CALENDAR_GATED_ACCESS_ENABLED || preference === undefined) return null;
-  const channel = preference?.channel === 'email' ? 'Email' : preference?.channel === 'push' ? 'Push' : 'In-app';
-  const checkInTime = preference?.enabled ? new Intl.DateTimeFormat(undefined, {
-    weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: preference.timeZone,
-  }).format(preference.nextDueAt) : null;
-
-  return <Card variant="elevated" style={[styles.actionCard, style]}>
-    <View style={styles.row}>
-      <CalendarDays size={17} color={p.accent} />
-      <Label style={styles.strong}>Weekly check-in</Label>
-    </View>
-    <View style={styles.agreementCopy}>
-      {!!preference?.weeklyDaysTarget && <Label variant="muted">{preference.weeklyDaysTarget} practice days each week</Label>}
-      <Label variant="muted">{checkInTime ? `${checkInTime} · ${channel}` : 'Off'}</Label>
-    </View>
-    <ProgressAction label="Change check-in" onPress={() => {
-      const go = () => router.push('/settings');
-      if (onNavigate) onNavigate(go);
-      else go();
-    }} />
-  </Card>;
-}
-
-function ProgressAction({ label, onPress }: { label: string; onPress: () => void }) {
-  const p = useColors();
-  return <Pressable accessibilityRole="button" onPress={onPress}
-    style={({ pressed }) => [styles.row, styles.action, pressed && { opacity: 0.7 }]}>
-    <Label color={p.accent} style={styles.strong}>{label}</Label>
-    <ArrowRight size={16} color={p.accent} />
-  </Pressable>;
 }
 
 export function mainChatPlanningDestination(adjusting: boolean, focus?: string): Href {
@@ -198,84 +119,6 @@ export function LanguageLevelCard({ level, onNavigate, style }: {
       </View>}
     </View>
     {level.isMaxLevel && <Label variant="muted">Highest range reached</Label>}
-  </Card>;
-}
-
-export function PlanningOverview({ learningProfileId, onNavigate, onPlanning }: {
-  learningProfileId: Id<'learningProfiles'>;
-  onNavigate?: (action: () => void) => void;
-  onPlanning?: (followUp?: PlanningFollowUp) => void;
-}) {
-  const router = useRouter();
-  const p = useColors();
-  const { profile } = useL2();
-  const snapshot = useQuery(api.domains.learning_plan.planning_interface.get, { learningProfileId, includeConversation: false });
-  const language = profile ? LANGUAGES[profile.learningLanguage].label : 'the language';
-  const agreed = snapshot?.agreement?.agreed;
-  function open(followUp?: PlanningFollowUp) {
-    const go = () => {
-      if (FEATURES.CHAT_AGENT_HARNESS_V2_ENABLED && (!followUp || followUp.intent === 'adjust')) {
-        const focus = agreed?.commitments?.find(item => item.id === followUp?.commitmentId)?.title
-          ?? agreed?.goals.find(item => item.id === followUp?.goalId)?.title;
-        goToTab(mainChatPlanningDestination(!!agreed || followUp?.intent === 'adjust', focus));
-      } else if (onPlanning) onPlanning(followUp);
-      else router.setParams({
-        view: 'planning', planGoal: followUp?.goalId, planCommitment: followUp?.commitmentId, planIntent: followUp?.intent,
-      });
-    };
-    if (onNavigate) onNavigate(go);
-    else go();
-  }
-
-  return agreed ? <PlanSummary plan={agreed} attempts={snapshot?.attempts} onFollowUp={open} onTalk={() => open()} /> :
-    <View style={[styles.row, styles.planPrompt]}>
-      <View style={[styles.row, styles.fill]}>
-        <Target size={16} color={p.accent} />
-        <Label style={[styles.fill, styles.strong]}>What should {language} make possible?</Label>
-      </View>
-      <Button label={snapshot?.agreement ? 'Continue planning' : 'Plan with L2'} style={styles.smallButton}
-        disabled={!snapshot} onPress={() => open()} />
-    </View>;
-}
-
-export function CatchUpProgress({ learningProfileId, onNavigate, onCatchUp, style }: {
-  learningProfileId: Id<'learningProfiles'>;
-  onNavigate?: (action: () => void) => void;
-  onCatchUp?: (settings: boolean) => void;
-  style?: ViewStyle;
-}) {
-  const router = useRouter();
-  const p = useColors();
-  const { profile } = useL2();
-  const data = useCatchUpJourney(learningProfileId);
-  if (!data) return null;
-  const { journey, unlocked, canStart } = data;
-  const language = profile ? LANGUAGES[profile.learningLanguage].label : 'the language';
-  function open(settings = false) {
-    const go = () => onCatchUp ? onCatchUp(settings) : router.push({
-      pathname: '/catch-up', params: { catchUpProfile: learningProfileId, mode: settings ? 'settings' : undefined },
-    });
-    if (onNavigate) onNavigate(go);
-    else go();
-  }
-  const suffix = journey?.status === 'paused' ? ' · Paused'
-    : journey?.status === 'completed' ? ' · Complete' : journey?.expired || journey?.status === 'ended' ? ' · Ended' : '';
-  return <Card variant="elevated" style={[styles.actionCard, style]}>
-    <View style={[styles.row, styles.journeyHeader]}>
-      <View style={[styles.journeyIcon, { backgroundColor: p.accentSurface }]}>
-        <MessageCircle size={20} color={p.accent} />
-        {!journey && !unlocked && <View style={[styles.journeyLock, { backgroundColor: p.card }]}>
-          <LockKeyhole size={13} color={p.muted} />
-        </View>}
-      </View>
-      <View style={[styles.fill, styles.levelColumn]}>
-        <Label style={[styles.strong, styles.journeyTitle]}>Your day, in {language}</Label>
-        <Label variant="muted">{journey ? `${journey.completedDays}/${journey.targetDays} days${suffix}`
-          : unlocked ? 'Make room for a little conversation.' : 'Finish one of today’s activities to unlock it.'}</Label>
-      </View>
-      {journey && <IconButton label="Journey settings" icon={Settings2} onPress={() => open(true)} size={17} />}
-    </View>
-    {(!journey && unlocked || canStart) && <ProgressAction label={journey ? 'Catch up' : 'Start'} onPress={() => open()} />}
   </Card>;
 }
 

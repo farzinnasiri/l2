@@ -101,13 +101,6 @@ export function selectHomeGreeting(input: HomeGreetingInput): HomeGreetingSelect
 
   if (activeToday) greetings.push("greeting.activeToday.backForMore");
 
-  if (input.battery >= 80) {
-    greetings.push(named(firstName, "greeting.battery.chargedNamed", "greeting.battery.chargedAnon"));
-  } else if (input.battery < 35 && input.daysSinceActivity !== null) {
-    // A newcomer has no history to be "sleepy" about.
-    greetings.push("greeting.battery.sleepy");
-  }
-
   if (input.localDay === 0 || input.localDay === 6) {
     greetings.push(named(firstName, "greeting.weekend.namedMode", "greeting.weekend.anonMode"));
   }

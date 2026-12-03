@@ -213,6 +213,8 @@ export async function addOrAppendTermMeaning(
     learningProfileId: Id<"learningProfiles">;
     term: string;
     meaning: Meaning;
+    /** False when L2 adds the Term for the learner, so it isn't their capture. */
+    countsAsCapture?: boolean;
   },
 ) {
     requireBoundedMeaningExamples([args.meaning]);
@@ -268,16 +270,18 @@ export async function addOrAppendTermMeaning(
       createdAt: now,
       updatedAt: now,
     });
-    await completeLearningActivity(ctx, {
-      userId,
-      learningProfileId: learningProfile._id,
-      family: "capture",
-      launchKind: "capture",
-      sourceKind: "term",
-      sourceId: String(id),
-      credits: 1,
-      occurredAt: now,
-    });
+    if (args.countsAsCapture !== false) {
+      await completeLearningActivity(ctx, {
+        userId,
+        learningProfileId: learningProfile._id,
+        family: "capture",
+        launchKind: "capture",
+        sourceKind: "term",
+        sourceId: String(id),
+        credits: 1,
+        occurredAt: now,
+      });
+    }
     await emitSuccess(ctx, "term_meaning_add", String(userId), {
       "term.id": String(id),
       "term.language": learningProfile.language,
@@ -407,6 +411,7 @@ export async function savePhrasePackTerms(
     place: string;
     label: string;
     phrases: Array<{ term: string; translation: string; meanings?: Meaning[] }>;
+    countsAsCapture?: boolean;
   },
 ) {
   const { userId } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
@@ -424,6 +429,7 @@ export async function savePhrasePackTerms(
         learningProfileId: args.learningProfileId,
         term: phrase.term,
         meaning,
+        countsAsCapture: args.countsAsCapture,
       });
       termId = result.id;
       created ||= result.created;

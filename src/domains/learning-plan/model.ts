@@ -15,6 +15,8 @@ export type PracticeActivityLaunch = {
   scope?: "all" | "everyday_1000";
   size: 5 | 10;
   sessionPurpose: string;
+  /** A lock-in's Words part practises exactly these Terms. */
+  termIds?: import("../../../convex/_generated/dataModel").Id<"terms">[];
 };
 
 export type DailyDeliveryActivityLaunch = {
@@ -34,6 +36,17 @@ export type ReadingActivityLaunch = {
 
 export type RoleplayActivityLaunch = RoleplayLaunchSpec & {
   kind: "roleplay";
+  channel?: "in_person" | "text_messages" | "call";
+  /** A lock-in roleplay is scored against its Challenge step's criterion. */
+  exerciseRef?: {
+    challengeKey?: string;
+    edition?: number;
+    outcomeKey: string;
+    criterionKey: string;
+    variantKey: string;
+    rubricVersion: number;
+  };
+  briefGoals?: string[];
 };
 
 export type GuidedLearningActivityLaunch = {

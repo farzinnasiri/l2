@@ -167,10 +167,10 @@ export function buildCandidates(input: LearningPlanState, options: {
       activityId,
       family,
       title: guided.retry
-        ? `Continue ${guided.target.label}`
+        ? `Continue: ${guided.target.label}`
         : guided.selection.mode === "lesson"
-          ? `Learn ${guided.target.label}`
-          : `Practice ${guided.target.label}`,
+          ? `Learn: ${guided.target.label}`
+          : `Practice: ${guided.target.label}`,
       detail: guided.retry
         ? `Return to the ${sessionLabel} and resolve the parts that still need independent use.`
         : guided.target.outcome,

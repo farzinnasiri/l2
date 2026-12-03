@@ -8,11 +8,12 @@ import type { Id } from '@backend/_generated/dataModel';
 import type { CardLaunch } from '@backend/domains/coaching/cards';
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
+import { useLearningDate } from '@/domains/learning-plan/use-learning-clock';
 import { planningDraftSchema, type PlanningDraft } from '@l2/domains/learning-plan/planning-draft';
 import type { ChatMessageCardV2, PhrasePackItem } from '@l2/domains/vocabulary/phrase-pack';
 
 type ActivityLaunch = FunctionReturnType<typeof api.domains.learning_plan.interface.openActivity>;
-type ChallengeSnapshot = { challengeKey: string; edition: number; summary: string; steps: { stepKey: string; title: string }[] };
+type ChallengeSnapshot = { challengeKey: string; edition: number; outcome?: string; summary: string; steps: { stepKey: string; title: string }[] };
 type PackItem = PhrasePackItem & { itemKey: string };
 type Action = { action: 'primary' } | { action: 'save_selection'; itemKeys: string[] };
 
@@ -28,7 +29,7 @@ export type CardLaunchReceipt = {
 export type CardLaunchIntent = {
   messageId: Id<'chatMessages'>;
   receipt: CardLaunchReceipt;
-  challenge?: { challengeKey: string; edition: number; stepKey?: string };
+  challenge?: { challengeKey: string };
 };
 
 export type CoachCardActions = {
@@ -88,9 +89,10 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
   const canApply = active && !busy && (!notice || !!notice.retry);
 
   const challenge = card.template === 'challenge_card' ? readCardJson<ChallengeSnapshot>(card.snapshotJson) : undefined;
+  const date = useLearningDate();
   const catalog = useQuery(api.domains.learning_plan.challenges_interface.listChallenges,
-    challenge ? { learningProfileId } : 'skip');
-  const progress = catalog?.authored.find(item => item.challengeKey === challenge?.challengeKey && item.edition === challenge.edition);
+    challenge ? { learningProfileId, ...date } : 'skip');
+  const progress = catalog?.find(item => item.challengeKey === challenge?.challengeKey);
   const planState = useQuery(api.domains.learning_plan.planning_interface.get,
     card.template === 'plan_proposal' && active ? { learningProfileId, includeConversation: false } : 'skip');
   const agreement = planState?.agreement;
@@ -100,11 +102,7 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
     onCardLaunch?.({
       messageId,
       receipt: result,
-      challenge: challenge && {
-        challengeKey: challenge.challengeKey,
-        edition: challenge.edition,
-        stepKey: progress?.currentStepKey ?? challenge.steps?.[0]?.stepKey,
-      },
+      challenge: challenge && { challengeKey: challenge.challengeKey },
     });
   }
 
@@ -228,17 +226,16 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
       break;
     }
     case 'challenge_card': {
-      const steps = progress?.totalSteps ?? challenge?.steps?.length;
-      const continuing = phase === 'applied' || progress?.status === 'active' || progress?.status === 'paused';
+      const running = phase === 'applied' || progress?.status === 'active';
       content = <>
-        {!!challenge?.summary && <Label variant="muted">{challenge.summary}</Label>}
-        {steps && catalog ? <Label variant="caption">{progress?.completedSteps ?? 0} of {steps} steps completed</Label> : null}
-        {progress?.status === 'completed' ? <Confirmation>Challenge completed</Confirmation> :
-          active ? <Button label={continuing ? 'Continue' : 'Join challenge'} disabled={!canApply || !catalog} onPress={primary} />
-            : <><Confirmation>Challenge joined</Confirmation>
-              {onCardLaunch && <Button label="Continue" disabled={!catalog}
-                onPress={() => launch(readCardJson<CardLaunchReceipt>(resultJson) ?? {})} />}
-            </>}
+        <Label variant="muted">{challenge?.outcome ?? challenge?.summary}</Label>
+        {progress && progress.status !== 'available'
+          ? <Label variant="caption">{progress.metCount} of {progress.stepCount} steps met</Label> : null}
+        {progress?.status === 'completed' ? <Confirmation>Challenge completed</Confirmation>
+          : running ? <>
+            <Confirmation>Locked in</Confirmation>
+            {onCardLaunch && <Button label="Open today’s block" onPress={() => launch({})} />}
+          </> : active ? <Button label="Start lock-in" disabled={!canApply || !catalog} onPress={primary} /> : null}
       </>;
       break;
     }
