@@ -226,7 +226,9 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
       break;
     }
     case 'challenge_card': {
-      const running = phase === 'applied' || progress?.status === 'active';
+      // The enrollment, not the card, says whether it's still running: a lock-in can stop or expire later.
+      const running = progress ? progress.status === 'active' : phase === 'applied';
+      const ended = progress?.status === 'expired' || progress?.status === 'stopped';
       content = <>
         <Label variant="muted">{challenge?.outcome ?? challenge?.summary}</Label>
         {progress && progress.status !== 'available'
@@ -235,7 +237,8 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
           : running ? <>
             <Confirmation>Locked in</Confirmation>
             {onCardLaunch && <Button label="Open today’s block" onPress={() => launch({})} />}
-          </> : active ? <Button label="Start lock-in" disabled={!canApply || !catalog} onPress={primary} /> : null}
+          </> : active ? <Button label="Start lock-in" disabled={!canApply || !catalog} onPress={primary} />
+            : ended ? <Label variant="caption">{progress?.status === 'expired' ? 'Time ran out' : 'Stopped'} · start it again from Practice</Label> : null}
       </>;
       break;
     }

@@ -269,7 +269,7 @@ export async function ensureLearningPlan(ctx: MutationCtx, input: {
       ? coachAppointmentForLocalDate(ctx, learningProfile._id, localDate, timeZone)
       : null,
   ]);
-  const lockedIn = await activeLockIn(ctx, learningProfile._id, localDate);
+  const lockedIn = await activeLockIn(ctx, learningProfile._id);
   const suggested = planDailyActivities(state, {
     coachWindow: !FEATURES.CALENDAR_GATED_ACCESS_ENABLED || Boolean(appointment) || entitlement.unrestricted,
     coachActivityCount: !FEATURES.CALENDAR_GATED_ACCESS_ENABLED || appointment

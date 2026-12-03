@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import type { AuthoredChallengeStep } from "../../../src/domains/challenges/model";
 
 const phrase = v.object({ term: v.string(), translation: v.string() });
 
@@ -40,3 +41,11 @@ export const customChallengeValidator = v.object({
   finale: v.optional(v.object({ title: v.string(), detail: v.string() })),
   steps: v.array(step),
 });
+
+/** Example turns and Borgo missions stay with authored packs; clients and custom rows don't carry them. */
+export function withoutAuthoringFields(step: AuthoredChallengeStep) {
+  const copy = { ...step };
+  delete copy.entries;
+  delete copy.lifeMissionId;
+  return copy;
+}

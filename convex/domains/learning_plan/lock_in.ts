@@ -88,13 +88,9 @@ export async function enrollmentChallenge(ctx: DbCtx, enrollment: Enrollment): P
   return challenge?.edition === enrollment.edition ? challenge : undefined;
 }
 
-export function enrollmentStatus(enrollment: Enrollment, localDate: string): LockInStatus {
-  return effectiveLockInStatus(enrollment.status, enrollment.endsOn, localDate);
-}
-
-/** Today in the time zone the lock-in started in. */
-export function enrollmentLocalDate(enrollment: Enrollment, now: number) {
-  return localDateAt(now, enrollment.timeZone);
+/** Status today, judged in the time zone the lock-in started in so every surface agrees. */
+export function enrollmentStatus(enrollment: Enrollment, now = Date.now()): LockInStatus {
+  return effectiveLockInStatus(enrollment.status, enrollment.endsOn, localDateAt(now, enrollment.timeZone));
 }
 
 export function challengeEnrollment(ctx: DbCtx, learningProfileId: Id<"learningProfiles">, challengeKey: string) {
@@ -105,29 +101,26 @@ export function challengeEnrollment(ctx: DbCtx, learningProfileId: Id<"learningP
 }
 
 /** The active lock-in, unless its deadline has passed. */
-export async function activeLockIn(ctx: DbCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
+export async function activeLockIn(ctx: DbCtx, learningProfileId: Id<"learningProfiles">) {
   const active = await ctx.db.query("challengeEnrollments")
     .withIndex("by_learningProfileId_and_status", (q) =>
       q.eq("learningProfileId", learningProfileId).eq("status", "active"))
     .take(4);
   for (const enrollment of active) {
     const challenge = await enrollmentChallenge(ctx, enrollment);
-    if (challenge && enrollmentStatus(enrollment, localDate) === "active") return { enrollment, challenge };
+    if (challenge && enrollmentStatus(enrollment) === "active") return { enrollment, challenge };
   }
   return null;
 }
 
 /** Steps met during the current attempt. */
 export async function metStepKeys(ctx: DbCtx, enrollment: Enrollment, challenge: AuthoredChallenge) {
-  const met = new Set<string>();
-  for (const step of challenge.steps) {
-    const results = await ctx.db.query("challengeStepResults")
-      .withIndex("by_enrollmentId_and_stepKey_and_sourceAttemptKey", (q) =>
-        q.eq("enrollmentId", enrollment._id).eq("stepKey", step.stepKey))
-      .take(20);
-    if (results.some((result) => result.completedAt >= enrollment.startedAt)) met.add(step.stepKey);
-  }
-  return met;
+  const results = await ctx.db.query("challengeStepResults")
+    .withIndex("by_enrollmentId_and_completedAt", (q) =>
+      q.eq("enrollmentId", enrollment._id).gte("completedAt", enrollment.startedAt))
+    .take(200);
+  const stepKeys = new Set(challenge.steps.map((step) => step.stepKey));
+  return new Set(results.map((result) => result.stepKey).filter((stepKey) => stepKeys.has(stepKey)));
 }
 
 /** Start a new attempt. Any other active lock-in stops: there is one at a time. */
@@ -329,7 +322,7 @@ export async function ensureLockInDay(ctx: MutationCtx, plan: Doc<"masteryPlans"
   for (const enrollment of enrollments) {
     const challenge = await enrollmentChallenge(ctx, enrollment);
     if (!challenge) continue;
-    if (enrollmentStatus(enrollment, enrollmentLocalDate(enrollment, now)) === "expired") {
+    if (enrollmentStatus(enrollment, now) === "expired") {
       await ctx.db.patch(enrollment._id, { status: "expired", revision: enrollment.revision + 1, updatedAt: now });
       continue;
     }
@@ -338,7 +331,9 @@ export async function ensureLockInDay(ctx: MutationCtx, plan: Doc<"masteryPlans"
   if (!owner) return false;
 
   const live = await liveLearningPlanActivities(ctx, plan._id);
-  if (live.some((activity) => activity.activityId.startsWith(lockInActivityPrefix(owner.challenge.challengeKey)))) return true;
+  // Parts from an earlier attempt at the same Challenge (stopped, then restarted today) don't count.
+  if (live.some((activity) => activity.activityId.startsWith(lockInActivityPrefix(owner.challenge.challengeKey))
+    && activity.createdAt >= owner.enrollment.startedAt)) return true;
   // Unstarted maintenance work, and another Challenge's unfinished parts, leave the day.
   for (const activity of live) {
     if (activity.status === "pending" || activity.status === "blocked"
@@ -358,7 +353,7 @@ export async function ensureLockInDay(ctx: MutationCtx, plan: Doc<"masteryPlans"
 
 /** Add the current step's block again after today's is done: lock in harder. */
 export async function keepGoing(ctx: MutationCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
-  const active = await activeLockIn(ctx, learningProfileId, localDate);
+  const active = await activeLockIn(ctx, learningProfileId);
   const plan = await planForDate(ctx, learningProfileId, localDate);
   if (!active || !plan) throw new ConvexError("No lock-in today");
   const live = await liveLearningPlanActivities(ctx, plan._id);
@@ -404,7 +399,7 @@ export async function recordLockInStepMet(ctx: MutationCtx, input: {
   const step = challenge?.steps.find((entry) =>
     entry.outcomeKey === input.outcomeKey && entry.criterionKey === input.criterionKey);
   if (!challenge || !step) return;
-  if (enrollmentStatus(enrollment, enrollmentLocalDate(enrollment, input.now)) !== "active") return;
+  if (enrollmentStatus(enrollment, input.now) !== "active") return;
   const existing = await ctx.db.query("challengeStepResults")
     .withIndex("by_enrollmentId_and_stepKey_and_sourceAttemptKey", (q) =>
       q.eq("enrollmentId", enrollment._id).eq("stepKey", step.stepKey).eq("sourceAttemptKey", input.sourceAttemptKey))

@@ -312,3 +312,34 @@ it("keeps historical reading launches and opens eligible coach work on demand", 
     Object.assign(FEATURES, defaultFlags);
   }
 });
+
+it("gives a Challenge restarted the same day a fresh block, and archives a removed custom Challenge", async () => {
+  const { t, learner, dated, start, ensureToday, lockIn } = await lockInFixture();
+  await ensureToday();
+  await start();
+  // Finish one part of the first attempt, then stop and start again an hour later.
+  await t.run(async (ctx) => {
+    const part = (await ctx.db.query("masteryMissions").collect()).find((row) => row.activityId.startsWith("lock_in:"));
+    await ctx.db.patch(part!._id, { status: "completed" });
+  });
+  await learner.mutation(challenges.stop, { ...dated, challengeKey });
+  vi.setSystemTime(now + 3_600_000);
+  await start();
+  expect((await lockIn())?.today).toMatchObject({ parts: 3, partsDone: 0, canKeepGoing: false });
+
+  // A custom Challenge that ran is archived, not deleted, so its result can still be shown.
+  const custom = { ...pack, challengeKey: "custom_restart", finale: undefined };
+  await t.run((ctx) => ctx.db.insert("customChallenges", {
+    learningProfileId: dated.learningProfileId, challengeKey: custom.challengeKey, status: "draft", request: "test",
+    challenge: { ...custom, steps: custom.steps.map(({ entries: _e, lifeMissionId: _l, ...step }) => step) },
+    createdAt: now, updatedAt: now,
+  }));
+  await start(custom.challengeKey);
+  await expect(learner.mutation(challenges.removeCustom, { learningProfileId: dated.learningProfileId, challengeKey: custom.challengeKey }))
+    .rejects.toThrow("Stop this lock-in first");
+  await learner.mutation(challenges.stop, { ...dated, challengeKey: custom.challengeKey });
+  await learner.mutation(challenges.removeCustom, { learningProfileId: dated.learningProfileId, challengeKey: custom.challengeKey });
+  expect(await t.run((ctx) => ctx.db.query("customChallenges").unique())).toMatchObject({ status: "archived" });
+  const listed = await learner.query(challenges.listChallenges, dated);
+  expect(listed.some((item) => item.challengeKey === custom.challengeKey)).toBe(false);
+});

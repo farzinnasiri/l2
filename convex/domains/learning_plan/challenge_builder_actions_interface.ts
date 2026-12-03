@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { action } from "../../_generated/server";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import { draftCustomChallenge } from "./challenge_builder";
-import { customChallengeValidator } from "./challenge_validators";
+import { customChallengeValidator, withoutAuthoringFields } from "./challenge_validators";
 
 /** Make a Challenge with L2: write a draft from the learner's goal. Locking in saves it. */
 export const make = action({
@@ -26,7 +26,7 @@ export const make = action({
       const challenge = await draftCustomChallenge(ctx, args);
       event.set("challenge.key", challenge.challengeKey).set("challenge.steps", challenge.steps.length).success();
       const { steps, ...rest } = challenge;
-      return { ...rest, steps: steps.map(({ entries: _entries, lifeMissionId: _life, ...step }) => step) };
+      return { ...rest, steps: steps.map(withoutAuthoringFields) };
     } catch (error) {
       event.failure(error instanceof Error ? error : "Make a Challenge failed", "make-challenge-failed");
       throw error;

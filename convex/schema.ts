@@ -2002,7 +2002,7 @@ export default defineSchema({
   customChallenges: defineTable({
     learningProfileId: v.id("learningProfiles"),
     challengeKey: v.string(),
-    status: v.union(v.literal("draft"), v.literal("saved")),
+    status: v.union(v.literal("draft"), v.literal("saved"), v.literal("archived")),
     request: v.string(),
     challenge: customChallengeValidator,
     createdAt: v.number(),

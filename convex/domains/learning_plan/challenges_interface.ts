@@ -15,7 +15,7 @@ import { emitSuccess } from "../../platform/observability/wide_events";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { liveLearningPlanActivities } from "./activities";
 import { ensureLearningPlan } from "./interface";
-import { customChallengeValidator } from "./challenge_validators";
+import { customChallengeValidator, withoutAuthoringFields } from "./challenge_validators";
 import {
   challengeEnrollment,
   customChallengeRow,
@@ -28,6 +28,7 @@ import {
   metStepKeys,
   startLockIn,
 } from "./lock_in";
+
 
 const dateArgs = {
   learningProfileId: v.id("learningProfiles"),
@@ -92,14 +93,15 @@ async function view(
   challenge: AuthoredChallenge,
   localDate: string,
 ): Promise<Infer<typeof lockInView> | null> {
-  const effective = enrollmentStatus(enrollment, localDate);
+  const effective = enrollmentStatus(enrollment);
   const met = await metStepKeys(ctx, enrollment, challenge);
   const plan = await ctx.db.query("masteryPlans")
     .withIndex("by_learningProfileId_and_localDate", (q) =>
       q.eq("learningProfileId", enrollment.learningProfileId).eq("localDate", localDate))
     .unique();
   const block = plan && effective === "active"
-    ? (await liveLearningPlanActivities(ctx, plan._id)).filter((activity) => isLockInActivity(activity.activityId))
+    ? (await liveLearningPlanActivities(ctx, plan._id)).filter((activity) =>
+      isLockInActivity(activity.activityId) && activity.createdAt >= enrollment.startedAt)
     : [];
   const done = block.filter((activity) => activity.status === "completed");
   const minutes = (items: typeof block) => items.reduce((total, activity) => total + (activity.estimatedMinutes ?? 0), 0);
@@ -146,7 +148,7 @@ export const listChallenges = query({
   returns: v.array(challengeSummary),
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const localDate = validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
+    validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
     return await Promise.all((await lockInChallenges(ctx, learningProfile)).map(async (challenge) => {
       const enrollment = await challengeEnrollment(ctx, learningProfile._id, challenge.challengeKey);
       const owned = enrollment && await enrollmentChallenge(ctx, enrollment);
@@ -158,7 +160,7 @@ export const listChallenges = query({
         days: challenge.days,
         dailyMinutes: challenge.dailyMinutes,
         stepCount: challenge.steps.length,
-        status: enrollment && owned ? enrollmentStatus(enrollment, localDate) : "available" as const,
+        status: enrollment && owned ? enrollmentStatus(enrollment) : "available" as const,
         metCount: enrollment && owned ? (await metStepKeys(ctx, enrollment, owned)).size : 0,
         endsOn: enrollment?.endsOn ?? null,
         custom: isCustomChallengeKey(challenge.challengeKey),
@@ -222,9 +224,9 @@ export const extend = mutation({
   returns: v.object({ endsOn: v.string() }),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const localDate = validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
+    validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
     const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
-    if (!enrollment || enrollmentStatus(enrollment, localDate) !== "active") throw new ConvexError("This lock-in isn't active");
+    if (!enrollment || enrollmentStatus(enrollment) !== "active") throw new ConvexError("This lock-in isn't active");
     if (enrollment.extendedAt !== undefined) throw new ConvexError("This lock-in was already extended");
     const now = Date.now();
     const endsOn = addDays(enrollment.endsOn, LOCK_IN_EXTENSION_DAYS);
@@ -290,11 +292,11 @@ export const setFinaleDone = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const localDate = validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
+    validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
     const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
     const challenge = enrollment && await enrollmentChallenge(ctx, enrollment);
     if (!enrollment || !challenge?.finale) throw new ConvexError("This challenge has no finale");
-    const effective = enrollmentStatus(enrollment, localDate);
+    const effective = enrollmentStatus(enrollment);
     if (effective !== "active" && effective !== "completed") throw new ConvexError("This lock-in has ended");
     const now = Date.now();
     await ctx.db.patch(enrollment._id, {
@@ -309,7 +311,7 @@ export const setFinaleDone = mutation({
   },
 });
 
-/** Remove a Challenge made with L2 that isn't running. Past results stay. */
+/** Remove a Challenge made with L2 from the list when it isn't running. Past results stay. */
 export const removeCustom = mutation({
   args: { learningProfileId: v.id("learningProfiles"), challengeKey: v.string() },
   returns: v.null(),
@@ -318,8 +320,10 @@ export const removeCustom = mutation({
     const row = await customChallengeRow(ctx, learningProfile._id, args.challengeKey);
     if (!row) return null;
     const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
-    if (enrollment?.status === "active") throw new ConvexError("Stop this lock-in first");
-    await ctx.db.delete(row._id);
+    if (enrollment && enrollmentStatus(enrollment) === "active") throw new ConvexError("Stop this lock-in first");
+    // A draft never ran, so it goes. A saved one is archived so past results can still be shown.
+    if (row.status === "draft" || !enrollment) await ctx.db.delete(row._id);
+    else await ctx.db.patch(row._id, { status: "archived", updatedAt: Date.now() });
     return null;
   },
 });
@@ -356,7 +360,7 @@ export const getForHarness = internalQuery({
     const challenge = await latestChallenge(ctx, learningProfile, args.challengeKey);
     if (!challenge) return null;
     const { steps, ...rest } = challenge;
-    return { ...rest, steps: steps.map(({ entries: _entries, lifeMissionId: _life, ...step }) => step) };
+    return { ...rest, steps: steps.map(withoutAuthoringFields) };
   },
 });
 
