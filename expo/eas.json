@@ -18,7 +18,9 @@
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://impressive-jay-592.eu-west-1.convex.cloud",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_c3RpbGwta2l0LTgwLmNsZXJrLmFjY291bnRzLmRldiQ",
-        "APP_VARIANT": "development"
+        "APP_VARIANT": "development",
+        "EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN": "phc_yHhsPWeDvS8UeDZyyCviE4PAaXgWP7XsHBbUspx3z56N",
+        "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com"
       }
     },
     "development-device": {
@@ -28,7 +30,9 @@
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://impressive-jay-592.eu-west-1.convex.cloud",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_c3RpbGwta2l0LTgwLmNsZXJrLmFjY291bnRzLmRldiQ",
-        "APP_VARIANT": "development"
+        "APP_VARIANT": "development",
+        "EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN": "phc_yHhsPWeDvS8UeDZyyCviE4PAaXgWP7XsHBbUspx3z56N",
+        "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com"
       }
     },
     "preview": {
@@ -40,7 +44,9 @@
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://impressive-jay-592.eu-west-1.convex.cloud",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_c3RpbGwta2l0LTgwLmNsZXJrLmFjY291bnRzLmRldiQ",
-        "APP_VARIANT": "beta"
+        "APP_VARIANT": "beta",
+        "EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN": "phc_yHhsPWeDvS8UeDZyyCviE4PAaXgWP7XsHBbUspx3z56N",
+        "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com"
       }
     },
     "beta": {
@@ -52,7 +58,9 @@
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://impressive-jay-592.eu-west-1.convex.cloud",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_c3RpbGwta2l0LTgwLmNsZXJrLmFjY291bnRzLmRldiQ",
-        "APP_VARIANT": "beta"
+        "APP_VARIANT": "beta",
+        "EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN": "phc_yHhsPWeDvS8UeDZyyCviE4PAaXgWP7XsHBbUspx3z56N",
+        "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com"
       }
     },
     "production": {
@@ -64,7 +72,9 @@
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://impressive-jay-592.eu-west-1.convex.cloud",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_c3RpbGwta2l0LTgwLmNsZXJrLmFjY291bnRzLmRldiQ",
-        "APP_VARIANT": "production"
+        "APP_VARIANT": "production",
+        "EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN": "phc_yHhsPWeDvS8UeDZyyCviE4PAaXgWP7XsHBbUspx3z56N",
+        "EXPO_PUBLIC_POSTHOG_HOST": "https://eu.i.posthog.com"
       }
     }
   },

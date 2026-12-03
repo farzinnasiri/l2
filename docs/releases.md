@@ -13,9 +13,11 @@ so each keeps its own sign-in and local data.
 (`l2-dev`, `l2-beta`, `l2`). With `APP_VARIANT` unset the config is
 production, so the web export gets the real app.
 
-All three apps talk to the Convex development deployment and the Clerk test
-instance, the only backend L2 has today (see `AGENTS.md`). The public values
-are in `expo/eas.json`, per profile. Before L2 goes to the App Store, point the
+L2's services are Convex, Clerk (sign-in, including Google) and PostHog
+(analytics and client errors, `src/platform/observability`). All three apps
+talk to the Convex development deployment and the Clerk test instance, the
+only backend L2 has today (see `AGENTS.md`). The public values are in
+`expo/eas.json`, per profile. Before L2 goes to the App Store, point the
 `beta` and `production` profiles at a production backend and live Clerk keys.
 
 ## Commands
