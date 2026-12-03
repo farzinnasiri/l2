@@ -167,7 +167,7 @@ export function ReadingInterestFields({ value, onChange }: { value: string[]; on
 }
 
 export function CoachStyleFields({ value, onChange }: { value: CoachStyle | null; onChange: (value: CoachStyle) => void }) {
-  return <View accessibilityRole="radiogroup" accessibilityLabel="Coach style" style={{ gap: 10 }}>
+  return <View accessibilityRole="radiogroup" accessibilityLabel="Persona" style={{ gap: 10 }}>
     {COACH_STYLES.map(option => <Choice key={option.id} label={`${option.icon}  ${option.title}`} detail={option.desc}
       selected={value === option.id} onPress={() => onChange(option.id as CoachStyle)} />)}
   </View>;

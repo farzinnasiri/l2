@@ -1,7 +1,7 @@
 import { useAction, useMutation } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import type { FunctionReturnType } from 'convex/server';
-import { CalendarDays, Check, Clock3, Flag, Sparkles } from 'lucide-react-native';
+import { CalendarDays, Clock3, Flag, MapPin, Sparkles } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
@@ -118,7 +118,7 @@ export function MakeChallenge({ learningProfileId, language, lockedIn }: {
           <Label style={styles.fill} numberOfLines={2}>{step.finalTest ? `Final test: ${step.title}` : step.title}</Label>
         </View>)}
         {draft.finale && <View style={styles.step}>
-          <Check size={14} color={colors.success} />
+          <MapPin size={14} color={colors.accent} />
           <Label style={styles.fill} numberOfLines={2}>For real: {draft.finale.title}</Label>
         </View>}
       </View>

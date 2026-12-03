@@ -83,7 +83,10 @@ async function learningPlanView(
   state: LearningPlanState,
 ) {
   if (!plan) return null;
-  const visible = await liveLearningPlanActivities(ctx, plan._id);
+  // Catch-up is retired; a row created before that can linger until the plan is
+  // next ensured, so keep it out of the count and the list.
+  const visible = (await liveLearningPlanActivities(ctx, plan._id))
+    .filter((activity) => FEATURES.CATCH_UP_JOURNEY_ENABLED || activity.activityId !== CATCH_UP_ACTIVITY_ID);
   const existingActivityIds = visible.map((activity) => activity.activityId);
   const swappableFamilies = new Set(
     visible

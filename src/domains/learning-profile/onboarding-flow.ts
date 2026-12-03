@@ -40,10 +40,10 @@ export const PROFILE_EDIT_LABELS: Record<ProfileEditSection, string> = {
     birthYear: "Birth year",
     language: "Learning language",
     proficiencyLevel: "Proficiency",
-    interestAreas: "Interest areas",
-    coachStyle: "Coach style",
+    interestAreas: "Situations",
+    coachStyle: "Persona",
     desiredLanguageSelf: "Your language self",
-    languageArchetype: "Your expression style",
+    languageArchetype: "Expression style",
     life: "Language life",
     coachSchedule: "Coach schedule",
 };

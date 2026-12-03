@@ -189,10 +189,9 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   const activities = plan?.activities.filter(activity => activity.launchKind !== 'catch_up') ?? [];
   const locked = (item: Activity) => activityLocked(item, availability);
   const block = activities.filter(item => item.lockIn);
-  const blockMinutesLeft = block.filter(item => item.status !== 'completed').reduce((total, item) => total + item.minutes, 0);
+  // The lock-in card above already says how many minutes are left today.
   const groups = [
-    { id: 'lock_in', label: blockMinutesLeft ? `Lock-in block · about ${blockMinutesLeft} min left` : 'Lock-in block',
-      activities: block },
+    { id: 'lock_in', label: 'Lock-in block', activities: block },
     ...[
       { id: 'anytime', label: profile ? resolveAdaptivePhrase('plan.anytime', profile.learningLanguage, profile.proficiencyLevel).text : 'Anytime' },
       { id: 'coach_window', label: 'With L2' },

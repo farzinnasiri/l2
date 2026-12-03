@@ -97,7 +97,7 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
     {result && !active && <Label variant="caption" color={challenge.status === 'completed' ? colors.success : colors.muted}>{result}</Label>}
     {error ? <Label color={colors.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
     {active ? <View style={styles.footer}>
-      <Label variant="caption" style={styles.fill}>
+      <Label variant="caption" style={styles.footerText}>
         {challenge.metCount} of {challenge.stepCount} steps{challenge.endsOn ? ` · ends ${formatLockInDate(challenge.endsOn)}` : ''}
       </Label>
       <Button label="Open today’s block" variant="secondary" style={styles.pill} onPress={() => goToTab('/plan')} />
@@ -139,6 +139,8 @@ const styles = StyleSheet.create({
   fact: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   fill: { flex: 1, minWidth: 0 },
+  // Wraps the button below it rather than squeezing the date onto two lines.
+  footerText: { flexGrow: 1, flexShrink: 1, flexBasis: 220 },
   strong: { fontFamily: 'Inter-SemiBold' },
   confirm: { gap: 8, padding: 14, borderRadius: 14 },
   pill: { borderRadius: 999, minHeight: 36, paddingHorizontal: 14, paddingVertical: 6 },

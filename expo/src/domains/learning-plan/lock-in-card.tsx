@@ -79,6 +79,15 @@ export function LockInCard({ learningProfileId, lockIn }: { learningProfileId: I
     });
   }
 
+  // The finale is real-world use, which can happen any day, so it isn't gated on the steps.
+  function toggleFinale() {
+    const done = !lockIn.finale?.done;
+    return act('finale', async () => {
+      await setFinaleDone({ ...args, challengeKey: lockIn.challengeKey, done });
+      if (done) play('notification.success');
+    });
+  }
+
   const status = lockIn.status === 'completed' ? 'Completed'
     : lockIn.status === 'expired' ? 'Time ran out'
       : lockIn.status === 'stopped' ? 'Stopped' : lockInDayLabel(lockIn);
@@ -118,14 +127,16 @@ export function LockInCard({ learningProfileId, lockIn }: { learningProfileId: I
           {lockIn.finale.done ? 'Done for real' : `For real · by ${formatLockInDate(lockIn.endsOn)}`}
         </Label>
       </View>
-      <Label style={styles.strong}>{lockIn.finale.title}</Label>
-      {!lockIn.finale.done && <Label variant="caption">{lockIn.finale.detail}</Label>}
-      <Button label={busy === 'finale' ? 'Saving…' : lockIn.finale.done ? 'Undo' : 'I did it'}
-        variant={lockIn.finale.done ? 'ghost' : 'secondary'} style={styles.finaleButton} disabled={!!busy}
-        onPress={() => void act('finale', async () => {
-          await setFinaleDone({ ...args, challengeKey: lockIn.challengeKey, done: !lockIn.finale?.done });
-          if (!lockIn.finale?.done) play('notification.success');
-        })} />
+      {lockIn.finale.done ? <View style={styles.doneRow}>
+        <Label style={[styles.strong, styles.fill]}>{lockIn.finale.title}</Label>
+        <Button label={busy === 'finale' ? 'Saving…' : 'Undo'} variant="ghost" style={styles.undo} disabled={!!busy}
+          onPress={() => void toggleFinale()} />
+      </View> : <>
+        <Label style={styles.strong}>{lockIn.finale.title}</Label>
+        <Label variant="caption">{lockIn.finale.detail}</Label>
+        <Button label={busy === 'finale' ? 'Saving…' : 'I did it'} variant="secondary" style={styles.finaleButton}
+          disabled={!!busy} onPress={() => void toggleFinale()} />
+      </>}
     </View>}
 
     {active && lockIn.needsMood && <View style={[styles.panel, { backgroundColor: colors.accentSurface }]}>
@@ -204,4 +215,6 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
   finale: { borderWidth: StyleSheet.hairlineWidth },
   finaleButton: { alignSelf: 'flex-start', marginTop: 2 },
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  undo: { minHeight: 32, paddingHorizontal: space.sm, paddingVertical: 4 },
 });
