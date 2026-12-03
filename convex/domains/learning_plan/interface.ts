@@ -1,4 +1,3 @@
-import { ensureCatchUpActivity, CATCH_UP_ACTIVITY_ID } from "./catch_up";
 import { ConvexError, v } from "convex/values";
 import { api } from "../../_generated/api";
 import { env, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "../../_generated/server";
@@ -48,11 +47,10 @@ async function fitMaintenance(ctx: MutationCtx, learningProfileId: Id<"learningP
   return kept;
 }
 
-/** A lock-in owns the day; otherwise Everyday 1000 and catch-up join L2's plan. */
+/** A lock-in owns the day; otherwise Everyday 1000 joins L2's plan. */
 async function ensureDayCommitments(ctx: MutationCtx, plan: Doc<"masteryPlans">) {
   if (await ensureLockInDay(ctx, plan)) return;
   await ensureEverydayJourneyActivity(ctx, plan);
-  await ensureCatchUpActivity(ctx, plan);
 }
 
 const activityStartCapabilities = {
@@ -95,11 +93,10 @@ const dateArgs = {
   timeZone: v.string(),
 };
 
-/** Unstarted activities from retired features: daily readings and the Catch-up Journey. */
+/** Unstarted daily readings, a retired feature. */
 function retiredReadingSuggestion(activity: { activityId: string; status: Doc<"masteryMissions">["status"] }) {
-  const retired = (!FEATURES.DAILY_DELIVERY_ENABLED && activity.activityId === "digest_unread")
-    || (!FEATURES.CATCH_UP_JOURNEY_ENABLED && activity.activityId === CATCH_UP_ACTIVITY_ID);
-  return retired && (activity.status === "pending" || activity.status === "blocked");
+  return !FEATURES.DAILY_DELIVERY_ENABLED && activity.activityId === "digest_unread"
+    && (activity.status === "pending" || activity.status === "blocked");
 }
 
 async function removeRetiredReadingSuggestions(ctx: MutationCtx, planId: Id<"masteryPlans">) {
@@ -299,7 +296,7 @@ export async function ensureLearningPlan(ctx: MutationCtx, input: {
       preserved.map((activity) => activity.activityId),
     );
     const preservedPlannedCount = preserved.filter(
-      (activity) => activity.activityId !== EVERYDAY_1000_ACTIVITY_ID && activity.activityId !== CATCH_UP_ACTIVITY_ID,
+      (activity) => activity.activityId !== EVERYDAY_1000_ACTIVITY_ID,
     ).length;
     const replacements = planned.activities
       .filter((activity) => !preservedActivityIds.has(activity.activityId))
@@ -485,7 +482,7 @@ const ensureForAppointment = internalMutation({
       const coachQuota = entitlement.settings.appointmentMissionCounts[state.trainingRhythm];
       const existingCoachCount = live.filter((activity) => learningActivityAvailability(activity) === "coach_window").length;
       const missingCoachCount = Math.max(0, coachQuota - existingCoachCount);
-      const plannedCount = live.filter((activity) => activity.activityId !== EVERYDAY_1000_ACTIVITY_ID && activity.activityId !== CATCH_UP_ACTIVITY_ID).length;
+      const plannedCount = live.filter((activity) => activity.activityId !== EVERYDAY_1000_ACTIVITY_ID).length;
       const planned = !existing.publishedAt
         && existing.policyVersion === LEARNING_PLAN_POLICY_VERSION
         && missingCoachCount > 0
@@ -604,7 +601,6 @@ const swapActivity = mutation({
     const activity = await ctx.db.get(args.activityId);
     if (!activity || activity.learningProfileId !== learningProfile._id) throw new ConvexError("Activity not found");
     if (activity.status !== "pending" && activity.status !== "in_progress" && activity.status !== "blocked") throw new ConvexError("Only an unfinished Activity can be swapped");
-    if (activity.activityId === CATCH_UP_ACTIVITY_ID) throw new ConvexError("Pause the Catch-up Journey to remove this activity");
     if (activity.activityId === EVERYDAY_1000_ACTIVITY_ID) throw new ConvexError("The Everyday 1000 Activity follows the active Journey");
     if (activity.slotKind === "fixed_commitment") throw new ConvexError("This activity is part of your lock-in");
     const plan = await ctx.db.get(activity.planId);
@@ -682,7 +678,7 @@ const addMore = mutation({
     });
     const entitlement = await resolveCoachEntitlement(ctx, userId);
     const hasCoachWindow = !FEATURES.CALENDAR_GATED_ACCESS_ENABLED || Boolean(plan.appointmentOccurrenceId);
-    const plannedCount = live.filter((activity) => activity.activityId !== EVERYDAY_1000_ACTIVITY_ID && activity.activityId !== CATCH_UP_ACTIVITY_ID).length;
+    const plannedCount = live.filter((activity) => activity.activityId !== EVERYDAY_1000_ACTIVITY_ID).length;
     const extra = planDailyActivities(state, {
       cycle: 1,
       existingActivityIds: live.map((activity) => activity.activityId),

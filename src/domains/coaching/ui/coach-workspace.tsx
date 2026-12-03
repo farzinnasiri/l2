@@ -134,11 +134,6 @@ import { ChatPracticeOptions, ChatPracticeSheet, ChatProgressLink, ChatWelcome }
 import { ChatHomeHeader } from "./chat-home-header";
 import { PartnersExperience } from "@/domains/practice-partners/ui/partners-experience";
 import { useHomeProgressSheet } from "./use-home-progress-sheet";
-import { useCatchUpLink } from "@/domains/learning-plan/client/use-catch-up-link";
-import { useConversationGoalCompletion } from "./use-conversation-goal-completion";
-import { useCatchUpClock } from "@/domains/learning-plan/client/use-catch-up-clock";
-import { CatchUpJourneyDialog } from "@/domains/learning-plan/ui/catch-up-journey";
-import { usePlanCommitmentLink } from "./use-plan-commitment-link";
 import { useComposerTypewriter } from "@/domains/coaching/use-composer-typewriter";
 import welcomeStyles from "./chat-welcome.module.css";
 import { homeComposerHints, latestChatSuggestions } from "../chat-suggestions";
@@ -149,10 +144,6 @@ import { ScheduleReviewSurface } from "@/domains/coach-access/ui/schedule-review
 import { localDateContext } from "@/platform/local-date";
 import { LearningPlanCompletionCelebration } from "@/domains/learning-plan/ui/learning-plan-completion-celebration";
 import { SpeakingExperience } from "@/domains/speaking/ui/speaking-experience";
-import {
-    PlanWithL2,
-    type PlanningConversationRequest,
-} from "@/domains/learning-plan/ui/plan-with-l2";
 import { compressConversationImage } from "@/domains/coaching/client/conversation-image-compression";
 import { ConversationImageDraftTray } from "@/domains/coaching/ui/conversation-images";
 import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
@@ -207,7 +198,7 @@ const chatCardResult = z.object({
 });
 const chatCardPrimaryLabel: Record<ChatMessageCardV2["template"], string> = {
     phrase_pack: "Save all",
-    plan_proposal: "Agree to plan",
+    plan_proposal: "Agree to plan", // retired planning cards in old chats
     session_launch: "Open session",
     challenge_card: "Join Challenge",
     attempt_receipt: "Save attempt",
@@ -356,8 +347,6 @@ export function CoachWorkspace() {
     const openPartners = useCallback(() => setPartnerView("overview"), []);
     const searchParams = useSearchParams();
     const requestedLearningActivityId = searchParams.get("activity") as Id<"masteryMissions"> | null;
-    const { commitmentRequest, openCommitment, onCommitmentRequestHandled } = usePlanCommitmentLink();
-    const catchUpLink = useCatchUpLink();
     const { language, learningProfileId, profile } = useLanguage();
     const langConfig = LANGUAGES[language];
     const { user, logout } = useAuth();
@@ -424,7 +413,6 @@ export function CoachWorkspace() {
     const finishSceneDescription = useMutation(api.domains.scene_description.interface.finish);
     const retrySceneDescription = useMutation(api.domains.scene_description.interface.retry);
     const openLearningActivity = useMutation(api.domains.learning_plan.interface.openActivity);
-    const startCatchUp = useMutation(api.domains.learning_plan.catch_up_interface.start);
     const createProactiveGeneral = useMutation(api.domains.coaching.interface.createProactiveGeneral);
     const generateConversationImageUploadUrl = useMutation(api.domains.coaching.conversation_images_interface.generateUploadUrl);
     const registerConversationImage = useMutation(api.domains.coaching.conversation_images_interface.register);
@@ -437,51 +425,8 @@ export function CoachWorkspace() {
     const [isLoadingSession, setIsLoadingSession] = useState(false);
     const [turnCount, setTurnCount] = useState(0);
     const [selectedSessionId, setSelectedSessionId] = useState<Id<"coachSessions"> | null>(null);
-    const [catchUpRefreshKey, refreshCatchUp] = useState(0);
-    const catchUpConversation = useQuery(api.domains.learning_plan.catch_up_interface.forConversation,
-        FEATURES.CATCH_UP_JOURNEY_ENABLED && selectedSessionId ? { coachSessionId: selectedSessionId, refreshKey: catchUpRefreshKey } : "skip");
-    useCatchUpClock(catchUpConversation?.nextRefreshAt, refreshCatchUp);
-    const catchUpActive = catchUpConversation?.active === true;
-    const goalCompletion = useConversationGoalCompletion(catchUpConversation ? {
-        id: catchUpConversation._id,
-        label: "Catch-up",
-        status: catchUpConversation.status,
-        completionMessage: catchUpConversation.ordinal === 2 ? "Second catch-up complete · Bonus earned" : "Catch-up complete",
-    } : null);
     const [focusPickerOpen, setFocusPickerOpen] = useState(false);
     const [progressOpen, setProgressOpen] = useState(false);
-    const [planningOpen, setPlanningOpen] = useState(false);
-    const [planningStatus, setPlanningStatus] = useState<{
-        profileId: Id<"learningProfiles">;
-        hasPlan: boolean | undefined;
-    } | null>(null);
-    const handlePlanStatusChange = useCallback(
-        (profileId: Id<"learningProfiles">, hasPlan: boolean | undefined) => {
-            setPlanningStatus({ profileId, hasPlan });
-        },
-        [],
-    );
-    const [planningRequest, setPlanningRequest] = useState<PlanningConversationRequest | null>(null);
-    const openPlanning = useCallback((request: PlanningConversationRequest) => {
-        setProgressOpen(false);
-        setPlanningRequest(request);
-        setPlanningOpen(true);
-    }, []);
-    const openPlanningConversation = useCallback(() => {
-        if (!learningProfileId) return;
-        openPlanning({
-            key: crypto.randomUUID(),
-            learningProfileId,
-            intent: "conversation",
-        });
-    }, [learningProfileId, openPlanning]);
-    const activePlanningRequest = planningRequest ?? commitmentRequest;
-    const handlePlanningRequestHandled = useCallback(() => {
-        setPlanningRequest(null);
-        if (commitmentRequest?.key === activePlanningRequest?.key) {
-            onCommitmentRequestHandled();
-        }
-    }, [activePlanningRequest?.key, commitmentRequest?.key, onCommitmentRequestHandled]);
     const [openedFocusReadingId, setOpenedFocusReadingId] = useState<Id<"digestItems"> | null>(null);
     const focusTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -610,8 +555,6 @@ export function CoachWorkspace() {
             resolvedLearningActivityIdRef.current = null;
             setActivityEntryChecked(false);
             setHistoryOpen(false);
-            setPlanningOpen(false);
-            setPlanningRequest(null);
             setShouldResumeSessionArtifact(false);
             setIsLoadingSession(false);
         }
@@ -995,33 +938,6 @@ export function CoachWorkspace() {
         return nextSession;
     }, [createSession, learningProfileId, session, sessionBelongsToActiveProfile, setHydratedModeSessionId]);
 
-    const openCatchUpConversation = useCallback((id: Id<"coachSessions">, requestedProfileId: Id<"learningProfiles">) => {
-        if (sessionProfileRef.current !== String(requestedProfileId)) return;
-        abortControllerRef.current?.abort();
-        stopTTS();
-        setStoredCoachMode("general");
-        setStoredCoachSession(id);
-        setHydratedModeSessionId(null);
-        setSelectedSessionId(id);
-        setSession(null);
-        setMessages([]);
-        setTurnCount(0);
-        setIsLoadingSession(true);
-        setIsReadingLabActive(false);
-        setIsRoleplayActive(false);
-        setIsGuidedLearningActive(false);
-        setIsSceneDescriptionActive(false);
-        setShouldResumeSessionArtifact(false);
-        setActiveRoleplaySessionId(null);
-        setActiveGuidedLearningSessionId(null);
-        setActiveSceneDescriptionSessionId(null);
-        setOpenedReadingLabSession(null);
-        setPartnerView(null);
-        setPlanningOpen(false);
-        setProgressOpen(false);
-        setSpeakingOpen(false);
-    }, [stopTTS]);
-
     const startProactiveConversation = useCallback(async () => {
         if (!learningProfileId || !activeProactiveInvitation || proactiveStarting) return;
         setProactiveStarting(true);
@@ -1281,7 +1197,6 @@ export function CoachWorkspace() {
         setActiveSceneDescriptionSessionId(null);
         setOpenedReadingLabSession(null);
         setHistoryOpen(false);
-        setPlanningOpen(false);
         setIsLoadingSession(false);
         if (!learningProfileId) return;
         try {
@@ -1418,7 +1333,7 @@ export function CoachWorkspace() {
             ? !sceneDescriptionTurnAllowed
             : isReadingLabActive && structuredSessionStarted
             ? false
-            : !catchUpActive && coachAvailability?.capabilities.general_conversation.allowed === false;
+            : coachAvailability?.capabilities.general_conversation.allowed === false;
         const trimmedMessage = messageText.trim();
         if (!trimmedMessage || !user?.uid || !learningProfile || isSending || hasReachedLimit) return false;
         if (!tryStartActionFlight(generalTurnFlightRef)) return false;
@@ -1567,7 +1482,7 @@ export function CoachWorkspace() {
                 setIsSending(false);
             }
         }
-    }, [catchUpActive, followLatestMessagesRef, coachAvailability?.capabilities.general_conversation.allowed, ensureSession, isReadingLabActive, isSceneDescriptionActive, learningProfile, isSending, messages.length, playSound, readingDockPassage, sceneDescriptionTurnAllowed, sendCoachTurn, structuredSessionStarted, turnCount, user?.uid]);
+    }, [followLatestMessagesRef, coachAvailability?.capabilities.general_conversation.allowed, ensureSession, isReadingLabActive, isSceneDescriptionActive, learningProfile, isSending, messages.length, playSound, readingDockPassage, sceneDescriptionTurnAllowed, sendCoachTurn, structuredSessionStarted, turnCount, user?.uid]);
 
     const trackProductionTemplateInteraction = useCallback((
         action: "slot_hints_reveal" | "template_resolved",
@@ -2134,9 +2049,7 @@ export function CoachWorkspace() {
                 const launch = await openLearningActivity({ learningProfileId, activityId }) as LearningActivityLaunch;
                 if (sessionProfileRef.current !== String(learningProfileId)) return;
                 if (launch.kind === "catch_up") {
-                    const id = await startCatchUp({ learningProfileId });
-                    if (sessionProfileRef.current !== String(learningProfileId)) return;
-                    openCatchUpConversation(id, learningProfileId);
+                    // Catch-up Journey is retired; an old row has nowhere to open.
                     clearLearningActivityEntry();
                     return;
                 }
@@ -2172,7 +2085,7 @@ export function CoachWorkspace() {
                 if (sessionProfileRef.current === String(learningProfileId)) setActivityEntryChecked(true);
             }
         })();
-    }, [cancelRecording, clearLearningActivityEntry, ensureSession, isLoadingSession, isRecording, learningProfileId, openLearningActivity, requestedLearningActivityId, session, stopTTS, startCatchUp, openCatchUpConversation]);
+    }, [cancelRecording, clearLearningActivityEntry, ensureSession, isLoadingSession, isRecording, learningProfileId, openLearningActivity, requestedLearningActivityId, session, stopTTS]);
 
     const handleExitRoleplay = useCallback(() => {
         playSound("navigation.backward");
@@ -2264,11 +2177,6 @@ export function CoachWorkspace() {
     }, [clearLearningActivityEntry, playSound, setHydratedModeSessionId, stopTTS]);
 
     const handleBackToHome = useCallback(() => {
-        if (planningOpen) {
-            setPlanningOpen(false);
-            setPlanningRequest(null);
-            return;
-        }
         if (speakingOpen) {
             handleExitSpeaking();
             return;
@@ -2301,7 +2209,6 @@ export function CoachWorkspace() {
         isReadingLabActive,
         isRoleplayActive,
         isSceneDescriptionActive,
-        planningOpen,
         speakingOpen,
     ]);
 
@@ -2510,7 +2417,7 @@ export function CoachWorkspace() {
     const displayedTurnCount = hasRoleplayTurnLimit
         ? sessionRoleplay.turnCount
         : coachAvailability?.limitedChat.used ?? 0;
-    const showTurnCounter = !catchUpActive && !isGuidedLearningActive && (
+    const showTurnCounter = !isGuidedLearningActive && (
         hasRoleplayTurnLimit
         || (!isRoleplayActive && coachAvailability?.accessMode === "limited")
     );
@@ -2522,7 +2429,7 @@ export function CoachWorkspace() {
         ? sceneDescriptionSession?.status === "completed" || !sceneDescriptionTurnAllowed
         : isReadingLabSurfaceActive && structuredSessionStarted
         ? false
-        : !catchUpActive && !isRoleplayActive && coachAvailability?.capabilities.general_conversation.allowed === false;
+        : !isRoleplayActive && coachAvailability?.capabilities.general_conversation.allowed === false;
     const hasStartedGeneralConversation = messages.length > 0;
     const hasStartedGuidedLearningConversation = guidedLearningMessages.length > 0;
     const isProductionDockWaiting = isSending && (
@@ -2588,7 +2495,7 @@ export function CoachWorkspace() {
     });
     const canShowSuggestions = activityEntryChecked && !isRoleplayActive
         && !isGuidedLearningActive && !isReadingLabSurfaceActive && !isSceneDescriptionActive
-        && !speakingOpen && !planningOpen && !input.trim() && !productionTemplate
+        && !speakingOpen && !input.trim() && !productionTemplate
         && !isSending && !isProcessing && !isRecording && !isLoadingSession && !hasReachedLimit;
     const replySuggestions = canShowSuggestions && !isWelcome ? latestChatSuggestions(messages) : [];
     const selectChatSuggestion = (message: string, index: number) => {
@@ -2607,15 +2514,9 @@ export function CoachWorkspace() {
     }, [isWelcome, speakingOpen]);
 
     const { activeSheet, openProgress, openPractice, closeSheet, closeSheetThen } = useHomeProgressSheet(
-        isWelcome && !partnerView && !speakingOpen && !planningOpen,
+        isWelcome && !partnerView && !speakingOpen,
         landingRef,
     );
-    useEffect(() => {
-        if (commitmentRequest && !isLoadingSession && activityEntryChecked) {
-            setProgressOpen(false);
-            setPlanningOpen(true);
-        }
-    }, [activityEntryChecked, commitmentRequest, isLoadingSession]);
     const shouldShowChatMessages = activityEntryChecked
         && !isReadingLabSurfaceActive
         && !isRoleplayActive
@@ -2725,12 +2626,11 @@ export function CoachWorkspace() {
     ]);
 
     return (
-        <div ref={landingRef} data-chat-landing={isWelcome && !partnerView && !speakingOpen && !planningOpen ? "" : undefined} data-home-practice={fullCoachAccess ? "visible" : "hidden"} className={cn("relative isolate flex h-dvh flex-col overflow-hidden bg-background", isWelcome && !partnerView && !speakingOpen && !planningOpen && welcomeStyles.landing)}>
+        <div ref={landingRef} data-chat-landing={isWelcome && !partnerView && !speakingOpen ? "" : undefined} data-home-practice={fullCoachAccess ? "visible" : "hidden"} className={cn("relative isolate flex h-dvh flex-col overflow-hidden bg-background", isWelcome && !partnerView && !speakingOpen && welcomeStyles.landing)}>
             <LanguageGlyphBackground />
-            {FEATURES.CATCH_UP_JOURNEY_ENABLED && learningProfileId && catchUpLink.mode && <CatchUpJourneyDialog key={learningProfileId} learningProfileId={learningProfileId} mode={catchUpLink.mode} onClose={catchUpLink.close} onOpenConversation={id => openCatchUpConversation(id, learningProfileId)} />}
             <LearningPlanCompletionCelebration plan={dashboardData?.learningPlan.plan ?? null} expressionTarget="chat-welcome" />
             <AnimatePresence>
-                {isWelcome && !partnerView && !speakingOpen && !planningOpen && <motion.div key={language} className={welcomeStyles.art} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+                {isWelcome && !partnerView && !speakingOpen && <motion.div key={language} className={welcomeStyles.art} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
                     <Image src={`/images/chat/${language}-village.png`} alt="" width={1536} height={1024} sizes="(max-width: 639px) 70vw, 34vw" className="h-auto w-full" priority />
                 </motion.div>}
             </AnimatePresence>
@@ -2741,7 +2641,7 @@ export function CoachWorkspace() {
                 cueContainer={scheduleReviewContainer}
                 onRecommendationChange={setScheduleNeedsReview}
             />
-            {isWelcome && !partnerView && !speakingOpen && !planningOpen && (
+            {isWelcome && !partnerView && !speakingOpen && (
                 <section id="chat-learning-progress" className={welcomeStyles.progressPage} data-home-sheet-page="" aria-label={activeSheet === "practice" ? "Practice" : "Learning progress"} aria-hidden="true" inert onKeyDown={(event) => { if (event.key === "Escape") closeSheet(); }}>
                     <div className={welcomeStyles.progressSheetGrabber} data-home-sheet-grabber="" role="button" aria-label={activeSheet === "practice" ? "Close Practice" : "Close learning progress"} tabIndex={0} onClick={closeSheet} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); closeSheet(); } }}>
                         <span className={welcomeStyles.progressHandleBar} />
@@ -2763,8 +2663,6 @@ export function CoachWorkspace() {
                             <div className={welcomeStyles.progressAnchor}>
                                 <ChatLearningProgress
                                     data={dashboardData}
-                                    onOpenPlanning={openPlanning}
-                                    onPlanStatusChange={handlePlanStatusChange}
                                     showScheduleReview={false}
                                     onScheduleReviewContainer={setScheduleReviewContainer}
                                 />
@@ -2774,8 +2672,6 @@ export function CoachWorkspace() {
                 </section>
             )}
             <ChatHomeHeader
-                goalCompletion={goalCompletion}
-                conversationLabel={catchUpConversation && !isWelcome && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !isSceneDescriptionActive ? "Catch-up" : undefined}
                 dashboardData={dashboardData}
                 identity={{
                     imageUrl: user?.imageUrl,
@@ -2786,8 +2682,6 @@ export function CoachWorkspace() {
                 nextCoachAt={coachAvailability?.nextAppointment?.startAt}
                 isWelcome={isWelcome}
                 isLoadingSession={isLoadingSession}
-                onReportCommitment={(goalId, commitmentId) => { setPartnerView(null); openCommitment(goalId, commitmentId, "check_in"); }}
-                onAdjustCommitment={(goalId, commitmentId) => { setPartnerView(null); openCommitment(goalId, commitmentId, "adjust"); }}
                 onHistory={(anchor) => {
                     setPartnerView(null);
                     historyMorphAnchorRef.current = anchor;
@@ -2799,7 +2693,7 @@ export function CoachWorkspace() {
                     setHistoryOpen((open) => !open);
                 }}
                 homeAction={
-                    partnerView || speakingOpen || planningOpen || isReadingLabActive || isRoleplayActive || isGuidedLearningActive || isSceneDescriptionActive
+                    partnerView || speakingOpen || isReadingLabActive || isRoleplayActive || isGuidedLearningActive || isSceneDescriptionActive
                         ? { kind: "home", onClick: partnerView ? () => setPartnerView(null) : handleBackToHome }
                         : !isWelcome && fullCoachAccess
                             ? { kind: "new-chat", onClick: handleNewGeneralConversation }
@@ -2818,18 +2712,6 @@ export function CoachWorkspace() {
                 ) : null}
             />
             {partnerView ? <PartnersExperience onExit={() => setPartnerView(null)} /> : <>
-
-            {learningProfileId && (
-                <PlanWithL2
-                    learningProfileId={learningProfileId}
-                    language={language}
-                    languageLabel={langConfig.label}
-                    open={planningOpen}
-                    onOpenChange={setPlanningOpen}
-                    request={activePlanningRequest}
-                    onRequestHandled={handlePlanningRequestHandled}
-                />
-            )}
 
             <AnimatePresence>
                 {historyOpen && (
@@ -2859,7 +2741,7 @@ export function CoachWorkspace() {
                 )}
             </AnimatePresence>
 
-            {isFocusedStructuredSetup && !planningOpen && (
+            {isFocusedStructuredSetup && (
                 <div className="relative z-10 flex h-full min-h-0 flex-1 flex-col overflow-hidden px-4 pb-32 pt-36 sm:px-6 sm:pt-40">
                     {activityEntryChecked && isSceneDescriptionActive && !sceneDescriptionSurfaceActive && session && (
                         <SceneDescriptionFlow
@@ -2927,7 +2809,7 @@ export function CoachWorkspace() {
             {/* useConversationScroll owns following (glide to new messages, same-frame pin as bubbles grow).
                 The primitive's own autoScroll followed instantly too, and the two fought. */}
             <MessageScrollerProvider autoScroll={false} defaultScrollPosition="end" scrollEdgeThreshold={32}>
-                <MessageScroller className={cn("relative z-10 h-full w-full flex-1", (isWelcome || isFocusedStructuredSetup || speakingOpen || planningOpen) && "hidden")}>
+                <MessageScroller className={cn("relative z-10 h-full w-full flex-1", (isWelcome || isFocusedStructuredSetup || speakingOpen) && "hidden")}>
                     <MessageScrollerViewport
                         ref={setMessageViewport}
                         onScroll={handleMessageScroll}
@@ -3214,7 +3096,7 @@ export function CoachWorkspace() {
                 </MessageScroller>
             </MessageScrollerProvider>
 
-            <Dialog open={progressOpen} onOpenChange={setProgressOpen}><DialogContent aria-describedby={undefined} className="max-h-[85dvh] overflow-y-auto sm:max-w-4xl"><DialogTitle className="sr-only">Your learning progress</DialogTitle><ChatLearningProgress data={dashboardData} onOpenPlanning={openPlanning} onPlanStatusChange={handlePlanStatusChange} showScheduleReview={false} onScheduleReviewContainer={setScheduleReviewContainer} /></DialogContent></Dialog>
+            <Dialog open={progressOpen} onOpenChange={setProgressOpen}><DialogContent aria-describedby={undefined} className="max-h-[85dvh] overflow-y-auto sm:max-w-4xl"><DialogTitle className="sr-only">Your learning progress</DialogTitle><ChatLearningProgress data={dashboardData} showScheduleReview={false} onScheduleReviewContainer={setScheduleReviewContainer} /></DialogContent></Dialog>
 
             {/* Input Area */}
             <motion.div
@@ -3222,16 +3104,16 @@ export function CoachWorkspace() {
                 layout={reduceMotion ? false : "position"}
                 layoutDependency={isWelcome}
                 initial={false}
-                aria-hidden={suppressComposerForSetup || planningOpen}
-                inert={suppressComposerForSetup || planningOpen}
-                animate={suppressComposerForSetup || planningOpen
+                aria-hidden={suppressComposerForSetup}
+                inert={suppressComposerForSetup}
+                animate={suppressComposerForSetup
                     ? { opacity: 0, transform: reduceMotion ? "translateY(0px)" : "translateY(12px)" }
                     : { opacity: 1, transform: "translateY(0px)" }}
                 transition={{ duration: suppressComposerForSetup ? 0.14 : 0.2, ease: MOTION_EASE_OUT, layout: { duration: 0.28, ease: MOTION_EASE_OUT } }}
                 className={cn(
                 "fixed bottom-32 left-0 right-0 z-[60] px-4 pointer-events-none",
                 isWelcome && welcomeStyles.composerLanding,
-                (suppressComposerForSetup || planningOpen) && "pointer-events-none",
+                suppressComposerForSetup && "pointer-events-none",
             )}>
                 {isWelcome && !speakingOpen && (
                     <div className={welcomeStyles.welcomeLead}>
@@ -3243,11 +3125,6 @@ export function CoachWorkspace() {
                             onAcceptProactive={() => void startProactiveConversation()}
                             onDismissProactive={dismissProactiveInvitation}
                             onSupersedeProactive={supersedeProactiveInvitation}
-                            showPlanningInvitation={Boolean(dashboardData)
-                                && FEATURES.COORDINATED_LEARNING_PLAN_ENABLED
-                                && planningStatus?.profileId === learningProfileId
-                                && planningStatus.hasPlan === false}
-                            onOpenPlanning={openPlanningConversation}
                             onPrompt={(message, quickAction) => void sendGeneralTurn(message, quickAction)}
                         />
                     </div>
@@ -3277,7 +3154,7 @@ export function CoachWorkspace() {
                 )}
                 <div
                     ref={composerAreaRef}
-                    className={cn("mx-auto max-w-3xl relative pointer-events-auto", isWelcome && welcomeStyles.homeComposerArea, (suppressComposerForSetup || planningOpen) && "pointer-events-none")}
+                    className={cn("mx-auto max-w-3xl relative pointer-events-auto", isWelcome && welcomeStyles.homeComposerArea, suppressComposerForSetup && "pointer-events-none")}
                     onDragEnter={(event) => {
                         if (!conversationImagesAllowed || !event.dataTransfer.types.includes("Files")) return;
                         event.preventDefault();
@@ -3648,7 +3525,7 @@ export function CoachWorkspace() {
                                                 <span className="text-xs font-normal text-muted-foreground">JPEG, PNG, or WebP. Up to 4.</span>
                                             </span>
                                         </DropdownMenuItem>
-                                        {FEATURES.CONVERSATION_FOCUS_ENABLED && fullCoachAccess && !catchUpActive && (
+                                        {FEATURES.CONVERSATION_FOCUS_ENABLED && fullCoachAccess && (
                                             <DropdownMenuItem
                                                 className="rounded-xl px-3 py-2.5"
                                                 onSelect={() => void ensureSession().then((active) => active && setFocusPickerOpen(true))}
@@ -3718,7 +3595,7 @@ export function CoachWorkspace() {
 
                         {/* Actions Group */}
                         <div className={cn("flex items-center gap-2 h-12 mb-[3px] pr-2 shrink-0", welcomeStyles.composerActions)}>
-                            {FEATURES.SPEAKING_ENABLED && !catchUpConversation && language === "it" && learningProfileId && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !isSceneDescriptionActive && (
+                            {FEATURES.SPEAKING_ENABLED && language === "it" && learningProfileId && !isReadingLabSurfaceActive && !isRoleplayConversationActive && !isGuidedLearningActive && !isSceneDescriptionActive && (
                                 <Button
                                     type="button"
                                     sound="interaction.tap"

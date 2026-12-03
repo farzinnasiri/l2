@@ -437,7 +437,8 @@ export const roleplayExerciseRefValidator = v.object({
 });
 
 export const learningActivityLaunchValidator = v.union(
-  v.object({ kind: v.literal("catch_up"), journeyId: v.id("catchUpJourneys") }),
+  // Retired Catch-up Journey activities; the journey table is gone, so keep the id as text.
+  v.object({ kind: v.literal("catch_up"), journeyId: v.string() }),
   v.object({
     kind: v.literal("practice"),
     mode: practiceModeValidator,

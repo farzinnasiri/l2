@@ -1,7 +1,5 @@
 import type { Id } from "../../_generated/dataModel";
 import { proficiencyBand } from "../../../src/domains/learning-profile/proficiency";
-import { catchUpProgressValidator } from "../learning_plan/catch_up_validators";
-import { activeCatchUpForConversation, recordCatchUpTurn } from "../learning_plan/catch_up";
 import { savedPhrasePackTerms, savePhrasePackTerms } from "../vocabulary/interface";
 import { PHRASE_PACK_SAVE_SUGGESTIONS } from "../../../src/domains/coaching/chat-suggestions";
 import { ConvexError, v, type Infer, type ObjectType } from "convex/values";
@@ -206,7 +204,6 @@ const setConversationFocus = mutation({
     const { userId, learningProfile, coachSession, generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
     if (!generalConversation || coachSession.mode !== "general") throw new ConvexError("General conversation not found");
     await requireActiveCoachWindow(ctx, userId, learningProfile._id);
-    if (await activeCatchUpForConversation(ctx, generalConversation._id)) throw new ConvexError("Finish or pause your catch-up before attaching conversation material");
     const focus = await validateConversationFocus(ctx, learningProfile, args.focus, "not_requested");
     const now = Date.now();
     await Promise.all([
@@ -654,8 +651,6 @@ const resolvePhrasePackMessage = internalMutation({
 
 const appendTurn = internalMutation({
   args: {
-    catchUpSessionId: v.optional(v.id("catchUpSessions")),
-    catchUpProgress: v.optional(catchUpProgressValidator),
     coachSessionId: v.id("coachSessions"),
     clientTurnId: v.string(),
     expectedTurnCount: v.number(),
@@ -680,15 +675,9 @@ const appendTurn = internalMutation({
   handler: async (ctx, args) => {
     const { generalConversation, learningProfile } = await requireOwnedCoachSession(ctx, args.coachSessionId);
     if (!generalConversation) throw new ConvexError("General conversation not found");
-    const existingCatchUpTurn = args.catchUpSessionId ? await getCoachTurnByClientId(ctx, generalConversation, args.clientTurnId) : null;
     const result = await appendCoachTurn(ctx, generalConversation, {
       ...args,
       coachGatheringPlace: args.phrasePackGeneration?.request.place,
-    });
-    if (args.catchUpSessionId && !existingCatchUpTurn) await recordCatchUpTurn(ctx, {
-      sessionId: args.catchUpSessionId, generalConversationId: generalConversation._id,
-      clientTurnId: args.clientTurnId, progress: args.catchUpProgress,
-      learnerMessageSequence: result.userMessage.sequence!,
     });
     if (args.phrasePackGeneration && "gatheringMessageId" in result && result.gatheringMessageId) {
       await ctx.scheduler.runAfter(0, internal.domains.coaching.actions_interface.completePhrasePack, {

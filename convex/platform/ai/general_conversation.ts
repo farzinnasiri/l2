@@ -28,13 +28,6 @@ export const CONVERSATION_MOVES = [
 export type ConversationMove = (typeof CONVERSATION_MOVES)[number];
 
 const conversationReplySchema = z.object({
-  catchUpProgress: z.object({
-    meaningful: z.boolean().describe("Whether the current learner message meaningfully communicates their day in the Learning Language."),
-    independent: z.boolean().describe("Whether the learner contributed their own meaning rather than copying your wording."),
-    requestRecap: z.boolean().describe("Whether this reply asks the learner to bring their day together in their own words."),
-    complete: z.boolean().describe("Whether the learner has now given a clear recap after you asked for one, suitable for their level."),
-    observation: z.string().max(500).describe("A short note about what the learner told you, or empty if unfinished."),
-  }).nullable().describe("Only for an explicitly active Catch-up Journey conversation. Otherwise null."),
   move: z.object({
     kind: z.enum(CONVERSATION_MOVES).describe("The conversational move this reply makes. Decide it before writing."),
     note: z.string().max(200).describe("Private, one short line: why this move fits this moment. Never shown."),
@@ -58,7 +51,6 @@ export type GeneralConversationReply = {
   content: string;
   bubbles?: string[];
   move?: { kind: ConversationMove; note: string };
-  catchUpProgress?: import("../../../src/domains/learning-plan/catch-up").CatchUpProgress;
   expression?: L2Expression;
   phrasePack?: PhrasePackRequest;
   phrasePackOffer?: PhrasePackRequest;
@@ -132,7 +124,6 @@ export async function runGeneralConversationTurn(
     content: bubbles.join("\n\n"),
     bubbles,
     move: response.move,
-    catchUpProgress: response.catchUpProgress ?? undefined,
     suggestions: response.phrasePack || suggestions.length < 2 ? undefined : suggestions,
     phrasePackOffer: response.phrasePackOffer ?? undefined,
     expression: response.expression ?? undefined,

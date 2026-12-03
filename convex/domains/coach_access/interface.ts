@@ -1,5 +1,4 @@
 import { FEATURES } from "../../../src/constants/features";
-import { activeCatchUpForConversation } from "../learning_plan/catch_up";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, mutation, type MutationCtx } from "../../_generated/server";
@@ -117,12 +116,9 @@ const reserve = internalMutation({
     }
     const reset: Record<string, number> = calendarGated ? {} : { availableAt: nextLocalMidnight(now, timeZone) };
     const localDate = localDateAt(now, timeZone);
-    const catchUp = calendarGated && args.capability === "general_conversation" && args.generalConversationId
-      ? await activeCatchUpForConversation(ctx, args.generalConversationId, now) : null;
-    if (catchUp && catchUp.learningProfileId !== learningProfile._id) throw new ConvexError("Catch-up not found");
     const accessMode: "limited" | "available" | "unrestricted" = unrestricted
       ? "unrestricted"
-      : !calendarGated || appointment || catchUp
+      : !calendarGated || appointment
         ? "available"
         : "limited";
     let leaseExpiresAt: number | undefined;
@@ -166,7 +162,7 @@ const reserve = internalMutation({
 
     let usage = await ctx.db.query("coachUsageDays")
       .withIndex("by_learningProfileId_and_localDate", (q) => q.eq("learningProfileId", learningProfile._id).eq("localDate", localDate)).unique();
-    const chargesGeneralBudget = !unrestricted && args.capability === "general_conversation" && !appointment && !catchUp;
+    const chargesGeneralBudget = !unrestricted && args.capability === "general_conversation" && !appointment;
     if (chargesGeneralBudget) {
       const generalConversation = args.generalConversationId ? await ctx.db.get(args.generalConversationId) : null;
       if (!generalConversation || generalConversation.learningProfileId !== learningProfile._id) throw new ConvexError("General conversation not found");

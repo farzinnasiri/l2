@@ -20,25 +20,18 @@ import { ChatConsistencyIsland } from "@/domains/coaching/ui/chat-consistency-is
 import { AvailabilityShortcut } from "@/domains/coach-access/ui/availability-shortcut";
 import styles from "./activity-island.module.css";
 import { formatNextSessionStart } from "@/domains/coach-access/availability-presentation";
-import { MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
 export function ActivityIsland({
   data,
   coachAvailable,
   nextCoachAt,
   quiet = false,
-  goalCompletion,
-  onReportCommitment,
-  onAdjustCommitment,
   chin,
 }: {
   data: DashboardData | null | undefined;
   coachAvailable: boolean;
   nextCoachAt?: number | null;
   quiet?: boolean;
-  goalCompletion?: { id: string; message: string } | null;
-  onReportCommitment?: (goalId: string, commitmentId: string) => void;
-  onAdjustCommitment?: (goalId: string, commitmentId: string) => void;
   /** Content that hangs from the pill as one connected shape (desktop Battery). */
   chin?: ReactNode;
 }) {
@@ -110,14 +103,6 @@ export function ActivityIsland({
           style={tone}
           data-unfinished={ready && !complete && !quiet}
           data-ready={ready}
-          data-goal-complete={Boolean(goalCompletion)}
-          animate={{
-            transform:
-              goalCompletion && !reduceMotion
-                ? ["scale(1)", "scale(1.07, 0.96)", "scale(1)"]
-                : "scale(1)",
-          }}
-          transition={{ duration: 0.28, ease: MOTION_EASE_OUT }}
         >
           <span className={styles.ring}>
             <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -151,31 +136,6 @@ export function ActivityIsland({
             {chin}
           </div>
         )}
-        <AnimatePresence>
-          {goalCompletion && !open && (
-            <motion.div
-              key={goalCompletion.id}
-              className={styles.goalConfirmation}
-              role="status"
-              initial={{
-                opacity: 0,
-                transform: reduceMotion ? "none" : "translateY(-6px)",
-              }}
-              animate={{
-                opacity: 1,
-                transform: reduceMotion ? "none" : "translateY(0px)",
-              }}
-              exit={{
-                opacity: 0,
-                transform: reduceMotion ? "none" : "translateY(-6px)",
-              }}
-              transition={{ duration: 0.22, ease: MOTION_EASE_OUT }}
-            >
-              <Check size={14} aria-hidden="true" />
-              {goalCompletion.message}
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
       <AnimatePresence>
         {open && (
@@ -295,22 +255,6 @@ export function ActivityIsland({
                       className="mt-0"
                       showOutsideActivity
                       presentation="island"
-                      onReportCommitment={
-                        onReportCommitment
-                          ? (goalId, commitmentId) => {
-                              setOpen(false);
-                              onReportCommitment(goalId, commitmentId);
-                            }
-                          : undefined
-                      }
-                      onAdjustCommitment={
-                        onAdjustCommitment
-                          ? (goalId, commitmentId) => {
-                              setOpen(false);
-                              onAdjustCommitment(goalId, commitmentId);
-                            }
-                          : undefined
-                      }
                     />
                   ) : (
                     <p className="text-sm text-muted-foreground">

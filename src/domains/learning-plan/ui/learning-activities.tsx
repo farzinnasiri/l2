@@ -15,7 +15,6 @@ import {
   Check,
   ChevronDown,
   Circle,
-  Flag,
   Headphones,
   Image,
   LibraryBig,
@@ -49,8 +48,6 @@ import {
 } from "@/components/ui/card-surface";
 import { OutsideL2Activity } from "./outside-l2-activity";
 import { LearningPlanCompletionCelebration } from "./learning-plan-completion-celebration";
-import { CatchUpReturnActivity } from "./catch-up-journey";
-import { FEATURES } from "@/constants/features";
 import styles from "./learning-activities.module.css";
 import { localDateContext } from "@/platform/local-date";
 
@@ -88,14 +85,10 @@ export function TodayActivitiesCard({
   overview,
   coachAvailable = true,
   nextCoachAt = null,
-  onReportCommitment,
-  onAdjustCommitment,
 }: {
   overview: LearningPlanOverview;
   coachAvailable?: boolean;
   nextCoachAt?: number | null;
-  onReportCommitment?: (goalId: string, commitmentId: string) => void;
-  onAdjustCommitment?: (goalId: string, commitmentId: string) => void;
 }) {
   const plan = overview.plan;
   const engagementKey = plan ? `${ENGAGED_PLAN_KEY_PREFIX}${plan.id}` : null;
@@ -151,8 +144,6 @@ export function TodayActivitiesCard({
         overview={overview}
         coachAvailable={coachAvailable}
         nextCoachAt={nextCoachAt}
-        onReportCommitment={onReportCommitment}
-        onAdjustCommitment={onAdjustCommitment}
         className="mt-0"
       />
       <LearningPlanCompletionCelebration plan={plan} />
@@ -164,8 +155,6 @@ export function LearningActivities({
   overview,
   coachAvailable = true,
   nextCoachAt = null,
-  onReportCommitment,
-  onAdjustCommitment,
   className,
   showOutsideActivity = true,
   presentation = "default",
@@ -173,8 +162,6 @@ export function LearningActivities({
   overview: LearningPlanOverview;
   coachAvailable?: boolean;
   nextCoachAt?: number | null;
-  onReportCommitment?: (goalId: string, commitmentId: string) => void;
-  onAdjustCommitment?: (goalId: string, commitmentId: string) => void;
   className?: string;
   showOutsideActivity?: boolean;
   presentation?: "default" | "island";
@@ -273,7 +260,6 @@ export function LearningActivities({
   }
 
   const plan = overview.plan;
-  const commitment = overview.dueCommitment;
   const alsoCompleted = plan.alsoCompleted ?? [];
   const groupedAlsoCompleted = Array.from(
     alsoCompleted
@@ -374,56 +360,6 @@ export function LearningActivities({
           </span>
         )}
       </div>
-      {commitment && (
-        <div className="mb-4">
-          <div className="mb-1 text-[11px] font-semibold text-muted-foreground">
-            In real life
-          </div>
-          <div
-            className="rounded-xl bg-primary/[0.07] px-3 py-3"
-            data-plan-commitment-id={commitment.id}
-          >
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-primary/12 text-primary">
-                <Flag className="size-3.5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold leading-5">
-                  {commitment.title}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {commitment.timing === "due"
-                    ? "Due today · Tell L2 how it went"
-                    : `Was due ${new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(`${commitment.targetDate}T12:00:00`))} · Check in or adjust it`}
-                </p>
-              </div>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center gap-2 pl-10">
-              {onReportCommitment && (
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    onReportCommitment(commitment.goalId, commitment.id)
-                  }
-                >
-                  Check in
-                </Button>
-              )}
-              {onAdjustCommitment && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    onAdjustCommitment(commitment.goalId, commitment.id)
-                  }
-                >
-                  Adjust plan
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
       {groups.map((group) => (
         <div
           key={group.key}
@@ -601,7 +537,6 @@ export function LearningActivities({
           </ul>
         </div>
       ))}
-      {FEATURES.CATCH_UP_JOURNEY_ENABLED && learningProfileId && <CatchUpReturnActivity learningProfileId={learningProfileId} />}
       {alsoCompleted.length > 0 && (
         <div className={cn("mb-3", inIsland && styles.activityGroup)}>
           <div

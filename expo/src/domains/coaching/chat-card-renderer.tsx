@@ -9,7 +9,6 @@ import type { CardLaunch } from '@backend/domains/coaching/cards';
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useLearningDate } from '@/domains/learning-plan/use-learning-clock';
-import { planningDraftSchema, type PlanningDraft } from '@l2/domains/learning-plan/planning-draft';
 import type { ChatMessageCardV2, PhrasePackItem } from '@l2/domains/vocabulary/phrase-pack';
 
 type ActivityLaunch = FunctionReturnType<typeof api.domains.learning_plan.interface.openActivity>;
@@ -93,10 +92,6 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
   const catalog = useQuery(api.domains.learning_plan.challenges_interface.listChallenges,
     challenge ? { learningProfileId, ...date } : 'skip');
   const progress = catalog?.find(item => item.challengeKey === challenge?.challengeKey);
-  const planState = useQuery(api.domains.learning_plan.planning_interface.get,
-    card.template === 'plan_proposal' && active ? { learningProfileId, includeConversation: false } : 'skip');
-  const agreement = planState?.agreement;
-  const previousPlan = agreement?.revision === card.expectedOwnerRevision ? agreement?.agreed : undefined;
 
   function launch(result: CardLaunchReceipt) {
     onCardLaunch?.({
@@ -160,7 +155,7 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
       {onCardPrompt && <Button label="Retry" variant="secondary"
         onPress={() => onCardPrompt(retryPrompt ?? `Please prepare this again: ${card.title}.`)} />}
     </>;
-  } else switch (card.template) {
+  } else switch (card.template) { // retired planning cards in old chats render as unavailable
     case 'phrase_pack': {
       const snapshot = readCardJson<{ items: PackItem[] }>(card.snapshotJson);
       if (!Array.isArray(snapshot?.items) || !snapshot.items.length) break;
@@ -198,18 +193,6 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
       </>;
       break;
     }
-    case 'plan_proposal': {
-      const plan = planningDraftSchema.safeParse(readCardJson(card.snapshotJson));
-      content = <>
-        {plan.success && <PlanChanges proposed={plan.data} current={previousPlan} />}
-        {phase === 'applied' ? <Confirmation>Plan saved</Confirmation> : active && <View style={styles.actions}>
-          <Button label="Save plan" disabled={!canApply || !plan.success} onPress={primary} />
-          {onCardPrompt && <Button label="Adjust" variant="ghost" disabled={busy}
-            onPress={() => onCardPrompt(`I’d like to adjust the plan “${card.title}”.`)} />}
-        </View>}
-      </>;
-      break;
-    }
     case 'session_launch': {
       const snapshot = readCardJson<CardLaunch>(card.snapshotJson);
       const destination = readCardJson<CardLaunchReceipt>(resultJson);
@@ -243,16 +226,6 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
       </>;
       break;
     }
-    case 'attempt_receipt':
-      content = <>
-        <Label>{readCardJson<{ report: string }>(card.snapshotJson)?.report}</Label>
-        {phase === 'applied' ? <>
-          <Confirmation>Attempt logged</Confirmation>
-          {onCardPrompt && <Button label="Practice the hard part" variant="secondary"
-            onPress={() => onCardPrompt(`Help me rehearse the hardest part of my attempt at “${card.title}”.`)} />}
-        </> : active && <Button label="Log attempt" disabled={!canApply} onPress={primary} />}
-      </>;
-      break;
   }
 
   return <Card style={[styles.card, phase === 'withdrawn' && styles.dismissed]}>
@@ -278,23 +251,6 @@ function Confirmation({ children }: { children: string }) {
     <Check size={14} color={colors.onSuccessSoft} />
     <Label variant="caption" color={colors.onSuccessSoft}>{children}</Label>
   </View>;
-}
-
-function PlanChanges({ proposed, current }: { proposed: PlanningDraft; current?: PlanningDraft | null }) {
-  const activeGoals = (plan: PlanningDraft) => plan.goals.filter(goal => goal.priority === 'focus' || goal.priority === 'maintain')
-    .map(goal => goal.title).join(' · ');
-  const commitments = (plan: PlanningDraft) => (plan.commitments ?? []).map(step => `${step.title} (${step.targetDate})`).join(' · ');
-  const rhythm = (plan: PlanningDraft) => `${plan.weeklyMinutes} min/week · ${plan.weeklyRhythm}`;
-  const rows = [
-    { label: 'Goals', before: current && activeGoals(current), next: activeGoals(proposed) },
-    { label: 'Commitments', before: current && commitments(current), next: commitments(proposed) },
-    { label: 'Weekly check-in', before: current && rhythm(current), next: rhythm(proposed) },
-  ];
-  return rows.filter(row => row.next || row.before).map(({ label, before, next }) => <View key={label} style={styles.heading}>
-    <Label variant="caption">{label}</Label>
-    {!!before && before !== next && <Label variant="muted">Current · {before}</Label>}
-    <Label>{!next ? 'None proposed' : before && before !== next ? `Proposed · ${next}` : next}</Label>
-  </View>);
 }
 
 const styles = StyleSheet.create({

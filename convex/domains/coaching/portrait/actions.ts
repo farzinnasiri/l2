@@ -68,9 +68,9 @@ async function runRefresh(
     .set("portrait.forced", Boolean(args.force))
     .startTiming("total");
   try {
-    const [context, clock] = await Promise.all([
+    const [context, timeZone] = await Promise.all([
       ctx.runQuery(internal.domains.coaching.portrait.interface.getWriterContext, { learningProfileId: args.learningProfileId }),
-      ctx.runQuery(internal.domains.learning_plan.plan_awareness.getForPrompt, { learningProfileId: args.learningProfileId }),
+      ctx.runQuery(internal.domains.learning_plan.learner_clock.getTimeZone, { learningProfileId: args.learningProfileId }),
     ]);
     if (!context) throw new Error("Learning profile not found");
     const conversationNumbers = new Map<string, number>();
@@ -79,7 +79,7 @@ async function runRefresh(
       if (!conversationNumbers.has(key)) conversationNumbers.set(key, conversationNumbers.size + 1);
       return {
         conversation: conversationNumbers.get(key)!,
-        localTime: localTime(message.createdAt, clock.timeZone),
+        localTime: localTime(message.createdAt, timeZone),
         speaker: message.role === "user" ? "Learner" as const : "L2" as const,
         content: message.content.slice(0, 2_000),
       };
@@ -94,8 +94,8 @@ async function runRefresh(
       { role: "user", content: buildLearnerPortraitWriterPrompt({
         learnerName: context.learnerName,
         learningLanguage: LANGUAGES[context.language as keyof typeof LANGUAGES]?.label ?? context.language,
-        todayLocal: localDate(Date.now(), clock.timeZone),
-        timeZone: clock.timeZone,
+        todayLocal: localDate(Date.now(), timeZone),
+        timeZone,
         portrait: claim.portrait,
         messages,
       }) },

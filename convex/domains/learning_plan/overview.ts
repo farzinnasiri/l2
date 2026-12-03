@@ -1,4 +1,3 @@
-import { CATCH_UP_ACTIVITY_ID } from "./catch_up";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import {
@@ -14,9 +13,6 @@ import { learningActivityAvailability } from "./availability";
 import { learningActivityLabel } from "./activity_identity";
 import { planDailyActivities } from "./planner";
 import type { LearningPlanState } from "./state";
-import { dueCommitment } from "../../../src/domains/learning-plan/commitment-follow-up";
-import { addressedCommitmentIdsForPlan } from "./addressed_commitments";
-import { FEATURES } from "../../../src/constants/features";
 
 function activityHref(activity: Doc<"masteryMissions">) {
   const route =
@@ -83,10 +79,7 @@ async function learningPlanView(
   state: LearningPlanState,
 ) {
   if (!plan) return null;
-  // Catch-up is retired; a row created before that can linger until the plan is
-  // next ensured, so keep it out of the count and the list.
-  const visible = (await liveLearningPlanActivities(ctx, plan._id))
-    .filter((activity) => FEATURES.CATCH_UP_JOURNEY_ENABLED || activity.activityId !== CATCH_UP_ACTIVITY_ID);
+  const visible = await liveLearningPlanActivities(ctx, plan._id);
   const existingActivityIds = visible.map((activity) => activity.activityId);
   const swappableFamilies = new Set(
     visible
@@ -105,7 +98,7 @@ async function learningPlanView(
   );
   const swappableActivityIds = new Set(
     visible
-      .filter((activity) => activity.slotKind !== "fixed_commitment" && activity.activityId !== CATCH_UP_ACTIVITY_ID
+      .filter((activity) => activity.slotKind !== "fixed_commitment"
         && activity.activityId !== EVERYDAY_1000_ACTIVITY_ID && swappableFamilies.has(activity.family))
       .map((activity) => activity.activityId),
   );
@@ -182,7 +175,7 @@ export async function learningPlanOverview(
 ) {
   const now = input.now ?? Date.now();
   const localDate = validatedLocalDate(input.localDate, input.timeZone, now);
-  const [state, plan, activityEvidence, agreement] =
+  const [state, plan, activityEvidence] =
     await Promise.all([
       collectLearningPlanState(ctx, { ...input, localDate, now }),
       ctx.db
@@ -201,14 +194,6 @@ export async function learningPlanOverview(
             .eq("localDate", localDate),
         )
         .collect(),
-      FEATURES.LEARNING_PLAN_FOLLOW_UP_ENABLED
-        ? ctx.db
-            .query("learningPlanAgreements")
-            .withIndex("by_learningProfileId", (q) =>
-              q.eq("learningProfileId", input.learningProfileId),
-            )
-            .unique()
-        : null,
     ]);
   return {
     localDate,
@@ -240,17 +225,6 @@ export async function learningPlanOverview(
       completedReadingCount: state.completedReadingCount,
       activeDaysLast14: state.activeDaysLast14,
     }),
-    dueCommitment: dueCommitment(
-      agreement?.agreed,
-      agreement?.agreed?.commitments
-        ? await addressedCommitmentIdsForPlan(
-            ctx,
-            input.learningProfileId,
-            agreement.agreed.commitments,
-          )
-        : new Set<string>(),
-      localDate,
-    ),
     plan: await learningPlanView(ctx, plan, activityEvidence, state),
   };
 }

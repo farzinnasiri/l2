@@ -3,15 +3,6 @@
  */
 export type WideEventType =
   | "examination"
-  | "catch_up_completed"
-  | "catch_up_recap_requested"
-  | "catch_up_journey_enrolled"
-  | "catch_up_journey_updated"
-  | "catch_up_started"
-  | "catch_up_paused"
-  | "catch_up_reminder_enqueued"
-  | "catch_up_reminder_dispatch"
-  | "catch_up_interaction"
   | "journey_invitation_interaction"
   // Application Lifecycle
   | "application_load"
@@ -115,13 +106,6 @@ export type WideEventType =
   | "omnipresent_coach_continue"
   | "proactive_l2_invitation"
   | "production_assistance"
-  | "learning_plan_agreed"
-  | "learning_plan_target_date_changed"
-  | "learning_plan_restarted"
-  | "learning_goal_attempt_reported"
-  | "learning_plan_reminder_email"
-  | "learning_plan_reminder_dispatch"
-  | "plan_with_l2_interaction"
   // Roleplay
   | "roleplay_scenario_generate"
   | "roleplay_session_start"

@@ -2,37 +2,26 @@
 
 import { firstName, type DashboardData } from "@/domains/coaching/ui/chat-home-data";
 import { LevelJourneySummary } from "@/domains/learning-plan/ui/learning-progress-details";
-import { LANGUAGES, useLanguage } from "@/domains/learning-profile/ui/language-context";
-import type { PlanningConversationRequest } from "@/domains/learning-plan/ui/plan-with-l2";
-import { PlanningOverview } from "@/domains/learning-plan/ui/planning-overview";
+import { useLanguage } from "@/domains/learning-profile/ui/language-context";
 import { EverydayJourneyCard } from "@/domains/vocabulary/ui/everyday-journey-card";
 import { FEATURES } from "@/constants/features";
-import { CatchUpJourneyCard } from "@/domains/learning-plan/ui/catch-up-journey";
 import styles from "./chat-welcome.module.css";
 import { ScheduleReviewSurface } from "@/domains/coach-access/ui/schedule-review-experience";
 import { useOnboarding } from "@/domains/learning-profile/ui/onboarding-provider";
-import type { Id } from "../../../../convex/_generated/dataModel";
 import { useAuth } from "@/domains/identity/ui/auth-context";
 
 export function ChatLearningProgress({
   data,
-  onOpenPlanning,
-  onPlanStatusChange,
   showScheduleReview = true,
   onScheduleReviewChange,
   onScheduleReviewContainer,
 }: {
   data: DashboardData | null | undefined;
-  onOpenPlanning: (request: PlanningConversationRequest) => void;
-  onPlanStatusChange?: (
-    learningProfileId: Id<"learningProfiles">,
-    hasAgreedPlan: boolean | undefined,
-  ) => void;
   showScheduleReview?: boolean;
   onScheduleReviewChange?: (recommended: boolean) => void;
   onScheduleReviewContainer?: (container: HTMLDivElement | null) => void;
 }) {
-  const { language, learningProfileId } = useLanguage();
+  const { learningProfileId } = useLanguage();
   const { user } = useAuth();
   const { learner } = useOnboarding();
   if (!data) return <p className="p-8 text-sm text-muted-foreground">{data === undefined ? "Loading your progress…" : "Progress is unavailable right now."}</p>;
@@ -49,18 +38,8 @@ export function ChatLearningProgress({
         onRecommendationChange={onScheduleReviewChange}
       />
     )}
-    {FEATURES.COORDINATED_LEARNING_PLAN_ENABLED && learningProfileId && <div className={styles.progressPlan}>
-      <PlanningOverview
-        key={learningProfileId}
-        learningProfileId={learningProfileId}
-        languageLabel={LANGUAGES[language].label}
-        onOpen={onOpenPlanning}
-        onPlanStatusChange={onPlanStatusChange}
-      />
-    </div>}
     <div className={styles.progressFoundations}>
       <LevelJourneySummary level={learningPlan.level} />
-      {FEATURES.CATCH_UP_JOURNEY_ENABLED && learningProfileId && <CatchUpJourneyCard learningProfileId={learningProfileId} />}
       {FEATURES.EVERYDAY_1000_ENABLED && learningProfileId && <EverydayJourneyCard learningProfileId={learningProfileId} journey={everydayJourney} embedded />}
     </div>
   </section>;

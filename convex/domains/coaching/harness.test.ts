@@ -235,7 +235,7 @@ test("OpenRouter inspect then parallel respond and offer stages one Challenge ma
   });
   const reply = {
     move: { kind: "help", note: "Review the challenge" }, bubbles: ["Here's your challenge. Lock in?"],
-    expression: null, catchUpProgress: null, suggestions: ["Start it", "Change it"],
+    expression: null, suggestions: ["Start it", "Change it"],
   };
   const call = (name: string, args: unknown) => ({
     id: `call-${name}`, type: "function", function: { name, arguments: JSON.stringify(args) },

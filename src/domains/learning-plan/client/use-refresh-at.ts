@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 
-// Convex subscriptions react to data changes, but time boundaries also open
-// return visits and expire yesterday's catch-up context.
-export function useCatchUpClock(
+// Convex subscriptions react to data changes, not to time passing; this bumps a
+// refresh key at `nextRefreshAt` so time-based state (an invitation reappearing) updates.
+export function useRefreshAt(
   nextRefreshAt: number | null | undefined,
   refresh: Dispatch<SetStateAction<number>>,
 ) {

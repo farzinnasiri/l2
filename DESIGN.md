@@ -386,17 +386,9 @@ Everyday 1000 uses milestone sound only for starting the Journey, unlocking a ne
 - **Don't** animate from `scale(0)`, use `transition: all`, bounce routine UI, or attach motion to frequent keyboard actions.
 - **Don't** use gradient text, decorative glass surfaces, colored side stripes, nested cards, or pure black and white neutrals.
 
-The consistency card, goals compartment and slim handle share one outer shell. That shell owns the sole outer border, shadow and fixed 16px corner radius. Its width expands to reveal the goals on the right while the main content keeps its width; this bounded width transition is deliberate so the border geometry stays continuous without scaling text. The handle remains inside the moving edge. Interior surfaces have no outer border or corner radius. One internal divider and the goal content fade in after expansion starts. Use an interruptible 220ms ease-out transition; reduced motion changes state immediately. When right-side space is insufficient, shift the assembly left without shrinking the main content.
-
-Goal titles disclose their meaning and rationale. Details scroll within the shared height, above icon-labelled Continue and Start over actions. Expand, collapse and Escape are silent like other surface changes; provider settings govern mute.
-
-Planning chat keeps optimistic and saved exchanges under the same request identity. The thinking bubble remains until the saved response is visible, then fades into reply content. Suggestions belong below the latest reply in the scrollable conversation, not in the composer footer. Existing history does not replay entry animations. Incoming replies preserve a learner’s position when reading older messages and offer a Latest reply control. The composer remains available for drafting while L2 responds.
-
-The closed goals shell matches the dashboard column width: reserve the desktop handle gutter inside that width. Below 640px, the handle occupies a bottom gutter and the goals compartment expands downward in document flow, pushing later cards down. Mobile never shifts sideways. The same continuous shell and fixed outer radius apply on both layouts.
-
 Phrase cards display their broad library label. Each bookmark saves that phrase to the library; Save all saves the card. Saved state comes from the library and survives reloads and chat saves. A saved bookmark is an acknowledgement, not a remove toggle. Saving keeps the chat open while usage examples are prepared in the background. Retrieved library phrases use the same card.
 
-A bounded activity inside general chat has a compact mode label near the top of the conversation. Its lifecycle states do not add rows to the composer. Completing the activity leaves the conversation open. Rewards and saved completion come from backend state, never from conversational claims. Journey invitations require explicit enrollment; reminders have separate, off-by-default consent. Optional return activities remain secondary to the completed daily requirement.
+Rewards and saved completion come from backend state, never from conversational claims. Journey invitations (Everyday 1000) require explicit enrollment.
 
 
 On mobile, Home keeps the greeting, suggestions, quick actions, and Practice

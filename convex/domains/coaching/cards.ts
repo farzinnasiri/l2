@@ -1,20 +1,15 @@
 import { ConvexError, v, type Infer, type ObjectType } from "convex/values";
 import { api } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import type { MutationCtx } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { savePhrasePackTerms } from "../vocabulary/interface";
 import { FEATURES } from "../../../src/constants/features";
 import type { AuthoredChallenge } from "../../../src/domains/challenges/model";
-import {
-  validatePlanningReply,
-  type PlanningReply,
-} from "../../../src/domains/learning-plan/planning-draft";
 import type {
   ChatMessageCardV2,
   PhrasePack,
 } from "../../../src/domains/vocabulary/phrase-pack";
-import { emitSuccess } from "../../platform/observability/wide_events";
 import { assertTimeZone, localDateAt } from "../../platform/time/local_calendar";
 import { latestChallenge, startLockIn } from "../learning_plan/lock_in";
 
@@ -42,12 +37,6 @@ export function buildPhrasePackCard(pack: PhrasePack, existing = false): ChatMes
   };
 }
 
-export function buildPlanProposalCard(reply: PlanningReply, expectedOwnerRevision: number, existing = false) {
-  if (!reply.plan) throw new ConvexError("No Plan proposal is available");
-  return card({ template: "plan_proposal", title: reply.plan.title, expectedOwnerRevision },
-    reply.plan, existing ? { kind: "existing" } : { kind: "draft", reply });
-}
-
 export type CardLaunch =
   | { kind: "activity"; activityId: Id<"masteryMissions"> }
   | { kind: "roleplay"; channel: "in_person" | "text_messages" | "call"; situation: string; outcomeKey?: string }
@@ -64,15 +53,6 @@ export function buildChallengeCard(challenge: AuthoredChallenge) {
   return card({ template: "challenge_card", title, subtitle: `${days} days · about ${dailyMinutes} min a day` }, {
     challengeKey, edition, outcome, summary, days, dailyMinutes, steps: steps.map(({ stepKey, title }) => ({ stepKey, title })),
   }, { challengeKey, edition });
-}
-
-export function buildAttemptReceiptCard(
-  goal: { id: string; title: string },
-  report: string,
-  expectedOwnerRevision: number,
-) {
-  return card({ template: "attempt_receipt", title: goal.title, expectedOwnerRevision },
-    { report }, { goalId: goal.id });
 }
 
 export function isActiveCard(value: ChatMessageCardV2) {
@@ -105,12 +85,6 @@ export const cardActionResultValidator = v.union(
   v.object({ status: v.literal("unavailable") }),
 );
 export type CardActionResult = Infer<typeof cardActionResultValidator>;
-
-export async function planAgreementFor(ctx: QueryCtx, learningProfileId: Id<"learningProfiles">) {
-  return ctx.db.query("learningPlanAgreements")
-    .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfileId))
-    .unique();
-}
 
 async function launchFromCard(
   ctx: MutationCtx,
@@ -151,7 +125,7 @@ export async function applyCardActionImpl(
   ctx: MutationCtx,
   args: ObjectType<typeof applyCardActionArgs>,
 ): Promise<CardActionResult> {
-  const { learningProfile, userId } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+  const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
   const keys = args.itemKeys ? [...new Set(args.itemKeys)].sort() : undefined;
   if (!args.submissionId.trim() || args.submissionId.length > 256
     || (args.itemKeys?.length ?? 0) > 32
@@ -232,28 +206,10 @@ export async function applyCardActionImpl(
         phase = "ready";
         break;
       }
-      case "plan_proposal": {
-        const agreement = await planAgreementFor(ctx, learningProfile._id);
-        const revision = agreement?.revision ?? 0;
-        if (revision !== current.expectedOwnerRevision) return { status: "owner_changed" };
-        const ref = JSON.parse(current.ownerRefJson) as { kind: "existing" } | { kind: "draft"; reply: PlanningReply };
-        if (ref.kind === "draft") {
-          validatePlanningReply(ref.reply, agreement?.reply.understanding.goals.map(({ id }) => id));
-          if (!ref.reply.plan) return { status: "unavailable" };
-          const proposal = { reply: ref.reply, proposal: ref.reply.plan, updatedAt: now };
-          if (agreement) await ctx.db.patch(agreement._id, proposal);
-          else await ctx.db.insert("learningPlanAgreements", {
-            ...proposal, learningProfileId: learningProfile._id, revision, agreed: null,
-          });
-        } else if (!agreement?.proposal) {
-          return { status: "owner_changed" };
-        }
-        await ctx.runMutation(api.domains.learning_plan.planning_interface.agree, {
-          learningProfileId: learningProfile._id, expectedRevision: revision,
-        });
-        result = { revision: revision + 1 };
-        break;
-      }
+      // Cards from the retired planning flow stay in chat history but can't act.
+      case "plan_proposal":
+      case "attempt_receipt":
+        return { status: "unavailable" };
       case "challenge_card": {
         const { challengeKey, edition } = JSON.parse(current.ownerRefJson) as { challengeKey: string; edition: number };
         const definition = await latestChallenge(ctx, learningProfile, challengeKey);
@@ -275,24 +231,6 @@ export async function applyCardActionImpl(
         const launched = await launchFromCard(ctx, conversation, message._id, JSON.parse(current.ownerRefJson) as CardLaunch);
         if (!launched) return { status: "unavailable" };
         result = launched;
-        break;
-      }
-      case "attempt_receipt": {
-        const { goalId } = JSON.parse(current.ownerRefJson) as { goalId: string };
-        const { report } = JSON.parse(current.snapshotJson) as { report: string };
-        const agreement = await planAgreementFor(ctx, learningProfile._id);
-        const goal = agreement?.agreed?.goals.find(({ id }) => id === goalId);
-        if (!goal || agreement?.revision !== current.expectedOwnerRevision) return { status: "owner_changed" };
-        const attemptId = await ctx.db.insert("learningGoalAttempts", {
-          learningProfileId: learningProfile._id, goalId, goalTitle: goal.title, proof: goal.proof,
-          report, createdAt: now,
-        });
-        await emitSuccess(ctx, "learning_goal_attempt_reported", String(userId), {
-          "learning_profile.id": String(learningProfile._id),
-          "plan.goal_id": goal.id,
-          "plan.evidence_kind": "self_report",
-        });
-        result = { attemptId };
         break;
       }
     }

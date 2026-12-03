@@ -29,8 +29,6 @@ export function ChatHomeHeader({
     nextCoachAt,
     isWelcome,
     isLoadingSession,
-    onReportCommitment,
-    onAdjustCommitment,
     onHistory,
     onToggleHistory,
     homeAction,
@@ -39,8 +37,6 @@ export function ChatHomeHeader({
     historyOpen,
     historyTriggerRef,
     sessionStatus,
-    goalCompletion,
-    conversationLabel,
 }: {
     dashboardData: DashboardData | undefined;
     identity: { imageUrl?: string | null; name?: string | null; email?: string | null };
@@ -48,8 +44,6 @@ export function ChatHomeHeader({
     nextCoachAt?: number;
     isWelcome: boolean;
     isLoadingSession: boolean;
-    onReportCommitment: (goalId: string, commitmentId: string) => void;
-    onAdjustCommitment: (goalId: string, commitmentId: string) => void;
     onHistory: (anchor: HTMLElement) => void;
     onToggleHistory: () => void;
     homeAction?: { kind: "new-chat" | "home"; onClick: () => void };
@@ -58,20 +52,15 @@ export function ChatHomeHeader({
     historyOpen: boolean;
     historyTriggerRef: RefObject<HTMLButtonElement | null>;
     sessionStatus?: ReactNode;
-    goalCompletion?: { id: string; message: string } | null;
-    conversationLabel?: string;
 }) {
     const { learningProfileId } = useLanguage();
     const { playSound } = useSoundEffects();
     const activity = (
         <ActivityIsland
-            goalCompletion={goalCompletion}
             data={dashboardData}
             coachAvailable={coachAvailable}
             nextCoachAt={nextCoachAt}
             quiet={!isWelcome}
-            onReportCommitment={onReportCommitment}
-            onAdjustCommitment={onAdjustCommitment}
         />
     );
 
@@ -79,13 +68,10 @@ export function ChatHomeHeader({
     // inside the Today capsule.
     const desktopActivity = (
         <ActivityIsland
-            goalCompletion={goalCompletion}
             data={dashboardData}
             coachAvailable={coachAvailable}
             nextCoachAt={nextCoachAt}
             quiet={!isWelcome}
-            onReportCommitment={onReportCommitment}
-            onAdjustCommitment={onAdjustCommitment}
             chin={<ChatConsistencyIsland data={dashboardData} variant="chin" />}
         />
     );
@@ -157,8 +143,7 @@ export function ChatHomeHeader({
                     </Button>}
                 </div>
             </div>
-            {conversationLabel && <div className="absolute left-4 top-[calc(100%+4px)] sm:left-8"><span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">{conversationLabel}</span></div>}
-            {isWelcome && (FEATURES.CATCH_UP_JOURNEY_ENABLED || FEATURES.EVERYDAY_1000_ENABLED) && learningProfileId && (
+            {isWelcome && FEATURES.EVERYDAY_1000_ENABLED && learningProfileId && (
                 <div className={welcomeStyles.journeyRecommendation}>
                     <JourneyInvitation learningProfileId={learningProfileId} />
                 </div>

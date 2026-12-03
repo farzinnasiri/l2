@@ -14,7 +14,7 @@ daily block big enough to change what they can do.
 | | Lock-in | Maintenance |
 |---|---|---|
 | When | One Challenge is active | No active Challenge |
-| Today | The Challenge day's block | L2's light daily plan (review, Everyday 1000, catch-up, time outside L2) |
+| Today | The Challenge day's block | L2's light daily plan (review, Everyday 1000, time outside L2) |
 | Home "Up next" | The next part of today's block | The next maintenance activity |
 | Plan tab | The Challenge: day, deadline, steps, today's block | Language Battery, Language Level, and the Challenges to start |
 | Language Battery | Not shown; the deadline is the pressure | Shown; a cooling battery points to the next lock-in |
@@ -51,7 +51,7 @@ Each day's block is the current step, in three parts, each with its minutes:
 The final test day has one part: the final roleplay.
 
 The block is today's plan. While a Challenge is active, L2's ordinary daily
-suggestions, Everyday 1000 and catch-up step aside, so there is one list and
+suggestions and Everyday 1000 step aside, so there is one list and
 its count matches its rows.
 
 Finishing today's block early offers **Keep going**: the current step's block
@@ -123,10 +123,10 @@ shows the Language Battery, the Language Level and the Challenges to start.
 - The 30-day Catch-up Journey: it's the "Your Day, in Italian" Challenge.
 - Daily Mood as a Home sheet.
 
-The retired planning and Catch-up backends are switched off by feature flag
-and their screens, reminder crons and reminder code are gone. Their tables and
-the remaining backend modules are still in the code; removing them is a
-separate cleanup.
+The planning and Catch-up code is gone, including their feature flags, chat
+cards, prompts, reminder emails and tables. Old `plan_proposal` and
+`attempt_receipt` cards in chat history show as unavailable, and old
+`catch_up` activity rows keep their launch kind so history still validates.
 
 ## Persistence
 

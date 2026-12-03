@@ -170,7 +170,7 @@ describe("coach sessions", () => {
     });
     const reply = vi.spyOn(aiService, "conversationToolOutput").mockResolvedValue({
       move: { kind: "react", note: "Answer the greeting" }, bubbles: ["Ciao!"],
-      expression: null, suggestions: null, catchUpProgress: null,
+      expression: null, suggestions: null,
     });
     if (failure === "context preparation error") prepare.mockRejectedValueOnce(error);
     else reply.mockRejectedValueOnce(error);

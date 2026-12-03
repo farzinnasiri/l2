@@ -44,7 +44,6 @@ export function coachPromptTelemetry(messages: CoachPromptMessage[]) {
     "prompt.conversation_recall_present": hasSection("PAST CONVERSATION EXCERPTS"),
     "prompt.daily_mood_present": systemMessages.some((message) =>
       message.content.includes("today. Do not") && message.content.includes("announce that you are adjusting")),
-    "prompt.plan_awareness_present": hasSection("THE LEARNER'S CURRENT PLAN"),
     "prompt.surface_context_present": hasSection("WHAT THE LEARNER IS DOING IN L2:"),
     "prompt.scene_description_present": hasSection("CURRENT ACTIVITY: SCENE DESCRIPTION"),
     "prompt.phrase_practice_present": hasSection("PRACTICING THE PHRASES"),

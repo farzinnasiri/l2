@@ -1,15 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
-import { ArrowRight, MessageCircle, Route, X } from "lucide-react";
+import { ArrowRight, Route, X } from "lucide-react";
 import { toast } from "sonner";
 import { createWideEvent } from "@/platform/observability/wide-events";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { EverydayJourneyStartDialog } from "@/domains/vocabulary/ui/everyday-journey-start-dialog";
-import { useCatchUpClock } from "../client/use-catch-up-clock";
+import { useRefreshAt } from "../client/use-refresh-at";
 import styles from "./journey-invitation.module.css";
 
 function reportFailure(profileId: string, kind: string, action: string, error: unknown) {
@@ -26,7 +25,7 @@ export function JourneyInvitation({ learningProfileId }: { learningProfileId: Id
   const interact = useMutation(invitationApi.interact);
   const element = useRef<HTMLDivElement>(null);
   const kind = data?.recommendation;
-  useCatchUpClock(data?.nextRefreshAt, refresh);
+  useRefreshAt(data?.nextRefreshAt, refresh);
   useEffect(() => {
     const node = element.current;
     if (!kind || !node) return;
@@ -45,12 +44,10 @@ export function JourneyInvitation({ learningProfileId }: { learningProfileId: Id
   const act = (action: "opened" | "dismissed") => {
     if (kind) void interact({ learningProfileId, kind, action }).catch(error => { reportFailure(learningProfileId, kind, action, error); toast.error("Couldn’t update this invitation. Try again."); });
   };
-  const Icon = kind === "catch_up" ? MessageCircle : Route;
-  const content = <><span className={styles.icon}><Icon size={18} aria-hidden="true" /><i /><i /></span><span>{kind === "catch_up" ? "Start a Catch-up Journey" : "Try Everyday 1000"}</span><ArrowRight size={16} aria-hidden="true" /></>;
+  const content = <><span className={styles.icon}><Route size={18} aria-hidden="true" /><i /><i /></span><span>Try Everyday 1000</span><ArrowRight size={16} aria-hidden="true" /></>;
   return <>
     {kind && <div ref={element} data-journey-invitation className={styles.invitation}>
-      {kind === "catch_up" ? <Link className={styles.action} href={`/home?catchUpProfile=${learningProfileId}&catchUp=open`} onClick={() => act("opened")}>{content}</Link>
-        : <button className={styles.action} onClick={() => { setEverydayOpen(true); act("opened"); }}>{content}</button>}
+      <button className={styles.action} onClick={() => { setEverydayOpen(true); act("opened"); }}>{content}</button>
       <button className={styles.dismiss} aria-label="Dismiss Journey invitation for seven days" onClick={() => act("dismissed")}><X size={14} /></button>
     </div>}
     <EverydayJourneyStartDialog learningProfileId={learningProfileId} open={everydayOpen} onOpenChange={setEverydayOpen} />

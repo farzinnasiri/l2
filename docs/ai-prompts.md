@@ -31,7 +31,6 @@ The coaching prompt stack is in `src/domains/coaching/prompts/`:
 - `natural-speech.prompt.ts` - how real people text, for any language: reply length, reactions, glue words, seams, and what makes AI chat sound like an assistant or therapist. Each language adds a pack in `src/domains/coaching/natural-speech/packs/` (glue words, minimal replies, texting habits, stiff-versus-natural rewrites, example chats). Against regression to the mean, the voice prompts rotate every three learner turns (`natural-speech/rotation.ts`): rule order, one of several phrasings per rule, which examples and one-word replies are shown, a spotlight of less obvious glue words, and the order of the move list. The seed is the conversation's first message and the learner turn count, so nothing is stored and a retried turn gets the same prompt; the frequency table never rotates. The Italian frequencies come from the Easy Italian transcripts measured for the Life game; the other packs are ranked from general knowledge. `node scripts/eval-l2-naturalness.mjs <label>` runs scripted chats through the real stack on dev and reports surface metrics (minimal replies, glue words per 100 words, assistant phrases, openers).
 - `conversation-recall.prompt.ts` - relevant, source-backed excerpts from earlier ordinary General Conversations
 - `daily-mood.prompt.ts` - same-day, learner-reported mood modulation for General Conversation; the middle response injects no prompt
-- `plan-awareness.prompt.ts` - compact agreed-plan facts for ordinary Home conversation; L2 may answer if asked and may use a quiet language affordance, but must not steer onto the plan
 - `quick-action.prompt.ts` - focused instructions for learner-invoked coach actions
 - `conversation-focus.prompt.ts` - reading and term focus context
 - `phrase-practice.prompt.ts` - shared in-chat teaching guidance for phrase cards and attached terms
@@ -86,11 +85,9 @@ Model routing remains in `convex/domains/access/ai_model_policy.ts`. Chapter pro
 
 ## Plan with L2
 
-- `convex/domains/learning_plan/prompts/plan-with-l2.prompt.ts` - planning-specific policy layered onto L2's base identity and learner profile. Includes Desired Language Self and planning-specific Coach Style guidance, with no adaptive teaching policy. Returns structured conversational text, suggested replies, and an optional complete plan using `src/domains/learning-plan/planning-draft.ts`. The Learning Plan domain saves captured goals and proposals. A separate agreement mutation activates the proposed balance. Goal-specific attempt reports are self-report, never proficiency evidence. Numeric capacity and goal relationships are validated outside the prompt.
 
 ## Catch-up Journey
 
-- `convex/domains/learning_plan/prompts/catch-up.prompt.ts` - additional general-chat policy for an explicitly started Catch-up: time-of-day direction, level-adapted support, meaningful and independent learner production, natural completion, and bounded same-day return context. The backend owns counters, rewards, and completion persistence. See `docs/product/catch-up-journey.md` for business rules and email copy.
 
 ## Examinations
 
