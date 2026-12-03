@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { Platform } from 'react-native';
 import type { L2Expression } from '@l2/platform/sensory/model';
 import { useLayoutClass } from '@/theme/tokens';
@@ -61,7 +61,8 @@ export function useDocksActions() {
 export function useDockActions(actions: DockAction[], active: boolean) {
   const [id] = useState(newCoachDockId);
   const latest = useRef(actions);
-  latest.current = actions;
+  // Runs before the effect below, so presses and emits see this render's handlers.
+  useLayoutEffect(() => { latest.current = actions; });
   const signature = actions.map(action => `${action.key}:${action.label}`).join('|');
   useEffect(() => {
     if (!active) {

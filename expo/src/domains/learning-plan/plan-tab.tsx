@@ -35,17 +35,20 @@ export function PlanTab({ learningProfileId, overview, onAddTime }: {
     <TodaySummary overview={overview} lockIn={lockedIn ? lockIn : null} />
     <TodayActivities learningProfileId={learningProfileId} overview={overview} onAddTime={onAddTime} />
   </View> : <Label variant="muted">Loading today’s plan…</Label>;
-  const progress = <>
-    {lockIn !== undefined && !lockedIn && <Section title="Lock in">
-      <Label variant="muted" style={styles.sectionIntro}>
-        Daily practice keeps your {language} warm. Learning happens in a lock-in: a few days, a daily block, a deadline and a final test.
-      </Label>
-      <ChallengeList learningProfileId={learningProfileId} />
-    </Section>}
+  const challenges = lockIn !== undefined && !lockedIn && <Section title="Lock in">
+    <Label variant="muted" style={styles.sectionIntro}>
+      Daily practice keeps your {language} warm. Learning happens in a lock-in: a few days, a daily block, a deadline and a final test.
+    </Label>
+    <ChallengeList learningProfileId={learningProfileId} />
+  </Section>;
+  const stats = <>
     {/* During a lock-in the deadline is the pressure; the battery is for maintenance. */}
     {overview && !lockedIn && <WeekProgress overview={overview} />}
     {overview && <LanguageLevelCard level={overview.level} />}
   </>;
+  // On a phone the challenges come straight after today; on a wide screen the
+  // short stats sit above the long challenge list so they stay in view.
+  const progress = wide ? <>{stats}{challenges}</> : <>{challenges}{stats}</>;
   return <View style={styles.screen}>
     <CollectionPaper />
     <CollectionHeader title="Plan" width={wide ? WIDE_LANE : uiLayout.collectionWidth} />

@@ -50,3 +50,7 @@ public/worker-*.js
 
 # clerk configuration (can include secrets)
 /.clerk/
+
+# Local design explorations and test-audience run artefacts (screenshots, transcripts)
+/design-explorations/
+/test-audience-runs/

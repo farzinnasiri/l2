@@ -51,7 +51,7 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
   const date = useLearningDate();
   const start = useMutation(challengesApi.start);
   const remove = useMutation(challengesApi.removeCustom);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<'start' | 'remove'>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef(false);
@@ -70,6 +70,23 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
     } catch (cause) {
       play('notification.error');
       setError(cause instanceof ConvexError && typeof cause.data === 'string' ? cause.data : 'Couldn’t start this lock-in. Try again.');
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function removeChallenge() {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await remove({ learningProfileId, challengeKey: challenge.challengeKey });
+    } catch {
+      play('notification.error');
+      setError('Couldn’t remove this challenge. Try again.');
+      setConfirming(undefined);
     } finally {
       pending.current = false;
       setBusy(false);
@@ -101,7 +118,16 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
         {challenge.metCount} of {challenge.stepCount} steps{challenge.endsOn ? ` · ends ${formatLockInDate(challenge.endsOn)}` : ''}
       </Label>
       <Button label="Open today’s block" variant="secondary" style={styles.pill} onPress={() => goToTab('/plan')} />
-    </View> : confirming ? <View style={[styles.confirm, { backgroundColor: colors.accentSurface }]}>
+    </View> : confirming === 'remove' ? <View style={[styles.confirm, { backgroundColor: colors.mutedSurface }]}>
+      <Label style={styles.strong}>Remove this challenge?</Label>
+      <Label variant="caption">
+        {challenge.status === 'available' ? 'It hasn’t started, so it’s deleted.' : 'It leaves your list. Your results and phrases stay.'}
+      </Label>
+      <View style={styles.footer}>
+        <Button label={busy ? 'Removing…' : 'Remove'} variant="secondary" disabled={busy} onPress={() => { void removeChallenge(); }} />
+        <Button label="Keep it" variant="ghost" disabled={busy} onPress={() => setConfirming(undefined)} />
+      </View>
+    </View> : confirming === 'start' ? <View style={[styles.confirm, { backgroundColor: colors.accentSurface }]}>
       <Label style={styles.strong}>Lock in until {formatLockInDate(endsOn)}?</Label>
       <Label variant="caption">
         Each day’s plan becomes this challenge’s block, about {challenge.dailyMinutes} minutes. The final test is due by {formatLockInDate(endsOn)}.
@@ -109,15 +135,14 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
       </Label>
       <View style={styles.footer}>
         <Button label={busy ? 'Starting…' : 'Lock in'} disabled={busy} onPress={() => { void lockIn(); }} />
-        <Button label="Not now" variant="ghost" disabled={busy} onPress={() => setConfirming(false)} />
+        <Button label="Not now" variant="ghost" disabled={busy} onPress={() => setConfirming(undefined)} />
       </View>
     </View> : <View style={styles.footer}>
       {challenge.custom ? <Button label="Remove" variant="ghost" style={styles.pill} disabled={busy}
-        onPress={() => void remove({ learningProfileId, challengeKey: challenge.challengeKey })
-          .catch(() => setError('Couldn’t remove this challenge. Try again.'))} /> : null}
+        onPress={() => setConfirming('remove')} /> : null}
       <View style={styles.fill} />
       <Button label={challenge.status === 'available' ? 'Start' : 'Start again'} variant="secondary" style={styles.pill}
-        onPress={() => { play('interaction.toggle'); setConfirming(true); }} />
+        onPress={() => { play('interaction.toggle'); setConfirming('start'); }} />
     </View>}
   </Card>;
 }

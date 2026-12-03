@@ -15,7 +15,7 @@ import type {
   PhrasePack,
 } from "../../../src/domains/vocabulary/phrase-pack";
 import { emitSuccess } from "../../platform/observability/wide_events";
-import { localDateAt } from "../../platform/time/local_calendar";
+import { assertTimeZone, localDateAt } from "../../platform/time/local_calendar";
 import { latestChallenge, startLockIn } from "../learning_plan/lock_in";
 
 type CardFields = Pick<ChatMessageCardV2, "template" | "title" | "subtitle" | "expectedOwnerRevision">;
@@ -94,6 +94,8 @@ export const applyCardActionArgs = {
   action: v.union(v.literal("primary"), v.literal("save_selection"), v.literal("dismiss")),
   itemKeys: v.optional(v.array(v.string())),
   submissionId: v.string(),
+  /** The device's IANA time zone, so a lock-in started from chat counts days where the learner is. */
+  timeZone: v.optional(v.string()),
 };
 
 export const cardActionResultValidator = v.union(
@@ -259,10 +261,10 @@ export async function applyCardActionImpl(
         if (definition?.edition !== edition || definition.language !== learningProfile.language) {
           return { status: "owner_changed" };
         }
-        const latestPlan = await ctx.db.query("masteryPlans")
-          .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id))
-          .order("desc").first();
-        const timeZone = latestPlan?.timeZone ?? learningProfile.budgetTimeZone ?? "UTC";
+        const timeZone = args.timeZone ? assertTimeZone(args.timeZone)
+          : (await ctx.db.query("masteryPlans")
+            .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id))
+            .order("desc").first())?.timeZone ?? learningProfile.budgetTimeZone ?? "UTC";
         const started = await startLockIn(ctx, {
           learningProfile, challengeKey, localDate: localDateAt(now, timeZone), timeZone, now,
         });

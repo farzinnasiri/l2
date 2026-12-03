@@ -118,6 +118,7 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
         learningProfileId, messageId, expectedCardRevision: revision,
         action: action.action, itemKeys,
         submissionId: ['card', messageId, revision, action.action, ...(itemKeys ?? [])].join(':'),
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
     } catch {
       setIssue({ revision, message: 'Couldn’t confirm this action. Try again.', retry: action });
