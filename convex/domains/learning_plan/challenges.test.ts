@@ -11,6 +11,10 @@ import schema from "../../schema";
 import { UNIFIED_READING_BASIS_VERSION } from "./level_readiness";
 import { LEARNING_PLAN_POLICY_VERSION } from "./policy";
 import { recordLockInStepMet } from "./lock_in";
+import { isRoleplayStep } from "../../../src/domains/challenges/model";
+import { recordActivityEvidence } from "./activity_evidence";
+import { recordExamVerdict } from "./challenge_exam";
+import { internal } from "../../_generated/api";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 const challenges = anyApi.domains.learning_plan.challenges_interface as
@@ -20,6 +24,7 @@ const now = Date.parse("2026-11-30T12:00:00Z");
 const today = { localDate: "2026-11-30", timeZone: "UTC" };
 const challengeKey = "it_bar_restaurant";
 const pack = authoredChallengeByKey(challengeKey)!;
+const roleplaySteps = pack.steps.filter(isRoleplayStep);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -88,7 +93,7 @@ it("makes one lock-in's block today's plan, with its phrases in the Library", as
   expect(await t.run((ctx) => ctx.db.query("activityEvidence").collect()).then((rows) =>
     rows.filter((row) => row.family === "capture"))).toHaveLength(0);
   expect(await learner.mutation(planApi.openActivity, { learningProfileId: dated.learningProfileId, activityId: block[2]!.id }))
-    .toMatchObject({ kind: "roleplay", exerciseRef: { challengeKey, criterionKey: pack.steps[0]!.criterionKey } });
+    .toMatchObject({ kind: "roleplay", exerciseRef: { challengeKey, criterionKey: roleplaySteps[0]!.criterionKey } });
   expect(await lockIn()).toMatchObject({
     status: "active", day: 1, days: 7, daysLeft: 7, metCount: 0, needsMood: true,
     today: { minutes: 45, minutesLeft: 45, parts: 3, partsDone: 0, canKeepGoing: false },
@@ -107,7 +112,7 @@ it("advances on a met step, completes on the final test, and ignores results aft
   const { t, learningProfileId, start, ensureToday, lockIn } = await lockInFixture();
   await ensureToday();
   await start();
-  const steps = [...pack.steps].sort((left, right) => left.order - right.order);
+  const steps = [...roleplaySteps].sort((left, right) => left.order - right.order);
   const meet = (index: number, sourceAttemptKey = `roleplay:${index}`) => t.run((ctx) => recordLockInStepMet(ctx, {
     learningProfileId, challengeKey, outcomeKey: steps[index]!.outcomeKey,
     criterionKey: steps[index]!.criterionKey, sourceAttemptKey, now: Date.now(),
@@ -331,7 +336,7 @@ it("gives a Challenge restarted the same day a fresh block, and archives a remov
   const custom = { ...pack, challengeKey: "custom_restart", finale: undefined };
   await t.run((ctx) => ctx.db.insert("customChallenges", {
     learningProfileId: dated.learningProfileId, challengeKey: custom.challengeKey, status: "draft", request: "test",
-    challenge: { ...custom, steps: custom.steps.map(({ entries: _e, lifeMissionId: _l, ...step }) => step) },
+    challenge: { ...custom, steps: roleplaySteps.map(({ entries: _e, lifeMissionId: _l, ...step }) => step) },
     createdAt: now, updatedAt: now,
   }));
   await start(custom.challengeKey);
@@ -342,4 +347,78 @@ it("gives a Challenge restarted the same day a fresh block, and archives a remov
   expect(await t.run((ctx) => ctx.db.query("customChallenges").unique())).toMatchObject({ status: "archived" });
   const listed = await learner.query(challenges.listChallenges, dated);
   expect(listed.some((item) => item.challengeKey === custom.challengeKey)).toBe(false);
+});
+
+it("counts a prep step when its parts are done, and lets L2's exam verdict decide the Challenge", async () => {
+  const { t, learner, userId, learningProfileId, dated, start, ensureToday, todayActivities, lockIn } = await lockInFixture();
+  await ensureToday();
+  await start("it_grammar_basics");
+  const block = await todayActivities();
+  expect(block.map(({ minutes, launchKind }) => ({ minutes, launchKind }))).toEqual([
+    { minutes: 10, launchKind: "practice" },
+    { minutes: 20, launchKind: "guided_learning" },
+  ]);
+  expect(await learner.mutation(planApi.openActivity, { learningProfileId, activityId: block[1]!.id }))
+    .toMatchObject({ kind: "guided_learning", selection: { mode: "lesson", topicId: "it.a1.nouns-and-articles" } });
+
+  // Finishing the sessions is what meets a prep step; one part alone doesn't.
+  const finish = (activity: (typeof block)[number], sourceKind: "practice_session" | "guided_learning_session") =>
+    t.run(async (ctx) => {
+      const row = (await ctx.db.get(activity.id))!;
+      await recordActivityEvidence(ctx, {
+        userId, learningProfileId, activityId: activity.id, sourceKind, sourceId: `${sourceKind}:${activity.id}`,
+        family: row.family, launchKind: activity.launchKind === "reading" ? "reading" : row.launch.kind as "practice",
+        credits: 1, occurredAt: Date.now(),
+      });
+    });
+  await finish(block[0]!, "practice_session");
+  expect(await lockIn()).toMatchObject({ metCount: 0 });
+  await finish(block[1]!, "guided_learning_session");
+  expect(await lockIn()).toMatchObject({ metCount: 1, today: { parts: 2, partsDone: 2, canKeepGoing: true } });
+  expect((await lockIn())?.steps.find((step) => step.current)?.stepKey).toBe("grammar_basics_plurals");
+
+  // Skip to exam day: one part, the talk with L2.
+  const enrollment = (await t.run((ctx) => ctx.db.query("challengeEnrollments").unique()))!;
+  await t.run((ctx) => ctx.db.patch(enrollment._id, { currentStepKey: "grammar_basics_exam" }));
+  vi.setSystemTime(Date.parse("2026-12-01T12:00:00Z"));
+  const tomorrow = { learningProfileId, localDate: "2026-12-01", timeZone: "UTC" };
+  await learner.mutation(planApi.ensureToday, tomorrow);
+  const examDay = ((await learner.query(planApi.getOverview, tomorrow)).plan?.activities ?? []).filter((item) => item.lockIn);
+  expect(examDay.map(({ launchKind, minutes }) => ({ launchKind, minutes }))).toEqual([{ launchKind: "challenge_exam", minutes: 15 }]);
+
+  const examApi = anyApi.domains.learning_plan.challenge_exam as unknown as ApiFromModules<{
+    exam: typeof import("./challenge_exam");
+  }>["exam"];
+  const coachSessionId = await learner.mutation(examApi.startExam, { learningProfileId, activityId: examDay[0]!.id });
+  // Opening it again resumes the same exam.
+  expect(await learner.mutation(examApi.startExam, { learningProfileId, activityId: examDay[0]!.id })).toBe(coachSessionId);
+  const conversation = (await t.run(async (ctx) => (await ctx.db.query("chatSessions").collect())
+    .find((row) => row.challengeExam)))!;
+  expect(conversation.challengeExam).toMatchObject({ status: "open", stepKey: "grammar_basics_exam" });
+  const brief = await t.query(internal.domains.learning_plan.challenge_exam.forPrompt, { generalConversationId: conversation._id });
+  expect(brief?.open).toBe(true);
+  expect(brief?.prompt).toContain("THIS CHAT IS A CHALLENGE EXAM");
+  expect(brief?.prompt).toContain("essere, avere and c'è");
+
+  // "Not yet" finishes today's exam part but not the Challenge.
+  await t.run(async (ctx) => recordExamVerdict(ctx, (await ctx.db.get(conversation._id))!, { decision: "not_yet", feedback: "Plurals are missing." }));
+  expect(await lockIn()).not.toBeNull();
+  const afterMiss = await learner.query(challenges.getLockIn, { learningProfileId, localDate: "2026-12-01", timeZone: "UTC" });
+  expect(afterMiss).toMatchObject({ status: "active", today: { partsDone: 1, canKeepGoing: true } });
+  await expect(learner.mutation(examApi.startExam, { learningProfileId, activityId: examDay[0]!.id })).rejects.toThrow("finished");
+  // A decided exam can't be decided again.
+  await t.run(async (ctx) => recordExamVerdict(ctx, (await ctx.db.get(conversation._id))!, { decision: "passed", feedback: "" }));
+  expect(await t.run((ctx) => ctx.db.get(enrollment._id))).toMatchObject({ status: "active" });
+
+  // Keep going adds another exam; a pass there completes the Challenge.
+  await learner.mutation(challenges.keepGoingToday, { learningProfileId, localDate: "2026-12-01", timeZone: "UTC" });
+  const retry = ((await learner.query(planApi.getOverview, tomorrow)).plan?.activities ?? [])
+    .filter((item) => item.lockIn && item.status !== "completed");
+  expect(retry.map(({ launchKind }) => launchKind)).toEqual(["challenge_exam"]);
+  await learner.mutation(examApi.startExam, { learningProfileId, activityId: retry[0]!.id });
+  const second = (await t.run(async (ctx) => (await ctx.db.query("chatSessions").collect())
+    .find((row) => row.challengeExam?.planActivityId === retry[0]!.id)))!;
+  await t.run(async (ctx) => recordExamVerdict(ctx, second, { decision: "passed", feedback: "All five shown." }));
+  expect(await t.run((ctx) => ctx.db.get(enrollment._id))).toMatchObject({ status: "completed" });
+  expect(dated.learningProfileId).toBe(learningProfileId);
 });

@@ -3,13 +3,15 @@ import { effectiveLockInStatus, lockInDay, lockInDaysLeft, lockInEndsOn, lockInS
 import { ALL_AUTHORED_CHALLENGES } from "./packs";
 import { challengeProblems } from "./validate";
 import { normalizeTermLabel } from "../vocabulary/labels";
+import { findLanguageEssentialTopic } from "../guided-learning/essentials-catalog";
+import { isFinalStep, isRoleplayStep } from "./model";
 
 describe("authored Challenges", () => {
   it("gives each challenge, step, and outcome a unique key", () => {
     const steps = ALL_AUTHORED_CHALLENGES.flatMap((challenge) => challenge.steps);
     const challengeKeys = ALL_AUTHORED_CHALLENGES.map((challenge) => challenge.challengeKey);
     const stepKeys = steps.map((step) => step.stepKey);
-    const outcomeKeys = steps.map((step) => step.outcomeKey);
+    const outcomeKeys = steps.filter(isRoleplayStep).map((step) => step.outcomeKey);
     expect(new Set(challengeKeys).size).toBe(challengeKeys.length);
     expect(new Set(stepKeys).size).toBe(stepKeys.length);
     expect(new Set(outcomeKeys).size).toBe(outcomeKeys.length);
@@ -17,7 +19,7 @@ describe("authored Challenges", () => {
 
   it("gives each step goals, a counterpart follow-up, and a changed version to revisit", () => {
     for (const challenge of ALL_AUTHORED_CHALLENGES) {
-      for (const step of challenge.steps) {
+      for (const step of challenge.steps.filter(isRoleplayStep)) {
         expect(step.variantKey.trim(), step.stepKey).not.toBe("");
         expect(step.alternateVariantKey.trim(), step.stepKey).not.toBe("");
         expect(step.alternateVariantKey, step.stepKey).not.toBe(step.variantKey);
@@ -35,18 +37,55 @@ describe("authored Challenges", () => {
   it("ends each lock-in with one final test and fits every step before the deadline", () => {
     for (const challenge of ALL_AUTHORED_CHALLENGES) {
       const steps = orderedChallengeSteps(challenge);
-      expect(steps.filter((step) => step.finalTest), challenge.challengeKey).toHaveLength(1);
-      expect(steps.at(-1)?.finalTest, challenge.challengeKey).toBe(true);
+      expect(steps.filter(isFinalStep), challenge.challengeKey).toHaveLength(1);
+      expect(isFinalStep(steps.at(-1)!), challenge.challengeKey).toBe(true);
       expect(challenge.days, challenge.challengeKey).toBeGreaterThanOrEqual(steps.length);
       // Phrases are saved to the Library in one batch when the lock-in starts.
       expect(steps.flatMap((step) => step.phrases).length, challenge.challengeKey).toBeLessThanOrEqual(32);
       expect(normalizeTermLabel(challenge.libraryLabel), challenge.challengeKey).toBe(challenge.libraryLabel);
-      for (const step of steps.filter((item) => !item.finalTest)) {
+      for (const step of steps.filter((item) => !isFinalStep(item))) {
         expect(step.phrases.length, step.stepKey).toBeGreaterThan(0);
-        expect(step.learn, step.stepKey).toBeDefined();
+        // Roleplay steps teach a communication target; prep steps bring their own session.
+        if (isRoleplayStep(step)) expect(step.learn, step.stepKey).toBeDefined();
       }
       expect(challenge.finale?.title.trim(), challenge.challengeKey).toBeTruthy();
       expect(challengeProblems(challenge), challenge.challengeKey).toEqual([]);
+    }
+  });
+});
+
+describe("prep Challenges", () => {
+  const prep = ALL_AUTHORED_CHALLENGES.filter((challenge) => challenge.steps.some((step) => step.kind === "exam"));
+
+  it("label every authored Challenge with a category", () => {
+    expect(prep.length).toBeGreaterThanOrEqual(8);
+    for (const challenge of prep) expect(challenge.category, challenge.challengeKey).not.toBe("roleplay");
+    expect(new Set(prep.map((challenge) => challenge.category))).toEqual(new Set(["grammar", "describe", "speaking", "words", "reading"]));
+  });
+
+  it("point grammar steps at real Learn with L2 chapters", () => {
+    for (const step of prep.flatMap((challenge) => challenge.steps)) {
+      if (step.kind === "prep" && step.session?.kind === "grammar") {
+        expect(findLanguageEssentialTopic(step.session.topicId), step.stepKey).toBeDefined();
+      }
+    }
+  });
+
+  it("build a day from phrases and the session, and end with one exam talk", () => {
+    const grammar = ALL_AUTHORED_CHALLENGES.find((challenge) => challenge.challengeKey === "it_grammar_basics")!;
+    const steps = orderedChallengeSteps(grammar);
+    expect(lockInStepParts(steps[0], { lightDay: false })).toEqual(["words", "session"]);
+    expect(lockInStepParts(steps.at(-1)!, { lightDay: false })).toEqual(["exam"]);
+    const verbs = ALL_AUTHORED_CHALLENGES.find((challenge) => challenge.challengeKey === "it_everyday_verbs")!;
+    expect(lockInStepParts(verbs.steps[0], { lightDay: true })).toEqual(["words"]);
+  });
+
+  it("give every exam checks and an opening, and keep phrases out of it", () => {
+    for (const step of prep.flatMap((challenge) => challenge.steps)) {
+      if (step.kind !== "exam") continue;
+      expect(step.exam.checks.length, step.stepKey).toBeGreaterThanOrEqual(3);
+      expect(step.exam.opening.trim(), step.stepKey).not.toBe("");
+      expect(step.phrases, step.stepKey).toEqual([]);
     }
   });
 });

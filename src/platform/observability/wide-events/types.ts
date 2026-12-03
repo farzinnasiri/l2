@@ -73,6 +73,7 @@ export type WideEventType =
   | "lock_in_stop"
   | "lock_in_keep_going"
   | "lock_in_finale_done"
+  | "challenge_exam_started"
   | "make_challenge"
   | "everyday_1000_priority_unlock"
   | "everyday_1000_complete"

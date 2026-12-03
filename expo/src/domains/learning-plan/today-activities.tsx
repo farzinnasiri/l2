@@ -3,7 +3,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import type { FunctionReturnType } from 'convex/server';
 import { useIsFocused, useRouter } from 'expo-router';
-import { ArrowRight, BookOpenText, Brain, Check, ChevronRight, Circle, Headphones, Image, LibraryBig, LoaderCircle, LockKeyhole, MessageCircle, Mic, Plus, RotateCcw, ScanText, Sparkles } from 'lucide-react-native';
+import { ArrowRight, BookOpenText, Brain, Check, ChevronRight, Circle, Headphones, Image, LibraryBig, LoaderCircle, LockKeyhole, MessageCircle, Mic, Plus, RotateCcw, ScanText, Sparkles, GraduationCap } from 'lucide-react-native';
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, FadeOut, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
@@ -29,7 +29,7 @@ type CompletionSnapshot = { planId: string; ids: string[]; dayComplete: boolean 
 const lastSeenPlan = new Map<Id<'learningProfiles'>, CompletionSnapshot>();
 export const activityIcons = {
   practice: Brain, reading: BookOpenText, reading_lab: BookOpenText, catch_up: MessageCircle, roleplay: MessageCircle,
-  guided_learning: LibraryBig, scene_description: Image, capture: ScanText, speaking: Mic,
+  guided_learning: LibraryBig, scene_description: Image, capture: ScanText, speaking: Mic, challenge_exam: GraduationCap,
 };
 
 type Availability = FunctionReturnType<typeof api.domains.coach_access.availability_interface.getStatus> | undefined;

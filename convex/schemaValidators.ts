@@ -248,6 +248,7 @@ export const learningActivitySlotKindValidator = v.union(
 export const activityEvidenceLaunchKindValidator = v.union(
   v.literal("life"),
   v.literal("catch_up"),
+  v.literal("challenge_exam"),
   v.literal("practice"),
   v.literal("reading"),
   v.literal("reading_lab"),
@@ -436,9 +437,25 @@ export const roleplayExerciseRefValidator = v.object({
   rubricVersion: v.number(),
 });
 
+/** A chat that is a prep Challenge's exam: L2 examines the learner and decides. */
+export const challengeExamValidator = v.object({
+  enrollmentId: v.id("challengeEnrollments"),
+  challengeKey: v.string(),
+  edition: v.number(),
+  stepKey: v.string(),
+  planActivityId: v.id("masteryMissions"),
+  status: v.union(v.literal("open"), v.literal("passed"), v.literal("not_yet")),
+  /** L2's reason, in English, once it decides. */
+  feedback: v.optional(v.string()),
+  startedAt: v.number(),
+  decidedAt: v.optional(v.number()),
+});
+
 export const learningActivityLaunchValidator = v.union(
   // Retired Catch-up Journey activities; the journey table is gone, so keep the id as text.
   v.object({ kind: v.literal("catch_up"), journeyId: v.string() }),
+  /** The talk with L2 that decides a prep Challenge. */
+  v.object({ kind: v.literal("challenge_exam"), challengeKey: v.string(), edition: v.number(), stepKey: v.string() }),
   v.object({
     kind: v.literal("practice"),
     mode: practiceModeValidator,

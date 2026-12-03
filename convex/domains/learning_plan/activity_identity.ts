@@ -5,6 +5,7 @@ export const EVERYDAY_1000_ACTIVITY_ID = "everyday_1000_daily";
 
 export type ActivityEvidenceLaunchKind =
   | "catch_up"
+  | "challenge_exam"
   | "practice"
   | "reading"
   | "reading_lab"
@@ -44,6 +45,7 @@ export function learningActivityKey(
 export function learningActivityLabel(kind: Doc<"activityEvidence">["launchKind"]) {
   switch (kind) {
     case "catch_up": return "Catch up with L2";
+    case "challenge_exam": return "Exam with L2";
     case "practice": return "Practice";
     case "reading": return "Reading";
     case "reading_lab": return "Reading Lab";

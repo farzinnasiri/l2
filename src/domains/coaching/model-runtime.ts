@@ -102,6 +102,8 @@ export type CoachTurnContext = {
   flow: CoachFlowContext;
   quickAction?: CoachQuickAction;
   conversationFocus?: ResolvedConversationFocus;
+  /** This chat is a Challenge exam: the brief, and whether L2 still has to decide. */
+  challengeExam?: { prompt: string; open: boolean };
   openingInstruction?: string;
   coachBrief?: string;
   surfaceContext?: CoachSurfaceContext;

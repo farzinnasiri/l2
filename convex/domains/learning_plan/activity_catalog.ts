@@ -69,6 +69,7 @@ function levelFit(level: number, launchKind: ActivityEvidenceLaunchKind) {
       exposure: 0.9,
       speaking: 0.95,
       catch_up: 0.95,
+      challenge_exam: 1,
     }[launchKind];
   }
   if (level >= 4) {
@@ -83,6 +84,7 @@ function levelFit(level: number, launchKind: ActivityEvidenceLaunchKind) {
       exposure: 0.9,
       speaking: 1,
       catch_up: 1,
+      challenge_exam: 1,
     }[launchKind];
   }
   return 0.95;

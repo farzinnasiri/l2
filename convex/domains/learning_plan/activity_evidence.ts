@@ -13,6 +13,8 @@ import { localDateAt } from "../../platform/time/local_calendar";
 import { reconcileLearningPlanStatus } from "./plan_status";
 import { recordPreferenceSignal } from "./preferences";
 import { invalidateCoachBrief } from "../coaching/briefs";
+import { isLockInActivity } from "../../../src/domains/challenges/lock-in";
+import { recordLockInPartDone } from "./lock_in";
 
 type EvidenceAttribution = Doc<"activityEvidence">["attribution"];
 
@@ -154,6 +156,7 @@ export async function recordActivityEvidence(
       updatedAt: now,
     });
     await reconcileLearningPlanStatus(ctx, activity.planId, now);
+    if (isLockInActivity(activity.activityId)) await recordLockInPartDone(ctx, activity, now);
   } else if (activity && !activity.fulfillmentEvidenceId) {
     await ctx.db.patch(activity._id, {
       sourceId: input.sourceId,

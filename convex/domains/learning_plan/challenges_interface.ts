@@ -1,7 +1,7 @@
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type QueryCtx } from "../../_generated/server";
-import type { AuthoredChallenge } from "../../../src/domains/challenges/model";
+import { isFinalStep, type AuthoredChallenge } from "../../../src/domains/challenges/model";
 import {
   isLockInActivity,
   LOCK_IN_EXTENSION_DAYS,
@@ -51,6 +51,13 @@ const challengeSummary = v.object({
   /** Made with L2 rather than authored. */
   custom: v.boolean(),
   finale: v.union(v.string(), v.null()),
+  category: v.union(
+    v.literal("roleplay"), v.literal("grammar"), v.literal("describe"),
+    v.literal("speaking"), v.literal("words"), v.literal("reading"),
+  ),
+  level: v.union(v.literal("A1"), v.literal("A2"), v.literal("B1"), v.literal("B2"), v.null()),
+  /** Ends with an exam in chat with L2 rather than a final roleplay. */
+  endsWithExam: v.boolean(),
 });
 
 const finaleView = v.union(v.object({ title: v.string(), detail: v.string(), done: v.boolean() }), v.null());
@@ -71,6 +78,8 @@ const lockInView = v.object({
     stepKey: v.string(),
     title: v.string(),
     finalTest: v.boolean(),
+    /** roleplay: met by a scored roleplay; prep: by finishing the day's parts; exam: by L2's verdict. */
+    kind: v.union(v.literal("roleplay"), v.literal("prep"), v.literal("exam")),
     met: v.boolean(),
     current: v.boolean(),
   })),
@@ -124,7 +133,8 @@ async function view(
     steps: orderedChallengeSteps(challenge).map((step) => ({
       stepKey: step.stepKey,
       title: step.title,
-      finalTest: step.finalTest === true,
+      finalTest: isFinalStep(step),
+      kind: step.kind ?? "roleplay",
       met: met.has(step.stepKey),
       current: effective === "active" && step.stepKey === enrollment.currentStepKey,
     })),
@@ -165,6 +175,9 @@ export const listChallenges = query({
         endsOn: enrollment?.endsOn ?? null,
         custom: isCustomChallengeKey(challenge.challengeKey),
         finale: challenge.finale?.title ?? null,
+        category: challenge.category ?? "roleplay",
+        level: challenge.level ?? null,
+        endsWithExam: challenge.steps.some((step) => step.kind === "exam"),
       };
     }));
   },

@@ -172,6 +172,9 @@ const sendTurn = action({
       throw new Error("The conversation focus is no longer available. Remove or replace it to continue.");
     }
     const conversationFocus = resolvedFocus as ResolvedConversationFocus | null;
+    const challengeExam = !args.surface && !conversationFocus
+      ? await ctx.runQuery(internal.domains.learning_plan.challenge_exam.forPrompt, { generalConversationId })
+      : null;
     const sceneDescriptionSession = args.surface
       ? null
       : await ctx.runQuery(api.domains.scene_description.interface.getForConversation, {
@@ -246,7 +249,8 @@ const sendTurn = action({
     const isOrdinaryGeneralConversation = capability === "general_conversation"
       && launchContext?.mode === "general"
       && launchContext.origin === "chat"
-      && !conversationFocus;
+      && !conversationFocus
+      && !challengeExam;
     const recentLearningFocuses = coachBrief?.recentLearningActions ?? [];
     const dailyMood = FEATURES.DAILY_MOOD_CHECK_IN_ENABLED
       && (capability === "general_conversation" || capability === "conversation_focus")
@@ -406,7 +410,7 @@ const sendTurn = action({
         : [];
       const lookupSchema = z.object({ place: z.string().min(1).max(300), label: z.string().min(1).max(24) });
       const saveSchema = z.object({ messageId: z.string(), terms: z.array(z.string()).nullable().describe("Exact terms selected by the learner, or null for the whole card.") });
-      const phraseTools = !harnessEnabled && !args.surface && !sceneDescriptionSession && !readingLabSession ? [
+      const phraseTools = !harnessEnabled && !args.surface && !sceneDescriptionSession && !readingLabSession && !challengeExam ? [
         {
           name: "lookup_phrase_pack",
           description: "Look up saved phrases by a broad context label before offering generation. Choose an existing label by meaning, not literal words in the request. The result is rendered as a card when nonempty.",
@@ -533,6 +537,7 @@ const sendTurn = action({
           conversationFocus: sceneDescriptionSession?.status === "ready" || readingLabSession?.status === "ready"
             ? undefined
             : conversationFocus ?? undefined,
+          challengeExam: challengeExam ?? undefined,
           surfaceContext,
           coachBrief: coachBrief ? [
             "NOTES FROM THE LEARNER'S RECENT HISTORY",
@@ -610,6 +615,7 @@ const sendTurn = action({
               accessClaimId: reservation.claimId,
               showInHistory: args.surface ? false : undefined,
               indexForRecall: isOrdinaryGeneralConversation,
+              challengeExamVerdict: challengeExam?.open ? aiResponse.examVerdict : undefined,
             },
       ) as {
         userMessage: Doc<"chatMessages"> | null;

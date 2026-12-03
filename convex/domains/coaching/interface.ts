@@ -1,4 +1,5 @@
 import type { Id } from "../../_generated/dataModel";
+import { examVerdictValidator, recordExamVerdict } from "../learning_plan/challenge_exam";
 import { proficiencyBand } from "../../../src/domains/learning-profile/proficiency";
 import { savedPhrasePackTerms, savePhrasePackTerms } from "../vocabulary/interface";
 import { PHRASE_PACK_SAVE_SUGGESTIONS } from "../../../src/domains/coaching/chat-suggestions";
@@ -671,14 +672,17 @@ const appendTurn = internalMutation({
     showInHistory: v.optional(v.boolean()),
     indexForRecall: v.optional(v.boolean()),
     quickAction: v.optional(coachQuickActionValidator),
+    challengeExamVerdict: v.optional(examVerdictValidator),
   },
   handler: async (ctx, args) => {
     const { generalConversation, learningProfile } = await requireOwnedCoachSession(ctx, args.coachSessionId);
     if (!generalConversation) throw new ConvexError("General conversation not found");
+    const { challengeExamVerdict, ...turn } = args;
     const result = await appendCoachTurn(ctx, generalConversation, {
-      ...args,
+      ...turn,
       coachGatheringPlace: args.phrasePackGeneration?.request.place,
     });
+    if (challengeExamVerdict) await recordExamVerdict(ctx, generalConversation, challengeExamVerdict);
     if (args.phrasePackGeneration && "gatheringMessageId" in result && result.gatheringMessageId) {
       await ctx.scheduler.runAfter(0, internal.domains.coaching.actions_interface.completePhrasePack, {
         gatheringMessageId: result.gatheringMessageId,

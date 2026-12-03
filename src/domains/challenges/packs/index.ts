@@ -1,12 +1,14 @@
-import type { AuthoredChallenge } from "../model";
+import { isRoleplayStep, type AuthoredChallenge } from "../model";
 import { ITALIAN_BAR_RESTAURANT } from "./italian-bar-restaurant";
 import { ITALIAN_ERRANDS } from "./italian-errands";
 import { ITALIAN_EVERYDAY_STATES } from "./italian-everyday-states";
 import { ITALIAN_GETTING_AROUND } from "./italian-getting-around";
 import { ITALIAN_MAKING_FRIENDS } from "./italian-making-friends";
 import { ITALIAN_YOUR_DAY } from "./italian-your-day";
+import { ITALIAN_GRAMMAR_BASICS, ITALIAN_GRAMMAR_EVERYDAY, ITALIAN_OPINIONS, ITALIAN_PAST_TENSE } from "./italian-grammar";
+import { ITALIAN_EVERYDAY_VERBS, ITALIAN_NEWS_WEEK, ITALIAN_SCENE_WEEK, ITALIAN_SPEAK_DAILY } from "./italian-practice-challenges";
 
-/** In list order: the easiest way back in first. */
+/** In list order: the easiest way back in first, then each category from its easiest. */
 export const ALL_AUTHORED_CHALLENGES: readonly AuthoredChallenge[] = [
   ITALIAN_YOUR_DAY,
   ITALIAN_BAR_RESTAURANT,
@@ -14,6 +16,14 @@ export const ALL_AUTHORED_CHALLENGES: readonly AuthoredChallenge[] = [
   ITALIAN_GETTING_AROUND,
   ITALIAN_MAKING_FRIENDS,
   ITALIAN_ERRANDS,
+  ITALIAN_GRAMMAR_BASICS,
+  ITALIAN_GRAMMAR_EVERYDAY,
+  ITALIAN_PAST_TENSE,
+  ITALIAN_OPINIONS,
+  ITALIAN_SCENE_WEEK,
+  ITALIAN_SPEAK_DAILY,
+  ITALIAN_EVERYDAY_VERBS,
+  ITALIAN_NEWS_WEEK,
 ];
 
 export function authoredChallengesForLanguage(language: string) {
@@ -30,7 +40,7 @@ export function authoredChallengeStep(challengeKey: string, stepKey: string) {
 
 export function authoredOutcomeByKey(outcomeKey: string) {
   for (const challenge of ALL_AUTHORED_CHALLENGES) {
-    const step = challenge.steps.find((step) => step.outcomeKey === outcomeKey);
+    const step = challenge.steps.filter(isRoleplayStep).find((step) => step.outcomeKey === outcomeKey);
     if (step) return { challenge, step };
   }
   return undefined;

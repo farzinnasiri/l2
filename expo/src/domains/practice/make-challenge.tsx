@@ -13,6 +13,7 @@ import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { goToTab } from '@/shell/navigation';
 import { formatLockInDate, lockInEndsOn } from '@l2/domains/challenges/lock-in';
 import { madeChallengeDailyMinutes, type MadeChallengeDepth } from '@l2/domains/challenges/make-challenge';
+import { isFinalStep } from '@l2/domains/challenges/model';
 
 const builderApi = api.domains.learning_plan.challenge_builder_actions_interface;
 const challengesApi = api.domains.learning_plan.challenges_interface;
@@ -113,9 +114,9 @@ export function MakeChallenge({ learningProfileId, language, lockedIn }: {
       </View>
       <View accessibilityRole="list" style={styles.steps}>
         {steps.map(step => <View key={step.stepKey} style={styles.step}>
-          {step.finalTest ? <Flag size={14} color={colors.accent} />
+          {isFinalStep(step) ? <Flag size={14} color={colors.accent} />
             : <Label variant="caption" style={styles.number}>{step.order}</Label>}
-          <Label style={styles.fill} numberOfLines={2}>{step.finalTest ? `Final test: ${step.title}` : step.title}</Label>
+          <Label style={styles.fill} numberOfLines={2}>{isFinalStep(step) ? `Final test: ${step.title}` : step.title}</Label>
         </View>)}
         {draft.finale && <View style={styles.step}>
           <MapPin size={14} color={colors.accent} />

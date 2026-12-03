@@ -49,7 +49,7 @@ import { startHomeCompanionFlight } from '@/shell/home-companion-flight';
 import { appDestination } from '@/shell/return-destination';
 import { goBack, goToTab } from '@/shell/navigation';
 import { authoredOutcomeByKey } from '@l2/domains/challenges/packs';
-import type { AuthoredChallenge, AuthoredChallengeStep } from '@l2/domains/challenges/model';
+import type { AuthoredChallenge, RoleplayChallengeStep } from '@l2/domains/challenges/model';
 import { runWithOneTransientRetry } from '@l2/domains/coaching/client/transient-action-retry';
 import { roleplayChannelLabel, type CardLaunchIntent } from './chat-card-renderer';
 
@@ -66,7 +66,7 @@ type CardSessionLaunch = {
   | { kind: 'news'; region: string; topic?: string }
 );
 
-function challengeExerciseRef(challenge: AuthoredChallenge, step: AuthoredChallengeStep): RoleplaySetupRequest['exerciseRef'] {
+function challengeExerciseRef(challenge: AuthoredChallenge, step: RoleplayChallengeStep): RoleplaySetupRequest['exerciseRef'] {
   const { outcomeKey, criterionKey, variantKey, rubricVersion } = step;
   return { challengeKey: challenge.challengeKey, edition: challenge.edition, outcomeKey, criterionKey, variantKey, rubricVersion };
 }

@@ -109,12 +109,12 @@ export function LockInCard({ learningProfileId, lockIn }: { learningProfileId: I
       {lockIn.steps.map(step => {
         const Marker = step.met ? Check : step.finalTest ? Flag : step.current ? CircleDot : Circle;
         const ink = step.met ? colors.success : step.current ? colors.accent : colors.muted;
-        return <View key={step.stepKey} accessibilityLabel={`${step.title}${step.finalTest ? ', final test' : ''}. ${
+        return <View key={step.stepKey} accessibilityLabel={`${step.title}${step.finalTest && step.kind !== 'exam' ? ', final test' : ''}. ${
           step.met ? 'Met' : step.current ? 'Current step' : 'Not yet'}`} style={styles.step}>
           <Marker size={15} color={ink} />
           <Label numberOfLines={1} color={step.current ? colors.text : step.met ? colors.muted : colors.muted}
             style={[styles.stepTitle, step.current && styles.strong]}>
-            {step.finalTest ? `Final test: ${step.title}` : step.title}
+            {step.finalTest && step.kind !== 'exam' ? `Final test: ${step.title}` : step.title}
           </Label>
         </View>;
       })}
@@ -161,17 +161,20 @@ export function LockInCard({ learningProfileId, lockIn }: { learningProfileId: I
         {lockIn.today.parts > 0 && <Label variant="caption">{lockIn.today.partsDone} of {lockIn.today.parts}</Label>}
       </View>
       {!!current && !lockIn.today.canKeepGoing && <Label variant="caption">
-        {current.finalTest ? 'Today is the final test: one roleplay, no English.' : `Working on: ${current.title}`}
+        {current.kind === 'exam' ? 'Today is the exam: talk to L2 in chat, and it decides if you pass.'
+          : current.finalTest ? 'Today is the final test: one roleplay, no English.' : `Working on: ${current.title}`}
       </Label>}
       {lockIn.today.canKeepGoing && <>
-        <Label variant="caption" color={colors.onSuccessSoft}>Locked in? Do the block again.</Label>
-        <Button label={busy === 'keep' ? 'Adding…' : 'Keep going'} variant="secondary" disabled={!!busy}
+        <Label variant="caption" color={colors.onSuccessSoft}>
+          {current?.kind === 'exam' ? 'Ready? Take the exam with L2 now, or tomorrow.' : 'Locked in? Do the block again.'}
+        </Label>
+        <Button label={busy === 'keep' ? 'Adding…' : current?.kind === 'exam' ? 'Take the exam' : 'Keep going'} variant="secondary" disabled={!!busy}
           onPress={() => void act('keep', () => keepGoing(args))} />
       </>}
     </View>}
 
     {lockIn.status === 'completed' && <Label>
-      You passed the final test{lockIn.finale?.done ? ' and did it for real' : ''}. {lockIn.metCount} of {lockIn.steps.length} steps met.
+      {lockIn.steps.at(-1)?.kind === 'exam' ? 'L2 examined you and you passed' : 'You passed the final test'}{lockIn.finale?.done ? ' and did it for real' : ''}. {lockIn.metCount} of {lockIn.steps.length} steps met.
     </Label>}
     {lockIn.status === 'expired' && <Label>{lockIn.metCount} of {lockIn.steps.length} steps met before the deadline.</Label>}
 

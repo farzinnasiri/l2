@@ -46,6 +46,15 @@ const generalConversationReplySchema = conversationReplySchema.extend({
   phrasePackOffer: z.object({ place: z.string(), count: z.number().int().min(6).max(16), label: z.string().max(24) }).nullable().describe("Set when this reply asks for confirmation to generate phrases. Reuse the exact label returned by lookup_phrase_pack. Not for practice or save questions."),
 });
 
+const examReplySchema = conversationReplySchema.extend({
+  examVerdict: z.object({
+    decision: z.enum(["continue", "passed", "not_yet"]).describe("continue while you need more evidence; passed or not_yet once you decide."),
+    feedback: z.string().max(400).describe("When deciding: one or two sentences in English on what the learner showed and what is missing. Empty while continuing."),
+  }).describe("Your exam decision for this turn. The bubbles must say the same thing."),
+});
+
+export type ExamVerdict = { decision: "continue" | "passed" | "not_yet"; feedback: string };
+
 export type GeneralConversationReply = {
   /** All bubbles joined, for flows that store one message. */
   content: string;
@@ -55,6 +64,8 @@ export type GeneralConversationReply = {
   phrasePack?: PhrasePackRequest;
   phrasePackOffer?: PhrasePackRequest;
   suggestions?: string[];
+  /** Set only in a Challenge exam chat. */
+  examVerdict?: ExamVerdict;
 };
 
 export async function runGeneralConversationTurn(
@@ -62,7 +73,9 @@ export async function runGeneralConversationTurn(
   accessPlanKey?: string,
   workload: Extract<AiTextWorkload, "generalConversation" | "contextualCoach"> = "generalConversation",
   tools?: ConversationTool[],
+  options: { exam?: boolean } = {},
 ): Promise<GeneralConversationReply> {
+  if (options.exam) return await runExamTurn(messages, accessPlanKey);
   const harness = tools?.some(({ name }) => name === "offer");
   const prompt = messages.map((message): CoachPromptMessage => {
     if (message.role !== "system") return message;
@@ -128,5 +141,26 @@ export async function runGeneralConversationTurn(
     phrasePackOffer: response.phrasePackOffer ?? undefined,
     expression: response.expression ?? undefined,
     phrasePack: phrasePack?.place ? phrasePack : undefined,
+  };
+}
+
+/** A Challenge exam turn: no tools or phrase cards, and a verdict every turn. */
+async function runExamTurn(messages: CoachPromptMessage[], accessPlanKey?: string): Promise<GeneralConversationReply> {
+  const providerMessages: BaseMessageLike[] = messages.map((message) => ({ role: message.role, content: message.content }));
+  const response = await structuredOutput(examReplySchema, providerMessages, {
+    name: "chat_challenge_exam_turn",
+    model: "generalConversation",
+    temperature: 0.6,
+    maxTokens: 2_048,
+    accessPlanKey,
+    telemetryProperties: coachPromptTelemetry(messages),
+  });
+  const bubbles = response.bubbles.map((bubble: string) => bubble.trim()).filter(Boolean);
+  return {
+    content: bubbles.join("\n\n"),
+    bubbles,
+    move: response.move,
+    expression: response.expression ?? undefined,
+    examVerdict: { decision: response.examVerdict.decision, feedback: response.examVerdict.feedback.trim() },
   };
 }

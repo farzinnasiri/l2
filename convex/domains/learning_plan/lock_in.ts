@@ -2,7 +2,13 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { FEATURES } from "../../../src/constants/features";
-import type { AuthoredChallenge, AuthoredChallengeStep } from "../../../src/domains/challenges/model";
+import {
+  isFinalStep,
+  isRoleplayStep,
+  type AuthoredChallenge,
+  type AuthoredChallengeStep,
+  type PrepChallengeStep,
+} from "../../../src/domains/challenges/model";
 import { authoredChallengeByKey, authoredChallengesForLanguage } from "../../../src/domains/challenges/packs";
 import {
   effectiveLockInStatus,
@@ -13,10 +19,12 @@ import {
   lockInPartMinutes,
   lockInStepParts,
   orderedChallengeSteps,
+  parseLockInActivityId,
   type LockInPart,
   type LockInStatus,
 } from "../../../src/domains/challenges/lock-in";
 import { COMMUNICATION_FAMILIES } from "../../../src/domains/guided-learning/communication-catalog";
+import { findLanguageEssentialTopic } from "../../../src/domains/guided-learning/essentials-catalog";
 import { learningContentLevel } from "../../../src/domains/learning-profile/proficiency";
 import { localDateAt } from "../../platform/time/local_calendar";
 import { savePhrasePackTerms } from "../vocabulary/interface";
@@ -212,7 +220,7 @@ async function partActivity(
   challenge: AuthoredChallenge,
   step: AuthoredChallengeStep,
   part: LockInPart,
-): Promise<Pick<Doc<"masteryMissions">, "family" | "title" | "detail" | "launch" | "availability"> | null> {
+): Promise<PartActivity | null> {
   if (part === "words") {
     const termIds: Id<"terms">[] = [];
     for (const phrase of step.phrases.slice(0, 10)) {
@@ -252,6 +260,17 @@ async function partActivity(
       availability: "coach_window",
     };
   }
+  if (part === "session") return step.kind === "prep" ? sessionActivity(step) : null;
+  if (part === "exam") {
+    return {
+      family: "production",
+      title: step.title,
+      detail: step.summary,
+      launch: { kind: "challenge_exam", challengeKey: challenge.challengeKey, edition: challenge.edition, stepKey: step.stepKey },
+      availability: "anytime",
+    };
+  }
+  if (!isRoleplayStep(step)) return null;
   return {
     family: "production",
     title: step.finalTest ? step.title : `Roleplay: ${step.title}`,
@@ -271,6 +290,59 @@ async function partActivity(
     },
     availability: "coach_window",
   };
+}
+
+type PartActivity = Pick<Doc<"masteryMissions">, "family" | "title" | "detail" | "launch" | "availability">;
+
+/** A prep step's Practice session, launched the way the Practice tab launches it. */
+function sessionActivity(step: PrepChallengeStep): PartActivity | null {
+  const session = step.session;
+  switch (session?.kind) {
+    case "grammar": {
+      const topic = findLanguageEssentialTopic(session.topicId);
+      if (!topic) return null;
+      return {
+        family: "input",
+        title: `Grammar: ${topic.title}`,
+        detail: topic.outcome,
+        launch: {
+          kind: "guided_learning",
+          target: { id: topic.id, categoryId: "language_essentials", label: topic.title, outcome: topic.outcome, strategy: "systems" },
+          difficulty: "adaptive",
+          selection: { mode: "lesson", topicId: topic.id, practiceSlotId: null },
+        },
+        availability: "coach_window",
+      };
+    }
+    case "scene":
+      return {
+        family: "production",
+        title: `Describe: ${step.title}`,
+        detail: step.summary,
+        launch: { kind: "scene_description", topic: session.topic, difficulty: "adaptive", complexity: session.complexity },
+        availability: "coach_window",
+      };
+    case "speaking":
+      return {
+        family: "production",
+        title: `Speak: ${step.title}`,
+        detail: step.summary,
+        launch: { kind: "speaking", topic: session.topic, communicationAim: session.communicationAim, plannedSeconds: session.plannedSeconds },
+        availability: "coach_window",
+      };
+    case "reading":
+      return {
+        family: "input",
+        title: `Read: ${step.title}`,
+        detail: step.summary,
+        launch: {
+          kind: "reading_lab", format: session.format, topic: session.topic, topicSource: "custom", length: "short", difficulty: "adaptive",
+        },
+        availability: "coach_window",
+      };
+    default:
+      return null;
+  }
 }
 
 async function insertStepBlock(ctx: MutationCtx, plan: Doc<"masteryPlans">, input: {
@@ -396,17 +468,33 @@ export async function recordLockInStepMet(ctx: MutationCtx, input: {
   const enrollment = await challengeEnrollment(ctx, input.learningProfileId, input.challengeKey);
   if (!enrollment || enrollment.status !== "active") return;
   const challenge = await enrollmentChallenge(ctx, enrollment);
-  const step = challenge?.steps.find((entry) =>
-    entry.outcomeKey === input.outcomeKey && entry.criterionKey === input.criterionKey);
+  const step = challenge?.steps.find((entry) => isRoleplayStep(entry)
+    && entry.outcomeKey === input.outcomeKey && entry.criterionKey === input.criterionKey);
   if (!challenge || !step) return;
-  if (enrollmentStatus(enrollment, input.now) !== "active") return;
+  await recordStepMet(ctx, { enrollment, challenge, step, criterionKey: input.criterionKey, sourceAttemptKey: input.sourceAttemptKey, now: input.now });
+}
+
+/**
+ * Record one met step of the current attempt. Meeting the final step (the
+ * final roleplay or the exam) completes the lock-in.
+ */
+export async function recordStepMet(ctx: MutationCtx, input: {
+  enrollment: Enrollment;
+  challenge: AuthoredChallenge;
+  step: AuthoredChallengeStep;
+  criterionKey: string;
+  sourceAttemptKey: string;
+  now: number;
+}) {
+  const { enrollment, challenge, step } = input;
+  if (enrollment.status !== "active" || enrollmentStatus(enrollment, input.now) !== "active") return;
   const existing = await ctx.db.query("challengeStepResults")
     .withIndex("by_enrollmentId_and_stepKey_and_sourceAttemptKey", (q) =>
       q.eq("enrollmentId", enrollment._id).eq("stepKey", step.stepKey).eq("sourceAttemptKey", input.sourceAttemptKey))
     .unique();
   if (existing) return;
   await ctx.db.insert("challengeStepResults", {
-    learningProfileId: input.learningProfileId,
+    learningProfileId: enrollment.learningProfileId,
     enrollmentId: enrollment._id,
     challengeKey: challenge.challengeKey,
     stepKey: step.stepKey,
@@ -414,7 +502,7 @@ export async function recordLockInStepMet(ctx: MutationCtx, input: {
     criterionKeys: [input.criterionKey],
     completedAt: input.now,
   });
-  if (step.finalTest) {
+  if (isFinalStep(step)) {
     await ctx.db.patch(enrollment._id, {
       status: "completed", completedAt: input.now, revision: enrollment.revision + 1, updatedAt: input.now,
     });
@@ -427,4 +515,28 @@ export async function recordLockInStepMet(ctx: MutationCtx, input: {
   if (next) {
     await ctx.db.patch(enrollment._id, { currentStepKey: next.stepKey, revision: enrollment.revision + 1, updatedAt: input.now });
   }
+}
+
+/**
+ * A part of today's block was finished. A prep step is met once every part
+ * of that block is done; roleplay and exam steps are met only by their verdict.
+ */
+export async function recordLockInPartDone(ctx: MutationCtx, activity: Doc<"masteryMissions">, now: number) {
+  const parsed = parseLockInActivityId(activity.activityId);
+  if (!parsed) return;
+  const enrollment = await challengeEnrollment(ctx, activity.learningProfileId, parsed.challengeKey);
+  if (!enrollment || enrollment.status !== "active" || activity.createdAt < enrollment.startedAt) return;
+  const challenge = await enrollmentChallenge(ctx, enrollment);
+  const step = challenge?.steps.find((entry) => entry.stepKey === parsed.stepKey);
+  if (!challenge || step?.kind !== "prep") return;
+  const block = (await liveLearningPlanActivities(ctx, activity.planId)).filter((entry) => {
+    const part = parseLockInActivityId(entry.activityId);
+    return part?.challengeKey === parsed.challengeKey && part.stepKey === parsed.stepKey
+      && part.repeat === parsed.repeat && entry.createdAt >= enrollment.startedAt;
+  });
+  if (!block.length || block.some((entry) => entry.status !== "completed")) return;
+  await recordStepMet(ctx, {
+    enrollment, challenge, step, criterionKey: "prep_done",
+    sourceAttemptKey: `plan:${activity.planId}:${parsed.repeat}`, now,
+  });
 }

@@ -1,5 +1,5 @@
 import { useMutation } from 'convex/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Label, Waiting } from '@/components/ui';
@@ -20,18 +20,28 @@ export function StructuredActivityEntry({ id, profile, availability, speakingAva
   onExit: () => void;
 }) {
   const open = useMutation(api.domains.learning_plan.interface.openActivity);
+  const startExam = useMutation(api.domains.learning_plan.challenge_exam.startExam);
   const [activity, setActivity] = useState<ActivityEntry>();
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
-  const request = useRef<ReturnType<typeof open> | null>(null);
+  const request = useRef<Promise<{ launch: Awaited<ReturnType<typeof open>>; examSessionId?: Id<'coachSessions'> }> | null>(null);
+  const latestOnOpen = useRef(onOpen);
+  useLayoutEffect(() => { latestOnOpen.current = onOpen; });
   const learningProfileId = profile.learningProfileId;
 
   useEffect(() => {
     let subscribed = true;
-    request.current ??= open({ learningProfileId, activityId: id });
-    void request.current.then(launch => {
-      const coachLaunch = resolveCoachLearningActivityEntry(launch);
+    // A Challenge exam is a chat with L2: start (or resume) it in the same request.
+    request.current ??= open({ learningProfileId, activityId: id }).then(async launch => launch.kind === 'challenge_exam'
+      ? { launch, examSessionId: await startExam({ learningProfileId, activityId: id }) }
+      : { launch });
+    void request.current.then(({ launch, examSessionId }) => {
       if (!subscribed) return;
+      if (examSessionId) {
+        latestOnOpen.current(examSessionId);
+        return;
+      }
+      const coachLaunch = resolveCoachLearningActivityEntry(launch);
       if (!coachLaunch) {
         setError('This activity opens somewhere else.');
         return;
@@ -41,7 +51,7 @@ export function StructuredActivityEntry({ id, profile, availability, speakingAva
       if (subscribed) setError(structuredError(reason, 'Couldn’t open this activity.'));
     });
     return () => { subscribed = false; };
-  }, [id, learningProfileId, open, version]);
+  }, [id, learningProfileId, open, startExam, version]);
 
   if (error) return <StructuredPage>
     <StructuredError message={error} />

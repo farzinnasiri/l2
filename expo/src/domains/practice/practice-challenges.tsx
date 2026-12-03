@@ -3,7 +3,7 @@ import { ConvexError } from 'convex/values';
 import type { FunctionReturnType } from 'convex/server';
 import { CalendarDays, Clock3, Flag } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Card, Label, useColors } from '@/components/ui';
@@ -13,6 +13,7 @@ import { goToTab } from '@/shell/navigation';
 import { useL2 } from '@/shell/l2-provider';
 import { formatLockInDate, LOCK_IN_EXTENSION_DAYS, lockInEndsOn } from '@l2/domains/challenges/lock-in';
 import { LANGUAGES } from '@l2/domains/learning-profile/languages';
+import { CHALLENGE_CATEGORIES, type ChallengeCategory } from '@l2/domains/challenges/model';
 import { MakeChallenge } from './make-challenge';
 
 const challengesApi = api.domains.learning_plan.challenges_interface;
@@ -25,6 +26,7 @@ export function ChallengeList({ learningProfileId }: { learningProfileId: Id<'le
   const { profile } = useL2();
   const language = profile ? LANGUAGES[profile.learningLanguage].label : 'your language';
   const catalog = useQuery(challengesApi.listChallenges, { learningProfileId, ...date });
+  const [category, setCategory] = useState<ChallengeCategory>();
   const cardStyle = [styles.card, {
     borderColor: colors.dark ? colors.border : colors.border + '99',
     boxShadow: colors.dark ? '0 4px 20px #00000033' : '0 4px 20px #1118270a',
@@ -32,9 +34,19 @@ export function ChallengeList({ learningProfileId }: { learningProfileId: Id<'le
   if (!catalog) return <Label variant="muted">Loading challenges…</Label>;
   const lockedIn = catalog.some(challenge => challenge.status === 'active');
   const ordered = [...catalog].sort((left, right) => Number(right.status === 'active') - Number(left.status === 'active'));
+  const categories = (Object.keys(CHALLENGE_CATEGORIES) as ChallengeCategory[])
+    .filter(key => catalog.some(challenge => challenge.category === key));
+  // The running Challenge stays in view whatever the filter.
+  const shown = category ? ordered.filter(challenge => challenge.category === category || challenge.status === 'active') : ordered;
   return <>
     {!catalog.length && <Label variant="muted">No ready-made challenges for {language} yet. Make one with L2.</Label>}
-    {ordered.map(challenge => <ChallengeCard key={challenge.challengeKey} challenge={challenge} lockedIn={lockedIn}
+    {categories.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}
+      accessibilityRole="tablist" accessibilityLabel="Challenge categories">
+      <FilterChip label="All" selected={!category} onPress={() => setCategory(undefined)} />
+      {categories.map(key => <FilterChip key={key} label={CHALLENGE_CATEGORIES[key]} selected={category === key}
+        onPress={() => setCategory(current => current === key ? undefined : key)} />)}
+    </ScrollView>}
+    {shown.map(challenge => <ChallengeCard key={challenge.challengeKey} challenge={challenge} lockedIn={lockedIn}
       learningProfileId={learningProfileId} style={cardStyle} />)}
     <MakeChallenge learningProfileId={learningProfileId} language={language} lockedIn={lockedIn} />
   </>;
@@ -99,16 +111,17 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
 
   return <Card style={style}>
     <View style={styles.copy}>
-      {(active || challenge.custom) && <Label variant="caption" color={active ? colors.accent : colors.muted} style={styles.kicker}>
-        {[active && 'Locked in', challenge.custom && 'Made with L2'].filter(Boolean).join(' · ')}
-      </Label>}
+      <Label variant="caption" color={active ? colors.accent : colors.muted} style={styles.kicker}>
+        {[active && 'Locked in', CHALLENGE_CATEGORIES[challenge.category], challenge.level, challenge.custom && 'Made with L2']
+          .filter(Boolean).join(' · ')}
+      </Label>
       <Label variant="heading" style={styles.title}>{challenge.title}</Label>
       <Label variant="muted">{challenge.outcome}</Label>
     </View>
     <View style={styles.facts}>
       <Fact Icon={CalendarDays} label={`${challenge.days} days`} />
       <Fact Icon={Clock3} label={`about ${challenge.dailyMinutes} min a day`} />
-      <Fact Icon={Flag} label="final test" />
+      <Fact Icon={Flag} label={challenge.endsWithExam ? 'exam with L2' : 'final test'} />
     </View>
     {challenge.finale && <Label variant="caption">For real: {challenge.finale}</Label>}
     {result && !active && <Label variant="caption" color={challenge.status === 'completed' ? colors.success : colors.muted}>{result}</Label>}
@@ -130,7 +143,8 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
     </View> : confirming === 'start' ? <View style={[styles.confirm, { backgroundColor: colors.accentSurface }]}>
       <Label style={styles.strong}>Lock in until {formatLockInDate(endsOn)}?</Label>
       <Label variant="caption">
-        Each day’s plan becomes this challenge’s block, about {challenge.dailyMinutes} minutes. The final test is due by {formatLockInDate(endsOn)}.
+        Each day’s plan becomes this challenge’s block, about {challenge.dailyMinutes} minutes. {challenge.endsWithExam
+          ? `Then L2 examines you in chat; pass by ${formatLockInDate(endsOn)}.` : `The final test is due by ${formatLockInDate(endsOn)}.`}
         {lockedIn ? ' Your current lock-in stops.' : ''} You can add {LOCK_IN_EXTENSION_DAYS} days once if you need them.
       </Label>
       <View style={styles.footer}>
@@ -145,6 +159,20 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
         onPress={() => { play('interaction.toggle'); setConfirming('start'); }} />
     </View>}
   </Card>;
+}
+
+function FilterChip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const colors = useColors();
+  const play = useInteractionSound();
+  return <Pressable accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected }}
+    onPress={() => { play('interaction.toggle'); onPress(); }}
+    style={({ pressed }) => [styles.chip, {
+      backgroundColor: selected ? colors.accentSoft : colors.card,
+      borderColor: selected ? colors.accent : colors.border,
+      opacity: pressed ? 0.78 : 1,
+    }]}>
+    <Label variant="caption" color={selected ? colors.accent : colors.text} style={styles.chipLabel}>{label}</Label>
+  </Pressable>;
 }
 
 function Fact({ Icon, label }: { Icon: typeof Clock3; label: string }) {
@@ -169,4 +197,7 @@ const styles = StyleSheet.create({
   strong: { fontFamily: 'Inter-SemiBold' },
   confirm: { gap: 8, padding: 14, borderRadius: 14 },
   pill: { borderRadius: 999, minHeight: 36, paddingHorizontal: 14, paddingVertical: 6 },
+  filters: { gap: 8, paddingVertical: 2 },
+  chip: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1 },
+  chipLabel: { fontFamily: 'Inter-SemiBold' },
 });
