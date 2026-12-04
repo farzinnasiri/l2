@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from 'convex/react';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, ArrowRight, BookOpen, Bookmark, ChevronRight } from 'lucide-react-native';
+import { BookOpen, Bookmark, ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
@@ -17,19 +17,10 @@ const empty = {
 } as const;
 type Filter = keyof typeof empty;
 type ReadingId = Id<'digestItems'> | Id<'readingLabPieces'>;
-const pageSize = 20;
+const pageSize = 10;
 
-/** The Readings part of the Library. The screen owns the filter and the import, which sit in its header or dock. */
-export function LibraryReadingsTab({ learningProfileId, filter, onFilter, importing, onImporting, onPageChange }: {
-  learningProfileId: Id<'learningProfiles'>;
-  filter: Filter;
-  onFilter: (filter: Filter) => void;
-  importing: boolean;
-  onImporting: (open: boolean) => void;
-  onPageChange: () => void;
-}) {
-  const router = useRouter();
-  const colors = useColors();
+/** One page of the Library's Readings. The screen keeps the pager in view above the list. */
+export function useLibraryReadings(learningProfileId: Id<'learningProfiles'>, filter: Filter) {
   const [anchors, setAnchors] = useState<ReadingId[]>([]);
   const [shownFilter, setShownFilter] = useState(filter);
   if (shownFilter !== filter) { setShownFilter(filter); setAnchors([]); }
@@ -37,6 +28,28 @@ export function LibraryReadingsTab({ learningProfileId, filter, onFilter, import
     learningProfileId, filter, limit: pageSize + 1, before: anchors.at(-1),
   });
   const page = readings?.slice(0, pageSize);
+  return {
+    page,
+    index: anchors.length,
+    hasNext: (readings?.length ?? 0) > pageSize,
+    turn: (next: number) => {
+      if (next < anchors.length) setAnchors(current => current.slice(0, next));
+      else if (page?.length) setAnchors(current => [...current, page[page.length - 1].id]);
+    },
+  };
+}
+
+/** The Readings part of the Library. The screen owns the filter, the pager and the import, which sit in its header or dock. */
+export function LibraryReadingsTab({ learningProfileId, page, filter, onFilter, importing, onImporting }: {
+  learningProfileId: Id<'learningProfiles'>;
+  page: ReturnType<typeof useLibraryReadings>['page'];
+  filter: Filter;
+  onFilter: (filter: Filter) => void;
+  importing: boolean;
+  onImporting: (open: boolean) => void;
+}) {
+  const router = useRouter();
+  const colors = useColors();
 
   function openReader(id: string, kind?: 'lab') {
     router.push({ pathname: '/reading/[id]', params: { id, kind } });
@@ -69,14 +82,6 @@ export function LibraryReadingsTab({ learningProfileId, filter, onFilter, import
           <ChevronRight size={16} color={colors.muted} />
         </Pressable>
       ))}
-    {(anchors.length > 0 || (readings?.length ?? 0) > pageSize) && <View style={styles.actions}>
-      {anchors.length > 0 && <Button label="Previous page" icon={ArrowLeft} variant="ghost" onPress={() => {
-        setAnchors(current => current.slice(0, -1));
-        onPageChange();
-      }} />}
-      {(readings?.length ?? 0) > pageSize && page && <Button label="Next page" icon={ArrowRight} iconAfter variant="ghost"
-        onPress={() => { setAnchors(current => [...current, page[page.length - 1].id]); onPageChange(); }} />}
-    </View>}
     {FEATURES.READING_IMPORT_ENABLED && <ReadingImport open={importing} learningProfileId={learningProfileId}
       onClose={() => onImporting(false)} onImported={id => {
         onImporting(false);
