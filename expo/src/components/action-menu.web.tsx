@@ -10,7 +10,7 @@ import { Label } from './ui';
 export type { ActionMenuItem, ActionMenuProps } from './action-menu-types';
 
 /** A menu anchored to its trigger. */
-export function ActionMenu({ title, label, items, onSelect, children, disabled }: ActionMenuProps) {
+export function ActionMenu({ title, label, items, onSelect, children, disabled, opensUp }: ActionMenuProps) {
   const colors = useColors();
   const trigger = useRef<ComponentRef<typeof Pressable>>(null);
   const chosen = useRef<string | null>(null);
@@ -21,7 +21,7 @@ export function ActionMenu({ title, label, items, onSelect, children, disabled }
       accessibilityState={{ expanded: open, disabled }} disabled={disabled}
       style={({ pressed }) => ({ opacity: disabled ? 0.45 : pressed ? 0.7 : 1 })}
       onPress={() => trigger.current?.measureInWindow((x, y, width, height) => {
-        setAnchor({ x, y, width, height, align: 'end' });
+        setAnchor(opensUp ? { x, y, width, height, align: 'start', placement: 'above' } : { x, y, width, height, align: 'end' });
         setOpen(true);
       })}>
       {children}

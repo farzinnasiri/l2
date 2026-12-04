@@ -23,6 +23,7 @@ import { createWideEvent } from '@l2/platform/observability/wide-events';
 import { ConversationFocusPicker } from './conversation-focus-picker';
 import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coach-composer';
 import { CoachHistory } from './coach-history';
+import { registerHistoryWorkspace } from './history-handoff';
 import { LanguageGlyphs } from '@/components/language-glyphs';
 import { CoachHome, CoachHomeBackdrop, Suggestion, useCoachHomeData } from './coach-home';
 import { desktopHomeLayout } from './home-layout';
@@ -450,6 +451,18 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     ? { used: roleplay.turnCount, limit: roleplay.maxTurns, finished: roleplay.status === 'completed' }
     : !mode && availability?.accessMode === 'limited' ? availability.limitedChat : undefined;
 
+  const exitToHome = cardSessionSetup ? closeCardSetup
+    : savedMode === 'guided_learning' ? () => void handleExitGuidedLearning(() => selectSession('')) : () => selectSession('');
+  // The desktop sidebar's Session history opens and deletes through this screen while it is in front.
+  const historyHandoff = useRef({ open: selectSession, removed: (id: Id<'coachSessions'>) => { if (id === coachSessionId) selectSession(''); } });
+  useLayoutEffect(() => {
+    historyHandoff.current = { open: selectSession, removed: id => { if (id === coachSessionId) selectSession(''); } };
+  });
+  useEffect(() => {
+    if (!focused) return;
+    return registerHistoryWorkspace({ open: id => historyHandoff.current.open(id), removed: id => historyHandoff.current.removed(id) });
+  }, [focused]);
+
   async function openNewConversation() {
     if (busy || dictating || attachments.busy || creatingConversation.current) return;
     creatingConversation.current = true;
@@ -520,8 +533,8 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         onUtilityOpen={() => setHistoryOpen(false)}
         historyDisabled={Boolean(coachSessionId && (session === undefined || isSupported && turns === undefined))}
         onHistory={() => { if (!busy && !attachments.busy) setHistoryOpen(true); }}
-        onHome={cardSessionSetup ? closeCardSetup : isHome ? undefined : newConversation ? () => void openNewConversation()
-          : savedMode === 'guided_learning' ? () => void handleExitGuidedLearning(() => selectSession('')) : () => selectSession('')} /></View>}
+        onExit={isHome || path === '/chat' ? undefined : exitToHome}
+        onHome={isHome ? undefined : newConversation ? () => void openNewConversation() : exitToHome} /></View>}
       {guidedExitError && <Label color={colors.danger} accessibilityLiveRegion="polite" style={[styles.column, styles.guidedExitError, { backgroundColor: colors.background }]}>Couldn’t pause this lesson. Try again.</Label>}
       {newConversationError && <Label color={colors.danger} accessibilityLiveRegion="polite" style={styles.column}>Couldn’t start a new conversation. Try again.</Label>}
       {cardSessionSetup ? (

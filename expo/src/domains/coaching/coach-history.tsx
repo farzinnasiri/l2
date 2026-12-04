@@ -8,7 +8,7 @@ import type { Id } from '@backend/_generated/dataModel';
 import { Button, Label, useColors } from '@/components/ui';
 import { LANGUAGES } from '@l2/domains/learning-profile/languages';
 import { useL2 } from '@/shell/l2-provider';
-import { Sheet } from '@/components/sheet';
+import { Sheet, type SheetAnchor } from '@/components/sheet';
 import { HomeHeaderOverlay } from './home-header-overlay';
 import { structuredMode, structuredTitles } from './structured-model';
 
@@ -24,13 +24,15 @@ function historyDate(timestamp: number) {
   return date.toDateString() === today.toDateString() ? 'Yesterday' : day.format(date);
 }
 
-export function CoachHistory({ open, learningProfileId, onClose, onOpen, onRemoved, trigger }: {
+export function CoachHistory({ open, learningProfileId, onClose, onOpen, onRemoved, trigger, anchor }: {
   open: boolean;
   learningProfileId: Id<'learningProfiles'>;
   onClose: () => void;
   onOpen: (coachSessionId: Id<'coachSessions'>) => void;
   onRemoved?: (coachSessionId: Id<'coachSessions'>) => void;
   trigger?: RefObject<ComponentRef<typeof View> | null>;
+  /** A popover placed by the caller, such as the desktop sidebar. */
+  anchor?: SheetAnchor;
 }) {
   const colors = useColors();
   const { profile } = useL2();
@@ -41,7 +43,7 @@ export function CoachHistory({ open, learningProfileId, onClose, onOpen, onRemov
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
   const sessions = removed.size ? results.filter(item => !removed.has(item.coachSession.id)) : results;
   // Phones swipe a row to delete it; a pointer gets a delete button beside each row.
-  const swipe = !trigger;
+  const swipe = !trigger && !anchor;
   function remove(id: Id<'coachSessions'>) {
     setRemoved(current => new Set(current).add(id));
     onRemoved?.(id);
@@ -118,6 +120,9 @@ export function CoachHistory({ open, learningProfileId, onClose, onOpen, onRemov
       {status === 'LoadingMore' && <ActivityIndicator accessibilityLabel="Loading more sessions" color={colors.accent} />}
     </View>}
   </>;
+  if (anchor) return <Sheet open={open} anchor={anchor} anchorWidth={380} title="Session history" onClose={onClose} bodyStyle={styles.list} focusClose>
+    {content}
+  </Sheet>;
   return trigger ? <HomeHeaderOverlay kind="history" trigger={trigger} open={open} title="Session history" onClose={onClose}>
     <View style={styles.list}>{content}</View>
   </HomeHeaderOverlay> : <Sheet open={open} variant="adaptive" maxWidth={512} title="Session history" onClose={onClose} bodyStyle={styles.list} sound={false}>

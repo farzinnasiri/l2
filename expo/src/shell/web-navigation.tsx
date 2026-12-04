@@ -1,19 +1,23 @@
 import { Image } from 'expo-image';
 import { usePathname, type Href } from 'expo-router';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useReducedMotion } from 'react-native-reanimated';
 import { Pressable, StyleSheet, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { uiLayout } from '@/theme/layout';
 import { radius, space, type } from '@/theme/tokens';
+import { duration, webEasing } from '@/theme/motion';
 import { startHomeCompanionFlight } from './home-companion-flight';
 import { goToTab, tabForPath, tabs, type TabName } from './navigation';
 import { useUnreadReadings } from './use-unread-readings';
 import { useCoachDock } from './coach-dock';
 import { CoachDockBar } from '@/domains/coaching/coach-dock-bar';
 import { AccountMenu } from './account-menu';
+import { SidebarHistory } from './sidebar-history';
+import { LanguageProfileSwitcher } from '@/domains/learning-profile/language-profile-switcher';
 import { setSidebarCollapsed, useSidebarCollapsed } from './sidebar-state';
 
 const mark = require('../../../public/brand/l2-face-smile-transparent.svg');
@@ -96,6 +100,27 @@ export function WebSidebar({ canExpand }: { canExpand: boolean }) {
   const unread = useUnreadReadings();
   const collapsed = useSidebarCollapsed();
   const expanded = canExpand && !collapsed;
+  const reduceMotion = useReducedMotion();
+  // The width glides between rail and full sidebar; the contents switch layout at
+  // the start and fade back in once there is room, so labels never squeeze mid-way.
+  const [settling, setSettling] = useState(false);
+  const previous = useRef(expanded);
+  useEffect(() => {
+    if (previous.current === expanded) return;
+    previous.current = expanded;
+    if (reduceMotion) return;
+    setSettling(true);
+    // A timer, not animation frames: frames pause in background tabs and would leave the labels hidden.
+    const timer = setTimeout(() => setSettling(false), 32);
+    return () => clearTimeout(timer);
+  }, [expanded, reduceMotion]);
+  const glide = reduceMotion ? undefined : {
+    transitionProperty: 'width', transitionDuration: `${duration.surface}ms`, transitionTimingFunction: webEasing.sheet,
+  } as ViewStyle;
+  const reveal = (settling ? { opacity: 0, transitionDuration: '0ms' } : reduceMotion ? undefined : {
+    opacity: 1, transitionProperty: 'opacity', transitionDuration: `${duration.fast}ms`,
+    transitionDelay: `${duration.surface - duration.fast + 40}ms`, transitionTimingFunction: webEasing.out,
+  }) as ViewStyle | undefined;
   const Toggle = expanded ? PanelLeftClose : PanelLeftOpen;
   const toggle = canExpand && <Pressable {...navItem} accessibilityRole="button"
     accessibilityLabel={expanded ? 'Collapse sidebar' : 'Expand sidebar'} onPress={() => setSidebarCollapsed(expanded)}
@@ -107,7 +132,8 @@ export function WebSidebar({ canExpand }: { canExpand: boolean }) {
       <View accessibilityRole="navigation" accessibilityLabel="Main" style={[styles.sidebar, {
         width: expanded ? uiLayout.sidebarWidth : uiLayout.railWidth, borderColor: colors.border, backgroundColor: colors.card,
         boxShadow: colors.dark ? '0 8px 24px #00000059' : '0 8px 24px #1118270f',
-      } as ViewStyle]}>
+      } as ViewStyle, glide]}>
+        <View style={[styles.sidebarContents, reveal]}>
         <View style={[styles.brand, !expanded && styles.brandRail]}>
           <Image source={mark} style={styles.mark} alt="" accessible={false} />
           {expanded && <Label style={styles.brandLabel}>L2</Label>}
@@ -128,8 +154,14 @@ export function WebSidebar({ canExpand }: { canExpand: boolean }) {
             {expanded && name === 'feed' && <Badge count={unread} inline />}
           </NavLink>;
         })}
+        {/* Desktop keeps these out of every page header: they apply to the whole app. */}
+        <View style={styles.sidebarTools}>
+          <SidebarHistory expanded={expanded} />
+          <LanguageProfileSwitcher appearance={expanded ? 'sidebar' : 'rail'} />
+        </View>
         <View style={[styles.sidebarEnd, { borderColor: colors.border }]}>
           <AccountMenu expanded={expanded} />
+        </View>
         </View>
       </View>
     </View>
@@ -147,8 +179,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill, cursor: 'pointer' } as ViewStyle,
   barLabel: { ...type.micro, fontSize: 10, lineHeight: 12 },
   sidebarSlot: { padding: space.md, paddingRight: 0 },
-  sidebar: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl, padding: space.sm, gap: space.xxs },
-  sidebarEnd: { marginTop: 'auto', paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
+  sidebar: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl, padding: space.sm, overflow: 'hidden' },
+  sidebarContents: { flex: 1, gap: space.xxs },
+  sidebarTools: { marginTop: 'auto', paddingBottom: space.xs, gap: space.xxs },
+  sidebarEnd: { paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
   brand: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.sm, marginBottom: space.sm },
   brandRail: { justifyContent: 'center', paddingLeft: 0, marginBottom: 0 },
   mark: { width: 30, height: 30 },

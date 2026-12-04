@@ -22,4 +22,6 @@ export type ActionMenuProps = {
   /** The visible trigger. It must not handle presses itself. */
   children: ReactNode;
   disabled?: boolean;
+  /** Browsers: open upward from a trigger near the bottom edge, such as the sidebar foot. */
+  opensUp?: boolean;
 };

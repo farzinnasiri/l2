@@ -3,7 +3,8 @@ import { useClerk } from '@clerk/expo';
 import { router, useFocusEffect } from 'expo-router';
 import { ArrowRight, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, House, Inbox, ListChecks, LogOut, Newspaper, Plus, Settings } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { LANGUAGES } from '@l2/domains/learning-profile/languages';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { HeaderButton, Label, PressableScale, useColors } from '@/components/ui';
@@ -39,9 +40,11 @@ function todayTone(colors: Palette, ready: boolean, progress: number, celebratin
   return { fill: colors.card, ink: colors.text, ring: colors.muted };
 }
 
-export function CoachHomeHeader({ onBack, data, now, availability, onHistory, historyDisabled, onHome, onUtilityOpen, historyTrigger, conversationLabel, completion, turnStatus, newConversation, onSettings }: {
+export function CoachHomeHeader({ onBack, onExit, data, now, availability, onHistory, historyDisabled, onHome, onUtilityOpen, historyTrigger, conversationLabel, completion, turnStatus, newConversation, onSettings }: {
   /** A pushed conversation: show a back control where the language control sits on Home. */
   onBack?: () => void;
+  /** Something shown in place of Home's welcome: wide windows offer Back to it. */
+  onExit?: () => void;
   data: HomeData | null | undefined;
   now: number;
   availability?: CoachAvailability;
@@ -59,6 +62,8 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
   const colors = useColors();
   const play = useInteractionSound();
   const { compact } = useLayoutClass();
+  // Desktop browsers keep language and Session history in the sidebar, so the header stays quiet.
+  const sidebarTools = Platform.OS === 'web' && !compact;
   const { user, profile, learningProfileId } = useL2();
   const lockIn = useLockIn(learningProfileId ?? undefined);
   const { signOut } = useClerk();
@@ -166,7 +171,9 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
             strokeDasharray={[ringCircumference, ringCircumference]} strokeDashoffset={ringCircumference * (1 - progress)}
             strokeLinecap="round" transform="rotate(-90 16 16)" />}
         </Svg>
-        {complete ? <Check size={12} color={tone.ink} /> : <ListChecks size={12} color={tone.ink} />}
+        {complete ? <Check size={12} color={tone.ink} /> : sidebarTools
+          ? <Text style={styles.ringFlag} accessibilityLabel={LANGUAGES[profile.learningLanguage].label}>{LANGUAGES[profile.learningLanguage].flag}</Text>
+          : <ListChecks size={12} color={tone.ink} />}
       </View>
       <Text style={[styles.todayLabel, !compact && styles.todayLabelWide, { color: tone.ink }]}>{dayLabel}</Text>
       {ready && <Text style={[styles.count, !compact && styles.countWide, { color: tone.ink, opacity: 0.72 }]}>{done} of {total}</Text>}
@@ -251,6 +258,7 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
   </>;
 
   const back = onBack && <HeaderButton icon={ChevronLeft} label="Back" onPress={onBack} />;
+  const wideBack = back || (onExit && <HeaderButton icon={ChevronLeft} label="Back to Home" onPress={onExit} />);
   // On a phone a conversation shown in Home needs its way out where the hand expects it.
   const leave = back || (onHome && <HeaderButton icon={HomeIcon} label={homeLabel} onPress={onHome} />);
   const header = compact ? <View style={styles.header}>
@@ -260,17 +268,17 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
     {avatar}
   </View> : <View style={[styles.header, styles.headerWide]}>
     <View style={styles.side}>
-      {back}
+      {wideBack}
       {/* Wide windows keep the account at the foot of the sidebar. */}
-      {!back && <LanguageProfileSwitcher />}
+      {!wideBack && !sidebarTools && <LanguageProfileSwitcher />}
       {FEATURES.CALENDAR_GATED_ACCESS_ENABLED && <HeaderButton ref={scheduleTrigger} icon={CalendarClock} label="View practice times"
         disabled={availability === undefined} onPress={() => open('schedule')} />}
     </View>
     {today}
     <View style={[styles.side, styles.right]}>
       {inbox}
-      <HeaderButton ref={historyTrigger} icon={Clock3} label="Session history" disabled={historyDisabled} onPress={onHistory} />
-      {onHome && <HeaderButton icon={HomeIcon} label={homeLabel} onPress={onHome} accented={!newConversation} />}
+      {!sidebarTools && <HeaderButton ref={historyTrigger} icon={Clock3} label="Session history" disabled={historyDisabled} onPress={onHistory} />}
+      {onHome && (newConversation || !wideBack) && <HeaderButton icon={HomeIcon} label={homeLabel} onPress={onHome} accented={!newConversation} />}
     </View>
   </View>;
 
@@ -338,6 +346,7 @@ const styles = StyleSheet.create({
   count: { ...type.label, fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   countWide: { fontSize: 16, lineHeight: 20 },
   ring: { justifyContent: 'center', alignItems: 'center' },
+  ringFlag: { fontSize: 13, lineHeight: 16 },
   avatarImage: { width: '100%', height: '100%' },
   badge: { position: 'absolute', top: -3, right: -3, minWidth: 20, paddingHorizontal: 4, borderWidth: 2, borderRadius: radius.pill, alignItems: 'center' },
   badgeText: { ...type.micro, fontSize: 10, lineHeight: 14 },
