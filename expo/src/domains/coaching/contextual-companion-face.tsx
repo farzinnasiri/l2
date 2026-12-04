@@ -8,6 +8,7 @@ import type { L2Expression } from "@l2/platform/sensory/model";
 import type { L2CompanionAnchor } from "@l2/platform/sensory/l2-face/companion-position";
 import { CoachFace } from "./coach-face";
 import { uiLayout } from "@/theme/layout";
+import { useContentInset } from "@/shell/sidebar-state";
 import { desktopCompanionSize, useCompanionAnchor } from "./companion-anchor";
 
 export function ContextualCompanionFace({ label, expression, open, onPress, onClose, docked = false,
@@ -19,9 +20,11 @@ export function ContextualCompanionFace({ label, expression, open, onPress, onCl
   trigger?: RefObject<ComponentRef<typeof View> | null>;
   children?: (anchor: L2CompanionAnchor) => ReactNode;
 }) {
-  const { width, height } = useWindowDimensions();
+  const { width: windowWidth, height } = useWindowDimensions();
+  // The face is placed inside the content area, which starts after the desktop sidebar.
+  const width = windowWidth - useContentInset();
   const focused = useIsFocused();
-  const compact = width < 640;
+  const compact = windowWidth < 640;
   const size = compact ? mobileSize : desktopCompanionSize;
   const mobileTop = Math.max(132, height * 0.323);
   // Tab screens on iOS and phone browsers dock the coach above the tab bar

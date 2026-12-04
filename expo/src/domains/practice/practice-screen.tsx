@@ -527,10 +527,10 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   const retry = run.retry;
   return (
     <View style={styles.workspace}>
-      {/* Practice takes the whole window, so it carries its own way back. */}
-      <View style={styles.setupBar}><HeaderButton icon={ChevronLeft} label="Back" onPress={() => goBack('/explore')} /></View>
       <PracticeSetup everydayEnabled={!!journey} subtitle={resolveAdaptivePhrase("practice.chooseReviewStyle", language, proficiency).text}
-        onStart={(options) => void begin(options)}>
+        onStart={(options) => void begin(options)}
+        // Practice takes the whole window, so it carries its own way back.
+        header={<View style={styles.setupBar}><HeaderButton icon={ChevronLeft} label="Back" onPress={() => goBack('/explore')} /></View>}>
         {saved && <Button label={saved.run.phase === 'summary' ? 'View last Practice results' : 'Resume Practice'}
           variant="secondary" onPress={() => resume(saved)} />}
         {!!run.message && <Label color={colors.danger} accessibilityLiveRegion="polite">{run.message}</Label>}

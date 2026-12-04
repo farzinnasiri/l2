@@ -83,7 +83,7 @@ export function TermRow({ term, wide, onFavorite, onDelete }: {
   const deleteLabel = term.catalogTrack === "everyday_1000" ? `Remove ${term.term} from Library` : `Delete ${term.term}`;
   const catalogBand = term.catalogTrack === "everyday_1000" && term.catalogPriority
     ? everydayBand(term.catalogPriority).label : null;
-  const labels = (catalogBand || !!term.labels?.length) && <View style={[styles.labels, wide && styles.labelsInline]} pointerEvents="none">
+  const labels = (catalogBand || !!term.labels?.length) && <View style={styles.labels} pointerEvents="none">
     {catalogBand && <Text numberOfLines={1} pointerEvents="none"
       style={[styles.tag, { color: p.accent, backgroundColor: p.accent + "14", borderColor: p.accent + "33" }]}>
       Everyday 1000 · {catalogBand}
@@ -136,13 +136,13 @@ export function TermRow({ term, wide, onFavorite, onDelete }: {
                 </Animated.View>}
                 <Text accessibilityRole="header" aria-level={3} accessibilityLanguage={term.language} {...Platform.OS === "web" && { lang: term.language }}
                   style={[styles.title, wide && styles.titleWide, { color: p.text }]}>{term.term}</Text>
+                {/* Phone rows have no room for tags; the word's page lists its labels. */}
                 {wide && labels}
               </View>
               <Text pointerEvents="none" style={[styles.meaning, wide && styles.meaningWide, { color: p.muted }]}>
                 {term.meanings[0]?.translation || "No translation"}
                 {term.meanings.length > 1 && <Text style={{ fontSize: 12, color: p.accent }}>{`  +${term.meanings.length - 1} more`}</Text>}
               </Text>
-              {!wide && labels}
             </View>
             <View style={[styles.actions, wide && styles.actionsWide]} pointerEvents="box-none">
               {wide && <View style={styles.status} pointerEvents="none" aria-hidden>
@@ -178,9 +178,9 @@ const styles = StyleSheet.create({
   titleWide: { fontSize: 16, lineHeight: 22 },
   meaning: { fontFamily: "Inter-Regular", fontSize: 14, lineHeight: 20 },
   meaningWide: { fontSize: 14, lineHeight: 20 },
-  labels: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4, marginTop: 6 },
-  labelsInline: { marginTop: 0, marginLeft: 4, flexShrink: 1 },
-  tag: { fontFamily: "Inter-SemiBold", fontSize: 11, lineHeight: 16, maxWidth: "100%",
+  // Tags share the word's line and give way first, so a long phrase keeps its room.
+  labels: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: 4, flexShrink: 100, minWidth: 0, overflow: "hidden" },
+  tag: { flexShrink: 1, minWidth: 0, fontFamily: "Inter-SemiBold", fontSize: 11, lineHeight: 16, maxWidth: "100%",
     paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: "transparent" },
   actions: { flexDirection: "row", alignItems: "center", gap: 4 },
   actionsWide: { gap: 12 },

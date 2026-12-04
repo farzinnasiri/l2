@@ -16,6 +16,7 @@ import { motionTiming } from '@/theme/motion';
 import { coachSurfaceScopeKey } from '@l2/domains/l2-presence/model';
 import { CoachComposer, type ComposerHandle } from './coach-composer';
 import { CoachTurns, LatestCoachTurn, coachLayout, useCoachTranscript } from './coach-transcript';
+import { useContentInset } from '@/shell/sidebar-state';
 import { desktopCompanionAnchor } from './companion-anchor';
 import { dismissCoachSurface, useCoachSurface, type SurfaceRequest } from './surface-handoff';
 import { useCoachConversation, type TurnInput } from './use-coach-conversation';
@@ -31,6 +32,7 @@ export function SurfaceCoachHost() {
   const { learningProfileId } = useL2();
   const path = usePathname();
   const { width, height } = useWindowDimensions();
+  const inset = useContentInset();
   const lastLocation = useRef({ path, learningProfileId });
   useLayoutEffect(() => {
     const previous = lastLocation.current;
@@ -46,8 +48,13 @@ export function SurfaceCoachHost() {
     (path.startsWith('/term/') && kind === 'term') || (path === '/practice' && kind === 'practice') || (path === '/life' && kind === 'life'));
   return <ContextualCoachPanel key={`${learningProfileId}:${coachSurfaceScopeKey(active.request.surface)}`}
     learningProfileId={learningProfileId} open={active.open} request={active.request}
-    docked={docked} anchor={anchored ? desktopCompanionAnchor(width, height, docked) : undefined}
+    docked={docked} anchor={anchored ? contentAnchor(desktopCompanionAnchor(width - inset, height, docked), inset) : undefined}
     onClose={() => dismissCoachSurface()} />;
+}
+
+// The face sits inside the content area; this panel covers the whole window.
+function contentAnchor<T extends { left: number }>(anchor: T, inset: number): T {
+  return { ...anchor, left: anchor.left + inset };
 }
 
 // Shared panel used by Reader's anchored companion and by contextual actions in other domains.

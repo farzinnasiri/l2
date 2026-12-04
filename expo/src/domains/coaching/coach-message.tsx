@@ -148,8 +148,10 @@ function CoachPhraseSelector({ text, open, onClose, onClosed, onSelect }: {
   </Sheet>;
 }
 
-export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar, compact, waitingLabel = 'L2 is replying', children, ...selection }: {
-  mine?: boolean; content?: string; images?: PendingTurn['previews']; thinking?: boolean; failed?: boolean; hideAvatar?: boolean; compact?: boolean; waitingLabel?: string; children?: ReactNode;
+export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar, compact, waitingLabel = 'L2 is replying', trailing, children, ...selection }: {
+  mine?: boolean; content?: string; images?: PendingTurn['previews']; thinking?: boolean; failed?: boolean; hideAvatar?: boolean; compact?: boolean; waitingLabel?: string;
+  /** Sits at the end of the text when it fits there, and on its own line when it doesn't. */
+  trailing?: ReactNode; children?: ReactNode;
 } & CoachSelectionOptions) {
   const colors = useColors();
   const reduced = useReducedMotion();
@@ -174,7 +176,10 @@ export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar
     {activeImage && <Sheet open title={activeImage.name} variant="dialog" onClose={() => setActiveImage(null)}>
       <Image source={activeImage.uri} alt={activeImage.name} contentFit="contain" style={styles.fullImage} />
     </Sheet>}
-    {!!content && <SelectableCoachText text={content} {...selection}>{text}</SelectableCoachText>}
+    {trailing ? <View style={styles.trailingRow}>
+      {!!content && <View style={styles.trailingText}><SelectableCoachText text={content} {...selection}>{text}</SelectableCoachText></View>}
+      {trailing}
+    </View> : !!content && <SelectableCoachText text={content} {...selection}>{text}</SelectableCoachText>}
     {thinking && <View accessible accessibilityRole="progressbar" accessibilityLabel={waitingLabel} accessibilityLiveRegion="polite"
       style={[styles.thinking, compact && styles.compactThinking]}>
       {[0, 1, 2].map(index => <Animated.View key={index} style={[styles.dot, { backgroundColor: colors.muted },
@@ -201,17 +206,19 @@ export function MessageBubble({ message, hideAvatar, onTranslate, onCardLaunch, 
     </View>;
   }
   return <TurnBubble mine={mine} content={message.content} hideAvatar={hideAvatar} {...selection}
-    images={images}>
+    images={images} trailing={!mine && !ui && !!message.content.trim()
+      && <CoachReplyActions inline text={message.content} language={selection.language} allowTranslate onTranslate={onTranslate} />}>
     {ui?.kind === 'phrase_pack' && <PhrasePackCard messageId={message._id} pack={ui.pack} />}
     {ui?.kind === 'phrase_pack_gathering' && <View style={styles.loading} accessibilityLiveRegion="polite">
       <ActivityIndicator color={colors.accent} size="small" />
       <Label variant="muted">Gathering phrases for {ui.place}…</Label>
     </View>}
-    {!mine && !ui && !!message.content.trim() && <CoachReplyActions text={message.content} language={selection.language} allowTranslate onTranslate={onTranslate} />}
   </TurnBubble>;
 }
 
-export function CoachReplyActions({ text, translation: supplied, allowTranslate = false, onTranslate, speedControls, onExplain, language }: {
+export function CoachReplyActions({ text, translation: supplied, allowTranslate = false, onTranslate, speedControls, onExplain, language, inline = false }: {
+  /** Sits beside the text in a TurnBubble's trailing slot rather than under it. */
+  inline?: boolean;
   text: string; translation?: string; language?: LanguageCode; allowTranslate?: boolean; onTranslate?: () => void; speedControls?: boolean; onExplain?: () => void;
 }) {
   const colors = useColors();
@@ -243,7 +250,7 @@ export function CoachReplyActions({ text, translation: supplied, allowTranslate 
       {failed ? 'Couldn’t translate this reply. Tap Translate to try again.' : translation}
     </Text>}
     {Platform.OS === 'web' && <style href="l2-coach-reply-actions" precedence="default">{replyActionsWebCss}</style>}
-    <View {...(Platform.OS === 'web' ? { dataSet: { coachReplyActions: '' } } : {})} style={[styles.tools, Platform.OS === 'web' && {
+    <View {...(Platform.OS === 'web' ? { dataSet: { coachReplyActions: '' } } : {})} style={[styles.tools, inline && styles.toolsInline, Platform.OS === 'web' && {
       '--reply-action-accent': colors.accent, '--reply-action-focus': colors.focus + '99',
     } as ViewStyle]}>
       {FEATURES.TTS_ENABLED && profile && <PronunciationButton text={text} language={language ?? profile.learningLanguage}
@@ -356,7 +363,10 @@ const styles = StyleSheet.create({
   fullImage: { width: '100%', height: 420, maxHeight: '100%' },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   translation: { paddingTop: 5, fontSize: 14, lineHeight: 20, width: 0, minWidth: '100%' },
+  trailingRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
+  trailingText: { flexShrink: 1, minWidth: 0 },
   tools: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', marginLeft: -6, marginTop: 6, marginBottom: -6, gap: 4 },
+  toolsInline: { marginTop: 0, marginBottom: 0 },
   explainTarget: { marginLeft: 'auto' },
   translateTarget: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   thinking: { minHeight: 26, flexDirection: 'row', alignItems: 'center', gap: 4 },
