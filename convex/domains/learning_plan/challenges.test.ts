@@ -341,7 +341,7 @@ it("gives a Challenge restarted the same day a fresh block, and archives a remov
   }));
   await start(custom.challengeKey);
   await expect(learner.mutation(challenges.removeCustom, { learningProfileId: dated.learningProfileId, challengeKey: custom.challengeKey }))
-    .rejects.toThrow("Stop this lock-in first");
+    .rejects.toThrow("Stop your current challenge first");
   await learner.mutation(challenges.stop, { ...dated, challengeKey: custom.challengeKey });
   await learner.mutation(challenges.removeCustom, { learningProfileId: dated.learningProfileId, challengeKey: custom.challengeKey });
   expect(await t.run((ctx) => ctx.db.query("customChallenges").unique())).toMatchObject({ status: "archived" });

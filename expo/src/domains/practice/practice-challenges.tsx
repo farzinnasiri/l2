@@ -20,12 +20,14 @@ const challengesApi = api.domains.learning_plan.challenges_interface;
 const PREVIEW = 4;
 type Challenge = FunctionReturnType<typeof challengesApi.listChallenges>[number];
 
-/** The Challenges a learner can lock in to, then making one with L2. The active one comes first. */
 /**
- * The Challenges to lock in to. With `limit` it is a short preview that links
- * to the full, filterable list on the Practice tab.
+ * The Challenges a learner can start, then making one with L2; the running one
+ * comes first. With `limit` it is a short preview that opens the full,
+ * filterable list (`onSeeAll`). `onDone` closes that list once a Challenge starts.
  */
-export function ChallengeList({ learningProfileId, limit }: { learningProfileId: Id<'learningProfiles'>; limit?: number }) {
+export function ChallengeList({ learningProfileId, limit, onSeeAll, onDone }: {
+  learningProfileId: Id<'learningProfiles'>; limit?: number; onSeeAll?: () => void; onDone?: () => void;
+}) {
   const colors = useColors();
   const date = useLearningDate();
   const { profile } = useL2();
@@ -56,7 +58,7 @@ export function ChallengeList({ learningProfileId, limit }: { learningProfileId:
         onPress={() => setCategory(current => current === key ? undefined : key)} />)}
     </ScrollView>}
     {shown.map(challenge => <ChallengeCard key={challenge.challengeKey} challenge={challenge} lockedIn={lockedIn}
-      learningProfileId={learningProfileId} style={cardStyle} />)}
+      learningProfileId={learningProfileId} style={cardStyle} onDone={onDone} />)}
     {!limit && preview && filtered.length > preview && <Pressable accessibilityRole="button" onPress={() => setExpanded(true)}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.seeAll, {
         borderColor: colors.border, backgroundColor: pressed || hovered ? colors.mutedSurface : 'transparent',
@@ -64,21 +66,22 @@ export function ChallengeList({ learningProfileId, limit }: { learningProfileId:
       <Label style={styles.seeAllLabel}>Show all {filtered.length} challenges</Label>
       <ChevronDown size={16} color={colors.muted} />
     </Pressable>}
-    {limit ? catalog.length > limit && <Pressable accessibilityRole="link" onPress={() => goToTab('/explore')}
+    {limit ? catalog.length > limit && onSeeAll && <Pressable accessibilityRole="button" onPress={onSeeAll}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.seeAll, {
         borderColor: colors.border, backgroundColor: pressed || hovered ? colors.mutedSurface : 'transparent',
       }]}>
-      <Label style={styles.seeAllLabel}>See all {catalog.length} challenges in Practice</Label>
+      <Label style={styles.seeAllLabel}>Browse all {catalog.length} challenges</Label>
       <ArrowRight size={16} color={colors.muted} />
     </Pressable> : <MakeChallenge learningProfileId={learningProfileId} language={language} lockedIn={lockedIn} />}
   </>;
 }
 
-function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
+function ChallengeCard({ challenge, lockedIn, learningProfileId, style, onDone }: {
   challenge: Challenge;
   lockedIn: boolean;
   learningProfileId: Id<'learningProfiles'>;
   style: StyleProp<ViewStyle>;
+  onDone?: () => void;
 }) {
   const colors = useColors();
   const play = useInteractionSound();
@@ -100,10 +103,11 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
     try {
       await start({ learningProfileId, ...date, challengeKey: challenge.challengeKey });
       play('notification.success');
-      goToTab('/plan');
+      if (onDone) onDone();
+      else goToTab('/plan');
     } catch (cause) {
       play('notification.error');
-      setError(cause instanceof ConvexError && typeof cause.data === 'string' ? cause.data : 'Couldn’t start this lock-in. Try again.');
+      setError(cause instanceof ConvexError && typeof cause.data === 'string' ? cause.data : 'Couldn’t start this challenge. Try again.');
     } finally {
       pending.current = false;
       setBusy(false);
@@ -134,7 +138,7 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
   return <Card style={style}>
     <View style={styles.copy}>
       <Label variant="caption" color={active ? colors.accent : colors.muted} style={styles.kicker}>
-        {[active && 'Locked in', CHALLENGE_CATEGORIES[challenge.category], challenge.level, challenge.custom && 'Made with L2']
+        {[active && 'Current challenge', CHALLENGE_CATEGORIES[challenge.category], challenge.level, challenge.custom && 'Made with L2']
           .filter(Boolean).join(' · ')}
       </Label>
       <Label variant="heading" style={styles.title}>{challenge.title}</Label>
@@ -153,7 +157,7 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
       <Label variant="caption" style={styles.footerText}>
         {challenge.metCount} of {challenge.stepCount} steps{challenge.endsOn ? ` · ends ${formatLockInDate(challenge.endsOn)}` : ''}
       </Label>
-      <Button label="Open today’s block" variant="secondary" style={styles.pill} onPress={() => goToTab('/plan')} />
+      <Button label="Open today’s block" variant="secondary" style={styles.pill} onPress={() => onDone ? onDone() : goToTab('/plan')} />
     </View> : confirming === 'remove' ? <View style={[styles.confirm, { backgroundColor: colors.mutedSurface }]}>
       <Label style={styles.strong}>Remove this challenge?</Label>
       <Label variant="caption">
@@ -164,14 +168,14 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
         <Button label="Keep it" variant="ghost" disabled={busy} onPress={() => setConfirming(undefined)} />
       </View>
     </View> : confirming === 'start' ? <View style={[styles.confirm, { backgroundColor: colors.accentSurface }]}>
-      <Label style={styles.strong}>Lock in until {formatLockInDate(endsOn)}?</Label>
+      <Label style={styles.strong}>Start this challenge? It runs until {formatLockInDate(endsOn)}.</Label>
       <Label variant="caption">
         Each day’s plan becomes this challenge’s block, about {challenge.dailyMinutes} minutes. {challenge.endsWithExam
           ? `Then L2 examines you in chat; pass by ${formatLockInDate(endsOn)}.` : `The final test is due by ${formatLockInDate(endsOn)}.`}
-        {lockedIn ? ' Your current lock-in stops.' : ''} You can add {LOCK_IN_EXTENSION_DAYS} days once if you need them.
+        {lockedIn ? ' Your current challenge stops.' : ''} You can add {LOCK_IN_EXTENSION_DAYS} days once if you need them.
       </Label>
       <View style={styles.footer}>
-        <Button label={busy ? 'Starting…' : 'Lock in'} disabled={busy} onPress={() => { void lockIn(); }} />
+        <Button label={busy ? 'Starting…' : 'Start'} disabled={busy} onPress={() => { void lockIn(); }} />
         <Button label="Not now" variant="ghost" disabled={busy} onPress={() => setConfirming(undefined)} />
       </View>
     </View> : <View style={styles.footer}>

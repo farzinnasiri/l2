@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { LanguageProfileSwitcher } from '@/domains/learning-profile/language-profile-switcher';
 import { uiLayout } from '@/theme/layout';
-import { space, type } from '@/theme/tokens';
+import { space, type, useLayoutClass } from '@/theme/tokens';
 import { Label, useColors } from './ui';
 import { LanguageGlyphs } from './language-glyphs';
 
@@ -22,11 +22,13 @@ export function CollectionPaper({ glyphs = true }: { glyphs?: boolean }) {
 export function CollectionHeader({ title, actions, width = uiLayout.collectionWidth - 2 * uiLayout.mobileGutter }: {
   title: string; actions?: ReactNode; /** The width of the content below, without its gutters, so the title lines up with it. */ width?: number;
 }) {
+  const { compact } = useLayoutClass();
   return <View style={[styles.bar, { maxWidth: width + 2 * uiLayout.mobileGutter }]}>
     <Label variant="title" style={styles.title}>{title}</Label>
     <View style={styles.actions}>
       {actions}
-      <LanguageProfileSwitcher />
+      {/* Desktop browsers switch language from the sidebar. */}
+      {(Platform.OS !== 'web' || compact) && <LanguageProfileSwitcher />}
     </View>
   </View>;
 }

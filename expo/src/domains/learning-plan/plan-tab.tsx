@@ -1,24 +1,23 @@
 import { Image } from 'expo-image';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type { Id } from '@backend/_generated/dataModel';
 import { CollectionHeader, CollectionPaper } from '@/components/collection-header';
 import { Label, useColors } from '@/components/ui';
-import { useL2 } from '@/shell/l2-provider';
-import { LANGUAGES } from '@l2/domains/learning-profile/languages';
+import { Sheet } from '@/components/sheet';
 import { uiLayout } from '@/theme/layout';
 import { radius, space, useLayoutClass } from '@/theme/tokens';
 import { ChallengeList } from '@/domains/practice/practice-challenges';
 import { LanguageLevelCard, WeekProgress, type LearningOverview } from './learning-progress';
-import { LockInCard, useLockIn, type LockIn } from './lock-in-card';
+import { LockInCard, useLockIn } from './lock-in-card';
 import { TodayActivities } from './today-activities';
 
 /**
- * The Plan tab. During a lock-in it is the Challenge: the deadline, the path,
- * and today's block. Without one it is maintenance: a light daily plan, the
- * Language Battery, and the challenges to lock in to next.
- * See docs/product/lock-in-challenges.md.
+ * The Plan tab, and the one home for Challenges. During a Challenge it shows
+ * the deadline, the path and today's block. Without one it is a light daily
+ * plan, the Language Battery, and a few Challenges to start next; the full
+ * catalogue opens in a sheet. See docs/product/lock-in-challenges.md.
  */
 export function PlanTab({ learningProfileId, overview, onAddTime }: {
   learningProfileId: Id<'learningProfiles'>;
@@ -26,21 +25,18 @@ export function PlanTab({ learningProfileId, overview, onAddTime }: {
   onAddTime: () => void;
 }) {
   const { wide } = useLayoutClass();
-  const { profile } = useL2();
-  const language = profile ? LANGUAGES[profile.learningLanguage].label : 'language';
   const lockIn = useLockIn(learningProfileId);
+  const [browsing, setBrowsing] = useState(false);
   const lockedIn = lockIn?.status === 'active';
   const loaded = overview && lockIn !== undefined;
-  const lockInCard = lockIn ? <LockInCard learningProfileId={learningProfileId} lockIn={lockIn} /> : null;
+  const lockInCard = lockIn ? <LockInCard learningProfileId={learningProfileId} lockIn={lockIn} compact={!wide}
+    onChooseChallenge={() => setBrowsing(true)} /> : null;
   const todayWork = overview && lockIn !== undefined ? <>
-    <TodaySummary overview={overview} lockIn={lockedIn ? lockIn : null} />
+    <TodaySummary overview={overview} />
     <TodayActivities learningProfileId={learningProfileId} overview={overview} onAddTime={onAddTime} />
   </> : null;
-  const challenges = lockIn !== undefined && !lockedIn && <Section title="Lock in">
-    <Label variant="muted" style={styles.sectionIntro}>
-      Daily practice keeps your {language} warm. Learning happens in a lock-in: a few days, a daily block, a deadline and a final test.
-    </Label>
-    <ChallengeList learningProfileId={learningProfileId} limit={3} />
+  const challenges = lockIn !== undefined && !lockedIn && <Section title="Challenges">
+    <ChallengeList learningProfileId={learningProfileId} limit={3} onSeeAll={() => setBrowsing(true)} />
   </Section>;
   const stats = <>
     {/* During a lock-in the deadline is the pressure; the battery is for maintenance. */}
@@ -64,6 +60,11 @@ export function PlanTab({ learningProfileId, overview, onAddTime }: {
         </>}
       </View>
     </ScrollView>
+    <Sheet open={browsing} title="Challenges" variant="adaptive" maxWidth={640} onClose={() => setBrowsing(false)}>
+      <View style={styles.catalogue}>
+        <ChallengeList learningProfileId={learningProfileId} onDone={() => setBrowsing(false)} />
+      </View>
+    </Sheet>
   </View>;
 }
 
@@ -75,7 +76,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Today's landscape with the day's count, in the light of the learner's hour. */
-export function TodaySummary({ overview, lockIn }: { overview: LearningOverview; lockIn: LockIn | null }) {
+export function TodaySummary({ overview }: { overview: LearningOverview }) {
   const colors = useColors();
   const { compact } = useLayoutClass();
   const plan = overview.plan;
@@ -111,7 +112,7 @@ export function TodaySummary({ overview, lockIn }: { overview: LearningOverview;
       <View style={styles.summaryCopy}>
         <Label style={styles.day}>{day}</Label>
         <Label variant="caption">{!ready ? 'Getting today ready' : progress >= 1 ? 'You’re done for today'
-          : `${total - done} ${total - done === 1 ? 'activity' : 'activities'} to go`}{lockIn ? '' : ' · maintenance'}</Label>
+          : `${total - done} ${total - done === 1 ? 'activity' : 'activities'} to go`}</Label>
       </View>
     </View>
   </View>;
@@ -127,7 +128,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, minWidth: 0, gap: space.xl },
   section: { gap: space.sm },
   sectionTitle: { fontFamily: 'Inter-SemiBold', paddingHorizontal: space.xs },
-  sectionIntro: { paddingHorizontal: space.xs },
+  catalogue: { gap: space.sm },
   summary: { minHeight: 152, borderWidth: 1, borderRadius: radius.lg, overflow: 'hidden' },
   landscape: { position: 'absolute', width: '100%', aspectRatio: 3, bottom: 0, left: 0 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.lg },

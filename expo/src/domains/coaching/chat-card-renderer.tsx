@@ -221,7 +221,7 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
           : running ? <>
             <Confirmation>Locked in</Confirmation>
             {onCardLaunch && <Button label="Open today’s block" onPress={() => launch({})} />}
-          </> : active ? <Button label="Start lock-in" disabled={!canApply || !catalog} onPress={primary} />
+          </> : active ? <Button label="Start challenge" disabled={!canApply || !catalog} onPress={primary} />
             : ended ? <Label variant="caption">{progress?.status === 'expired' ? 'Time ran out' : 'Stopped'} · start it again from Practice</Label> : null}
       </>;
       break;

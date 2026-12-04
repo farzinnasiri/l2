@@ -8,7 +8,6 @@ import { Label, useColors } from '@/components/ui';
 import { HomeHeaderOverlay } from '@/domains/coaching/home-header-overlay';
 import { goToTab } from '@/shell/navigation';
 import { radius, space } from '@/theme/tokens';
-import { useLockIn } from './lock-in-card';
 import { TodaySummary } from './plan-tab';
 import { TodayActivities } from './today-activities';
 import { useLearningDate } from './use-learning-clock';
@@ -26,13 +25,12 @@ export function TodayIsland({ open, learningProfileId, trigger, onClose }: {
   const colors = useColors();
   const date = useLearningDate();
   const overview = useQuery(api.domains.learning_plan.interface.getOverview, { learningProfileId, ...date });
-  const lockIn = useLockIn(learningProfileId);
   const after = useRef<(() => void) | null>(null);
   const then = (action: () => void) => { after.current = action; onClose(); };
   return <HomeHeaderOverlay kind="today" trigger={trigger} open={open} title="Today" onClose={onClose}
     onClosed={() => { const action = after.current; after.current = null; action?.(); }}>
-    {overview && lockIn !== undefined ? <View style={styles.body}>
-      <TodaySummary overview={overview} lockIn={lockIn?.status === 'active' ? lockIn : null} />
+    {overview ? <View style={styles.body}>
+      <TodaySummary overview={overview} />
       <TodayActivities learningProfileId={learningProfileId} overview={overview} onNavigate={then} />
       <Pressable accessibilityRole="link" onPress={() => then(() => goToTab('/plan'))}
         style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.plan, {

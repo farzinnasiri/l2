@@ -602,7 +602,7 @@ const swapActivity = mutation({
     if (!activity || activity.learningProfileId !== learningProfile._id) throw new ConvexError("Activity not found");
     if (activity.status !== "pending" && activity.status !== "in_progress" && activity.status !== "blocked") throw new ConvexError("Only an unfinished Activity can be swapped");
     if (activity.activityId === EVERYDAY_1000_ACTIVITY_ID) throw new ConvexError("The Everyday 1000 Activity follows the active Journey");
-    if (activity.slotKind === "fixed_commitment") throw new ConvexError("This activity is part of your lock-in");
+    if (activity.slotKind === "fixed_commitment") throw new ConvexError("This activity is part of your challenge");
     const plan = await ctx.db.get(activity.planId);
     if (!plan) throw new ConvexError("Learning Plan not found");
     const freeSwap = activity.status === "blocked";

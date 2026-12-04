@@ -239,8 +239,8 @@ export const extend = mutation({
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     validatedLocalDate(args.localDate, assertTimeZone(args.timeZone), Date.now());
     const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
-    if (!enrollment || enrollmentStatus(enrollment) !== "active") throw new ConvexError("This lock-in isn't active");
-    if (enrollment.extendedAt !== undefined) throw new ConvexError("This lock-in was already extended");
+    if (!enrollment || enrollmentStatus(enrollment) !== "active") throw new ConvexError("This challenge isn't running");
+    if (enrollment.extendedAt !== undefined) throw new ConvexError("This challenge was already extended");
     const now = Date.now();
     const endsOn = addDays(enrollment.endsOn, LOCK_IN_EXTENSION_DAYS);
     await ctx.db.patch(enrollment._id, { endsOn, extendedAt: now, revision: enrollment.revision + 1, updatedAt: now });
@@ -310,7 +310,7 @@ export const setFinaleDone = mutation({
     const challenge = enrollment && await enrollmentChallenge(ctx, enrollment);
     if (!enrollment || !challenge?.finale) throw new ConvexError("This challenge has no finale");
     const effective = enrollmentStatus(enrollment);
-    if (effective !== "active" && effective !== "completed") throw new ConvexError("This lock-in has ended");
+    if (effective !== "active" && effective !== "completed") throw new ConvexError("This challenge has ended");
     const now = Date.now();
     await ctx.db.patch(enrollment._id, {
       finaleDoneAt: args.done ? now : undefined, revision: enrollment.revision + 1, updatedAt: now,
@@ -333,7 +333,7 @@ export const removeCustom = mutation({
     const row = await customChallengeRow(ctx, learningProfile._id, args.challengeKey);
     if (!row) return null;
     const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
-    if (enrollment && enrollmentStatus(enrollment) === "active") throw new ConvexError("Stop this lock-in first");
+    if (enrollment && enrollmentStatus(enrollment) === "active") throw new ConvexError("Stop your current challenge first");
     // A draft never ran, so it goes. A saved one is archived so past results can still be shown.
     if (row.status === "draft" || !enrollment) await ctx.db.delete(row._id);
     else await ctx.db.patch(row._id, { status: "archived", updatedAt: Date.now() });

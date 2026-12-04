@@ -125,10 +125,10 @@ export function MakeChallenge({ learningProfileId, language, lockedIn }: {
       </View>
       {error ? <Label color={colors.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
       <Label variant="caption">
-        Each day’s plan becomes this challenge’s block until {formatLockInDate(endsOn)}.{lockedIn ? ' Your current lock-in stops.' : ''}
+        Each day’s plan becomes this challenge’s block until {formatLockInDate(endsOn)}.{lockedIn ? ' Your current challenge stops.' : ''}
       </Label>
       <View style={styles.actions}>
-        <Button label={busy === 'start' ? 'Starting…' : `Lock in until ${formatLockInDate(endsOn)}`} disabled={!!busy}
+        <Button label={busy === 'start' ? 'Starting…' : `Start · runs until ${formatLockInDate(endsOn)}`} disabled={!!busy}
           onPress={() => void lockIn(draft)} />
         <Button label={busy === 'discard' ? 'Removing…' : 'Try another goal'} variant="ghost" disabled={!!busy}
           onPress={() => void discard(draft)} />

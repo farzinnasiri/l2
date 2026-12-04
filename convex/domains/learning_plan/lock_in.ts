@@ -427,13 +427,13 @@ export async function ensureLockInDay(ctx: MutationCtx, plan: Doc<"masteryPlans"
 export async function keepGoing(ctx: MutationCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
   const active = await activeLockIn(ctx, learningProfileId);
   const plan = await planForDate(ctx, learningProfileId, localDate);
-  if (!active || !plan) throw new ConvexError("No lock-in today");
+  if (!active || !plan) throw new ConvexError("No challenge today");
   const live = await liveLearningPlanActivities(ctx, plan._id);
   if (live.some((activity) => isLockInActivity(activity.activityId) && activity.status !== "completed")) {
     throw new ConvexError("Finish today's block first");
   }
   const step = active.challenge.steps.find((item) => item.stepKey === active.enrollment.currentStepKey);
-  if (!step) throw new ConvexError("This lock-in is finished");
+  if (!step) throw new ConvexError("This challenge is finished");
   await insertStepBlock(ctx, plan, { challenge: active.challenge, step, cycle: 1, lightDay: false });
 }
 

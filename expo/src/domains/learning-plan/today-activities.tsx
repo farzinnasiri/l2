@@ -189,9 +189,8 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   const activities = plan?.activities.filter(activity => activity.launchKind !== 'catch_up') ?? [];
   const locked = (item: Activity) => activityLocked(item, availability);
   const block = activities.filter(item => item.lockIn);
-  // The lock-in card above already says how many minutes are left today.
   const groups = [
-    { id: 'lock_in', label: 'Lock-in block', activities: block },
+    { id: 'lock_in', label: 'Your challenge', activities: block },
     ...[
       { id: 'anytime', label: profile ? resolveAdaptivePhrase('plan.anytime', profile.learningLanguage, profile.proficiencyLevel).text : 'Anytime' },
       { id: 'coach_window', label: 'With L2' },
@@ -234,7 +233,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
     </Pressable>
     <View style={[styles.row, { justifyContent: 'space-between' }]}>
       <Text accessibilityRole="header" aria-level={3}
-        style={[styles.strong, island && styles.sectionHeading, { color: island ? p.muted : p.text }]}>Today’s plan</Text>
+        style={[styles.strong, island && styles.sectionHeading, { color: p.text }]}>Today’s plan</Text>
       {presentation === 'page' && plan && !shouldEnsure &&
         <Label variant="caption">{plan.completedCount} of {plan.totalCount} completed</Label>}
     </View>
@@ -350,8 +349,8 @@ const styles = StyleSheet.create({
   outsideDetail: { fontSize: 11, lineHeight: 16 },
   add: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 14, borderRadius: 18 },
   addLabel: { fontFamily: 'Inter-Bold', fontSize: 12 },
-  sectionHeading: { fontFamily: 'Inter-SemiBold', fontSize: 11, letterSpacing: .22, paddingHorizontal: 2 },
-  groupLabel: { fontFamily: 'Inter-SemiBold', fontSize: 11, lineHeight: 15, paddingHorizontal: 2 },
+  sectionHeading: { fontFamily: 'Inter-SemiBold', fontSize: 17, lineHeight: 22, paddingHorizontal: 2 },
+  groupLabel: { fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 16, paddingHorizontal: 2, textTransform: 'uppercase', letterSpacing: .5 },
   commitmentIntro: { alignItems: 'flex-start', gap: 12 },
   commitmentIcon: { width: 28, height: 28, borderRadius: 14, marginTop: 2 },
   commitmentDetail: { fontSize: 12, lineHeight: 16, marginTop: 4 },
