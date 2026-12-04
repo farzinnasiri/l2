@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { LinearTransition } from "react-native-reanimated";
-import { BookOpen, Languages, List, Plus, Search, SlidersHorizontal, Sparkle, Star, X } from "lucide-react-native";
+import { ArrowLeft, ArrowRight, BookOpen, Languages, List, Plus, Search, SlidersHorizontal, Sparkle, Star, X } from "lucide-react-native";
 import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useConvexAuth, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "@backend/_generated/api";
@@ -11,7 +11,7 @@ import { resolveAdaptivePhrase, type AdaptiveCopyId } from "@l2/domains/learning
 import type { OmnipresentCoachPrompt } from "@l2/domains/l2-presence/model";
 import { captureEverydayJourneyInteraction } from "@l2/domains/vocabulary/client/everyday-journey-observability";
 import { localDateContext } from "@l2/platform/local-date";
-import { Card, HeaderButton, Label, Screen, useColors } from "@/components/ui";
+import { Button, Card, HeaderButton, Label, Screen, useColors } from "@/components/ui";
 import { ActionMenu } from "@/components/action-menu";
 import { CollectionHeader, CollectionPaper } from "@/components/collection-header";
 import { useL2 } from "@/shell/l2-provider";
@@ -124,9 +124,7 @@ function LibrarySections({ section }: { section: Section }) {
         style={({ pressed }) => [styles.section, {
           backgroundColor: selected ? p.accentSoft : p.card, borderColor: selected ? p.accent + "55" : p.border, opacity: pressed ? .8 : 1,
         }]}>
-        <View style={[styles.sectionIcon, { backgroundColor: selected ? p.accent : p.mutedSurface }]}>
-          <Icon size={18} color={selected ? p.onAccent : p.muted} />
-        </View>
+        <View style={styles.sectionIcon}><Icon size={16} color={selected ? p.accent : p.muted} /></View>
         <Text numberOfLines={1} style={[styles.sectionLabel, { color: selected ? p.onAccentSoft : p.text }]}>{label}</Text>
       </Pressable>;
     })}
@@ -196,6 +194,18 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
       || latestTerm.meanings.some(meaning => meaning.translation.toLowerCase().includes(normalizedSearch)));
   const displayTerms = showLatest ? [latestTerm, ...terms] : terms;
   const loading = !cached && !showLatest && status === "LoadingFirstPage";
+  // Wide screens page through words like Readings; phones keep scrolling.
+  const [paging, setPaging] = useState({ key: cacheKey, page: 0 });
+  const page = paging.key === cacheKey ? paging.page : 0;
+  const paged = wide;
+  const pageStart = page * PAGE_SIZE;
+  const shownTerms = paged ? displayTerms.slice(pageStart, pageStart + PAGE_SIZE) : displayTerms;
+  const hasNextPage = displayTerms.length > pageStart + PAGE_SIZE || status === "CanLoadMore";
+  function turnPage(next: number) {
+    if (next > page && displayTerms.length <= (next + 1) * PAGE_SIZE && status === "CanLoadMore") loadMore(PAGE_SIZE);
+    setPaging({ key: cacheKey, page: next });
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }
 
   useEffect(() => {
     if (status !== "LoadingFirstPage" && (results.length || status === "Exhausted")) libraryCache.set(cacheKey, results);
@@ -339,7 +349,7 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
           {!docks && <HeaderButton icon={Plus} label="Add a word or phrase" onPress={openAdd} />}
         </>} />
         <LibrarySections section="words" />
-        <Animated.FlatList ref={list} data={loading ? [] : displayTerms} keyExtractor={term => term._id}
+        <Animated.FlatList ref={list} data={loading ? [] : shownTerms} keyExtractor={term => term._id}
           itemLayoutAnimation={rowLayout}
           style={styles.screen} contentContainerStyle={[styles.listContent, searching && { paddingBottom: 96 }]}
           keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentInsetAdjustmentBehavior="automatic"
@@ -358,13 +368,18 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
           </View>}
           onViewableItemsChanged={trackViewable}
           onEndReachedThreshold={0.6}
-          onEndReached={() => { if (status === "CanLoadMore") loadMore(querySearch || activeTab !== "all" ? 60 : PAGE_SIZE); }}
+          onEndReached={() => { if (!paged && status === "CanLoadMore") loadMore(querySearch || activeTab !== "all" ? 60 : PAGE_SIZE); }}
           ListEmptyComponent={loading ? undefined : <View style={styles.empty}>
             {activeTab === "favorites" && <Star size={32} color={p.muted} />}
             <Label variant="heading">{copy(activeTab === "favorites" ? "library.emptyFavoritesTitle" : "library.emptyTermsTitle")}</Label>
             {activeTab === "favorites" && <Label variant="muted" style={{ textAlign: "center" }}>{copy("library.emptyFavoritesBody")}</Label>}
           </View>}
-          ListFooterComponent={status === "LoadingMore" ? <ActivityIndicator style={styles.more} color={p.muted} /> : undefined} />
+          ListFooterComponent={status === "LoadingMore" && shownTerms.length < PAGE_SIZE ? <ActivityIndicator style={styles.more} color={p.muted} />
+            : paged && !loading && (page > 0 || hasNextPage) ? <View style={styles.pager}>
+              <Button label="Previous page" icon={ArrowLeft} variant="ghost" disabled={page === 0} onPress={() => turnPage(page - 1)} />
+              <Label variant="caption">Page {page + 1}</Label>
+              <Button label="Next page" icon={ArrowRight} iconAfter variant="ghost" disabled={!hasNextPage} onPress={() => turnPage(page + 1)} />
+            </View> : undefined} />
         {!modalOpen && FEATURES.OMNIPRESENT_COACH_AI_ENABLED && (
           <TermCompanion label="Ask L2 about your words" onPress={openCompanion} suspended={searching} />
         )}
@@ -468,10 +483,10 @@ const styles = StyleSheet.create({
   listHeader: { gap: space.md, paddingTop: space.md, paddingBottom: space.md },
   sections: { flexDirection: "row", gap: space.sm, paddingTop: space.xs },
   // Tiles take the width their names need, so neither name is cut off.
-  section: { flexGrow: 1, flexBasis: "auto", minHeight: 52, flexDirection: "row", alignItems: "center", gap: space.sm,
-    paddingHorizontal: space.sm, borderRadius: radius.lg, borderWidth: 1 },
-  sectionIcon: { width: 32, height: 32, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
-  sectionLabel: { ...type.label, flexShrink: 1 },
+  section: { flexGrow: 1, flexBasis: "auto", minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm,
+    paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1 },
+  sectionIcon: { alignItems: "center", justifyContent: "center" },
+  sectionLabel: { ...type.label, fontSize: 14, flexShrink: 1 },
   activeRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingHorizontal: uiLayout.mobileGutter },
   menuTrigger: { width: 44, height: 44, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
   searchBoxDocked: { minHeight: 52, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg },
@@ -489,6 +504,8 @@ const styles = StyleSheet.create({
   row: { paddingHorizontal: uiLayout.mobileGutter },
   rowGap: { height: space.sm },
   more: { paddingVertical: space.lg },
+  pager: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm,
+    paddingHorizontal: uiLayout.mobileGutter, paddingTop: space.lg },
   skeleton: { height: 76, borderRadius: radius.lg },
   empty: { padding: space.xxl, gap: 10, alignItems: "center" },
   notice: { position: "absolute", alignSelf: "center", bottom: space.xl, maxWidth: "90%" },

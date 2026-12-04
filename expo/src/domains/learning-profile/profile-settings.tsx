@@ -64,7 +64,6 @@ export function ProfileSummary({ profile, user, onEdit, onReadingInterests }: {
     </Card>
     <Card style={[summaryStyles.panel, panelTone]}>
       <SummaryRow label="Name" value={name} onEdit={() => onEdit('name')} />
-      <SummaryRow label="Email" value={user?.email ?? 'Not available'} />
       <SummaryRow label="Born" value={user?.birthYear?.toString() ?? ''} onEdit={() => onEdit('birthYear')} />
       <SummaryRow label="Learning" value={`${language.flag} ${language.label}`} onEdit={() => onEdit('language')} />
       <SummaryRow label="Proficiency" value={proficiencyDefinition(profile.proficiencyLevel)?.title ?? 'Not selected'} onEdit={() => onEdit('proficiencyLevel')} />

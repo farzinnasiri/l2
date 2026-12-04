@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import type { FunctionReturnType } from 'convex/server';
-import { CalendarDays, Clock3, Flag } from 'lucide-react-native';
+import { ArrowRight, CalendarDays, Clock3, Flag } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { api } from '@backend/_generated/api';
@@ -20,7 +20,11 @@ const challengesApi = api.domains.learning_plan.challenges_interface;
 type Challenge = FunctionReturnType<typeof challengesApi.listChallenges>[number];
 
 /** The Challenges a learner can lock in to, then making one with L2. The active one comes first. */
-export function ChallengeList({ learningProfileId }: { learningProfileId: Id<'learningProfiles'> }) {
+/**
+ * The Challenges to lock in to. With `limit` it is a short preview that links
+ * to the full, filterable list on the Practice tab.
+ */
+export function ChallengeList({ learningProfileId, limit }: { learningProfileId: Id<'learningProfiles'>; limit?: number }) {
   const colors = useColors();
   const date = useLearningDate();
   const { profile } = useL2();
@@ -37,10 +41,11 @@ export function ChallengeList({ learningProfileId }: { learningProfileId: Id<'le
   const categories = (Object.keys(CHALLENGE_CATEGORIES) as ChallengeCategory[])
     .filter(key => catalog.some(challenge => challenge.category === key));
   // The running Challenge stays in view whatever the filter.
-  const shown = category ? ordered.filter(challenge => challenge.category === category || challenge.status === 'active') : ordered;
+  const filtered = category ? ordered.filter(challenge => challenge.category === category || challenge.status === 'active') : ordered;
+  const shown = limit ? filtered.slice(0, limit) : filtered;
   return <>
     {!catalog.length && <Label variant="muted">No ready-made challenges for {language} yet. Make one with L2.</Label>}
-    {categories.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}
+    {!limit && categories.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}
       accessibilityRole="tablist" accessibilityLabel="Challenge categories">
       <FilterChip label="All" selected={!category} onPress={() => setCategory(undefined)} />
       {categories.map(key => <FilterChip key={key} label={CHALLENGE_CATEGORIES[key]} selected={category === key}
@@ -48,7 +53,13 @@ export function ChallengeList({ learningProfileId }: { learningProfileId: Id<'le
     </ScrollView>}
     {shown.map(challenge => <ChallengeCard key={challenge.challengeKey} challenge={challenge} lockedIn={lockedIn}
       learningProfileId={learningProfileId} style={cardStyle} />)}
-    <MakeChallenge learningProfileId={learningProfileId} language={language} lockedIn={lockedIn} />
+    {limit ? catalog.length > limit && <Pressable accessibilityRole="link" onPress={() => goToTab('/explore')}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.seeAll, {
+        borderColor: colors.border, backgroundColor: pressed || hovered ? colors.mutedSurface : 'transparent',
+      }]}>
+      <Label style={styles.seeAllLabel}>See all {catalog.length} challenges in Practice</Label>
+      <ArrowRight size={16} color={colors.muted} />
+    </Pressable> : <MakeChallenge learningProfileId={learningProfileId} language={language} lockedIn={lockedIn} />}
   </>;
 }
 
@@ -123,8 +134,9 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
       <Fact Icon={Clock3} label={`about ${challenge.dailyMinutes} min a day`} />
       <Fact Icon={Flag} label={challenge.endsWithExam ? 'exam with L2' : 'final test'} />
     </View>
-    {challenge.finale && <Label variant="caption">For real: {challenge.finale}</Label>}
-    {result && !active && <Label variant="caption" color={challenge.status === 'completed' ? colors.success : colors.muted}>{result}</Label>}
+    {/* Until a confirmation opens, the finale and result sit beside the action instead of on rows of their own. */}
+    {challenge.finale && (active || confirming) && <Label variant="caption">For real: {challenge.finale}</Label>}
+    {result && !active && confirming && <Label variant="caption" color={challenge.status === 'completed' ? colors.success : colors.muted}>{result}</Label>}
     {error ? <Label color={colors.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
     {active ? <View style={styles.footer}>
       <Label variant="caption" style={styles.footerText}>
@@ -152,9 +164,12 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style }: {
         <Button label="Not now" variant="ghost" disabled={busy} onPress={() => setConfirming(undefined)} />
       </View>
     </View> : <View style={styles.footer}>
+      <View style={styles.footerText}>
+        {challenge.finale && <Label variant="caption">For real: {challenge.finale}</Label>}
+        {result && <Label variant="caption" color={challenge.status === 'completed' ? colors.success : colors.muted}>{result}</Label>}
+      </View>
       {challenge.custom ? <Button label="Remove" variant="ghost" style={styles.pill} disabled={busy}
         onPress={() => setConfirming('remove')} /> : null}
-      <View style={styles.fill} />
       <Button label={challenge.status === 'available' ? 'Start' : 'Start again'} variant="secondary" style={styles.pill}
         onPress={() => { play('interaction.toggle'); setConfirming('start'); }} />
     </View>}
@@ -184,14 +199,16 @@ function Fact({ Icon, label }: { Icon: typeof Clock3; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 20, padding: 20, gap: 12 },
+  seeAll: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    paddingHorizontal: 16, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, cursor: 'pointer' } as ViewStyle,
+  seeAllLabel: { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 20 },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 16, gap: 10 },
   copy: { gap: 4 },
   kicker: { fontFamily: 'Inter-SemiBold', textTransform: 'uppercase', letterSpacing: .6, fontSize: 11 },
   title: { fontSize: 16, lineHeight: 22 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-  fill: { flex: 1, minWidth: 0 },
   // Wraps the button below it rather than squeezing the date onto two lines.
   footerText: { flexGrow: 1, flexShrink: 1, flexBasis: 220 },
   strong: { fontFamily: 'Inter-SemiBold' },

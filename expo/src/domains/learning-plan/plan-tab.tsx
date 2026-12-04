@@ -30,34 +30,38 @@ export function PlanTab({ learningProfileId, overview, onAddTime }: {
   const language = profile ? LANGUAGES[profile.learningLanguage].label : 'language';
   const lockIn = useLockIn(learningProfileId);
   const lockedIn = lockIn?.status === 'active';
-  const today = overview && lockIn !== undefined ? <View style={styles.section}>
-    {lockIn && <LockInCard learningProfileId={learningProfileId} lockIn={lockIn} />}
+  const loaded = overview && lockIn !== undefined;
+  const lockInCard = lockIn ? <LockInCard learningProfileId={learningProfileId} lockIn={lockIn} /> : null;
+  const todayWork = overview && lockIn !== undefined ? <>
     <TodaySummary overview={overview} lockIn={lockedIn ? lockIn : null} />
     <TodayActivities learningProfileId={learningProfileId} overview={overview} onAddTime={onAddTime} />
-  </View> : <Label variant="muted">Loading today’s plan…</Label>;
+  </> : null;
   const challenges = lockIn !== undefined && !lockedIn && <Section title="Lock in">
     <Label variant="muted" style={styles.sectionIntro}>
       Daily practice keeps your {language} warm. Learning happens in a lock-in: a few days, a daily block, a deadline and a final test.
     </Label>
-    <ChallengeList learningProfileId={learningProfileId} />
+    <ChallengeList learningProfileId={learningProfileId} limit={3} />
   </Section>;
   const stats = <>
     {/* During a lock-in the deadline is the pressure; the battery is for maintenance. */}
     {overview && !lockedIn && <WeekProgress overview={overview} />}
     {overview && <LanguageLevelCard level={overview.level} />}
   </>;
-  // On a phone the challenges come straight after today; on a wide screen the
-  // short stats sit above the long challenge list so they stay in view.
-  const progress = wide ? <>{stats}{challenges}</> : <>{challenges}{stats}</>;
+  const loading = <Label variant="muted">Loading today’s plan…</Label>;
+  // Wide: today's work and progress on the left; the Challenge, or what to lock
+  // in to next, on the right, so neither column runs on alone. Phones read top down.
   return <View style={styles.screen}>
     <CollectionPaper />
     <CollectionHeader title="Plan" width={wide ? WIDE_LANE : uiLayout.collectionWidth} />
     <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       <View style={[styles.lane, wide && styles.wideLane]}>
-        {wide ? <>
-          <View style={styles.column}>{today}</View>
-          <View style={styles.column}>{progress}</View>
-        </> : <>{today}{progress}</>}
+        {!loaded ? loading : wide ? <>
+          <View style={styles.column}><View style={styles.section}>{todayWork}</View>{stats}</View>
+          <View style={styles.column}>{lockInCard}{challenges}</View>
+        </> : <>
+          <View style={styles.section}>{lockInCard}{todayWork}</View>
+          {challenges}{stats}
+        </>}
       </View>
     </ScrollView>
   </View>;
@@ -71,7 +75,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Today's landscape with the day's count, in the light of the learner's hour. */
-function TodaySummary({ overview, lockIn }: { overview: LearningOverview; lockIn: LockIn | null }) {
+export function TodaySummary({ overview, lockIn }: { overview: LearningOverview; lockIn: LockIn | null }) {
   const colors = useColors();
   const { compact } = useLayoutClass();
   const plan = overview.plan;

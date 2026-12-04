@@ -3,7 +3,7 @@ import { useIsFocused, useLocalSearchParams, useNavigation, usePathname, usePrev
 import { Bookmark, BookOpen, Images, Pencil, X } from 'lucide-react-native';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import {
-  ActivityIndicator, AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View,
+  ActivityIndicator, AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle,
 } from 'react-native';
 import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
 import Animated, { FadeOut } from 'react-native-reanimated';
@@ -657,26 +657,20 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         </Animated.View>
       </Animated.View>}
       {portal}
-      <Sheet open={toolsOpen} title="Bring into this talk" variant="adaptive" anchor={toolsAnchor} anchorWidth={290} onClose={() => setToolsOpen(false)}
+      <Sheet open={toolsOpen} title="Bring into this talk" variant="adaptive" anchor={toolsAnchor} anchorWidth={340} onClose={() => setToolsOpen(false)}
         onClosed={() => {
           if (!openFocusAfterTools.current) return;
           openFocusAfterTools.current = false;
           setFocusPickerOpen(true);
         }}>
-        {canAttach && <View style={styles.actions}>
-          <Images size={18} color={colors.muted} />
-          <Button label="Add images" variant="ghost" disabled={attachments.images.length >= 4 || attachments.busy}
-            onPress={() => { setToolsOpen(false); void attachments.pick(); }} />
-          <Label variant="caption">JPEG, PNG, or WebP. Up to 4.</Label>
-        </View>}
-        {showFocusPicker && <View style={styles.actions}>
-          <Bookmark size={18} color={colors.muted} />
-          <Button label="Choose Conversation Focus" variant="ghost" onPress={() => {
+        {canAttach && <ToolRow Icon={Images} title="Add images" detail="JPEG, PNG or WebP. Up to 4."
+          disabled={attachments.images.length >= 4 || attachments.busy}
+          onPress={() => { setToolsOpen(false); void attachments.pick(); }} />}
+        {showFocusPicker && <ToolRow Icon={Bookmark} title="Choose a Conversation Focus" detail="Bring in some of your words or a reading."
+          onPress={() => {
             openFocusAfterTools.current = true;
             setToolsOpen(false);
-          }} />
-          <Label variant="caption">Bring in some of your words or a reading.</Label>
-        </View>}
+          }} />}
       </Sheet>
       {focusReadingOpen && activeFocus?.kind === 'reading' && coachSessionId && <FocusedReading
         profileId={learningProfileId} sessionId={coachSessionId} focus={activeFocus}
@@ -936,7 +930,28 @@ function ConversationFocus({ coachSessionId, focus, allowed, busy, onChange, onO
 
 const welcomeExit = FadeOut.duration(motionTiming('fast').duration);
 
+/** One choice in the composer's + menu: icon, name, and what it brings in. */
+function ToolRow({ Icon, title, detail, disabled, onPress }: {
+  Icon: typeof Images; title: string; detail: string; disabled?: boolean; onPress: () => void;
+}) {
+  const colors = useColors();
+  return <Pressable accessibilityRole="button" accessibilityHint={detail} disabled={disabled} onPress={onPress}
+    style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.toolRow, {
+      backgroundColor: pressed || hovered ? colors.mutedSurface : 'transparent', opacity: disabled ? 0.45 : 1,
+    }]}>
+    <View style={[styles.toolIcon, { backgroundColor: colors.accentSoft }]}><Icon size={18} color={colors.accent} /></View>
+    <View style={styles.toolCopy}>
+      <Label style={styles.toolTitle}>{title}</Label>
+      <Label variant="caption">{detail}</Label>
+    </View>
+  </Pressable>;
+}
+
 const styles = StyleSheet.create({
+  toolRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 12, cursor: 'pointer' } as ViewStyle,
+  toolIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  toolCopy: { flex: 1, minWidth: 0, gap: 2 },
+  toolTitle: { fontFamily: 'Inter-SemiBold', fontSize: 15, lineHeight: 20 },
   fill: { flex: 1 },
   column: { width: '100%', maxWidth: 672, alignSelf: 'center', paddingHorizontal: 16 },
   desktopHomeColumn: { flexGrow: 1, maxWidth: desktopHomeLayout.contentWidth + 32 },

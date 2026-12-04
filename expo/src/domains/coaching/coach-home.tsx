@@ -480,7 +480,8 @@ const styles = StyleSheet.create({
   restingSpeech: { maxWidth: 360 },
   greeting: { textAlign: 'center', fontFamily: 'Inter-Bold', fontSize: 22, lineHeight: 28, letterSpacing: -.6 },
   desktopGreeting: { fontSize: 30, lineHeight: 36, letterSpacing: -1.1, maxWidth: 720 },
-  upNext: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, paddingRight: 12, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth },
+  // Grows to the height of the Capture and Add time column beside it on desktop.
+  upNext: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, paddingRight: 12, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth },
   upNextLabel: { fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 16 },
   upNextCopy: { flex: 1, minWidth: 0, gap: 1 },
   upNextIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

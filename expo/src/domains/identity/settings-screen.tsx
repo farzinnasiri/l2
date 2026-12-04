@@ -17,6 +17,9 @@ import type { CoachScheduleDraft } from '@l2/domains/coach-access/model';
 import { AppearancePicker } from '@/components/appearance-picker';
 import { type Appearance } from '@/theme/appearance';
 import { Button, IconButton, Label, Waiting, useColors } from '@/components/ui';
+import { CollectionPaper } from '@/components/collection-header';
+import { uiLayout } from '@/theme/layout';
+import { radius, space, type } from '@/theme/tokens';
 import { ScheduleSetupFields, schedulePageTitle, type SchedulePage } from '@/domains/learning-profile/schedule-fields';
 import { EditProfileSection, ProfileSummary } from '@/domains/learning-profile/profile-settings';
 import { ReadingInterestFields, VoiceFields } from '@/domains/learning-profile/profile-fields';
@@ -147,16 +150,19 @@ function SettingsContent({ requestedEdit, overlay }: {
   const accountChanged = mode !== storedMode || accent !== storedColor || sound !== storedSound;
   const profileChanged = !!profile && (voice !== storedVoice || speed !== storedSpeed);
   const activePalette = colors;
+  // Wide screens get a page like the other tabs: the same paper, title and
+  // section tiles, in the collection lane. Phones keep the compact panel.
+  const page = !overlay && width >= 640;
 
-  return <View style={[styles.frame, { backgroundColor: activePalette.background }]}>
-      <View style={[styles.panel, !overlay && width >= 640 && { borderWidth: 1, borderRadius: 20, backgroundColor: activePalette.background },
-        { borderColor: activePalette.border }]}>
-        <View style={[styles.header, width < 640 && overlay && styles.headerCompact]}>
-          <Label variant="heading" style={width < 640 && overlay ? styles.headingCompact : undefined}>{editingInterests ? 'Topics to read about' : 'Settings'}</Label>
-          <View style={styles.close}><IconButton icon={X} label="Close Settings" size={16} disabled={busy} onPress={close} /></View>
+  return <View style={[styles.frame, { backgroundColor: activePalette.background }, page && styles.framePage]}>
+      {page && <CollectionPaper glyphs={false} />}
+      <View style={[styles.panel, page && styles.panelPage]}>
+        <View style={[styles.header, width < 640 && overlay && styles.headerCompact, page && styles.headerPage]}>
+          <Label variant="heading" style={page ? styles.headingPage : width < 640 && overlay ? styles.headingCompact : undefined}>{editingInterests ? 'Topics to read about' : 'Settings'}</Label>
+          <View style={page ? undefined : styles.close}><IconButton icon={X} label="Close Settings" size={16} disabled={busy} onPress={close} /></View>
         </View>
         {!editingInterests && <View accessibilityRole="tablist" accessibilityLabel="Settings panels"
-          style={[styles.tabs, { backgroundColor: activePalette.mutedSurface }]}>
+          style={page ? styles.sections : [styles.tabs, { backgroundColor: activePalette.mutedSurface }]}>
           {tabs.map(({ id, label, icon: Icon }, index) => (
             <Pressable key={id} ref={node => { tabButtons.current[id] = node; }}
               accessibilityRole="tab" accessibilityState={{ selected: tab === id, disabled: busy }}
@@ -170,10 +176,13 @@ function SettingsContent({ requestedEdit, overlay }: {
                 setTab(next);
                 tabButtons.current[next]?.focus();
               } }}
-              style={({ pressed }) => [styles.tab, width >= 640 && styles.tabWide, tab === id && styles.tabSelected, { backgroundColor: tab === id ? activePalette.background : 'transparent',
+              style={({ pressed }) => page ? [styles.section, {
+                backgroundColor: tab === id ? colors.accentSoft : colors.card, borderColor: tab === id ? colors.accent + '55' : colors.border,
+                opacity: pressed ? .8 : 1 }] : [styles.tab, width >= 640 && styles.tabWide, tab === id && styles.tabSelected, { backgroundColor: tab === id ? activePalette.background : 'transparent',
                 opacity: pressed ? 0.7 : 1 }]}>
-              <Icon size={width >= 640 ? 14 : 16} color={tab === id ? activePalette.text : activePalette.muted} />
-              <Label style={[styles.tabLabel, width >= 640 && styles.tabLabelWide]} color={tab === id ? activePalette.text : activePalette.muted}>{label}</Label>
+              <Icon size={page ? 16 : width >= 640 ? 14 : 16} color={tab === id ? page ? colors.accent : activePalette.text : activePalette.muted} />
+              <Label style={page ? styles.sectionLabel : [styles.tabLabel, width >= 640 && styles.tabLabelWide]}
+                color={tab === id ? page ? colors.onAccentSoft : activePalette.text : page ? activePalette.text : activePalette.muted}>{label}</Label>
             </Pressable>
           ))}
         </View>}
@@ -413,6 +422,14 @@ const styles = StyleSheet.create({
   headingCompact: { marginTop: 10 },
   handle: { position: 'absolute', top: 8, alignSelf: 'center', width: 40, height: 6, borderRadius: 3, opacity: .25 },
   close: { position: 'absolute', top: 10, right: -14 },
+  framePage: { justifyContent: 'flex-start' },
+  panelPage: { maxWidth: uiLayout.collectionWidth, maxHeight: '100%', paddingHorizontal: uiLayout.mobileGutter },
+  headerPage: { minHeight: 64, paddingTop: space.md, paddingBottom: space.sm, gap: space.md },
+  headingPage: { ...type.display, flex: 1 },
+  sections: { flexDirection: 'row', gap: space.sm, paddingTop: space.xs },
+  section: { flexGrow: 1, flexBasis: 'auto', minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm,
+    paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1 },
+  sectionLabel: { ...type.label, fontSize: 14 },
   tabs: { flexDirection: 'row', alignItems: 'center', minHeight: 48, borderRadius: 12, padding: 4, gap: 2 },
   tab: { flex: 1, paddingVertical: 6, gap: 2, minHeight: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   tabWide: { flexDirection: 'row', gap: 6 },

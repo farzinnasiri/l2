@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useClerk } from '@clerk/expo';
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowRight, CalendarClock, Check, ChevronLeft, ChevronRight, Clock3, House, Inbox, ListChecks, LogOut, Newspaper, Plus, Settings } from 'lucide-react-native';
+import { ArrowRight, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, House, Inbox, ListChecks, LogOut, Newspaper, Plus, Settings } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -18,6 +18,7 @@ import { readingsHref, goToTab } from '@/shell/navigation';
 import { useL2 } from '@/shell/l2-provider';
 import { batteryColor } from '@/domains/learning-plan/learning-progress';
 import { lockInDayLabel, useLockIn } from '@/domains/learning-plan/lock-in-card';
+import { TodayIsland } from '@/domains/learning-plan/today-island';
 import { duration, easing, enter, exit } from '@/theme/motion';
 import { control, radius, space, type, useLayoutClass } from '@/theme/tokens';
 import type { CoachAvailability, HomeData } from './coach-home';
@@ -62,6 +63,8 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
   const lockIn = useLockIn(learningProfileId ?? undefined);
   const { signOut } = useClerk();
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [todayOpen, setTodayOpen] = useState(false);
+  const todayTrigger = useRef<ComponentRef<typeof View>>(null);
   const afterPanel = useRef<(() => void) | null>(null);
   const profileTrigger = useRef<ComponentRef<typeof View>>(null);
   const scheduleTrigger = useRef<ComponentRef<typeof View>>(null);
@@ -80,7 +83,7 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
       withTiming(0, { duration: duration.fast, easing: easing.inOut })));
     return () => { cancelAnimation(celebration); celebration.set(0); };
   }, [celebration, completion, reduced]);
-  useFocusEffect(useCallback(() => () => setPanel(null), []));
+  useFocusEffect(useCallback(() => () => { setPanel(null); setTodayOpen(false); }, []));
   if (!profile) return null;
   const initials = (user?.displayName || user?.email || '').trim().split(/[\s._-]+/).slice(0, 2)
     .map(part => part[0]?.toUpperCase()).join('') || 'L2';
@@ -150,10 +153,11 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
   </View>;
 
   const ringSize = compact ? 24 : 28;
-  // The pill is today's status and the way into the Plan tab, where today lives.
+  // The pill is today's status; it opens into today's activities in place.
   const today = <Animated.View style={[compact ? styles.todaySlot : styles.todaySlotWide, celebrateStyle]}>
-    <PressableScale accessibilityRole="link" accessibilityLabel={`${dayLabel}${ready ? `, ${done} of ${total} done` : ''}. Open Plan`}
-      onPress={() => { onUtilityOpen(); play('navigation.tab'); goToTab('/plan'); }}
+    <PressableScale ref={todayTrigger} accessibilityRole="button" accessibilityState={{ expanded: todayOpen }}
+      accessibilityLabel={`${dayLabel}${ready ? `, ${done} of ${total} done` : ''}. Show today`}
+      onPress={() => { onUtilityOpen(); setTodayOpen(true); }}
       contentStyle={[styles.today, !compact && styles.todayWide, { backgroundColor: tone.fill, borderColor: colors.border }]}>
       <View style={[styles.ring, { width: ringSize, height: ringSize }]}>
         <Svg width={ringSize} height={ringSize} viewBox="0 0 32 32" style={StyleSheet.absoluteFill} aria-hidden>
@@ -175,7 +179,7 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
         </Svg>
         <Text style={[styles.count, styles.countWide, { color: tone.ink, opacity: 0.72 }]}>{battery}%</Text>
       </>}
-      <ChevronRight size={14} color={tone.ink} opacity={0.6} />
+      <ChevronDown size={14} color={tone.ink} opacity={0.6} />
     </PressableScale>
     {!!completion && <Animated.View entering={enter.rise} exiting={exit.fade} accessibilityLiveRegion="polite"
       style={[styles.completionBadge, { top: compact ? 50 : 64, backgroundColor: colors.successSoft, borderColor: colors.success + '55' }]}>
@@ -257,7 +261,7 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
   </View> : <View style={[styles.header, styles.headerWide]}>
     <View style={styles.side}>
       {back}
-      {avatar}
+      {/* Wide windows keep the account at the foot of the sidebar. */}
       {!back && <LanguageProfileSwitcher />}
       {FEATURES.CALENDAR_GATED_ACCESS_ENABLED && <HeaderButton ref={scheduleTrigger} icon={CalendarClock} label="View practice times"
         disabled={availability === undefined} onPress={() => open('schedule')} />}
@@ -272,6 +276,8 @@ export function CoachHomeHeader({ onBack, data, now, availability, onHistory, hi
 
   return <>
     {header}
+    {learningProfileId && <TodayIsland open={todayOpen} learningProfileId={learningProfileId} trigger={todayTrigger}
+      onClose={() => setTodayOpen(false)} />}
     {(turnStatus && turnStatus.limit > 0) || conversationLabel ? <View style={[styles.meta, !compact && styles.metaWide]} pointerEvents="none">
       {!!conversationLabel && <Label variant="caption" color={colors.accent} style={[styles.chip, { backgroundColor: colors.accentSoft }]}>{conversationLabel}</Label>}
       {turnStatus && turnStatus.limit > 0 && <Label variant="caption" color={turnLimitReached ? colors.danger : colors.accent}

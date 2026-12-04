@@ -15,7 +15,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const { wide, desktop } = useLayoutClass();
   return (
     <View style={styles.frame}>
-      {wide && !isImmersivePath(path) && <WebSidebar expanded={desktop} />}
+      {wide && !isImmersivePath(path) && <WebSidebar canExpand={desktop} />}
       <View style={styles.content}>{children}</View>
     </View>
   );

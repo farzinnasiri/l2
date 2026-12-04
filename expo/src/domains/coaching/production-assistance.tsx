@@ -15,8 +15,6 @@ import {
   type ProductionAssistanceIntent, type ProductionAssistanceResult, type ProductionAssistanceSurface, type ProductionSuggestion,
 } from '@l2/domains/coaching/production-assistance';
 import { CoachDictation } from './coach-dictation';
-import { CoachFace } from './coach-face';
-import { CoachFaceFlight } from './coach-face-flight';
 import type { ComposerHandle, ComposerTemplate } from './coach-composer';
 import { coachLayout } from './coach-transcript';
 import { MAX_MESSAGE_LENGTH, newClientTurnId } from './use-coach-conversation';
@@ -26,8 +24,8 @@ type Help = { key: string; scope: string; draft: string; result: ProductionAssis
 type Status = { intent: Intent; key: string; scope: string; draft: string; };
 
 export function ProductionAssistance({
-  profileId, surface, context, contextKey, value, change, disabled, waiting, insert, replace, template, onTemplateChange, hideDisplayFace, targetLabel, onAssistanceUsed,
-  faceOverride, leadingActions, externalPanelOpen, onOpenTool, composerDictating,
+  profileId, surface, context, contextKey, value, change, disabled, waiting, insert, replace, template, onTemplateChange, targetLabel, onAssistanceUsed,
+  faceOverride, leadingActions, externalPanelOpen, onOpenTool,
 }: {
   profileId: Id<'learningProfiles'>; surface: ProductionAssistanceSurface; context?: string; contextKey?: string;
   value: string; change: (value: string) => void; disabled: boolean; waiting?: boolean; hideDisplayFace?: boolean;
@@ -277,12 +275,6 @@ export function ProductionAssistance({
     </Pressable>;
   };
 
-  const face = <View style={[styles.faceFrame, {
-    backgroundColor: colors.accentSoft + 'b3', borderColor: issue ? colors.warning + 'b3' : colors.accent + '33',
-  }]}>
-    <CoachFaceFlight><CoachFace size={36} expression={waiting || dictating || composerDictating ? 'thinking' : cueEngaged ? 'excited' : 'happy'} /></CoachFaceFlight>
-  </View>;
-
   return <View>
     {open && !waiting && <Animated.View entering={panelEnter} exiting={web ? undefined : panelExit}
       layout={web ? undefined : coachLayout} style={styles.panel}>
@@ -356,14 +348,14 @@ export function ProductionAssistance({
       </ScrollView>
     </Animated.View>}
     <View style={[styles.rail, wide && styles.railWide, template && styles.railTemplate, { borderColor: colors.border + '8c' }]}>
-      {faceOverride ?? (checkOnly ? (hideDisplayFace ? null : <View style={styles.face}>{face}</View>)
+      {/* L2's face is already on screen; the cue alone opens Help me say it. */}
+      {faceOverride ?? (checkOnly ? null
         : <Pressable accessibilityRole="button" accessibilityLabel={template ? `Help me say it. ${template.instruction}` : 'Help me say it'}
           accessibilityState={{ expanded: open === 'express_meaning' && !waiting, disabled: disabled || !!waiting }} disabled={disabled || waiting}
           onHoverIn={() => setCueEngaged(true)} onHoverOut={() => setCueEngaged(false)}
           onFocus={() => setCueEngaged(true)} onBlur={() => setCueEngaged(false)}
           onPress={() => toggle('express_meaning')} style={[styles.face, !wide && styles.faceCompact, web && !reduced && webPillTransition,
             web && cueEngaged && !disabled && !waiting && { backgroundColor: colors.accentSoft + '59' }]}>
-          {face}
           {(template || cueVisible || open === 'express_meaning') && <Animated.View entering={panelEnter} exiting={panelExit}
             style={[styles.cuePill, web && !reduced && webPillTransition, {
               borderColor: template || cueEngaged ? colors.accent + '33' : 'transparent',
@@ -397,7 +389,6 @@ const styles = StyleSheet.create({
   railTemplate: { minHeight: 56, paddingVertical: 8 },
   face: { minHeight: 44, alignItems: 'center', flexDirection: 'row', flexGrow: 1, flexShrink: 1, minWidth: 44, gap: 8, borderRadius: 24 },
   faceCompact: { flexBasis: '100%' },
-  faceFrame: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 2px #00000014' },
   cuePill: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6,
     borderRadius: 24, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
   cue: { flexShrink: 1, minWidth: 0, fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 16 },
