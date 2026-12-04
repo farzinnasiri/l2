@@ -482,8 +482,7 @@ const styles = StyleSheet.create({
   listContent: { width: "100%", maxWidth: uiLayout.collectionWidth, alignSelf: "center", paddingBottom: space.xxl },
   listHeader: { gap: space.md, paddingTop: space.md, paddingBottom: space.md },
   sections: { flexDirection: "row", gap: space.sm, paddingTop: space.xs },
-  // Tiles take the width their names need, so neither name is cut off.
-  section: { flexGrow: 1, flexBasis: "auto", minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm,
+  section: { flex: 1, minWidth: 0, minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm,
     paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1 },
   sectionIcon: { alignItems: "center", justifyContent: "center" },
   sectionLabel: { ...type.label, fontSize: 14, flexShrink: 1 },

@@ -37,7 +37,7 @@ export function PracticeTab() {
   if (!profile || !learningProfileId) return <Waiting label="Opening Practice…" />;
   return <View style={styles.screen}>
     <CollectionPaper />
-    <CollectionHeader title="Practice" width={uiLayout.collectionWidth} />
+    <CollectionHeader title="Practice" />
     <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       <View style={styles.lane}>
         {FEATURES.REAL_WORLD_CHALLENGES_ENABLED && <Section title="Lock in">
@@ -99,6 +99,8 @@ function Modes({ profile, availability }: {
   const colors = useColors();
   const play = useInteractionSound();
   const { wide } = useLayoutClass();
+  // Until availability loads, tiles read normally instead of flashing "Not available".
+  const loading = availability === undefined;
   const open = (mode: StructuredMode | 'reading_lab') => {
     play('navigation.forward');
     router.push(mode === 'reading_lab'
@@ -122,14 +124,14 @@ function Modes({ profile, availability }: {
     {tiles.map(({ key, label, detail, Icon, ink, tint, onPress }) =>
       <Pressable key={key} accessibilityRole="button" accessibilityLabel={`${label}. ${detail}`} disabled={!onPress} onPress={onPress}
         style={({ pressed }) => [styles.mode, wide && styles.modeWide, {
-          backgroundColor: pressed ? colors.accentSurface : colors.card, borderColor: colors.border, opacity: onPress ? 1 : .5,
+          backgroundColor: pressed ? colors.accentSurface : colors.card, borderColor: colors.border, opacity: onPress || loading ? 1 : .5,
         }]}>
         <View style={[styles.modeIcon, { backgroundColor: colors.dark ? ink + '2e' : tint }]}>
           <Icon size={20} strokeWidth={1.8} color={colors.dark ? tint : ink} />
         </View>
         <View style={styles.copy}>
           <Label style={styles.strong}>{label}</Label>
-          <Label variant="caption" numberOfLines={2}>{onPress ? detail : 'Not available right now'}</Label>
+          <Label variant="caption" numberOfLines={2}>{onPress || loading ? detail : 'Not available right now'}</Label>
         </View>
       </Pressable>)}
   </View>;
@@ -138,7 +140,7 @@ function Modes({ profile, availability }: {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: uiLayout.mobileGutter, paddingBottom: space.xxl },
-  lane: { width: '100%', maxWidth: uiLayout.collectionWidth, alignSelf: 'center', gap: space.xl },
+  lane: { width: '100%', maxWidth: uiLayout.collectionWidth - 2 * uiLayout.mobileGutter, alignSelf: 'center', gap: space.xl },
   section: { gap: space.sm },
   sectionTitle: { fontFamily: 'Inter-SemiBold', paddingHorizontal: space.xs },
   review: { gap: space.md },
@@ -150,6 +152,7 @@ const styles = StyleSheet.create({
   modes: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   mode: { flexBasis: '47%', flexGrow: 1, minHeight: 124, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg,
     padding: space.md, gap: space.md, justifyContent: 'space-between' },
-  modeWide: { flexBasis: '30%' },
+  // Three a row; a short last row keeps the same tile width.
+  modeWide: { flexBasis: '30%', maxWidth: '32.5%' },
   modeIcon: { width: 38, height: 38, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

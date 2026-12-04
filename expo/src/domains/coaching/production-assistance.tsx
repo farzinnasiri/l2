@@ -348,22 +348,22 @@ export function ProductionAssistance({
       </ScrollView>
     </Animated.View>}
     <View style={[styles.rail, wide && styles.railWide, template && styles.railTemplate, { borderColor: colors.border + '8c' }]}>
-      {/* L2's face is already on screen; the cue alone opens Help me say it. */}
-      {faceOverride ?? (checkOnly ? null
+      {/* L2's face is already on screen; the cue alone opens Help me say it, and only while it shows. */}
+      {faceOverride ?? (checkOnly || !(template || cueVisible || open === 'express_meaning') ? null
         : <Pressable accessibilityRole="button" accessibilityLabel={template ? `Help me say it. ${template.instruction}` : 'Help me say it'}
           accessibilityState={{ expanded: open === 'express_meaning' && !waiting, disabled: disabled || !!waiting }} disabled={disabled || waiting}
           onHoverIn={() => setCueEngaged(true)} onHoverOut={() => setCueEngaged(false)}
           onFocus={() => setCueEngaged(true)} onBlur={() => setCueEngaged(false)}
           onPress={() => toggle('express_meaning')} style={[styles.face, !wide && styles.faceCompact, web && !reduced && webPillTransition,
             web && cueEngaged && !disabled && !waiting && { backgroundColor: colors.accentSoft + '59' }]}>
-          {(template || cueVisible || open === 'express_meaning') && <Animated.View entering={panelEnter} exiting={panelExit}
+          <Animated.View entering={panelEnter} exiting={panelExit}
             style={[styles.cuePill, web && !reduced && webPillTransition, {
               borderColor: template || cueEngaged ? colors.accent + '33' : 'transparent',
               backgroundColor: colors.accentSoft + (template || cueEngaged ? 'b3' : '73'),
             }]}>
             <Label color={template ? colors.accent : colors.text} numberOfLines={2} style={[styles.cue, wide && styles.cueWide]}>{template?.instruction ?? cue}</Label>
             <ChevronRight size={14} color={colors.accent} style={expressing && styles.expandedChevron} />
-          </Animated.View>}
+          </Animated.View>
         </Pressable>)}
       {!!(leadingActions || !template && showHelpActions && (!checkOnly || readingWording || !!value.trim())) && <View style={[styles.actions, wide && styles.actionsWide]}>
         {leadingActions}
@@ -384,7 +384,7 @@ const panelEnter = FadeIn.duration(timing.duration).easing(timing.easing);
 const panelExit = FadeOut.duration(motionTiming('fast').duration);
 const styles = StyleSheet.create({
   rail: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
-    columnGap: 10, rowGap: 8, minHeight: 69.6, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1 },
+    columnGap: 10, rowGap: 8, minHeight: 64, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1 },
   railWide: { columnGap: 12, paddingHorizontal: 16 },
   railTemplate: { minHeight: 56, paddingVertical: 8 },
   face: { minHeight: 44, alignItems: 'center', flexDirection: 'row', flexGrow: 1, flexShrink: 1, minWidth: 44, gap: 8, borderRadius: 24 },

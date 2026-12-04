@@ -152,12 +152,13 @@ function Example({ text, translation, language }: { text: string; translation?: 
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    paddingHorizontal: uiLayout.mobileGutter, paddingVertical: space.sm },
+  // The buttons sit on the content's lane, like a tab header, not at the window's edges.
+  bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "100%", maxWidth: uiLayout.collectionWidth,
+    alignSelf: "center", paddingHorizontal: uiLayout.mobileGutter, paddingVertical: space.sm },
   barEnd: { flexDirection: "row", gap: space.sm },
   round: { width: 44, height: 44, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
   content: { paddingHorizontal: uiLayout.mobileGutter, paddingBottom: 120 },
-  lane: { width: "100%", maxWidth: uiLayout.collectionWidth, alignSelf: "center", gap: space.xl },
+  lane: { width: "100%", maxWidth: uiLayout.collectionWidth - 2 * uiLayout.mobileGutter, alignSelf: "center", gap: space.xl },
   hero: { gap: space.md, paddingTop: space.sm },
   titleRow: { flexDirection: "row", alignItems: "center", gap: space.md },
   title: { ...type.display, flexShrink: 1 },

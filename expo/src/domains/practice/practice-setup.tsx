@@ -61,7 +61,7 @@ export function PracticeSetup({ everydayEnabled, subtitle, onStart, children }: 
     <ScrollView style={styles.fill} contentContainerStyle={styles.scroll}>
       <View style={styles.frame}>
         <View style={styles.chooser}>
-          <Label variant="title" style={[styles.center, styles.title]}>Practice</Label>
+          <Label variant="title" style={[styles.center, styles.title]}>Review your words</Label>
           <Label variant="muted" style={[styles.center, styles.subtitle]}>{subtitle}</Label>
           <View style={[styles.carousel, wide && styles.carouselWide]}>
             <View style={[styles.arrow, { borderColor: colors.border, backgroundColor: colors.background + "cc", opacity: index === 0 ? 0.3 : 0.8 }]}>

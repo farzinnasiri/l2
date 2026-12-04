@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import type { FunctionReturnType } from 'convex/server';
-import { ArrowRight, CalendarDays, Clock3, Flag } from 'lucide-react-native';
+import { ArrowRight, CalendarDays, ChevronDown, Clock3, Flag } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { api } from '@backend/_generated/api';
@@ -17,6 +17,7 @@ import { CHALLENGE_CATEGORIES, type ChallengeCategory } from '@l2/domains/challe
 import { MakeChallenge } from './make-challenge';
 
 const challengesApi = api.domains.learning_plan.challenges_interface;
+const PREVIEW = 4;
 type Challenge = FunctionReturnType<typeof challengesApi.listChallenges>[number];
 
 /** The Challenges a learner can lock in to, then making one with L2. The active one comes first. */
@@ -31,6 +32,7 @@ export function ChallengeList({ learningProfileId, limit }: { learningProfileId:
   const language = profile ? LANGUAGES[profile.learningLanguage].label : 'your language';
   const catalog = useQuery(challengesApi.listChallenges, { learningProfileId, ...date });
   const [category, setCategory] = useState<ChallengeCategory>();
+  const [expanded, setExpanded] = useState(false);
   const cardStyle = [styles.card, {
     borderColor: colors.dark ? colors.border : colors.border + '99',
     boxShadow: colors.dark ? '0 4px 20px #00000033' : '0 4px 20px #1118270a',
@@ -42,10 +44,12 @@ export function ChallengeList({ learningProfileId, limit }: { learningProfileId:
     .filter(key => catalog.some(challenge => challenge.category === key));
   // The running Challenge stays in view whatever the filter.
   const filtered = category ? ordered.filter(challenge => challenge.category === category || challenge.status === 'active') : ordered;
-  const shown = limit ? filtered.slice(0, limit) : filtered;
+  // Practice opens on a few so free practice stays in reach; a category or "Show all" lists the rest.
+  const preview = limit ?? (category || expanded ? undefined : PREVIEW);
+  const shown = preview ? filtered.slice(0, preview) : filtered;
   return <>
     {!catalog.length && <Label variant="muted">No ready-made challenges for {language} yet. Make one with L2.</Label>}
-    {!limit && categories.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}
+    {!limit && categories.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filters}
       accessibilityRole="tablist" accessibilityLabel="Challenge categories">
       <FilterChip label="All" selected={!category} onPress={() => setCategory(undefined)} />
       {categories.map(key => <FilterChip key={key} label={CHALLENGE_CATEGORIES[key]} selected={category === key}
@@ -53,6 +57,13 @@ export function ChallengeList({ learningProfileId, limit }: { learningProfileId:
     </ScrollView>}
     {shown.map(challenge => <ChallengeCard key={challenge.challengeKey} challenge={challenge} lockedIn={lockedIn}
       learningProfileId={learningProfileId} style={cardStyle} />)}
+    {!limit && preview && filtered.length > preview && <Pressable accessibilityRole="button" onPress={() => setExpanded(true)}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.seeAll, {
+        borderColor: colors.border, backgroundColor: pressed || hovered ? colors.mutedSurface : 'transparent',
+      }]}>
+      <Label style={styles.seeAllLabel}>Show all {filtered.length} challenges</Label>
+      <ChevronDown size={16} color={colors.muted} />
+    </Pressable>}
     {limit ? catalog.length > limit && <Pressable accessibilityRole="link" onPress={() => goToTab('/explore')}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.seeAll, {
         borderColor: colors.border, backgroundColor: pressed || hovered ? colors.mutedSurface : 'transparent',
@@ -214,7 +225,9 @@ const styles = StyleSheet.create({
   strong: { fontFamily: 'Inter-SemiBold' },
   confirm: { gap: 8, padding: 14, borderRadius: 14 },
   pill: { borderRadius: 999, minHeight: 36, paddingHorizontal: 14, paddingVertical: 6 },
-  filters: { gap: 8, paddingVertical: 2 },
+  // The chips scroll to the screen edge instead of stopping at the gutter.
+  filterScroll: { marginHorizontal: -16 },
+  filters: { gap: 8, paddingVertical: 2, paddingHorizontal: 16 },
   chip: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1 },
   chipLabel: { fontFamily: 'Inter-SemiBold' },
 });

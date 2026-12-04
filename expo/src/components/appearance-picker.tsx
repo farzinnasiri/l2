@@ -62,7 +62,7 @@ export function AppearancePicker({ mode, color, onModeChange, onColorChange, dis
         })}
       </View>
     </View>
-    <Label variant="caption" style={styles.previewHint}>Changes preview instantly and are saved when you continue.</Label>
+    <Label variant="caption" style={styles.previewHint}>Changes preview instantly.</Label>
   </View>;
 }
 

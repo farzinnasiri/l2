@@ -24,3 +24,23 @@ export function useSidebarCollapsed() {
     return () => listeners.delete(listener);
   }, () => collapsed, () => false);
 }
+
+/**
+ * How far the app's content starts from the window's left edge: the sidebar's
+ * width, or 0 without one. Centered dialogs use it to center on the content.
+ */
+const insetListeners = new Set<() => void>();
+let inset = 0;
+
+export function setContentInset(next: number) {
+  if (next === inset) return;
+  inset = next;
+  insetListeners.forEach(listener => listener());
+}
+
+export function useContentInset() {
+  return useSyncExternalStore(listener => {
+    insetListeners.add(listener);
+    return () => insetListeners.delete(listener);
+  }, () => inset, () => 0);
+}

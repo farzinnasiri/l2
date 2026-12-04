@@ -52,7 +52,7 @@ export function PlanTab({ learningProfileId, overview, onAddTime }: {
   // in to next, on the right, so neither column runs on alone. Phones read top down.
   return <View style={styles.screen}>
     <CollectionPaper />
-    <CollectionHeader title="Plan" width={wide ? WIDE_LANE : uiLayout.collectionWidth} />
+    <CollectionHeader title="Plan" width={wide ? WIDE_LANE : undefined} />
     <ScrollView style={styles.screen} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       <View style={[styles.lane, wide && styles.wideLane]}>
         {!loaded ? loading : wide ? <>
@@ -122,7 +122,7 @@ const WIDE_LANE = 1040;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: uiLayout.mobileGutter, paddingBottom: space.xxl },
-  lane: { width: '100%', maxWidth: uiLayout.collectionWidth, alignSelf: 'center', gap: space.xl },
+  lane: { width: '100%', maxWidth: uiLayout.collectionWidth - 2 * uiLayout.mobileGutter, alignSelf: 'center', gap: space.xl },
   wideLane: { maxWidth: WIDE_LANE, flexDirection: 'row', alignItems: 'flex-start' },
   column: { flex: 1, minWidth: 0, gap: space.xl },
   section: { gap: space.sm },

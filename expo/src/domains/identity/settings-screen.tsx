@@ -275,7 +275,8 @@ function SettingsContent({ requestedEdit, overlay }: {
             setNotice('Topics saved');
           }, 'Could not save reading interests. Please try again.')} />
         </View>}
-        {!editingInterests && <View style={[styles.footer, styles.saveFooter, width < 640 && overlay && styles.footerCompact, { borderColor: activePalette.border }]}>
+        {/* Save and Cancel only where there is something to save; Profile edits and the language switch save on their own. */}
+        {!editingInterests && (tab === 'theme' || tab === 'voice' || accountChanged || profileChanged) && <View style={[styles.footer, styles.saveFooter, width < 640 && overlay && styles.footerCompact, { borderColor: activePalette.border }]}>
           <Button label={notice === 'Settings saved' && !accountChanged && !profileChanged ? 'Done' : 'Cancel'}
             variant="secondary" style={[styles.footerButton, width < 640 && styles.footerButtonCompact]} disabled={busy} onPress={close} />
           <Button label={busy ? 'Saving…' : 'Save'} icon={Save} style={[styles.footerButton, width < 640 && styles.footerButtonCompact]} disabled={busy}
@@ -416,18 +417,18 @@ const styles = StyleSheet.create({
   dialog: { maxWidth: 448, height: '100%', borderWidth: 1, borderTopLeftRadius: 10, borderTopRightRadius: 10, borderBottomLeftRadius: 10, borderBottomRightRadius: 10,
     boxShadow: '0 10px 15px -3px #0000001a, 0 4px 6px -4px #0000001a' },
   frame: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  panel: { width: '100%', maxWidth: 448, flex: 1, maxHeight: 680, minHeight: 0, paddingHorizontal: 24 },
+  panel: { width: '100%', maxWidth: 448, flex: 1, minHeight: 0, paddingHorizontal: 24 },
   header: { minHeight: 58, flexDirection: 'row', alignItems: 'center' },
   headerCompact: { justifyContent: 'center' },
   headingCompact: { marginTop: 10 },
   handle: { position: 'absolute', top: 8, alignSelf: 'center', width: 40, height: 6, borderRadius: 3, opacity: .25 },
   close: { position: 'absolute', top: 10, right: -14 },
   framePage: { justifyContent: 'flex-start' },
-  panelPage: { maxWidth: uiLayout.collectionWidth, maxHeight: '100%', paddingHorizontal: uiLayout.mobileGutter },
+  panelPage: { maxWidth: uiLayout.collectionWidth, paddingHorizontal: uiLayout.mobileGutter },
   headerPage: { minHeight: 64, paddingTop: space.md, paddingBottom: space.sm, gap: space.md },
   headingPage: { ...type.display, flex: 1 },
   sections: { flexDirection: 'row', gap: space.sm, paddingTop: space.xs },
-  section: { flexGrow: 1, flexBasis: 'auto', minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm,
+  section: { flex: 1, minWidth: 0, minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm,
     paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: 1 },
   sectionLabel: { ...type.label, fontSize: 14 },
   tabs: { flexDirection: 'row', alignItems: 'center', minHeight: 48, borderRadius: 12, padding: 4, gap: 2 },

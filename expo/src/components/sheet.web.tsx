@@ -9,6 +9,7 @@ import { useColors } from '@/theme/appearance';
 import { duration, easing, project, rubberband, spring } from '@/theme/motion';
 import { breakpoints, radius, space } from '@/theme/tokens';
 import { uiLayout } from '@/theme/layout';
+import { useContentInset } from '@/shell/sidebar-state';
 import { Popover } from './popover';
 import { SheetFooter, SheetHeader, sheetBody } from './sheet-chrome';
 import type { SheetProps } from './sheet-types';
@@ -26,6 +27,7 @@ export function Sheet(props: SheetProps) {
   } = props;
   const p = useColors();
   const { width, height } = useWindowDimensions();
+  const contentInset = useContentInset();
   const { top, bottom } = useSafeAreaInsets();
   const reduced = useReducedMotion();
   const play = useInteractionSound();
@@ -126,7 +128,8 @@ export function Sheet(props: SheetProps) {
   const dismiss = () => { if (open && dismissible) onClose(); };
   return (
     <Modal visible={visible} {...{ dataSet: { l2Sheet: '' } }} transparent animationType="none" onRequestClose={dismiss} accessibilityLabel={title}>
-      <GestureHandlerRootView style={[styles.frame, centered && styles.centered, { paddingTop: top + (workspace ? 48 : 16) }]}>
+      <GestureHandlerRootView style={[styles.frame, centered && styles.centered, { paddingTop: top + (workspace ? 48 : 16) },
+        centered && { paddingLeft: space.lg + contentInset }]}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim, scrim]} />
         <Pressable accessible={false} tabIndex={-1} style={[StyleSheet.absoluteFill, outline]} onPress={dismiss} />
         <Animated.View ref={panel} accessibilityViewIsModal tabIndex={-1} role="dialog" aria-modal aria-label={title}

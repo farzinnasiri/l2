@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { router, useIsFocused, useRouter } from 'expo-router';
 import { BookOpen, Check, ChevronRight, Headphones, ListChecks, MapPin, MessagesSquare, Play, Plus, Sparkles, Type } from 'lucide-react-native';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import { Label, useColors } from '@/components/ui';
@@ -478,7 +478,8 @@ const styles = StyleSheet.create({
   art: { aspectRatio: 1.5, maxWidth: 500, bottom: 0, right: 0, zIndex: 0 },
   greetingWrap: { maxWidth: '100%' },
   restingSpeech: { maxWidth: 360 },
-  greeting: { textAlign: 'center', fontFamily: 'Inter-Bold', fontSize: 22, lineHeight: 28, letterSpacing: -.6 },
+  // Balanced lines, so a long greeting never leaves one word on its own line.
+  greeting: { textAlign: 'center', fontFamily: 'Inter-Bold', fontSize: 22, lineHeight: 28, letterSpacing: -.6, textWrap: 'balance' } as TextStyle,
   desktopGreeting: { fontSize: 30, lineHeight: 36, letterSpacing: -1.1, maxWidth: 720 },
   // Grows to the height of the Capture and Add time column beside it on desktop.
   upNext: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, paddingRight: 12, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth },
