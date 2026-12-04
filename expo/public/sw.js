@@ -5,9 +5,10 @@ self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.add('/offline.html')).then(() => self.skipWaiting()));
 });
 
+// Also clears the caches the old Next.js app's service worker left on myl2.app.
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys
-    .filter(key => key.startsWith('l2-expo-public-') && key !== CACHE)
+    .filter(key => key !== CACHE)
     .map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
