@@ -388,6 +388,17 @@ const complete = mutation({
   },
 });
 
+// Deleting from Session history hides the session; its turns stay so saved words and readings keep their source.
+const removeFromHistory = mutation({
+  args: { coachSessionId: v.id("coachSessions") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { coachSession } = await requireOwnedCoachSession(ctx, args.coachSessionId);
+    if (coachSession.historyVisible) await ctx.db.patch(coachSession._id, { historyVisible: false });
+    return null;
+  },
+});
+
 const getGeneralConversationId = internalQuery({
   args: { coachSessionId: v.id("coachSessions") },
   returns: v.id("chatSessions"),
@@ -713,6 +724,7 @@ export {
   dismissFocusedOpening,
   listTurns,
   listHistory,
+  removeFromHistory,
   complete,
   getGeneralConversationId,
   getLaunchContext,

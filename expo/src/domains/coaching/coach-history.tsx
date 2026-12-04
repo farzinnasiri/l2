@@ -1,7 +1,8 @@
-import { usePaginatedQuery } from 'convex/react';
-import type { ComponentRef, RefObject } from 'react';
-import { AudioLines, BookOpen, Bookmark, ChevronRight, Image, MessageCircle, MessagesSquare, Target } from 'lucide-react-native';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { useMutation, usePaginatedQuery } from 'convex/react';
+import { useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { AudioLines, BookOpen, Bookmark, Image, MessageCircle, MessagesSquare, Target, Trash2 } from 'lucide-react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Label, useColors } from '@/components/ui';
@@ -23,18 +24,33 @@ function historyDate(timestamp: number) {
   return date.toDateString() === today.toDateString() ? 'Yesterday' : day.format(date);
 }
 
-export function CoachHistory({ open, learningProfileId, onClose, onOpen, trigger }: {
+export function CoachHistory({ open, learningProfileId, onClose, onOpen, onRemoved, trigger }: {
   open: boolean;
   learningProfileId: Id<'learningProfiles'>;
   onClose: () => void;
   onOpen: (coachSessionId: Id<'coachSessions'>) => void;
+  onRemoved?: (coachSessionId: Id<'coachSessions'>) => void;
   trigger?: RefObject<ComponentRef<typeof View> | null>;
 }) {
   const colors = useColors();
   const { profile } = useL2();
+  // Subscribed while closed too, so the list is already there when it opens.
   const { results, status, loadMore } = usePaginatedQuery(api.domains.coaching.interface.listHistory,
-    open ? { learningProfileId } : 'skip', { initialNumItems: PAGE_SIZE });
-  const sessions = results;
+    { learningProfileId }, { initialNumItems: PAGE_SIZE });
+  const removeFromHistory = useMutation(api.domains.coaching.interface.removeFromHistory);
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
+  const sessions = removed.size ? results.filter(item => !removed.has(item.coachSession.id)) : results;
+  // Phones swipe a row to delete it; a pointer gets a delete button beside each row.
+  const swipe = !trigger;
+  function remove(id: Id<'coachSessions'>) {
+    setRemoved(current => new Set(current).add(id));
+    onRemoved?.(id);
+    void removeFromHistory({ coachSessionId: id }).catch(() => setRemoved(current => {
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    }));
+  }
   const content = <>
     {status === 'LoadingFirstPage' ? <ActivityIndicator color={colors.accent} />
       : !sessions.length && status === 'Exhausted' ? <View style={styles.empty}>
@@ -82,18 +98,19 @@ export function CoachHistory({ open, learningProfileId, onClose, onOpen, trigger
         {(index === 0 || date !== historyDate(sessions[index - 1].coachSession.updatedAt)) && (
           <Label variant="caption" style={styles.group}>{date}</Label>
         )}
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: !available }} disabled={!available}
-          onPress={() => onOpen(coachSession.id)} style={({ pressed }) => [styles.item, { backgroundColor: pressed ? colors.mutedSurface : undefined }]}>
-          <View style={[styles.icon, { backgroundColor: colors.accentSoft }]}><Icon size={17} color={colors.accent} /></View>
-          <View style={styles.copy}>
-            <View style={styles.titleRow}>
-              <Label numberOfLines={1} style={styles.title}>{title}</Label>
-              <Label variant="caption" numberOfLines={1}>{clock.format(coachSession.updatedAt)}</Label>
+        <HistoryRow swipe={swipe} title={title} onDelete={() => remove(coachSession.id)}>
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: !available }} disabled={!available}
+            onPress={() => onOpen(coachSession.id)} style={styles.open}>
+            <View style={[styles.icon, { backgroundColor: colors.accentSoft }]}><Icon size={17} color={colors.accent} /></View>
+            <View style={styles.copy}>
+              <View style={styles.titleRow}>
+                <Label numberOfLines={1} style={styles.title}>{title}</Label>
+                <Label variant="caption" numberOfLines={1}>{clock.format(coachSession.updatedAt)}</Label>
+              </View>
+              <Label variant="caption" numberOfLines={1}>{detail}</Label>
             </View>
-            <Label variant="caption" numberOfLines={1}>{detail}</Label>
-          </View>
-          {available && <ChevronRight size={16} color={colors.muted} />}
-        </Pressable>
+          </Pressable>
+        </HistoryRow>
       </View>;
     })}
     {(status === 'CanLoadMore' || status === 'LoadingMore') && <View style={styles.loadMore}>
@@ -108,12 +125,44 @@ export function CoachHistory({ open, learningProfileId, onClose, onOpen, trigger
   </Sheet>;
 }
 
+function HistoryRow({ swipe, title, onDelete, children }: { swipe: boolean; title: string; onDelete: () => void; children: ReactNode }) {
+  const colors = useColors();
+  const [hovered, setHovered] = useState(false);
+  const [deleteHovered, setDeleteHovered] = useState(false);
+  if (swipe) {
+    return <Swipeable friction={1.6} rightThreshold={44} overshootRight={false} renderRightActions={() => (
+      <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${title}`} onPress={onDelete}
+        style={[styles.swipeDelete, { backgroundColor: colors.danger }]}>
+        <Trash2 size={18} color="#fff" />
+        <Label color="#fff" variant="caption" style={styles.swipeLabel}>Delete</Label>
+      </Pressable>
+    )}>
+      {/* Square and opaque, so the action underneath stays hidden until the row moves. */}
+      <View style={[styles.item, styles.swipeRow, { backgroundColor: colors.background }]}>{children}</View>
+    </Swipeable>;
+  }
+  const hover = Platform.OS === 'web' ? { onPointerEnter: () => setHovered(true), onPointerLeave: () => setHovered(false) } : {};
+  return <View {...hover} style={[styles.item, { backgroundColor: hovered ? colors.mutedSurface : undefined }]}>
+    {children}
+    <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${title}`} onPress={onDelete}
+      onHoverIn={() => setDeleteHovered(true)} onHoverOut={() => setDeleteHovered(false)}
+      style={[styles.delete, { opacity: hovered ? 1 : .55, backgroundColor: deleteHovered ? colors.danger + '1a' : undefined }]}>
+      <Trash2 size={16} color={deleteHovered ? colors.danger : colors.muted} />
+    </Pressable>
+  </View>;
+}
+
 const styles = StyleSheet.create({
   list: { gap: 4 },
   loadMore: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   empty: { alignItems: 'center', paddingVertical: 24, gap: 4 },
   group: { paddingHorizontal: 6, paddingTop: 12, fontFamily: 'Inter-SemiBold' },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 16 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 16 },
+  open: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8 },
+  delete: { width: 36, height: 36, marginRight: 6, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  swipeDelete: { width: 84, marginLeft: 8, borderRadius: 16, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  swipeRow: { borderRadius: 0 },
+  swipeLabel: { fontFamily: 'Inter-SemiBold' },
   icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },

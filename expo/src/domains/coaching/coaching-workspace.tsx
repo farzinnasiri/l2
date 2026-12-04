@@ -689,6 +689,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
           else composerRef.current?.focus();
         })} />
       <CoachHistory open={historyOpen} learningProfileId={learningProfileId} onClose={() => setHistoryOpen(false)} onOpen={selectSession}
+        onRemoved={id => { if (id === coachSessionId) selectSession(''); }}
         trigger={Platform.OS === 'web' && !compactConversation ? historyTrigger : undefined} />
       </View>
     </KeyboardAvoidingView>

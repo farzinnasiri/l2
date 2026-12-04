@@ -25,7 +25,7 @@ export function TodayIsland({ open, learningProfileId, trigger, onClose }: {
 }) {
   const colors = useColors();
   const date = useLearningDate();
-  const overview = useQuery(api.domains.learning_plan.interface.getOverview, open ? { learningProfileId, ...date } : 'skip');
+  const overview = useQuery(api.domains.learning_plan.interface.getOverview, { learningProfileId, ...date });
   const lockIn = useLockIn(learningProfileId);
   const after = useRef<(() => void) | null>(null);
   const then = (action: () => void) => { after.current = action; onClose(); };

@@ -388,6 +388,13 @@ describe("coach sessions", () => {
       coachSession: { id: generalSession.id, turnCount: 2 },
       readingLabSession: { _id: readingLab.session!._id, title: "Una lettura" },
     });
+
+    await learner.mutation(api.domains.coaching.interface.removeFromHistory, { coachSessionId: generalSession.id });
+    const afterRemoval = await learner.query(api.domains.coaching.interface.listHistory, {
+      learningProfileId,
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    expect(afterRemoval.page).toHaveLength(0);
   });
   it("accepts owned terms while rejecting empty, duplicate, and foreign focus", async () => {
     const { learner, learningProfileId, termIds, foreignTermId } = await fixture();
