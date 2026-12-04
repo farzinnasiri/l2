@@ -1,7 +1,7 @@
 import { useAction, useMutation, useQuery } from 'convex/react';
 import { Check, Flag, Target } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
@@ -15,7 +15,8 @@ import type { GuidedLearningAssistance } from '@l2/domains/guided-learning/topic
 import { LANGUAGES } from '@l2/domains/learning-profile/languages';
 import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coach-composer';
 import { CoachTurns, LatestCoachTurn, coachLayout, useCoachTranscript } from './coach-transcript';
-import { conversationLayout, conversationMask } from './conversation-layout';
+import { conversationLayout } from './conversation-layout';
+import { desktopHomeLayout } from './home-layout';
 import { ProductionAssistance } from './production-assistance';
 import { GuidedResult } from './structured-results';
 import { startAllowed, turnAllowed, type Availability, type CoachRecord, type SessionPreset, type TextMode } from './structured-model';
@@ -163,16 +164,20 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
       </View>
     </Sheet>
     <View style={styles.fill}>
-      <ScrollView ref={scroller} {...scrollProps} keyboardShouldPersistTaps="handled" style={underOverlayHeader && conversationMask}
-        contentContainerStyle={[styles.scroll, underOverlayHeader && (wide ? conversationLayout.desktopHeaderClearance : conversationLayout.phoneHeaderClearance)]}>
-        <View style={[styles.column, styles.thread, web && conversationLayout.transcript, wide && conversationLayout.desktopTranscript]}>
-          <View style={[styles.banner, { backgroundColor: colors.card + 'cc', borderColor: colors.border + '8c' }]}>
-            <View style={[styles.bannerIcon, { backgroundColor: colors.accentSoft }]}>{status === 'completed' ? <Check size={16} color={colors.accent} /> : <Target size={16} color={colors.accent} />}</View>
-            <View style={styles.fill}>
-              <Label numberOfLines={1} style={styles.bannerTitle}>{request.target.label}</Label>
-              <Label variant="caption" numberOfLines={1} style={styles.bannerPhase}>{phaseNames[data.phase]}</Label>
-            </View>
+      {/* The topic stays pinned under the header so the learner always knows what this session is about. */}
+      <View style={[styles.column, wide && conversationLayout.desktopTranscript, styles.bannerSlot,
+        underOverlayHeader && { paddingTop: wide ? desktopHomeLayout.headerRowHeight + 2 * desktopHomeLayout.headerPaddingY : 66 }]}>
+        <View style={[styles.banner, { backgroundColor: colors.card + 'cc', borderColor: colors.border + '8c' }]}>
+          <View style={[styles.bannerIcon, { backgroundColor: colors.accentSoft }]}>{status === 'completed' ? <Check size={16} color={colors.accent} /> : <Target size={16} color={colors.accent} />}</View>
+          <View style={styles.fill}>
+            <Label numberOfLines={1} style={styles.bannerTitle}>{request.target.label}</Label>
+            <Label variant="caption" numberOfLines={1} style={styles.bannerPhase}>{phaseNames[data.phase]}</Label>
           </View>
+        </View>
+      </View>
+      <ScrollView ref={scroller} {...scrollProps} keyboardShouldPersistTaps="handled" style={web && styles.bannerFade}
+        contentContainerStyle={[styles.scroll, styles.belowBanner]}>
+        <View style={[styles.column, styles.thread, web && conversationLayout.transcript, wide && conversationLayout.desktopTranscript]}>
           <CoachTurns messages={rows} pending={pending} hideAvatar={production}
             onTranslate={active ? () => recordAssistance('translation') : undefined} error={pending?.failure ? <>
             <StructuredError message={turn.error} />
@@ -276,6 +281,10 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1 },
   column: { width: '100%', maxWidth: uiLayout.collectionWidth, alignSelf: 'center', paddingHorizontal: 16 },
   thread: { gap: 24, paddingBottom: 32 },
+  bannerSlot: { paddingBottom: 4, zIndex: 1 },
+  belowBanner: { paddingTop: 20 },
+  // Messages fade out as they scroll up under the pinned topic.
+  bannerFade: { maskImage: 'linear-gradient(to bottom, transparent 0, black 28px)' } as ViewStyle,
   banner: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderRadius: 16, boxShadow: '0 1px 2px #0000001a' },
   bannerIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   bannerTitle: { fontFamily: 'Inter-SemiBold', fontSize: 14, lineHeight: 20 },
