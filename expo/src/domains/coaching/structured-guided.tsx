@@ -214,7 +214,7 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
         </Pressable>
         <Animated.View layout={coachLayout} accessibilityRole={production ? "group" : undefined} accessibilityLabel={production ? "Production help" : undefined}
           style={production && [conversationLayout.productionSurface, {
-          backgroundColor: colors.background + 'f2', borderColor: colors.accent + '33',
+          backgroundColor: colors.background, borderColor: colors.accent + '33',
         }]}>
           {production && learningProfileId && <ProductionAssistance profileId={learningProfileId} surface="guided_learning"
             context={latestReply?.content} value={turn.draft} change={turn.setDraft} disabled={sendDisabled || dictating}

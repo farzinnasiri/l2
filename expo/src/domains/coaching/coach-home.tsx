@@ -226,12 +226,16 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
     onPrompt({ content: message });
   }
 
-  const starters = showStarters && !disabled && suggestions.length > 0 && <ScrollView horizontal={compact} scrollEnabled={compact}
-    showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-    accessibilityRole="group" accessibilityLabel="Ideas to start a conversation. Select to send."
-    style={styles.startersScroll} contentContainerStyle={[styles.starters, !compact && styles.desktopStarters]}>
-    {suggestions.map((suggestion, index) => <Starter key={suggestion.message} {...suggestion} wide={!compact} onPress={() => sendStarter(suggestion.message, index)} />)}
-  </ScrollView>;
+  const starterCards = suggestions.map((suggestion, index) => <Starter key={suggestion.message} {...suggestion} wide={!compact}
+    onPress={() => sendStarter(suggestion.message, index)} />);
+  const startersLabel = 'Ideas to start a conversation. Select to send.';
+  // Phones scroll the row sideways; desktop lays the cards out in a plain row, so their hover lift is not clipped.
+  const starters = showStarters && !disabled && suggestions.length > 0 && (compact
+    ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+      accessibilityRole="group" accessibilityLabel={startersLabel} style={styles.startersScroll} contentContainerStyle={styles.starters}>
+      {starterCards}
+    </ScrollView>
+    : <View accessibilityRole="group" accessibilityLabel={startersLabel} style={[styles.starters, styles.desktopStarters]}>{starterCards}</View>);
   const upNext = <UpNext learningProfileId={profileId} data={data} availability={availability} />;
   const links = <View style={[styles.links, !compact && styles.desktopLinks]}>
     <HomeLink label="Capture" icon={Plus} compact={compact} onPress={() => setCapture(true)} />
@@ -415,7 +419,7 @@ function Starter({ message, intent, wide, onPress }: HomeChatSuggestion & { wide
       }]}>
     <Icon size={15} color={iconColor} />
     {/* Phones scroll the row, so one line each; on desktop the row wraps and each idea is read whole. */}
-    <Label numberOfLines={wide ? undefined : 1} color={colors.dark ? tone.darkInk : tone.ink} style={styles.starterText}>{message}</Label>
+    <Label numberOfLines={wide ? undefined : 1} color={colors.text} style={styles.starterText}>{message}</Label>
   </Pressable>;
 }
 
@@ -494,7 +498,7 @@ const styles = StyleSheet.create({
   wideStarter: { flex: 1, maxWidth: undefined, minHeight: 56, borderRadius: 16, paddingVertical: 8 },
   starter: { minHeight: 40, maxWidth: 360, paddingHorizontal: 14, gap: 8, borderWidth: 1, borderRadius: 20,
     flexDirection: 'row', alignItems: 'center' },
-  starterText: { flexShrink: 1, fontFamily: 'Inter-Medium', fontSize: 14, lineHeight: 19 },
+  starterText: { flexShrink: 1, fontFamily: 'Inter-Regular', fontSize: 14, lineHeight: 20 },
   suggestion: { minHeight: 42, justifyContent: 'center', flexShrink: 1, borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7 },
   links: { flexDirection: 'row', gap: 10 },
   desktopLinks: { flexDirection: 'column', gap: 8 },

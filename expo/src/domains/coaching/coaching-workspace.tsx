@@ -635,7 +635,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
         <Animated.View layout={dockLayout} accessibilityRole={productionEnabled ? "group" : undefined}
           accessibilityLabel={productionEnabled ? "Production help" : undefined}
           style={productionEnabled || loadedArticle ? [conversationLayout.productionSurface, {
-          backgroundColor: colors.background + 'f2', borderColor: colors.accent + '33',
+          backgroundColor: colors.background, borderColor: colors.accent + '33',
         }] : undefined}>
           {loadedArticle && <ReadingLabDiscussion articleId={loadedArticle._id} article={loadedArticle} open={readingDiscussionOpen}
             onToggle={() => setReadingDiscussion({ id: loadedArticle._id, open: !readingDiscussionOpen, passage: readingPassage })}

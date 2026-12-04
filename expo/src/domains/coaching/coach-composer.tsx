@@ -400,7 +400,7 @@ export function CoachComposer({ value, onChange, onSend, disabled, readOnly, att
         style={[styles.composer, desktopHome && styles.desktopHomeComposer, stacked && styles.stacked,
           compactSurface && styles.compactSurface, embedded && styles.embedded, wideEmbedded && styles.wideEmbedded,
           {
-            backgroundColor: embedded ? 'transparent' : colors.background + 'f2',
+            backgroundColor: embedded ? 'transparent' : colors.background,
             borderColor: focused ? colors.focus : colors.border,
           },
           standaloneHome && {
@@ -463,7 +463,6 @@ const webMeasurement = {
 const composerControl = ':is([data-composer-control], [aria-label="Dictate a message"])';
 const composerWebCss = `
   [data-coach-composer="standalone"] {
-    backdrop-filter: blur(40px);
     transition: border-color 180ms ease-out, box-shadow 180ms ease-out;
   }
   [data-coach-composer="standalone"]:focus-within {
@@ -520,7 +519,7 @@ const styles = StyleSheet.create({
   compactSurface: { minHeight: 66, borderRadius: 18, boxShadow: '0 1px 2px #0000001a' },
   desktopHomeComposer: { alignItems: 'center', gap: 0, paddingVertical: 6, paddingHorizontal: 4 },
   inputText: { fontFamily: 'Inter-Regular', fontSize: 16, lineHeight: 24, paddingVertical: 12, paddingHorizontal: 8 },
-  desktopHomeInput: { paddingVertical: 15, paddingHorizontal: 24 },
+  desktopHomeInput: { fontSize: 17, lineHeight: 26, paddingVertical: 14, paddingHorizontal: 12 },
   input: { width: '100%', flexShrink: 0, textAlignVertical: 'top' },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   control: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

@@ -205,14 +205,19 @@ export function MessageBubble({ message, hideAvatar, onTranslate, onCardLaunch, 
         onCardLaunch={onCardLaunch} onCardPrompt={onCardPrompt} />
     </View>;
   }
+  const replyText = !mine && !ui ? message.content.trim() : '';
+  // The buttons share the last line only with a single paragraph; beside several they float between them.
+  const singleParagraph = !!replyText && !replyText.includes('\n');
+  const actions = !!replyText && <CoachReplyActions inline={singleParagraph} text={message.content}
+    language={selection.language} allowTranslate onTranslate={onTranslate} />;
   return <TurnBubble mine={mine} content={message.content} hideAvatar={hideAvatar} {...selection}
-    images={images} trailing={!mine && !ui && !!message.content.trim()
-      && <CoachReplyActions inline text={message.content} language={selection.language} allowTranslate onTranslate={onTranslate} />}>
+    images={images} trailing={singleParagraph ? actions : undefined}>
     {ui?.kind === 'phrase_pack' && <PhrasePackCard messageId={message._id} pack={ui.pack} />}
     {ui?.kind === 'phrase_pack_gathering' && <View style={styles.loading} accessibilityLiveRegion="polite">
       <ActivityIndicator color={colors.accent} size="small" />
       <Label variant="muted">Gathering phrases for {ui.place}…</Label>
     </View>}
+    {!singleParagraph && actions}
   </TurnBubble>;
 }
 
