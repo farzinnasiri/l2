@@ -24,7 +24,7 @@ The app keeps its look. Same four tabs, same Home, composer, Plan and Library. W
 
 - `convex/` owns every decision, prompt, pack and flag.
 - `expo/` presents. It reads the backend through `@backend/_generated/*`.
-- `shared/` holds values both roots need and nothing that decides: language and proficiency catalogs, wire types, formatting, the wide-event kit. It imports from neither root.
+- `shared/` holds values both roots need and nothing that decides: language and proficiency catalogs, wire types, formatting, the wide-event kit. It imports from neither root. Two kinds of rules live there on purpose, because both roots must run them the same way: rules the device runs and the server replays (Life episode rules), and self-assessment grading that stays on the device (dictation answer matching).
 
 ### Contexts (existing names kept)
 
@@ -120,7 +120,7 @@ Done:
 - One learner clock on the server: every backend reader takes the Learning Profile's time zone (`learnerTimeZone`, stored as `budgetTimeZone`). Profiles without one were backfilled from their Coach Schedule or latest plan. Client-supplied dates were removed in stop 1.
 - Daily Delivery, calendar-gated access, Coach Schedule, appointments and their reminders, `coachBriefs` and the idle crons are deleted, with their tables, fields and flags. `coachAccess.getStatus` keeps its shape for one release and returns nulls for the schedule fields.
 
-Left for later stops: the comment sweep (its own change), and the coach policy settings that still carry schedule-era knobs (`appointmentMissionCounts`, slot and reminder limits) because they are stored in `coachPolicyDefinitions`.
+Left for later stops: the comment sweep (its own change). The schedule-era coach policy settings were removed on 2026-12-05 (see Clean-up).
 
 ## Stop 1 status
 
@@ -129,7 +129,7 @@ Done:
 - The learner day is server state. Each Learning Profile stores `learnerDay` (local date and when it ends); a one-minute cron advances ended days, writes advance it first, and a query treats an ended day as over even before the cron runs. Queries read it, so Today, Home, Plan, Challenges, mood, exposure, Life and Coach Access roll over at the learner's midnight without the app sending a date.
 - Public functions no longer read a client date, time zone or `presentationNow`. They still accept them, ignored, for one release (`legacyClientClockArgs`); drop them after that.
 - Actors: `convex/domains/learning_profile/actor.ts` has `Actor = learner | l2(runId) | system(trigger)` and `actorLearningProfile`. Challenges list and lookup are one operation each; the public query calls them as the learner, and L2's chat tools call `l2ListChallenges`, `l2GetChallenge` and `l2ListOpenActivities` with the l2 actor, so they no longer need the learner's sign-in. The `*ForHarness` copies are gone.
-- The headless scenario (`convex/headless.test.ts`, part of `make check`): a new account goes Home → chat through the public `sendTurn` action, where L2 offers a roleplay with its real tools → the learner accepts → the roleplay starts → a Challenge starts, through public functions; only the model's output is fixed. L2 stages and recovers its offers as the l2 actor. The learner's turn commit and L2 applying a card inside that turn still use the learner's sign-in.
+- The headless scenario (`convex/headless.test.ts`, part of `make check`): a new account goes Home → chat through the public `sendTurn` action, where L2 offers a roleplay with its real tools → the learner accepts → the roleplay starts → a Challenge starts, through public functions; the model's output and conversation recall are stubbed, so it tests the path, not L2's judgment. L2 stages and recovers its offers as the l2 actor. The learner's turn commit and L2 applying a card inside that turn still use the learner's sign-in.
 - The function-spec check (`convex/function_spec.test.ts`, part of `make check`) walks every public function's arguments, nested ones included, and fails on one carrying the caller's clock unless it is on the pinned legacy list, and on a screen-named public function. Its allow list names each exception and the stop that removes it. The exam now takes the learner's time zone too.
 - A timed access grant schedules a rewrite of the coach entitlement at its expiry, so Coach Access subscriptions see the change without the app re-asking.
 - Expo imports nothing from the backend but `@backend/_generated`; the boundary ratchet is empty and gone. Return types come from the generated API; JSON wire types (session launches, reading and scene types, surface limits, composer hints) live in `shared/`.
@@ -151,8 +151,8 @@ Done:
 
 - `planAgreements` holds the running commitment: the Challenge it came from, its status (`active`, `verified`, `ended_by_learner`, `deadline_passed`), the current step, the finale, and a snapshot of the accepted terms (goal, days, daily minutes, start, deadline, time zone, whether it can still be extended, and what verifies it). `planAgreementRevisions` holds every proposal and accepted change. `convex/domains/learning_plan/agreement.ts` is the state machine; `agreement.test.ts` tests it.
 - Starting a Challenge proposes and accepts in one step. Extending adds an accepted revision on the same agreement. L2 offering a Challenge in chat writes a proposal (by `l2`) that the card accepts or declines; a proposal names its base revision and is refused once that changes, and a newer proposal withdraws it. A proposal's dates move to the day it is accepted.
-- Step results and Challenge exams point at the agreement, so a restarted Challenge needs no start-time filter. `challengeEnrollments` was migrated (no rows were left on the live deployment) and dropped.
-- `learning_plan/today_interface.get` is the one query for Today, Home and Plan: learner day, plan, running agreement and Home facts. `coaching/chat_home_interface.get` stays one release for installed apps.
+- Step results and Challenge exams point at the agreement, so a restarted Challenge needs no start-time filter. `challengeEnrollments` was migrated and dropped. The checkpoint's snapshot dry run was not needed: the live deployment had no enrollment rows left, and the migration processed zero.
+- `learning_plan/today_interface.get` is the one query for Today, Home and Plan: learner day, plan, running agreement and Home facts. The three screens read the same server answer; that was checked in convex-test and the web export, not yet across two devices. `coaching/chat_home_interface.get` stays one release for installed apps.
 
 Decided in stop 2:
 
@@ -177,6 +177,20 @@ Each schema change was migrated on the live deployment after a `convex export` i
 - The coach policy holds only the seven settings something reads: the chat and session allowances, the flow grace, `coachActivityCounts` per training rhythm (was `appointmentMissionCounts`), the structured flows and the AI limits. The fifteen appointment-era settings, and the one-off "late night" policy migration, are gone.
 - Tables dropped: `checkInPreferences`, `checkInDeliveries` (empty; stop 4 defines what it needs), `journeyInvitations`. The Everyday 1000 invitation had no reader; its functions answer "nothing to show" for one release.
 - Fields and values dropped: `users.introWalkthroughStatus` and `users.timezoneOffsetMinutes`, the old neighborhood fields on Life runs, the Catch-up Activity and evidence kinds, retired roleplay coach tools, the `legacy_domain` reading source, the `legacy_turn_limit` reason and the old review enrichment. `ensureCurrentUser` still accepts the offset for one release.
+
+## Open findings from the 2026-12-05 code audit
+
+Fixed the same night: stale Plan cards acting on a restarted attempt, Keep Going blocks cut at ten Activities, turn replay by position, the `general_chat` claim alias, and dead code. Still open, roughly in order of harm:
+
+- An agreement's terms have more than one authority: the Plan view and verification still read the Challenge template instead of the accepted terms, and acceptance rebuilds the terms. The accepted revision should be the only source.
+- A new edition of a Challenge can strand a running agreement; agreements should resolve their definition by key and edition.
+- The schema allows contradictory agreement states (an accepted revision without its agreement, an active agreement with an end time); tagged variants would rule them out.
+- Opening a Challenge exam is two writes from Expo, and resume scans the latest 20 conversations; it should be one backend operation with an index.
+- Expo can show a structured turn or Send as allowed when Coach Access will refuse it (AI limits, per-conversation allowance); admission should come from one rule the query and the reservation share.
+- Portrait refresh reads the eight most recent conversations and can skip older unread ones.
+- Today counts the whole Library with an unbounded read; Vocabulary should own an indexed count.
+- Reading Library filters after the index; the filtered fields belong in the index.
+- `lockIn` is still the name on the Today API and in the glossary where it means the Plan Agreement.
 
 ## Order of the remaining stops
 
