@@ -197,12 +197,17 @@ Fixed the same night: L2 now says the Challenge end date the server computes, de
 
 - After onboarding, starter-term preparation can hold the learner on a waiting screen for 40 seconds or more. Home could open while preparation finishes in the background.
 - On phone, Plan puts the mood prompt, the date illustration and exposure logging above today's activities; only the first activity shows above the tab bar. Challenge details expand inline on phone where the UI standard asks for a sheet.
-- Reloading during a reply hides the sent message until the reply lands, which invites a duplicate send.
 - Practice's "Review your words" Start was seen opening the chooser instead of the ten-word review. Not reproduced from the code; likely a saved session waiting to resume.
-- On phone, Home shows one full conversation starter and a clipped second one.
+- On phone, Home shows one full conversation starter and a clipped second one. Kept: the row scrolls sideways and the clipped chip shows there is more.
 - The floating face covers Practice setup copy on phone.
 - "Lock in" and the separate start flow are still the Challenge language; they go with stops 3 and 4.
 - Speech generation failed with a provider credit error during QA: the speech provider account needs credit.
+
+## Done on 2026-12-06
+
+- The comment sweep: no code comments remain in `expo/src`, `shared` or `convex`. Reasons that mattered became names (`geminiRequiresReasoning`, `langChainMayDropReasoningEffort`, `OPENROUTER_MIN_TOKENS_INCLUDING_HIDDEN_REASONING`) or doc lines: [AI model routes](../architecture/ai-model-routes.md) and the Learner Portrait entry in `docs/ai-prompts.md`.
+- `coachSessions.readingLabSessionId` and its index are gone. A Coach session finds its reading as the conversation's latest Reading Lab piece; no live row still carried the field.
+- Reloading during a reply no longer hides the sent message: the in-flight turn is kept on the device until its reply lands, Send stays blocked, and after 150 s it becomes a Retry with the same `clientTurnId`.
 
 ## Order of the remaining stops
 
