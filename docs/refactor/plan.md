@@ -148,3 +148,5 @@ Left: the headless scenario against dev needs a Clerk token for a test account.
 ## Live data
 
 The live backend is the Convex development deployment `impressive-jay-592` (myl2.app and the iOS builds use it); `aware-salamander-508` is unused. Every migration in this plan runs there, on Farzin's and Soroush's data, after a `convex export` into `backups/`.
+
+On 2026-12-05 the 28 test accounts (example.com and one temp-mail address) and the rows of six retired tables (Catch-up, goal attempts and the first plan-agreement experiment) were deleted: 5,714 documents and 22 files, none referenced by a real account. `backups/impressive-jay-592-2026-12-05-before-overnight.zip` holds them; the real accounts' 10,081 documents were checked unchanged afterwards. Empty retired tables still show in the dashboard until someone deletes them there.
