@@ -202,7 +202,7 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
     },
     {
       name: "offer",
-      description: "Stage one preview card. Activity requires an inspected candidate (or 'practice' / 'life'); existing_pack requires an inspected handle; challenge requires an inspected challengeKey. make_challenge has L2 write a new lock-in Challenge for the learner's goal and shows it to lock in; nothing starts until they confirm.",
+      description: "Stage one preview card. Activity requires an inspected candidate (or 'practice' / 'life'); existing_pack requires an inspected handle; challenge requires an inspected challengeKey. make_challenge has L2 write a new lock-in Challenge for the learner's goal and shows it to lock in; nothing starts until they confirm. A Challenge offer returns its lastDay if started today: when you mention when it ends, use lastDay exactly and never work out a date yourself.",
       schema: offerSchema,
       execute: async (input) => {
         const request = offerSchema.parse(input);
@@ -262,7 +262,10 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
         const stored = await ctx.runMutation(internal.domains.coaching.interface.stageHarnessOffer, { actor, ...turn, card });
         if (stored.kind !== "offer") return { error: "This turn already has a card action" };
         context.onOffer(stored.card);
-        return { offered: stored.card.template, title: stored.card.title };
+        if (stored.card.template !== "challenge_card") return { offered: stored.card.template, title: stored.card.title };
+        const { days } = JSON.parse(stored.card.snapshotJson) as { days: number };
+        const lastDay = await ctx.runQuery(internal.domains.learning_plan.challenges_interface.l2ChallengeLastDay, { actor, days });
+        return { offered: stored.card.template, title: stored.card.title, days, lastDay };
       },
     },
     {

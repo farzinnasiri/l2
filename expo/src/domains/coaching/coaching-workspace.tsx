@@ -70,6 +70,12 @@ function challengeExerciseRef(challenge: AuthoredChallenge, step: RoleplayChalle
   return { challengeKey: challenge.challengeKey, edition: challenge.edition, outcomeKey, criterionKey, variantKey, rubricVersion };
 }
 
+function latestTurnCardDecided(messages: readonly { role: string; ui?: { kind: string; phase?: string } | null }[]) {
+  const turnStart = messages.findLastIndex((message) => message.role === 'user');
+  return messages.slice(turnStart + 1).some((message) => message.ui?.kind === 'card_v2'
+    && (message.ui.phase === 'applied' || message.ui.phase === 'withdrawn'));
+}
+
 const SEND_ERRORS = {
   upload: 'Couldn’t upload these images.',
   allowance: 'Your time with L2 is used up for today.',
@@ -487,7 +493,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     disabled={!canSend || attachments.busy} attach={canAttach || showFocusPicker ? anchor => { rememberFocusPickerTrigger(); setToolsAnchor(anchor); setToolsOpen(true); } : undefined}
     onDropImages={canAttach ? files => void attachments.addDroppedImages(files) : undefined}
     hasAttachments={hasAttachments} attachments={canAttach && !pending?.previews?.length ? <CoachAttachmentPreview attachments={attachments} /> : undefined} />;
-  const suggestions = latest?.role === 'assistant' ? latest.suggestions ?? [] : [];
+  const suggestions = latest?.role === 'assistant' && !latestTurnCardDecided(messages) ? latest.suggestions ?? [] : [];
   const focusActions = activeFocus?.kind === 'terms' ? (activeFocus.terms.length === 1
     ? [{ id: 'term_nuance', label: 'Explain the nuance' }, { id: 'term_use', label: 'Use it naturally' }] as const
     : [{ id: 'terms_connect', label: 'Connect these terms' }, { id: 'terms_use', label: 'Use these terms' }] as const) : READING_QUICK_ACTIONS;

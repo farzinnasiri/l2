@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from 'convex/react';
 import { useRouter } from 'expo-router';
-import { BookOpen, Bookmark, ChevronRight } from 'lucide-react-native';
+import { BookOpen, Bookmark, ChevronRight, Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
@@ -9,7 +9,7 @@ import { Button, Label, useColors } from '@/components/ui';
 import { ReadingImport } from '@/domains/reading/reading-import';
 
 const empty = {
-  all: 'Readings you import with + or save from Reading Lab appear here.',
+  all: 'Readings you import or save from Reading Lab appear here.',
   imports: 'You haven’t imported a reading yet.',
   saved_lab: 'Save a piece in Reading Lab to find it here.',
   bookmarks: 'Bookmark a reading to find it here.',
@@ -58,9 +58,10 @@ export function LibraryReadingsTab({ learningProfileId, page, filter, onFilter, 
     {!page ? <Label variant="muted">Loading readings…</Label>
       : !page.length ? <View style={styles.empty}>
         <Label variant="muted">{empty[filter]}</Label>
-        {filter === 'all' && <View style={styles.actions}>
-          <Button label="Open Reading Lab" icon={BookOpen} variant="secondary"
-            onPress={() => router.push({ pathname: '/chat', params: { readingLab: '1', fromHome: '1' } })} />
+        {(filter === 'all' || filter === 'imports') && <View style={styles.actions}>
+          <Button label="Import a reading" icon={Plus} onPress={() => onImporting(true)} />
+          {filter === 'all' && <Button label="Open Reading Lab" icon={BookOpen} variant="secondary"
+            onPress={() => router.push({ pathname: '/chat', params: { readingLab: '1', fromHome: '1' } })} />}
         </View>}
       </View>
       : page.map(reading => (

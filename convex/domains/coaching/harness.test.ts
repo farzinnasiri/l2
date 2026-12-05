@@ -185,7 +185,8 @@ test("inspect has no durable effect and the single offer survives retry before t
   expect(await recoverHarnessTurn(ctx, l2TurnActor(learningProfileId, turn), turn)).toBeNull();
   expect(onOffer).not.toHaveBeenCalled();
   expect(await apply.execute({ cardMessageId: "invented", choice: "primary" })).toHaveProperty("error");
-  expect(await offer.execute({ kind: "challenge", key: challenge.challengeKey })).toMatchObject({ offered: "challenge_card" });
+  expect(await offer.execute({ kind: "challenge", key: challenge.challengeKey }))
+    .toMatchObject({ offered: "challenge_card", days: challenge.days, lastDay: expect.stringMatching(/^[A-Z][a-z]+day, [A-Z][a-z]+ \d+$/) });
   expect(await offer.execute({ kind: "activity", candidate: "practice" })).toHaveProperty("error");
   expect(onOffer).toHaveBeenCalledTimes(1);
   const recovered = await recoverHarnessTurn(ctx, l2TurnActor(learningProfileId, turn), turn);

@@ -214,6 +214,19 @@ export const l2ListChallenges = internalQuery({
   ),
 });
 
+export const l2ChallengeLastDay = internalQuery({
+  args: { actor: l2ActorValidator, days: v.number() },
+  returns: v.string(),
+  handler: async (ctx, { actor, days }) => {
+    const learningProfile = await actorLearningProfile(ctx, actor, actor.learningProfileId);
+    return spokenDate(lockInEndsOn(learnerDay(learningProfile).localDate, days));
+  },
+});
+
+function spokenDate(localDate: string) {
+  return new Date(`${localDate}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+}
+
 export const l2GetChallenge = internalQuery({
   args: { actor: l2ActorValidator, challengeKey: v.string() },
   returns: v.union(customChallengeValidator, v.null()),

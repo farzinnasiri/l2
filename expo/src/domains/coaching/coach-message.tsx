@@ -262,12 +262,12 @@ export function CoachReplyActions({ text, translation: supplied, allowTranslate 
       {canTranslate && <Pressable accessibilityRole="button"
         accessibilityLabel={busy ? 'Translating…' : failed ? 'Retry translation' : open ? 'Hide translation' : 'Translate'}
         accessibilityState={{ expanded: open, busy, disabled: busy }}
-        disabled={busy} onPress={() => void toggleTranslation()} hitSlop={{ top: 6, bottom: 6 }}
+        disabled={busy} onPress={() => void toggleTranslation()} hitSlop={6}
         style={({ pressed }) => [styles.translateTarget, { backgroundColor: pressed ? colors.mutedSurface : 'transparent' }]}>
         {busy ? <ActivityIndicator size="small" color={colors.accent} />
           : <Languages size={16} color={open ? colors.accent : colors.muted} />}
       </Pressable>}
-      {onExplain && <Pressable accessibilityRole="button" accessibilityLabel="Explain with L2" onPress={onExplain}
+      {onExplain && <Pressable accessibilityRole="button" accessibilityLabel="Explain with L2" onPress={onExplain} hitSlop={6}
         style={({ pressed }) => [styles.translateTarget, styles.explainTarget, { backgroundColor: pressed ? colors.mutedSurface : 'transparent' }]}>
         <Sparkles size={16} color={colors.muted} />
       </Pressable>}

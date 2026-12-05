@@ -111,7 +111,7 @@ function SummaryRow({ label, value, onEdit, editText, children }: {
       <Label variant="caption" style={summaryStyles.rowLabel}>{label}</Label>
       <View style={summaryStyles.rowValue}>
         {value !== undefined && <Label style={summaryStyles.value} numberOfLines={2}>{value}</Label>}
-        {onEdit && <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${label.toLowerCase()}`} onPress={onEdit}
+        {onEdit && <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${label.toLowerCase()}`} onPress={onEdit} hitSlop={10}
           style={({ pressed }) => [summaryStyles.edit, { opacity: pressed ? 0.7 : 1 }]}>
           <Pencil size={12} color={colors.muted} />
           {editText && <Label variant="caption" style={summaryStyles.rowLabel}>Edit</Label>}
@@ -124,7 +124,7 @@ function SummaryRow({ label, value, onEdit, editText, children }: {
 
 function EditChip({ label, onPress }: { label: string; onPress: () => void }) {
   const colors = useColors();
-  return <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${label.toLowerCase()}`} onPress={onPress}
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${label.toLowerCase()}`} onPress={onPress} hitSlop={8}
     style={({ pressed }) => [summaryStyles.editChip, { borderColor: colors.mutedSurface + '80', opacity: pressed ? 0.7 : 1 }]}>
     <Pencil size={11} color={colors.muted} />
     <Label variant="caption" style={summaryStyles.rowLabel}>{label}</Label>

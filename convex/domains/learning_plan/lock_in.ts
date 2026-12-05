@@ -201,7 +201,7 @@ async function partActivity(
     return {
       family: "retrieval",
       title: `Phrases: ${step.title}`,
-      detail: `${termIds.length} phrases you'll need, said from memory.`,
+      detail: `A mixed review of ${termIds.length} phrases you'll need.`,
       launch: { kind: "practice", mode: "smart", size: 10, sessionPurpose: `Phrases for ${step.title}`, termIds },
       availability: "anytime",
     };
