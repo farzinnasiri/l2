@@ -145,6 +145,21 @@ Decided in stop 1:
 
 Left: the headless scenario against dev needs a Clerk token for a test account.
 
+## Stop 2 status
+
+Done:
+
+- `planAgreements` holds the running commitment: the Challenge it came from, its status (`active`, `verified`, `ended_by_learner`, `deadline_passed`), the current step, the finale, and a snapshot of the accepted terms (goal, days, daily minutes, start, deadline, time zone, whether it can still be extended, and what verifies it). `planAgreementRevisions` holds every proposal and accepted change. `convex/domains/learning_plan/agreement.ts` is the state machine; `agreement.test.ts` tests it.
+- Starting a Challenge proposes and accepts in one step. Extending adds an accepted revision on the same agreement. L2 offering a Challenge in chat writes a proposal (by `l2`) that the card accepts or declines; a proposal names its base revision and is refused once that changes, and a newer proposal withdraws it. A proposal's dates move to the day it is accepted.
+- Step results and Challenge exams point at the agreement, so a restarted Challenge needs no start-time filter. `challengeEnrollments` was migrated (no rows were left on the live deployment) and dropped.
+- `learning_plan/today_interface.get` is the one query for Today, Home and Plan: learner day, plan, running agreement and Home facts. `coaching/chat_home_interface.get` stays one release for installed apps.
+
+Decided in stop 2:
+
+- The terms snapshot holds only what has behaviour today. The missed-day rule is today's (the deadline holds; one three-day extension). Check-in terms and strictness join the snapshot in stop 4, when something reads them.
+- Everyday 1000 stays its own journey for now. Making it a Plan Agreement template would make it exclusive with a running Challenge, which changes the product; that waits for a product decision.
+- `customChallenges` stays as the store of Challenges made with L2: they are templates, not plans.
+
 ## Live data
 
 The live backend is the Convex development deployment `impressive-jay-592` (myl2.app and the iOS builds use it); `aware-salamander-508` is unused. Every migration in this plan runs there, on Farzin's and Soroush's data, after a `convex export` into `backups/`.
