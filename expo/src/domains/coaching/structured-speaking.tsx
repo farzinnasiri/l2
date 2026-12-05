@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Label, Waiting, useColors } from '@/components/ui';
-import { FEATURES } from '@shared/features';
 import { EXTERNAL_SPEAKING_RESULT_LIMIT, parseExternalSpeakingConversation } from '@shared/speaking/external_conversation';
 import type { ActivityEntry, CoachProfile, SpeakingAvailability } from './structured-model';
 import { useStructuredOperation } from './structured-session-state';
@@ -31,7 +30,7 @@ export function SpeakingSetup({ profile, availability, activity, onExit }: {
 
   return <LiveSpeaking profileId={profile.learningProfileId} availability={availability}
     learningActivityId={learningActivityId} aim={launch?.communicationAim} voice={profile.voice === 'male-1' ? 'meridian' : 'gleam'}
-    onExit={onExit} onExternal={FEATURES.EXTERNAL_SPEAKING_ENABLED ? () => setExternalOpen(true) : undefined} />;
+    onExit={onExit} onExternal={() => setExternalOpen(true)} />;
 }
 
 function ExternalSpeaking({ profileId, activityId, onBack, onExit }: {

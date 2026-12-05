@@ -1,7 +1,6 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { FEATURES } from "../../../shared/features";
 import {
   isFinalStep,
   isRoleplayStep,
@@ -59,7 +58,6 @@ export function customChallengeRow(ctx: DbCtx, learningProfileId: Id<"learningPr
 
 function latestAuthored(language: string) {
   const latest = new Map<string, AuthoredChallenge>();
-  if (!FEATURES.REAL_WORLD_CHALLENGES_ENABLED) return latest;
   for (const challenge of authoredChallengesForLanguage(language)) {
     if ((latest.get(challenge.challengeKey)?.edition ?? -1) < challenge.edition) latest.set(challenge.challengeKey, challenge);
   }
@@ -68,10 +66,10 @@ function latestAuthored(language: string) {
 
 /** Every Challenge this Learning Profile can lock in to: the authored ones, then the ones made with L2. */
 export async function lockInChallenges(ctx: DbCtx, learningProfile: Pick<Doc<"learningProfiles">, "_id" | "language">) {
-  const custom = FEATURES.REAL_WORLD_CHALLENGES_ENABLED ? await ctx.db.query("customChallenges")
+  const custom = await ctx.db.query("customChallenges")
     .withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", "saved"))
     .order("desc")
-    .take(20) : [];
+    .take(20);
   return [
     ...latestAuthored(learningProfile.language).values(),
     ...custom.filter((row) => row.challenge.language === learningProfile.language).map((row) => row.challenge),
@@ -84,7 +82,6 @@ export async function latestChallenge(
   learningProfile: Pick<Doc<"learningProfiles">, "_id" | "language">,
   challengeKey: string,
 ): Promise<AuthoredChallenge | undefined> {
-  if (!FEATURES.REAL_WORLD_CHALLENGES_ENABLED) return undefined;
   if (isCustomChallengeKey(challengeKey)) {
     const row = await customChallengeRow(ctx, learningProfile._id, challengeKey);
     return row?.challenge.language === learningProfile.language ? row.challenge : undefined;

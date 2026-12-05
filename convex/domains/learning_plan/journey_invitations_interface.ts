@@ -3,7 +3,6 @@ import { mutation, query, type QueryCtx } from "../../_generated/server";
 import type { Id } from "../../_generated/dataModel";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { journeyForProfile } from "../vocabulary/everyday_journey";
-import { FEATURES } from "../../../shared/features";
 import { emitSuccess } from "../../platform/observability/wide_events";
 
 const DAY = 86_400_000;
@@ -19,7 +18,7 @@ async function invitationState(ctx: QueryCtx, learningProfileId: Id<"learningPro
   ]);
   const rows = row ? [row] : [];
   const now = Date.now();
-  if (!FEATURES.EVERYDAY_1000_ENABLED || everyday) return { recommendation: null, nextRefreshAt: null, rows };
+  if (everyday) return { recommendation: null, nextRefreshAt: null, rows };
   if (row?.action === "shown" && row.visibleUntil > now) {
     return { recommendation: "everyday_1000" as const, nextRefreshAt: row.visibleUntil, rows };
   }

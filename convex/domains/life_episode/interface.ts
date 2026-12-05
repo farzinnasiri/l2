@@ -6,7 +6,6 @@ import { boundedText } from "../../platform/ai/access";
 import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { recordLearnerOutcome } from "../learner_state/outcomes";
 import { recordActivityEvidence } from "../learning_plan/activity_evidence";
-import { FEATURES } from "../../../shared/features";
 import { createLifeGame, learnerDaySeed, lifeGameReducer, missionPermissionsFor } from "../../../shared/life-episode/game_engine";
 import type { LifeDialogueSession, LifeGameState, LifeTurnResult } from "../../../shared/life-episode/game_model";
 import {
@@ -43,7 +42,6 @@ async function ownedPack(ctx: QueryCtx | MutationCtx, args: {
   learningProfileId: Id<"learningProfiles">;
   packId: string;
 }) {
-  if (!FEATURES.LIFE_EPISODE_ENABLED) throw new ConvexError("Life is unavailable");
   const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
   return { profile: learningProfile, pack: requireLifePack(args.packId, learningProfile.language) };
 }

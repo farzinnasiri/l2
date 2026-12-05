@@ -5,7 +5,6 @@ import { useMutation, useQuery } from "convex/react";
 import { AlignLeft, ArrowLeft, Bookmark, BookmarkCheck, Check, ChevronLeft, ChevronRight, ExternalLink, FileText, Headphones, Languages, LayoutList, MessageCircle } from "lucide-react-native";
 import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeOut, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { api } from "@backend/_generated/api";
-import { FEATURES } from "@shared/features";
 import type { Doc, Id } from "@backend/_generated/dataModel";
 import { readingFromDoc } from "@/domains/reading/projections";
 import type { Reading, ReadingMode } from "@shared/reading/model";
@@ -108,7 +107,6 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
   const wide = width >= 640;
   const sideArrows = width >= 768;
   const reduced = useReducedMotion();
-  const allowDiscuss = FEATURES.CONVERSATION_FOCUS_ENABLED && FEATURES.OMNIPRESENT_COACH_AI_ENABLED;
   const updateProgress = useMutation(api.domains.reading.interface.updateProgress);
   const bookmark = useMutation(api.domains.reading.interface.toggleBookmark);
   const modeKey = `l2:reading:mode:${id}`;
@@ -165,7 +163,7 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
 
   const narration = useReadingNarration({
     sentences,
-    previewPosition: FEATURES.TTS_ENABLED && phase === "start" ? position : undefined,
+    previewPosition: phase === "start" ? position : undefined,
     language: profile?.learningLanguage ?? "it",
     translations: phase === "reading" && translated,
     onPosition: phase === "reading" ? (index) => {
@@ -257,10 +255,10 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
 
   const modeActions = (
     <View style={[readerStyles.controls, { backgroundColor: colors.card, borderColor: colors.border }]} pointerEvents="auto">
-      {FEATURES.TTS_ENABLED && <>
+      <>
         <ReadingNarrationControls narration={narration} sentences={sentences} position={position} label={mode} disabled={busy} />
         <ReadingIcon label="Listen without text" Icon={Headphones} size={20} disabled={busy} onPress={listenFirst} />
-      </>}
+      </>
       <ReadingIcon label="Show translation" Icon={Languages} size={20} selected={translated}
         onPress={() => { play("interaction.toggle"); setTranslated(!translated); }} />
       {sideArrows && mode !== "article" && <Label variant="caption" style={readerStyles.wideCount}>{count}</Label>}
@@ -280,12 +278,12 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
       sentence={mode === "sentence" ? sentences[position] : undefined}
       startIndex={mode === "article" ? 0 : mode === "sentence" ? position : paragraphStarts[paragraphIndex] ?? 0}
       activeIndex={narration.playback?.cursor.index}
-      onPlay={FEATURES.TTS_ENABLED && !busy ? narration.playFrom : undefined}
+      onPlay={!busy ? narration.playFrom : undefined}
       onFollow={mode === "article" ? follow : undefined}
       translated={translated} variant={mode}
       onSelect={narration.stop} onGlossChange={setGlossOpen}
       learningProfileId={learningProfileId}
-      onDiscuss={allowDiscuss ? discuss : undefined} />
+      onDiscuss={discuss} />
   );
 
   return (
@@ -298,7 +296,7 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
               <ArrowLeft size={20} color={colors.muted} />
               <Text numberOfLines={1} style={[readerStyles.headerTitle, { color: colors.muted }]}>{reading.title}</Text>
             </Pressable>
-            {allowDiscuss && <ReadingIcon label="Discuss this reading with L2" Icon={MessageCircle} size={20} disabled={busy} onPress={() => discuss()} />}
+            <ReadingIcon label="Discuss this reading with L2" Icon={MessageCircle} size={20} disabled={busy} onPress={() => discuss()} />
             <ReadingIcon label={reading.isBookmarked ? "Bookmarked" : "Bookmark this reading"}
               Icon={reading.isBookmarked ? BookmarkCheck : Bookmark} size={20} tone="warning" selected={reading.isBookmarked}
               disabled={busy} onPress={() => void run(() => bookmark({ id }), "Could not update bookmark. Try again.")} />
@@ -358,14 +356,14 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
                   </Card>}
                   <View style={[readerStyles.startActions, wide && readerStyles.wideActions]}>
                     <Pill label="Start Reading" orientation primary disabled={busy} onPress={startReading} />
-                    {FEATURES.TTS_ENABLED && <>
+                    <>
                       <Label variant="muted">or</Label>
                       <Pill label="Listen first" orientation Icon={Headphones} disabled={busy} onPress={listenFirst} />
-                    </>}
+                    </>
                   </View>
-                  {FEATURES.TTS_ENABLED && <Label variant="caption" style={[readerStyles.centered, readerStyles.hint]}>
+                  <Label variant="caption" style={[readerStyles.centered, readerStyles.hint]}>
                     Listen without seeing the text, then reveal it to read. This preview won’t affect your progress.
-                  </Label>}
+                  </Label>
                 </Card>
               </Animated.View>}
               {phase === "preview" && <Animated.View key="preview" entering={reduced ? readerFade : readerEnter} exiting={readerExit}
@@ -413,8 +411,8 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
                   <Label variant="title" style={readerStyles.startTitle}>Completed!</Label>
                   <Label variant="muted" style={readerStyles.centered}>Great job reading “{reading.title}”</Label>
                   <View style={[readerStyles.startActions, readerStyles.wideActions]}>
-                    {allowDiscuss && <Pill label="Discuss with L2" Icon={MessageCircle} primary onPress={() => discuss(undefined, true)} />}
-                    <Pill label="Done" primary={!allowDiscuss} onPress={close} />
+                    <Pill label="Discuss with L2" Icon={MessageCircle} primary onPress={() => discuss(undefined, true)} />
+                    <Pill label="Done" primary={false} onPress={close} />
                   </View>
                 </Card>
               </Animated.View>}
@@ -550,7 +548,6 @@ function LabReader({ session, learningProfileId }: { session: Doc<"readingLabPie
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const scrollHeight = useRef(0);
   const back = useRef<ComponentRef<typeof View>>(null);
-  const allowDiscuss = FEATURES.CONVERSATION_FOCUS_ENABLED && FEATURES.OMNIPRESENT_COACH_AI_ENABLED;
 
   const close = useCallback(() => {
     goBack(readingsHref);
@@ -589,7 +586,7 @@ function LabReader({ session, learningProfileId }: { session: Doc<"readingLabPie
         onScroll={({ nativeEvent }) => { scrollOffset.current = nativeEvent.contentOffset.y; }} scrollEventThrottle={80}>
         <View style={[readerStyles.body, readerStyles.labReaderWidth]}>
           <ReadingLabArticle article={session} onExit={close} onFocusChange={setFocused} onGlossChange={setGlossOpen} onFollow={follow}
-            onDiscuss={allowDiscuss ? selection => setDiscussion({ selection }) : undefined} />
+            onDiscuss={selection => setDiscussion({ selection })} />
         </View>
       </ScrollView>
       <ReadingCompanion learningProfileId={learningProfileId} surface={{ kind: "reading_lab", readingLabSessionId: session._id }}

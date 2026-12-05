@@ -1,7 +1,6 @@
 import type { FunctionReturnType } from 'convex/server';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import { FEATURES } from '@shared/features';
 import type { CoachLearningActivityLaunch } from '@/domains/coaching/learning-activity-entry';
 import type { LearningTarget } from '@shared/guided-learning/learning_target';
 
@@ -35,7 +34,7 @@ export function structuredMode(value: unknown): StructuredMode | null {
 
 export function structuredEnabled(mode: StructuredMode, profile: CoachProfile) {
   if (mode === 'speaking') return speakingEnabled && profile.learningLanguage === 'it';
-  return mode !== 'scene_description' || FEATURES.SCENE_DESCRIPTION_ENABLED;
+  return true;
 }
 
 const speakingEnabled = process.env.EXPO_PUBLIC_SPEAKING_ENABLED === 'true';

@@ -7,7 +7,6 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
-import { FEATURES } from '@shared/features';
 import type { PhrasePack } from '@shared/vocabulary/phrase_pack';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { Sheet } from '@/components/sheet';
@@ -258,7 +257,7 @@ export function CoachReplyActions({ text, translation: supplied, allowTranslate 
     <View {...(Platform.OS === 'web' ? { dataSet: { coachReplyActions: '' } } : {})} style={[styles.tools, inline && styles.toolsInline, Platform.OS === 'web' && {
       '--reply-action-accent': colors.accent, '--reply-action-focus': colors.focus + '99',
     } as ViewStyle]}>
-      {FEATURES.TTS_ENABLED && profile && <PronunciationButton text={text} language={language ?? profile.learningLanguage}
+      {profile && <PronunciationButton text={text} language={language ?? profile.learningLanguage}
         label="Listen" compact quiet speedControls={speedControls} />}
       {canTranslate && <Pressable accessibilityRole="button"
         accessibilityLabel={busy ? 'Translating…' : failed ? 'Retry translation' : open ? 'Hide translation' : 'Translate'}

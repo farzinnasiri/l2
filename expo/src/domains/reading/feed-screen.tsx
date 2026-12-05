@@ -10,7 +10,6 @@ import type { Id } from "@backend/_generated/dataModel";
 import { READING_CONFIG } from "@shared/reading/config";
 import { readingFromDoc } from "@/domains/reading/projections";
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from "@/domains/learning-profile/adaptive-copy";
-import { FEATURES } from "@shared/features";
 
 import { Button, Card, HeaderButton, Label, Screen, useColors } from "@/components/ui";
 import { CollectionPaper } from "@/components/collection-header";
@@ -181,7 +180,7 @@ function Feed({ learningProfileId }: { learningProfileId: Id<"learningProfiles">
               <Label variant="caption" style={styles.subtitle}>{resolve("feed.subtitle")}</Label>
             </View>
             <View style={styles.headerActions}>
-              {FEATURES.READING_IMPORT_ENABLED && <HeaderButton icon={Plus} label="Add reading" onPress={openImport} />}
+              <HeaderButton icon={Plus} label="Add reading" onPress={openImport} />
               <LanguageProfileSwitcher />
             </View>
           </View>
@@ -312,7 +311,7 @@ function Feed({ learningProfileId }: { learningProfileId: Id<"learningProfiles">
           </Card>
         </Animated.View>}
       </View>}
-      {FEATURES.READING_IMPORT_ENABLED && <ReadingImport
+      <ReadingImport
         open={importOpen}
         learningProfileId={learningProfileId}
         onClose={() => setImportOpen(false)}
@@ -322,7 +321,7 @@ function Feed({ learningProfileId }: { learningProfileId: Id<"learningProfiles">
           setTab(feedTabs[1]);
           openReading(id);
         }}
-      />}
+      />
     </View>
   );
 }

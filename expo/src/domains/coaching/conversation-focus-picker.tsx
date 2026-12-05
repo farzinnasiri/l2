@@ -11,7 +11,6 @@ import type { FunctionArgs, FunctionReturnType } from 'convex/server';
 type ConversationFocusPreview = NonNullable<FunctionReturnType<typeof api.domains.coaching.interface.getConversationFocus>>;
 type ConversationFocusRequest = FunctionArgs<typeof api.domains.coaching.interface.setConversationFocus>['focus'];
 import { CONVERSATION_FOCUS_LIMITS } from '@shared/coaching/policy';
-import { FEATURES } from '@shared/features';
 import { TermEditor } from '@/domains/vocabulary/term-editor';
 
 const pageSize = 10;
@@ -61,7 +60,7 @@ function FocusChoices({ open, profileId, sessionId, focus, onClose, onCreated, o
   const terms = useQuery(api.domains.vocabulary.interface.list, kind === 'terms'
     ? { learningProfileId: profileId, sortBy: 'createdAt', sortDir: 'desc' } : 'skip');
   const journey = useQuery(api.domains.vocabulary.everyday_journey.get,
-    FEATURES.EVERYDAY_1000_ENABLED && kind === 'terms' ? { learningProfileId: profileId } : 'skip');
+    kind === 'terms' ? { learningProfileId: profileId } : 'skip');
   const readings = useQuery(api.domains.reading.interface.list, kind === 'reading' ? { learningProfileId: profileId, filter: readingStatus } : 'skip');
   const query = search.trim().toLocaleLowerCase();
   const labels = Array.from(new Set(terms?.flatMap(term => term.labels ?? []))).sort((left, right) => left.localeCompare(right));

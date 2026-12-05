@@ -3,7 +3,6 @@ import { Footprints, MessageCircle } from 'lucide-react-native';
 import { useMemo, useRef, useState, type ComponentRef, type ComponentType } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
-import { FEATURES } from '@shared/features';
 import { characterVenueAtTime, formatGameClock, timeSlotForMinutes } from '@shared/life-episode/clock';
 import type { LifeGameState } from '@shared/life-episode/game_model';
 import { createWorldNavigation, findVenueApproachPoint, type LifeWorldNavigation } from '@shared/life-episode/navigation';
@@ -42,7 +41,6 @@ type WorldComponent = ComponentType<LifeWorldProps>;
 export function LifePlay({ World, overlay = false }: { World: WorldComponent; overlay?: boolean }) {
   const { loading, profile, learningProfileId, user } = useL2();
   const router = useRouter();
-  if (!FEATURES.LIFE_EPISODE_ENABLED) return <TabRedirect href="/home" />;
   if (loading) return <Waiting label="Opening Life…" />;
   const pack = profile && lifeWorldPackForLanguage(profile.learningLanguage);
   if (!pack || !learningProfileId) return <Screen title="Life" subtitle="Italian pilot">
@@ -180,14 +178,14 @@ function LifeExperience({ game, state, World, navigation, overlay, leave }: {
     {dialogue && <LifeDialogue key={dialogue.id} game={game} state={state} dialogue={dialogue} overlay={overlay} coachOpen={coachOpen} showVenue={() => setSheet('venue')} />}
     <LifePhaseCards game={game} state={state} />
     <LifeSheets game={game} state={state} sheet={activeSheet} walk={walk} close={() => setSheet(null)} />
-    {FEATURES.OMNIPRESENT_COACH_AI_ENABLED && <ContextualCompanionFace label="Ask L2 about the Borgo"
+    <ContextualCompanionFace label="Ask L2 about the Borgo"
       expression={dialogue ? 'thinking' : 'happy'} open={coachOpen && focused} trigger={face}
       mobilePlacement="upper" suspended={Boolean(activeSheet) || state.phase === 'ringing'}
       onPress={() => { game.speech.stop(); game.dictation.cancelRecording(); setCoachOpen(true); }}
       onClose={() => setCoachOpen(false)}>
       {anchor => <ContextualCoachPanel learningProfileId={game.learningProfileId}
         open={coachOpen && focused} request={coach} entryKey={null} anchor={anchor} trigger={face} onClose={() => setCoachOpen(false)} />}
-    </ContextualCompanionFace>}
+    </ContextualCompanionFace>
   </KeyboardAvoidingView>;
 }
 

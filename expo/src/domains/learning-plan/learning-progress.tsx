@@ -7,7 +7,6 @@ import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
-import { FEATURES } from '@shared/features';
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from '@/domains/learning-profile/adaptive-copy';
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
 import { PROFICIENCY_LEVELS } from '@shared/learning-profile/profile_options';
@@ -70,7 +69,7 @@ export function LanguageLevelCard({ level, onNavigate, style }: {
   const wide = width >= 640;
   const copy = (id: AdaptiveCopyId) => resolveAdaptivePhrase(id, profile?.learningLanguage ?? 'it', profile?.proficiencyLevel ?? 0).text;
   const title = (proficiency: number) => PROFICIENCY_LEVELS.find(item => item.id === proficiency)?.title ?? PROFICIENCY_LEVELS[0].title;
-  const assessmentAvailable = profile?.learningLanguage === 'it' && FEATURES.ITALIAN_EXAMINATIONS_ENABLED;
+  const assessmentAvailable = profile?.learningLanguage === 'it';
   const completedLevel = level.assessmentReady || level.isMaxLevel;
   const StatusIcon = completedLevel ? CheckCircle2 : LockKeyhole;
   const status = level.isMaxLevel ? 'level.complete' : level.assessmentReady ? 'level.assessmentReady' : 'level.assessmentLocked';

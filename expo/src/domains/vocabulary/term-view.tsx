@@ -5,7 +5,6 @@ import { useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api } from "@backend/_generated/api";
 import type { Doc, Id } from "@backend/_generated/dataModel";
-import { FEATURES } from "@shared/features";
 import { ActionMenu } from "@/components/action-menu";
 import { Button, Card, HeaderButton, Label, useColors } from "@/components/ui";
 import { openCoachSurface } from "@/domains/coaching/surface-handoff";
@@ -38,7 +37,6 @@ export function TermView({ term, learningProfileId, onBack, onEdit, onRemoved }:
   const writing = useRef(false);
   const isFavorite = favorite ?? !!term.favorite;
   const language = term.language;
-  const hasCoach = FEATURES.OMNIPRESENT_COACH_AI_ENABLED;
   const lang = Platform.OS === "web" ? { lang: language } : {};
   const savedExamples = term.meanings.flatMap(meaning => meaning.examples);
   const catalogExamples = term.catalogExamples?.filter(example => !savedExamples.some(
@@ -91,7 +89,7 @@ export function TermView({ term, learningProfileId, onBack, onEdit, onRemoved }:
           <View style={styles.titleRow}>
             <Text accessibilityRole="header" accessibilityLanguage={language} {...lang}
               style={[styles.title, { color: p.text }]}>{term.term}</Text>
-            {FEATURES.TTS_ENABLED && <PronunciationButton text={term.term} language={language} label={`Hear ${term.term}`} circle />}
+            <PronunciationButton text={term.term} language={language} label={`Hear ${term.term}`} circle />
           </View>
           <View style={styles.statusRow}>
             <LevelProgressRing status={term.status} reviewCount={term.reviewCount} />
@@ -127,13 +125,13 @@ export function TermView({ term, learningProfileId, onBack, onEdit, onRemoved }:
         </Card>}
 
         <View style={styles.actions}>
-          {hasCoach && <Button label="Talk with L2 about it" icon={MessageCircle} variant="secondary" onPress={talk} />}
+          <Button label="Talk with L2 about it" icon={MessageCircle} variant="secondary" onPress={talk} />
           <Button label="Practice this word" variant="ghost"
             onPress={() => router.push({ pathname: "/practice", params: { terms: term._id } })} />
         </View>
       </View>
     </ScrollView>
-    {hasCoach && !deleting && <TermCompanion label="Ask L2 about this word" expression="thinking" lower onPress={talk} />}
+    {!deleting && <TermCompanion label="Ask L2 about this word" expression="thinking" lower onPress={talk} />}
     <TermDeleteSheet term={term} open={deleting} onClose={() => setDeleting(false)} onRemoved={onRemoved} />
   </View>;
 }
@@ -146,7 +144,7 @@ function Example({ text, translation, language }: { text: string; translation?: 
         style={[type.body, { color: p.text }]}>{text}</Text>
       {!!translation && <Label variant="muted">{translation}</Label>}
     </View>
-    {FEATURES.TTS_ENABLED && <PronunciationButton text={text} language={language} label={`Hear “${text}”`} circle />}
+    <PronunciationButton text={text} language={language} label={`Hear “${text}”`} circle />
   </View>;
 }
 

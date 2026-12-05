@@ -2,7 +2,6 @@ import { useQuery } from 'convex/react';
 import { Redirect, Stack, usePathname, useGlobalSearchParams } from 'expo-router';
 import { Platform, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { FEATURES } from '@shared/features';
 import { SurfaceCoachHost } from '@/domains/coaching/surface-coach';
 import { ExposureFeedbackProvider } from '@/domains/learning-plan/exposure-feedback';
 import { api } from '@backend/_generated/api';
@@ -55,7 +54,7 @@ function LearningRoutes() {
             <Stack.Screen name="settings" options={{ presentation: Platform.OS === 'web' ? 'card' : 'modal' }} />
           </Stack>
         </AppFrame>
-        {FEATURES.OMNIPRESENT_COACH_AI_ENABLED && <SurfaceCoachHost />}
+        <SurfaceCoachHost />
       </ExposureFeedbackProvider>
     </View>
   );

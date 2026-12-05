@@ -2,7 +2,6 @@ import { useRef, useState, type ComponentRef } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Sparkles, X } from "lucide-react-native";
 import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
-import { FEATURES } from "@shared/features";
 import type { LanguageCode } from "@shared/learning-profile/languages";
 import type { Meaning } from "@shared/vocabulary/model";
 import { Button, Card, Field, IconButton, Label, useColors } from "@/components/ui";
@@ -66,7 +65,7 @@ export function TermMeanings({ meanings, onChange, language, disabled, compact, 
               {index === 0 && <Label color={p.accent} style={[styles.chip, { backgroundColor: p.accent + '1a' }]}>Primary</Label>}
             </Pressable>
             {!!firstExample && <View style={styles.examplePreview}>
-              {FEATURES.TTS_ENABLED && language && <PronunciationButton key={firstExample} text={firstExample}
+              {language && <PronunciationButton key={firstExample} text={firstExample}
                 label={`Hear “${firstExample}”`} language={language} circle inline={!compact} speedControls disabled={disabled} />}
               <Pressable accessibilityRole="button" accessibilityLabel={`Edit example for ${meaningLabel}`}
                 disabled={disabled} onPress={() => toggleMeaning(index)} style={styles.exampleQuote}>

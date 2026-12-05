@@ -10,7 +10,6 @@ import { Button, Card, Label, Waiting, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { uiLayout } from '@/theme/layout';
-import { FEATURES } from '@shared/features';
 import type { GuidedLearningAssistance } from '@shared/guided-learning/topic';
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coach-composer';
@@ -139,7 +138,7 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
     <Button label="Set up again" disabled={!startAllowed('guided_learning', availability)} onPress={restart} />
   </StructuredPage>;
 
-  const production = FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED && Boolean(learningProfileId);
+  const production = Boolean(learningProfileId);
   const sendDisabled = !allowed || Boolean(pending);
   const runAndClose = (work: () => Promise<unknown>, fallback: string) => {
     void operation.run(async () => { await work(); setEndOpen(false); }, fallback);

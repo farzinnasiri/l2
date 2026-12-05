@@ -16,7 +16,6 @@ import type { SceneDescriptionSessionDirection } from "../../../shared/scene-des
 import { buildConversationRecallPrompt } from "./prompts/conversation-recall.prompt";
 import { buildDailyMoodPrompt } from "./prompts/daily-mood.prompt";
 import { buildSessionPhrasePackPrompt } from "../../../shared/vocabulary/phrase_pack";
-import { FEATURES } from "../../../shared/features";
 import { buildNaturalSpeechPrompt } from "./prompts/natural-speech.prompt";
 import { conversationRotation } from "./natural_speech/rotation";
 import { buildLearnerPortraitPrompt } from "./prompts/learner-portrait-context.prompt";
@@ -83,9 +82,7 @@ export async function generateCoachReply(
     const recentMovesPrompt = isOrdinaryGeneralConversation
       ? buildRecentMovesPrompt(context.history)
       : undefined;
-    const dailyMoodPrompt = FEATURES.DAILY_MOOD_CHECK_IN_ENABLED
-      ? buildDailyMoodPrompt(context.dailyMood, context.profile.displayName)
-      : undefined;
+    const dailyMoodPrompt = buildDailyMoodPrompt(context.dailyMood, context.profile.displayName);
     // The voice prompts rotate every few learner turns so L2 doesn't settle into one style.
     const rotation = conversationRotation(context.history, context.userMessage);
     const naturalSpeechPrompt = isOpenConversation ? buildNaturalSpeechPrompt(context.learningLanguage, rotation) : undefined;

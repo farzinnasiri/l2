@@ -1,4 +1,3 @@
-import { FEATURES } from "@shared/features";
 
 export const PROFILE_EDIT_SECTIONS = [
     "name",
@@ -8,7 +7,7 @@ export const PROFILE_EDIT_SECTIONS = [
     "interestAreas",
     "coachStyle",
     "desiredLanguageSelf",
-    ...(FEATURES.LANGUAGE_ARCHETYPES_ENABLED ? ["languageArchetype" as const] : []),
+    "languageArchetype",
     "life",
 ] as const;
 

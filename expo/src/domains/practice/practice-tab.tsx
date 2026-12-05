@@ -10,7 +10,6 @@ import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { uiLayout } from '@/theme/layout';
 import { radius, space, useLayoutClass } from '@/theme/tokens';
-import { FEATURES } from '@shared/features';
 import { resolveAdaptivePhrase } from '@/domains/learning-profile/adaptive-copy';
 import { EverydayJourneyCard } from '@/domains/vocabulary/everyday-journey-card';
 
@@ -39,7 +38,7 @@ export function PracticeTab() {
         <Modes profile={profile} availability={availability} />
         <View style={styles.words}>
           <Review />
-          {FEATURES.EVERYDAY_1000_ENABLED && <EverydayJourney learningProfileId={learningProfileId} />}
+          <EverydayJourney learningProfileId={learningProfileId} />
         </View>
       </View>
     </ScrollView>
@@ -95,13 +94,13 @@ function Modes({ profile, availability }: {
   const tiles: Tile[] = MODES.map(option => {
     const allowed = option.mode === 'reading_lab' ? availability?.capabilities.reading_lab_start.allowed === true
       : structuredEnabled(option.mode, profile) && startAllowed(option.mode, availability);
-    const detail = option.mode === 'roleplay' && FEATURES.PRACTICE_CALLS_ENABLED ? 'Calls, texts, in person.'
+    const detail = option.mode === 'roleplay' ? 'Calls, texts, in person.'
       : 'descriptionId' in option ? resolveAdaptivePhrase(option.descriptionId, profile.learningLanguage, profile.proficiencyLevel).text
         : option.detail;
     return { key: option.mode, label: option.label, Icon: option.Icon, ink: option.ink, tint: option.tint,
       detail, onPress: allowed ? () => open(option.mode) : undefined };
   });
-  if (FEATURES.LIFE_EPISODE_ENABLED && profile.learningLanguage === 'it') tiles.push({
+  if (profile.learningLanguage === 'it') tiles.push({
     key: 'life', label: 'Borgo delle Tessere', detail: 'Talk with the neighbours.',
     Icon: Footprints, ink: '#826444', tint: '#f3ebdd', onPress: () => router.push('/life'),
   });

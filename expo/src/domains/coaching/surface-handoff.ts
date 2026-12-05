@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react';
 import type { Id } from '@backend/_generated/dataModel';
-import { FEATURES } from '@shared/features';
 import type { OpenL2CoachRequest } from '@/domains/coaching/surface';
 
 export type SurfaceRequest = Omit<OpenL2CoachRequest, 'surface'> & {
@@ -24,7 +23,6 @@ function update(next: ActiveSurface | null) {
 }
 
 export function openCoachSurface(profileId: Id<'learningProfiles'>, request: SurfaceRequest) {
-  if (!FEATURES.OMNIPRESENT_COACH_AI_ENABLED) return;
   // Keep selected passages, attempts, and unsent drafts in memory.
   update({ profileId, request: { ...request }, open: true });
 }

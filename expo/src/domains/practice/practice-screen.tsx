@@ -8,7 +8,6 @@ import Animated, { FadeIn, FadeInRight, ReduceMotion, useReducedMotion } from "r
 import { ArrowLeft, ChevronLeft } from "lucide-react-native";
 import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
-import { FEATURES } from "@shared/features";
 import { PRACTICE_MODES, type PracticeMode, type PracticeScope } from "@/domains/practice/config";
 import { practiceTaskVariation, type PracticeTaskEvidence } from "@shared/practice/logic";
 import { coachSurfaceScopeKey, type CoachSurfaceRef, type OmnipresentCoachPrompt } from "@/domains/coaching/surface";
@@ -94,7 +93,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   const play = useInteractionSound();
   const reducedMotion = useReducedMotion();
   const { width } = useWindowDimensions();
-  const floatingCoach = FEATURES.OMNIPRESENT_COACH_AI_ENABLED && (width >= 640 || Platform.OS === "web");
+  const floatingCoach = (width >= 640 || Platform.OS === "web");
   const [taskCoach, setTaskCoach] = useState<{ request: SurfaceRequest; expression: L2Expression } | null>(null);
   const taskStartedAt = useRef(0);
   const [freshSummary, setFreshSummary] = useState(false);
@@ -109,7 +108,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   const [launchConfirmed, setLaunchConfirmed] = useState(false);
   const journey = useQuery(
     api.domains.vocabulary.everyday_journey.get,
-    FEATURES.EVERYDAY_1000_ENABLED ? { learningProfileId: profileId } : "skip",
+    { learningProfileId: profileId },
   );
   const [run, setRun] = useState<Run>({ phase: "choose" });
   const [saved, setSaved] = useState(() => {
@@ -266,7 +265,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
       autoStarted.current = true;
       void begin({ mode: PRACTICE_MODES.SMART, scope: "all", size: 5, termIds });
     } else if (params.scope === "everyday_1000") {
-      if (FEATURES.EVERYDAY_1000_ENABLED && journey === undefined) return;
+      if (journey === undefined) return;
       autoStarted.current = true;
       if (!journey) {
         setRun({ phase: "choose", message: "Start Everyday 1000 in Practice first." });
@@ -406,7 +405,7 @@ function PracticeSession({ profileId, language, proficiency, params }: {
   }
 
   if (run.phase === "starting" || (run.phase === "prepare" && run.working) ||
-      (run.phase === "choose" && params.scope === "everyday_1000" && FEATURES.EVERYDAY_1000_ENABLED && journey === undefined)) {
+      (run.phase === "choose" && params.scope === "everyday_1000" && journey === undefined)) {
     return <View style={styles.preparing}>
       <CollectionPaper glyphs={false} />
       <ActivityIndicator size="large" color={colors.accent} />
@@ -566,7 +565,6 @@ function PracticeCoach({ learningProfileId, surface }: {
   learningProfileId: Id<"learningProfiles">;
   surface: Extract<CoachSurfaceRef, { kind: "practice" }>;
 }) {
-  if (!FEATURES.OMNIPRESENT_COACH_AI_ENABLED) return null;
   return <CoachButton learningProfileId={learningProfileId} surface={surface} contextLabel="Practice" prompts={MODE_COACH_PROMPTS} />;
 }
 

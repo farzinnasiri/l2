@@ -9,7 +9,6 @@ import { uiLayout } from '@/theme/layout';
 import { Button, Card, Label, useColors, Waiting } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
-import { FEATURES } from '@shared/features';
 import type { ProductionAssistanceSurface } from '@shared/coaching/production_assistance';
 import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coach-composer';
 import { LatestCoachTurn, coachLayout } from './coach-transcript';
@@ -231,7 +230,7 @@ export function StructuredThread({ children, controls, dockActions, panel, refer
   const dictatingRef = useRef(false);
   const [template, setTemplate] = useState<ComposerTemplate | null>(null);
   const composer = useRef<ComposerHandle>(null);
-  const showAssistance = FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED && Boolean(assistance && onSend && learningProfileId);
+  const showAssistance = Boolean(assistance && onSend && learningProfileId);
 
   function updateReference() {
     setReferencePassed(referenceBottom.current !== undefined && offset.current + (underOverlayHeader ? wide ? 96 : 68 : 0) >= referenceBottom.current - 1);

@@ -5,7 +5,6 @@ import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-n
 import { api } from '@backend/_generated/api';
 import type { Doc } from '@backend/_generated/dataModel';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
-import { FEATURES } from '@shared/features';
 import { useRoleplayAudio } from './roleplay-call-view';
 import { useStructuredOperation } from './structured-session-state';
 import { RoleplayComposer, RoleplayGoals, StructuredError, roleplayContact, roleplayRepair, styles, type RoleplayChannelProps } from './structured-ui';
@@ -69,12 +68,12 @@ export function RoleplayTextView({ session, messages, language, underOverlayHead
         return <TextMessage key={message.clientTurnId ?? message._id} message={message}
           onTranslate={() => { support.current.usedTranslation = true; }}
           isPlaying={isPlaying}
-          onReplay={FEATURES.TTS_ENABLED ? () => {
+          onReplay={() => {
             if (isPlaying) { audio.stop(); return; }
             support.current.replayed = true;
             setPlayingId(message._id);
             audio.play([{ content: message.content }]);
-          } : undefined} />;
+          }} />;
       })}
       {audio.phase === 'failed' && <Label variant="muted">Couldn’t play this message. Tap Listen to try again.</Label>}
       {status}

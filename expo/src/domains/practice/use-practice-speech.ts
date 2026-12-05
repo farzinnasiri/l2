@@ -5,7 +5,6 @@ import { File, Paths } from "expo-file-system";
 import { useFocusEffect } from "expo-router";
 import { Platform } from "react-native";
 import { api } from "@backend/_generated/api";
-import { FEATURES } from "@shared/features";
 import { LANGUAGES, type LanguageCode } from "@shared/learning-profile/languages";
 import { DEFAULT_VOICE } from "@/platform/audio/tts-config";
 import { loadSpeech, speechWav } from "@/domains/vocabulary/speech-wav";
@@ -22,7 +21,7 @@ export function usePreparePracticeSpeech(language: LanguageCode) {
   const speed = profile?.speed === "slow" || profile?.speed === "fast" ? profile.speed : "normal";
 
   return useCallback((text: string) => {
-    if (!ready || !text || !FEATURES.TTS_ENABLED) return;
+    if (!ready || !text) return;
     const request = loadSpeech({ text, language: LANGUAGES[language].label, voiceId, speed }, generate);
     void request.catch(() => {});
     return request;

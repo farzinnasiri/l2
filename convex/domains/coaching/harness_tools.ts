@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { FEATURES } from "../../../shared/features";
 import { api, internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { ActionCtx } from "../../_generated/server";
@@ -178,9 +177,7 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
             };
           }
           case "challenge": {
-            const challenges = FEATURES.REAL_WORLD_CHALLENGES_ENABLED
-              ? await ctx.runQuery(internal.domains.learning_plan.challenges_interface.l2ListChallenges, { actor, challengeKey: request.key ?? undefined })
-              : [];
+            const challenges = await ctx.runQuery(internal.domains.learning_plan.challenges_interface.l2ListChallenges, { actor, challengeKey: request.key ?? undefined });
             const candidates = challenges
               .map(({ challengeKey, edition, title, summary, days, dailyMinutes, custom, status }) => ({
                 challengeKey, edition, title, summary, days, dailyMinutes, custom, running: status === "active",
@@ -223,7 +220,6 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
             break;
           }
           case "roleplay": {
-            if (request.channel === "call" && !FEATURES.PRACTICE_CALLS_ENABLED) return { error: "Practice Calls are unavailable" };
             const outcome = request.outcomeKey ? authoredOutcomeByKey(request.outcomeKey) : undefined;
             if (request.outcomeKey && outcome?.challenge.language !== learningProfile.language) {
               return { error: "That outcome is unavailable" };
@@ -233,7 +229,6 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
             break;
           }
           case "news":
-            if (!FEATURES.READING_LAB_NEWS_ENABLED) return { error: "Today's News is unavailable" };
             card = buildSessionLaunchCard("Today's News", {
               kind: "news", region: request.region, topic: request.topic ?? undefined,
             }, request.topic ?? request.region);
@@ -251,15 +246,12 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
             break;
           }
           case "challenge": {
-            const challenge = FEATURES.REAL_WORLD_CHALLENGES_ENABLED
-              ? await ctx.runQuery(internal.domains.learning_plan.challenges_interface.l2GetChallenge, { actor, challengeKey: request.key })
-              : null;
+            const challenge = await ctx.runQuery(internal.domains.learning_plan.challenges_interface.l2GetChallenge, { actor, challengeKey: request.key });
             if (!challenge) return { error: "Challenge is unavailable. Inspect challenges first." };
             card = buildChallengeCard(challenge);
             break;
           }
           case "make_challenge": {
-            if (!FEATURES.REAL_WORLD_CHALLENGES_ENABLED) return { error: "Challenges are unavailable" };
             const challenge = await context.draftChallenge({
               goal: request.goal, days: request.days ?? 7, depth: request.depth ?? "full",
             });

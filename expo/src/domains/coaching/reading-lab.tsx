@@ -24,7 +24,6 @@ import { ReadingText } from '@/domains/reading/reading-text';
 import { paragraphSentences } from '@/domains/reading/reading-position';
 import { ReadingNarrationControls, useReadingNarration } from '@/domains/reading/reading-narration';
 import { ReadingReflection } from '@/domains/reading/reading-reflection';
-import { FEATURES } from '@shared/features';
 import { CoachFace } from './coach-face';
 import { LatestCoachTurn, useCoachTranscript } from './coach-transcript';
 import { useStructuredOperation } from './structured-session-state';
@@ -228,7 +227,7 @@ export function ReadingLabSetup({ learningProfileId, session, article, allowed, 
           if (isNews) setTopic(topics[0] ?? null);
           setStage('format');
         }} />
-        {FEATURES.READING_LAB_NEWS_ENABLED && <Choice icon={Newspaper} label="Today’s News" onPress={chooseNews} />}
+        <Choice icon={Newspaper} label="Today’s News" onPress={chooseNews} />
       </View>
     </>}
     {stage === 'format' && <Choices title="Format" options={FORMATS} value={format} onSelect={setFormat} />}
@@ -239,7 +238,7 @@ export function ReadingLabSetup({ learningProfileId, session, article, allowed, 
     </>}
     {stage === 'topic' && !isNews && <>
       <SetupHeading>Topic</SetupHeading>
-      {FEATURES.READING_LAB_NEWS_ENABLED && <Choice icon={Newspaper} label="Today’s News" onPress={chooseNews} />}
+      <Choice icon={Newspaper} label="Today’s News" onPress={chooseNews} />
       {(['interest', 'adjacent'] as const).map(source => {
         const group = topics.filter(item => item.source === source);
         return group.length > 0 && <View key={source} style={styles.choiceGroup}>
@@ -320,7 +319,7 @@ export function ReadingLabArticle({ article, onDiscuss, onExit, onFocusChange, o
   const [position, setPosition] = useState(0);
   const narration = useReadingNarration({ sentences, language: profile?.learningLanguage ?? 'it', translations, onPosition: setPosition });
   const title = article.title || article.topic || 'Reading Lab';
-  const canListen = FEATURES.TTS_ENABLED && sentences.length > 0;
+  const canListen = sentences.length > 0;
   const orientation = article.orientation;
   const showOrientation = orientation && (!started || orientationOpen);
 

@@ -6,7 +6,6 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Pencil } from 'lucide-react-native';
 import { api } from '@backend/_generated/api';
-import { FEATURES } from '@shared/features';
 import { LANGUAGES, type LanguageCode } from '@shared/learning-profile/languages';
 import { PROFILE_EDIT_LABELS, type ProfileEditSection } from '@/domains/learning-profile/onboarding-flow';
 import { proficiencyDefinition, type ProficiencyLevelId } from '@shared/learning-profile/proficiency';
@@ -77,12 +76,12 @@ export function ProfileSummary({ profile, user, onEdit, onReadingInterests }: {
       <SummaryRow label="How L2 talks with you">
         <Label style={summaryStyles.statement}>
           {[coach ? `${coach.icon} ${coach.title}` : 'Regular',
-            FEATURES.LANGUAGE_ARCHETYPES_ENABLED && (archetype ? `${archetype.name} style` : 'style still open')]
+            (archetype ? `${archetype.name} style` : 'style still open')]
             .filter(Boolean).join(' · ')}
         </Label>
         <View style={summaryStyles.chips}>
           <EditChip label="Persona" onPress={() => onEdit('coachStyle')} />
-          {FEATURES.LANGUAGE_ARCHETYPES_ENABLED && <EditChip label="Expression style" onPress={() => onEdit('languageArchetype')} />}
+          <EditChip label="Expression style" onPress={() => onEdit('languageArchetype')} />
         </View>
       </SummaryRow>
       <SummaryRow label="What you care about">

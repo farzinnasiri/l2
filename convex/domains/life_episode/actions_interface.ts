@@ -8,7 +8,6 @@ import { boundedText } from "../../platform/ai/access";
 import { structuredOutput } from "../../platform/ai/service";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import { encounterTurnPrompt, encounterTurnSchema } from "./prompts/encounter-turn.prompt";
-import { FEATURES } from "../../../shared/features";
 import { turnPermissions } from "./content";
 import type { TurnResult } from "./model";
 import type { LifeGameState } from "../../../shared/life-episode/game_model";
@@ -40,7 +39,6 @@ export const turn = action({
     languageNote: v.union(v.object({ learnerSaid: v.string(), better: v.string(), why: v.string() }), v.null()),
   }),
   handler: async (ctx, args): Promise<TurnResult> => {
-    if (!FEATURES.LIFE_EPISODE_ENABLED) throw new ConvexError("Episode unavailable");
     const utterance = boundedText(args.utterance, "Reply", 1200);
     const episodeId = boundedText(args.episodeId, "Episode", 100);
     const turnId = boundedText(args.turnId, "Turn", 100);

@@ -6,7 +6,6 @@ import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-ro
 import { useConvexAuth, useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "@backend/_generated/api";
 import type { Doc, Id } from "@backend/_generated/dataModel";
-import { FEATURES } from "@shared/features";
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from "@/domains/learning-profile/adaptive-copy";
 import type { OmnipresentCoachPrompt } from "@/domains/coaching/surface";
 import { captureEverydayJourneyInteraction } from "@/domains/vocabulary/everyday-journey-observability";
@@ -95,13 +94,12 @@ function LibraryCollection({ learningProfileId, section }: {
   const companion = filter === "saved_lab"
     ? { kind: "reading_lab_list" as const, readingLabSessionIds: ids("lab_piece") as Id<"readingLabPieces">[] }
     : { kind: "reading_list" as const, filter: filter === "bookmarks" ? "bookmarked" as const : filter, readingIds: ids("reader_item") as Id<"digestItems">[] };
-  useDockActions(FEATURES.READING_IMPORT_ENABLED
-    ? [{ key: "import", label: "Import a reading", icon: Plus, onPress: () => setImporting(true) }] : [], docks && focused && !importing);
+  useDockActions([{ key: "import", label: "Import a reading", icon: Plus, onPress: () => setImporting(true) }], docks && focused && !importing);
   return <View style={styles.screen}>
     <CollectionPaper />
     <CollectionHeader title="Library" actions={<>
       <ReadingFilterMenu value={filter} onChange={setFilter} />
-      {!docks && FEATURES.READING_IMPORT_ENABLED && <HeaderButton icon={Plus} label="Import a reading" onPress={() => setImporting(true)} />}
+      {!docks && <HeaderButton icon={Plus} label="Import a reading" onPress={() => setImporting(true)} />}
     </>} />
     <LibrarySections section={section} />
     {(readings.index > 0 || readings.hasNext) && <View style={[styles.sectionLane, styles.toolbar]}>
@@ -190,8 +188,8 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
   const searchField = useRef<ComponentRef<typeof TextInput>>(null);
   const inFlight = useRef(new Set<Id<"terms">>());
   const journey = useQuery(api.domains.vocabulary.everyday_journey.get,
-    FEATURES.EVERYDAY_1000_ENABLED ? { learningProfileId } : "skip");
-  const everydayEnabled = FEATURES.EVERYDAY_1000_ENABLED && !!journey;
+    { learningProfileId });
+  const everydayEnabled = !!journey;
   const activeTab = tab === "everyday" && !everydayEnabled ? "all" : tab;
   const visibleTabs = everydayEnabled ? TABS : TABS.slice(0, 2);
   const { results, status, loadMore } = usePaginatedQuery(api.domains.vocabulary.interface.listPaginated, {
@@ -400,7 +398,7 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
             {activeTab === "favorites" && <Label variant="muted" style={{ textAlign: "center" }}>{copy("library.emptyFavoritesBody")}</Label>}
           </View>}
           ListFooterComponent={status === "LoadingMore" && shownTerms.length < PAGE_SIZE ? <ActivityIndicator style={styles.more} color={p.muted} /> : undefined} />
-        {!modalOpen && FEATURES.OMNIPRESENT_COACH_AI_ENABLED && (
+        {!modalOpen && (
           <TermCompanion label="Ask L2 about your words" onPress={openCompanion} suspended={searching} />
         )}
         {searching && <KeyboardStickyView offset={{ closed: 0, opened: Platform.OS === "web" ? 0 : chrome }}

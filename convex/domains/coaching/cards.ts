@@ -5,7 +5,6 @@ import type { MutationCtx } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { savePhrasePackTerms } from "../vocabulary/interface";
 import type { SessionLaunch } from "../../../shared/coaching/session_launch";
-import { FEATURES } from "../../../shared/features";
 import type { AuthoredChallenge } from "../../../shared/challenges/model";
 import type {
   ChatMessageCardV2,
@@ -120,7 +119,6 @@ async function launchFromCard(
     }
     case "roleplay":
     case "news":
-      if (launch.kind === "roleplay" ? launch.channel === "call" && !FEATURES.PRACTICE_CALLS_ENABLED : !FEATURES.READING_LAB_NEWS_ENABLED) return null;
       // The destination runs the paid, authenticated owner action with this key.
       return {
         route: launch.kind === "roleplay" ? "/home?mode=roleplay" : "/home?mode=reading_lab",
@@ -232,7 +230,6 @@ export async function applyCardActionImpl(
       case "challenge_card": {
         const { challengeKey, edition, revisionId } = JSON.parse(current.ownerRefJson) as ChallengeCardOwner;
         const definition = await latestChallenge(ctx, learningProfile, challengeKey);
-        if (!FEATURES.REAL_WORLD_CHALLENGES_ENABLED) return { status: "unavailable" };
         if (definition?.edition !== edition || definition.language !== learningProfile.language) {
           return { status: "owner_changed" };
         }

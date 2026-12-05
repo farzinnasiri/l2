@@ -1,4 +1,3 @@
-import { FEATURES } from "../../../../shared/features";
 import { languageArchetypeFor, type LanguageArchetypeId } from "../../../../shared/learning-profile/language_archetypes";
 
 export const LANGUAGE_ARCHETYPE_GUIDANCE: Record<LanguageArchetypeId, string> = {
@@ -18,7 +17,6 @@ export const LANGUAGE_ARCHETYPE_GUIDANCE: Record<LanguageArchetypeId, string> = 
 
 /** Only direct interaction with L2 includes this preference, never background generation. */
 export function languageArchetypePrompt(language: string, id?: string | null) {
-  if (!FEATURES.LANGUAGE_ARCHETYPES_ENABLED) return undefined;
   const archetype = languageArchetypeFor(language, id);
   if (!archetype) return undefined;
   return `THE LEARNER'S CHOSEN EXPRESSION

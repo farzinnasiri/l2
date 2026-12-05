@@ -21,7 +21,6 @@ import {
 import type { ExposureChannel, TrainingRhythm } from '@shared/learning-profile/profile_options';
 import { DEFAULT_VOICE, VOICES } from '@/platform/audio/tts-config';
 
-import { FEATURES } from '@shared/features';
 
 export type CoachStyle = 1 | 2 | 3 | 4 | 5;
 export type SpeechSpeed = 'slow' | 'normal' | 'fast';
@@ -256,7 +255,7 @@ export function VoiceFields({ voice, speed, onVoice, onSpeed, language, disabled
   const preview = useVoicePreview();
   const colors = useColors();
   const sample = setup ? 'This is how your daily words and stories will sound.' : language ? samples[language] : '';
-  const canPreview = FEATURES.TTS_ENABLED && preview.available && !!language;
+  const canPreview = preview.available && !!language;
   const speeds = speed === 'fast' ? ['slow', 'normal', 'fast'] as const : ['slow', 'normal'] as const;
   const previewError = !preview.available ? <Label variant="caption">Voice previews are available after setup.</Label> : preview.error && <Label variant="caption" accessibilityLiveRegion="polite">The voice preview is unavailable. Try again.</Label>;
   function previewButton(option: typeof VOICES[number], size = 20) {

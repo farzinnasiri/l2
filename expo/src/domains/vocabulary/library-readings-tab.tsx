@@ -5,7 +5,6 @@ import { BookOpen, Bookmark, ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import { FEATURES } from '@shared/features';
 import { Button, Label, useColors } from '@/components/ui';
 import { ReadingImport } from '@/domains/reading/reading-import';
 
@@ -82,12 +81,12 @@ export function LibraryReadingsTab({ learningProfileId, page, filter, onFilter, 
           <ChevronRight size={16} color={colors.muted} />
         </Pressable>
       ))}
-    {FEATURES.READING_IMPORT_ENABLED && <ReadingImport open={importing} learningProfileId={learningProfileId}
+    <ReadingImport open={importing} learningProfileId={learningProfileId}
       onClose={() => onImporting(false)} onImported={id => {
         onImporting(false);
         onFilter('imports');
         openReader(id);
-      }} />}
+      }} />
   </>;
 }
 

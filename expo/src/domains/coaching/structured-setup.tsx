@@ -17,7 +17,6 @@ import { guidedLearningTopicRequiresAudio, type GuidedLearningSelectionInput } f
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import { PROFICIENCY_LEVELS, learningContentLevel } from '@shared/learning-profile/proficiency';
 import type { RoleplayCastMode, RoleplayDifficulty } from '@shared/roleplay/model';
-import { FEATURES } from '@shared/features';
 import { roleplaySituations, type RoleplayChannel, type RoleplayExerciseRef } from './structured-roleplay-situations';
 import { pickSituationVariation } from '@shared/roleplay/surprise_situations';
 import type { SceneDescriptionComplexity, SceneDescriptionDifficulty } from '@shared/scene-description/model';
@@ -128,7 +127,7 @@ function RoleplaySetup(props: SetupProps) {
   const [difficulty, setDifficulty] = useState<RoleplayDifficulty>(preset?.difficulty ?? 'adaptive');
   const [selectedChannel, setChannel] = useState<RoleplayChannel>();
   const channel = selectedChannel ?? preset?.channel
-    ?? (FEATURES.PRACTICE_CALLS_ENABLED && path === 'situation' && !custom.trim() ? scene.channel : undefined)
+    ?? (path === 'situation' && !custom.trim() ? scene.channel : undefined)
     ?? 'in_person';
   const [cast, setCast] = useState<RoleplayCastMode | 'auto'>(preset?.castMode ?? 'auto');
   const [automaticCast] = useState(() => castOptions[1 + Math.floor(Math.random() * 3)].id as RoleplayCastMode);
@@ -241,7 +240,7 @@ function RoleplaySetup(props: SetupProps) {
       <Label variant="muted">{prescribed ? situationLabel : 'L2 will build a real exchange around this moment.'}</Label>
       <Label>Support · {supportOptions.find(item => item.id === difficulty)?.label}</Label>
       {prescribed && preset && <Label>Pressure · {preset.pressure[0].toUpperCase() + preset.pressure.slice(1)}</Label>}
-      {FEATURES.PRACTICE_CALLS_ENABLED && <Options options={channelOptions} value={channel} onChange={setChannel} />}
+      <Options options={channelOptions} value={channel} onChange={setChannel} />
       {channel === 'in_person' && <Label>People · {cast === 'auto' ? 'L2 chooses' : castOptions.find(item => item.id === cast)?.label}</Label>}
     </>}
     <StructuredError message={setup.error} />

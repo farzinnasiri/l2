@@ -5,7 +5,6 @@ import { ArrowLeft, MessageCircle, Star, Trash2, Wand2 } from "lucide-react-nati
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { api } from "@backend/_generated/api";
 import type { Doc, Id } from "@backend/_generated/dataModel";
-import { FEATURES } from "@shared/features";
 import type { Meaning } from "@shared/vocabulary/model";
 import { Sheet } from "@/components/sheet";
 import { Button, Card, Field, Label, useColors } from "@/components/ui";
@@ -67,8 +66,7 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
   const dirty = !!baseline && (term !== baseline.term
     || notes !== (baseline.notes ?? "")
     || level !== baseline.status || meanings !== baseline.meanings);
-  const hasCoach = !!initial && FEATURES.OMNIPRESENT_COACH_AI_ENABLED;
-  const hasTalk = hasCoach && FEATURES.CONVERSATION_FOCUS_ENABLED;
+  const hasCoach = !!initial;
   const busySaving = busy === "save" || busy === "favorite";
 
   useEffect(() => {
@@ -210,7 +208,7 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
       <View style={styles.group}>
         <Label style={initial ? styles.fieldLabel : styles.label}>Word or phrase</Label>
         <View style={styles.row}>
-          {initial && FEATURES.TTS_ENABLED && language && (
+          {initial && language && (
             <PronunciationButton key={term} text={term}
               language={language} label="Play pronunciation" circle disabled={busySaving} />
           )}
@@ -266,7 +264,7 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
                 <Label>{example.contextPhrase}</Label>
                 {!!example.contextTranslation && <Label variant="muted">{example.contextTranslation}</Label>}
               </View>
-              {FEATURES.TTS_ENABLED && language && <PronunciationButton circle text={example.contextPhrase} language={language}
+              {language && <PronunciationButton circle text={example.contextPhrase} language={language}
                 label={`Hear “${example.contextPhrase}”`} />}
             </View>
           ))}
@@ -309,7 +307,7 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
               <ArrowLeft size={16} color={p.text} /><Label style={styles.label}>{initial ? "Cancel" : "Back"}</Label>
             </Pressable>
             {initial && <View style={styles.row}>
-              {hasTalk && (
+              {hasCoach && (
                 <Button label={dirty ? "Save & talk with L2" : "Talk with L2"} variant="secondary" icon={MessageCircle}
                   style={styles.detailButton} onPress={() => void talk()} disabled={!!busy} />
               )}

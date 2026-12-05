@@ -3,7 +3,6 @@ import { Platform, StyleSheet, TextInput, View, useWindowDimensions } from "reac
 import Animated, { FadeIn, ReduceMotion, useReducedMotion } from "react-native-reanimated";
 import { ArrowLeft, ArrowRight, Check, Eye, MoveHorizontal, RotateCcw } from "lucide-react-native";
 import type { Id } from "@backend/_generated/dataModel";
-import { FEATURES } from "@shared/features";
 import { type OmnipresentCoachPrompt } from "@/domains/coaching/surface";
 import { L2_SURFACE_LIMITS } from "@shared/coaching/surface_limits";
 import { matchPracticeAnswer, type AnswerMatch } from "@shared/practice/answer_matching";
@@ -172,7 +171,7 @@ function AudioRecall(props: TaskProps & { task: Listening }) {
         title={match === "exact" ? "You heard it" : match === "close" ? "Close enough" : "Here’s what was said"}
         evidence={{ success: !revealed && match !== "incorrect", peeked: revealed, mistakeCount: revealed || match === "incorrect" ? 1 : 0 }}
         onContinue={(evidence) => { stop(); onContinue(evidence); }}
-        audioControl={FEATURES.TTS_ENABLED && !!spoken &&
+        audioControl={!!spoken &&
           <PracticeAudioButton speech={speech} text={spoken} label="Hear it again" quiet disabled={saving} />}
       />
     );
@@ -200,9 +199,9 @@ function AudioRecall(props: TaskProps & { task: Listening }) {
     <View style={{ gap: 24 }}>
       <View style={{ gap: 8 }}>
         <Label variant="caption" color={colors.muted + "66"} style={instructionStyle}>Listen, then write it</Label>
-        {FEATURES.TTS_ENABLED && <Label variant="muted" style={styles.center}>Play it as many times as you need.</Label>}
+        <Label variant="muted" style={styles.center}>Play it as many times as you need.</Label>
       </View>
-      {FEATURES.TTS_ENABLED && !!spoken && <Card variant="raised" style={styles.audioCard}>
+      {!!spoken && <Card variant="raised" style={styles.audioCard}>
         <PracticeAudioButton speech={speech} text={spoken} label="Play audio" prominent disabled={saving || !!match} />
         <Label variant="muted" style={[styles.center, styles.audioLabel]}>{speech.failed && speech.clip === spoken ? "Couldn’t play the audio. Try again." : "Hear it"}</Label>
       </Card>}
@@ -407,7 +406,7 @@ function Reconstruction(props: TaskProps & { task: Sentence | Listening; prompt:
         {free && <Button label="Show sentence" icon={RotateCcw} variant="ghost" style={styles.audioAction} disabled={!active}
           onPress={() => { stopSpeech(); play("overlay.expand"); dispatch({ type: "give-up" }); }} />}
       </View>
-      {audio && FEATURES.TTS_ENABLED && <View style={{ alignSelf: "center" }}>
+      {audio && <View style={{ alignSelf: "center" }}>
         <PracticeAudioButton speech={speech} text={speechText} label="Hear sentence" disabled={!active} />
         {speech.failed && speech.clip === speechText && <Label variant="caption" accessibilityLiveRegion="polite">Couldn’t play the sentence. Try again.</Label>}
       </View>}
@@ -578,7 +577,6 @@ function TaskCoach({ task, learningProfileId, sessionId, attempt, outcome, savin
     attempt?: string;
     outcome?: "correct" | "incorrect";
   }) {
-  const enabled = FEATURES.OMNIPRESENT_COACH_AI_ENABLED;
   // The task action can replace a recall without safe distractors with audio
   // typing. Coach validates against the original task identified by this ID.
   const audioTyping = task.type === "audio-recall" && task.response === "typing";
@@ -596,12 +594,12 @@ function TaskCoach({ task, learningProfileId, sessionId, attempt, outcome, savin
     };
   }, [attempt, audioTyping, outcome, sessionId, task.id, task.term.id, task.type]);
   useLayoutEffect(() => {
-    if (!onCoachChange || !enabled || saving) return;
+    if (!onCoachChange || saving) return;
     onCoachChange({ request, expression: outcome === "correct" ? "happy" : outcome === "incorrect" ? "confused" : "thinking" });
     return () => onCoachChange(null);
-  }, [onCoachChange, enabled, outcome, request, saving]);
+  }, [onCoachChange, outcome, request, saving]);
 
-  if (!enabled || onCoachChange) return null;
+  if (onCoachChange) return null;
   return <CoachButton learningProfileId={learningProfileId} {...request} label="Ask L2 about this task" disabled={saving} />;
 }
 

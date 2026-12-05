@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runCoachTurn, runExpressiveCoachTurn } from "../../platform/ai/coach_turn";
 import { runGeneralConversationTurn } from "../../platform/ai/general_conversation";
 import { generateCoachReply } from "./reply";
-import { FEATURES } from "../../../shared/features";
 import type { CoachProfile } from "./model_runtime";
 
 vi.mock("../../platform/ai/coach_turn", () => ({
@@ -226,24 +225,6 @@ describe("generateCoachReply", () => {
     const neutralMessages = mockedRunGeneralConversationTurn.mock.calls[0]?.[0] ?? [];
     expect(neutralMessages.some((message) => message.content.includes("mood today"))).toBe(false);
 
-    mockedRunGeneralConversationTurn.mockClear();
-    const mutableFeatures = FEATURES as { DAILY_MOOD_CHECK_IN_ENABLED: boolean };
-    const previous = mutableFeatures.DAILY_MOOD_CHECK_IN_ENABLED;
-    mutableFeatures.DAILY_MOOD_CHECK_IN_ENABLED = false;
-    try {
-      await generateCoachReply({
-        profile: { ...profile, displayName: "John Smith" },
-        learningLanguage: "it",
-        flow: { kind: "general" },
-        history: [],
-        userMessage: "Ciao",
-        dailyMood: "very_good",
-      });
-    } finally {
-      mutableFeatures.DAILY_MOOD_CHECK_IN_ENABLED = previous;
-    }
-    const disabledMessages = mockedRunGeneralConversationTurn.mock.calls[0]?.[0] ?? [];
-    expect(disabledMessages.some((message) => message.content.includes("mood today"))).toBe(false);
   });
 
   it("preserves the expression returned by the Scene Description coach", async () => {

@@ -4,7 +4,6 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import { FEATURES } from '@shared/features';
 import { Button, Label, useColors } from '@/components/ui';
 
 const createFocus = api.domains.coaching.interface.createFocusedGeneral;
@@ -16,7 +15,7 @@ export function StartConversationFocus({ profileId, focus, disabled }: {
   const colors = useColors();
   const create = useMutation(createFocus);
   const access = useQuery(api.domains.coach_access.availability_interface.getStatus,
-    FEATURES.CONVERSATION_FOCUS_ENABLED ? { learningProfileId: profileId } : 'skip');
+    { learningProfileId: profileId });
   const [working, setWorking] = useState(false);
   const [error, setError] = useState(false);
   const lock = useRef(false);

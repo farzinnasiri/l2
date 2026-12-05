@@ -16,7 +16,6 @@ import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observa
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import { LANGUAGES } from "../../../shared/learning-profile/languages";
 
-import { FEATURES } from "../../../shared/features";
 import { getNewsEvidence, type GroundedNewsEvidence } from "./news_actions_interface";
 
 const NEWS_REGION_BY_LANGUAGE = { it: "Italy", de: "Germany", es: "Spain", fr: "France" };
@@ -47,9 +46,6 @@ const generate = action({
       generalConversationId: args.generalConversationId,
     });
     const isNews = args.topicSource === "news";
-    if (isNews && !FEATURES.READING_LAB_NEWS_ENABLED) {
-      throw new ConvexError("Today's News is currently unavailable.");
-    }
     const reservation = await ctx.runMutation(internal.domains.coach_access.interface.reserve, {
       learningProfileId: learningProfile._id,
       capability: "reading_lab_start",

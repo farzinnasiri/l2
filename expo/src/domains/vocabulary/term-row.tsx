@@ -6,7 +6,6 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { cancelAnimation, FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { Doc } from "@backend/_generated/dataModel";
-import { FEATURES } from "@shared/features";
 import { everydayBand } from "@shared/vocabulary/everyday_bands";
 import { Card, Label, useColors } from "@/components/ui";
 import { motionTiming, project, rubberband, spring } from "@/theme/motion";
@@ -127,8 +126,8 @@ export function TermRow({ term, wide, onFavorite, onDelete }: {
                 onFocus={() => setLinkFocused(true)} onBlur={() => setLinkFocused(false)}
                 style={StyleSheet.absoluteFill} />
             </Link>
-            {FEATURES.TTS_ENABLED && <PronunciationButton key={term.term} circle text={term.term}
-              language={term.language} label={`Hear ${term.term}`} disabled={rowUnavailable} />}
+            <PronunciationButton key={term.term} circle text={term.term}
+              language={term.language} label={`Hear ${term.term}`} disabled={rowUnavailable} />
             <View style={styles.content} pointerEvents="box-none">
               <View style={styles.titleRow} pointerEvents="none">
                 {term.favorite && <Animated.View entering={rowEntry} exiting={rowExit} accessibilityRole="image" accessibilityLabel="Favorite">

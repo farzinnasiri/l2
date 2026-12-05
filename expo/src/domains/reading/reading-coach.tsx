@@ -7,12 +7,10 @@ import { X } from "lucide-react-native";
 import { Label, useColors } from "@/components/ui";
 import { ContextualCompanionFace } from "@/domains/coaching/contextual-companion-face";
 import { ContextualCoachPanel } from "@/domains/coaching/surface-coach";
-import { FEATURES } from "@shared/features";
 import { openCoachSurface, type SurfaceRequest } from "@/domains/coaching/surface-handoff";
 import { ReadingIcon } from "./reading-tile";
 
 export function readingCoach(learningProfileId: Id<"learningProfiles">) {
-  if (!FEATURES.CONVERSATION_FOCUS_ENABLED || !FEATURES.OMNIPRESENT_COACH_AI_ENABLED) return undefined;
   return (request: Parameters<typeof openCoachSurface>[1]) => openCoachSurface(learningProfileId, request);
 }
 
@@ -29,7 +27,6 @@ export function ReadingCompanion({ learningProfileId, surface, request, suspende
   learningProfileId: Id<"learningProfiles">; surface: ReadingSurface; request?: ReadingDiscussion;
   suspended?: boolean; docked?: boolean; onOpen?: () => void; onOpenChange?: (open: boolean) => void;
 }) {
-  if (!FEATURES.CONVERSATION_FOCUS_ENABLED || !FEATURES.OMNIPRESENT_COACH_AI_ENABLED) return null;
   return <ReadingCoachPanel key={coachSurfaceScopeKey(surface)} {...{ learningProfileId, surface, request, suspended, docked, onOpen, onOpenChange }} />;
 }
 

@@ -33,7 +33,6 @@ import { coachQuickActionValidator, coachSurfaceRefValidator } from "../../schem
 import type { CoachSurfaceContext } from "./presence/model";
 import { verifiedReadingLabSelection } from "../reading/lab_session";
 import { retrieveConversationRecall } from "./recall/retrieval";
-import { FEATURES } from "../../../shared/features";
 import { buildHarnessTools, harnessCardPrompt, l2TurnActor, recoverHarnessTurn } from "./harness_tools";
 import { readPackSnapshot } from "./cards";
 import { authoredOutcomeByKey } from "../../../shared/challenges/packs";
@@ -236,8 +235,7 @@ const sendTurn = action({
       && launchContext.origin === "chat"
       && !conversationFocus
       && !challengeExam;
-    const dailyMood = FEATURES.DAILY_MOOD_CHECK_IN_ENABLED
-      && (capability === "general_conversation" || capability === "conversation_focus")
+    const dailyMood = (capability === "general_conversation" || capability === "conversation_focus")
       ? await ctx.runQuery(internal.domains.learner_state.mood_interface.getCurrentForPrompt, {
           learningProfileId: learningProfile._id,
         })
@@ -378,7 +376,7 @@ const sendTurn = action({
       const focusChunks = focusOutcome?.challenge.language === learningProfile.language
         ? focusOutcome.step.roleplaySeed.targetChunks.slice(0, 2)
         : [];
-      const harnessEnabled = FEATURES.CHAT_AGENT_HARNESS_V2_ENABLED && isOrdinaryGeneralConversation;
+      const harnessEnabled = isOrdinaryGeneralConversation;
       const harnessTurn = {
         generalConversationId,
         clientTurnId: args.clientTurnId,
@@ -679,11 +677,9 @@ const openFocusedGeneral = action({
       .set("focus.has_passage", focus.kind === "reading" && Boolean(focus.selectedText))
       .startTiming("total");
     try {
-      const dailyMood = FEATURES.DAILY_MOOD_CHECK_IN_ENABLED
-        ? await ctx.runQuery(internal.domains.learner_state.mood_interface.getCurrentForPrompt, {
-            learningProfileId: profile.learningProfileId,
-          })
-        : null;
+      const dailyMood = await ctx.runQuery(internal.domains.learner_state.mood_interface.getCurrentForPrompt, {
+        learningProfileId: profile.learningProfileId,
+      });
       const timeZone = await ctx.runQuery(internal.domains.learning_plan.learner_clock.getTimeZone, {
         learningProfileId: profile.learningProfileId,
       });

@@ -16,7 +16,6 @@ import type { FunctionReturnType } from 'convex/server';
 import type { ReactNode } from 'react';
 import type { TurnInput } from './use-coach-conversation';
 import type { Id } from '@backend/_generated/dataModel';
-import { FEATURES } from '@shared/features';
 import { activityIcons, nextPlannedActivity, openActivity, useEnsureToday } from '@/domains/learning-plan/today-activities';
 import { Sheet } from '@/components/sheet';
 import { ExposureForm } from '@/domains/learning-plan/exposure-form';
@@ -215,8 +214,7 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
               width: faceSize, height: faceSize,
               transform: pressed && !reduceMotion ? [{ scale: .97 }] : undefined,
             }]}>
-            {FEATURES.COACH_FACE_ENABLED ? <HomeFace size={faceSize} expression={homeExpression} animated={focused} />
-              : <Image source={FACE} style={{ width: faceSize, height: faceSize }} accessible={false} alt="" />}
+            <HomeFace size={faceSize} expression={homeExpression} animated={focused} />
           </Pressable>
         </Animated.View>
         <Animated.View entering={arrival(40)} style={styles.greetingWrap}>
@@ -253,16 +251,16 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
           <CaptureChoice title="A word or phrase" detail="Save it to your Library" Icon={Type} onPress={() => {
             captureNext.current = 'term'; setCapture(false);
           }} />
-          {FEATURES.READING_IMPORT_ENABLED && <CaptureChoice title="A reading" detail="Photos, text or a PDF" Icon={BookOpen} onPress={() => {
+          <CaptureChoice title="A reading" detail="Photos, text or a PDF" Icon={BookOpen} onPress={() => {
             captureNext.current = 'reading'; setCapture(false);
-          }} />}
+          }} />
         </View>
       </Sheet>
       {termCapture && <TermEditor open learningProfileId={profileId} onCancel={() => setTermCapture(false)}
         onSave={() => setTermCapture(false)} />}
-      {FEATURES.READING_IMPORT_ENABLED && <ReadingImport open={importing} learningProfileId={profileId} onClose={() => setImporting(false)} onDismissDraft={() => { captureNext.current = null; }} onImported={id => {
+      <ReadingImport open={importing} learningProfileId={profileId} onClose={() => setImporting(false)} onDismissDraft={() => { captureNext.current = null; }} onImported={id => {
         setImporting(false); router.push({ pathname: '/reading/[id]', params: { id } });
-      }} />}
+      }} />
       <Sheet open={addTime} title="Add time" variant="adaptive" dismissible={!savingTime}
         onClose={() => { if (!savingTimeRef.current) setAddTime(false); }}>
         {data && <ExposureForm learningProfileId={profileId} summary={data.learningPlan.outsideL2}

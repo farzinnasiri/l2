@@ -6,7 +6,6 @@ import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
 import type { LanguageCode } from "@shared/learning-profile/languages";
 import type { ContextAwareMeaning } from "@shared/reading/model";
-import { FEATURES } from "@shared/features";
 import { Button, Card, Label, useColors } from "@/components/ui";
 import { Sheet, type SheetAnchor } from "@/components/sheet";
 import { PronunciationButton } from "@/domains/vocabulary/pronunciation-button";
@@ -106,7 +105,7 @@ export function ReadingGloss({ word, open, learningProfileId, language: pronunci
       anchorWidth={expanded ? 390 : onDiscuss ? 430 : 315} sound={false} dismissible={working !== "save"}
       heading={<View style={styles.heading}>
         <Label variant="heading" style={styles.headingTitle}>{headingTerm}</Label>
-        {expanded && open && FEATURES.TTS_ENABLED && (
+        {expanded && open && (
           <PronunciationButton key={headingTerm} text={headingTerm} language={pronunciationLanguage ?? language} label={`Listen to ${headingTerm}`} compact />
         )}
       </View>}>
@@ -114,7 +113,7 @@ export function ReadingGloss({ word, open, learningProfileId, language: pronunci
         <>
           <View style={styles.actions}>
             <GlossAction label="Explain" Icon={Search} disabled={!!working || saved} onPress={() => void run("lookup")} />
-            {open && FEATURES.TTS_ENABLED && <View style={styles.action}>
+            {open && <View style={styles.action}>
               <PronunciationButton key={selection.text} text={selection.text} language={pronunciationLanguage ?? language} label="Listen" />
             </View>}
             <GlossAction label={saved ? "Saved" : "Save"} Icon={saved ? Check : Bookmark} disabled={!!working || saved} onPress={() => void run("save")} />

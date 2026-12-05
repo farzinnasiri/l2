@@ -14,7 +14,6 @@ import type { FunctionArgs, FunctionReturnType } from 'convex/server';
 import { Button, IconButton, Label, Waiting, useColors } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
 import { LANGUAGES } from '@shared/learning-profile/languages';
-import { FEATURES } from '@shared/features';
 import { FOCUS_QUICK_ACTION_MESSAGES, GENERAL_CONVERSATION_QUICK_ACTIONS, GENERAL_CONVERSATION_QUICK_ACTION_MESSAGES, READING_QUICK_ACTIONS } from '@/domains/coaching/quick-actions';
 import { Sheet, type SheetAnchor } from '@/components/sheet';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
@@ -151,7 +150,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     session?.generalConversationId && (readingLab === '1' || session.readingLabSessionId || session.mode === 'reading_lab')
       ? { generalConversationId: session.generalConversationId } : 'skip');
   const focus = useQuery(api.domains.coaching.interface.getConversationFocus,
-    FEATURES.CONVERSATION_FOCUS_ENABLED && session?.mode === 'general' && session.origin === 'chat' && !session.readingLabSessionId
+    session?.mode === 'general' && session.origin === 'chat' && !session.readingLabSessionId
       ? { coachSessionId: session.id } : 'skip');
   const roleplay = useQuery(api.domains.roleplay.interface.get, session?.roleplaySessionId && session.mode === 'roleplay'
     ? { roleplaySessionId: session.roleplaySessionId } : 'skip');
@@ -189,10 +188,10 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const { follow, away, unread, scrollProps } = useCoachTranscript(scroller, messages, !loadedArticle || !!loadedArticle.consumedAt, coachSessionId);
   const fullCoachAccess = availability?.capabilities.conversation_focus.allowed === true;
-  const showFocusPicker = FEATURES.CONVERSATION_FOCUS_ENABLED && fullCoachAccess
+  const showFocusPicker = fullCoachAccess
     && !isReadingLab && !mode && !activityId;
   const latest = messages.at(-1);
-  const productionEnabled = FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED && !blocked && !activeFocus
+  const productionEnabled = !blocked && !activeFocus
     && !isHome && !mode && !activityId && !cardSessionSetup && !readingSetup
     && (isReadingLab ? Boolean(loadedArticle && readingDiscussionOpen) : Boolean(isSupported || pending));
   useEffect(() => { if (!productionEnabled) setTemplate(null); }, [productionEnabled]);
@@ -502,7 +501,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const turnRows = <CoachTurns messages={messages} pending={pending} language={effectiveLanguage}
     onCardLaunch={launchCard} onCardPrompt={draftInChat}
     readingLabSessionId={loadedArticle?._id} readingLabParagraphs={loadedArticle?.paragraphs}
-    waitingLabel={attachments.busy ? 'Uploading images' : undefined} hideAvatar={isReadingLab || FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED && !activeFocus}
+    waitingLabel={attachments.busy ? 'Uploading images' : undefined} hideAvatar={isReadingLab || !activeFocus}
     error={pending?.failure ? <>
       <Label color={colors.danger}>{pending.failure === 'upload' ? attachments.error || SEND_ERRORS.upload : SEND_ERRORS[pending.failure]}</Label>
       <View style={styles.actions}>
@@ -617,7 +616,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
             onOpenReading={activeFocus.kind === 'reading' && activeFocus.available ? () => setFocusReadingOpen(true) : undefined}
             onChange={showFocusPicker ? () => { rememberFocusPickerTrigger(); setFocusPickerOpen(true); } : undefined} />}
           {canSend && !dictating && !draft.trim() && !hasAttachments && !template &&
-            !isReadingLab && (activeFocus || suggestions.length > 0 || !FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED && latest?.role === 'assistant') && (
+            !isReadingLab && (activeFocus || suggestions.length > 0) && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
               style={styles.suggestions} contentContainerStyle={styles.actions}>
               {activeFocus ? focusActions.map(({ id, label }) => <Suggestion key={id} label={label}
@@ -780,7 +779,6 @@ function CardSessionSetup({ launch, learningProfileId, allowed, onOpen, onClose 
 
   const busy = working || !!pendingNews;
   const channel = launch.kind === 'roleplay' ? launch.request.channel ?? 'in_person' : null;
-  const channelUnavailable = channel === 'call' && !FEATURES.PRACTICE_CALLS_ENABLED;
   return <StructuredPage setup>
     <Label variant="title">{launch.kind === 'roleplay' ? launch.title : 'Today’s News'}</Label>
     {launch.kind === 'roleplay' && channel && <>
@@ -792,12 +790,12 @@ function CardSessionSetup({ launch, learningProfileId, allowed, onOpen, onClose 
       <Label variant="muted">{launch.topic ?? 'Top stories'}</Label>
     </>}
     {!!error && <StructuredError message={error} />}
-    {(channelUnavailable || allowed === false) && <Label variant="muted">
-      {channelUnavailable ? 'Practice Calls are currently unavailable.' : 'This activity is unavailable right now.'}
+    {allowed === false && <Label variant="muted">
+      This activity is unavailable right now.
     </Label>}
     <View style={styles.actions}>
       <Button label={busy ? 'Preparing…' : error ? 'Retry' : launch.kind === 'news' ? 'Create reading' : 'Start roleplay'}
-        disabled={busy || !allowed || channelUnavailable} onPress={() => void open()} />
+        disabled={busy || !allowed} onPress={() => void open()} />
       <Button label="Back" variant="ghost" onPress={onClose} />
     </View>
   </StructuredPage>;

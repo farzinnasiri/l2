@@ -8,7 +8,6 @@ import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
 import { EXAM_SECTIONS, type ExamResponse } from "@shared/assessment/model";
 import { proficiencyDefinition } from "@shared/learning-profile/proficiency";
-import { FEATURES } from "@shared/features";
 import { Button, Label, Screen, Waiting, useColors } from "@/components/ui";
 import { Sheet } from "@/components/sheet";
 import { useL2 } from "@/shell/l2-provider";
@@ -37,7 +36,7 @@ export function AssessmentScreen() {
   const { loading, profile, learningProfileId } = useL2();
   const router = useRouter();
   if (loading) return <Screen title={title}><ActivityIndicator /></Screen>;
-  if (!FEATURES.ITALIAN_EXAMINATIONS_ENABLED || !learningProfileId || profile?.learningLanguage !== "it") {
+  if (!learningProfileId || profile?.learningLanguage !== "it") {
     return (
       <Screen title={title}>
         <Label variant="muted">Available for your Italian Learning Profile.</Label>
