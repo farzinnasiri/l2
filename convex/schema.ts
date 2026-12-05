@@ -502,10 +502,6 @@ export default defineSchema({
     updatedAt: v.number(),
   }).index("by_userId_and_date_and_kind", ["userId", "date", "kind"]),
 
-
-
-
-
   coachUsageDays: defineTable({
     learningProfileId: v.id("learningProfiles"),
     localDate: v.string(),
@@ -549,10 +545,6 @@ export default defineSchema({
       "status",
     ])
     .index("by_status_and_expiresAt", ["status", "expiresAt"]),
-
-
-
-
 
   digestItems: defineTable({
     learningProfileId: v.id("learningProfiles"),
@@ -672,7 +664,6 @@ export default defineSchema({
       "status",
       "completedAt",
     ]),
-
 
   activityEvidence: defineTable({
     learningProfileId: v.id("learningProfiles"),
@@ -1574,7 +1565,6 @@ export default defineSchema({
       "learningProfileId",
       "submissionId",
     ]),
-
 
   newsEvidenceBundles: defineTable({
     cacheKey: v.string(),
