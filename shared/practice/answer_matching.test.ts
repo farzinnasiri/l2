@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { matchPracticeAnswer } from "./answer-matching";
+import { matchPracticeAnswer } from "./answer_matching";
 
 describe("practice answer matching", () => {
   it("distinguishes normalized, close, and incorrect answers", () => {

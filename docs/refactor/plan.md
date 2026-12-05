@@ -128,24 +128,23 @@ Done:
 
 - The learner day is server state. Each Learning Profile stores `learnerDay` (local date and when it ends); a one-minute cron advances ended days, writes advance it first, and a query treats an ended day as over even before the cron runs. Queries read it, so Today, Home, Plan, Challenges, mood, exposure, Life and Coach Access roll over at the learner's midnight without the app sending a date.
 - Public functions no longer read a client date, time zone or `presentationNow`. They still accept them, ignored, for one release (`legacyClientClockArgs`); drop them after that.
-
 - Actors: `convex/domains/learning_profile/actor.ts` has `Actor = learner | l2(runId) | system(trigger)` and `actorLearningProfile`. Challenges list and lookup are one operation each; the public query calls them as the learner, and L2's chat tools call `l2ListChallenges`, `l2GetChallenge` and `l2ListOpenActivities` with the l2 actor, so they no longer need the learner's sign-in. The `*ForHarness` copies are gone.
 - The headless scenario (`convex/headless.test.ts`, part of `make check`): a new account goes Home → chat through the public `sendTurn` action, where L2 offers a roleplay with its real tools → the learner accepts → the roleplay starts → a Challenge starts, through public functions; only the model's output is fixed. L2 stages and recovers its offers as the l2 actor. The learner's turn commit and L2 applying a card inside that turn still use the learner's sign-in.
 - The function-spec check (`convex/function_spec.test.ts`, part of `make check`) walks every public function's arguments, nested ones included, and fails on one carrying the caller's clock unless it is on the pinned legacy list, and on a screen-named public function. Its allow list names each exception and the stop that removes it. The exam now takes the learner's time zone too.
 - A timed access grant schedules a rewrite of the coach entitlement at its expiry, so Coach Access subscriptions see the change without the app re-asking.
-
 - Expo imports nothing from the backend but `@backend/_generated`; the boundary ratchet is empty and gone. Return types come from the generated API; JSON wire types (session launches, reading and scene types, surface limits, composer hints) live in `shared/`.
 - Home's conversation starters come from the Home query, chosen per learner day and never repeating yesterday's. The random Home invitation is gone; `createProactiveGeneral` stays one release for installed apps.
+- Speaking availability no longer takes a refresh minute; it re-runs when the learner day advances or a speaking window changes, and admission re-checks the budget. A cycle that renews in the middle of a day shows on the next change or the next day.
+- Challenge end dates come from the server (`endsOnIfStartedToday` on each Challenge and on a made draft).
 
-Left in stop 1: the headless scenario against dev (it needs a Clerk token for the test account); speaking still takes `refreshMinute` because its budget counts seconds; the Home greeting and the Challenge end-date preview still use the device clock (client decisions below).
+Decided in stop 1:
+
+- The Home and Plan greetings pick their line from the device's current hour. That is presentation: a cached query cannot follow the hour, and the server supplies every fact the greeting reads (the learner day included).
+- Practice is self-assessment, so dictation grading stays on the device. The grader lives in `shared/practice/answer_matching.ts` so every client grades the same way.
+- `learningContentLevel` (A0 reads A1 material) stays in `shared/`: Expo and Convex apply the same mapping.
+
+Left: the headless scenario against dev needs a Clerk token for a test account.
 
 ## Live data
 
 The live backend is the Convex development deployment `impressive-jay-592` (myl2.app and the iOS builds use it); `aware-salamander-508` is unused. Every migration in this plan runs there, on Farzin's and Soroush's data, after a `convex export` into `backups/`.
-
-## Decisions still in the wrong place
-
-These moved as they were and must get a backend owner in stop 1:
-
-- `learningContentLevel` in `shared/learning-profile/proficiency.ts` maps A0 to A1 and gates topic unlocks on the server.
-- `matchPracticeAnswer` in Expo grades dictation, and the screen turns that grade into practice evidence.

@@ -14,7 +14,7 @@ export const make = action({
     days: v.number(),
     depth: v.union(v.literal("short"), v.literal("full")),
   },
-  returns: customChallengeValidator,
+  returns: v.object({ ...customChallengeValidator.fields, endsOnIfStartedToday: v.string() }),
   handler: async (ctx, args) => {
     const event = createConvexWideEvent("make_challenge")
       .set("event.source", "server")
@@ -23,10 +23,10 @@ export const make = action({
       .set("challenge.depth", args.depth)
       .startTiming("total");
     try {
-      const challenge = await draftCustomChallenge(ctx, args);
+      const { challenge, endsOnIfStartedToday } = await draftCustomChallenge(ctx, args);
       event.set("challenge.key", challenge.challengeKey).set("challenge.steps", challenge.steps.length).success();
       const { steps, ...rest } = challenge;
-      return { ...rest, steps: steps.map(withoutAuthoringFields) };
+      return { ...rest, steps: steps.map(withoutAuthoringFields), endsOnIfStartedToday };
     } catch (error) {
       event.failure(error instanceof Error ? error : "Make a Challenge failed", "make-challenge-failed");
       throw error;

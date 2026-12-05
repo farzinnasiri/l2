@@ -185,7 +185,6 @@ import type * as domains_roleplay_policy from "../domains/roleplay/policy.js";
 import type * as domains_roleplay_sessions from "../domains/roleplay/sessions.js";
 import type * as domains_scene_description_actions_interface from "../domains/scene_description/actions_interface.js";
 import type * as domains_scene_description_interface from "../domains/scene_description/interface.js";
-import type * as domains_scene_description_model from "../domains/scene_description/model.js";
 import type * as domains_scene_description_sessions from "../domains/scene_description/sessions.js";
 import type * as domains_speaking_actions_interface from "../domains/speaking/actions_interface.js";
 import type * as domains_speaking_external_interface from "../domains/speaking/external_interface.js";
@@ -416,7 +415,6 @@ declare const fullApi: ApiFromModules<{
   "domains/roleplay/sessions": typeof domains_roleplay_sessions;
   "domains/scene_description/actions_interface": typeof domains_scene_description_actions_interface;
   "domains/scene_description/interface": typeof domains_scene_description_interface;
-  "domains/scene_description/model": typeof domains_scene_description_model;
   "domains/scene_description/sessions": typeof domains_scene_description_sessions;
   "domains/speaking/actions_interface": typeof domains_speaking_actions_interface;
   "domains/speaking/external_interface": typeof domains_speaking_external_interface;

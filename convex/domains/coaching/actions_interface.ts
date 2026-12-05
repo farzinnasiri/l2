@@ -448,9 +448,9 @@ const sendTurn = action({
             excludeTerms: [...new Set([...shown, ...saved.phrases.map(({ term }) => term)])],
           });
         },
-        draftChallenge: (request) => draftCustomChallenge(ctx, {
+        draftChallenge: async (request) => (await draftCustomChallenge(ctx, {
           learningProfileId: learningProfile._id, ...request, correlationId: args.clientTurnId,
-        }),
+        })).challenge,
       }) : undefined;
 
       event.startTiming("ai_call");

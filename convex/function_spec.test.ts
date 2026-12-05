@@ -36,12 +36,12 @@ const LEGACY_CLIENT_CLOCK_ARGS_FOR_ONE_RELEASE = new Set(Object.entries({
   "domains/life_episode/interface.ts:syncCheckpoint": ["localDate", "timeZone"],
   "domains/practice/interface.ts:startSession": ["localDate", "timeZone"],
   "domains/reading/interface.ts:navigationStatus": ["localDate"],
+  "domains/speaking/interface.ts:availability": ["refreshMinute"],
   "domains/vocabulary/everyday_journey.ts:get": ["localDate", "timeZone"],
   "domains/vocabulary/everyday_journey.ts:activate": ["localDate", "timeZone"],
 }).flatMap(([id, paths]) => paths.map((path) => `${id} ${path}`)));
 
 const ALLOWED_UNTIL_STOP = new Map([
-  ["domains/speaking/interface.ts:availability refreshMinute", "stop 1: speaking needs a server boundary like Coach Access"],
   ["domains/coaching/chat_home_interface.ts:get", "stop 2: Home reads the plan agreement"],
 ]);
 

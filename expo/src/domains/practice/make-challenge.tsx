@@ -8,10 +8,9 @@ import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Segmented } from '@/components/segmented';
 import { Button, Card, Field, Label, useColors } from '@/components/ui';
-import { localDateContext } from '@/platform/local-date';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { goToTab } from '@/shell/navigation';
-import { formatLockInDate, lockInEndsOn } from '@shared/challenges/lock_in';
+import { formatLockInDate } from '@shared/challenges/lock_in';
 import { madeChallengeDailyMinutes, type MadeChallengeDepth } from '@shared/challenges/make_challenge';
 import { isFinalStep } from '@shared/challenges/model';
 
@@ -99,7 +98,7 @@ export function MakeChallenge({ learningProfileId, language, lockedIn }: {
   }
 
   if (draft) {
-    const endsOn = lockInEndsOn(localDateContext().localDate, draft.days);
+    const endsOn = draft.endsOnIfStartedToday;
     const steps = [...draft.steps].sort((left, right) => left.order - right.order);
     return <Card variant="elevated" style={styles.card}>
       <Label variant="caption" color={colors.accent} style={styles.kicker}>Made with L2 · not started</Label>

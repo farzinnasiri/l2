@@ -7,11 +7,10 @@ import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Card, Label, useColors } from '@/components/ui';
-import { localDateContext } from '@/platform/local-date';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { goToTab } from '@/shell/navigation';
 import { useL2 } from '@/shell/l2-provider';
-import { formatLockInDate, LOCK_IN_EXTENSION_DAYS, lockInEndsOn } from '@shared/challenges/lock_in';
+import { formatLockInDate, LOCK_IN_EXTENSION_DAYS } from '@shared/challenges/lock_in';
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import { CHALLENGE_CATEGORIES, type ChallengeCategory } from '@shared/challenges/model';
 import { MakeChallenge } from './make-challenge';
@@ -91,7 +90,7 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style, onDone }
   const [error, setError] = useState('');
   const pending = useRef(false);
   const active = challenge.status === 'active';
-  const endsOn = lockInEndsOn(localDateContext().localDate, challenge.days);
+  const endsOn = challenge.endsOnIfStartedToday;
 
   async function lockIn() {
     if (pending.current) return;

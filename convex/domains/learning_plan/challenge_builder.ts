@@ -32,7 +32,7 @@ export async function draftCustomChallenge(ctx: Pick<ActionCtx, "runQuery" | "ru
   days: number;
   depth: MadeChallengeDepth;
   correlationId?: string;
-}): Promise<AuthoredChallenge> {
+}): Promise<{ challenge: AuthoredChallenge; endsOnIfStartedToday: string }> {
   const goal = boundedText(input.goal, "Goal", MAX_GOAL_CHARACTERS);
   const days = Math.round(input.days);
   if (days < CHALLENGE_LIMITS.minDays || days > CHALLENGE_LIMITS.maxDays) throw new ConvexError("Choose between 3 and 21 days");
@@ -60,8 +60,8 @@ export async function draftCustomChallenge(ctx: Pick<ActionCtx, "runQuery" | "ru
     console.error("make_challenge draft rejected", cause instanceof Error ? cause.message : cause);
     throw new ConvexError("L2 couldn't turn that into a challenge. Try saying what you want to do, and where.");
   }
-  await ctx.runMutation(internal.domains.learning_plan.challenges_interface.saveCustomDraft, {
+  const { endsOnIfStartedToday } = await ctx.runMutation(internal.domains.learning_plan.challenges_interface.saveCustomDraft, {
     learningProfileId: input.learningProfileId, request: goal, challenge,
   });
-  return challenge;
+  return { challenge, endsOnIfStartedToday };
 }

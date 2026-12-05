@@ -146,7 +146,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const { session, messages, pending, busy, turns } = conversation;
   const availability = useQuery(api.domains.coach_access.availability_interface.getStatus, { learningProfileId });
   const speakingAvailability = useQuery(api.domains.speaking.interface.availability,
-    structuredEnabled('speaking', profile) ? { learningProfileId, refreshMinute: Math.floor(now / 60_000) } : 'skip');
+    structuredEnabled('speaking', profile) ? { learningProfileId } : 'skip');
   const article = useQuery(api.domains.reading.lab_interface.getForConversation,
     session?.generalConversationId && (readingLab === '1' || session.readingLabSessionId || session.mode === 'reading_lab')
       ? { generalConversationId: session.generalConversationId } : 'skip');

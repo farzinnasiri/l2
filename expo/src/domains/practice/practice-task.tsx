@@ -6,7 +6,7 @@ import type { Id } from "@backend/_generated/dataModel";
 import { FEATURES } from "@shared/features";
 import { type OmnipresentCoachPrompt } from "@/domains/coaching/surface";
 import { L2_SURFACE_LIMITS } from "@shared/coaching/surface_limits";
-import { matchPracticeAnswer, type AnswerMatch } from "@/domains/practice/answer-matching";
+import { matchPracticeAnswer, type AnswerMatch } from "@shared/practice/answer_matching";
 import type { PracticeTask, PracticeTaskEvidence } from "@shared/practice/logic";
 import { createRecallPrompt } from "@shared/practice/recall";
 import { createSentenceScrambleState, reduceSentenceScramble, type SentenceScramblePrompt, type SentenceScrambleToken } from "@shared/practice/sentence_scramble";

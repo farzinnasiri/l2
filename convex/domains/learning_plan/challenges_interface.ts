@@ -30,6 +30,7 @@ import {
   planForDate,
   startLockIn,
 } from "./lock_in";
+import { lockInEndsOn } from "../../../shared/challenges/lock_in";
 
 
 const dateArgs = {
@@ -60,6 +61,7 @@ const challengeSummary = v.object({
   level: v.union(v.literal("A1"), v.literal("A2"), v.literal("B1"), v.literal("B2"), v.null()),
   /** Ends with an exam in chat with L2 rather than a final roleplay. */
   endsWithExam: v.boolean(),
+  endsOnIfStartedToday: v.string(),
 });
 
 const finaleView = v.union(v.object({ title: v.string(), detail: v.string(), done: v.boolean() }), v.null());
@@ -177,6 +179,7 @@ async function challengeSummaries(ctx: QueryCtx, learningProfile: Doc<"learningP
       category: challenge.category ?? "roleplay",
       level: challenge.level ?? null,
       endsWithExam: challenge.steps.some((step) => step.kind === "exam"),
+      endsOnIfStartedToday: lockInEndsOn(learnerDay(learningProfile).localDate, challenge.days),
     };
   }));
 }
@@ -376,7 +379,7 @@ const MAX_DRAFTS = 3;
 /** Keep a Challenge L2 just wrote as a draft until the learner locks in. Older drafts go. */
 export const saveCustomDraft = internalMutation({
   args: { learningProfileId: v.id("learningProfiles"), request: v.string(), challenge: customChallengeValidator },
-  returns: v.null(),
+  returns: v.object({ endsOnIfStartedToday: v.string() }),
   handler: async (ctx, args) => {
     if (!isCustomChallengeKey(args.challenge.challengeKey)) throw new ConvexError("Invalid custom Challenge key");
     const drafts = await ctx.db.query("customChallenges")
@@ -389,6 +392,8 @@ export const saveCustomDraft = internalMutation({
       learningProfileId: args.learningProfileId, challengeKey: args.challenge.challengeKey, status: "draft",
       request: args.request, challenge: args.challenge, createdAt: now, updatedAt: now,
     });
-    return null;
+    const learningProfile = await ctx.db.get(args.learningProfileId);
+    if (!learningProfile) throw new ConvexError("Learning profile not found");
+    return { endsOnIfStartedToday: lockInEndsOn(learnerDay(learningProfile, now).localDate, args.challenge.days) };
   },
 });

@@ -100,7 +100,7 @@ it("runs the learner's core path with no UI", async () => {
   const lockIn = await learner.mutation(api.domains.learning_plan.challenges_interface.start, {
     learningProfileId, challengeKey: challenge.challengeKey,
   });
-  expect(lockIn.endsOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(lockIn.endsOn).toBe(challenge.endsOnIfStartedToday);
   expect(await learner.query(api.domains.learning_plan.challenges_interface.getLockIn, { learningProfileId }))
     .toMatchObject({ challengeKey: challenge.challengeKey, status: "active" });
 });
