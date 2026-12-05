@@ -170,14 +170,14 @@ export const ADAPTIVE_COPY = {
     },
   },
 
-  "practice.writeReading": {
-    en: "Write a reading",
+  "practice.readingMadeForYou": {
+    en: "Read something made for you",
     minLevel: 2,
     translations: {
-      it: "Scrivi una lettura",
-      de: "Schreib einen Text",
-      es: "Escribe una lectura",
-      fr: "Écris une lecture",
+      it: "Leggi un testo su misura",
+      de: "Lies einen Text nur für dich",
+      es: "Lee algo a tu medida",
+      fr: "Lis un texte sur mesure",
     },
   },
   "practice.actOutScene": {

@@ -14,7 +14,7 @@ import { resolveAdaptivePhrase } from '@/domains/learning-profile/adaptive-copy'
 import { EverydayJourneyCard } from '@/domains/vocabulary/everyday-journey-card';
 
 const MODES = [
-  { mode: 'reading_lab', label: 'Reading Lab', descriptionId: 'practice.writeReading', Icon: BookOpen, ink: '#1976c6', tint: '#eff6ff' },
+  { mode: 'reading_lab', label: 'Reading Lab', descriptionId: 'practice.readingMadeForYou', Icon: BookOpen, ink: '#1976c6', tint: '#eff6ff' },
   { mode: 'roleplay', label: 'Roleplay', descriptionId: 'practice.actOutScene', Icon: MessageSquareText, ink: '#14945b', tint: '#ecfdf5' },
   { mode: 'guided_learning', label: 'Learn with L2', descriptionId: 'practice.buildSkill', Icon: BrainCircuit, ink: '#7645cf', tint: '#f5f0ff' },
   { mode: 'scene_description', label: 'Describe a scene', detail: 'Say what you see.', Icon: Images, ink: '#dd7227', tint: '#fff4ea' },
