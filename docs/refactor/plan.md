@@ -197,7 +197,7 @@ Fixed the same night: L2 now says the Challenge end date the server computes, de
 
 - After onboarding, starter-term preparation can hold the learner on a waiting screen for 40 seconds or more. Home could open while preparation finishes in the background.
 - On phone, Plan puts the mood prompt, the date illustration and exposure logging above today's activities; only the first activity shows above the tab bar. Challenge details expand inline on phone where the UI standard asks for a sheet.
-- Practice's "Review your words" Start was seen opening the chooser instead of the ten-word review. Not reproduced from the code; likely a saved session waiting to resume.
+- Practice's "Review your words" Start opens the chooser (Short · 5 words selected) instead of the ten-word review. Reproduced on 2026-12-06 on a fresh account with no saved session, so it is not a resume.
 - On phone, Home shows one full conversation starter and a clipped second one. Kept: the row scrolls sideways and the clipped chip shows there is more.
 - The floating face covers Practice setup copy on phone.
 - "Lock in" and the separate start flow are still the Challenge language; they go with stops 3 and 4.
@@ -218,6 +218,15 @@ Fixed the same night: a daily AI limit removing Conversation Focus for good, a l
 - On Android, the shared Sheet calls `onClosed` before the native dismissal finishes, so follow-up navigation (such as starting Everyday 1000 Practice) can run under the closing sheet.
 - Structure: General Conversation and the structured modes each own their own turn lifecycle (pending, retry, acknowledgment), and Coach session transitions are coordinated in several handlers of `coaching-workspace.tsx`. One owner for each would remove a class of wrong-conversation bugs. Route builders, sign-in return and screen entry should share one parameter contract.
 - eslint still reports three `react-hooks/refs` errors (Sheet, contextual companion face, Library).
+
+## Open findings from the 2026-12-06 product QA
+
+QA ran Expo web against the live deployment at 390 and 1440 wide, light and dark, on a QA account that was deleted afterwards (checked: no trace in users or Learning Profiles). Onboarding, Home, two General Conversation turns with translation, reload during a reply, Session history, Plan and Challenges, roleplay setup, a word review, Readings import and completion, Library and Settings worked. Fixed the same night: Library search hiding saved words on desktop, Session history rows that said only "Conversation", and the Reading Lab tile reading as a writing task. Still open:
+
+- Reader at phone width with a mouse: during sentence audio and the glossary, the previous/next arrows and the counter appear over the paragraph, and the text can shift under a double-click so the wrong word is selected.
+- A speech failure left Expo's development error overlay over the tab bar, blocking taps. Seen only on the dev server; the narration itself catches the error. Check a production web build.
+- Both chat turns logged an embedding failure and fell back to lexical recall. Check the embedding provider (the speech provider also needs credit).
+- Not covered: photo and PDF import, native devices, reload while the first Home conversation is being created.
 
 ## Order of the remaining stops
 
