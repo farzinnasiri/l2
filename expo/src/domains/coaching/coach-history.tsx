@@ -87,7 +87,7 @@ export function CoachHistory({ open, learningProfileId, onClose, onOpen, onRemov
         const terms = labels.slice(0, 3).join(' · ') + (labels.length > 3 ? ` +${labels.length - 3}` : '');
         detail = [terms, focusLanguage].filter(Boolean).join(' · ');
       } else {
-        detail = `${coachSession.turnCount} ${coachSession.turnCount === 1 ? 'turn' : 'turns'}`;
+        detail = item.learnerOpening ?? `${coachSession.turnCount} ${coachSession.turnCount === 1 ? 'turn' : 'turns'}`;
       }
       const Icon = mode === 'roleplay' ? MessagesSquare : mode === 'guided_learning' ? Target
         : mode === 'scene_description' ? Image : mode === 'speaking' ? AudioLines

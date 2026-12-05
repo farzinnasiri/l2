@@ -297,6 +297,18 @@ const listTurns = query({
   },
 });
 
+const HISTORY_OPENING_CHARACTERS = 90;
+
+async function learnerOpening(ctx: QueryCtx, generalConversationId: Id<"chatSessions">) {
+  const opening = await ctx.db.query("chatMessages")
+    .withIndex("by_sessionId_and_sequence", (q) => q.eq("sessionId", generalConversationId))
+    .take(6);
+  const content = opening.find((message) => message.role === "user" && message.content.trim())?.content.trim();
+  if (!content) return null;
+  const line = content.replace(/\s+/g, " ");
+  return line.length > HISTORY_OPENING_CHARACTERS ? `${line.slice(0, HISTORY_OPENING_CHARACTERS - 1).trimEnd()}…` : line;
+}
+
 const listHistory = query({
   args: {
     learningProfileId: v.id("learningProfiles"),
@@ -330,6 +342,9 @@ const listHistory = query({
           coachSession: view,
           conversationFocusPreview: generalConversation
             ? await conversationFocusPreview(ctx, generalConversation)
+            : null,
+          learnerOpening: generalConversation && coachSession.mode === "general" && !reading
+            ? await learnerOpening(ctx, generalConversation._id)
             : null,
           readingLabSession: reading ? {
             _id: reading._id,
