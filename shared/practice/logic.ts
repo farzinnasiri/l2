@@ -20,7 +20,7 @@ interface PracticeTaskBase {
 export type PracticeTask =
     | (PracticeTaskBase & {
         type: RecallTaskType;
-        options?: string[];  // Recall choices, including the correct term.
+        options?: string[];
     })
     | (PracticeTaskBase & {
         type: 'sentence-scramble';
@@ -59,15 +59,11 @@ export function generateTasks(terms: Term[], sessionSeed: string): PracticeTask[
         );
 
     terms.forEach((term, termIndex) => {
-        // Flatten the saved examples so successive tasks can exercise different
-        // situations for the same meaning.
         const contextualExamples = term.meanings.flatMap((meaning, meaningIndex) =>
             meaning.examples
                 .map((example, exampleIndex) => ({ meaning, meaningIndex, example, exampleIndex }))
                 .filter(({ example }) => example.text.trim()));
 
-        // If we have context, pick two (potentially different) meanings.
-        // If not, fallback to the first meaning.
         let first: typeof contextualExamples[number] | undefined;
         let second: typeof contextualExamples[number] | undefined;
 
@@ -77,7 +73,6 @@ export function generateTasks(terms: Term[], sessionSeed: string): PracticeTask[
             second = shuffled[1] || shuffled[0];
         }
 
-        // Add two tasks for this term using the chosen meanings
         const firstMeaningIndex = first?.meaningIndex ?? 0;
         const firstExampleIndex = first?.exampleIndex ?? 0;
         const firstExample = first?.example;
@@ -152,7 +147,6 @@ export function withRecallOptions(task: PracticeTask, distractors: string[]): Pr
     if (unique.size > 1) {
         return { ...task, options: shuffleDeterministically([...unique.values()].slice(0, 4), `${task.id}:options`) };
     }
-    // Use the existing listening task when no safe closed choice is available.
     const example = task.term.meanings[task.meaningIndex].examples[task.exampleIndex];
     return {
         id: task.id,

@@ -12,7 +12,6 @@ function lerp(a: LifePoint, b: LifePoint, t: number): LifePoint {
 
 function expanded(shape: LifeFootprint): LifeFootprint {
   if (shape.kind === "ellipse") {
-    // Scaling by the smaller radius encloses the circular body clearance on all sides.
     const scale = 1 + BODY_RADIUS / Math.min(shape.rx, shape.ry);
     return { ...shape, rx: shape.rx * scale, ry: shape.ry * scale };
   }
@@ -135,7 +134,6 @@ export function createWorldNavigation(pack: LifeWorldPack) {
     return best;
   }
 
-  /** Waypoints exclude the start and include the exact destination. */
   function route(start: LifePoint, end: LifePoint): LifePoint[] {
     if (segmentClear(start, end)) return [end];
     if (!clear(start) || !clear(end)) return [];
@@ -217,7 +215,6 @@ export function findVenueApproachPoint(nav: LifeWorldNavigation, venue: LifeVenu
   return nav.nearest(venue.entrance, LIFE_VENUE_REACH);
 }
 
-/** Round corners and gently bow straight stretches where the body can still clear the scenery. */
 export function flowingTrail(path: readonly LifePoint[], clear: LifeWorldNavigation["segmentClear"]): LifePoint[] {
   const points = path.filter((point, index) => index === 0 || distance(path[index - 1], point) > 0);
   const rounded = points.slice(0, 1);
@@ -253,7 +250,6 @@ export function flowingTrail(path: readonly LifePoint[], clear: LifeWorldNavigat
   return result;
 }
 
-/** Ground checks for reducer events need no A* grid. */
 export function isWorldSegmentWalkable(pack: LifeWorldPack, from: LifePoint, to: LifePoint): boolean {
   return ground(pack).segmentClear(from, to);
 }

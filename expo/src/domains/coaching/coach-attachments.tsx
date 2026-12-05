@@ -147,7 +147,6 @@ export function useCoachAttachments(profileId: Id<'learningProfiles'>) {
 
 async function prepareWebImage(source: globalThis.File): Promise<ImageDraft> {
   const { file, width, height } = await compressConversationImage(source);
-  // This preview stays available between upload and subscription delivery.
   const uri = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not open the image.'));

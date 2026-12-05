@@ -171,7 +171,6 @@ export function ReadingText({ paragraphs, sentence, learningProfileId, readingLa
     const first = source[0];
     const last = source.at(-1);
     if (!first || !last) return;
-    // Subsequent sentences render with one space between them.
     const startOffset = Math.max(0, start.offset - (blocks.some((block) => block.sentences[0]?.index === start.index) ? 0 : 1));
     const endOffset = Math.max(0, end.offset - (blocks.some((block) => block.sentences[0]?.index === end.index) ? 0 : 1));
     const wordIndex = readingWords(first.text).findIndex((word) => word.end > startOffset);

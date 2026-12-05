@@ -43,9 +43,7 @@ describe("Make a Challenge with L2", () => {
     expect(challenge.steps[0]).toMatchObject({
       outcomeKey: "custom_abc:s1", criterionKey: "answer_a_follow_up", learn: { familyId: "information", targetId: "answer" },
     });
-    // An unknown lesson is dropped rather than failing the whole Challenge.
     expect(challenge.steps[1].learn).toBeUndefined();
-    // A phrase repeated across steps is kept once.
     expect(challenge.steps.flatMap((step) => step.phrases).filter((phrase) => phrase.term === "Va bene.")).toHaveLength(1);
     expect(challenge.libraryLabel.length).toBeLessThanOrEqual(24);
     expect(challenge.dailyMinutes).toBe(45);

@@ -25,7 +25,6 @@ import { DEFAULT_VOICE, VOICES } from '@/platform/audio/tts-config';
 export type CoachStyle = 1 | 2 | 3 | 4 | 5;
 export type SpeechSpeed = 'slow' | 'normal' | 'fast';
 
-// Copy matches src/domains/learning-profile/ui/onboarding/language-life-step.tsx.
 const rhythms: { id: TrainingRhythm; label: string; detail: string }[] = [
   { id: 'pulse', label: 'Pulse', detail: 'Deep training days with lighter consolidation between.' },
   { id: 'flow', label: 'Flow', detail: 'A balanced mix of language work on most active days.' },
@@ -53,7 +52,6 @@ export function BirthYearField({ value, onChange, disabled }: { value: string; o
     const { earliest, latest } = birthYearBounds();
     return Array.from({ length: latest - earliest + 1 }, (_, index) => String(latest - index));
   }, []);
-  // Keep previously saved values visible even when they fall outside the current picker range.
   const options = value && !years.includes(value) ? [value, ...years] : years;
 
   return <View style={{ alignItems: 'center', gap: 8, marginTop: 12 }}>

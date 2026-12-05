@@ -19,8 +19,6 @@ export function usePersistentComposer(enabled: boolean, home: boolean, composer:
     setHost(element);
   }, [enabled, host]);
 
-  // The portal target stays mounted while its host moves between the two slots.
-  // The active slot sizes and positions the writer through normal layout.
   const attach = useCallback((anchor: ComponentRef<typeof View> | null) => {
     if (!host) return;
     if (anchor instanceof HTMLElement) {

@@ -23,7 +23,6 @@ const EXAMPLES = { it: "in bocca al lupo", de: "Feierabend", es: "¿qué tal?", 
 
 export function TermEditor({ initial, open, learningProfileId, activityId, activityAlreadyOpened, onCancel, onSave, onRemoved }: {
   initial?: Doc<"terms">;
-  /** Library capture controls the shared sheet; the Term route uses the full form. */
   open?: boolean;
   learningProfileId: Id<"learningProfiles">;
   activityId?: Id<"masteryMissions">;

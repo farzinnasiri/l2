@@ -22,8 +22,6 @@ function loadImage(src: string) {
   });
 }
 
-// The venue atlas uses white behind the mosaic. Clear only light pixels connected
-// to the tile edge so windows, stone, and highlights inside the artwork survive.
 function clearTileBackground(image: HTMLImageElement, tile: LifeRect) {
   const { x, y, width, height } = tile;
   const source = canvas(width, height);

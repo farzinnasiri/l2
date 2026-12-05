@@ -18,16 +18,14 @@ export function CollectionPaper({ glyphs = true }: { glyphs?: boolean }) {
   </>;
 }
 
-/** The header of a collection tab (Library, Readings): its name, actions and the language. */
 export function CollectionHeader({ title, actions, width = uiLayout.collectionWidth - 2 * uiLayout.mobileGutter }: {
-  title: string; actions?: ReactNode; /** The width of the content below, without its gutters, so the title lines up with it. */ width?: number;
+  title: string; actions?: ReactNode; width?: number;
 }) {
   const { compact } = useLayoutClass();
   return <View style={[styles.bar, { maxWidth: width + 2 * uiLayout.mobileGutter }]}>
     <Label variant="title" style={styles.title}>{title}</Label>
     <View style={styles.actions}>
       {actions}
-      {/* Desktop browsers switch language from the sidebar. */}
       {(Platform.OS !== 'web' || compact) && <LanguageProfileSwitcher />}
     </View>
   </View>;

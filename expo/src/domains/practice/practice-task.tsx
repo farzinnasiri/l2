@@ -577,8 +577,6 @@ function TaskCoach({ task, learningProfileId, sessionId, attempt, outcome, savin
     attempt?: string;
     outcome?: "correct" | "incorrect";
   }) {
-  // The task action can replace a recall without safe distractors with audio
-  // typing. Coach validates against the original task identified by this ID.
   const audioTyping = task.type === "audio-recall" && task.response === "typing";
   const request = useMemo<SurfaceRequest>(() => {
     const prompts = outcome === "incorrect" ? [EXPLAIN_TASK, EXPLAIN_MISS]

@@ -28,7 +28,6 @@ const fade = FadeIn.duration(timing.duration).easing(timing.easing).reduceMotion
 
 export function PracticeSetup({ everydayEnabled, subtitle, onStart, header, children }: {
   everydayEnabled: boolean;
-  /** Sits above the chooser, on the same backdrop. */
   header?: ReactNode;
   subtitle: string;
   onStart: (options: { mode: PracticeMode; scope: PracticeScope; size: 5 | 10 }) => void;

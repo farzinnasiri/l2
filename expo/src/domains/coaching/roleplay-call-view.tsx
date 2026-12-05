@@ -19,8 +19,6 @@ import { RoleplayComposer, RoleplayGoals, roleplayContact, roleplayRepair, style
 type Line = { content: string; url?: string | null };
 let nextAudioFile = 0;
 
-// One player handles both cached greetings and generated speech. A revision cancels
-// pending generation as well as clips that are already playing.
 export function useRoleplayAudio(language: LanguageCode, callerVoice?: string) {
   const player = useAudioPlayer(null, { updateInterval: 150 });
   const speak = useAction(api.platform.ai.interface.generateSpeech);
@@ -94,8 +92,8 @@ export function useRoleplayAudio(language: LanguageCode, callerVoice?: string) {
         cleanup.current = () => {
           listener.remove();
           clearTimeout(clipTimeout);
-          try { player.pause(); } catch { /* Player may have been released on unmount. */ }
-          try { dispose?.(); } catch { /* The cache file can be reclaimed by the OS. */ }
+          try { player.pause(); } catch {}
+          try { dispose?.(); } catch {}
         };
         player.play();
       } catch {

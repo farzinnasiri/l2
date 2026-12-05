@@ -6,11 +6,6 @@ const copy = {
     signUp: { title: "Start with L2", subtitle: "A few minutes of setup, then your first conversation." },
 };
 
-/**
- * Clerk appearance that maps its variables onto L2's semantic tokens, so the
- * sign-in card follows the learner accent and light/dark theme. Clerk keeps
- * its familiar layout, provider buttons and focus handling.
- */
 export const L2_AUTH_APPEARANCE = {
     variables: {
         colorPrimary: "var(--primary)",
@@ -32,7 +27,6 @@ export const L2_AUTH_APPEARANCE = {
     },
 };
 
-/** One continuous frame from the landing page into authentication. */
 export function AuthShell({ mode, homeLink, style, children }: {
     mode: keyof typeof copy;
     homeLink: ReactNode;

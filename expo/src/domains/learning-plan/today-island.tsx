@@ -11,10 +11,6 @@ import { radius, space } from '@/theme/tokens';
 import { TodaySummary } from './plan-tab';
 import { TodayActivities } from './today-activities';
 
-/**
- * Home's Today pill opened in place: the day's count over its landscape and
- * today's activities, without leaving Home. The full Plan is one step away.
- */
 export function TodayIsland({ open, learningProfileId, trigger, onClose }: {
   open: boolean;
   learningProfileId: Id<'learningProfiles'>;

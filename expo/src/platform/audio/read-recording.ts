@@ -7,9 +7,7 @@ export function discardRecording(uri: string) {
   }
   try {
     new File(uri).delete();
-  } catch {
-    // The system can reclaim the audio cache if cleanup fails.
-  }
+  } catch {}
 }
 
 export async function readRecording(uri: string, { keepFile = false }: { keepFile?: boolean } = {}) {

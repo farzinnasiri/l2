@@ -1,9 +1,5 @@
 import { useSyncExternalStore } from 'react';
 
-/**
- * Whether the learner collapsed the desktop sidebar to its rail. Remembered in
- * this browser only; every read and write tolerates blocked storage.
- */
 const KEY = 'l2.sidebar.collapsed';
 const listeners = new Set<() => void>();
 let collapsed = read();
@@ -14,7 +10,7 @@ function read() {
 
 export function setSidebarCollapsed(next: boolean) {
   collapsed = next;
-  try { globalThis.localStorage?.setItem(KEY, next ? '1' : '0'); } catch { /* Still collapses for this visit. */ }
+  try { globalThis.localStorage?.setItem(KEY, next ? '1' : '0'); } catch {}
   listeners.forEach(listener => listener());
 }
 
@@ -25,10 +21,6 @@ export function useSidebarCollapsed() {
   }, () => collapsed, () => false);
 }
 
-/**
- * How far the app's content starts from the window's left edge: the sidebar's
- * width, or 0 without one. Centered dialogs use it to center on the content.
- */
 const insetListeners = new Set<() => void>();
 let inset = 0;
 

@@ -88,9 +88,7 @@ export function LandingLanguageProvider({ children }: { children: ReactNode }) {
         return;
       }
       window.localStorage.removeItem(LANDING_LANGUAGE_STORAGE_KEY);
-    } catch {
-      // The picker still works when storage is unavailable; the choice simply will not persist.
-    }
+    } catch {}
     setPickerOpen(true);
   }, []);
 
@@ -111,9 +109,7 @@ export function LandingLanguageProvider({ children }: { children: ReactNode }) {
         LANDING_LANGUAGE_STORAGE_KEY,
         serializeLandingLanguagePreference(nextLanguage),
       );
-    } catch {
-      // Storage may be disabled in private browsing. Keep the in-memory choice for this visit.
-    }
+    } catch {}
   }
 
   return (
@@ -217,10 +213,6 @@ export function Reveal({
     </motion.div>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Floating narrator — one L2, following the page                      */
-/* ------------------------------------------------------------------ */
 
 function expressionFromElement(element: HTMLElement | undefined): L2Expression {
   const candidate = element?.dataset.l2Expression as L2Expression | undefined;
@@ -339,10 +331,6 @@ export function FloatingNarrator() {
     </motion.aside>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Hero — The Living Teacher                                            */
-/* ------------------------------------------------------------------ */
 
 type SceneState = "greeting" | "pitch" | "invite";
 type CaptureState = "idle" | "explained" | "saved" | "autosaved";
@@ -958,10 +946,6 @@ export function HeroCompanion() {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Emotional montage — the life beyond the app                        */
-/* ------------------------------------------------------------------ */
-
 type MontageDesire = {
   title: string;
   expression: L2Expression;
@@ -1269,10 +1253,6 @@ export function EmotionalMontage() {
     </section>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Refusals — The digital detox pipeline                               */
-/* ------------------------------------------------------------------ */
 
 const DETOX_STAGES: Array<{
   id: "streak" | "status" | "drills" | "release";
@@ -1735,10 +1715,6 @@ export function DetoxPipeline() {
     </div>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* The living thread — five pillars, one phrase                       */
-/* ------------------------------------------------------------------ */
 
 const TEACHING_PILLARS: Array<{
   id: "life" | "input" | "language" | "pressure" | "memory";

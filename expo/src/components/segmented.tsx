@@ -5,7 +5,6 @@ import type { SegmentedProps } from './segmented-types';
 
 export type { SegmentedProps } from './segmented-types';
 
-/** The platform segmented control: UISegmentedControl on iOS, Material on Android. */
 export function Segmented<T extends string>({ options, value, onChange, label }: SegmentedProps<T>) {
   const colors = useColors();
   const play = useInteractionSound();

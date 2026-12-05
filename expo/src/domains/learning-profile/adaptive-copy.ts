@@ -1,52 +1,5 @@
 import type { LanguageCode } from "@shared/learning-profile/languages";
 
-/**
- * Chrome phrases that switch into the learner's target language as their level
- * climbs, so the interface acquires the language alongside them.
- *
- * This is deliberately NOT internationalization. The UI locale stays English;
- * what changes is that selected labels appear in the language being learned.
- * The app supports four languages today (it/de/es/fr). Every phrase must cover
- * every supported language; adding a language deliberately creates type and
- * test failures until its chrome translations are supplied. Runtime still
- * falls back to English for malformed persisted inputs.
- *
- * ## Policy: what is eligible
- *
- * Apply these in order; the first match decides. Only text matching none of
- * the exclusions, at the bottom, is eligible.
- *
- * 1. Product name, brand terms, CEFR codes, the target-language name itself
- *    ("Italian", "L2", "B1") — reference facts, not vocabulary.
- * 2. Primary actions (button verbs: Add, Retry, Swap, Save) — comprehension
- *    of an action must never be gated behind level.
- * 3. Native form controls — input placeholders, select options, `title`
- *    tooltips — can't attach language assistance cleanly, and legibility while
- *    typing matters most.
- * 4. Navigation/tab/filter controls used to scan and pick — bottom dock, page
- *    tabs (For You/My Imports/Reading Lab/Archive/Bookmarks), mode toggles — high-frequency
- *    wayfinding; a misread costs functionality, not just a beat. Feature
- *    names used as entry-point titles (e.g. "Reading Lab", "Roleplay") fall
- *    in this bucket too, even where they double as a card title rather than
- *    a tab — their whole job is instant recognition.
- * 5. Transient system feedback — toasts, error states — gone before passive
- *    English assistance is useful; confusion right after an action
- *    reads as something went wrong.
- * 6. Text generated from open-ended data (reading titles and topics) or an
- *    unbounded/growing source list. A manually maintained registry can't translate
- *    `${unread.title}`, and a fixed list silently rots as new variants ship
- *    in English only. Bounded, fully-authored variants such as Home greetings
- *    are eligible because coverage is enforced with their owning registry.
- * 7. Default: static structural chrome not caught above — section headers,
- *    card captions (as opposed to the card's own title, see rule 4), status
- *    badges, secondary captions/subtitles, small enumerable empty-state
- *    variants. This is the actual target zone.
- *
- * `minLevel` is the proficiency level (1-6) at which a given phrase may
- * start swapping; roughly: single obvious words ~2-3, short phrases/status
- * words ~3-4, full sentences ~4-5 (more vocabulary needed to parse them
- * unaided).
- */
 export type AdaptivePhrase = {
   en: string;
   minLevel: 1 | 2 | 3 | 4 | 5 | 6;
@@ -54,7 +7,6 @@ export type AdaptivePhrase = {
 };
 
 export const ADAPTIVE_COPY = {
-  // --- Home: today's activities ---
   "plan.anytime": {
     en: "Anytime",
     minLevel: 2,
@@ -86,7 +38,6 @@ export const ADAPTIVE_COPY = {
     },
   },
 
-  // --- Home: language level ---
   "level.title": {
     en: "Language Level",
     minLevel: 3,
@@ -157,7 +108,6 @@ export const ADAPTIVE_COPY = {
       fr: "Niveau terminé",
     },
   },
-  // --- Home: consistency panel ---
   "consistency.title": {
     en: "Consistency",
     minLevel: 4,
@@ -199,7 +149,6 @@ export const ADAPTIVE_COPY = {
     },
   },
 
-  // --- Home: inbox ---
   "home.inboxTitle": {
     en: "Inbox",
     minLevel: 2,
@@ -221,8 +170,6 @@ export const ADAPTIVE_COPY = {
     },
   },
 
-  // --- Practice hub (card captions only — titles are feature names, see
-  // policy rule 4, and never adapt) ---
   "practice.writeReading": {
     en: "Write a reading",
     minLevel: 2,
@@ -304,7 +251,6 @@ export const ADAPTIVE_COPY = {
     },
   },
 
-  // --- Feed / Read ---
   "feed.subtitle": {
     en: "Your personalized, imported, and Reading Lab readings",
     minLevel: 4,
@@ -416,7 +362,6 @@ export const ADAPTIVE_COPY = {
     },
   },
 
-  // --- Term Library ---
   "library.subtitle": {
     en: "Your saved Terms",
     minLevel: 3,
@@ -458,7 +403,6 @@ export const ADAPTIVE_COPY = {
     },
   },
 
-  // --- Chat / roleplay review ---
   "chat.conversationPace": {
     en: "Conversation pace",
     minLevel: 4,
@@ -494,10 +438,6 @@ export const ADAPTIVE_COPY = {
 
 export type AdaptiveCopyId = keyof typeof ADAPTIVE_COPY;
 
-/**
- * Count-bearing labels ("2 active days"), kept separate from `ADAPTIVE_COPY`
- * because they need a one/other form per language instead of a single string.
- */
 export type AdaptivePluralPhrase = {
   en: { one: string; other: string };
   minLevel: 1 | 2 | 3 | 4 | 5 | 6;
@@ -546,7 +486,6 @@ export function resolveAdaptivePluralPhrase(
 export type ResolvedPhrase = {
   text: string;
   english: string;
-  /** Set when the text is in the target language, for the `lang` attribute. */
   languageTag: LanguageCode | null;
 };
 

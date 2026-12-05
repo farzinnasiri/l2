@@ -21,7 +21,6 @@ export function useLockIn(learningProfileId: Id<'learningProfiles'> | undefined)
   return useQuery(api.domains.learning_plan.today_interface.get, learningProfileId ? { learningProfileId } : 'skip')?.lockIn;
 }
 
-/** "Day 3 of 7", for the Today pill and the card. */
 export function lockInDayLabel(lockIn: Pick<LockIn, 'day' | 'days'>) {
   return `Day ${lockIn.day} of ${lockIn.days}`;
 }
@@ -30,13 +29,6 @@ const moodLabels: Record<DailyMood, string> = {
   very_low: 'Rough', low: 'Low', okay: 'Okay', good: 'Good', very_good: 'Great',
 };
 
-/**
- * The active lock-in, at the top of Plan: what it's for, when it ends, where
- * the learner is on the path, and what today asks. A finished attempt stays
- * here for a week with its result. `compact` (phones) folds the path, the
- * real-world goal and the controls behind Details so today's plan stays in view;
- * anything that needs an answer today stays open.
- */
 export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compact = false }: {
   learningProfileId: Id<'learningProfiles'>; lockIn: LockIn; onChooseChallenge?: () => void; compact?: boolean;
 }) {
@@ -55,7 +47,6 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
   const lock = useRef(false);
   const active = lockIn.status === 'active';
   const current = lockIn.steps.find(step => step.current);
-  // A finished challenge has nothing else to show; fold only a running one.
   const folded = compact && active && !expanded && !confirmStop;
   const args = { learningProfileId };
 
@@ -83,7 +74,6 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
     });
   }
 
-  // The finale is real-world use, which can happen any day, so it isn't gated on the steps.
   function toggleFinale() {
     const done = !lockIn.finale?.done;
     return act('finale', async () => {
@@ -95,7 +85,6 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
   const status = lockIn.status === 'completed' ? 'Completed'
     : lockIn.status === 'expired' ? 'Time ran out'
       : lockIn.status === 'stopped' ? 'Stopped' : lockInDayLabel(lockIn);
-  // Phones keep the kicker on one line; the day count is already in it.
   const deadline = active ? compact ? `ends ${formatLockInDate(lockIn.endsOn)}`
     : `${lockIn.daysLeft === 1 ? 'Last day' : `${lockIn.daysLeft} days left`} · ends ${formatLockInDate(lockIn.endsOn)}`
     : `Ended ${formatLockInDate(lockIn.endsOn)}`;
@@ -168,7 +157,6 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
       </View>
     </View>}
 
-    {/* Today's plan beside this card already lists the block and its minutes; this panel only says what it can't. */}
     {active && (lockIn.today.canKeepGoing || current?.kind === 'exam' || current?.finalTest) && <View style={[styles.panel, { backgroundColor: lockIn.today.canKeepGoing ? colors.successSoft : colors.accentSurface }]}>
       <View style={styles.row}>
         <Timer size={16} color={lockIn.today.canKeepGoing ? colors.onSuccessSoft : colors.accent} />

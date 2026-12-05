@@ -18,7 +18,6 @@ export function useStructuredTurn({ count, allowed, persistedIds, send }: {
   const [error, setError] = useState<string | null>(null);
   const flight = useRef(false);
   const received = Boolean(pending && persistedIds.includes(pending.clientTurnId));
-  // Keep a successful turn pending until the subscription catches up.
   const visible = received ? null : pending;
 
   async function submit(input: Turn, retry?: Pending) {

@@ -30,8 +30,6 @@ export function useExaminationAnswers(examinationId: Id<"examinations">) {
         while (answer) {
           const currentAnswer = answer;
           const { taskId } = currentAnswer;
-          // Keep the answer queued until the server acknowledges this version.
-          // Edits while a save is in flight replace the value at the same key.
           if (currentAnswer.audioBase64 && currentAnswer.mimeType) {
             const saved = await saveRecording({
               examinationId, taskId, audioBase64: currentAnswer.audioBase64, mimeType: currentAnswer.mimeType,

@@ -27,9 +27,7 @@ export type LifeVenue = {
   id: string;
   name: string;
   quarterId: string;
-  /** Ground-plane position where the learner can interact. */
   entrance: LifePoint;
-  /** Local minutes since midnight, start inclusive and end exclusive. Omitted means always open. */
   openingHours?: readonly { opens: number; closes: number }[];
   shop?: readonly { itemId: string; costCents: number }[];
   shift?: { characterId: string; payCents: number };
@@ -98,7 +96,6 @@ export type LifeMissionDefinition = {
   outcomeKey?: string;
   criterionKey?: string;
   variantKey?: string;
-  /** Each option supplies the displayed value and may set the purchase price. */
   parameters: Readonly<Record<string, readonly (string | { text: string; costCents: number })[]>>;
   stages: readonly [LifeMissionStage, ...LifeMissionStage[]];
   rewards?: {

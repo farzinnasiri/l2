@@ -38,7 +38,5 @@ export function writeGuidedLearningSetupCache(
       ...readStore(),
       [cacheKey]: value,
     }));
-  } catch {
-    // Ignore quota and private-mode failures; the live query still works.
-  }
+  } catch {}
 }

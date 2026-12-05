@@ -1,23 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { CalendarCheck, Dumbbell, Home, Library } from 'lucide-react-native';
 
-/**
- * The app has two levels of navigation:
- *
- * - Tabs (`app/(app)/(tabs)`): Home, Practice, Library and Plan. They are peers. Switching tabs never pushes a screen and
- *   keeps each tab's state. Each tab has one job: Home is where you talk with
- *   L2, Practice is everything you can choose to do, Library is what you have
- *   saved, and Plan is what L2 has planned and how it is going.
- *
- *   The Practice tab lives at `/explore` because `/practice` is the review
- *   session, an address the backend and older clients link to.
- * - The root stack (`app/(app)`): everything opened from a tab — a conversation,
- *   a Term, a Reading, Practice, Settings — is pushed above the tabs and closes
- *   with the platform's back gesture.
- *
- * Code that leaves a pushed screen for a tab must use `goToTab`, which returns
- * to the existing tabs instead of stacking another copy of them.
- */
 export const tabs = [
   {
     name: 'home', href: '/home', label: 'Home', Icon: Home,
@@ -40,21 +23,14 @@ export const tabs = [
 export type { TabName } from './route-policy';
 export { isImmersivePath, tabForPath } from './route-policy';
 
-/**
- * Go to a tab, dismissing any screens pushed above the tabs. From a tab
- * screen nothing is pushed, and `dismissTo` would send its stack-only
- * `POP_TO` to the tab navigator, which ignores it — so switch tabs directly.
- */
 export function goToTab(href: Href) {
   if (router.canDismiss()) router.dismissTo(href);
   else router.navigate(href);
 }
 
-/** Close the current pushed screen, or go to a tab when nothing is underneath. */
 export function goBack(fallback: Href = '/home') {
   if (router.canGoBack()) router.back();
   else goToTab(fallback);
 }
 
-/** Where Readings live: Library's Readings section. */
 export const readingsHref: Href = { pathname: '/library', params: { tab: 'readings' } };

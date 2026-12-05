@@ -139,8 +139,6 @@ function SettingsContent({ requestedEdit, overlay }: {
   const accountChanged = mode !== storedMode || accent !== storedColor || sound !== storedSound;
   const profileChanged = !!profile && (voice !== storedVoice || speed !== storedSpeed);
   const activePalette = colors;
-  // Wide screens get a page like the other tabs: the same paper, title and
-  // section tiles, in the collection lane. Phones keep the compact panel.
   const page = !overlay && width >= 640;
 
   return <View style={[styles.frame, { backgroundColor: activePalette.background }, page && styles.framePage]}>
@@ -260,7 +258,6 @@ function SettingsContent({ requestedEdit, overlay }: {
             setNotice('Topics saved');
           }, 'Could not save reading interests. Please try again.')} />
         </View>}
-        {/* Save and Cancel only where there is something to save; Profile edits and the language switch save on their own. */}
         {!editingInterests && (tab === 'theme' || tab === 'voice' || accountChanged || profileChanged) && <View style={[styles.footer, styles.saveFooter, width < 640 && overlay && styles.footerCompact, { borderColor: activePalette.border }]}>
           <Button label={notice === 'Settings saved' && !accountChanged && !profileChanged ? 'Done' : 'Cancel'}
             variant="secondary" style={[styles.footerButton, width < 640 && styles.footerButtonCompact]} disabled={busy} onPress={close} />

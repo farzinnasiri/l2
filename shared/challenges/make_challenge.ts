@@ -5,21 +5,13 @@ import { LOCK_IN_PART_MINUTES } from "./lock_in";
 import type { AuthoredChallenge, AuthoredChallengeStep } from "./model";
 import { CHALLENGE_LIMITS, challengeProblems, learnTargetExists } from "./validate";
 
-/**
- * "Make a Challenge with L2": the learner says what they want to be able to
- * do, picks how long and how deep, and L2 writes a Challenge from the same
- * pieces as the authored ones. See docs/product/lock-in-challenges.md.
- */
-
 export const MADE_CHALLENGE_DAYS = [5, 7, 10, 14] as const;
 export type MadeChallengeDepth = "short" | "full";
 
-/** Short days are phrases and a roleplay; full days add a lesson. */
 export function madeChallengeDailyMinutes(depth: MadeChallengeDepth) {
   return LOCK_IN_PART_MINUTES.words + LOCK_IN_PART_MINUTES.roleplay + (depth === "full" ? LOCK_IN_PART_MINUTES.learn : 0);
 }
 
-/** Steps including the final test. Fewer steps than days leaves room to repeat one. */
 export function madeChallengeStepCount(days: number) {
   return Math.min(7, Math.max(3, days - 2));
 }
@@ -95,7 +87,6 @@ function label(value: string) {
   return normalizeTermLabel(trimmed) ?? "My Challenge";
 }
 
-/** Turn the model's draft into a Challenge, or throw with what's wrong. */
 export function normalizeMadeChallenge(draft: MadeChallengeDraft, input: {
   challengeKey: string;
   language: string;

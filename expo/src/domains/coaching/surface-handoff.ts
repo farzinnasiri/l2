@@ -23,7 +23,6 @@ function update(next: ActiveSurface | null) {
 }
 
 export function openCoachSurface(profileId: Id<'learningProfiles'>, request: SurfaceRequest) {
-  // Keep selected passages, attempts, and unsent drafts in memory.
   update({ profileId, request: { ...request }, open: true });
 }
 

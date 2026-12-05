@@ -8,7 +8,6 @@ import { ITALIAN_YOUR_DAY } from "./italian_your_day";
 import { ITALIAN_GRAMMAR_BASICS, ITALIAN_GRAMMAR_EVERYDAY, ITALIAN_OPINIONS, ITALIAN_PAST_TENSE } from "./italian_grammar";
 import { ITALIAN_EVERYDAY_VERBS, ITALIAN_NEWS_WEEK, ITALIAN_SCENE_WEEK, ITALIAN_SPEAK_DAILY } from "./italian_practice_challenges";
 
-/** In list order: the easiest way back in first, then each category from its easiest. */
 export const ALL_AUTHORED_CHALLENGES: readonly AuthoredChallenge[] = [
   ITALIAN_YOUR_DAY,
   ITALIAN_BAR_RESTAURANT,

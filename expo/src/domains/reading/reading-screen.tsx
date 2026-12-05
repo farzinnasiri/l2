@@ -114,7 +114,7 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
     try {
       const stored = localValue.get(modeKey);
       if (stored === "sentence" || stored === "article" || stored === "paragraph") return stored;
-    } catch { /* Reading progress remains available in Convex. */ }
+    } catch {}
     return READING_CONFIG.defaultReadingMode;
   });
   const [phase, setPhase] = useState<"start" | "preview" | "reading" | "end">("start");
@@ -217,7 +217,7 @@ function ReadingReader({ reading, id, learningProfileId, activityId }: {
 
   function changeMode(nextMode: ReadingMode) {
     setMode(nextMode);
-    try { localValue.set(modeKey, nextMode); } catch { /* Reading remains usable without device storage. */ }
+    try { localValue.set(modeKey, nextMode); } catch {}
   }
 
   function listenFirst() {

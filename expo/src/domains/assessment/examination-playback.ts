@@ -92,5 +92,5 @@ export function useExaminationPlayback() {
 }
 
 function deleteCached(file: File | null) {
-  try { if (file?.exists) file.delete(); } catch { /* The OS can reclaim the cache. */ }
+  try { if (file?.exists) file.delete(); } catch {}
 }

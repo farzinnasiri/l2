@@ -13,12 +13,6 @@ import { LanguageLevelCard, WeekProgress, type LearningOverview } from './learni
 import { LockInCard, useLockIn } from './lock-in-card';
 import { TodayActivities } from './today-activities';
 
-/**
- * The Plan tab, and the one home for Challenges. During a Challenge it shows
- * the deadline, the path and today's block. Without one it is a light daily
- * plan, the Language Battery, and a few Challenges to start next; the full
- * catalogue opens in a sheet. See docs/product/lock-in-challenges.md.
- */
 export function PlanTab({ learningProfileId, overview, onAddTime }: {
   learningProfileId: Id<'learningProfiles'>;
   overview: LearningOverview | undefined;
@@ -39,13 +33,10 @@ export function PlanTab({ learningProfileId, overview, onAddTime }: {
     <ChallengeList learningProfileId={learningProfileId} limit={3} onSeeAll={() => setBrowsing(true)} />
   </Section>;
   const stats = <>
-    {/* During a lock-in the deadline is the pressure; the battery is for maintenance. */}
     {overview && !lockedIn && <WeekProgress overview={overview} />}
     {overview && <LanguageLevelCard level={overview.level} />}
   </>;
   const loading = <Label variant="muted">Loading today’s plan…</Label>;
-  // Wide: today's work and progress on the left; the Challenge, or what to lock
-  // in to next, on the right, so neither column runs on alone. Phones read top down.
   return <View style={styles.screen}>
     <CollectionPaper />
     <CollectionHeader title="Plan" width={wide ? WIDE_LANE : undefined} />
@@ -75,7 +66,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   </View>;
 }
 
-/** Today's landscape with the day's count, in the light of the learner's hour. */
 export function TodaySummary({ overview }: { overview: LearningOverview }) {
   const colors = useColors();
   const { compact } = useLayoutClass();

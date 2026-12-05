@@ -6,7 +6,6 @@ export function paragraphSentences(paragraph: ReadingParagraph): ReadingSentence
     : [{ index: 0, text: paragraph.text, translation: paragraph.translation }];
 }
 
-/** Persisted indexes address the flattened source sentences, excluding translations. */
 export function readingPassages(paragraphs: ReadingParagraph[]) {
   const sentences: ReadingSentence[] = [];
   const paragraphStarts: number[] = [];
@@ -24,8 +23,6 @@ export function readingPassages(paragraphs: ReadingParagraph[]) {
 export function resumeSentenceIndex(index: number, progress: number, count: number, paragraphStarts: number[]) {
   const global = Number.isFinite(index) ? Math.max(0, Math.min(Math.trunc(index), count - 1)) : 0;
   const legacy = paragraphStarts[index];
-  // Earlier paragraph mode stored an ordinal. Convert it only when the saved
-  // percentage identifies that encoding without contradicting a global index.
   if (legacy !== undefined && progress !== sentenceProgress(global, count)) {
     const percentage = 100 * index / paragraphStarts.length;
     if (progress === Math.floor(percentage) || progress === Math.round(percentage)) return legacy;

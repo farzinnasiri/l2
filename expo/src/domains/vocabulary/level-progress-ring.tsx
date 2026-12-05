@@ -8,7 +8,6 @@ import type { Palette } from "@/theme/appearance";
 import { motionTiming } from "@/theme/motion";
 
 export const TERM_STATUSES = ["New", "Learning", "Practicing", "Confident", "Mastered"] as const;
-// "New" is a sparkle, not a star: the star means a favorite everywhere in L2.
 const STATUS_ICONS = [Sparkle, Sprout, Activity, GraduationCap, Check] as const;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 

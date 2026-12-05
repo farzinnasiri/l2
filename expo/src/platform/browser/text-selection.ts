@@ -38,7 +38,6 @@ function pointerUp(event: PointerEvent) {
 }
 
 function selectionChanged() {
-  // Let keyboard and touch selection adjustments settle before opening actions.
   schedule(180);
 }
 

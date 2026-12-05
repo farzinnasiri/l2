@@ -21,10 +21,6 @@ import { setSidebarCollapsed, useSidebarCollapsed } from './sidebar-state';
 
 const mark = require('../../assets/brand/l2-face-smile-transparent.svg');
 
-/**
- * A real link (so it can open in a new tab) that navigates in place on a
- * plain click, returning to the existing tabs instead of stacking new ones.
- */
 function NavLink({ name, href, label, selected, style, children }: {
   name: TabName; href: string; label: string; selected: boolean; style: StyleProp<ViewStyle>; children: ReactNode;
 }) {
@@ -43,11 +39,6 @@ function NavLink({ name, href, label, selected, style, children }: {
     aria-current={selected ? 'page' : undefined} onPress={press} style={style}>{children}</Pressable>;
 }
 
-/**
- * Phone-width browsers and installed PWAs: a floating pill above the bottom
- * edge, like the iOS 26 tab bar. It keeps its own row below the tab screens,
- * so no screen has to leave room for it.
- */
 export function WebTabBar({ active }: { active: TabName }) {
   const colors = useColors();
   const { bottom } = useSafeAreaInsets();
@@ -74,11 +65,6 @@ export function WebTabBar({ active }: { active: TabName }) {
   );
 }
 
-/**
- * Wide browsers: a floating island beside every app screen. Desktop widths
- * show labels and can collapse to the icon rail; narrower wide windows always
- * use the rail. The learner's account sits at its foot.
- */
 export function WebSidebar({ canExpand }: { canExpand: boolean }) {
   const colors = useColors();
   const path = usePathname();
@@ -86,8 +72,6 @@ export function WebSidebar({ canExpand }: { canExpand: boolean }) {
   const collapsed = useSidebarCollapsed();
   const expanded = canExpand && !collapsed;
   const reduceMotion = useReducedMotion();
-  // The width glides between rail and full sidebar; the contents switch layout at
-  // the start and fade back in once there is room, so labels never squeeze mid-way.
   const [settling, setSettling] = useState(false);
   const previous = useRef(expanded);
   useEffect(() => {
@@ -95,7 +79,6 @@ export function WebSidebar({ canExpand }: { canExpand: boolean }) {
     previous.current = expanded;
     if (reduceMotion) return;
     setSettling(true);
-    // A timer, not animation frames: frames pause in background tabs and would leave the labels hidden.
     const timer = setTimeout(() => setSettling(false), 32);
     return () => clearTimeout(timer);
   }, [expanded, reduceMotion]);
@@ -135,7 +118,6 @@ export function WebSidebar({ canExpand }: { canExpand: boolean }) {
             <Label color={ink} numberOfLines={1} style={expanded ? styles.itemLabel : styles.railLabel}>{label}</Label>
           </NavLink>;
         })}
-        {/* Desktop keeps these out of every page header: they apply to the whole app. */}
         <View style={styles.sidebarTools}>
           <SidebarHistory expanded={expanded} />
           <LanguageProfileSwitcher appearance={expanded ? 'sidebar' : 'rail'} />

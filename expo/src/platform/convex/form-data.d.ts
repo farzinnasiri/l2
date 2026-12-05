@@ -1,7 +1,5 @@
 export {};
 
-// SDK 58 implements these methods in its FormData polyfill. React Native's
-// ambient type omits them, including in Convex HTTP types checked through api.d.ts.
 declare global {
   interface Request {
     formData(): Promise<FormData>;

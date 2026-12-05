@@ -6,7 +6,6 @@ import { L2_SOUND_CATEGORIES, L2_SOUND_NAMES, L2_SOUND_VOLUME } from '@/platform
 import { parseRole, type SoundRole } from '@/platform/sensory/sound-roles';
 import { decodeAudioData, playSound, type SoundPlayback } from '@/platform/sensory/engine';
 
-// Metro resolves packaged media from literal imports.
 const assets: Record<(typeof L2_SOUND_NAMES)[SoundRole], string | number> = {
   tap_01: require('../../../assets/sounds/snd01/tap_01.mp3') as string | number,
   tap_02: require('../../../assets/sounds/snd01/tap_02.mp3') as string | number,
@@ -23,13 +22,6 @@ const assets: Record<(typeof L2_SOUND_NAMES)[SoundRole], string | number> = {
   celebration: require('../../../assets/sounds/snd01/celebration.mp3') as string | number,
 };
 
-/**
- * Sound and touch are one feedback language. On iOS and Android each sound
- * role that marks a commit also gets the matching system haptic, whether or
- * not sound effects are on. Taps, navigation and overlays stay silent to the
- * hand: the system already gives sheets and tabs their own feel, and a haptic
- * on every tap would teach people to turn haptics off.
- */
 function haptic(role: SoundRole) {
   if (Platform.OS === 'web') return;
   const run = (): Promise<void> | undefined => {
@@ -107,7 +99,7 @@ export function InteractionSoundProvider({ enabled, children }: { enabled: boole
       };
       if (cached) void player.seekTo(0).then(start).catch(() => undefined);
       else start();
-    } catch { /* Browser settings may prevent playback. */ }
+    } catch {}
   }, [enabled]);
 
   return <InteractionSound.Provider value={play}>{children}</InteractionSound.Provider>;

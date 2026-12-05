@@ -39,7 +39,7 @@ function disposeRecording(uri: string) {
       const file = new File(uri);
       if (file.exists) file.delete();
     }
-  } catch { /* The cache can be reclaimed by the OS. */ }
+  } catch {}
 }
 
 export function ExaminationListening({ taskId, plays, loadAudio, onBusyChange, disabled }: {
@@ -71,7 +71,7 @@ export function ExaminationListening({ taskId, plays, loadAudio, onBusyChange, d
       active.current = false;
       subscription.remove();
       const cached = file.current;
-      try { if (cached?.exists) cached.delete(); } catch { /* The cache can be reclaimed by the OS. */ }
+      try { if (cached?.exists) cached.delete(); } catch {}
     };
   }, [player]);
 

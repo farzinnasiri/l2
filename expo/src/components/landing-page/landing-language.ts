@@ -24,7 +24,6 @@ export type LandingLanguageProfile = {
   glyphs: readonly [string, string, string, string, string, string, string, string];
 };
 
-/** One profile is the extension point for every language-specific landing-page detail. */
 export const LANDING_LANGUAGE_PROFILES: readonly LandingLanguageProfile[] = [
   {
     code: "it",

@@ -12,7 +12,7 @@ export const prepareLiveSpeaking: PrepareLiveSpeaking = async options => {
     sendClose() {
       if (closing) return;
       closing = true;
-      void transport.setMuted(true).catch(() => { /* Local input is already disabled. */ });
+      void transport.setMuted(true).catch(() => {});
       transport.sendClose();
     },
   };

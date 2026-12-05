@@ -3,7 +3,6 @@ import { normalizeTermLabel } from "../vocabulary/labels";
 import { isFinalStep, isRoleplayStep, type AuthoredChallenge } from "./model";
 import { lockInPartMinutes, lockInStepParts, orderedChallengeSteps } from "./lock_in";
 
-/** Limits every Challenge keeps, authored or made with L2. */
 export const CHALLENGE_LIMITS = {
   minDays: 3,
   maxDays: 21,
@@ -18,7 +17,6 @@ export function learnTargetExists(learn: { familyId: string; targetId: string })
     family.id === learn.familyId && family.targets.some((target) => target.id === learn.targetId));
 }
 
-/** What's wrong with a Challenge, in plain words. Empty when it's usable. */
 export function challengeProblems(challenge: AuthoredChallenge): string[] {
   const problems: string[] = [];
   const steps = orderedChallengeSteps(challenge);
@@ -29,14 +27,12 @@ export function challengeProblems(challenge: AuthoredChallenge): string[] {
   if (challenge.days < steps.length) problems.push("more steps than days");
   const last = steps.at(-1);
   if (steps.filter(isFinalStep).length !== 1 || !last || !isFinalStep(last)) problems.push("needs one final test, last");
-  // Prep steps are judged only by the exam; roleplay steps only by roleplays.
   const prepChallenge = steps.some((step) => step.kind === "prep" || step.kind === "exam");
   if (prepChallenge && (steps.some(isRoleplayStep) || last?.kind !== "exam")) problems.push("prep steps end in an exam and don't mix with roleplays");
   if (normalizeTermLabel(challenge.libraryLabel) !== challenge.libraryLabel
     || challenge.libraryLabel.length > CHALLENGE_LIMITS.libraryLabel) problems.push("invalid library label");
   if (steps.flatMap((step) => step.phrases).length > CHALLENGE_LIMITS.maxPhrases) problems.push("too many phrases");
   if (new Set(steps.map((step) => step.stepKey)).size !== steps.length) problems.push("duplicate step keys");
-  // The promised minutes are what a full day's block actually adds up to.
   const fullDay = Math.max(0, ...steps.filter((step) => !isFinalStep(step)).map((step) =>
     lockInStepParts(step, { lightDay: false }).reduce((total, part) => total + lockInPartMinutes(step, part), 0)));
   if (fullDay !== challenge.dailyMinutes) problems.push(`dailyMinutes should be ${fullDay}`);

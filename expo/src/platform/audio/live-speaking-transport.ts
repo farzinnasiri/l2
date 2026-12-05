@@ -72,7 +72,7 @@ export const prepareLiveSpeaking: PrepareLiveSpeaking = async options => {
         level = Math.max(level, Math.min(1, numeric(report.audioLevel) ?? fallback));
       }
       previousSamples = samples;
-    } catch { /* Audio playback can continue without statistics. */ }
+    } catch {}
     if (cleaned) return;
     options.onRemoteLevel(level);
     levelTimer = setTimeout(() => void sampleRemoteLevel(), 150);
@@ -148,7 +148,6 @@ export const prepareLiveSpeaking: PrepareLiveSpeaking = async options => {
         enableMicrophone(false);
         if (events.readyState === 'open') events.send(JSON.stringify({ type: 'session.close' }));
       },
-      // The native audio track is routed by WebRTC and does not need an HTML player.
       enableRemoteAudio: async () => {},
       cleanup,
     };

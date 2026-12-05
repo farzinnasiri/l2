@@ -1,10 +1,3 @@
-/**
- * TTS Audio Cache using IndexedDB
- * - 3-day TTL with access-based refresh
- * - Smart LRU eviction (removes items closest to expiration)
- * - Persistent across page reloads
- */
-
 const DB_NAME = "tts-audio-cache-pcm";
 const STORE_NAME = "audio";
 const DB_VERSION = 1;
@@ -13,8 +6,8 @@ const MAX_ENTRIES = 50;
 
 interface CachedAudio {
     key: string;
-    data: string; // base64 audio
-    lastAccessed: number; // timestamp
+    data: string;
+    lastAccessed: number;
 }
 
 class TTSCache {
@@ -64,15 +57,12 @@ class TTSCache {
 
             if (!entry) return null;
 
-            // Check if expired
             const age = Date.now() - entry.lastAccessed;
             if (age > THREE_DAYS_MS) {
-                // Expired, delete it
                 await this.delete(key);
                 return null;
             }
 
-            // Refresh TTL by updating lastAccessed
             entry.lastAccessed = Date.now();
             await new Promise<void>((resolve, reject) => {
                 const updateRequest = store.put(entry);
@@ -91,7 +81,6 @@ class TTSCache {
         try {
             const db = await this.getDB();
 
-            // Check if we need to evict
             const stats = await this.getStats();
             if (stats.count >= MAX_ENTRIES) {
                 await this.evictOldest();
@@ -161,7 +150,6 @@ class TTSCache {
             });
 
             const count = entries.length;
-            // Estimate size: base64 length is roughly the byte size
             const estimatedSize = entries.reduce((sum, entry) => sum + entry.data.length, 0);
 
             return { count, estimatedSize };
@@ -177,7 +165,6 @@ class TTSCache {
             const tx = db.transaction(STORE_NAME, "readwrite");
             const store = tx.objectStore(STORE_NAME);
 
-            // Get all entries
             const entries = await new Promise<CachedAudio[]>((resolve, reject) => {
                 const request = store.getAll();
                 request.onsuccess = () => resolve(request.result);
@@ -186,8 +173,6 @@ class TTSCache {
 
             if (entries.length === 0) return;
 
-            // Sort by "time remaining" (TTL - age), ascending
-            // Items with less time remaining (closer to death) come first
             entries.sort((a, b) => {
                 const ageA = Date.now() - a.lastAccessed;
                 const ageB = Date.now() - b.lastAccessed;
@@ -196,7 +181,6 @@ class TTSCache {
                 return remainingA - remainingB;
             });
 
-            // Delete the oldest (first in sorted array)
             const toDelete = entries[0];
             await new Promise<void>((resolve, reject) => {
                 const request = store.delete(toDelete.key);
@@ -209,5 +193,4 @@ class TTSCache {
     }
 }
 
-// Singleton instance
 export const ttsCache = new TTSCache();

@@ -35,7 +35,6 @@ const SECTIONS = [
 ] as const;
 type Section = typeof SECTIONS[number]["value"];
 
-// About one screen of rows on a laptop; phones keep scrolling and load more as they go.
 const PAGE_SIZE = 10;
 const libraryCache = new Map<string, Doc<"terms">[]>();
 const LIBRARY_COACH_PROMPTS = [
@@ -64,7 +63,6 @@ export function LibraryScreen() {
   const auth = useConvexAuth();
   const params = useLocalSearchParams<{ tab?: string; challengeKey?: string; activity?: string }>();
   const section = !params.activity && params.tab === "readings" ? params.tab : "words";
-  // Challenges moved to the Practice tab; older links still arrive here.
   if (params.tab === "challenges") {
     return <Redirect href={{ pathname: "/explore", params: params.challengeKey ? { challengeKey: params.challengeKey } : {} }} />;
   }
@@ -90,7 +88,6 @@ function LibraryCollection({ learningProfileId, section }: {
   const readings = useLibraryReadings(learningProfileId, filter);
   const ids = <K extends "reader_item" | "lab_piece">(kind: K) => (readings.page ?? []).filter(reading => reading.kind === kind)
     .slice(0, 5).map(reading => reading.id);
-  // The coach sees the Readings on this page: Reading Lab pieces when that's what's shown, otherwise the rest.
   const companion = filter === "saved_lab"
     ? { kind: "reading_lab_list" as const, readingLabSessionIds: ids("lab_piece") as Id<"readingLabPieces">[] }
     : { kind: "reading_list" as const, filter: filter === "bookmarks" ? "bookmarked" as const : filter, readingIds: ids("reader_item") as Id<"digestItems">[] };
@@ -117,7 +114,6 @@ function LibraryCollection({ learningProfileId, section }: {
   </View>;
 }
 
-/** Page turns, kept above the list so they stay in reach while it scrolls. */
 function Pager({ page, hasNext, onPage }: { page: number; hasNext: boolean; onPage: (page: number) => void }) {
   return <View style={styles.pager}>
     <Label variant="caption" style={styles.pagerLabel}>Page {page + 1}</Label>
@@ -126,7 +122,6 @@ function Pager({ page, hasNext, onPage }: { page: number; hasNext: boolean; onPa
   </View>;
 }
 
-/** The two parts of the Library, as tiles with their icons. */
 function LibrarySections({ section }: { section: Section }) {
   const router = useRouter();
   const p = useColors();
@@ -181,7 +176,6 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
   const [notice, setNotice] = useState<{ message: string; error: boolean } | null>(null);
   const list = useRef<FlatList<Doc<"terms">>>(null);
   const viewable = useRef<Id<"terms">[]>([]);
-  // FlatList requires the same viewability callback for its whole life.
   const trackViewable = useRef(({ viewableItems }: { viewableItems: { item: unknown }[] }) => {
     viewable.current = viewableItems.map(item => (item.item as Doc<"terms">)._id);
   }).current;
@@ -212,7 +206,6 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
       || latestTerm.meanings.some(meaning => meaning.translation.toLowerCase().includes(normalizedSearch)));
   const displayTerms = showLatest ? [latestTerm, ...terms] : terms;
   const loading = !cached && !showLatest && status === "LoadingFirstPage";
-  // Wide screens page through words like Readings; phones keep scrolling.
   const [paging, setPaging] = useState({ key: cacheKey, page: 0 });
   const page = paging.key === cacheKey ? paging.page : 0;
   const paged = wide;
@@ -327,14 +320,11 @@ function TermLibrary({ learningProfileId }: { learningProfileId: Id<"learningPro
   }
 
   const modalOpen = adding || deleteOpen;
-  // Phones put search and add by the thumb, in the dock above the tab bar;
-  // wider windows and Android keep them at the top.
   useDockActions([
     { key: "search", label: "Search your words", icon: Search, onPress: () => setSearching(true) },
     { key: "add", label: "Add a word or phrase", icon: Plus, onPress: openAdd },
   ], docks && focused && !searching && !modalOpen);
   const filtered = activeTab !== "all";
-  // At the bottom the capsule itself shows focus, in the accent.
   const searchBox = (bottom: boolean) => <View style={[styles.searchBox, bottom && styles.searchBoxDocked,
     { backgroundColor: bottom ? p.card : p.mutedSurface, borderColor: bottom ? p.accent : p.border }]}>
     <Search size={18} color={p.muted} />
@@ -431,7 +421,6 @@ function RowGap() {
   return <View style={styles.rowGap} />;
 }
 
-/** Which words to show and in what order, behind one button. */
 function WordFilterMenu({ tabs, tab, onTab, sortBy, sortDir, onSort }: {
   tabs: readonly (typeof TABS)[number][]; tab: Tab; onTab: (tab: Tab) => void;
   sortBy: Sort; sortDir: "asc" | "desc"; onSort: (patch: Partial<LibraryFilters>) => void;

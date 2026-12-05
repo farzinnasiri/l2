@@ -27,7 +27,6 @@ export default function SSOCallbackRoute() {
       void clearNativeSsoDestination();
       return;
     }
-    // Hosted Auth's in-process SDK owns its state and PKCE verifier.
     if (!storedDestination || !nonce || hostedSession) {
       setFailed(true);
       return;

@@ -179,8 +179,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const activeFocus = focus?.status === 'active' ? focus : null;
   const effectiveLanguage = activeFocus?.language ?? profile.learningLanguage;
   const openingPending = activeFocus?.openingStatus === 'pending';
-  // A previously started Reading Lab may still have a valid lease. The action
-  // rechecks the lease before sending, including after expiry.
   const blocked = !isReadingLab && (activeFocus?.available
     ? availability?.capabilities.conversation_focus.allowed === false
     : availability?.capabilities.general_conversation.allowed === false);
@@ -255,8 +253,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     showInPlace({ coachSessionId: id, fromHome });
   }
 
-  // Home is a tab and /chat is a pushed screen. Changing what either shows
-  // keeps the same screen: /chat is replaced by itself, Home changes params.
   function showInPlace(next: Record<string, string | undefined>) {
     if (path === '/chat') router.replace({ pathname: '/chat', params: next });
     else router.setParams({ ...CLEARED_HOME_PARAMS, ...next });
@@ -322,7 +318,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
     const launch = receipt.launch;
     const reading = launch?.kind === 'news' || launch?.kind === 'reading_lab' || receipt.route === '/home?mode=reading_lab';
     const resumeId = launchedCards.current.get(messageId)
-      // Current card receipts use these IDs to identify the parent conversation.
       ?? (receipt.coachSessionId !== coachSessionId ? receipt.coachSessionId : undefined);
     if (resumeId) { openCardSession(resumeId, reading); return; }
     const [route, query] = (receipt.route ?? '').split('?', 2);
@@ -452,7 +447,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
 
   const exitToHome = cardSessionSetup ? closeCardSetup
     : savedMode === 'guided_learning' ? () => void handleExitGuidedLearning(() => selectSession('')) : () => selectSession('');
-  // The desktop sidebar's Session history opens and deletes through this screen while it is in front.
   const historyHandoff = useRef({ open: selectSession, removed: (id: Id<'coachSessions'>) => { if (id === coachSessionId) selectSession(''); } });
   useLayoutEffect(() => {
     historyHandoff.current = { open: selectSession, removed: id => { if (id === coachSessionId) selectSession(''); } };
@@ -758,8 +752,6 @@ function CardSessionSetup({ launch, learningProfileId, allowed, onOpen, onClose 
         if (result.status === 'ready' && launch.request.channel !== 'call') await start({ roleplaySessionId: result._id });
         if (mounted.current) onOpen(result.coachSessionId);
       } else {
-        // A Reading Lab attaches to its conversation. Give the reading its own
-        // session so continuing the source chat still shows the inline card.
         const active = parent.current ??= await create({ learningProfileId });
         if (!mounted.current) return;
         const generalConversationId = active.generalConversationId;
@@ -927,7 +919,6 @@ function ConversationFocus({ coachSessionId, focus, allowed, busy, onChange, onO
 
 const welcomeExit = FadeOut.duration(motionTiming('fast').duration);
 
-/** One choice in the composer's + menu: icon, name, and what it brings in. */
 function ToolRow({ Icon, title, detail, disabled, onPress }: {
   Icon: typeof Images; title: string; detail: string; disabled?: boolean; onPress: () => void;
 }) {

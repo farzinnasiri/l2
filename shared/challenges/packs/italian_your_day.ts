@@ -1,7 +1,5 @@
 import type { AuthoredChallenge } from "../model";
 
-// Replaces the 30-day Catch-up Journey: talking about your own days is the
-// fastest way back into Italian after a gap.
 export const ITALIAN_YOUR_DAY: AuthoredChallenge = {
   challengeKey: "it_your_day",
   edition: 1,

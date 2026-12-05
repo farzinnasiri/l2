@@ -1,4 +1,3 @@
-/** L2 is for teens and adults. The picker covers the last century. */
 export function birthYearBounds(now = new Date()) {
   const year = now.getFullYear();
   return { earliest: year - 100, latest: year - 13 };

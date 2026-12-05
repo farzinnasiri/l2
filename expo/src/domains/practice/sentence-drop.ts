@@ -8,8 +8,6 @@ export function contains(bounds: Bounds, point: Point) {
 
 export function sentenceInsertionIndex(tiles: Bounds[], point: Point) {
   if (!tiles.length) return 0;
-  // Wrapped rows can contain differently sized tiles. Choose the closest
-  // vertical band, then use each tile's center to resolve the insertion slot.
   const distance = (tile: Bounds) => Math.max(tile.y - point.y, point.y - tile.y - tile.height, 0);
   const rowTile = tiles.reduce((closest, tile) => distance(tile) < distance(closest) ? tile : closest);
   const rowCenter = rowTile.y + rowTile.height / 2;

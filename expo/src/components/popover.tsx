@@ -12,10 +12,6 @@ import type { SheetProps } from './sheet-types';
 
 const GUTTER = space.lg;
 
-/**
- * A small surface next to the control that opened it. It scales from the
- * control's edge (never from the center) and leaves faster than it arrives.
- */
 export function Popover({
   open, title, onClose, onClosed, children, anchor, anchorWidth = 232, compact = false, heading, closeLabel,
   focusClose, focusTarget, dismissible = true, sound = true, soundVolume = 1, bodyStyle, headerStyle,
@@ -71,7 +67,6 @@ export function Popover({
     if (!open && !visible && wasVisible.current) { wasVisible.current = false; notifyClosed(); }
   }, [open, visible]);
 
-  // Browser focus: move into the popover, and return to the trigger after it leaves.
   useLayoutEffect(() => {
     if (Platform.OS !== 'web') return;
     if (open && document.activeElement instanceof HTMLElement && !previousFocus.current) previousFocus.current = document.activeElement;

@@ -10,13 +10,6 @@ export const L2_SOUND_CATEGORIES = {
   hero: true,
 } as const;
 
-/**
- * L2's semantic palette uses the SND01 "sine" kit (see
- * expo/assets/sounds/snd01/LICENSE.txt): soft, quiet sine tones recorded by
- * sound designers rather than synthesized here. Roles stay stable even
- * when individual sounds change; whole categories can be switched off in
- * the L2 sound config.
- */
 export const L2_SOUND_NAMES = {
   "interaction.tap": "tap_01",
   "interaction.subtle": "tap_02",

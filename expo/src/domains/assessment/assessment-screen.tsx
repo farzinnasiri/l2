@@ -143,7 +143,6 @@ function ExaminationSetup({ learningProfileId, autoStart }: {
       if (activeId) open(activeId);
       else void begin();
     }
-  // Start once on entry, after availability has resolved.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart, availability, activeId, canStart]);
 

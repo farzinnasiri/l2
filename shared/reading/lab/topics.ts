@@ -1,14 +1,4 @@
-// =============================================================================
-// READING LAB TOPICS - Exploration topics related to each user domain
-// =============================================================================
-// Used by the Reading Lab wizard and generator when the user asks for an
-// adjacent or surprise topic.
-
 export const ADJACENT_TOPICS: Record<string, string[]> = {
-    // =========================================================================
-    // CORE INTEREST_AREAS
-    // =========================================================================
-
     food_dining: [
         "food science and molecular gastronomy",
         "the history of spices and trade routes",
@@ -117,10 +107,6 @@ export const ADJACENT_TOPICS: Record<string, string[]> = {
         "public relations vs journalism",
     ],
 
-    // =========================================================================
-    // ADVANCED INTEREST_AREAS
-    // =========================================================================
-
     psychology: [
         "behavioral economics and nudges",
         "cognitive biases: a catalog",
@@ -194,5 +180,4 @@ export const ADJACENT_TOPICS: Record<string, string[]> = {
     ],
 };
 
-// Type export
 export type DomainKey = keyof typeof ADJACENT_TOPICS;

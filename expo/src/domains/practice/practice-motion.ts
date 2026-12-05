@@ -1,10 +1,5 @@
 import { MOTION_DURATION, MOTION_EASE_OUT } from "@/platform/sensory/motion";
 
-/**
- * Practice uses the shared motion vocabulary plus its own deliberate
- * exceptions: a settling spring for free-placement reordering and the
- * perceptual holds that let learners connect an answer to its result.
- */
 export const PRACTICE_MOTION = {
     fast: MOTION_DURATION.fast,
     ui: MOTION_DURATION.ui,

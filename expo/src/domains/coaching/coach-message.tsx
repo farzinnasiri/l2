@@ -24,7 +24,6 @@ import { readingWords } from '@/domains/reading/reader-model';
 import { extractSelectionContext } from '@/domains/reading/selection';
 import { ChatCardRenderer, type CoachCardActions } from './chat-card-renderer';
 
-// CoachTurns forwards these options to each assistant message.
 export type CoachSelectionOptions = CoachCardActions & {
   language?: LanguageCode;
   selectionContext?: { speaker: 'Learner' | 'L2'; previous?: string };
@@ -48,8 +47,6 @@ export function SelectableCoachText({ text, children, language, selectionContext
 
   function show(selected: string, fallbackContext: string, anchor?: ReadingWord['anchor']) {
     if (!readingWords(selected).length) return;
-    // Reading Lab evidence accepts excerpts from the original article. Other
-    // transcript phrases use the general gloss with speaker-attributed context.
     const sourceSentence = readingLabSessionId && readingLabParagraphs
       ?.flatMap(paragraph => paragraph.sentences)
       .find(sentence => sentence.text.replace(/\s+/g, ' ').toLocaleLowerCase().includes(selected.toLocaleLowerCase()));
@@ -149,7 +146,6 @@ function CoachPhraseSelector({ text, open, onClose, onClosed, onSelect }: {
 
 export function TurnBubble({ mine, content, images, thinking, failed, hideAvatar, compact, waitingLabel = 'L2 is replying', trailing, children, ...selection }: {
   mine?: boolean; content?: string; images?: PendingTurn['previews']; thinking?: boolean; failed?: boolean; hideAvatar?: boolean; compact?: boolean; waitingLabel?: string;
-  /** Sits at the end of the text when it fits there, and on its own line when it doesn't. */
   trailing?: ReactNode; children?: ReactNode;
 } & CoachSelectionOptions) {
   const colors = useColors();
@@ -205,7 +201,6 @@ export function MessageBubble({ message, hideAvatar, onTranslate, onCardLaunch, 
     </View>;
   }
   const replyText = !mine && !ui ? message.content.trim() : '';
-  // The buttons share the last line only with a single paragraph; beside several they float between them.
   const singleParagraph = !!replyText && !replyText.includes('\n');
   const actions = !!replyText && <CoachReplyActions inline={singleParagraph} text={message.content}
     language={selection.language} allowTranslate onTranslate={onTranslate} />;
@@ -221,7 +216,6 @@ export function MessageBubble({ message, hideAvatar, onTranslate, onCardLaunch, 
 }
 
 export function CoachReplyActions({ text, translation: supplied, allowTranslate = false, onTranslate, speedControls, onExplain, language, inline = false }: {
-  /** Sits beside the text in a TurnBubble's trailing slot rather than under it. */
   inline?: boolean;
   text: string; translation?: string; language?: LanguageCode; allowTranslate?: boolean; onTranslate?: () => void; speedControls?: boolean; onExplain?: () => void;
 }) {

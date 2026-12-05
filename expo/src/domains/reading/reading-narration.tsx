@@ -229,7 +229,7 @@ async function prepareSpeech(pcm: string) {
   }
   const file = new File(Paths.cache, `l2-reading-${Date.now()}-${nextFile++}.wav`);
   const dispose = () => {
-    try { if (file.exists) file.delete(); } catch { /* The OS can reclaim the cache. */ }
+    try { if (file.exists) file.delete(); } catch {}
   };
   try {
     file.create();

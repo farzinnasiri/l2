@@ -16,10 +16,6 @@ import { PronunciationButton } from "./pronunciation-button";
 import { TermCompanion, TermDeleteSheet } from "./term-actions";
 import { TERM_COACH_PROMPTS } from "./vocabulary-controls";
 
-/**
- * A saved word or phrase, to read and hear first. Editing is one tap away
- * and deleting sits in the menu, so the page is about the language.
- */
 export function TermView({ term, learningProfileId, onBack, onEdit, onRemoved }: {
   term: Doc<"terms">;
   learningProfileId: Id<"learningProfiles">;
@@ -150,7 +146,6 @@ function Example({ text, translation, language }: { text: string; translation?: 
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  // The buttons sit on the content's lane, like a tab header, not at the window's edges.
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "100%", maxWidth: uiLayout.collectionWidth,
     alignSelf: "center", paddingHorizontal: uiLayout.mobileGutter, paddingVertical: space.sm },
   barEnd: { flexDirection: "row", gap: space.sm },

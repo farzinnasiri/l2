@@ -27,7 +27,7 @@ export function useVoicePreview() {
 
   const stop = useCallback(() => {
     revision.current += 1;
-    try { player.pause(); } catch { /* The player may already be released. */ }
+    try { player.pause(); } catch {}
     release.current?.();
     release.current = null;
   }, [player]);
@@ -53,7 +53,7 @@ export function useVoicePreview() {
       } else {
         const file = new File(Paths.cache, `l2-voice-preview-${Date.now()}-${clipId++}.wav`);
         file.create();
-        dispose = () => { try { if (file.exists) file.delete(); } catch { /* The OS can reclaim the cache. */ } };
+        dispose = () => { try { if (file.exists) file.delete(); } catch {} };
         await file.write(bytes);
         uri = file.uri;
       }

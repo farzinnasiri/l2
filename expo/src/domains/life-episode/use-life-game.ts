@@ -115,7 +115,6 @@ export function useLifeGame(learningProfileId: Id<'learningProfiles'>, pack: Lif
       if (error instanceof ConvexError && error.data?.code === 'LIFE_VERSION_CONFLICT') {
         const latest = await convex.query(lifeApi.loadState, { learningProfileId, packId: pack.id }).catch(() => null);
         if (latest?.save && latest.save.version > version.current) {
-          // Replaying purchases or a new day over another client's save can apply them twice.
           queue.current = [];
           applySave(latest.save);
           setSyncError(recoveredConflict);

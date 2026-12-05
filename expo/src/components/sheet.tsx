@@ -12,12 +12,6 @@ export type { SheetAnchor, SheetProps } from './sheet-types';
 
 const FULL = ['100%'];
 
-/**
- * iOS and Android present the platform sheet (SwiftUI `.sheet` with detents,
- * Material `ModalBottomSheet`): the system owns the drag, the velocity, the
- * scroll hand-off, the keyboard and the dimming. Content sheets size to their
- * content; `workspace` sheets take the large detent.
- */
 export function Sheet(props: SheetProps) {
   const { open, title, onClose, onClosed, children, variant = 'content', anchor, heading, closeLabel, dismissible = true,
     sound = variant !== 'workspace', soundVolume = 1, bodyStyle, headerStyle, footer, footerStyle } = props;
@@ -45,7 +39,6 @@ export function Sheet(props: SheetProps) {
     <BottomSheet index={open ? 0 : -1} snapPoints={workspace ? FULL : undefined} enablePanDownToClose={dismissible}
       backgroundStyle={{ backgroundColor: p.background }}
       onClose={() => {
-        // The system dismissed the sheet (swipe or scrim) while it was still open.
         if (openRef.current) onClose();
         setMounted(false);
         onClosed?.();

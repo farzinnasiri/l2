@@ -26,7 +26,6 @@ export function readingSelection(sentence: string, wordIndex: number, length: nu
   const context = extractSentenceSelectionContext(sentence, start, end - start).replace(/\s+/g, " ");
   return {
     text,
-    // A period in an abbreviation can make the context window end mid-selection.
     context: context.includes(text) ? context : text,
     maxLength: Math.min(5, words.length - wordIndex),
   };

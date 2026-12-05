@@ -277,7 +277,6 @@ export function ProductionAssistance({
     </Pressable>;
   };
 
-  // L2 sits in the composer: it is the one face on a conversation screen.
   const face = <View style={[styles.faceFrame, {
     backgroundColor: colors.accentSoft + 'b3', borderColor: issue ? colors.warning + 'b3' : colors.accent + '33',
   }]}>

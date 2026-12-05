@@ -1,6 +1,5 @@
 import type { AuthoredChallenge } from "../model";
 
-// Original lines based on the service turns documented in italian-corpus-research.md.
 export const ITALIAN_BAR_RESTAURANT: AuthoredChallenge = {
   challengeKey: "it_bar_restaurant",
   edition: 1,

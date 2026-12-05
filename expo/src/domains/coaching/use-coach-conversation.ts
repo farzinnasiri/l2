@@ -32,7 +32,6 @@ export type PendingTurn = TurnInput & {
 };
 
 export function newClientTurnId() {
-  // This is a deduplication key scoped to one conversation, with no security use.
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
@@ -71,8 +70,6 @@ export function useCoachConversation({
   const currentResult = recentResult && (!coachSessionId || recentResult.sessionId === coachSessionId) ? recentResult.result : null;
   const turnCount = Math.max(session?.turnCount ?? 0, currentResult?.turnCount ?? 0);
   const messages: CoachMessage[] = [...(turns ?? [])];
-  // The action can finish ahead of the subscription. Keep the returned pair
-  // visible during that interval and let the canonical list supply extra bubbles.
   if (currentResult && (turns?.at(-1)?.sequence ?? -1) <= (currentResult.assistantMessage?.sequence ?? -1)) {
     for (const message of [currentResult.userMessage, currentResult.assistantMessage]) {
       if (message && !messages.some((existing) => existing._id === message._id)) messages.push({ ...message, images: message.role === 'user' ? recentResult?.previews?.map(photo => ({

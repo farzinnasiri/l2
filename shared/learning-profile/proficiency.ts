@@ -1,6 +1,5 @@
 export type ProficiencyLevelId = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
-/** Stable IDs: zero is A0 / CEFR Pre-A1; the existing A1–C2 IDs never shift. */
 export const PROFICIENCY_LEVELS = [
   {
     id: 0,
@@ -105,7 +104,6 @@ export function proficiencyBand(value: number) {
   return proficiencyDefinition(value).band;
 }
 
-/** The introductory A1 curriculum also teaches learners starting from zero. */
 export function learningContentLevel(value: number) {
   return Math.max(1, Math.min(6, value));
 }

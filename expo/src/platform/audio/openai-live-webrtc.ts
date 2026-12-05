@@ -159,9 +159,7 @@ export async function prepareOpenAILiveWebRtc(input: {
           }
           input.onEvent(providerEvent);
         }
-      } catch {
-        // Ignore malformed provider messages. The server remains authoritative.
-      }
+      } catch {}
     });
     connection.addEventListener("connectionstatechange", () => {
       input.onConnectionState(connection!.connectionState);

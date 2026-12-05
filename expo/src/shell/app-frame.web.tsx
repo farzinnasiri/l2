@@ -6,11 +6,6 @@ import { isImmersivePath } from './navigation';
 import { setContentInset } from './sidebar-state';
 import { WebSidebar } from './web-navigation';
 
-/**
- * Desktop browsers keep a sidebar beside every app screen except immersive
- * ones. The tree stays the same when the sidebar hides so the navigator below
- * never remounts.
- */
 export function AppFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { wide, desktop } = useLayoutClass();

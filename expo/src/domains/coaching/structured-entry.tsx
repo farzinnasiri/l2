@@ -31,7 +31,6 @@ export function StructuredActivityEntry({ id, profile, availability, speakingAva
 
   useEffect(() => {
     let subscribed = true;
-    // A Challenge exam is a chat with L2: start (or resume) it in the same request.
     request.current ??= open({ learningProfileId, activityId: id }).then(async launch => launch.kind === 'challenge_exam'
       ? { launch, examSessionId: await startExam({ learningProfileId, activityId: id }) }
       : { launch });

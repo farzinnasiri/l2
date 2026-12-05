@@ -9,7 +9,6 @@ export function isCoachTurnConflict(error: unknown) {
 
 const COACH_ALLOWANCE_EXHAUSTED = /BUDGET_EXHAUSTED|DAILY_SESSION_BUDGET|daily.*limit/i;
 
-/** The learner's coach allowance is used up; retrying cannot succeed. */
 export function isCoachAllowanceExhausted(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   return COACH_ALLOWANCE_EXHAUSTED.test(message);

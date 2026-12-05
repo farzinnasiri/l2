@@ -25,7 +25,7 @@ type PlaybackSpeed = typeof playbackSpeeds[number]["value"];
 function stopPronunciation(player: ReturnType<typeof useAudioPlayer>) {
   if (activePronunciation !== player) return;
   activePronunciation = null;
-  try { player.pause(); } catch { /* The player may already have been released. */ }
+  try { player.pause(); } catch {}
 }
 
 export function PronunciationButton({ text, language, label, preload = false, disabled = false, compact = false, quiet = false, circle = false, inline = false, speedControls = false, showLabel = false }: {

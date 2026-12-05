@@ -121,11 +121,6 @@ function escapeRegularExpression(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/**
- * Treats model output as an append-only suffix. Models occasionally reconstruct
- * the draft despite the prompt contract; remove that repeated prefix at the
- * boundary so callers never duplicate learner-authored text.
- */
 export function extractProductionContinuation(draft: string, returnedText: string) {
   const base = draft.trim();
   const candidate = returnedText.trim();
@@ -140,11 +135,6 @@ export function extractProductionContinuation(draft: string, returnedText: strin
   return match ? candidate.slice(match[0].length).trimStart() : candidate;
 }
 
-/**
- * Slot hints are typed after a fixed frame. Remove any trailing words from the
- * frame that the model repeated at the start of a hint, so the visible example
- * is always a valid continuation rather than duplicated language.
- */
 export function extractProductionSlotHint(frame: string, returnedHint: string) {
   const candidate = returnedHint.trim();
   const frameWords = frame.trim().split(/\s+/u).filter(Boolean);
@@ -174,11 +164,6 @@ export function appendProductionContinuation(draft: string, continuation: string
   return `${base}${joinsWithoutSpace ? "" : " "}${next}`;
 }
 
-/**
- * Joins learner-authored slot text without normalizing the text being edited.
- * Unlike model continuations, a live controlled input must preserve trailing
- * whitespace so pressing Space is not undone by the next React render.
- */
 export function composeProductionTemplateDraft(fixedDraft: string, slotValue: string) {
   const base = fixedDraft.trimEnd();
   if (!base) return slotValue;

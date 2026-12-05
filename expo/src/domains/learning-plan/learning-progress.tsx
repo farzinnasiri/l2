@@ -42,7 +42,6 @@ function activityRecency(daysSinceActivity: LearningOverview['daysSinceActivity'
   return `Last active ${daysSinceActivity} day${daysSinceActivity === 1 ? '' : 's'} ago`;
 }
 
-/** How warm the language is: the Language Battery and when the learner last showed up. */
 export function WeekProgress({ overview }: { overview: LearningOverview }) {
   const p = useColors();
   const percentage = batteryPercentage(overview.languageBattery);

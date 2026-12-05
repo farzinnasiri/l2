@@ -23,6 +23,6 @@ export function useInstallableWebApp() {
       return;
     }
     if (process.env.NODE_ENV !== 'production' || !window.isSecureContext || !('serviceWorker' in navigator)) return;
-    void installWebApp().catch(() => { /* L2 remains available as a normal website. */ });
+    void installWebApp().catch(() => {});
   }, []);
 }

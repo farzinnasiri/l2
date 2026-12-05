@@ -10,16 +10,9 @@ import { useL2 } from '@/shell/l2-provider';
 import { control, radius, space, type } from '@/theme/tokens';
 import { clearLanguageSetupReturn, rememberLanguageSetupReturn } from './language-setup-return';
 
-/**
- * Switches the active Learning Profile. In headers it is a round flag button
- * that matches the other header controls; in forms (`appearance="field"`) it
- * looks like a picker. Both open the platform menu.
- */
 export function LanguageProfileSwitcher({ style, appearance, onSelect, disabled }: {
-  /** Kept for callers that positioned the old popover. Menus position themselves. */
   align?: 'start' | 'end';
   style?: StyleProp<ViewStyle>;
-  /** `sidebar` is a row in the desktop sidebar; `rail` is its collapsed, flag-only form. */
   appearance?: 'field' | 'sidebar' | 'rail';
   onSelect?: (language: LanguageCode) => void;
   disabled?: boolean;

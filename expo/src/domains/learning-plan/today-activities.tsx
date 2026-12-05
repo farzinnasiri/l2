@@ -33,12 +33,10 @@ export const activityIcons = {
 
 type Availability = FunctionReturnType<typeof api.domains.coach_access.availability_interface.getStatus> | undefined;
 
-/** Work with L2 waits until Coach Access has loaded. */
 export function activityLocked(item: Activity, availability: Availability) {
   return item.availability === 'coach_window' && availability === undefined;
 }
 
-/** The activity L2 would start now: the lock-in block first, then anytime work, then work with L2, skipping what is locked. */
 export function nextPlannedActivity(plan: LearningOverview['plan'], availability: Availability) {
   if (!plan || plan.needsPublish) return undefined;
   const activities = plan.activities;
@@ -47,7 +45,6 @@ export function nextPlannedActivity(plan: LearningOverview['plan'], availability
     .find(item => (item.status === 'pending' || item.status === 'in_progress') && !activityLocked(item, availability));
 }
 
-/** Where an activity opens. Practice is pushed above the tabs; the others open a tab. Catch-up opens in place. */
 export function openActivity(router: ReturnType<typeof useRouter>, activity: Activity) {
   const params = { activity: activity.id };
   const pathname = activity.launchKind === 'reading' ? '/feed'
@@ -58,7 +55,6 @@ export function openActivity(router: ReturnType<typeof useRouter>, activity: Act
 }
 
 
-/** Today's plan is prepared the first time anything shows it: Home's Up next or the Plan tab. */
 export function useEnsureToday(learningProfileId: Id<'learningProfiles'>, plan: LearningOverview['plan'], localDate: string | undefined) {
   const ensureToday = useMutation(planApi.ensureToday);
   const [attempt, setAttempt] = useState(0);
@@ -119,7 +115,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
         if (parsed && Array.isArray(parsed.ids)) previous = parsed;
       }
       localValue.set(key, JSON.stringify(snapshot));
-    } catch { /* The in-memory snapshot also handles navigation within this visit. */ }
+    } catch {}
     lastSeenPlan.set(learningProfileId, snapshot);
     if (previous?.planId !== plan.id) return;
     const completed = new Set(previous.ids);
@@ -295,7 +291,6 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
         </View>
       </View>)}
       {!activities.length && <Label variant="muted">No activities on today’s plan.</Label>}
-      {/* A lock-in grows with Keep going on its card instead. */}
       {plan.baseComplete && !plan.supplementalAdded && !block.length &&
         <Button label="Add more activities" variant="secondary" disabled={!!busyId}
           onPress={() => void act('more', () => addMore({ learningProfileId, planId: plan.id }))} />}

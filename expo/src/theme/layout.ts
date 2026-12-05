@@ -7,8 +7,6 @@ export const uiLayout = {
   cardRadius: radius.lg,
   sheetRadius: radius.sheet,
   sheetWidth: 672,
-  /** Width of the desktop web sidebar. */
   sidebarWidth: 232,
-  /** Width of the collapsed desktop web sidebar rail. */
   railWidth: 76,
 } as const;

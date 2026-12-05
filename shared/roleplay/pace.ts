@@ -68,7 +68,6 @@ export function calculateRoleplayPaceTargetMs(input: PaceTargetInput): number {
     (input.promptText.match(/\b(?:or|oppure|o|oder|ou|oppure)\b/giu) ?? []).length,
   );
 
-  // The scenario seed represents an average 12-word, single-intent turn.
   const messageFactor = clamp(
     0.75
       + Math.min(words, 40) * 0.025

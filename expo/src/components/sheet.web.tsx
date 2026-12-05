@@ -16,10 +16,6 @@ import type { SheetProps } from './sheet-types';
 
 export type { SheetAnchor, SheetProps } from './sheet-types';
 
-/**
- * Browsers: a bottom sheet at phone widths that follows the finger and leaves
- * with the flick's velocity, and a centered dialog in wider windows.
- */
 export function Sheet(props: SheetProps) {
   const {
     open, title, onClose, onClosed, children, variant = 'content', maxWidth, anchor, heading, closeLabel, focusClose, focusTarget,
@@ -88,7 +84,6 @@ export function Sheet(props: SheetProps) {
     } else if (open) {
       progress.set(withSpring(1, spring.sheet, finish));
     } else {
-      // A flick-dismiss already moved the sheet; finish from where it is, without overshoot.
       progress.set(withSpring(0, { ...spring.sheet, dampingRatio: 1, overshootClamping: true }, finish));
     }
   }, [anchor, centered, drag, open, progress, reduced, visible]);

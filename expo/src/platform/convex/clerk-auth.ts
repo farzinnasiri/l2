@@ -3,8 +3,6 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 
 export const ClerkConnectionContext = createContext({ retryCount: 0, retry: () => {} });
 
-// Clerk's Expo token getter can change on render. Convex needs a stable
-// function during a session, and a new one when retrying after a token failure.
 export function useClerkForConvex() {
   const { isLoaded, isSignedIn, getToken, sessionId, sessionClaims } = useAuth();
   const { retryCount } = useContext(ClerkConnectionContext);

@@ -40,9 +40,7 @@ export function readCardJson<T>(value?: string): T | undefined {
   try {
     const parsed: unknown = JSON.parse(value);
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as T;
-  } catch {
-    // Keep the rest of the conversation visible if a card payload is unreadable.
-  }
+  } catch {}
 }
 
 export const roleplayChannelLabel = {
@@ -152,7 +150,7 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
       {onCardPrompt && <Button label="Retry" variant="secondary"
         onPress={() => onCardPrompt(retryPrompt ?? `Please prepare this again: ${card.title}.`)} />}
     </>;
-  } else switch (card.template) { // retired planning cards in old chats render as unavailable
+  } else switch (card.template) {
     case 'phrase_pack': {
       const snapshot = readCardJson<{ items: PackItem[] }>(card.snapshotJson);
       if (!Array.isArray(snapshot?.items) || !snapshot.items.length) break;
@@ -207,7 +205,6 @@ export function ChatCardRenderer({ card, messageId, learningProfileId, onCardLau
       break;
     }
     case 'challenge_card': {
-      // The enrollment, not the card, says whether it's still running: a lock-in can stop or expire later.
       const running = progress ? progress.status === 'active' : phase === 'applied';
       const ended = progress?.status === 'expired' || progress?.status === 'stopped';
       content = <>

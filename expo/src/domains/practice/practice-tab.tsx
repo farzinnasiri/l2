@@ -13,7 +13,6 @@ import { radius, space, useLayoutClass } from '@/theme/tokens';
 import { resolveAdaptivePhrase } from '@/domains/learning-profile/adaptive-copy';
 import { EverydayJourneyCard } from '@/domains/vocabulary/everyday-journey-card';
 
-/** Each mode keeps the colour it has everywhere else in L2. */
 const MODES = [
   { mode: 'reading_lab', label: 'Reading Lab', descriptionId: 'practice.writeReading', Icon: BookOpen, ink: '#1976c6', tint: '#eff6ff' },
   { mode: 'roleplay', label: 'Roleplay', descriptionId: 'practice.actOutScene', Icon: MessageSquareText, ink: '#14945b', tint: '#ecfdf5' },
@@ -21,10 +20,6 @@ const MODES = [
   { mode: 'scene_description', label: 'Describe a scene', detail: 'Say what you see.', Icon: Images, ink: '#dd7227', tint: '#fff4ea' },
 ] as const;
 
-/**
- * The Practice tab: free practice, the ways to practise first and then the
- * learner's own words. Challenges and today's plan live in Plan.
- */
 export function PracticeTab() {
   const { profile, learningProfileId } = useL2();
   const availability = useQuery(api.domains.coach_access.availability_interface.getStatus,
@@ -83,7 +78,6 @@ function Modes({ profile, availability }: {
   const colors = useColors();
   const play = useInteractionSound();
   const { wide } = useLayoutClass();
-  // Until availability loads, tiles read normally instead of flashing "Not available".
   const loading = availability === undefined;
   const open = (mode: StructuredMode | 'reading_lab') => {
     play('navigation.forward');
@@ -141,9 +135,7 @@ const styles = StyleSheet.create({
   modes: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   mode: { flexBasis: '45%', flexGrow: 1, minHeight: 132, borderWidth: 1, borderRadius: radius.xl,
     padding: space.md, gap: space.md, justifyContent: 'space-between', cursor: 'pointer' } as ViewStyle,
-  // Every mode in one row on wide screens.
   modeWide: { flexBasis: 0, minHeight: 148 },
-  // An odd last tile spans the row on phones.
   modeLast: { flexBasis: '100%', minHeight: 96 },
   modeIcon: { width: 48, height: 48, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
   modeTitle: { fontFamily: 'Inter-SemiBold', fontSize: 16, lineHeight: 21 },

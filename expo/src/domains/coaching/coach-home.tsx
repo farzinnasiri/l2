@@ -56,13 +56,13 @@ export function useCoachHomeData(learningProfileId: Profile['learningProfileId']
     try {
       const snapshot = JSON.parse(localValue.get(key) ?? 'null');
       if (snapshot?.scope === scope) return snapshot.data as HomeData;
-    } catch { /* Refresh through Convex if local storage is unavailable. */ }
+    } catch {}
   }, [enabled, key, scope]);
   useEffect(() => {
     if (live === undefined) return;
     setHeld({ scope, data: live });
     try { localValue.set(key, JSON.stringify({ scope, data: live })); }
-    catch { /* Keep the current snapshot in memory. */ }
+    catch {}
   }, [key, live, scope]);
   return enabled ? (live !== undefined ? live : held?.scope === scope ? held.data : cached) : undefined;
 }
@@ -99,13 +99,6 @@ const webHoverTransition = {
 type HomePressState = { pressed: boolean; hovered?: boolean };
 let homeArrived = false;
 
-/**
- * Home is where the learner talks with L2. It shows the face and one line
- * from L2, the next activity from Today's plan, the two things people open
- * the app to do outside a session (Capture, Add time), and the composer with
- * a few ways to start. Everything else to do lives in Practice, and the full
- * day lives in Plan.
- */
 export function CoachHome({ profile, data, name, now, availability, composer, compact, disabled, showStarters = true, onPrompt, onFacePress }: {
   profile: Profile;
   data: HomeData | undefined;
@@ -191,7 +184,6 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
   const starterCards = suggestions.map((suggestion, index) => <Starter key={suggestion.message} {...suggestion} wide={!compact}
     onPress={() => sendStarter(suggestion.message, index)} />);
   const startersLabel = 'Ideas to start a conversation. Select to send.';
-  // Phones scroll the row sideways; desktop lays the cards out in a plain row, so their hover lift is not clipped.
   const starters = showStarters && !disabled && suggestions.length > 0 && (compact
     ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
       accessibilityRole="group" accessibilityLabel={startersLabel} style={styles.startersScroll} contentContainerStyle={styles.starters}>
@@ -270,10 +262,6 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
   );
 }
 
-/**
- * The one answer Home gives to "what should I do now?": the next activity on
- * Today's plan. The rest of the day is a tap away in Plan.
- */
 function UpNext({ learningProfileId, data, availability }: {
   learningProfileId: Id<'learningProfiles'>; data: HomeData | undefined; availability: CoachAvailability | undefined;
 }) {
@@ -294,8 +282,6 @@ function UpNext({ learningProfileId, data, availability }: {
   const openPlan = () => goToTab('/plan');
   const start = next ? () => openActivity(nav, next) : complete ? undefined : openPlan;
   const action = next ? (next.status === 'in_progress' ? 'Resume' : 'Start') : 'Open Plan';
-  // One row: the whole card starts the activity. Today's count lives in the
-  // Today pill above, so the card doesn't repeat it.
   return <Pressable accessibilityRole="button" disabled={!start} onPress={start}
     accessibilityLabel={[complete ? 'Today' : 'Up next', title, detail, start && action].filter(Boolean).join('. ')}
     style={({ pressed }) => [styles.upNext, {
@@ -338,7 +324,7 @@ function HomeGreeting({ text, english, language, compact }: {
   useEffect(() => {
     if (Platform.OS !== 'web') typesetNative = true;
     else if (typeset) {
-      try { sessionStorage.setItem('l2:home-greeting-typeset', '1'); } catch { /* The greeting still renders. */ }
+      try { sessionStorage.setItem('l2:home-greeting-typeset', '1'); } catch {}
     }
   }, [typeset]);
   return <Text ref={title} accessibilityRole="header" accessibilityLabel={text} accessibilityLanguage={language}
@@ -348,7 +334,6 @@ function HomeGreeting({ text, english, language, compact }: {
   </Text>;
 }
 
-/** A way to start a conversation, sent as the learner's first message. */
 function Starter({ message, intent, wide, onPress }: HomeChatSuggestion & { wide: boolean; onPress: () => void }) {
   const colors = useColors();
   const reduceMotion = useReducedMotion();
@@ -365,7 +350,6 @@ function Starter({ message, intent, wide, onPress }: HomeChatSuggestion & { wide
         transform: hovered && !pressed && !reduceMotion ? [{ translateY: -1 }] : undefined,
       }]}>
     <Icon size={15} color={iconColor} />
-    {/* Phones scroll the row, so one line each; on desktop the row wraps and each idea is read whole. */}
     <Label numberOfLines={wide ? undefined : 1} color={colors.text} style={styles.starterText}>{message}</Label>
   </Pressable>;
 }
@@ -416,7 +400,6 @@ export function Suggestion({ label, disabled, onPress }: { label: string; disabl
 const styles = StyleSheet.create({
   home: { flexGrow: 1 },
   desktopHome: { justifyContent: Platform.OS === 'web' ? 'center' : 'center', paddingTop: 32, paddingBottom: 24, gap: 16 },
-  // The compact composer and the tab bar have their own space below this scroller.
   compactHome: { gap: 20, paddingTop: 12, paddingBottom: 12 },
   compactSections: { gap: 12 },
   rest: { flexGrow: 1 },
@@ -428,10 +411,8 @@ const styles = StyleSheet.create({
   faceButton: { zIndex: 2, flexShrink: 0, borderRadius: 64 },
   art: { aspectRatio: 1.5, maxWidth: 500, bottom: 0, right: 0, zIndex: 0 },
   greetingWrap: { maxWidth: '100%' },
-  // Balanced lines, so a long greeting never leaves one word on its own line.
   greeting: { textAlign: 'center', fontFamily: 'Inter-Bold', fontSize: 22, lineHeight: 28, letterSpacing: -.6, textWrap: 'balance' } as TextStyle,
   desktopGreeting: { fontSize: 30, lineHeight: 36, letterSpacing: -1.1, maxWidth: 720 },
-  // Grows to the height of the Capture and Add time column beside it on desktop.
   upNext: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, paddingRight: 12, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth },
   upNextLabel: { fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 16 },
   upNextCopy: { flex: 1, minWidth: 0, gap: 1 },

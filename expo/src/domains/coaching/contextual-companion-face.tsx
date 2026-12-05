@@ -21,15 +21,11 @@ export function ContextualCompanionFace({ label, expression, open, onPress, onCl
   children?: (anchor: L2CompanionAnchor) => ReactNode;
 }) {
   const { width: windowWidth, height } = useWindowDimensions();
-  // The face is placed inside the content area, which starts after the desktop sidebar.
   const width = windowWidth - useContentInset();
   const focused = useIsFocused();
   const compact = windowWidth < 640;
   const size = compact ? mobileSize : desktopCompanionSize;
   const mobileTop = Math.max(132, height * 0.323);
-  // Tab screens on iOS and phone browsers dock the coach above the tab bar
-  // instead of floating it over their rows. Android keeps the floating face
-  // in the corner, where Material puts a screen's main action.
   const dockable = compact && docked && Platform.OS !== "android";
   const visible = focused && !suspended && (!compact || !open) && !dockable;
   const [dockId] = useState(newCoachDockId);

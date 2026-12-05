@@ -23,10 +23,6 @@ import { HomeHeaderOverlay } from './home-header-overlay';
 
 const ringCircumference = 2 * Math.PI * 13;
 
-/**
- * The Today pill reads as a calm status, not an alarm: neutral before the day
- * starts, the learner's accent while in progress, and success when done.
- */
 function todayTone(colors: Palette, ready: boolean, progress: number, celebrating: boolean) {
   if (celebrating || (ready && progress >= 1)) return { fill: colors.successSoft, ink: colors.onSuccessSoft, ring: colors.success };
   if (ready && progress > 0) return { fill: colors.accentSoft, ink: colors.onAccentSoft, ring: colors.accent };
@@ -34,9 +30,7 @@ function todayTone(colors: Palette, ready: boolean, progress: number, celebratin
 }
 
 export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabled, onHome, onUtilityOpen, historyTrigger, conversationLabel, completion, turnStatus, newConversation, onSettings }: {
-  /** A pushed conversation: show a back control where the language control sits on Home. */
   onBack?: () => void;
-  /** Something shown in place of Home's welcome: wide windows offer Back to it. */
   onExit?: () => void;
   data: HomeData | null | undefined;
   onHistory: () => void;
@@ -52,7 +46,6 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
 }) {
   const colors = useColors();
   const { compact } = useLayoutClass();
-  // Desktop browsers keep language and Session history in the sidebar, so the header stays quiet.
   const sidebarTools = Platform.OS === 'web' && !compact;
   const { user, profile, learningProfileId } = useL2();
   const lockIn = useLockIn(learningProfileId ?? undefined);
@@ -64,7 +57,6 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
   const profileTrigger = useRef<ComponentRef<typeof View>>(null);
   const [error, setError] = useState('');
   const reduced = useReducedMotion();
-  // A completed activity squashes the pill once: rare, earned, under 300ms.
   const celebration = useSharedValue(0);
   const celebrateStyle = useAnimatedStyle(() => ({ transform: [
     { scaleX: 1 + celebration.get() * .06 }, { scaleY: 1 - celebration.get() * .04 },
@@ -88,7 +80,6 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
   const progress = !ready ? 0 : total === 0 ? 1 : Math.min(1, done / total);
   const complete = ready && progress === 1;
   const tone = todayTone(colors, ready, progress, Boolean(completion));
-  // During a lock-in the pill counts down to the deadline.
   const dayLabel = lockIn?.status === 'active' ? lockInDayLabel(lockIn) : 'Today';
   const profileTitle = user?.displayName || 'Your profile';
   function openProfile() {
@@ -119,7 +110,6 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
     {avatarImage}
   </HeaderButton>;
   const ringSize = compact ? 24 : 28;
-  // The pill is today's status; it opens into today's activities in place.
   const today = <Animated.View style={[compact ? styles.todaySlot : styles.todaySlotWide, celebrateStyle]}>
     <PressableScale ref={todayTrigger} accessibilityRole="button" accessibilityState={{ expanded: todayOpen }}
       accessibilityLabel={`${dayLabel}${ready ? `, ${done} of ${total} done` : ''}. Show today`}
@@ -177,7 +167,6 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
 
   const back = onBack && <HeaderButton icon={ChevronLeft} label="Back" onPress={onBack} />;
   const wideBack = back || (onExit && <HeaderButton icon={ChevronLeft} label="Back to Home" onPress={onExit} />);
-  // On a phone a conversation shown in Home needs its way out where the hand expects it.
   const leave = back || (onHome && <HeaderButton icon={HomeIcon} label={homeLabel} onPress={onHome} />);
   const header = compact ? <View style={styles.header}>
     {leave || <LanguageProfileSwitcher />}
@@ -186,7 +175,6 @@ export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabl
   </View> : <View style={[styles.header, styles.headerWide]}>
     <View style={styles.side}>
       {wideBack}
-      {/* Wide windows keep the account at the foot of the sidebar. */}
       {!wideBack && !sidebarTools && <LanguageProfileSwitcher />}
     </View>
     {today}

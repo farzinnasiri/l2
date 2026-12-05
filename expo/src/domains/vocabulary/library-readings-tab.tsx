@@ -18,7 +18,6 @@ type Filter = keyof typeof empty;
 type ReadingId = Id<'digestItems'> | Id<'readingLabPieces'>;
 const pageSize = 10;
 
-/** One page of the Library's Readings. The screen keeps the pager in view above the list. */
 export function useLibraryReadings(learningProfileId: Id<'learningProfiles'>, filter: Filter) {
   const [anchors, setAnchors] = useState<ReadingId[]>([]);
   const [shownFilter, setShownFilter] = useState(filter);
@@ -38,7 +37,6 @@ export function useLibraryReadings(learningProfileId: Id<'learningProfiles'>, fi
   };
 }
 
-/** The Readings part of the Library. The screen owns the filter, the pager and the import, which sit in its header or dock. */
 export function LibraryReadingsTab({ learningProfileId, page, filter, onFilter, importing, onImporting }: {
   learningProfileId: Id<'learningProfiles'>;
   page: ReturnType<typeof useLibraryReadings>['page'];

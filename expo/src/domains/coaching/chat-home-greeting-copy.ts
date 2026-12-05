@@ -2,7 +2,6 @@ import type { AdaptivePhrase } from "@/domains/learning-profile/adaptive-copy";
 import { selectPhrase } from "@/domains/learning-profile/adaptive-copy";
 import type { LanguageCode } from "@shared/learning-profile/languages";
 
-/** Chat Home-only authored greeting variants, kept out of shared chrome. */
 export const CHAT_HOME_GREETING_COPY = {
   "greeting.morning.heyyyNamed": {
     en: "Heyyy, {name}. Good morning ☀️",

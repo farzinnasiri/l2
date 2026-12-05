@@ -51,10 +51,10 @@ export function useLifeSpeech() {
 
   const stop = useCallback(() => {
     active.current.generation++;
-    try { player.pause(); } catch { /* The player can already be released during navigation. */ }
+    try { player.pause(); } catch {}
     const release = active.current.release;
     active.current.release = undefined;
-    try { release?.(); } catch { /* The OS can reclaim a temporary clip. */ }
+    try { release?.(); } catch {}
     setRequested(false);
     setPrepared(false);
   }, [player]);

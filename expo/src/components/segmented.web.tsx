@@ -7,7 +7,6 @@ import type { SegmentedProps } from './segmented-types';
 
 export type { SegmentedProps } from './segmented-types';
 
-/** A segmented tab list with arrow-key navigation. */
 export function Segmented<T extends string>({ options, value, onChange, label }: SegmentedProps<T>) {
   const colors = useColors();
   const play = useInteractionSound();

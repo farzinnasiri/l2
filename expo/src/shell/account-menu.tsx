@@ -10,11 +10,6 @@ import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { radius, space, type } from '@/theme/tokens';
 import { useL2 } from './l2-provider';
 
-/**
- * The learner's account at the foot of the desktop sidebar: the one place for
- * Settings and signing out on wide screens. Phones keep the avatar in Home's
- * header instead.
- */
 export function AccountMenu({ expanded }: { expanded: boolean }) {
   const colors = useColors();
   const play = useInteractionSound();

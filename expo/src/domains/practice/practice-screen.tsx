@@ -350,8 +350,6 @@ function PracticeSession({ profileId, language, proficiency, params }: {
           outcome: clean ? "promote" : "review",
           needsReview: !clean,
         });
-        // The pending checkpoint stays available when the learner leaves
-        // while offline. Convex can replay a result it already committed.
         if (detached.current) return;
         nextResults = [...results.filter((item) => item.termId !== result.termId), result];
         if (index === tasks.length - 1) {
@@ -379,7 +377,6 @@ function PracticeSession({ profileId, language, proficiency, params }: {
     }
   }
 
-  // An explicit launch must resolve any saved work before starting its requested activity.
   if (saved && hasLaunch && !launchConfirmed && run.phase === "choose") {
     const summary = saved.run.phase === "summary";
     return (
@@ -525,7 +522,6 @@ function PracticeSession({ profileId, language, proficiency, params }: {
     <View style={styles.workspace}>
       <PracticeSetup everydayEnabled={!!journey} subtitle={resolveAdaptivePhrase("practice.chooseReviewStyle", language, proficiency).text}
         onStart={(options) => void begin(options)}
-        // Practice takes the whole window, so it carries its own way back.
         header={<View style={styles.setupBar}><HeaderButton icon={ChevronLeft} label="Back" onPress={() => goBack('/explore')} /></View>}>
         {saved && <Button label={saved.run.phase === 'summary' ? 'View last Practice results' : 'Resume Practice'}
           variant="secondary" onPress={() => resume(saved)} />}

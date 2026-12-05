@@ -1,5 +1,5 @@
 export interface Voice {
-    id: string; // "female-1" or "male-1"
+    id: string;
     label: string;
     gender: 'Female' | 'Male';
     description: string;

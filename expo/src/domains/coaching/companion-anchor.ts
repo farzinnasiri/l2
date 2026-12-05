@@ -51,8 +51,6 @@ export function useCompanionAnchor({ width, height, size, compact, docked, mobil
 
   useLayoutEffect(() => {
     if (!active) return;
-    // A face entering from Home owns both the flight and the settled position.
-    // Read the face's offset relative to the viewport so safe area and route insets are respected.
     const node = view.current;
     if (Platform.OS === "web" && !compact && node instanceof HTMLElement) {
       const origin = takeCompanionOrigin();
@@ -62,7 +60,6 @@ export function useCompanionAnchor({ width, height, size, compact, docked, mobil
         const startX = from.x - (rect.left - x.get());
         const startY = from.y - (rect.top - y.get());
         const startScale = origin.width / size;
-        // Put the first browser paint at Home before Reanimated drives the flight.
         node.style.transform = `translateX(${startX}px) translateY(${startY}px) scale(${startScale})`;
         x.set(startX);
         y.set(startY);
@@ -88,7 +85,7 @@ export function useCompanionAnchor({ width, height, size, compact, docked, mobil
     onSettle();
     if (next) {
       lastPosition = next;
-      try { localValue.set(COMPANION_POSITION_KEY, JSON.stringify(next)); } catch { /* In-memory position still works. */ }
+      try { localValue.set(COMPANION_POSITION_KEY, JSON.stringify(next)); } catch {}
       setPosition(next);
     }
     moving.set(false);

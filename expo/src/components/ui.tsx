@@ -29,10 +29,6 @@ export function Label({ children, color, style, variant = 'body', ...textProps }
   );
 }
 
-/**
- * Press feedback for button-like controls: a 3% scale on press-in, released
- * on press-out. Full-width rows use a background highlight instead.
- */
 export function PressableScale({ children, style, contentStyle, disabled, ...props }: Omit<PressableProps, 'style' | 'children'> & {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -40,7 +36,6 @@ export function PressableScale({ children, style, contentStyle, disabled, ...pro
   ref?: Ref<ComponentRef<typeof Pressable>>;
 }) {
   const [pressed, setPressed] = useState(false);
-  // Placement belongs to the touch target; appearance belongs to the part that scales.
   const flat = StyleSheet.flatten(contentStyle) ?? {};
   const outer: Record<string, unknown> = {};
   const inner: Record<string, unknown> = {};
@@ -111,10 +106,6 @@ export function IconButton({ ref, icon: Icon, label, onPress, disabled, selected
   </Pressable>;
 }
 
-/**
- * The round control used in screen headers: profile, language, history,
- * settings, add. One size and one shape across Home, Library and Readings.
- */
 export function HeaderButton({ ref, icon: Icon, label, onPress, disabled, accented, children, expanded }: {
   ref?: Ref<ComponentRef<typeof Pressable>>;
   icon?: ComponentType<{ size: number; color: string }>;
@@ -196,7 +187,6 @@ export function Waiting({ label = 'Loading L2…' }: { label?: string }) {
   );
 }
 
-// Reanimated CSS transition: runs on the UI thread on native and as a CSS transition on web.
 const pressable = {
   transform: [{ scale: 1 }],
   transitionProperty: 'transform',

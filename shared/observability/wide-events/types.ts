@@ -1,9 +1,5 @@
-/**
- * Event types for different user flows
- */
 export type WideEventType =
   | "examination"
-  // Application Lifecycle
   | "application_load"
   | "route_view"
   | "learning_activity_progress_check"
@@ -27,10 +23,8 @@ export type WideEventType =
   | "coach_limited_chat_start"
   | "settings_updated"
   | "digest_interests_updated"
-  // Content Generation
   | "content_generation"
   | "reading_import"
-  // Content Reading
   | "content_read_start"
   | "content_read_complete"
   | "reading_bookmark_change"
@@ -38,7 +32,6 @@ export type WideEventType =
   | "reading_restore"
   | "reading_delete_undo"
   | "reading_delete"
-  // Practice Sessions
   | "practice_session_start"
   | "practice_preparation"
   | "practice_session_complete"
@@ -56,7 +49,6 @@ export type WideEventType =
   | "make_challenge"
   | "everyday_1000_priority_unlock"
   | "everyday_1000_complete"
-  // Term Management
   | "term_add"
   | "term_meaning_add"
   | "term_update"
@@ -66,12 +58,10 @@ export type WideEventType =
   | "phrase_pack_save"
   | "phrase_pack_generation"
   | "initial_terms_prepared"
-  // AI Calls
   | "translation_request"
   | "transcription_request"
   | "tts_playback"
   | "tts_playback_control"
-  // Chat
   | "chat_session_create"
   | "chat_message_send"
   | "chat_quick_action"
@@ -86,7 +76,6 @@ export type WideEventType =
   | "omnipresent_coach_continue"
   | "proactive_l2_invitation"
   | "production_assistance"
-  // Roleplay
   | "roleplay_scenario_generate"
   | "roleplay_session_start"
   | "roleplay_session_complete"
@@ -95,24 +84,20 @@ export type WideEventType =
   | "roleplay_situation_read"
   | "roleplay_review_generate"
   | "roleplay_situation_suggest"
-  // Reading Lab
   | "reading_lab_generate"
   | "reading_lab_consume"
   | "reading_lab_start_reading"
   | "reading_lab_comprehension_reflect"
   | "reading_lab_interaction"
-  // Scene Description
   | "scene_description_generate"
   | "scene_description_review_generate"
   | "scene_description_session_complete"
   | "scene_description_interaction"
-  // Guided Learning
   | "guided_learning_start"
   | "guided_learning_turn"
   | "guided_learning_review_generate"
   | "guided_learning_lesson_notes"
   | "guided_learning_lifecycle"
-  // Speaking
   | "speaking_session_admission"
   | "speaking_external_export"
   | "speaking_external_import"
@@ -121,7 +106,6 @@ export type WideEventType =
   | "speaking_session_failure"
   | "speaking_session_admission_denied"
   | "speaking_delegated_response_observed"
-  // Learning plan compatibility events
   | "mastery_plan_create"
   | "mastery_mission_open"
   | "mastery_mission_complete"
@@ -132,34 +116,25 @@ export type WideEventType =
   | "outside_l2_exposure_logged"
   | "outside_l2_exposure_removed";
 
-/**
- * Base wide event structure following the wide event philosophy.
- * All fields are optional except core identification.
- */
 export interface WideEvent {
-  // Identification
   "event.type": WideEventType;
   "event.id": string;
   "event.timestamp": string;
   main: true;
   sample_rate: number;
 
-  // Service Context
   "service.name": string;
   "service.environment": "development" | "production";
   "service.version": string;
 
-  // User Context
   "user.id"?: string;
   "user.proficiency"?: number;
   "user.persona"?: number;
   "user.domains"?: string[];
   "user.target_language"?: string;
 
-  // Timing
   duration_ms?: number;
 
-  // Outcome
   success?: boolean;
   error?: boolean;
   "error.message"?: string;
@@ -167,37 +142,18 @@ export interface WideEvent {
   "exception.slug"?: string;
   "exception.type"?: string;
 
-  // Allow any additional fields for high dimensionality
   [key: string]: string | number | boolean | string[] | undefined;
 }
 
-/**
- * Pluggable sink interface for event destinations.
- * Sinks receive events and handle them (console, analytics, etc.)
- */
 export interface WideEventSink {
-  /**
-   * Send an event to this sink.
-   * Should not throw - handle errors internally.
-   */
   send(event: WideEvent): void | Promise<void>;
 
-  /**
-   * Flush any pending events (for batch sinks).
-   */
   flush?(): Promise<void>;
 }
 
-/**
- * Configuration for the wide event system.
- */
 export interface WideEventConfig {
-  /** Whether wide events are enabled */
   enabled: boolean;
-  /** Service name to attach to all events */
   serviceName: string;
-  /** Service version */
   serviceVersion: string;
-  /** Active sinks to send events to */
   sinks: WideEventSink[];
 }

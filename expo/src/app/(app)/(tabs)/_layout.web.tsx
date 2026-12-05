@@ -4,8 +4,6 @@ import { tabs, type TabName } from '@/shell/navigation';
 import { WebTabBar } from '@/shell/web-navigation';
 import { useLayoutClass } from '@/theme/tokens';
 
-// Browsers keep the same tabs as the apps. Phone widths show a bottom tab bar;
-// wider windows use the sidebar from the app frame instead.
 export default function TabsLayout() {
   const colors = useColors();
   const { compact } = useLayoutClass();

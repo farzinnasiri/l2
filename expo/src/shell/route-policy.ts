@@ -1,6 +1,5 @@
 export type TabName = 'home' | 'explore' | 'library' | 'plan';
 
-/** The tab a route belongs to, for highlighting navigation on desktop. */
 export function tabForPath(path: string): TabName | null {
   if (path === '/feed' || path.startsWith('/reading/') || path === '/library' || path.startsWith('/term/')) return 'library';
   if (path === '/explore' || path === '/practice') return 'explore';
@@ -9,7 +8,6 @@ export function tabForPath(path: string): TabName | null {
   return null;
 }
 
-/** Routes that take the whole window, without tab bar or sidebar. */
 export function isImmersivePath(path: string) {
   return path.startsWith('/reading/') || path === '/assessment' || path === '/life' || path === '/practice';
 }

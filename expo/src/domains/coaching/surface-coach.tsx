@@ -52,12 +52,10 @@ export function SurfaceCoachHost() {
     onClose={() => dismissCoachSurface()} />;
 }
 
-// The face sits inside the content area; this panel covers the whole window.
 function contentAnchor<T extends { left: number }>(anchor: T, inset: number): T {
   return { ...anchor, left: anchor.left + inset };
 }
 
-// Shared panel used by Reader's anchored companion and by contextual actions in other domains.
 export function ContextualCoachPanel({ learningProfileId, open, onClose, request, docked = false, selectedPassage,
   anchor, trigger, onBusyChange, entryKey = request,
 }: {

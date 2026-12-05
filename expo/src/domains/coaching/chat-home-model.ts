@@ -42,13 +42,6 @@ export type HomeGreetingSelection = {
   language: LanguageCode;
 };
 
-/**
- * Picks a greeting variant deterministically from the day's context. Returns
- * a phrase id plus its substitution values rather than a rendered string —
- * the caller resolves the id through the adaptive-copy registry (English or
- * the learner's target language, depending on level) and fills `{name}`/
- * `{lang}` in afterward, so the same variant pool works in every language.
- */
 export function selectHomeGreeting(input: HomeGreetingInput): HomeGreetingSelection {
   const greetings: ChatHomeGreetingCopyId[] = [];
   const { firstName, localHour } = input;

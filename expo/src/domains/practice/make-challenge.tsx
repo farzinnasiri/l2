@@ -29,10 +29,6 @@ const DEPTH_OPTIONS = [
   { value: 'full', label: `${madeChallengeDailyMinutes('full')} min a day` },
 ] as const;
 
-/**
- * Make a Challenge with L2: say what you want to be able to do, pick how long
- * and how much a day, and L2 writes the lock-in. Nothing starts until you lock in.
- */
 export function MakeChallenge({ learningProfileId, language, lockedIn }: {
   learningProfileId: Id<'learningProfiles'>;
   language: string;

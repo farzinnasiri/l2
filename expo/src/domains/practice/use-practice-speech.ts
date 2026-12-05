@@ -41,7 +41,7 @@ export function usePracticeSpeech(language: LanguageCode) {
 
   const stop = useCallback(() => {
     latest.current += 1;
-    try { player.pause(); } catch { /* The task may have released the player. */ }
+    try { player.pause(); } catch {}
     if (focused.current) setLoading(false);
   }, [player]);
 
@@ -78,7 +78,7 @@ export function usePracticeSpeech(language: LanguageCode) {
       } else {
         const file = new File(Paths.cache, `l2-practice-${Date.now()}-${nextClip++}.wav`);
         file.create();
-        dispose = () => { try { if (file.exists) file.delete(); } catch { /* The cache can be reclaimed by the OS. */ } };
+        dispose = () => { try { if (file.exists) file.delete(); } catch {} };
         await file.write(bytes);
         uri = file.uri;
       }

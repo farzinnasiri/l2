@@ -11,8 +11,6 @@ import { AppFrame } from '@/shell/app-frame';
 import { useL2 } from '@/shell/l2-provider';
 import { appDestination } from '@/shell/return-destination';
 
-// Deep links into a pushed screen keep the tabs underneath, so back always
-// lands somewhere.
 export const unstable_settings = { anchor: '(tabs)' };
 
 const edgeToEdgeTop = (name: string, params: Record<string, unknown> | undefined) =>
@@ -39,7 +37,6 @@ function LearningRoutes() {
           <Stack
             screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.background } }}
             screenLayout={({ route, children }) => {
-              // Tab screens sit above the tab bar, which owns the bottom inset.
               const edges: Edge[] = route.name === '(tabs)' ? ['top']
                 : edgeToEdgeTop(route.name, route.params as Record<string, unknown> | undefined) ? ['bottom'] : ['top', 'bottom'];
               return <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: p.background }}>{children}</SafeAreaView>;

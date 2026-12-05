@@ -35,7 +35,5 @@ export function syncBrowserAppearance(mode: Appearance, accent: ThemeColor, dark
   try {
     localStorage.setItem(modeKey, mode);
     localStorage.setItem(THEME_COLOR_STORAGE_KEY, accent);
-  } catch {
-    // The current page still uses the selected theme in private browsing.
-  }
+  } catch {}
 }

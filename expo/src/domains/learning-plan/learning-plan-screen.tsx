@@ -27,7 +27,6 @@ function LearningPlan({ learningProfileId, params }: { learningProfileId: Id<'le
   const [savingExposure, setSavingExposure] = useState(false);
   const exposureWrite = useRef(false);
   usePreventRemove(savingExposure, () => {});
-  // Plan is a tab, so a link that asks for Add time can arrive while it is open.
   useEffect(() => { if (linkedAddTime) setAddTime(true); }, [linkedAddTime]);
   function onSavingChange(saving: boolean) {
     exposureWrite.current = saving;

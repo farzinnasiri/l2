@@ -5,7 +5,6 @@ import type { ActionMenuProps } from './action-menu-types';
 
 export type { ActionMenuItem, ActionMenuProps } from './action-menu-types';
 
-/** The platform menu: a SwiftUI Menu on iOS and a Material dropdown on Android. */
 export function ActionMenu({ title, label, items, onSelect, children, disabled }: ActionMenuProps) {
   const colors = useColors();
   if (disabled) return <View style={{ opacity: 0.45 }}>{children}</View>;

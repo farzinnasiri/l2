@@ -15,7 +15,6 @@ type MarginGlyph = {
 };
 
 const GLYPHS: MarginGlyph[] = [
-    // Italian
     { character: "à", side: "left", x: 18, y: 8, size: 34, rotation: -8 },
     { character: "è", side: "right", x: 25, y: 14, size: 22, rotation: 7 },
     { character: "ì", side: "left", x: 48, y: 29, size: 19, rotation: 5 },
@@ -23,14 +22,12 @@ const GLYPHS: MarginGlyph[] = [
     { character: "ù", side: "left", x: 12, y: 63, size: 26, rotation: -4 },
     { character: "ó", side: "right", x: 30, y: 62, size: 33, rotation: -6 },
 
-    // German
     { character: "Ä", side: "right", x: 12, y: 6, size: 28, rotation: 6, weight: 600 },
     { character: "ö", side: "left", x: 64, y: 17, size: 43, rotation: 4 },
     { character: "ü", side: "right", x: 46, y: 55, size: 25, rotation: -7 },
     { character: "ß", side: "left", x: 31, y: 81, size: 38, rotation: 8 },
     { character: "ä", side: "right", x: 62, y: 78, size: 24, rotation: 7 },
 
-    // French
     { character: "ç", side: "left", x: 8, y: 39, size: 29, rotation: -6 },
     { character: "é", side: "right", x: 68, y: 26, size: 31, rotation: 5 },
     { character: "ê", side: "left", x: 58, y: 51, size: 23, rotation: 8 },
@@ -38,7 +35,6 @@ const GLYPHS: MarginGlyph[] = [
     { character: "ï", side: "left", x: 73, y: 93, size: 20, rotation: -7 },
     { character: "ô", side: "left", x: 38, y: 47, size: 27, rotation: 6 },
 
-    // Spanish
     { character: "¿", side: "right", x: 66, y: 5, size: 38, rotation: 8, weight: 500 },
     { character: "ñ", side: "left", x: 24, y: 24, size: 31, rotation: -5 },
     { character: "á", side: "right", x: 7, y: 45, size: 21, rotation: -8 },
@@ -46,7 +42,6 @@ const GLYPHS: MarginGlyph[] = [
     { character: "¡", side: "right", x: 51, y: 87, size: 34, rotation: -5, weight: 500 },
     { character: "ú", side: "left", x: 15, y: 90, size: 22, rotation: -5 },
 
-    // English typography and shared Latin punctuation
     { character: "&", side: "left", x: 65, y: 4, size: 26, rotation: 5 },
     { character: "’", side: "right", x: 34, y: 32, size: 45, rotation: -6 },
     { character: "W", side: "left", x: 4, y: 73, size: 24, rotation: -7, weight: 600 },
@@ -57,29 +52,17 @@ const GLYPHS: MarginGlyph[] = [
 
 const DESKTOP_QUERY = "(min-width: 1024px)";
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
-/** How close the pointer has to get before a glyph reacts at all. */
 const REPULSION_RADIUS = 210;
-/** Maximum displacement, in px, at the very centre of the radius. */
 const REPULSION_STRENGTH = 42;
 const STIFFNESS = 0.14;
 const DAMPING = 0.75;
 const REST_EPSILON = 0.05;
-/** Degrees of lean per px of horizontal displacement. */
 const TILT_PER_PX = 0.1;
 
 function restingTransform(glyph: MarginGlyph) {
     return `rotate(${glyph.rotation}deg)`;
 }
 
-/**
- * Makes the glyph field notice the pointer: glyphs lean away from the cursor
- * and spring back once it leaves.
- *
- * Desktop only — the gutters this draws into are `lg:` and up, so below that
- * breakpoint there is nothing to see and we never start the loop. The loop also
- * parks itself whenever every glyph has settled, so an idle dashboard costs
- * nothing.
- */
 function useGlyphDrift(elements: React.RefObject<(HTMLSpanElement | null)[]>) {
     useEffect(() => {
         const desktop = window.matchMedia(DESKTOP_QUERY);
@@ -95,9 +78,6 @@ function useGlyphDrift(elements: React.RefObject<(HTMLSpanElement | null)[]>) {
         let running = false;
         let enabled = false;
 
-        // Layout is only ever read here, never inside the animation loop.
-        // Subtracting the live offset keeps the resting position correct even if
-        // a glyph happens to be displaced while we re-measure.
         const measure = () => {
             homes = GLYPHS.map((_, index) => {
                 const element = elements.current?.[index];
@@ -165,7 +145,6 @@ function useGlyphDrift(elements: React.RefObject<(HTMLSpanElement | null)[]>) {
         };
 
         const onPointerMove = (event: PointerEvent) => {
-            // Coarse pointers get no benefit here and the gutters are hidden anyway.
             if (event.pointerType !== "mouse") return;
             pointer.x = event.clientX;
             pointer.y = event.clientY;
@@ -213,14 +192,11 @@ function useGlyphDrift(elements: React.RefObject<(HTMLSpanElement | null)[]>) {
             rest();
         };
 
-        // A media query alone cannot stop a rAF loop, so reduced motion is gated
-        // here rather than in CSS — and re-checked live if the preference flips.
         const sync = () => {
             if (desktop.matches && !reduced.matches) enable();
             else disable();
         };
 
-        // Measure a frame after mount so the glyphs have been laid out.
         const initial = requestAnimationFrame(sync);
         desktop.addEventListener("change", sync);
         reduced.addEventListener("change", sync);

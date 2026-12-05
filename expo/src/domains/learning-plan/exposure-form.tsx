@@ -199,7 +199,6 @@ export function ExposureForm({ learningProfileId, summary, onSaved, onSavingChan
   </Animated.View>;
 
   return <View style={styles.group}>
-    {/* Focus lands here on each step; the title inside is the heading. */}
     <View ref={heading} accessible accessibilityLabel={`Step ${step + 1} of ${titles.length}. ${titles[step]}`} tabIndex={-1} style={{ gap: 3 }}>
       <Label variant="caption">Step {step + 1} of {titles.length}</Label>
       <Label variant="heading">{titles[step]}</Label>

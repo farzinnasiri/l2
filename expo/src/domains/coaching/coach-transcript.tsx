@@ -96,7 +96,6 @@ export function CoachTurns({ messages, pending, error, hideAvatar, waitingLabel,
 }
 
 function CoachReplyEntrance({ enter, children }: { enter: boolean; children: ReactNode }) {
-  // Reanimated's web entrance can leave fixed dimensions and absolute positioning on a row.
   if (web) return <View {...(enter ? { dataSet: { coachTurnEntrance: 'fade' } } : {})}>{children}</View>;
   return <Animated.View entering={enter ? appear : undefined}>{children}</Animated.View>;
 }
@@ -175,8 +174,6 @@ export function useCoachTranscript(list: RefObject<ComponentRef<typeof ScrollVie
     const movement = contentOffset.y - previous.offset;
     const resized = contentSize.height !== previous.contentHeight || layoutMeasurement.height !== previous.viewportHeight;
     lastScroll.current = { offset: contentOffset.y, contentHeight: contentSize.height, viewportHeight: layoutMeasurement.height };
-    // Growth and programmatic scrolling may send events before the bottom pin.
-    // Scrolling toward older turns interrupts it.
     if (!atEnd && jumpingToEnd.current && movement >= 0) return;
     jumpingToEnd.current = false;
     if (!atEnd && following.current && (resized || movement >= -1)) return;

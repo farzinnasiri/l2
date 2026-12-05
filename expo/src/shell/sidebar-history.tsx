@@ -8,7 +8,6 @@ import { openSessionFromHistory, sessionRemovedFromHistory } from '@/domains/coa
 import { radius, space, type } from '@/theme/tokens';
 import { useL2 } from './l2-provider';
 
-/** Session history at the foot of the desktop sidebar, reachable from every page. */
 export function SidebarHistory({ expanded }: { expanded: boolean }) {
   const colors = useColors();
   const { learningProfileId } = useL2();
@@ -30,7 +29,6 @@ export function SidebarHistory({ expanded }: { expanded: boolean }) {
       <View style={styles.icon}><Clock3 size={20} color={colors.text} strokeWidth={1.75} aria-hidden /></View>
       <Label numberOfLines={1} style={expanded ? styles.label : styles.railLabel}>{expanded ? 'Session history' : 'History'}</Label>
     </Pressable>
-    {/* Mounted while closed so the list is ready the moment it opens. */}
     <CoachHistory open={open} learningProfileId={learningProfileId} anchor={anchor}
       onClose={() => setOpen(false)}
       onOpen={id => { setOpen(false); openSessionFromHistory(id); }}

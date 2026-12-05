@@ -27,7 +27,7 @@ function initialize() {
         body: JSON.stringify({ token, event: 'client_wide_event', timestamp: event['event.timestamp'],
           properties: { ...properties, distinct_id: event['user.id'] ?? anonymousId, $process_person_profile: !!event['user.id'] },
         }),
-      }).catch(() => { /* An unreachable analytics endpoint must not block a session. */ });
+      }).catch(() => {});
     },
   };
   initWideEvents({ sinks: [sink], serviceVersion: '0.1.0' });

@@ -4,12 +4,6 @@ import type { CoachDock } from '@/shell/coach-dock';
 import { radius, space } from '@/theme/tokens';
 import { CoachFace } from './coach-face';
 
-/**
- * The dock on phones: the coach (face and what L2 can help with here) and the
- * screen's thumb actions as round buttons on the right. `bare` is the iOS
- * bottom accessory, where the system draws the glass; otherwise each piece
- * draws its own capsule to match the floating tab bar.
- */
 export function CoachDockBar({ dock, bare = false, inline = false }: { dock: CoachDock; bare?: boolean; inline?: boolean }) {
   const colors = useColors();
   const { coach, actions } = dock;

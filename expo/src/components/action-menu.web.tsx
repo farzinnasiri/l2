@@ -9,7 +9,6 @@ import { Label } from './ui';
 
 export type { ActionMenuItem, ActionMenuProps } from './action-menu-types';
 
-/** A menu anchored to its trigger. */
 export function ActionMenu({ title, label, items, onSelect, children, disabled, opensUp }: ActionMenuProps) {
   const colors = useColors();
   const trigger = useRef<ComponentRef<typeof Pressable>>(null);

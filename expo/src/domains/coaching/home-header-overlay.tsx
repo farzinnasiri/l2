@@ -11,10 +11,6 @@ export type HomeHeaderOverlayProps = Pick<SheetProps, 'open' | 'onClose' | 'onCl
 
 const widths = { exposure: 520, profile: 340, schedule: 380, inbox: 380, history: 380, today: 460 } as const;
 
-/**
- * Panels opened from Home's header. On phones they are sheets; in wider
- * windows they open as popovers under the control that opened them.
- */
 export function HomeHeaderOverlay({ kind, open, trigger, avatar: _avatar, ...props }: HomeHeaderOverlayProps) {
   const { wide } = useLayoutClass();
   const [anchor, setAnchor] = useState<SheetAnchor>();

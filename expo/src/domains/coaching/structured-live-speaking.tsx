@@ -91,7 +91,7 @@ export function LiveSpeaking({ profileId, availability, voice, learningActivityI
 
   useEffect(() => {
     try { setCaptions(localValue.get(captionsPreference) !== 'hidden'); }
-    catch { /* Keep captions on if storage is unavailable. */ }
+    catch {}
   }, []);
 
   const warn = useCallback(() => {
@@ -109,7 +109,7 @@ export function LiveSpeaking({ profileId, availability, voice, learningActivityI
       setFinalizationTimedOut(false);
       setEnding(true);
     }
-    try { transport.current?.sendClose(); } catch { /* Convex also closes the call. */ }
+    try { transport.current?.sendClose(); } catch {}
     try { await end({ speakingSessionId: sessionId }); }
     catch {
       if (mounted.current && admitted.current === sessionId) {
@@ -339,7 +339,7 @@ export function LiveSpeaking({ profileId, availability, voice, learningActivityI
     setCaptions(!captions);
     play('interaction.toggle');
     try { localValue.set(captionsPreference, captions ? 'hidden' : 'visible'); }
-    catch { /* The in-session control still works. */ }
+    catch {}
   }
 
   function requestHelp(intent: SpeakingHelpIntent) {

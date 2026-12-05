@@ -20,9 +20,7 @@ export function parseCompanionPosition(stored: string | null, fallback = default
       && typeof value.topRatio === "number" && Number.isFinite(value.topRatio)) {
       return { edge: value.side, offsetRatio: Math.max(0, Math.min(1, value.topRatio)) };
     }
-  } catch {
-    // A blocked or malformed local preference should not hide the companion.
-  }
+  } catch {}
   return fallback;
 }
 

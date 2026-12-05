@@ -5,7 +5,6 @@ import { useColors } from '@/theme/appearance';
 import { space } from '@/theme/tokens';
 import { IconButton, Label } from './ui';
 
-/** The title row shared by every sheet and dialog. */
 export function SheetHeader({ title, heading, dismissible, closeLabel, onClose, style, closeRef }: {
   title: string;
   heading?: ReactNode;

@@ -24,9 +24,7 @@ export function useExaminationClock(id: Id<"examinations">, running: boolean) {
       setMilliseconds(elapsed.current);
       try {
         writeClock(key, String(elapsed.current));
-      } catch {
-        // The local timer is supplementary to the saved Examination.
-      }
+      } catch {}
     }
     const timer = setInterval(tick, 1000);
     const subscription = AppState.addEventListener("change", (state) => {

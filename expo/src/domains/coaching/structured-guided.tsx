@@ -72,10 +72,8 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
     const saved = messages ?? [];
     return saved.map((message, index) => {
       const previous = saved[index - 1];
-      // Guided Learning stores the client turn ID on the learner row only.
       const clientTurnId = message.role === 'assistant' && previous?.role === 'user'
         && previous.sequence + 1 === message.sequence ? previous.clientTurnId : message.clientTurnId;
-      // The shared renderer reads these display fields and does not use chat storage metadata.
       return { _id: message._id, role: message.role, content: message.content, clientTurnId } as unknown as CoachMessage;
     });
   }, [messages]);
@@ -163,7 +161,6 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
       </View>
     </Sheet>
     <View style={styles.fill}>
-      {/* The topic stays pinned under the header so the learner always knows what this session is about. */}
       <View style={[styles.column, wide && conversationLayout.desktopTranscript, styles.bannerSlot,
         underOverlayHeader && { paddingTop: wide ? desktopHomeLayout.headerRowHeight + 2 * desktopHomeLayout.headerPaddingY : 66 }]}>
         <View style={[styles.banner, { backgroundColor: colors.card + 'cc', borderColor: colors.border + '8c' }]}>
@@ -282,7 +279,6 @@ const styles = StyleSheet.create({
   thread: { gap: 24, paddingBottom: 32 },
   bannerSlot: { paddingBottom: 4, zIndex: 1 },
   belowBanner: { paddingTop: 20 },
-  // Messages fade out as they scroll up under the pinned topic.
   bannerFade: { maskImage: 'linear-gradient(to bottom, transparent 0, black 28px)' } as ViewStyle,
   banner: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderRadius: 16, boxShadow: '0 1px 2px #0000001a' },
   bannerIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

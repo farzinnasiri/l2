@@ -19,7 +19,6 @@ export const COACH_STYLES = [
         desc: "Street-smart and effortlessly cool. Uses real slang, contractions, and raw language from local bars or group chats.",
         icon: "🤜🤛",
         color: "bg-orange-500",
-        // AI Instructions
         tone: "casual, street-smart, using real slang, contractions, and raw language",
         correctionLevel: "relaxed - only correct major errors that impede understanding",
     },
@@ -62,7 +61,6 @@ export const COACH_STYLES = [
 ];
 
 export const INTEREST_AREAS = [
-    // CORE
     {
         id: "food_dining",
         label: "Food & Eating Out",
@@ -105,7 +103,6 @@ export const INTEREST_AREAS = [
         icon: "📰",
         category: "core"
     },
-    // MORE
     {
         id: "psychology",
         label: "Psychology & Human Behavior",

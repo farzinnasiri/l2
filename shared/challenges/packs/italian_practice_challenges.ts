@@ -1,8 +1,5 @@
 import type { AuthoredChallenge } from "../model";
 
-// Describe, Speaking, Words and Reading Challenges: Practice sessions every
-// day, then an exam in chat where L2 decides whether you pass.
-
 export const ITALIAN_SCENE_WEEK: AuthoredChallenge = {
   challengeKey: "it_scene_week",
   edition: 1,

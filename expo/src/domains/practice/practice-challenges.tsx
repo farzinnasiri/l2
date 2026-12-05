@@ -19,11 +19,6 @@ const challengesApi = api.domains.learning_plan.challenges_interface;
 const PREVIEW = 4;
 type Challenge = FunctionReturnType<typeof challengesApi.listChallenges>[number];
 
-/**
- * The Challenges a learner can start, then making one with L2; the running one
- * comes first. With `limit` it is a short preview that opens the full,
- * filterable list (`onSeeAll`). `onDone` closes that list once a Challenge starts.
- */
 export function ChallengeList({ learningProfileId, limit, onSeeAll, onDone }: {
   learningProfileId: Id<'learningProfiles'>; limit?: number; onSeeAll?: () => void; onDone?: () => void;
 }) {
@@ -42,9 +37,7 @@ export function ChallengeList({ learningProfileId, limit, onSeeAll, onDone }: {
   const ordered = [...catalog].sort((left, right) => Number(right.status === 'active') - Number(left.status === 'active'));
   const categories = (Object.keys(CHALLENGE_CATEGORIES) as ChallengeCategory[])
     .filter(key => catalog.some(challenge => challenge.category === key));
-  // The running Challenge stays in view whatever the filter.
   const filtered = category ? ordered.filter(challenge => challenge.category === category || challenge.status === 'active') : ordered;
-  // Practice opens on a few so free practice stays in reach; a category or "Show all" lists the rest.
   const preview = limit ?? (category || expanded ? undefined : PREVIEW);
   const shown = preview ? filtered.slice(0, preview) : filtered;
   return <>
@@ -146,7 +139,6 @@ function ChallengeCard({ challenge, lockedIn, learningProfileId, style, onDone }
       <Fact Icon={Clock3} label={`about ${challenge.dailyMinutes} min a day`} />
       <Fact Icon={Flag} label={challenge.endsWithExam ? 'exam with L2' : 'final test'} />
     </View>
-    {/* Until a confirmation opens, the finale and result sit beside the action instead of on rows of their own. */}
     {challenge.finale && (active || confirming) && <Label variant="caption">For real: {challenge.finale}</Label>}
     {result && !active && confirming && <Label variant="caption" color={challenge.status === 'completed' ? colors.success : colors.muted}>{result}</Label>}
     {error ? <Label color={colors.danger} accessibilityLiveRegion="polite">{error}</Label> : null}
@@ -221,12 +213,10 @@ const styles = StyleSheet.create({
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-  // Wraps the button below it rather than squeezing the date onto two lines.
   footerText: { flexGrow: 1, flexShrink: 1, flexBasis: 220 },
   strong: { fontFamily: 'Inter-SemiBold' },
   confirm: { gap: 8, padding: 14, borderRadius: 14 },
   pill: { borderRadius: 999, minHeight: 36, paddingHorizontal: 14, paddingVertical: 6 },
-  // The chips scroll to the screen edge instead of stopping at the gutter.
   filterScroll: { marginHorizontal: -16 },
   filters: { gap: 8, paddingVertical: 2, paddingHorizontal: 16 },
   chip: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1 },

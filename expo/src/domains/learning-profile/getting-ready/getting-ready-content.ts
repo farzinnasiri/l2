@@ -18,15 +18,6 @@ import { learningProfilePreparationVolume } from "@shared/learning-profile/prepa
 import type { PreparedTerm } from "@shared/vocabulary/prepared_term";
 import type { L2FaceColors } from "@/platform/sensory/l2-face/l2-face";
 
-/**
- * Content model for the "getting ready" experience: the staged, honest
- * process screen that runs while the backend seeds a learner's first terms,
- * first readings, first Learning Plan, and coach context.
- *
- * Every beat mirrors a real pipeline stage. Nothing shown here is decorative:
- * when the backend orchestration lands, each beat maps to one real operation.
- */
-
 export type GettingReadyInput = {
     displayName: string;
     birthYear: number;
@@ -60,13 +51,9 @@ export type GettingReadyBeat = {
 export type PlanActivity = { icon: "terms" | "coach"; title: string; detail: string };
 
 export type LanguageDressing = {
-    /** Flag colors, strongest first. Drives the ambient background and progress. */
     flag: [string, string, string];
-    /** Face ring/surface colors for the reveal moment. */
     face: L2FaceColors;
-    /** Mirrors the landing-page accessory for this language. */
     accessory: "scarf" | "glasses" | "carnation" | "mustache";
-    /** A short first greeting in the target language, with its gloss. */
     greeting: { text: string; gloss: string };
 };
 
@@ -208,11 +195,6 @@ const EXPOSURE_LABELS: Record<ExposureChannel, string> = {
     local_environment: "Daily life",
 };
 
-/**
- * Language dressing: flag colors, reveal face palette, landing-page accessory,
- * and a first greeting. The face palettes keep the surface light enough that
- * the eyes stay legible; rings carry the flag.
- */
 const LANGUAGE_DRESSING: Record<LanguageCode, LanguageDressing> = {
     it: {
         flag: ["#2e9e63", "#e8e2d2", "#d4554d"],
@@ -297,7 +279,6 @@ export function buildGettingReadyPlan(input: GettingReadyInput): GettingReadyPla
         }
     }
 
-    // The "brief": everything the learner told us, echoed back as visual chips.
     const echoChips: EchoChip[] = [
         { emoji: level.icon, label: `${level.title} · ${levelLabel}` },
         ...interestChips,

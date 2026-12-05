@@ -31,18 +31,15 @@ export function CoachHistory({ open, learningProfileId, onClose, onOpen, onRemov
   onOpen: (coachSessionId: Id<'coachSessions'>) => void;
   onRemoved?: (coachSessionId: Id<'coachSessions'>) => void;
   trigger?: RefObject<ComponentRef<typeof View> | null>;
-  /** A popover placed by the caller, such as the desktop sidebar. */
   anchor?: SheetAnchor;
 }) {
   const colors = useColors();
   const { profile } = useL2();
-  // Subscribed while closed too, so the list is already there when it opens.
   const { results, status, loadMore } = usePaginatedQuery(api.domains.coaching.interface.listHistory,
     { learningProfileId }, { initialNumItems: PAGE_SIZE });
   const removeFromHistory = useMutation(api.domains.coaching.interface.removeFromHistory);
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
   const sessions = removed.size ? results.filter(item => !removed.has(item.coachSession.id)) : results;
-  // Phones swipe a row to delete it; a pointer gets a delete button beside each row.
   const swipe = !trigger && !anchor;
   function remove(id: Id<'coachSessions'>) {
     setRemoved(current => new Set(current).add(id));
@@ -142,7 +139,6 @@ function HistoryRow({ swipe, title, onDelete, children }: { swipe: boolean; titl
         <Label color="#fff" variant="caption" style={styles.swipeLabel}>Delete</Label>
       </Pressable>
     )}>
-      {/* Square and opaque, so the action underneath stays hidden until the row moves. */}
       <View style={[styles.item, styles.swipeRow, { backgroundColor: colors.background }]}>{children}</View>
     </Swipeable>;
   }

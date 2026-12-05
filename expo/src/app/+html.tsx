@@ -33,7 +33,6 @@ export default function RootHTML({ children, pathname }: PropsWithChildren<{ pat
           <meta name="twitter:card" content="summary" />
         </> : <meta name="robots" content="noindex" />}
         <ScrollViewStyleReset />
-        {/* App pages render on the server without the learner's theme; show them once the client has applied it. */}
         {!publicPage && <style>{`
           html { background-color: #fbfeff; } html.dark { background-color: #0b0e11; }
           html:not([data-l2-ready]) #root { visibility: hidden; }

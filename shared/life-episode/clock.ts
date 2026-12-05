@@ -38,7 +38,6 @@ export function timeSlotLabel(slot: LifeTimeSlot, locale: string): string {
   return (locale.toLowerCase().split(/[-_]/)[0] === "it" ? labels.it : labels.en)[slot];
 }
 
-// Minute, tint RGB, ambient alpha, lamp glow, warm window alpha.
 const lightingStops = [
   [0, 27, 41, 102, 0.51, 1, 0.88],
   [4 * 60, 27, 41, 102, 0.51, 1, 0.88],

@@ -1,8 +1,5 @@
 import type { AuthoredChallenge } from "../model";
 
-// Grammar Challenges: one Learn with L2 grammar chapter a day, with phrases
-// that use it, then an exam in chat where L2 decides whether you pass.
-
 export const ITALIAN_GRAMMAR_BASICS: AuthoredChallenge = {
   challengeKey: "it_grammar_basics",
   edition: 1,

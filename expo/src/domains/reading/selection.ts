@@ -1,10 +1,6 @@
 const CONTEXT_WORD_COUNT = 5;
 const SENTENCE_ENDER = /[.!?;]/;
 
-/**
- * Returns a compact context window around a selection without crossing a
- * sentence boundary. This is the context stored with explained terms.
- */
 export function extractSentenceSelectionContext(
   fullText: string,
   selectionStart: number,
