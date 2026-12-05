@@ -2,6 +2,7 @@ import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useAction, useMutation, useQuery } from 'convex/react';
 import type { FunctionArgs, FunctionReturnType } from 'convex/server';
 import { useEffect, useRef, useState } from 'react';
+import { localValue } from '@/platform/storage/local-value';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import {
@@ -29,7 +30,33 @@ export type PendingTurn = TurnInput & {
   expectedTurnCount: number;
   previews?: readonly { id: string; name: string; uri: string; width: number; height: number }[];
   failure?: 'upload' | 'allowance' | 'session_allowance' | 'unavailable' | 'conflict' | 'send';
+  restoredSentAt?: number;
 };
+
+const IN_FLIGHT_TURN_GIVE_UP_MS = 150_000;
+const inFlightTurnKey = (coachSessionId: Id<'coachSessions'>) => `l2:in-flight-turn:${coachSessionId}`;
+
+function rememberInFlightTurn(turn: PendingTurn) {
+  if (!turn.coachSessionId) return;
+  const saved = { ...turn, previews: undefined, failure: undefined, restoredSentAt: undefined };
+  try { localValue.set(inFlightTurnKey(turn.coachSessionId), JSON.stringify({ turn: saved, sentAt: Date.now() })); } catch {}
+}
+
+function forgetInFlightTurn(coachSessionId: Id<'coachSessions'> | null) {
+  if (!coachSessionId) return;
+  try { localValue.remove(inFlightTurnKey(coachSessionId)); } catch {}
+}
+
+function inFlightTurnSurvivingReload(coachSessionId: Id<'coachSessions'>) {
+  try {
+    const saved = localValue.get(inFlightTurnKey(coachSessionId));
+    if (!saved) return null;
+    const { turn, sentAt } = JSON.parse(saved) as { turn: PendingTurn; sentAt: number };
+    return turn.coachSessionId === coachSessionId ? { turn, sentAt } : null;
+  } catch {
+    return null;
+  }
+}
 
 export function newClientTurnId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -63,10 +90,38 @@ export function useCoachConversation({
     return () => { alive.current = false; };
   }, []);
 
+  const restoreCheckedFor = useRef<Id<'coachSessions'> | null>(null);
+  useEffect(() => {
+    if (!coachSessionId || turns === undefined || sending.current || restoreCheckedFor.current === coachSessionId) return;
+    restoreCheckedFor.current = coachSessionId;
+    const restored = inFlightTurnSurvivingReload(coachSessionId);
+    if (!restored) return;
+    if (turns.some((message) => message.role === 'assistant' && message.clientTurnId === restored.turn.clientTurnId)) {
+      forgetInFlightTurn(coachSessionId);
+      return;
+    }
+    const givenUp = Date.now() >= restored.sentAt + IN_FLIGHT_TURN_GIVE_UP_MS;
+    setPending({ ...restored.turn, restoredSentAt: restored.sentAt, ...(givenUp ? { failure: 'send' as const } : {}) });
+  }, [coachSessionId, turns]);
+
+  const restoredWaitingSince = pending && !pending.failure ? pending.restoredSentAt : undefined;
+  const restoredTurnId = pending?.clientTurnId;
+  useEffect(() => {
+    if (restoredWaitingSince === undefined) return;
+    const timer = setTimeout(() => {
+      setPending((current) => current && current.clientTurnId === restoredTurnId && !sending.current
+        ? { ...current, failure: 'send' } : current);
+    }, restoredWaitingSince + IN_FLIGHT_TURN_GIVE_UP_MS - Date.now());
+    return () => clearTimeout(timer);
+  }, [restoredWaitingSince, restoredTurnId]);
+
   const received = pending && turns?.some(
     (message) => message.role === 'assistant' && message.clientTurnId === pending.clientTurnId,
   );
   const visiblePending = received ? null : pending;
+  useEffect(() => {
+    if (received) forgetInFlightTurn(pending.coachSessionId);
+  }, [received, pending?.coachSessionId]);
   const currentResult = recentResult && (!coachSessionId || recentResult.sessionId === coachSessionId) ? recentResult.result : null;
   const turnCount = Math.max(session?.turnCount ?? 0, currentResult?.turnCount ?? 0);
   const messages: CoachMessage[] = [...(turns ?? [])];
@@ -127,6 +182,7 @@ export function useCoachConversation({
             selectSession(created.id);
           }
         }
+        rememberInFlightTurn(turn);
         const result = await runWithOneTransientRetry(() => sendCoachTurn({
           coachSessionId: turn.coachSessionId!,
           clientTurnId: turn.clientTurnId,
@@ -152,6 +208,7 @@ export function useCoachConversation({
             ? 'notification.warning' : 'notification.error');
         }
       } finally {
+        forgetInFlightTurn(turn.coachSessionId);
         sending.current = false;
         if (alive.current) setBusy(false);
       }
@@ -159,7 +216,9 @@ export function useCoachConversation({
   }
 
   function discardFailedTurn() {
-    if (visiblePending?.failure && !sending.current) setPending(null);
+    if (!visiblePending?.failure || sending.current) return;
+    forgetInFlightTurn(visiblePending.coachSessionId);
+    setPending(null);
   }
 
   function reset() {
