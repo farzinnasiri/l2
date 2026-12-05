@@ -52,3 +52,15 @@ export async function requireOwnedReadingLabSession(
   const { userId } = await requireOwnedLearningProfile(ctx, session.learningProfileId);
   return { session, userId };
 }
+
+/** The Reading Lab piece a General Coach conversation shows in history: its latest. */
+export async function latestReadingForConversation(
+  ctx: QueryCtx | MutationCtx,
+  generalConversationId: Id<"chatSessions">,
+) {
+  return await ctx.db
+    .query("readingLabPieces")
+    .withIndex("by_sessionId_and_createdAt", (q) => q.eq("sessionId", generalConversationId))
+    .order("desc")
+    .first();
+}

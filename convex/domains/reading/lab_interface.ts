@@ -22,6 +22,7 @@ import { coachSessionForGeneralConversation } from "../coaching/sessions";
 import {
   readingLabWordStats,
   requireOwnedReadingLabSession,
+  latestReadingForConversation,
 } from "./lab_session";
 import { learnerTimeZone } from "../learning_profile/clock";
 
@@ -103,16 +104,8 @@ async function bindCanonicalCoachSession(
     if (required) throw new ConvexError("Coach session not found");
     return null;
   }
-  const latestReading = await ctx.db
-    .query("readingLabPieces")
-    .withIndex("by_sessionId_and_createdAt", (q) => q.eq("sessionId", reading.sessionId))
-    .order("desc")
-    .first();
+  const latestReading = await latestReadingForConversation(ctx, reading.sessionId);
   await ctx.db.patch(canonical._id, {
-    // The General Coach Session remains the stable conversation identity. Its
-    // artifact pointer always follows the latest Reading Lab Session, so an
-    // idempotent replay of an older request cannot rewind history.
-    readingLabSessionId: latestReading?._id,
     historyVisible: latestReading?.status === "ready" ? true : canonical.historyVisible,
     updatedAt: now,
   });

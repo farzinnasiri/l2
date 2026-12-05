@@ -28,6 +28,7 @@ import {
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { actorLearningProfile, l2ActorValidator } from "../learning_profile/actor";
 import { appendCoachTurn, getCoachTurnByClientId } from "./turns";
+import { latestReadingForConversation } from "../reading/lab_session";
 import {
   applyCardActionArgs,
   applyCardActionImpl,
@@ -317,13 +318,13 @@ const listHistory = query({
           : null;
         if (generalConversation && generalConversation.learningProfileId !== learningProfile._id) return null;
         const [reading, roleplay, guidedLearning, sceneDescription, speaking] = await Promise.all([
-          coachSession.readingLabSessionId ? ctx.db.get(coachSession.readingLabSessionId) : null,
+          coachSession.generalConversationId ? latestReadingForConversation(ctx, coachSession.generalConversationId) : null,
           coachSession.roleplaySessionId ? ctx.db.get(coachSession.roleplaySessionId) : null,
           coachSession.guidedLearningSessionId ? ctx.db.get(coachSession.guidedLearningSessionId) : null,
           coachSession.sceneDescriptionSessionId ? ctx.db.get(coachSession.sceneDescriptionSessionId) : null,
           coachSession.speakingSessionId ? ctx.db.get(coachSession.speakingSessionId) : null,
         ]);
-        const view = coachSessionView(coachSession, generalConversation);
+        const view = coachSessionView(coachSession, generalConversation, reading);
         if (!view) return null;
         return {
           coachSession: view,

@@ -3,6 +3,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { requireUserId } from "../identity/interface";
 import type { L2Actor } from "../learning_profile/actor";
+import { latestReadingForConversation } from "../reading/lab_session";
 
 type ReadCtx = QueryCtx | MutationCtx;
 
@@ -132,6 +133,7 @@ export async function completeSpeakingCoachSession(
 export function coachSessionView(
   coachSession: Doc<"coachSessions">,
   generalConversation?: Doc<"chatSessions"> | null,
+  latestReading?: Doc<"readingLabPieces"> | null,
 ) {
   if (usesGeneralConversationTurns(coachSession.mode)
     && (!generalConversation || generalConversation._id !== coachSession.generalConversationId)) {
@@ -150,7 +152,7 @@ export function coachSessionView(
       ? generalConversation!.turnCount
       : coachSession.turnCount,
     generalConversationId: coachSession.generalConversationId,
-    readingLabSessionId: coachSession.readingLabSessionId,
+    readingLabSessionId: latestReading?._id,
     roleplaySessionId: coachSession.roleplaySessionId,
     guidedLearningSessionId: coachSession.guidedLearningSessionId,
     sceneDescriptionSessionId: coachSession.sceneDescriptionSessionId,
@@ -166,10 +168,12 @@ export async function loadCoachSessionView(
   ctx: ReadCtx,
   coachSession: Doc<"coachSessions">,
 ) {
-  const generalConversation = coachSession.generalConversationId
-    ? await ctx.db.get(coachSession.generalConversationId)
-    : null;
-  return coachSessionView(coachSession, generalConversation);
+  if (!coachSession.generalConversationId) return coachSessionView(coachSession, null, null);
+  const [generalConversation, latestReading] = await Promise.all([
+    ctx.db.get(coachSession.generalConversationId),
+    latestReadingForConversation(ctx, coachSession.generalConversationId),
+  ]);
+  return coachSessionView(coachSession, generalConversation, latestReading);
 }
 
 export async function coachSessionForGeneralConversation(

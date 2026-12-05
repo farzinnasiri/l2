@@ -72,10 +72,37 @@ async function readyReadingFixture() {
       completedAt: now,
       consumedAt: now,
     });
-    return { readingLabSessionId, learningProfileId };
+    return { readingLabSessionId, learningProfileId, sessionId };
   });
   return { t, ...ids, asUser: t.withIdentity({ tokenIdentifier: "test|reading-lab-review" }) };
 }
+
+describe("Reading Lab in Coach history", () => {
+  it("shows a conversation's latest reading in its session view and in history", async () => {
+    const { t, asUser, learningProfileId, sessionId, readingLabSessionId } = await readyReadingFixture();
+    const coachSessionId = await t.run(async (ctx) => ctx.db.insert("coachSessions", {
+      learningProfileId,
+      mode: "general",
+      origin: "chat",
+      historyVisible: true,
+      generalConversationId: sessionId,
+      turnCount: 0,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    }));
+
+    const view = await asUser.query(api.domains.coaching.interface.get, { learningProfileId, coachSessionId });
+    expect(view?.readingLabSessionId).toBe(readingLabSessionId);
+
+    const history = await asUser.query(api.domains.coaching.interface.listHistory, {
+      learningProfileId,
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    const entry = history.page.find((item) => item?.coachSession.id === coachSessionId);
+    expect(entry?.coachSession.readingLabSessionId).toBe(readingLabSessionId);
+    expect(entry?.readingLabSession?._id).toBe(readingLabSessionId);
+  });
+});
 
 describe("Reading Lab completion state", () => {
   it("provides verified Reading Lab list and text context to the omnipresent coach", async () => {

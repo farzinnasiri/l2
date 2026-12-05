@@ -817,8 +817,6 @@ export default defineSchema({
     origin: v.optional(coachSessionOriginValidator),
     historyVisible: v.boolean(),
     generalConversationId: v.optional(v.id("chatSessions")),
-    // Migration-only: remove after the production backfill has run.
-    readingLabSessionId: v.optional(v.id("readingLabPieces")),
     roleplaySessionId: v.optional(v.id("roleplaySessions")),
     guidedLearningSessionId: v.optional(v.id("guidedLearningSessions")),
     sceneDescriptionSessionId: v.optional(v.id("sceneDescriptionSessions")),
@@ -839,7 +837,6 @@ export default defineSchema({
       "generalConversationId",
       "mode",
     ])
-    .index("by_readingLabSessionId", ["readingLabSessionId"])
     .index("by_roleplaySessionId", ["roleplaySessionId"])
     .index("by_guidedLearningSessionId", ["guidedLearningSessionId"])
     .index("by_sceneDescriptionSessionId", ["sceneDescriptionSessionId"])
