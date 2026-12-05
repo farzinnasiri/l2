@@ -102,6 +102,10 @@ export const PHRASE_PACK_SAVE_SUGGESTIONS = [
   "Save all the phrases and let's practice.",
 ];
 
+function personalOrCatalog(personal: string[], catalog: string[]) {
+  return personal.length >= 2 ? personal : [...personal, ...catalog];
+}
+
 function dayNumber(localDate: string) {
   return Math.round(Date.parse(`${localDate}T00:00:00Z`) / 86_400_000);
 }
@@ -121,9 +125,7 @@ export function conversationStarters(
   const ofIntent = (intent: HomeChatSuggestionIntent) => catalog.filter((item) => item.intent === intent).map((item) => item.message);
   const lists: Record<HomeChatSuggestionIntent, string[]> = {
     prepare: ofIntent("prepare"),
-    explore: personal.length
-      ? [...personal, ...(startingFromZero ? [] : CONVERSATION_OPENERS[learningProfile.language])]
-      : ofIntent("explore"),
+    explore: personalOrCatalog([...personal, ...(startingFromZero ? [] : CONVERSATION_OPENERS[learningProfile.language])], ofIntent("explore")),
     practice: ofIntent("practice"),
   };
   const day = dayNumber(localDate);

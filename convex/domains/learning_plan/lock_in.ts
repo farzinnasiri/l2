@@ -1,4 +1,5 @@
-import { ConvexError } from "convex/values";
+import { ConvexError, type Infer } from "convex/values";
+import type { roleplayExerciseRefValidator } from "../../schemaValidators";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import {
@@ -41,6 +42,7 @@ import {
  */
 
 type DbCtx = Pick<QueryCtx, "db">;
+type RoleplayExerciseRef = Infer<typeof roleplayExerciseRefValidator>;
 
 /** Challenges made with L2 have keys like `custom_…`; authored ones never do. */
 export const CUSTOM_CHALLENGE_PREFIX = "custom_";
@@ -410,6 +412,19 @@ export async function lightenLockInDay(ctx: MutationCtx, learningProfileId: Id<"
     }
   }
   if (changed) await reconcileLearningPlanStatus(ctx, plan._id, now);
+}
+
+export async function bindChallengeExercise(
+  ctx: DbCtx,
+  learningProfileId: Id<"learningProfiles">,
+  exerciseRef: RoleplayExerciseRef | undefined,
+): Promise<RoleplayExerciseRef | undefined> {
+  if (!exerciseRef) return undefined;
+  const { challengeKey, edition, outcomeKey, criterionKey, variantKey, rubricVersion } = exerciseRef;
+  const ref = { challengeKey, edition, outcomeKey, criterionKey, variantKey, rubricVersion };
+  if (!challengeKey) return ref;
+  const agreement = await latestAgreementFor(ctx, learningProfileId, challengeKey);
+  return agreement && agreementStatusNow(agreement) === "active" ? { ...ref, agreementId: agreement._id } : ref;
 }
 
 /**

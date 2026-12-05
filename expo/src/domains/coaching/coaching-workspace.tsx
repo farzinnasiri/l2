@@ -319,8 +319,11 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       // Current card receipts use these IDs to identify the parent conversation.
       ?? (receipt.coachSessionId !== coachSessionId ? receipt.coachSessionId : undefined);
     if (resumeId) { openCardSession(resumeId, reading); return; }
+    const [route, query] = (receipt.route ?? '').split('?', 2);
+    const launchParams = new URLSearchParams(query);
+    const activity = launchParams.get('activity') ?? undefined;
 
-    if (launch?.kind === 'roleplay' && 'channel' in launch) {
+    if (launch?.kind === 'roleplay' && 'channel' in launch && !activity) {
       const outcome = 'outcomeKey' in launch && launch.outcomeKey ? authoredOutcomeByKey(launch.outcomeKey) : undefined;
       setCardSetup({
         kind: 'roleplay', title: roleplayChannelLabel[launch.channel ?? 'in_person'],
@@ -339,9 +342,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       return;
     }
     if (!receipt.route) return;
-    const [route, query] = receipt.route.split('?', 2);
-    const launchParams = new URLSearchParams(query);
-    const activity = launchParams.get('activity') ?? undefined;
     if (launch?.kind === 'reading') {
       router.push({ pathname: '/reading/[id]', params: { id: launch.readingId, activity } });
     } else if (route === '/practice' || route === '/life') {

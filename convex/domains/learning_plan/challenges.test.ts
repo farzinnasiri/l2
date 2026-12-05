@@ -9,7 +9,7 @@ import { api } from "../../_generated/api";
 import schema from "../../schema";
 import { UNIFIED_READING_BASIS_VERSION } from "./level_readiness";
 import { LEARNING_PLAN_POLICY_VERSION } from "./policy";
-import { recordLockInStepMet } from "./lock_in";
+import { bindChallengeExercise, recordLockInStepMet } from "./lock_in";
 import { isRoleplayStep } from "../../../shared/challenges/model";
 import { recordActivityEvidence } from "./activity_evidence";
 import { recordExamVerdict } from "./challenge_exam";
@@ -160,6 +160,25 @@ it("a late roleplay verdict counts only toward the attempt it was started in", a
   await verdict(undefined, roleplayStartedAt);
   expect(await lockIn()).toMatchObject({ status: "active", metCount: 0 });
   expect(await t.run((ctx) => ctx.db.query("challengeStepResults").collect())).toEqual([]);
+});
+
+it("binds a Challenge roleplay to the running attempt, whatever attempt the client names", async () => {
+  const { t, learner, learningProfileId, dated, start, ensureToday } = await lockInFixture();
+  await ensureToday();
+  await start();
+  const first = (await t.run((ctx) => ctx.db.query("planAgreements").unique()))!;
+  await learner.mutation(challenges.stop, { ...dated, challengeKey });
+  const step = roleplaySteps[0]!;
+  const ref = {
+    challengeKey, agreementId: first._id, edition: 1, outcomeKey: step.outcomeKey,
+    criterionKey: step.criterionKey, variantKey: step.variantKey, rubricVersion: step.rubricVersion,
+  };
+  expect(await t.run((ctx) => bindChallengeExercise(ctx, learningProfileId, ref))).not.toHaveProperty("agreementId");
+  vi.setSystemTime(now + 60_000);
+  await start();
+  const second = await t.run((ctx) => ctx.db.query("planAgreements").withIndex("by_learningProfileId_and_status", (q) =>
+    q.eq("learningProfileId", learningProfileId).eq("status", "active")).unique());
+  expect(await t.run((ctx) => bindChallengeExercise(ctx, learningProfileId, ref))).toMatchObject({ agreementId: second!._id });
 });
 
 it("hides a completed attempt once the Challenge was restarted and stopped", async () => {

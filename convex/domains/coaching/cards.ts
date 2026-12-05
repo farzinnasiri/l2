@@ -71,7 +71,7 @@ export async function proposeChallengeCard(
 ): Promise<ChatMessageCardV2> {
   if (offered.template !== "challenge_card") return offered;
   const owner = JSON.parse(offered.ownerRefJson) as ChallengeCardOwner;
-  if (owner.revisionId) return offered;
+  if (owner.revisionId && (await ctx.db.get(owner.revisionId))?.status === "proposed") return offered;
   const challenge = await offeredChallenge(ctx, learningProfile, offered);
   const now = Date.now();
   const { localDate, timeZone } = await advanceLearnerDay(ctx, learningProfile, now);

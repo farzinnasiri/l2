@@ -21,7 +21,7 @@ import { emitSuccess } from "../../platform/observability/wide_events";
 import { markCoachResultPersisted } from "../coach_access/claims";
 import { requireOwnedRoleplaySession } from "./sessions";
 import { requireOwnedCoachSession } from "../coaching/sessions";
-import { recordLockInStepMet } from "../learning_plan/lock_in";
+import { bindChallengeExercise, recordLockInStepMet } from "../learning_plan/lock_in";
 
 const ROLEPLAY_LIMITS = {
   defaultMessageLimit: 120,
@@ -153,8 +153,8 @@ const start = mutation({
     if (
       (args.channel !== undefined && args.channel !== channel)
       || (args.retryOfSessionId !== undefined && args.retryOfSessionId !== session.retryOfSessionId)
-      || (args.exerciseRef && Object.entries(args.exerciseRef).some(([key, value]) =>
-        session.exerciseRef?.[key as keyof NonNullable<typeof session.exerciseRef>] !== value))
+      || (args.exerciseRef && Object.entries(args.exerciseRef).some(([key, value]) => key !== "agreementId"
+        && session.exerciseRef?.[key as keyof NonNullable<typeof session.exerciseRef>] !== value))
       || (briefGoals && (briefGoals.length !== session.briefGoals?.length
         || briefGoals.some((goal, index) => goal !== session.briefGoals?.[index])))
     ) {
@@ -301,7 +301,7 @@ const createPending = internalMutation({
 
     const now = Date.now();
     const channel = args.channel ?? args.request.channel ?? "in_person";
-    const exerciseRef = args.exerciseRef ?? args.request.exerciseRef;
+    const exerciseRef = await bindChallengeExercise(ctx, learningProfile._id, args.exerciseRef ?? args.request.exerciseRef);
     const id = await ctx.db.insert("roleplaySessions", {
       learningProfileId: generalConversation.learningProfileId,
       chatSessionId: generalConversation._id,

@@ -205,6 +205,24 @@ test("inspect has no durable effect and the single offer survives retry before t
     card: { ...recovered.card, ownerRefJson: JSON.stringify({ challengeKey: challenge.challengeKey, edition: challenge.edition, revisionId: revisions[0]._id }) },
   }]);
   expect(await t.run((ctx) => ctx.db.query("planAgreements").collect())).toEqual([]);
+  const replayed = await learner.mutation(internal.domains.coaching.interface.appendTurn, {
+    coachSessionId, clientTurnId: turn.clientTurnId, expectedTurnCount: turn.expectedTurnCount,
+    learnerContent: "I want to practice at restaurants", coachContent: "Want to try this Challenge?",
+    coachUi: recovered.card,
+  });
+  expect(replayed.assistantMessage?._id).toBe(committed.assistantMessage?._id);
+  expect(await t.run((ctx) => ctx.db.query("planAgreementRevisions").collect())).toHaveLength(1);
+});
+
+test("an offer recovered with a proposal that is no longer open is proposed again when it publishes", async () => {
+  const { t, learner, learningProfileId, addCard } = await fixture();
+  const stale = await addCard(buildChallengeCard(challenge));
+  const staleRevisionId = stale.ui?.kind === "card_v2" ? JSON.parse(stale.ui.ownerRefJson).revisionId : undefined;
+  await t.run((ctx) => ctx.db.patch(staleRevisionId, { status: "withdrawn" }));
+  const republished = await addCard(stale.ui?.kind === "card_v2" ? stale.ui : buildChallengeCard(challenge));
+  expect(await learner.mutation(api.domains.coaching.interface.applyCardAction, {
+    learningProfileId, messageId: republished._id, expectedCardRevision: 1, action: "primary", submissionId: "fresh",
+  })).toMatchObject({ status: "applied" });
 });
 
 test("a staged Challenge offer whose turn loses leaves the visible card working", async () => {
