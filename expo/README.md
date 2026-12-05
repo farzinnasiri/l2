@@ -38,7 +38,6 @@ the selected bundle identity and URL scheme.
 
 Host the server and client export on the same HTTPS origin. The manifest and
 service worker use root URLs. The worker caches public build assets and an
-offline page. Protected documents remain network responses. Configure the
-public VAPID key to enroll in browser appointment notifications.
+offline page. Protected documents remain network responses.
 
 [Migration and release checks](../docs/architecture/expo-migration.md)

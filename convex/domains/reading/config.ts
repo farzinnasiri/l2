@@ -152,7 +152,6 @@ export const READING_CONFIG = {
     // =========================================================================
     collections: {
         readings: "digestItems",
-        generationLog: "digestLogs",
     },
 } as const;
 

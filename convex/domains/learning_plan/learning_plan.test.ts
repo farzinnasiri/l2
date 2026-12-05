@@ -36,7 +36,6 @@ function learningPlanState(
     freshTerms: 6,
     hardTerms: 4,
     completedReadingCount: 2,
-    unreadReadings: [{ id: "reading-1", title: "At the office", topic: "work" }],
     consumedReadingCount: 1,
     reviewedRoleplayCount: 1,
     daysSinceInput: 2,

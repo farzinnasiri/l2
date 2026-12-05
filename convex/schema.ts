@@ -637,29 +637,6 @@ export default defineSchema({
       "generatedForDate",
     ]),
 
-  digestLogs: defineTable({
-    learningProfileId: v.id("learningProfiles"),
-    date: v.string(),
-    generatedCount: v.number(),
-    generatedItemIds: v.optional(v.array(v.id("digestItems"))),
-    triggeredAt: v.number(),
-    status: v.optional(
-      v.union(
-        v.literal("running"),
-        v.literal("complete"),
-        v.literal("failed"),
-        v.literal("skipped"),
-      ),
-    ),
-    requestedCount: v.optional(v.number()),
-    attemptCount: v.optional(v.number()),
-    error: v.optional(v.string()),
-    completedAt: v.optional(v.number()),
-  }).index("by_learningProfileId_and_date", ["learningProfileId", "date"]),
-
-
-
-
   masteryPlans: defineTable({
     learningProfileId: v.id("learningProfiles"),
     language: languageValidator,

@@ -117,10 +117,10 @@ Done:
 
 - `src/` is gone; every live module lives in `convex/`, `expo/` or `shared/`, and `make check` runs the boundary lint.
 - Practice partners are gone, code and dev data.
-- One learner clock: every reader takes the Learning Profile's time zone (`learnerTimeZone`, stored as `budgetTimeZone`). Profiles without one were backfilled from their Coach Schedule or latest plan.
+- One learner clock on the server: every backend reader takes the Learning Profile's time zone (`learnerTimeZone`, stored as `budgetTimeZone`). Profiles without one were backfilled from their Coach Schedule or latest plan. Today and Home still pass the device's local date; removing client-supplied time is stop 1.
 - Daily Delivery, calendar-gated access, Coach Schedule, appointments and their reminders, `coachBriefs` and the idle crons are deleted, with their tables, fields and flags. `coachAccess.getStatus` keeps its shape for one release and returns nulls for the schedule fields.
 
-Left for later stops: the comment sweep (its own change), and the coach policy settings that still carry schedule-era knobs (`appointmentMissionCounts`, slot and reminder limits) because they are stored in `coachPolicyDefinitions`.
+Left for later stops: client-supplied dates (stop 1), the comment sweep (its own change), and the coach policy settings that still carry schedule-era knobs (`appointmentMissionCounts`, slot and reminder limits) because they are stored in `coachPolicyDefinitions`.
 
 ## Decisions still in the wrong place
 

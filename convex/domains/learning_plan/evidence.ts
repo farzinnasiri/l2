@@ -188,7 +188,6 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     hardTerms: activeTerms.filter(
       (term) => term.reviewCount >= 2 && term.status <= 2,
     ).length,
-    unreadReadings: [],
     consumedReadingCount: history.readingLabPieces.filter(
       (item) => item.consumedAt,
     ).length,

@@ -64,59 +64,6 @@ export async function unreadReadings(
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 
-export async function currentDailyDeliveryState(
-  ctx: ReadingStoreCtx,
-  learningProfileId: LearningProfileId,
-  timezoneOffsetMinutes = 0,
-) {
-  const today = localDateString(timezoneOffsetMinutes);
-  const unread = await unreadReadings(ctx, learningProfileId);
-  const hasStale = unread.some((reading) => reading.generatedForDate < today);
-  const log = await ctx.db
-    .query("digestLogs")
-    .withIndex("by_learningProfileId_and_date", (q) =>
-      q.eq("learningProfileId", learningProfileId).eq("date", today),
-    )
-    .unique();
-  return { today, unread, hasStale, generatedCount: log?.generatedCount ?? 0, log };
-}
-
-export type DailyReadingInput = Pick<
-  Doc<"digestItems">,
-  "title" | "topic" | "paragraphs" | "generatedForDate"
-> & Pick<Doc<"digestItems">, "hook" | "medium" | "sources" | "meta">;
-
-export async function insertDailyReading(
-  ctx: MutationCtx,
-  learningProfileId: LearningProfileId,
-  input: DailyReadingInput,
-) {
-  const stats = readingWordStats(input.paragraphs);
-  const id = await ctx.db.insert("digestItems", {
-    learningProfileId,
-    title: input.title,
-    topic: input.topic,
-    hook: input.hook,
-    medium: input.medium,
-    sources: input.sources,
-    paragraphs: input.paragraphs,
-    meta: input.meta,
-    origin: "daily",
-    wordCount: stats.wordCount,
-    estimatedReadTime: stats.estimatedReadTime,
-    status: "unread",
-    readProgress: 0,
-    currentSentenceIndex: 0,
-    isBookmarked: false,
-    isDeleted: false,
-    generatedForDate: input.generatedForDate,
-    lastReadAt: null,
-    completedAt: null,
-    createdAt: Date.now(),
-  });
-  return await ctx.db.get(id);
-}
-
 export async function insertImportedReading(
   ctx: MutationCtx,
   input: {

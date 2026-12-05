@@ -28,7 +28,6 @@ export type LearningPlanState = {
   freshTerms: number;
   hardTerms: number;
   completedReadingCount: number;
-  unreadReadings: Array<{ id: string; title: string; topic: string }>;
   consumedReadingCount: number;
   reviewedRoleplayCount: number;
   daysSinceInput: number | null;

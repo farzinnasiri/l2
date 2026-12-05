@@ -254,22 +254,6 @@ export function buildCandidates(input: LearningPlanState, options: {
     });
   }
 
-  const unread = input.unreadReadings[0];
-  if (unread) {
-    candidates.push({
-      activityId: "digest_unread",
-      family: "input",
-      title: `Read “${unread.title}”`,
-      detail: "Finish this one before starting another.",
-      reasonCode: "digest_waiting",
-      launch: { kind: "reading", readingId: unread.id },
-      availability: "anytime",
-      need: bounded((input.daysSinceInput ?? 4) / 4),
-      urgency: 0.9,
-      ...common(input, "digest_unread", "input", "reading"),
-    });
-  }
-
   candidates.push({
     activityId: "reading_goal_domain",
     family: "input",
@@ -287,7 +271,7 @@ export function buildCandidates(input: LearningPlanState, options: {
     },
     availability: "coach_window",
     need: bounded((input.daysSinceInput ?? 5) / 5),
-    urgency: input.unreadReadings.length ? 0.35 : 0.7,
+    urgency: 0.7,
     ...common(input, "reading_goal_domain", "input", "reading_lab"),
   });
 
