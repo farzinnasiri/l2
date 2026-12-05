@@ -130,6 +130,7 @@ Done:
 - Public functions no longer read a client date, time zone or `presentationNow`. They still accept them, ignored, for one release (`legacyClientClockArgs`); drop them after that.
 
 - Actors: `convex/domains/learning_profile/actor.ts` has `Actor = learner | l2(runId) | system(trigger)` and `actorLearningProfile`. Challenges list and lookup are one operation each; the public query calls them as the learner, and L2's chat tools call `l2ListChallenges`, `l2GetChallenge` and `l2ListOpenActivities` with the l2 actor, so they no longer need the learner's sign-in. The `*ForHarness` copies are gone.
+- The function-spec check (`convex/function_spec.test.ts`, part of `make check`) fails on a public argument carrying the caller's clock, unless it is an optional legacy one, and on a screen-named public function. Its allow list names each exception and the stop that removes it. The exam now takes the learner's time zone too.
 - A timed access grant schedules a rewrite of the coach entitlement at its expiry, so Coach Access subscriptions see the change without the app re-asking.
 
 Left in stop 1: speaking still takes `refreshMinute` because its budget counts seconds; the Home greeting and the Challenge end-date preview still use the device clock (client decisions below).

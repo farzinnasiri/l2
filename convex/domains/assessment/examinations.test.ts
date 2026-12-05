@@ -43,7 +43,6 @@ async function learner(level: 0 | 1 | 2 = 0) {
   });
   const id = await owner.mutation(privateExam.begin, {
     learningProfileId: profileId,
-    timeZone: "Europe/Rome",
   });
   return { t, owner, profileId, id };
 }
@@ -98,7 +97,6 @@ describe("saved Italian examinations", () => {
     expect(
       await owner.mutation(privateExam.begin, {
         learningProfileId: profileId,
-        timeZone: "Europe/Rome",
       }),
     ).toBe(id);
     const resumed = await owner.query(publicExam.get, { examinationId: id });
@@ -172,13 +170,11 @@ describe("saved Italian examinations", () => {
     await expect(
       owner.mutation(privateExam.begin, {
         learningProfileId: profileId,
-        timeZone: "Europe/Rome",
       }),
     ).rejects.toThrow();
     vi.setSystemTime(NOW + WEEK);
     const next = await owner.mutation(privateExam.begin, {
       learningProfileId: profileId,
-      timeZone: "Europe/Rome",
     });
     expect(next).not.toBe(id);
     expect(
@@ -258,7 +254,6 @@ describe("saved Italian examinations", () => {
     vi.setSystemTime(NOW + WEEK);
     const next = await owner.mutation(privateExam.begin, {
       learningProfileId: profileId,
-      timeZone: "Europe/Rome",
     });
     await owner.mutation(publicExam.submit, { examinationId: next });
     const admitted = await t.query(privateExam.readPrivate, {

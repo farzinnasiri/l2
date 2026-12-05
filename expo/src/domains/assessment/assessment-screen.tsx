@@ -127,7 +127,7 @@ function ExaminationSetup({ learningProfileId, autoStart }: {
     setError("");
     try {
       if (restart) await abandon({ examinationId: restart });
-      const id = await start({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" });
+      const id = await start({});
       open(id);
     } catch (error) {
       setError(examinationError(error, "Could not start your Examination. Try again."));

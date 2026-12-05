@@ -22,6 +22,7 @@ import {
 import { publicTask, selectExamTasks } from "./bank";
 import { reviewValidator } from "./validators";
 import { resolveCoachEntitlement } from "../coach_access/policy";
+import { learnerTimeZone } from "../learning_profile/clock";
 
 type ReadCtx = QueryCtx | MutationCtx;
 const examArgs = { examinationId: v.id("examinations") };
@@ -150,7 +151,7 @@ export const availability = query({
 });
 
 export const begin = internalMutation({
-  args: { learningProfileId: v.id("learningProfiles"), timeZone: v.string() },
+  args: { learningProfileId: v.id("learningProfiles") },
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(
       ctx,
@@ -158,8 +159,6 @@ export const begin = internalMutation({
     );
     if (learningProfile.language !== "it")
       throw new ConvexError("Level checks are available for Italian.");
-    if (args.timeZone.length > 80) throw new ConvexError("Invalid time zone.");
-    localDateAt(Date.now(), args.timeZone);
     const { active, nextAvailableAt } = await eligibility(
       ctx,
       learningProfile._id,
@@ -186,7 +185,7 @@ export const begin = internalMutation({
       learningProfileId: learningProfile._id,
       startingLevel,
       tasks,
-      timeZone: args.timeZone,
+      timeZone: learnerTimeZone(learningProfile),
       policyVersion: ASSESSMENT_POLICY.version,
       status: "active",
       startedAt: now,
