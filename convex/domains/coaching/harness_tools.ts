@@ -179,10 +179,9 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
           }
           case "challenge": {
             const challenges = FEATURES.REAL_WORLD_CHALLENGES_ENABLED
-              ? await ctx.runQuery(internal.domains.learning_plan.challenges_interface.l2ListChallenges, { actor })
+              ? await ctx.runQuery(internal.domains.learning_plan.challenges_interface.l2ListChallenges, { actor, challengeKey: request.key ?? undefined })
               : [];
             const candidates = challenges
-              .filter((item) => !request.key || item.challengeKey === request.key)
               .map(({ challengeKey, edition, title, summary, days, dailyMinutes, custom, status }) => ({
                 challengeKey, edition, title, summary, days, dailyMinutes, custom, running: status === "active",
               }))

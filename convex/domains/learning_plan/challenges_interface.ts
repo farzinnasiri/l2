@@ -154,8 +154,10 @@ async function view(
   };
 }
 
-async function challengeSummaries(ctx: QueryCtx, learningProfile: Doc<"learningProfiles">) {
-  return await Promise.all((await lockInChallenges(ctx, learningProfile)).map(async (challenge) => {
+async function challengeSummaries(ctx: QueryCtx, learningProfile: Doc<"learningProfiles">, onlyKey?: string) {
+  const challenges = (await lockInChallenges(ctx, learningProfile))
+    .filter((challenge) => onlyKey === undefined || challenge.challengeKey === onlyKey);
+  return await Promise.all(challenges.map(async (challenge) => {
     const enrollment = await challengeEnrollment(ctx, learningProfile._id, challenge.challengeKey);
     const owned = enrollment && await enrollmentChallenge(ctx, enrollment);
     return {
@@ -195,10 +197,10 @@ export const listChallenges = query({
 });
 
 export const l2ListChallenges = internalQuery({
-  args: { actor: l2ActorValidator },
+  args: { actor: l2ActorValidator, challengeKey: v.optional(v.string()) },
   returns: v.array(challengeSummary),
-  handler: async (ctx, { actor }) => challengeSummaries(
-    ctx, await actorLearningProfile(ctx, actor, actor.learningProfileId),
+  handler: async (ctx, { actor, challengeKey }) => challengeSummaries(
+    ctx, await actorLearningProfile(ctx, actor, actor.learningProfileId), challengeKey,
   ),
 });
 

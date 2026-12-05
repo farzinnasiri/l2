@@ -1,19 +1,15 @@
 /// <reference types="vite/client" />
 
 import { convexTest } from "convex-test";
-import { expect, it, vi } from "vitest";
-import { api, internal } from "./_generated/api";
+import { afterEach, expect, it, vi } from "vitest";
+import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import type { ActionCtx } from "./_generated/server";
 import schema from "./schema";
-import { structuredOutput, textOutput } from "./platform/ai/service";
-import { buildHarnessTools, l2TurnActor, recoverHarnessTurn } from "./domains/coaching/harness_tools";
+import * as aiService from "./platform/ai/service";
+import * as recall from "./domains/coaching/recall/retrieval";
 
-vi.mock("./platform/ai/service", () => ({
-  structuredOutput: vi.fn(),
-  textOutput: vi.fn(),
-  generateSpeechFile: vi.fn(),
-}));
+afterEach(() => { vi.restoreAllMocks(); });
+
 
 const modules = import.meta.glob("/convex/**/*.*s");
 
@@ -64,23 +60,20 @@ it("runs the learner's core path with no UI", async () => {
 
   const chat = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
   const coachSessionId = chat.id as Id<"coachSessions">;
-  const generalConversationId = (await t.run(async (ctx) => (await ctx.db.get(coachSessionId))!.generalConversationId))!;
-  const turnCount = (await t.run(async (ctx) => (await ctx.db.get(generalConversationId))!.turnCount));
-  const turn = { generalConversationId, clientTurnId: "headless-turn", requestFingerprint: "headless", expectedTurnCount: turnCount };
-  const l2Ctx = { runQuery: t.query, runMutation: t.mutation } as unknown as Pick<ActionCtx, "runQuery" | "runMutation">;
-  const [, offer] = buildHarnessTools({
-    ctx: l2Ctx, learningProfile: { _id: learningProfileId, language: "it" }, activeFocus: null, focusChunks: [],
-    history: [], learnerMessage: "Can I practise ordering a coffee?", turn, recovered: null, onOffer: () => {},
-    generatePack: async () => { throw new Error("No pack in this path"); },
-    draftChallenge: async () => { throw new Error("No custom Challenge in this path"); },
+  const generalConversationId = chat.generalConversationId as Id<"chatSessions">;
+  vi.spyOn(recall, "retrieveConversationRecall").mockResolvedValue({
+    excerpts: [],
+    diagnostics: { status: "skipped", retrieval: "none", lexicalCandidates: 0, vectorCandidates: 0, excerptCount: 0, characters: 0, embeddingFailed: false },
   });
-  expect(await offer.execute({ kind: "roleplay", channel: "in_person", situation: "Order a coffee at a busy bar" }))
-    .toMatchObject({ offered: "session_launch" });
-  const staged = await recoverHarnessTurn(l2Ctx, l2TurnActor(learningProfileId, turn), turn);
-  if (staged?.kind !== "offer") throw new Error("L2 did not stage its offer");
-  await learner.mutation(internal.domains.coaching.interface.appendTurn, {
-    coachSessionId, clientTurnId: turn.clientTurnId, expectedTurnCount: turnCount,
-    learnerContent: "Can I practise ordering a coffee?", coachContent: "Let's try it at the bar.", coachUi: staged.card,
+  vi.spyOn(aiService, "conversationToolOutput").mockImplementation(async (_schema, _prompt, tools) => {
+    const offer = tools.find((tool) => tool.name === "offer");
+    if (!offer) throw new Error("L2 has no offer tool in this turn");
+    expect(await offer.execute({ request: { kind: "roleplay", channel: "in_person", situation: "Order a coffee at a busy bar" } }))
+      .toMatchObject({ offered: "session_launch" });
+    return { move: { kind: "react", note: "Offer the bar roleplay" }, bubbles: ["Let's try it at the bar."], expression: null, suggestions: null };
+  });
+  await learner.action(api.domains.coaching.actions_interface.sendTurn, {
+    coachSessionId, clientTurnId: "headless-turn", expectedTurnCount: 0, content: "Can I practise ordering a coffee?",
   });
 
   const [card] = await learner.query(api.domains.coaching.interface.getConversationCards, { learningProfileId, generalConversationId });
@@ -93,8 +86,8 @@ it("runs the learner's core path with no UI", async () => {
     launch: { kind: "roleplay"; channel: "in_person"; situation: string }; clientRequestId: string; coachSessionId: Id<"coachSessions">;
   };
 
-  vi.mocked(structuredOutput).mockResolvedValueOnce(scenario);
-  vi.mocked(textOutput).mockResolvedValueOnce("You are Marta, a quick barista.");
+  vi.spyOn(aiService, "structuredOutput").mockResolvedValueOnce(scenario);
+  vi.spyOn(aiService, "textOutput").mockResolvedValueOnce("You are Marta, a quick barista.");
   const prepared = await learner.action(api.domains.roleplay.actions_interface.generateScenario, {
     coachSessionId: receipt.coachSessionId, situation: receipt.launch.situation, channel: receipt.launch.channel,
     pressure: "realistic", difficulty: "adaptive", castMode: "one", clientRequestId: receipt.clientRequestId,
