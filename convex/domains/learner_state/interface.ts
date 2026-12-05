@@ -4,6 +4,7 @@ import type { Id } from "../../_generated/dataModel";
 import { collectLearningPlanState } from "../learning_plan/evidence";
 import { localDateAt } from "../../platform/time/local_calendar";
 import { deriveLearnerState } from "./snapshot";
+import { learnerTimeZone } from "../learning_profile/clock";
 
 export async function learnerStateSnapshot(ctx: QueryCtx, input: {
   learningProfileId: Id<"learningProfiles">;
@@ -15,7 +16,7 @@ export async function learnerStateSnapshot(ctx: QueryCtx, input: {
   const schedule = await ctx.db.query("coachSchedules")
     .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", input.learningProfileId))
     .unique();
-  const timeZone = input.timeZone ?? schedule?.timeZone ?? "UTC";
+  const timeZone = input.timeZone ?? learnerTimeZone(profile);
   const [state, attendedAppointments, missedAppointments] = await Promise.all([
     collectLearningPlanState(ctx, {
       userId: profile.userId,

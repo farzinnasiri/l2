@@ -48,6 +48,7 @@ import {
   type SpeakingTranscriptFragment,
   type SpeakingVoice,
 } from "./model";
+import { learnerTimeZone } from "../learning_profile/clock";
 
 type ReadCtx = QueryCtx | MutationCtx;
 
@@ -154,7 +155,7 @@ export async function speakingAvailability(
     return { enabled: true, canStart: false, reason: "no_schedule" as const };
   }
   const now = Date.now();
-  const timeZone = (calendarGated ? undefined : learningProfile.budgetTimeZone) ?? schedule?.timeZone ?? "UTC";
+  const timeZone = calendarGated ? schedule?.timeZone ?? "UTC" : learnerTimeZone(learningProfile);
   const [appointment, nextAppointment, budget, active] = await Promise.all([
     calendarGated ? activeCoachAppointment(ctx, learningProfile._id, now) : null,
     calendarGated ? nextCoachAppointment(ctx, learningProfile._id, now) : null,
@@ -274,7 +275,7 @@ export async function admitSpeakingSession(
     ? await activeCoachAppointment(ctx, learningProfile._id, now)
     : null;
   if (calendarGated && (!schedule || !appointment)) fail(schedule ? "SPEAKING_APPOINTMENT_REQUIRED" : "SPEAKING_SCHEDULE_REQUIRED");
-  const timeZone = (calendarGated ? undefined : learningProfile.budgetTimeZone) ?? schedule?.timeZone ?? "UTC";
+  const timeZone = calendarGated ? schedule?.timeZone ?? "UTC" : learnerTimeZone(learningProfile);
   const learningActivity = await resolveSpeakingLearningActivity(
     ctx,
     learningProfile._id,
@@ -294,9 +295,6 @@ export async function admitSpeakingSession(
     now,
   });
   if (reservation.kind === "denied") fail(reservation.code);
-  if (!calendarGated && !learningProfile.budgetTimeZone) {
-    await ctx.db.patch(learningProfile._id, { budgetTimeZone: timeZone });
-  }
   const conversationCutoffAt = now + Math.min(
     reservation.reservedSeconds,
     recommendedSeconds,

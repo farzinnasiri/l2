@@ -12,6 +12,7 @@ import type {
 } from "../vocabulary/phrase_pack";
 import { assertTimeZone, localDateAt } from "../../platform/time/local_calendar";
 import { latestChallenge, startLockIn } from "../learning_plan/lock_in";
+import { learnerTimeZone } from "../learning_profile/clock";
 
 type CardFields = Pick<ChatMessageCardV2, "template" | "title" | "subtitle" | "expectedOwnerRevision">;
 
@@ -217,10 +218,7 @@ export async function applyCardActionImpl(
         if (definition?.edition !== edition || definition.language !== learningProfile.language) {
           return { status: "owner_changed" };
         }
-        const timeZone = args.timeZone ? assertTimeZone(args.timeZone)
-          : (await ctx.db.query("masteryPlans")
-            .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", learningProfile._id))
-            .order("desc").first())?.timeZone ?? learningProfile.budgetTimeZone ?? "UTC";
+        const timeZone = args.timeZone ? assertTimeZone(args.timeZone) : learnerTimeZone(learningProfile);
         const started = await startLockIn(ctx, {
           learningProfile, challengeKey, localDate: localDateAt(now, timeZone), timeZone, now,
         });

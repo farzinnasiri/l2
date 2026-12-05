@@ -26,6 +26,7 @@ import {
   rebaseExaminationProgress,
   UNIFIED_READING_BASIS_VERSION,
 } from "./level_readiness";
+import { learnerTimeZone } from "../learning_profile/clock";
 
 export type { ActivityEvidenceSnapshot } from "./activity_history";
 
@@ -160,8 +161,7 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     && (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED || schedule?.status === "active")
     ? await speakingBudgetProjection(ctx, {
         user,
-        timeZone: (FEATURES.CALENDAR_GATED_ACCESS_ENABLED ? undefined : profile.budgetTimeZone)
-          ?? schedule?.timeZone ?? "UTC",
+        timeZone: FEATURES.CALENDAR_GATED_ACCESS_ENABLED ? schedule?.timeZone ?? "UTC" : learnerTimeZone(profile),
         now: input.now,
       })
     : null;

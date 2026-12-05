@@ -23,13 +23,14 @@ import {
   readingLabWordStats,
   requireOwnedReadingLabSession,
 } from "./lab_session";
+import { learnerTimeZone } from "../learning_profile/clock";
 
 const NEWS_DAILY_LIMIT = 3;
 const LAB_STATUSES = ["queued", "planning", "drafting", "reviewing", "structuring", "ready", "failed"] as const;
 
-function readingLabNewsTimeZone(timeZone: string | undefined) {
+function readingLabNewsTimeZone(timeZone: string) {
   try {
-    return assertTimeZone(timeZone ?? "UTC");
+    return assertTimeZone(timeZone);
   } catch {
     return "UTC";
   }
@@ -249,10 +250,7 @@ const createPending = internalMutation({
     const request = { ...args.request };
     let newsLocalMidnight: number | undefined;
     if (request.topicSource === "news") {
-      const schedule = learningProfile.budgetTimeZone ? null : await ctx.db.query("coachSchedules")
-        .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfile._id))
-        .unique();
-      const timeZone = readingLabNewsTimeZone(learningProfile.budgetTimeZone ?? schedule?.timeZone);
+      const timeZone = readingLabNewsTimeZone(learnerTimeZone(learningProfile));
       const localDate = localDateAt(now, timeZone);
       const dayStart = instantForLocal(localDate, 0, timeZone);
       const attempts = await Promise.all(LAB_STATUSES.map((status) => ctx.db

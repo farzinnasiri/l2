@@ -15,6 +15,7 @@ import { recordPreferenceSignal } from "./preferences";
 import { invalidateCoachBrief } from "../coaching/briefs";
 import { isLockInActivity } from "./challenges/lock_in";
 import { recordLockInPartDone } from "./lock_in";
+import { learnerTimeZone } from "../learning_profile/clock";
 
 type EvidenceAttribution = Doc<"activityEvidence">["attribution"];
 
@@ -121,11 +122,7 @@ export async function recordActivityEvidence(
     : activity
       ? "reconciled"
       : "unplanned";
-  const timeZone = input.timeZone ?? plan?.timeZone
-    ?? (await ctx.db.query("coachSchedules")
-      .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", input.learningProfileId))
-      .unique())?.timeZone
-    ?? "UTC";
+  const timeZone = input.timeZone ?? plan?.timeZone ?? learnerTimeZone(profile);
   const now = Date.now();
   const evidenceId = await ctx.db.insert("activityEvidence", {
     learningProfileId: input.learningProfileId,

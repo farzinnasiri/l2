@@ -27,6 +27,7 @@ import { UNIFIED_READING_BASIS_VERSION } from "./level_readiness";
 import { speakingAvailability } from "../speaking/sessions";
 import { reconcileLearningPlanStatus } from "./plan_status";
 import { activeLockIn, ensureLockInDay } from "./lock_in";
+import { learnerTimeZone } from "../learning_profile/clock";
 
 /** Between lock-ins the day is maintenance: about half an hour, Everyday 1000 included. */
 export const MAINTENANCE_MINUTES = 30;
@@ -430,19 +431,13 @@ const ensureForPreparation = internalMutation({
     if (!learningProfile || learningProfile.setupStatus !== "completed") return null;
     const user = await ctx.db.get(learningProfile.userId);
     if (!user) return null;
-    const schedule = await ctx.db.query("coachSchedules")
-      .withIndex("by_learningProfileId", (q) =>
-        q.eq("learningProfileId", learningProfile._id),
-      )
-      .unique();
     const preparation = await ctx.db
       .query("learningProfilePreparations")
       .withIndex("by_learningProfileId", (q) =>
         q.eq("learningProfileId", learningProfile._id),
       )
       .unique();
-    const timeZone = (FEATURES.CALENDAR_GATED_ACCESS_ENABLED ? undefined : learningProfile.budgetTimeZone)
-      ?? schedule?.timeZone ?? "UTC";
+    const timeZone = learnerTimeZone(learningProfile);
     return await ensureLearningPlan(ctx, {
       userId: user._id,
       learningProfile,

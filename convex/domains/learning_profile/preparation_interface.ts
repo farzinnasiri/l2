@@ -19,6 +19,7 @@ import {
 } from "./preparation";
 import { localDateAt } from "../../platform/time/local_calendar";
 import { desiredLanguageSelfForCompletedProfile } from "./desired_language_self";
+import { learnerTimeZone } from "./clock";
 
 const PREPARATION_WITHOUT_READINGS = 2;
 
@@ -216,19 +217,13 @@ const claim = internalMutation({
       return { shouldRun: false as const, reason: "attempts_exhausted" };
     }
 
-    const [terms, schedule, accessPlanKey] = await Promise.all([
+    const [terms, accessPlanKey] = await Promise.all([
       ctx.db
         .query("terms")
         .withIndex("by_learningProfileId_and_createdAt", (q) =>
           q.eq("learningProfileId", learningProfile._id),
         )
         .take(500),
-      FEATURES.DAILY_DELIVERY_ENABLED ? ctx.db
-        .query("coachSchedules")
-        .withIndex("by_learningProfileId", (q) =>
-          q.eq("learningProfileId", learningProfile._id),
-        )
-        .unique() : null,
       assignedAccessPlanKey(ctx, user._id),
     ]);
     const attemptCount = preparation.attemptCount + 1;
@@ -253,7 +248,7 @@ const claim = internalMutation({
       termsPrepared: preparation.generatedTermCount >= preparation.requestedTermCount,
       generatedTermCount: preparation.generatedTermCount,
       existingTerms: terms.filter((term) => !term.isArchived).map((term) => term.term),
-      localDate: localDateAt(now, schedule?.timeZone ?? "UTC"),
+      localDate: localDateAt(now, learnerTimeZone(learningProfile)),
       profile: {
         learningProfileId: learningProfile._id,
         learningLanguage: learningProfile.language,
