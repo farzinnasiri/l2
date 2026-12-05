@@ -13,6 +13,7 @@ import {
 import { advanceLearnerDay, learnerDay, legacyClientClockArgs } from "../learning_profile/clock";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
+import { actorLearningProfile, l2ActorValidator, learnerActor } from "../learning_profile/actor";
 import { liveLearningPlanActivities } from "./activities";
 import { ensureLearningPlan } from "./interface";
 import { customChallengeValidator, withoutAuthoringFields } from "./challenge_validators";
@@ -39,6 +40,7 @@ const status = v.union(v.literal("active"), v.literal("completed"), v.literal("e
 
 const challengeSummary = v.object({
   challengeKey: v.string(),
+  edition: v.number(),
   title: v.string(),
   outcome: v.string(),
   summary: v.string(),
@@ -152,34 +154,64 @@ async function view(
   };
 }
 
-/** The Challenges a learner can lock in to, with their current attempt. */
+/** The Challenges this profile can lock in to, with their current attempt. */
+async function challengeSummaries(ctx: QueryCtx, learningProfile: Doc<"learningProfiles">) {
+  return await Promise.all((await lockInChallenges(ctx, learningProfile)).map(async (challenge) => {
+    const enrollment = await challengeEnrollment(ctx, learningProfile._id, challenge.challengeKey);
+    const owned = enrollment && await enrollmentChallenge(ctx, enrollment);
+    return {
+      challengeKey: challenge.challengeKey,
+      edition: challenge.edition,
+      title: challenge.title,
+      outcome: challenge.outcome,
+      summary: challenge.summary,
+      days: challenge.days,
+      dailyMinutes: challenge.dailyMinutes,
+      stepCount: challenge.steps.length,
+      status: enrollment && owned ? enrollmentStatus(enrollment) : "available" as const,
+      metCount: enrollment && owned ? (await metStepKeys(ctx, enrollment, owned)).size : 0,
+      endsOn: enrollment?.endsOn ?? null,
+      custom: isCustomChallengeKey(challenge.challengeKey),
+      finale: challenge.finale?.title ?? null,
+      category: challenge.category ?? "roleplay",
+      level: challenge.level ?? null,
+      endsWithExam: challenge.steps.some((step) => step.kind === "exam"),
+    };
+  }));
+}
+
+/** A Challenge this profile can see, authored or made with L2, without its authoring fields. */
+async function visibleChallenge(ctx: QueryCtx, learningProfile: Doc<"learningProfiles">, challengeKey: string) {
+  const challenge = await latestChallenge(ctx, learningProfile, challengeKey);
+  if (!challenge) return null;
+  const { steps, ...rest } = challenge;
+  return { ...rest, steps: steps.map(withoutAuthoringFields) };
+}
+
 export const listChallenges = query({
   args: dateArgs,
   returns: v.array(challengeSummary),
-  handler: async (ctx, args) => {
-    const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    return await Promise.all((await lockInChallenges(ctx, learningProfile)).map(async (challenge) => {
-      const enrollment = await challengeEnrollment(ctx, learningProfile._id, challenge.challengeKey);
-      const owned = enrollment && await enrollmentChallenge(ctx, enrollment);
-      return {
-        challengeKey: challenge.challengeKey,
-        title: challenge.title,
-        outcome: challenge.outcome,
-        summary: challenge.summary,
-        days: challenge.days,
-        dailyMinutes: challenge.dailyMinutes,
-        stepCount: challenge.steps.length,
-        status: enrollment && owned ? enrollmentStatus(enrollment) : "available" as const,
-        metCount: enrollment && owned ? (await metStepKeys(ctx, enrollment, owned)).size : 0,
-        endsOn: enrollment?.endsOn ?? null,
-        custom: isCustomChallengeKey(challenge.challengeKey),
-        finale: challenge.finale?.title ?? null,
-        category: challenge.category ?? "roleplay",
-        level: challenge.level ?? null,
-        endsWithExam: challenge.steps.some((step) => step.kind === "exam"),
-      };
-    }));
-  },
+  handler: async (ctx, args) => challengeSummaries(
+    ctx, await actorLearningProfile(ctx, await learnerActor(ctx), args.learningProfileId),
+  ),
+});
+
+/** L2 inside a run: the Challenges it can offer in chat. */
+export const l2ListChallenges = internalQuery({
+  args: { actor: l2ActorValidator },
+  returns: v.array(challengeSummary),
+  handler: async (ctx, { actor }) => challengeSummaries(
+    ctx, await actorLearningProfile(ctx, actor, actor.learningProfileId),
+  ),
+});
+
+/** L2 inside a run: one Challenge, to put on a chat card. */
+export const l2GetChallenge = internalQuery({
+  args: { actor: l2ActorValidator, challengeKey: v.string() },
+  returns: v.union(customChallengeValidator, v.null()),
+  handler: async (ctx, { actor, challengeKey }) => visibleChallenge(
+    ctx, await actorLearningProfile(ctx, actor, actor.learningProfileId), challengeKey,
+  ),
 });
 
 /** The active lock-in, or the one that most recently finished, for Plan and Home. */
@@ -361,41 +393,5 @@ export const saveCustomDraft = internalMutation({
       request: args.request, challenge: args.challenge, createdAt: now, updatedAt: now,
     });
     return null;
-  },
-});
-
-/** A Challenge this learner can see, authored or made with L2, for chat cards. */
-export const getForHarness = internalQuery({
-  args: { learningProfileId: v.id("learningProfiles"), challengeKey: v.string() },
-  returns: v.union(customChallengeValidator, v.null()),
-  handler: async (ctx, args) => {
-    const learningProfile = await ctx.db.get(args.learningProfileId);
-    if (!learningProfile) return null;
-    const challenge = await latestChallenge(ctx, learningProfile, args.challengeKey);
-    if (!challenge) return null;
-    const { steps, ...rest } = challenge;
-    return { ...rest, steps: steps.map(withoutAuthoringFields) };
-  },
-});
-
-/** The Challenges L2 can offer in chat: the running one first. */
-export const listForHarness = internalQuery({
-  args: { learningProfileId: v.id("learningProfiles") },
-  returns: v.array(v.object({
-    challengeKey: v.string(), edition: v.number(), title: v.string(), summary: v.string(),
-    days: v.number(), dailyMinutes: v.number(), custom: v.boolean(), running: v.boolean(),
-  })),
-  handler: async (ctx, args) => {
-    const learningProfile = await ctx.db.get(args.learningProfileId);
-    if (!learningProfile) return [];
-    const rows = await Promise.all((await lockInChallenges(ctx, learningProfile)).map(async (challenge) => {
-      const enrollment = await challengeEnrollment(ctx, learningProfile._id, challenge.challengeKey);
-      return {
-        challengeKey: challenge.challengeKey, edition: challenge.edition, title: challenge.title, summary: challenge.summary,
-        days: challenge.days, dailyMinutes: challenge.dailyMinutes, custom: isCustomChallengeKey(challenge.challengeKey),
-        running: enrollment?.status === "active",
-      };
-    }));
-    return rows.sort((left, right) => Number(right.running) - Number(left.running));
   },
 });

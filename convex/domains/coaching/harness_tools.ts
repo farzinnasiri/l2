@@ -8,6 +8,7 @@ import { authoredOutcomeByKey } from "../learning_plan/challenges/packs";
 import type { AuthoredChallenge } from "../learning_plan/challenges/model";
 import type { ChatMessageCardV2, PhrasePack, PhrasePackRequest } from "../vocabulary/phrase_pack";
 import type { ActiveOutcomeFocus } from "../learner_state/outcomes";
+import type { L2Actor } from "../learning_profile/actor";
 import {
   buildChallengeCard,
   buildPhrasePackCard,
@@ -142,6 +143,7 @@ function assentTarget(history: Doc<"chatMessages">[], learnerMessage: string) {
 export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
   const { ctx, turn, learningProfile } = context;
   const learningProfileId = learningProfile._id;
+  const actor: L2Actor = { kind: "l2", learningProfileId, runId: `turn:${turn.generalConversationId}:${turn.clientTurnId}` };
   const candidates = new Map<string, Candidate>();
   const register = (candidate: Candidate) => {
     const key = `candidate-${candidates.size + 1}`;
@@ -163,7 +165,7 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
         reads += 1;
         switch (request.view) {
           case "plan": {
-            const activities = await ctx.runQuery(internal.domains.coaching.interface.listHarnessActivities, { learningProfileId });
+            const activities = await ctx.runQuery(internal.domains.coaching.interface.l2ListOpenActivities, { actor });
             return {
               candidates: activities.slice(0, 3).map(({ id, title, kind, revision }) => ({
                 handle: register({ kind: "activity", id, title, activityKind: kind, revision }),
@@ -173,9 +175,15 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
           }
           case "challenge": {
             const challenges = FEATURES.REAL_WORLD_CHALLENGES_ENABLED
-              ? await ctx.runQuery(internal.domains.learning_plan.challenges_interface.listForHarness, { learningProfileId })
+              ? await ctx.runQuery(internal.domains.learning_plan.challenges_interface.l2ListChallenges, { actor })
               : [];
-            return { candidates: challenges.filter((item) => !request.key || item.challengeKey === request.key).slice(0, 4) };
+            const candidates = challenges
+              .filter((item) => !request.key || item.challengeKey === request.key)
+              .map(({ challengeKey, edition, title, summary, days, dailyMinutes, custom, status }) => ({
+                challengeKey, edition, title, summary, days, dailyMinutes, custom, running: status === "active",
+              }))
+              .sort((left, right) => Number(right.running) - Number(left.running));
+            return { candidates: candidates.slice(0, 4) };
           }
           case "phrases": {
             const pack = await ctx.runQuery(api.domains.vocabulary.interface.findPhrasePack, { learningProfileId, label: request.label });
@@ -241,7 +249,7 @@ export function buildHarnessTools(context: HarnessContext): ConversationTool[] {
           }
           case "challenge": {
             const challenge = FEATURES.REAL_WORLD_CHALLENGES_ENABLED
-              ? await ctx.runQuery(internal.domains.learning_plan.challenges_interface.getForHarness, { learningProfileId, challengeKey: request.key })
+              ? await ctx.runQuery(internal.domains.learning_plan.challenges_interface.l2GetChallenge, { actor, challengeKey: request.key })
               : null;
             if (!challenge) return { error: "Challenge is unavailable. Inspect challenges first." };
             card = buildChallengeCard(challenge);

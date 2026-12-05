@@ -129,6 +129,7 @@ Done:
 - The learner day is server state. Each Learning Profile stores `learnerDay` (local date and when it ends); a one-minute cron advances ended days, writes advance it first, and a query treats an ended day as over even before the cron runs. Queries read it, so Today, Home, Plan, Challenges, mood, exposure, Life and Coach Access roll over at the learner's midnight without the app sending a date.
 - Public functions no longer read a client date, time zone or `presentationNow`. They still accept them, ignored, for one release (`legacyClientClockArgs`); drop them after that.
 
+- Actors: `convex/domains/learning_profile/actor.ts` has `Actor = learner | l2(runId) | system(trigger)` and `actorLearningProfile`. Challenges list and lookup are one operation each; the public query calls them as the learner, and L2's chat tools call `l2ListChallenges`, `l2GetChallenge` and `l2ListOpenActivities` with the l2 actor, so they no longer need the learner's sign-in. The `*ForHarness` copies are gone.
 - A timed access grant schedules a rewrite of the coach entitlement at its expiry, so Coach Access subscriptions see the change without the app re-asking.
 
 Left in stop 1: speaking still takes `refreshMinute` because its budget counts seconds; the Home greeting and the Challenge end-date preview still use the device clock (client decisions below).

@@ -25,6 +25,7 @@ import {
   requireOwnedCoachSession,
 } from "./sessions";
 import { emitSuccess } from "../../platform/observability/wide_events";
+import { actorLearningProfile, l2ActorValidator } from "../learning_profile/actor";
 import { appendCoachTurn, getCoachTurnByClientId } from "./turns";
 import {
   applyCardActionArgs,
@@ -481,11 +482,12 @@ const harnessActivityValidator = v.object({
 
 type HarnessActivity = Infer<typeof harnessActivityValidator>;
 
-export const listHarnessActivities = internalQuery({
-  args: { learningProfileId: v.id("learningProfiles") },
+/** L2 inside a run: up to three open activities it can offer. */
+export const l2ListOpenActivities = internalQuery({
+  args: { actor: l2ActorValidator },
   returns: v.array(harnessActivityValidator),
-  handler: async (ctx, { learningProfileId }): Promise<HarnessActivity[]> => {
-    await requireCompletedLearningProfile(ctx, learningProfileId);
+  handler: async (ctx, { actor }): Promise<HarnessActivity[]> => {
+    const { _id: learningProfileId } = await actorLearningProfile(ctx, actor, actor.learningProfileId);
     const groups = await Promise.all((["pending", "in_progress"] as const).map((status) =>
       ctx.db.query("masteryMissions").withIndex("by_learningProfileId_and_status", (q) =>
         q.eq("learningProfileId", learningProfileId).eq("status", status)).order("desc").take(3)));
