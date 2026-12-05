@@ -1,7 +1,7 @@
 import type { ExposureChannel, TrainingRhythm } from "../learning_profile/model";
 import type { ActivityFamily } from "./model";
 import type { ActivityPreference } from "./preferences";
-import type { DesiredLanguageSelf } from "../learning_profile/desired_language_self_catalog";
+import type { DesiredLanguageSelf } from "../../../shared/learning-profile/desired_language_self_catalog";
 import type { GuidedLearningRecommendation } from "../guided_learning/recommendation";
 
 export type LearningPlanState = {

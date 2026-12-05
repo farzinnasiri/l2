@@ -6,7 +6,7 @@ import type { LanguageCode } from "../../../shared/learning-profile/languages";
 import type { ReadingLabSession } from "../reading/model";
 import type { CoachSurfaceContext } from "./presence/model";
 import type { DailyMood } from "../learner_state/mood";
-import type { DesiredLanguageSelf } from "../learning_profile/desired_language_self_catalog";
+import type { DesiredLanguageSelf } from "../../../shared/learning-profile/desired_language_self_catalog";
 
 export type CoachProfile = Doc<"users"> & {
     learningProfileId: Doc<"learningProfiles">["_id"];

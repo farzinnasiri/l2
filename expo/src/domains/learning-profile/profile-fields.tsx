@@ -8,17 +8,17 @@ import { ChevronDown, Pause, Rabbit, Sparkles, Turtle, Volume2 } from 'lucide-re
 import { ProfileChoice as Choice } from './profile-choice';
 import { useVoicePreview } from './voice-preview';
 import { Button, Card, Field, IconButton, Label, useColors } from '@/components/ui';
-import { LANGUAGE_ARCHETYPES, type LanguageArchetypeId } from '@backend/domains/learning_profile/language_archetypes';
+import { LANGUAGE_ARCHETYPES, type LanguageArchetypeId } from '@shared/learning-profile/language_archetypes';
 import { birthYearBounds } from '@/domains/learning-profile/birth-year';
 import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from '@shared/learning-profile/languages';
 import { PROFICIENCY_LEVELS, type ProficiencyLevelId } from '@shared/learning-profile/proficiency';
-import { INTEREST_CATEGORIES, MAX_READING_INTERESTS, interestById } from '@backend/domains/learning_profile/interest_catalog';
-import { COACH_STYLES, INTEREST_AREAS } from '@backend/domains/learning_profile/profile_options';
+import { INTEREST_CATEGORIES, MAX_READING_INTERESTS, interestById } from '@shared/learning-profile/interest_catalog';
+import { COACH_STYLES, INTEREST_AREAS } from '@shared/learning-profile/profile_options';
 import {
   DESIRED_LANGUAGE_SELF_CONTEXTS, DESIRED_LANGUAGE_SELF_QUALITIES,
   DESIRED_LANGUAGE_SELF_CONTEXT_LIMIT, DESIRED_LANGUAGE_SELF_QUALITY_LIMIT, type DesiredLanguageSelf,
-} from '@backend/domains/learning_profile/desired_language_self_catalog';
-import type { ExposureChannel, TrainingRhythm } from '@backend/domains/learning_profile/model';
+} from '@shared/learning-profile/desired_language_self_catalog';
+import type { ExposureChannel, TrainingRhythm } from '@shared/learning-profile/profile_options';
 import { DEFAULT_VOICE, VOICES } from '@/platform/audio/tts-config';
 
 import { FEATURES } from '@backend/platform/features';

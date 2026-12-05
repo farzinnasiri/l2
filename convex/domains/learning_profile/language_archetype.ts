@@ -1,5 +1,5 @@
 import { ConvexError } from "convex/values";
-import { languageArchetypeFor } from "./language_archetypes";
+import { languageArchetypeFor } from "../../../shared/learning-profile/language_archetypes";
 
 export function validatedLanguageArchetype(language: string, id?: string | null) {
   if (id == null) return null;

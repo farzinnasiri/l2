@@ -2,7 +2,7 @@ import { ConvexError } from "convex/values";
 import {
   interestById,
   MAX_READING_INTERESTS,
-} from "./interest_catalog";
+} from "../../../shared/learning-profile/interest_catalog";
 import { normalizeDeliveryInterestIds } from "../reading/delivery_interests";
 
 export function validatedInterests(interests: string[]) {

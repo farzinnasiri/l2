@@ -1,4 +1,16 @@
-export { PROFICIENCY_LEVELS } from "../../../shared/learning-profile/proficiency";
+export { PROFICIENCY_LEVELS } from "./proficiency";
+
+export type LearningProfileSetupStatus = "completed" | "pending_setup";
+
+export type TrainingRhythm = "pulse" | "flow" | "immersion";
+
+export type ExposureChannel =
+  | "l2_only"
+  | "media"
+  | "people"
+  | "work_study"
+  | "local_environment";
+
 
 export const COACH_STYLES = [
     {

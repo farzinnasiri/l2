@@ -2,19 +2,19 @@ import {
     COACH_STYLES,
     INTEREST_AREA_LABELS,
     PROFICIENCY_LEVELS,
-} from "@backend/domains/learning_profile/profile_options";
+} from "@shared/learning-profile/profile_options";
 import {
     DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
     DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
     type DesiredLanguageSelf,
-} from "@backend/domains/learning_profile/desired_language_self_catalog";
+} from "@shared/learning-profile/desired_language_self_catalog";
 import {
     interestById,
     interestCategoryByInterestId,
-} from "@backend/domains/learning_profile/interest_catalog";
+} from "@shared/learning-profile/interest_catalog";
 import { isLanguageCode, LANGUAGES, type LanguageCode } from "@shared/learning-profile/languages";
-import type { ExposureChannel, TrainingRhythm } from "@backend/domains/learning_profile/model";
-import { learningProfilePreparationVolume } from "@backend/domains/learning_profile/preparation_volume";
+import type { ExposureChannel, TrainingRhythm } from "@shared/learning-profile/profile_options";
+import { learningProfilePreparationVolume } from "@shared/learning-profile/preparation_volume";
 import type { PreparedTerm } from "@backend/domains/vocabulary/prepared_term";
 import type { L2FaceColors } from "@/platform/sensory/l2-face/l2-face";
 

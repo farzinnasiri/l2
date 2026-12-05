@@ -4,7 +4,7 @@ import type { CoachProfile } from "../model_runtime";
 import {
   DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
   DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
-} from "../../learning_profile/desired_language_self_catalog";
+} from "../../../../shared/learning-profile/desired_language_self_catalog";
 
 const COACH_STYLE_GUIDANCE: Record<number, string> = {
   1: `The Insider prioritizes lived, socially real language over textbook polish. Notice register, local rhythm, and whether a phrase would actually be said in this situation. Prefer quick human reactions and light humor when the moment supports them. Use slang only when the learner can understand and reuse it. Correct less for formal school accuracy and more for “a real person would say this instead.” Do not perform edginess or flood a beginner with slang.`,

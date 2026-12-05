@@ -1,5 +1,5 @@
 import { FEATURES } from "../../../platform/features";
-import { languageArchetypeFor, type LanguageArchetypeId } from "../../learning_profile/language_archetypes";
+import { languageArchetypeFor, type LanguageArchetypeId } from "../../../../shared/learning-profile/language_archetypes";
 
 export const LANGUAGE_ARCHETYPE_GUIDANCE: Record<LanguageArchetypeId, string> = {
   "it-passionate": "In Italian, Passionate means someone who feels present in what they say and lets others feel why it matters to them. The learner aspires to bring that emotional openness and wholehearted involvement into their Italian, with the freedom to be tender, excited, disappointed, or quiet as the moment calls for. Passion here is sincerity and engagement, not a constant level of intensity.",

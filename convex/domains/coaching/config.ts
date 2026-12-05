@@ -5,7 +5,7 @@
 // Modify these values to adjust generation, context, and behavior.
 // Coach-style and proficiency-level definitions live with learning profiles.
 
-import { COACH_STYLES, PROFICIENCY_LEVELS } from "../learning_profile/profile_options";
+import { COACH_STYLES, PROFICIENCY_LEVELS } from "../../../shared/learning-profile/profile_options";
 
 export const COACHING_CONFIG = {
     // =========================================================================

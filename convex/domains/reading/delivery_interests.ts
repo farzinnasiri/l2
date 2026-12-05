@@ -1,7 +1,7 @@
 import {
     interestById,
     MAX_READING_INTERESTS,
-} from "../learning_profile/interest_catalog";
+} from "../../../shared/learning-profile/interest_catalog";
 
 export function normalizeDeliveryInterestIds(ids: readonly string[] | undefined): string[] {
     const normalized: string[] = [];

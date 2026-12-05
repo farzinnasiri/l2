@@ -1,4 +1,4 @@
-import type { TrainingRhythm } from "./model";
+import type { TrainingRhythm } from "./profile_options";
 
 export type LearningProfilePreparationVolume = {
     termCount: number;

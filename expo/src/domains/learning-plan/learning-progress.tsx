@@ -10,7 +10,7 @@ import { useL2 } from '@/shell/l2-provider';
 import { FEATURES } from '@backend/platform/features';
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from '@/domains/learning-profile/adaptive-copy';
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
-import { PROFICIENCY_LEVELS } from '@backend/domains/learning_profile/profile_options';
+import { PROFICIENCY_LEVELS } from '@shared/learning-profile/profile_options';
 
 export type LearningOverview = FunctionReturnType<typeof api.domains.learning_plan.interface.getOverview>;
 

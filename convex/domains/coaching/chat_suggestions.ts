@@ -1,4 +1,4 @@
-import { interestById } from "../learning_profile/interest_catalog";
+import { interestById } from "../../../shared/learning-profile/interest_catalog";
 import type { LanguageCode } from "../../../shared/learning-profile/languages";
 
 export type HomeChatSuggestionIntent = "prepare" | "explore" | "practice";

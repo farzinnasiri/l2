@@ -1,16 +1,8 @@
 import type { Id } from "../../_generated/dataModel";
-import type { DesiredLanguageSelf } from "./desired_language_self_catalog";
+import type { DesiredLanguageSelf } from "../../../shared/learning-profile/desired_language_self_catalog";
+import type { ExposureChannel, LearningProfileSetupStatus, TrainingRhythm } from "../../../shared/learning-profile/profile_options";
 
-export type LearningProfileSetupStatus = "completed" | "pending_setup";
-
-export type TrainingRhythm = "pulse" | "flow" | "immersion";
-
-export type ExposureChannel =
-  | "l2_only"
-  | "media"
-  | "people"
-  | "work_study"
-  | "local_environment";
+export type { ExposureChannel, LearningProfileSetupStatus, TrainingRhythm };
 
 export interface Learner {
   displayName: string;

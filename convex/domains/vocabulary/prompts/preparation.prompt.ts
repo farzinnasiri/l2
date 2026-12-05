@@ -1,15 +1,15 @@
 import { z } from "zod";
 import type { CoachProfile } from "../../coaching/model_runtime";
-import { interestById } from "../../learning_profile/interest_catalog";
+import { interestById } from "../../../../shared/learning-profile/interest_catalog";
 import { LANGUAGES } from "../../../../shared/learning-profile/languages";
 import {
   INTEREST_AREA_LABELS,
   PROFICIENCY_LEVELS,
-} from "../../learning_profile/profile_options";
+} from "../../../../shared/learning-profile/profile_options";
 import {
   DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
   DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
-} from "../../learning_profile/desired_language_self_catalog";
+} from "../../../../shared/learning-profile/desired_language_self_catalog";
 import type { PreparedTerm } from "../prepared_term";
 import { structuredOutput } from "../../../platform/ai/service";
 

@@ -1,6 +1,6 @@
 import { getProficiencyLevelById } from "../config";
-import { interestById } from "../../learning_profile/interest_catalog";
-import { INTEREST_AREA_LABELS } from "../../learning_profile/profile_options";
+import { interestById } from "../../../../shared/learning-profile/interest_catalog";
+import { INTEREST_AREA_LABELS } from "../../../../shared/learning-profile/profile_options";
 import { LANGUAGES } from "../../../../shared/learning-profile/languages";
 import type { CoachProfile } from "../model_runtime";
 

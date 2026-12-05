@@ -1,4 +1,4 @@
-import { isLanguageCode, type LanguageCode } from "../../../shared/learning-profile/languages";
+import { isLanguageCode, type LanguageCode } from "./languages";
 
 export const LANGUAGE_ARCHETYPES = {
   it: [

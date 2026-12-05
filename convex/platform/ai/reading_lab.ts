@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { GroundedNewsEvidence } from "../../domains/reading/news_actions_interface";
-import { INTEREST_AREA_LABELS } from "../../domains/learning_profile/profile_options";
+import { INTEREST_AREA_LABELS } from "../../../shared/learning-profile/profile_options";
 import { selectReadingLabScenario } from "../../domains/reading/lab/director";
 import { structuredOutput } from "./service";
 import type { CoachProfile } from "../../domains/coaching/model_runtime";

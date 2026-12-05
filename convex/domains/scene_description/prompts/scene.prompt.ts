@@ -11,7 +11,7 @@ import { structuredOutput } from "../../../platform/ai/service";
 import {
   DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
   DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
-} from "../../learning_profile/desired_language_self_catalog";
+} from "../../../../shared/learning-profile/desired_language_self_catalog";
 
 export const sceneDescriptionPlanSchema = z.object({
   title: z.string().trim().min(1).max(80),

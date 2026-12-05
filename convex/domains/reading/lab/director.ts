@@ -1,4 +1,4 @@
-import { INTEREST_AREA_LABELS } from "../../learning_profile/profile_options";
+import { INTEREST_AREA_LABELS } from "../../../../shared/learning-profile/profile_options";
 import type { CoachProfile } from "../../coaching/model_runtime";
 import { ADJACENT_TOPICS } from "./topics";
 import { seededRandom, shuffleWithSeed } from "./random";

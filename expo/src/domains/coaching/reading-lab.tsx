@@ -10,7 +10,7 @@ import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated
 import { Button, Card, Field, IconButton, Label, useColors } from '@/components/ui';
 import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
 import { ADJACENT_TOPICS } from '@backend/domains/reading/lab/topics';
-import { INTEREST_AREA_LABELS } from '@backend/domains/learning_profile/profile_options';
+import { INTEREST_AREA_LABELS } from '@shared/learning-profile/profile_options';
 import { readingLabPreviousStage, readingLabProgress, type ReadingLabSetupStage } from '@/domains/reading/lab/setup';
 import type { ReadingActivityLaunch } from '@backend/domains/learning_plan/model';
 import { Sheet } from '@/components/sheet';
