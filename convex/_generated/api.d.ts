@@ -153,6 +153,7 @@ import type * as domains_learning_plan_preferences from "../domains/learning_pla
 import type * as domains_learning_plan_speaking_activity from "../domains/learning_plan/speaking_activity.js";
 import type * as domains_learning_plan_speaking_participation from "../domains/learning_plan/speaking_participation.js";
 import type * as domains_learning_plan_state from "../domains/learning_plan/state.js";
+import type * as domains_learning_profile_actor from "../domains/learning_profile/actor.js";
 import type * as domains_learning_profile_clock from "../domains/learning_profile/clock.js";
 import type * as domains_learning_profile_clock_interface from "../domains/learning_profile/clock_interface.js";
 import type * as domains_learning_profile_desired_language_self from "../domains/learning_profile/desired_language_self.js";
@@ -435,6 +436,7 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_plan/speaking_activity": typeof domains_learning_plan_speaking_activity;
   "domains/learning_plan/speaking_participation": typeof domains_learning_plan_speaking_participation;
   "domains/learning_plan/state": typeof domains_learning_plan_state;
+  "domains/learning_profile/actor": typeof domains_learning_profile_actor;
   "domains/learning_profile/clock": typeof domains_learning_profile_clock;
   "domains/learning_profile/clock_interface": typeof domains_learning_profile_clock_interface;
   "domains/learning_profile/desired_language_self": typeof domains_learning_profile_desired_language_self;

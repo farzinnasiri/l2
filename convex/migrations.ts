@@ -10,10 +10,25 @@ import { advanceLearnerDay } from "./domains/learning_profile/clock";
 export const migrations = new Migrations(components.migrations, { schema });
 export const run = migrations.runner();
 
-export const backfillLearnerDay = migrations.define({
+/**
+ * Gives every profile a time zone and a stored learner day. A profile without
+ * a zone takes the one its latest Learning Plan was made in, else UTC.
+ */
+export const backfillLearnerClock = migrations.define({
   table: "learningProfiles",
   migrateOne: async (ctx, profile) => {
-    if (profile.learnerDay === undefined) await advanceLearnerDay(ctx, profile);
+    let current = profile;
+    if (current.budgetTimeZone === undefined) {
+      const latestPlan = await ctx.db.query("masteryPlans")
+        .withIndex("by_learningProfileId_and_createdAt", (q) => q.eq("learningProfileId", profile._id))
+        .order("desc")
+        .first();
+      if (latestPlan) {
+        await ctx.db.patch(profile._id, { budgetTimeZone: latestPlan.timeZone });
+        current = { ...current, budgetTimeZone: latestPlan.timeZone };
+      }
+    }
+    await advanceLearnerDay(ctx, current);
   },
 });
 

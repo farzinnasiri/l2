@@ -26,11 +26,13 @@ function dayAt(now: number, timeZone: string) {
 
 /**
  * The learner's current day as queries see it. Queries read the stored day so
- * they re-run when it advances; a profile that has none yet gets today's.
+ * they re-run when the cron advances it. A day that has already ended, or a
+ * profile with none yet, gives today's.
  */
 export function learnerDay(profile: Profile, now = Date.now()): LearnerDay {
   const timeZone = learnerTimeZone(profile);
-  return { ...(profile.learnerDay ?? dayAt(now, timeZone)), timeZone };
+  const stored = profile.learnerDay;
+  return { ...(stored && stored.endsAt > now ? stored : dayAt(now, timeZone)), timeZone };
 }
 
 /** The learner's current day for a write; it advances the stored day when that has ended. */

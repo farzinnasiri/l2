@@ -1,5 +1,5 @@
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 import { SAFE_COACH_POLICY } from "./coach_policy";
@@ -194,6 +194,38 @@ describe("access plans", () => {
     await expect(learner.query(internal.domains.access.access_plans_interface.getCurrentAccount, {})).resolves.toMatchObject({
       unrestrictedAccess: false,
     });
+  });
+
+  it("rewrites the entitlement when a timed grant runs out so subscribed queries refresh", async () => {
+    const t = convexTest(schema, modules);
+    const adminIdentity = identity("expiry-admin");
+    const learnerIdentity = identity("expiry-learner");
+    const admin = t.withIdentity(adminIdentity);
+    const learner = t.withIdentity(learnerIdentity);
+    await admin.mutation(api.domains.identity.interface.ensureCurrentUser, {});
+    await learner.mutation(api.domains.identity.interface.ensureCurrentUser, {});
+    await t.mutation(internal.domains.access.admin_access_interface.bootstrap, {
+      clerkUserId: adminIdentity.subject,
+      reason: "Manage timed access",
+    });
+    const learnerId = await t.run(async (ctx) => (
+      await ctx.db.query("users")
+        .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", learnerIdentity.tokenIdentifier))
+        .unique()
+    )!._id);
+    const expiresAt = Date.now() + 3_600_000;
+    await admin.mutation(api.domains.access.admin_access_interface.setUnrestrictedAccess, {
+      targetUserId: learnerId, scope: "coach", unrestricted: true, reason: "One hour", expiresAt,
+    });
+    const scheduled = await t.run(async (ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    expect(scheduled.filter((job) => job.name.includes("expireGrants")).map((job) => job.scheduledTime)).toContain(expiresAt);
+
+    vi.setSystemTime(expiresAt + 1);
+    await t.mutation(internal.domains.coach_access.policies_interface.expireGrants, { userId: learnerId });
+    const entitlement = await t.run(async (ctx) => ctx.db.query("coachEntitlements")
+      .withIndex("by_userId", (q) => q.eq("userId", learnerId)).unique());
+    expect(entitlement?.accessMode).toBe("standard");
+    expect(entitlement?.accessGrantExpiresAt).toBeUndefined();
   });
 
   it("rematerializes a learner's coach entitlement when an admin assigns another plan", async () => {

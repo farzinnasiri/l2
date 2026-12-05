@@ -169,6 +169,20 @@ it("lightens a low day, keeps going after the block, and extends once", async ()
   expect((await todayActivities()).some((activity) => activity.status === "pending")).toBe(false);
 });
 
+it("prepares the new day's block when Keep Going is tapped on yesterday's view after midnight", async () => {
+  const { t, learner, dated, start, ensureToday, todayActivities } = await lockInFixture();
+  await ensureToday();
+  await start();
+  await t.run(async (ctx) => {
+    for (const activity of await todayActivities()) await ctx.db.patch(activity.id, { status: "completed", completedAt: now });
+  });
+  vi.setSystemTime(Date.parse("2026-12-01T00:00:30Z"));
+  await learner.mutation(challenges.keepGoingToday, dated);
+  const overview = await learner.query(planApi.getOverview, dated);
+  expect(overview.localDate).toBe("2026-12-01");
+  expect(overview.plan?.activities.filter((activity) => activity.lockIn && activity.status === "pending").length).toBeGreaterThan(0);
+});
+
 it("counts each consumed reading source once and rebases an existing examination anchor", async () => {
   const { t, learner, learningProfileId } = await learnerFixture();
   const dayAgo = now - 86_400_000;

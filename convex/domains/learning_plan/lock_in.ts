@@ -192,7 +192,7 @@ export async function startLockIn(ctx: MutationCtx, input: {
   return { enrollmentId, challenge, endsOn: attempt.endsOn };
 }
 
-function planForDate(ctx: DbCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
+export function planForDate(ctx: DbCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
   return ctx.db.query("masteryPlans")
     .withIndex("by_learningProfileId_and_localDate", (q) =>
       q.eq("learningProfileId", learningProfileId).eq("localDate", localDate))

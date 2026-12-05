@@ -31,7 +31,9 @@ it("starts the learner's day at local midnight, not UTC midnight", async () => {
   const day = await t.run(async (ctx) => advanceLearnerDay(ctx, (await ctx.db.get(learningProfileId))!, lateUtcSaturday));
   expect(day).toEqual({ localDate: "2026-12-06", timeZone: "Europe/Rome", endsAt: Date.UTC(2026, 11, 6, 23, 0) });
   const stored = await t.run(async (ctx) => (await ctx.db.get(learningProfileId))!);
-  expect(learnerDay(stored, Date.UTC(2027, 0, 1))).toEqual(day);
+  expect(learnerDay(stored, lateUtcSaturday + 60_000)).toEqual(day);
+  // Before the cron catches up, an ended day already reads as the next one.
+  expect(learnerDay(stored, Date.UTC(2026, 11, 6, 23, 1)).localDate).toBe("2026-12-07");
 });
 
 it("advances ended days in the background so queries roll over at midnight", async () => {

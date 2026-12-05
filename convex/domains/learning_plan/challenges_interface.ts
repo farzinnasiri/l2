@@ -26,6 +26,7 @@ import {
   latestChallenge,
   lockInChallenges,
   metStepKeys,
+  planForDate,
   startLockIn,
 } from "./lock_in";
 
@@ -287,7 +288,12 @@ export const keepGoingToday = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const { localDate } = await advanceLearnerDay(ctx, learningProfile);
+    const { localDate, timeZone } = await advanceLearnerDay(ctx, learningProfile);
+    // Tapped on yesterday's view just after midnight: today's plan brings today's block.
+    if (!await planForDate(ctx, learningProfile._id, localDate)) {
+      await ensureLearningPlan(ctx, { userId, learningProfile, localDate, timeZone });
+      return null;
+    }
     await keepGoing(ctx, learningProfile._id, localDate);
     await emitSuccess(ctx, "lock_in_keep_going", String(userId), { "learning_profile.id": String(learningProfile._id) });
     return null;

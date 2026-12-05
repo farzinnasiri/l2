@@ -5,6 +5,7 @@ import { coachPolicySettingsValidator } from "../../schemaValidators";
 import {
   activePolicy,
   cachePolicyForEntitlement,
+  materializeCoachEntitlement,
   getOrSeedActivePolicy,
   validateCoachPolicy,
 } from "./policy";
@@ -114,7 +115,18 @@ const refreshEntitlements = internalMutation({
   },
 });
 
+/** A grant ran out: recompute the entitlement so subscribed queries see standard access. */
+const expireGrants = internalMutation({
+  args: { userId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await materializeCoachEntitlement(ctx, args.userId);
+    return null;
+  },
+});
+
 export {
+  expireGrants,
   seedDefault,
   addLateNightToBasePolicy,
   createDraft,
