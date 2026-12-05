@@ -1,6 +1,6 @@
 import type { Infer } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
-import type { coachPolicySettingsValidator, storedCoachPolicySettingsValidator } from "../../schemaValidators";
+import type { coachPolicySettingsValidator } from "../../schemaValidators";
 
 export type ActivityAvailability = "anytime" | "coach_window";
 export type EntitlementAccessMode = "standard" | "unrestricted";
@@ -37,7 +37,6 @@ export type CoachCapability =
   | "structured_finalize";
 
 export type CoachPolicySettings = Infer<typeof coachPolicySettingsValidator>;
-export type StoredCoachPolicySettings = Infer<typeof storedCoachPolicySettingsValidator>;
 
 export type CoachPolicy = {
   key: string;

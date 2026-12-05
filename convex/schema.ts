@@ -92,7 +92,7 @@ import {
   userRoleValidator,
   coachAccessModeValidator,
   storedCoachCapabilityValidator,
-  storedCoachPolicySettingsValidator,
+  coachPolicySettingsValidator,
   learningActivityAvailabilityValidator,
   learningActivitySlotKindValidator,
   learningProfilePreparationStatusValidator,
@@ -121,15 +121,6 @@ import { lifeTables } from "./domains/life_episode/tables";
 
 export default defineSchema({
   ...lifeTables,
-  journeyInvitations: defineTable({
-    learningProfileId: v.id("learningProfiles"),
-    // "catch_up" rows predate the retired Catch-up Journey.
-    kind: v.union(v.literal("catch_up"), v.literal("everyday_1000")),
-    shownAt: v.number(),
-    visibleUntil: v.number(),
-    nextEligibleAt: v.number(),
-    action: v.union(v.literal("shown"), v.literal("opened"), v.literal("dismissed")),
-  }).index("by_learningProfileId_and_kind", ["learningProfileId", "kind"]),
   users: defineTable({
     tokenIdentifier: v.string(),
     clerkUserId: v.string(),
@@ -249,7 +240,7 @@ export default defineSchema({
       v.literal("active"),
       v.literal("retired"),
     ),
-    settings: storedCoachPolicySettingsValidator,
+    settings: coachPolicySettingsValidator,
     createdBy: v.optional(v.id("users")),
     activatedAt: v.optional(v.number()),
     createdAt: v.number(),
@@ -318,7 +309,7 @@ export default defineSchema({
     ),
     sourceDefinitionId: v.id("coachPolicyDefinitions"),
     sourceVersion: v.number(),
-    effectivePolicy: storedCoachPolicySettingsValidator,
+    effectivePolicy: coachPolicySettingsValidator,
     accessMode: v.optional(coachAccessGrantModeValidator),
     accessGrantExpiresAt: v.optional(v.number()),
     allAccessMode: v.optional(coachAccessGrantModeValidator),

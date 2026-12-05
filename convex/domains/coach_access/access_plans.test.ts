@@ -14,32 +14,6 @@ function identity(name: string) {
 }
 
 describe("access plans", () => {
-  it("reads a policy stored in the appointment-era shape as the current policy", async () => {
-    const t = convexTest(schema, modules);
-    const learner = t.withIdentity(identity("legacy-policy"));
-    await learner.mutation(api.domains.identity.interface.ensureCurrentUser, {});
-    await t.run(async (ctx) => {
-      const head = (await ctx.db.query("coachPolicyHeads").unique())!;
-      const legacy = {
-        ...SAFE_COACH_POLICY, coachActivityCounts: undefined, appointmentMissionCounts: { pulse: 2, flow: 3, immersion: 4 },
-        minRecurringDays: 2, maxRecurringDays: 5, slotMinutes: 180, timeIncrementMinutes: 30,
-        maxGeneralTurnsPerSession: 30, recurringEditsPerRollingWeek: 3, reschedulesPerRollingWeek: 3,
-        rescheduleHorizonDays: 7, materializationHorizonDays: 42, reminderOffsetsMinutes: [15],
-        relationshipThresholds: {
-          lateChangeMinutes: 1, gentleMisses: 1, gentleLateChanges: 1, mismatchMisses: 1, mismatchRecentAppointments: 1,
-          mismatchLateChanges: 1, directMisses: 1, directRecentAppointments: 1, directLateChanges: 1,
-        },
-        notificationsEnabled: true,
-      };
-      delete legacy.coachActivityCounts;
-      await ctx.db.patch(head.activeDefinitionId, { settings: legacy, version: 6 });
-      await ctx.db.patch(head._id, { version: 6 });
-    });
-    await t.mutation(internal.domains.coach_access.policies_interface.refreshEntitlements, { policyKey: "base" });
-    const entitlement = await t.run(async (ctx) => ctx.db.query("coachEntitlements").unique());
-    expect(entitlement?.effectivePolicy).toStrictEqual({ ...SAFE_COACH_POLICY, coachActivityCounts: { pulse: 2, flow: 3, immersion: 4 } });
-  });
-
   it("preserves a newer database-activated Base plan while synchronizing a user", async () => {
     const t = convexTest(schema, modules);
     const now = Date.now();

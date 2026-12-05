@@ -7,7 +7,6 @@ import {
   cachePolicyForEntitlement,
   materializeCoachEntitlement,
   getOrSeedActivePolicy,
-  normalizeCoachPolicy,
   validateCoachPolicy,
 } from "./policy";
 import { requireAdmin } from "../access/authorization";
@@ -48,7 +47,7 @@ const activate = mutation({
     await requireAdmin(ctx);
     const definition = await ctx.db.get(args.definitionId);
     if (!definition) throw new ConvexError("Coach policy not found");
-    validateCoachPolicy(normalizeCoachPolicy(definition.settings));
+    validateCoachPolicy(definition.settings);
     const now = Date.now();
     const head = await ctx.db.query("coachPolicyHeads")
       .withIndex("by_policyKey", (q) => q.eq("policyKey", definition.policyKey)).unique();

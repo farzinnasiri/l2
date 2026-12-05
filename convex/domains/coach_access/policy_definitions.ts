@@ -6,21 +6,9 @@ import {
   COACH_POLICY_VERSION,
   SAFE_COACH_POLICY,
 } from "./coach_policy";
-import type { CoachPolicySettings, StoredCoachPolicySettings } from "./model";
+import type { CoachPolicySettings } from "./model";
 
 type ReadCtx = QueryCtx | MutationCtx;
-
-export function normalizeCoachPolicy(settings: StoredCoachPolicySettings): CoachPolicySettings {
-  return {
-    limitedGeneralTurnsPerLocalDay: settings.limitedGeneralTurnsPerLocalDay,
-    limitedSessionsPerLocalDay: settings.limitedSessionsPerLocalDay,
-    limitedGeneralTurnsPerSession: settings.limitedGeneralTurnsPerSession,
-    structuredFlowGraceMinutes: settings.structuredFlowGraceMinutes,
-    coachActivityCounts: "coachActivityCounts" in settings ? settings.coachActivityCounts : settings.appointmentMissionCounts,
-    enabledStructuredFlows: settings.enabledStructuredFlows,
-    operationalAiLimits: settings.operationalAiLimits,
-  };
-}
 
 export function validateCoachPolicy(settings: CoachPolicySettings) {
   const integers = [
@@ -78,7 +66,7 @@ export async function getOrSeedActivePolicy(ctx: MutationCtx) {
   const savedDefinition = await ctx.db.query("coachPolicyDefinitions")
     .withIndex("by_policyKey_and_version", (q) => q.eq("policyKey", COACH_POLICY_KEY).eq("version", COACH_POLICY_VERSION))
     .unique();
-  if (savedDefinition) validateCoachPolicy(normalizeCoachPolicy(savedDefinition.settings));
+  if (savedDefinition) validateCoachPolicy(savedDefinition.settings);
   const definitionId = savedDefinition?._id ?? await ctx.db.insert("coachPolicyDefinitions", {
     policyKey: COACH_POLICY_KEY,
     version: COACH_POLICY_VERSION,

@@ -623,44 +623,6 @@ export const coachPolicySettingsValidator = v.object({
   operationalAiLimits: v.record(v.string(), v.number()),
 });
 
-export const legacyCoachPolicySettingsValidator = v.object({
-  minRecurringDays: v.number(),
-  maxRecurringDays: v.number(),
-  slotMinutes: v.number(),
-  timeIncrementMinutes: v.number(),
-  maxSlotsPerDay: v.optional(v.number()),
-  allowAllDay: v.optional(v.boolean()),
-  offeredStartMinutes: v.optional(v.array(v.number())),
-  limitedGeneralTurnsPerLocalDay: v.number(),
-  limitedSessionsPerLocalDay: v.number(),
-  limitedGeneralTurnsPerSession: v.number(),
-  freeConversationMinutes: v.optional(v.number()),
-  maxGeneralTurnsPerSession: v.number(),
-  structuredFlowGraceMinutes: v.number(),
-  recurringEditsPerRollingWeek: v.number(),
-  reschedulesPerRollingWeek: v.number(),
-  rescheduleHorizonDays: v.number(),
-  materializationHorizonDays: v.number(),
-  reminderOffsetsMinutes: v.array(v.number()),
-  appointmentMissionCounts: v.object({ pulse: v.number(), flow: v.number(), immersion: v.number() }),
-  enabledStructuredFlows: v.array(coachStructuredFlowValidator),
-  operationalAiLimits: v.record(v.string(), v.number()),
-  relationshipThresholds: v.object({
-    lateChangeMinutes: v.number(),
-    gentleMisses: v.number(),
-    gentleLateChanges: v.number(),
-    mismatchMisses: v.number(),
-    mismatchRecentAppointments: v.number(),
-    mismatchLateChanges: v.number(),
-    directMisses: v.number(),
-    directRecentAppointments: v.number(),
-    directLateChanges: v.number(),
-  }),
-  notificationsEnabled: v.boolean(),
-});
-
-export const storedCoachPolicySettingsValidator = v.union(coachPolicySettingsValidator, legacyCoachPolicySettingsValidator);
-
 export const coachProfileValidator = v.object({
   _id: v.id("users"),
   _creationTime: v.number(),

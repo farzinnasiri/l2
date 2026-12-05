@@ -5,10 +5,7 @@ import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { SAFE_COACH_POLICY } from "./coach_policy";
 import { BASE_ACCESS_PLAN_KEY } from "./config";
 import type { CoachEntitlement } from "./model";
-import {
-  activePolicy,
-  normalizeCoachPolicy,
-} from "./policy_definitions";
+import { activePolicy } from "./policy_definitions";
 import {
   activeAccessPlan,
   ensureUserPlanAssignment,
@@ -77,7 +74,7 @@ export async function materializeCoachEntitlement(ctx: MutationCtx, userId: Id<"
     source: assignment.source,
     sourceDefinitionId: definition._id,
     sourceVersion: definition.version,
-    effectivePolicy: normalizeCoachPolicy(definition.settings),
+    effectivePolicy: definition.settings,
     accessMode,
     accessGrantExpiresAt,
     allAccessMode,
@@ -131,7 +128,7 @@ export async function resolveCoachEntitlement(
     planVersion: entitlement?.planVersion ?? 0,
     policyKey: entitlement?.policyKey ?? "safe_fallback",
     policyVersion: entitlement?.sourceVersion ?? 0,
-    settings: normalizeCoachPolicy(entitlement?.effectivePolicy ?? SAFE_COACH_POLICY),
+    settings: entitlement?.effectivePolicy ?? SAFE_COACH_POLICY,
     source: entitlement?.source ?? "default" as const,
     accessMode: unrestricted ? "unrestricted" : "standard",
     allAccessMode: unrestrictedAll ? "unrestricted" : "standard",
@@ -155,7 +152,7 @@ export async function cachePolicyForEntitlement(
   await ctx.db.patch(entitlement._id, {
     sourceDefinitionId: definition._id,
     sourceVersion: definition.version,
-    effectivePolicy: normalizeCoachPolicy(definition.settings),
+    effectivePolicy: definition.settings,
     cacheUpdatedAt: now,
     updatedAt: now,
   });
@@ -165,7 +162,6 @@ export async function cachePolicyForEntitlement(
 export {
   activePolicy,
   getOrSeedActivePolicy,
-  normalizeCoachPolicy,
   validateCoachPolicy,
 } from "./policy_definitions";
 export {
