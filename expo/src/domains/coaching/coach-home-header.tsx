@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useClerk } from '@clerk/expo';
 import { router, useFocusEffect } from 'expo-router';
-import { ArrowRight, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, House, Inbox, ListChecks, LogOut, Newspaper, Plus, Settings } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, House, ListChecks, LogOut, Plus, Settings } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LANGUAGES } from '@shared/learning-profile/languages';
@@ -10,24 +10,17 @@ import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useShare
 import { HeaderButton, Label, PressableScale, useColors } from '@/components/ui';
 import type { Palette } from '@/theme/appearance';
 import { LanguageProfileSwitcher } from '@/domains/learning-profile/language-profile-switcher';
-import { resolveAdaptivePhrase } from '@/domains/learning-profile/adaptive-copy';
-import { FEATURES } from '@backend/platform/features';
-import { DAYS, formatRange } from '@/domains/coach-access/schedule-draft';
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
-import { useInteractionSound } from '@/platform/audio/interaction-sound';
-import { readingsHref, goToTab } from '@/shell/navigation';
 import { useL2 } from '@/shell/l2-provider';
 import { batteryColor } from '@/domains/learning-plan/learning-progress';
 import { lockInDayLabel, useLockIn } from '@/domains/learning-plan/lock-in-card';
 import { TodayIsland } from '@/domains/learning-plan/today-island';
 import { duration, easing, enter, exit } from '@/theme/motion';
 import { control, radius, space, type, useLayoutClass } from '@/theme/tokens';
-import type { CoachAvailability, HomeData } from './coach-home';
+import type { HomeData } from './coach-home';
 import { desktopHomeLayout } from './home-layout';
 import { HomeHeaderOverlay } from './home-header-overlay';
 
-type Panel = 'inbox' | 'profile' | 'schedule';
-type Utility = 'profile' | 'inbox' | 'schedule';
 const ringCircumference = 2 * Math.PI * 13;
 
 /**
@@ -40,14 +33,12 @@ function todayTone(colors: Palette, ready: boolean, progress: number, celebratin
   return { fill: colors.card, ink: colors.text, ring: colors.muted };
 }
 
-export function CoachHomeHeader({ onBack, onExit, data, now, availability, onHistory, historyDisabled, onHome, onUtilityOpen, historyTrigger, conversationLabel, completion, turnStatus, newConversation, onSettings }: {
+export function CoachHomeHeader({ onBack, onExit, data, onHistory, historyDisabled, onHome, onUtilityOpen, historyTrigger, conversationLabel, completion, turnStatus, newConversation, onSettings }: {
   /** A pushed conversation: show a back control where the language control sits on Home. */
   onBack?: () => void;
   /** Something shown in place of Home's welcome: wide windows offer Back to it. */
   onExit?: () => void;
   data: HomeData | null | undefined;
-  now: number;
-  availability?: CoachAvailability;
   onHistory: () => void;
   historyDisabled?: boolean;
   onHome?: () => void;
@@ -60,21 +51,17 @@ export function CoachHomeHeader({ onBack, onExit, data, now, availability, onHis
   historyTrigger?: RefObject<ComponentRef<typeof View> | null>;
 }) {
   const colors = useColors();
-  const play = useInteractionSound();
   const { compact } = useLayoutClass();
   // Desktop browsers keep language and Session history in the sidebar, so the header stays quiet.
   const sidebarTools = Platform.OS === 'web' && !compact;
   const { user, profile, learningProfileId } = useL2();
   const lockIn = useLockIn(learningProfileId ?? undefined);
   const { signOut } = useClerk();
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [todayOpen, setTodayOpen] = useState(false);
   const todayTrigger = useRef<ComponentRef<typeof View>>(null);
   const afterPanel = useRef<(() => void) | null>(null);
   const profileTrigger = useRef<ComponentRef<typeof View>>(null);
-  const scheduleTrigger = useRef<ComponentRef<typeof View>>(null);
-  const inboxTrigger = useRef<ComponentRef<typeof View>>(null);
-  const [lastPanel, setLastPanel] = useState<Panel>('profile');
   const [error, setError] = useState('');
   const reduced = useReducedMotion();
   // A completed activity squashes the pill once: rare, earned, under 300ms.
@@ -88,11 +75,10 @@ export function CoachHomeHeader({ onBack, onExit, data, now, availability, onHis
       withTiming(0, { duration: duration.fast, easing: easing.inOut })));
     return () => { cancelAnimation(celebration); celebration.set(0); };
   }, [celebration, completion, reduced]);
-  useFocusEffect(useCallback(() => () => { setPanel(null); setTodayOpen(false); }, []));
+  useFocusEffect(useCallback(() => () => { setProfileOpen(false); setTodayOpen(false); }, []));
   if (!profile) return null;
   const initials = (user?.displayName || user?.email || '').trim().split(/[\s._-]+/).slice(0, 2)
     .map(part => part[0]?.toUpperCase()).join('') || 'L2';
-  const unread = data?.unreadDelivered ?? 0;
   const battery = data ? Math.round(data.learningPlan.languageBattery) : undefined;
   const level = data?.learningPlan.level;
   const plan = data?.learningPlan.plan;
@@ -104,20 +90,13 @@ export function CoachHomeHeader({ onBack, onExit, data, now, availability, onHis
   const tone = todayTone(colors, ready, progress, Boolean(completion));
   // During a lock-in the pill counts down to the deadline.
   const dayLabel = lockIn?.status === 'active' ? lockInDayLabel(lockIn) : 'Today';
-  const copy = (id: Parameters<typeof resolveAdaptivePhrase>[0]) =>
-    resolveAdaptivePhrase(id, profile.learningLanguage, profile.proficiencyLevel).text;
-  const titles: Record<Panel, string> = {
-    inbox: 'Inbox',
-    profile: user?.displayName || 'Your profile',
-    schedule: 'Our practice week',
-  };
-  function open(next: Panel) {
+  const profileTitle = user?.displayName || 'Your profile';
+  function openProfile() {
     onUtilityOpen();
     setError('');
-    setLastPanel(next);
-    setPanel(next);
+    setProfileOpen(true);
   }
-  const close = () => setPanel(null);
+  const close = () => setProfileOpen(false);
   function didClose() {
     const action = afterPanel.current;
     afterPanel.current = null;
@@ -128,35 +107,17 @@ export function CoachHomeHeader({ onBack, onExit, data, now, availability, onHis
     afterPanel.current = action;
     close();
   };
-  const navigate = (action: () => void) => go(() => {
-    play('navigation.forward');
-    action();
-  });
   const openSettings = onSettings ?? (() => router.push('/settings'));
   const turnLimitReached = turnStatus && (turnStatus.finished ?? turnStatus.used >= turnStatus.limit);
   const HomeIcon = newConversation ? Plus : House;
   const homeLabel = newConversation ? 'New conversation' : 'Home';
-  const viewReadings = () => navigate(() => goToTab(readingsHref));
-  const editPracticeTimes = () => navigate(FEATURES.CALENDAR_GATED_ACCESS_ENABLED
-    ? () => router.push({ pathname: '/onboarding', params: { edit: 'coachSchedule' } })
-    : openSettings);
-  const schedule = availability?.schedule;
-  const slots = schedule?.weeklySlots ?? [];
 
   const avatarImage = user?.imageUrl
     ? <Image source={{ uri: user.imageUrl }} style={styles.avatarImage} accessible={false} alt="" />
     : <Label style={styles.initials}>{initials}</Label>;
-  const avatar = <HeaderButton ref={profileTrigger} label="Open profile menu" expanded={panel === 'profile'} onPress={() => open('profile')}>
+  const avatar = <HeaderButton ref={profileTrigger} label="Open profile menu" expanded={profileOpen} onPress={openProfile}>
     {avatarImage}
   </HeaderButton>;
-  const inbox = FEATURES.DAILY_DELIVERY_ENABLED && <View>
-    <HeaderButton ref={inboxTrigger} icon={Inbox} label={unread ? `Inbox, ${unread} unread` : 'Inbox'} disabled={!data}
-      expanded={panel === 'inbox'} onPress={() => open('inbox')} />
-    {unread > 0 && <View pointerEvents="none" style={[styles.badge, { backgroundColor: colors.notification, borderColor: colors.background }]}>
-      <Label color={colors.onNotification} style={styles.badgeText}>{unread > 99 ? '99+' : unread}</Label>
-    </View>}
-  </View>;
-
   const ringSize = compact ? 24 : 28;
   // The pill is today's status; it opens into today's activities in place.
   const today = <Animated.View style={[compact ? styles.todaySlot : styles.todaySlotWide, celebrateStyle]}>
@@ -195,24 +156,7 @@ export function CoachHomeHeader({ onBack, onExit, data, now, availability, onHis
     </Animated.View>}
   </Animated.View>;
 
-  const utility: Utility | null = lastPanel === 'profile'
-    || (lastPanel === 'inbox' && FEATURES.DAILY_DELIVERY_ENABLED)
-    || (lastPanel === 'schedule' && FEATURES.CALENDAR_GATED_ACCESS_ENABLED) ? lastPanel : null;
-  const utilityContent = <>
-    {utility === 'inbox' && <>
-      <Label variant="caption">{unread} unread</Label>
-      {data?.inboxItems.length ? data.inboxItems.map(item => <Pressable key={item.id} accessibilityRole="link"
-        onPress={viewReadings}
-        style={({ pressed }) => [styles.inboxRow, { backgroundColor: pressed ? colors.mutedSurface : undefined }]}>
-        <View style={[styles.inboxIcon, { backgroundColor: colors.accentSoft }]}><Newspaper size={16} color={colors.accent} /></View>
-        <View style={styles.fill}>
-          <Text numberOfLines={1} style={[styles.menuLabel, { color: colors.text }]}>{item.title}</Text>
-          <Text numberOfLines={2} style={[type.caption, { color: colors.muted }]}>{item.preview}</Text>
-        </View>
-      </Pressable>) : <Label variant="muted">{copy('home.inboxCaughtUp')}</Label>}
-      <MenuAction Icon={ArrowRight} label="View all" onPress={viewReadings} />
-    </>}
-    {utility === 'profile' && <>
+  const profileMenu = <>
       {level && <View style={[styles.level, { backgroundColor: colors.accentSurface }]}>
         <View style={styles.levelRow}>
           <Label style={styles.menuLabel}>Level {proficiencyBand(level.currentLevel)}</Label>
@@ -228,32 +172,6 @@ export function CoachHomeHeader({ onBack, onExit, data, now, availability, onHis
       <MenuAction Icon={LogOut} label="Sign out" danger onPress={() => {
         void signOut().then(close).catch(() => setError('Could not sign out. Try again.'));
       }} />
-    </>}
-    {utility === 'schedule' && <>
-      <Label variant="muted">I’ll be fully available at these times.</Label>
-      <View accessibilityLabel="Practice days" style={styles.scheduleDays}>
-        {DAYS.map(item => {
-          const selected = slots.some(slot => slot.weekday === item.value);
-          return <View key={item.value} accessibilityLabel={item.label + (selected ? ', selected' : '')}
-            style={[styles.scheduleDay, { backgroundColor: selected ? colors.accent : colors.mutedSurface }]}>
-            <Label variant="caption" color={selected ? colors.onAccent : colors.muted}>{item.narrow}</Label>
-          </View>;
-        })}
-      </View>
-      {slots.length ? DAYS.map(item => {
-        const times = slots.filter(slot => slot.weekday === item.value).sort((left, right) => left.startMinute - right.startMinute);
-        if (!times.length) return null;
-        return <View key={item.value} style={[styles.scheduleRow, { borderColor: colors.border }]}>
-          <Label style={styles.menuLabel}>{item.label}</Label>
-          <View style={styles.scheduleTimes}>{times.map(slot => <Label variant="caption" key={slot.startMinute}
-            color={colors.accent} style={[styles.scheduleTime, { backgroundColor: colors.accentSoft }]}>
-            {formatRange(slot.startMinute, availability?.policy.slotMinutes ?? 0)}
-          </Label>)}</View>
-        </View>;
-      }) : <Label variant="muted">You haven’t picked regular practice times yet.</Label>}
-      {schedule && <Label variant="caption">Times shown in {schedule.timeZone.split('/').at(-1)?.replaceAll('_', ' ')}</Label>}
-      <MenuAction Icon={CalendarClock} label={schedule ? 'Change these times' : 'Choose practice times'} onPress={editPracticeTimes} />
-    </>}
     {error ? <View accessibilityLiveRegion="polite"><Label color={colors.danger}>{error}</Label></View> : null}
   </>;
 
@@ -264,19 +182,15 @@ export function CoachHomeHeader({ onBack, onExit, data, now, availability, onHis
   const header = compact ? <View style={styles.header}>
     {leave || <LanguageProfileSwitcher />}
     {today}
-    {inbox}
     {avatar}
   </View> : <View style={[styles.header, styles.headerWide]}>
     <View style={styles.side}>
       {wideBack}
       {/* Wide windows keep the account at the foot of the sidebar. */}
       {!wideBack && !sidebarTools && <LanguageProfileSwitcher />}
-      {FEATURES.CALENDAR_GATED_ACCESS_ENABLED && <HeaderButton ref={scheduleTrigger} icon={CalendarClock} label="View practice times"
-        disabled={availability === undefined} onPress={() => open('schedule')} />}
     </View>
     {today}
     <View style={[styles.side, styles.right]}>
-      {inbox}
       {!sidebarTools && <HeaderButton ref={historyTrigger} icon={Clock3} label="Session history" disabled={historyDisabled} onPress={onHistory} />}
       {onHome && (newConversation || !wideBack) && <HeaderButton icon={HomeIcon} label={homeLabel} onPress={onHome} accented={!newConversation} />}
     </View>
@@ -293,23 +207,22 @@ export function CoachHomeHeader({ onBack, onExit, data, now, availability, onHis
         {turnStatus.used}/{turnStatus.limit} turns
       </Label>}
     </View> : null}
-    {utility && <HomeHeaderOverlay key={utility} kind={utility}
-      trigger={utility === 'profile' ? profileTrigger : utility === 'schedule' ? scheduleTrigger : inboxTrigger}
-      open={panel === utility} title={titles[utility]} onClose={close} onClosed={didClose}
-      closeLabel={utility === 'profile' ? 'Close profile menu' : undefined}
-      heading={utility === 'profile' ? <View style={styles.profileHeading}>
+    <HomeHeaderOverlay kind="profile" trigger={profileTrigger}
+      open={profileOpen} title={profileTitle} onClose={close} onClosed={didClose}
+      closeLabel="Close profile menu"
+      heading={<View style={styles.profileHeading}>
         <View style={[styles.profileAvatar, { backgroundColor: colors.accentSoft }]}>{avatarImage}</View>
         <View style={styles.fill}>
-          <Label variant="heading" numberOfLines={1}>{titles.profile}</Label>
+          <Label variant="heading" numberOfLines={1}>{profileTitle}</Label>
           {!!user?.email && <Label variant="caption" numberOfLines={1}>{user.email}</Label>}
         </View>
-      </View> : undefined}>
-      {utilityContent}
-    </HomeHeaderOverlay>}
+      </View>}>
+      {profileMenu}
+    </HomeHeaderOverlay>
   </>;
 }
 
-function MenuAction({ Icon, label, onPress, danger, disabled }: { Icon: typeof Inbox; label: string; onPress: () => void; danger?: boolean; disabled?: boolean }) {
+function MenuAction({ Icon, label, onPress, danger, disabled }: { Icon: typeof Settings; label: string; onPress: () => void; danger?: boolean; disabled?: boolean }) {
   const colors = useColors();
   const ink = disabled ? colors.muted : danger ? colors.danger : colors.text;
   return <Pressable accessibilityRole="button" disabled={disabled} style={({ pressed }) => [styles.menuAction,
@@ -348,22 +261,13 @@ const styles = StyleSheet.create({
   ring: { justifyContent: 'center', alignItems: 'center' },
   ringFlag: { fontSize: 13, lineHeight: 16 },
   avatarImage: { width: '100%', height: '100%' },
-  badge: { position: 'absolute', top: -3, right: -3, minWidth: 20, paddingHorizontal: 4, borderWidth: 2, borderRadius: radius.pill, alignItems: 'center' },
-  badgeText: { ...type.micro, fontSize: 10, lineHeight: 14 },
   profileHeading: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   profileAvatar: { width: 48, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   level: { padding: 14, gap: 6, borderRadius: radius.lg },
   levelRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.sm },
   levelTrack: { height: 6, borderRadius: radius.pill, overflow: 'hidden' },
   levelFill: { height: 6, borderRadius: radius.pill },
-  scheduleDays: { flexDirection: 'row', justifyContent: 'space-between', gap: space.xs, paddingVertical: 10 },
-  scheduleDay: { width: 30, height: 30, borderRadius: radius.pill, justifyContent: 'center', alignItems: 'center' },
-  scheduleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, justifyContent: 'space-between', paddingVertical: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
-  scheduleTimes: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, justifyContent: 'flex-end' },
-  scheduleTime: { borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: space.xs, overflow: 'hidden' },
   menuAction: { minHeight: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, gap: space.md, borderRadius: radius.md },
   menuLabel: { ...type.label, fontSize: 15 },
-  inboxRow: { minHeight: 48, flexDirection: 'row', alignItems: 'flex-start', padding: space.sm, gap: space.md, borderRadius: radius.md },
-  inboxIcon: { width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   mobileOverview: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: space.lg, paddingTop: space.lg, gap: space.sm },
 });

@@ -1,12 +1,11 @@
 import { duration as motionDuration, easing as motionEasing } from '@/theme/motion';
 import { useMutation, useQuery } from 'convex/react';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { BookOpen, CalendarCheck, Check, Languages, MessagesSquare } from 'lucide-react-native';
+import { CalendarCheck, Check, Languages, MessagesSquare } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp, FadeOut, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
-import { FEATURES } from '@backend/platform/features';
 import { createWideEvent } from '@shared/observability/wide-events';
 import type { L2Expression } from '@shared/sensory/model';
 import { buildGettingReadyPlan, type GettingReadyBeatId, type GettingReadyPlan } from '@/domains/learning-profile/getting-ready/getting-ready-content';
@@ -19,9 +18,9 @@ import { useL2 } from '@/shell/l2-provider';
 import { setupDestination } from '@/shell/return-destination';
 import { uiLayout } from '@/theme/layout';
 
-const activityIcons = { terms: Languages, reading: BookOpen, coach: MessagesSquare };
+const activityIcons = { terms: Languages, coach: MessagesSquare };
 const expressions: Record<GettingReadyBeatId, L2Expression> = {
-  listen: 'thinking', terms: 'thinking', reading: 'playful', plan: 'happy', coach: 'winking',
+  terms: 'thinking', plan: 'happy',
 };
 
 export function PreparationScreen() {
@@ -32,11 +31,8 @@ export function PreparationScreen() {
   const play = useInteractionSound();
   const reducedMotion = useReducedMotion();
   const readyProfile = profile?.setupStatus === 'completed' && learningProfileId;
-  const [presentationNow] = useState(Date.now);
   const preparation = useQuery(api.domains.learning_profile.preparation_interface.get,
     readyProfile ? { learningProfileId: readyProfile } : 'skip');
-  const schedule = useQuery(api.domains.coach_access.availability_interface.getSchedule,
-    FEATURES.CALENDAR_GATED_ACCESS_ENABLED && readyProfile ? { learningProfileId: readyProfile, presentationNow } : 'skip');
   const ensure = useMutation(api.domains.learning_profile.preparation_interface.ensure);
   const complete = useMutation(api.domains.learning_profile.preparation_interface.completeWelcome);
   const started = useRef<string | null>(null);
@@ -73,7 +69,7 @@ export function PreparationScreen() {
 
   const plan = useMemo(() => {
     if (!profile) return undefined;
-    const initial = buildGettingReadyPlan({
+    return buildGettingReadyPlan({
       displayName: user?.displayName ?? '',
       birthYear: user?.birthYear ?? 0,
       learningLanguage: profile.learningLanguage,
@@ -84,24 +80,9 @@ export function PreparationScreen() {
       desiredLanguageSelf: profile.desiredLanguageSelf,
       trainingRhythm: profile.trainingRhythm,
       exposureChannels: profile.exposureChannels,
-      coachDaysPerWeek: schedule?.schedule ? new Set(schedule.schedule.weeklySlots.map(slot => slot.weekday)).size : null,
       preparedTerms: preparation?.terms.length ? preparation.terms : undefined,
-      preparedReadingTitles: preparation?.readings.map(item => item.title),
     });
-    if (FEATURES.DAILY_DELIVERY_ENABLED) return initial;
-    return {
-      ...initial,
-      activities: initial.activities.filter(activity => activity.icon !== 'reading'),
-      beats: initial.beats.filter(beat => beat.id === 'terms' || beat.id === 'plan').map(beat =>
-        beat.id === 'plan' ? {
-          ...beat,
-          label: 'Preparing your first plan',
-          shortLabel: 'Your first plan',
-          narrative: 'I’m putting together a few useful activities to get you started.',
-          durationMs: 700,
-        } : { ...beat, durationMs: 800 }),
-    };
-  }, [preparation, profile, schedule, user]);
+  }, [preparation, profile, user]);
 
   useEffect(() => {
     if (!readyProfile || preparation?.status !== 'selected' || started.current === readyProfile) return;
@@ -126,10 +107,8 @@ export function PreparationScreen() {
     if (status === 'failed' && preparationError) console.error('Learning Profile preparation failed:', preparationError);
   }, [status, preparationError]);
   const shouldAdvance = !!beat && !revealed && !error && status !== 'failed' && (
-    beat.id === 'listen'
-    || (beat.id === 'terms' && (Boolean(preparation?.terms.length) || status === 'ready'))
-    || (beat.id === 'reading' && (status === 'preparing_plan' || status === 'ready'))
-    || ((beat.id === 'plan' || beat.id === 'coach') && status === 'ready')
+    (beat.id === 'terms' && (Boolean(preparation?.terms.length) || status === 'ready'))
+    || (beat.id === 'plan' && status === 'ready')
   );
   const beatCount = plan ? plan.beats.length : 0;
 
@@ -167,7 +146,7 @@ export function PreparationScreen() {
   }, [duration, beatCount, beatIndex, progress, reducedMotion, revealed, shouldAdvance]);
 
   if (!readyProfile) return <Redirect href={{ pathname: '/onboarding', params: { destination: String(next) } }} />;
-  if (preparation === undefined || (FEATURES.CALENDAR_GATED_ACCESS_ENABLED && schedule === undefined)) return <Waiting label="Preparing your first day…" />;
+  if (preparation === undefined) return <Waiting label="Preparing your first day…" />;
   if (!preparation || preparation.welcomeCompleted) return <Redirect href={next} />;
   if (!plan || !beat) return <Waiting label="Preparing your first day…" />;
 
@@ -238,11 +217,8 @@ export function PreparationScreen() {
 
       {revealed ? null : <Animated.View key={`${beat.id}-detail`} entering={reducedMotion ? undefined : FadeInUp.duration(motionDuration.surface).easing(motionEasing.out).delay(100)}
         style={{ gap: 14 }}>
-        {beat.id === 'listen' && <View style={styles.chips}>
-          {plan.echoChips.map(chip => <Label key={chip.label} variant="caption" style={[styles.chip, { borderColor: p.border }]}>{chip.emoji} {chip.label}</Label>)}
-        </View>}
         <PreparationPreview plan={plan} beatIndex={beatIndex}
-          termCount={preparation.terms.length} readingReady={preparation.readings.length > 0} failed={failed} />
+          termCount={preparation.terms.length} failed={failed} />
         {!failed && <Animated.View key={statusLine} entering={reducedMotion ? undefined : FadeIn.duration(motionDuration.fast).easing(motionEasing.out)}>
           <Label variant="caption" style={styles.center}>{beat.statusLines[statusLine % statusCount]}</Label>
         </Animated.View>}
@@ -259,23 +235,19 @@ export function PreparationScreen() {
   </View>;
 }
 
-function PreparationPreview({ plan, beatIndex, termCount, readingReady, failed }: {
+function PreparationPreview({ plan, beatIndex, termCount, failed }: {
   plan: GettingReadyPlan;
   beatIndex: number;
   termCount: number;
-  readingReady: boolean;
   failed: boolean;
 }) {
   const p = useColors();
   const play = useInteractionSound();
   const reduced = useReducedMotion();
   const [termsFound, setTermsFound] = useState(0);
-  const [typedChars, setTypedChars] = useState(0);
   const ticks = useRef(0);
   const beat = plan.beats[beatIndex];
   const sampleCount = Math.min(termCount, plan.starterTerms.length);
-  const title = plan.reading.title;
-  const characters = useMemo(() => Array.from(title), [title]);
 
   useEffect(() => {
     if (beat.id !== 'terms' || !termCount || reduced || failed) return;
@@ -295,34 +267,15 @@ function PreparationPreview({ plan, beatIndex, termCount, readingReady, failed }
     return () => clearInterval(timer);
   }, [beat.durationMs, beat.id, failed, play, reduced, sampleCount, termCount]);
 
-  useEffect(() => {
-    if (beat.id !== 'reading' || !readingReady || reduced || failed) return;
-    const started = Date.now();
-    const duration = Math.min(3400, Math.max(1, beat.durationMs - 900));
-    const timer = setInterval(() => {
-      const progress = Math.min(1, (Date.now() - started) / duration);
-      setTypedChars(Math.round(progress * characters.length));
-      if (progress === 1) clearInterval(timer);
-    }, 60);
-    return () => clearInterval(timer);
-  }, [beat.durationMs, beat.id, characters, failed, readingReady, reduced]);
-
   const found = reduced ? termCount : termsFound;
   const visible = termCount ? Math.floor(found / termCount * sampleCount) : 0;
-  const typedTitle = reduced ? title : characters.slice(0, typedChars).join('');
-  const readingLabel = plan.reading.count === 1 ? 'Your first reading' : 'Your first readings';
 
   return <Card>
     <View style={[styles.previewHeader, styles.previewRule, { borderColor: p.border }]}>
       <Label variant="caption" style={styles.eyebrow}>Coming to life</Label>
-      <Label variant="caption" style={styles.count}>{FEATURES.DAILY_DELIVERY_ENABLED ? `${Math.max(0, beatIndex - 1)} of 4` : `${beatIndex + 1} of ${plan.beats.length}`}</Label>
+      <Label variant="caption" style={styles.count}>{`${beatIndex + 1} of ${plan.beats.length}`}</Label>
     </View>
-    {(FEATURES.DAILY_DELIVERY_ENABLED ? beatIndex > 1 : beat.id === 'plan') && <PreviewDone icon={Languages}>{termCount} first words, chosen</PreviewDone>}
-    {beatIndex > 2 && <PreviewDone icon={BookOpen}>
-      {plan.reading.count === 1 ? `“${title}”, written` : `${plan.reading.count} personalized readings, written`}
-    </PreviewDone>}
-    {beatIndex > 3 && <PreviewDone icon={CalendarCheck}>Today, planned</PreviewDone>}
-    {beat.id === 'listen' && <PreviewLines widths={[70, 90, 50]} />}
+    {beat.id === 'plan' && <PreviewDone icon={Languages}>{termCount} first words, chosen</PreviewDone>}
     {beat.id === 'terms' && <>
       <View style={styles.previewHeader}>
         <View style={styles.row}><Languages size={17} color={p.accent} /><Label>Your first words</Label></View>
@@ -335,19 +288,8 @@ function PreparationPreview({ plan, beatIndex, termCount, readingReady, failed }
         </Animated.View>)}
       </View> : <PreviewLines widths={[64, 83, 51]} />}
     </>}
-    {beat.id === 'reading' && <>
-      <View style={styles.row}><BookOpen size={17} color={p.accent} /><Label>{readingLabel}</Label></View>
-      {readingReady ? <View style={[styles.previewPanel, { backgroundColor: p.mutedSurface }]}>
-        <Text accessibilityLabel={title} style={{ color: p.text, fontFamily: 'Inter-SemiBold' }}>
-          “{typedTitle || '…'}{typedTitle === title ? '”' : '▏'}
-        </Text>
-        {typedTitle === title && plan.reading.titles.slice(1).map((item, index) => <Label key={`${index}:${item}`}>“{item}”</Label>)}
-        <Label variant="caption">{plan.reading.minutes} min · {plan.levelLabel} · about {plan.reading.topicLabel}</Label>
-        <PreviewLines widths={[90, 72, 55]} />
-      </View> : <PreviewLines widths={[75, 90, 60]} />}
-    </>}
     {beat.id === 'plan' && <>
-      <View style={styles.row}><CalendarCheck size={17} color={p.accent} /><Label>{FEATURES.DAILY_DELIVERY_ENABLED ? 'Today’s Activities' : 'Your first plan'}</Label></View>
+      <View style={styles.row}><CalendarCheck size={17} color={p.accent} /><Label>Your first plan</Label></View>
       {plan.activities.map(({ icon, title, detail }, index) => {
         const Icon = activityIcons[icon];
         return <Animated.View key={icon} entering={reduced ? undefined : FadeInUp.duration(motionDuration.surface).easing(motionEasing.out).delay(300 + index * 550)} style={styles.row}>
@@ -356,21 +298,10 @@ function PreparationPreview({ plan, beatIndex, termCount, readingReady, failed }
         </Animated.View>;
       })}
     </>}
-    {beat.id === 'coach' && <>
-      <View style={styles.row}><MessagesSquare size={17} color={p.accent} /><Label>Your coach</Label></View>
-      <View style={styles.row}>
-        <View style={[styles.medallion, { backgroundColor: p.accentSoft }]}><Label>{plan.coachEmoji}</Label></View>
-        <View style={styles.rowCopy}><Label>{plan.coachStyleTitle}{FEATURES.CALENDAR_GATED_ACCESS_ENABLED ? ` · ${plan.coachDaysLabel}` : ''}</Label><Label variant="caption">{plan.coachTone}</Label></View>
-      </View>
-      <View style={[styles.previewPanel, { backgroundColor: p.accentSurface }]}>
-        <Label accessibilityLanguage={plan.languageCode}>“{plan.dressing.greeting.text}”</Label>
-        <Label variant="caption">{plan.dressing.greeting.gloss}</Label>
-      </View>
-    </>}
   </Card>;
 }
 
-function PreviewDone({ icon: Icon, children }: { icon: typeof BookOpen; children: ReactNode }) {
+function PreviewDone({ icon: Icon, children }: { icon: typeof Languages; children: ReactNode }) {
   const p = useColors();
   return <View style={styles.row}>
     <Icon color={p.accent} size={16} />

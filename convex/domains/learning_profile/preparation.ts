@@ -5,6 +5,7 @@ import { learningProfilePreparationVolume } from "./preparation_volume";
 
 export const PREPARATION_MAX_ATTEMPTS = 3;
 export const PREPARATION_LEASE_MS = 10 * 60 * 1000;
+export const PREPARATION_WITHOUT_READINGS = 2;
 
 export function learningProfilePreparationIsReady(
   preparation: Doc<"learningProfilePreparations">,
@@ -38,8 +39,9 @@ export async function selectLearningProfilePreparation(
   await ctx.db.insert("learningProfilePreparations", {
     learningProfileId: learningProfile._id,
     status: "selected",
+    preparationVersion: PREPARATION_WITHOUT_READINGS,
     requestedTermCount: volume.termCount,
-    requestedReadingCount: volume.readingCount,
+    requestedReadingCount: 0,
     generatedTermCount: 0,
     generatedReadingCount: 0,
     attemptCount: 0,

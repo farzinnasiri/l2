@@ -26,7 +26,6 @@ export async function createCoachAccessFixture(role: "learner" | "admin" = "lear
     await ctx.db.insert("accessPlanHeads", { planKey: "base", activeDefinitionId: planDefinitionId, version: 1, updatedAt: now });
     await ctx.db.insert("userPlanAssignments", { userId, planKey: "base", source: "default", assignedAt: now, updatedAt: now });
     await ctx.db.insert("coachEntitlements", { userId, planKey: "base", planDefinitionId, planVersion: 1, policyKey: "base", source: "default", sourceDefinitionId: definitionId, sourceVersion: 1, effectivePolicy: SAFE_COACH_POLICY, accessMode: role === "admin" ? "unrestricted" : "standard", cacheUpdatedAt: now, updatedAt: now });
-    await ctx.db.insert("coachSchedules", { learningProfileId, timeZone: "UTC", weeklySlots: [{ weekday: 1, startMinute: 1080 }, { weekday: 3, startMinute: 1080 }], status: "active", policyVersion: 1, revision: 1, notificationsEnabled: false, reminderOffsetMinutes: 30, recentPatternEdits: [], recentReschedules: [], createdAt: now, updatedAt: now });
     const firstSessionId = await ctx.db.insert("chatSessions", { learningProfileId, turnCount: 0, createdAt: now, updatedAt: now });
     const secondSessionId = await ctx.db.insert("chatSessions", { learningProfileId, turnCount: 0, createdAt: now, updatedAt: now });
     return { learningProfileId, firstSessionId, secondSessionId };

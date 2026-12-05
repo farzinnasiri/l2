@@ -94,7 +94,6 @@ const generate = action({
             language,
           },
           style,
-          appointmentOccurrenceId: reservation.appointmentId,
           accessLeaseExpiresAt: reservation.leaseExpiresAt,
           retryIncomplete: reservation.acquired,
         },

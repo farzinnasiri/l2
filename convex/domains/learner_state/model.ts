@@ -28,28 +28,12 @@ export type LearnerStateSnapshot = {
   baseline: {
     trainingRhythm: TrainingRhythm;
     expectedActiveDaysPer14: number;
-    expectedAppointmentsPer14: number;
     targetBattery: number;
     observationDays: number;
   };
   battery: LearningStateMeasures["battery"];
   consistency: LearningStateMeasures["consistency"];
   momentum: LearningStateMeasures["momentum"];
-  scheduleFit: {
-    score: number | null;
-    observedAppointments: number;
-    attendedAppointments: number;
-    missedAppointments: number;
-    consecutiveMisses: number;
-    observedDays: number;
-    missedDays: number;
-    recentAppointmentOutcomes: Array<{
-      startAt: number;
-      weekday: number;
-      startMinute: number;
-      status: "attended" | "missed";
-    }>;
-  };
   lastMeaningfulActivityAt: number | null;
   reasons: string[];
 };

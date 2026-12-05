@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { addLocalDays, instantForLocal, isoWeekday, localDateAt } from "../../platform/time/local_calendar";
+import { addLocalDays, instantForLocal, isoWeekday, localDateAt } from "./local_calendar";
 
-describe("coach appointment local time", () => {
+describe("local calendar", () => {
   it("keeps the selected wall-clock day across a DST spring gap", () => {
     const instant = instantForLocal("2026-03-29", 150, "Europe/Rome");
     expect(localDateAt(instant, "Europe/Rome")).toBe("2026-03-29");

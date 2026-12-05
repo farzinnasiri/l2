@@ -26,19 +26,14 @@ import type { DataModel } from "./dataModel.js";
  */
 type Env = {
   readonly BOOTSTRAP_ADMIN_EMAIL: string | undefined;
-  readonly COACH_REMINDER_FROM_EMAIL: string;
   readonly OBSERVABILITY_ENVIRONMENT: string | undefined;
   readonly OPENAI_API_KEY: string;
   readonly OPENROUTER_API_KEY: string;
   readonly POSTHOG_HOST: string | undefined;
   readonly POSTHOG_PROJECT_TOKEN: string | undefined;
-  readonly RESEND_API_KEY: string;
   readonly SPEAKING_ENABLED: string | undefined;
   readonly TTS_FEMALE_VOICE: string | undefined;
   readonly TTS_MALE_VOICE: string | undefined;
-  readonly WEB_PUSH_VAPID_PRIVATE_KEY: string | undefined;
-  readonly WEB_PUSH_VAPID_PUBLIC_KEY: string | undefined;
-  readonly WEB_PUSH_VAPID_SUBJECT: string | undefined;
 };
 
 /**

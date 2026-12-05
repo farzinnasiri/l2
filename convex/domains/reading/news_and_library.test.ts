@@ -7,23 +7,8 @@ import schema from "../../schema";
 import { fetchGroundedNewsEvidence, getNewsEvidence } from "./news_actions_interface";
 
 const mocks = vi.hoisted(() => ({
-  dailyDeliveryEnabled: false,
-  generateDailyDelivery: vi.fn(),
   generatePreparedTerms: vi.fn(),
   webSearchWithCitations: vi.fn(),
-}));
-vi.mock("../../platform/features", async (importOriginal) => {
-  const { FEATURES } = await importOriginal<typeof import("../../platform/features")>();
-  return {
-    FEATURES: {
-      ...FEATURES,
-      get DAILY_DELIVERY_ENABLED() { return mocks.dailyDeliveryEnabled; },
-    },
-  };
-});
-vi.mock("./actions_interface", async (importOriginal) => ({
-  ...await importOriginal<typeof import("./actions_interface")>(),
-  generateDailyDelivery: mocks.generateDailyDelivery,
 }));
 vi.mock("../vocabulary/prompts/preparation.prompt", () => ({
   generatePreparedTerms: mocks.generatePreparedTerms,
@@ -49,7 +34,6 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(now);
   vi.resetAllMocks();
-  mocks.dailyDeliveryEnabled = false;
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -161,11 +145,6 @@ describe("Daily Delivery retirement", () => {
         }];
       });
 
-      await expect(t.mutation(internal.domains.reading.scheduler_interface.dispatch, {}))
-        .resolves.toEqual({ scheduled: 0, hasMore: false });
-      await expect(t.mutation(internal.domains.reading.interface.prepareGeneration, { learningProfileId }))
-        .resolves.toMatchObject({ shouldGenerate: false, reason: "daily_delivery_disabled" });
-      expect(await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect())).toEqual([]);
       await expect(owner.query(api.domains.learning_profile.preparation_interface.get, { learningProfileId }))
         .resolves.toMatchObject({ status: "selected", readings: [] });
       await expect(owner.mutation(api.domains.learning_profile.preparation_interface.ensure, { learningProfileId }))
@@ -177,7 +156,6 @@ describe("Daily Delivery retirement", () => {
         generatedTermCount: 1, learningPlanId: expect.any(String),
       });
       expect(mocks.generatePreparedTerms).toHaveBeenCalledTimes(status === "selected" ? 1 : 0);
-      expect(mocks.generateDailyDelivery).not.toHaveBeenCalled();
     },
   );
 });

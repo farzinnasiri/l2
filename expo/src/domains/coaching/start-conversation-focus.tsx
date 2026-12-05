@@ -35,6 +35,6 @@ export function StartConversationFocus({ profileId, focus, disabled }: {
 
   return <>
     <Button label={working ? 'Opening…' : 'Start a Conversation Focus'} variant="secondary" disabled={working || disabled} onPress={() => void open()} />
-    {error && <Label variant="caption" color={colors.danger}>Could not start this Conversation Focus. Check your Coach Appointment.</Label>}
+    {error && <Label variant="caption" color={colors.danger}>Could not start this Conversation Focus. Please try again.</Label>}
   </>;
 }

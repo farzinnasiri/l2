@@ -1,6 +1,5 @@
 import type { ApiFromModules } from "convex/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { FEATURES } from "../../platform/features";
 import { api } from "../../_generated/api";
 import { structuredOutput } from "../../platform/ai/service";
 import { TEST_LOCAL_DATE, TEST_NOW } from "../../platform/testing/test_clock.fixture";
@@ -82,16 +81,7 @@ it("guards the owning profile and pack, initializes only once, and validates che
   await expect(game.checkpoint(moved, [{
     type: "npc_greeting", dialogueId: "forged", result: npcReply("rita"),
   }])).rejects.toThrow("Invalid Life checkpoint event");
-  const dialogue = await game.checkpoint(moved, [{ type: "open_free_talk", characterId: "rita" }]);
-  const mutableFeatures = FEATURES as { CALENDAR_GATED_ACCESS_ENABLED: boolean };
-  const prevCalendar = mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED;
-  mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = true;
-  try {
-    expect(await game.load()).toMatchObject({ canTalk: false });
-    await expect(game.talk(game.turnArgs(dialogue, "no-access", "Buongiorno!"))).rejects.toThrow("COACH_CAPABILITY_UNAVAILABLE");
-  } finally {
-    mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = prevCalendar;
-  }
+  await game.checkpoint(moved, [{ type: "open_free_talk", characterId: "rita" }]);
   expect(generate).not.toHaveBeenCalled();
 });
 

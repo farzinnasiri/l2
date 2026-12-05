@@ -204,7 +204,6 @@ const createPending = internalMutation({
     request: readingLabRequestValidator,
     learningActivityId: v.optional(v.id("masteryMissions")),
     clientRequestId: v.string(),
-    appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
     accessLeaseExpiresAt: v.optional(v.number()),
     retryIncomplete: v.optional(v.boolean()),
   },
@@ -220,7 +219,6 @@ const createPending = internalMutation({
       const coachSession = await bindCanonicalCoachSession(ctx, existing, now);
       if (!coachSession) throw new ConvexError("Coach session not found");
       await ctx.db.patch(coachSession._id, {
-        appointmentOccurrenceId: args.appointmentOccurrenceId,
         accessLeaseExpiresAt: args.accessLeaseExpiresAt,
         updatedAt: now,
       });
@@ -284,7 +282,6 @@ const createPending = internalMutation({
     const coachSession = await bindCanonicalCoachSession(ctx, reading, now);
     if (!coachSession) throw new ConvexError("Coach session not found");
     await ctx.db.patch(coachSession._id, {
-      appointmentOccurrenceId: args.appointmentOccurrenceId,
       accessLeaseExpiresAt: args.accessLeaseExpiresAt,
       updatedAt: now,
     });

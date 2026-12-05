@@ -95,7 +95,6 @@ const generate = action({
         request: storedRequest,
         learningActivityId: args.learningActivityId,
         clientRequestId: args.clientRequestId,
-        appointmentOccurrenceId: reservation.appointmentId,
         accessLeaseExpiresAt: reservation.leaseExpiresAt,
         retryIncomplete: reservation.acquired,
       });

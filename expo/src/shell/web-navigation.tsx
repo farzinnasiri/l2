@@ -12,7 +12,6 @@ import { radius, space, type } from '@/theme/tokens';
 import { duration, webEasing } from '@/theme/motion';
 import { startHomeCompanionFlight } from './home-companion-flight';
 import { goToTab, tabForPath, tabs, type TabName } from './navigation';
-import { useUnreadReadings } from './use-unread-readings';
 import { useCoachDock } from './coach-dock';
 import { CoachDockBar } from '@/domains/coaching/coach-dock-bar';
 import { AccountMenu } from './account-menu';
@@ -44,15 +43,6 @@ function NavLink({ name, href, label, selected, style, children }: {
     aria-current={selected ? 'page' : undefined} onPress={press} style={style}>{children}</Pressable>;
 }
 
-function Badge({ count, inline }: { count: number; inline?: boolean }) {
-  const colors = useColors();
-  if (!count) return null;
-  return <View style={[styles.badge, inline ? styles.badgeInline : styles.badgeCorner,
-    { backgroundColor: colors.notification, borderColor: colors.card }]}>
-    <Label color={colors.onNotification} style={styles.badgeText}>{count > 99 ? '99+' : count}</Label>
-  </View>;
-}
-
 /**
  * Phone-width browsers and installed PWAs: a floating pill above the bottom
  * edge, like the iOS 26 tab bar. It keeps its own row below the tab screens,
@@ -61,7 +51,6 @@ function Badge({ count, inline }: { count: number; inline?: boolean }) {
 export function WebTabBar({ active }: { active: TabName }) {
   const colors = useColors();
   const { bottom } = useSafeAreaInsets();
-  const unread = useUnreadReadings();
   const dock = useCoachDock();
   return (
     <View style={[styles.barRow, { paddingBottom: Math.max(bottom, space.sm), backgroundColor: colors.background }]}>
@@ -75,11 +64,8 @@ export function WebTabBar({ active }: { active: TabName }) {
           const ink = selected ? colors.accent : colors.text;
           return <NavLink key={name} name={name} href={href} selected={selected}
             style={[styles.barItem, selected && { backgroundColor: colors.accentSoft }]}
-            label={name === 'feed' && unread ? `${label}, ${unread} unread` : label}>
-            <View>
-              <Icon size={22} color={ink} strokeWidth={selected ? 2.25 : 1.75} aria-hidden />
-              {name === 'feed' && <Badge count={unread} />}
-            </View>
+            label={label}>
+            <Icon size={22} color={ink} strokeWidth={selected ? 2.25 : 1.75} aria-hidden />
             <Label color={ink} style={styles.barLabel}>{label}</Label>
           </NavLink>;
         })}
@@ -97,7 +83,6 @@ export function WebSidebar({ canExpand }: { canExpand: boolean }) {
   const colors = useColors();
   const path = usePathname();
   const active = tabForPath(path);
-  const unread = useUnreadReadings();
   const collapsed = useSidebarCollapsed();
   const expanded = canExpand && !collapsed;
   const reduceMotion = useReducedMotion();
@@ -144,14 +129,10 @@ export function WebSidebar({ canExpand }: { canExpand: boolean }) {
           const selected = name === active;
           const ink = selected ? colors.accent : colors.text;
           return <NavLink key={name} name={name} href={href} selected={selected}
-            label={name === 'feed' && unread ? `${label}, ${unread} unread` : label}
+            label={label}
             style={[styles.item, !expanded && styles.itemRail, selected && { backgroundColor: colors.accentSoft }]}>
-            <View>
-              <Icon size={20} color={ink} strokeWidth={selected ? 2.25 : 1.75} aria-hidden />
-              {!expanded && name === 'feed' && <Badge count={unread} />}
-            </View>
+            <Icon size={20} color={ink} strokeWidth={selected ? 2.25 : 1.75} aria-hidden />
             <Label color={ink} numberOfLines={1} style={expanded ? styles.itemLabel : styles.railLabel}>{label}</Label>
-            {expanded && name === 'feed' && <Badge count={unread} inline />}
           </NavLink>;
         })}
         {/* Desktop keeps these out of every page header: they apply to the whole app. */}
@@ -194,8 +175,4 @@ const styles = StyleSheet.create({
   itemRail: { flexDirection: 'column', justifyContent: 'center', gap: space.xxs, paddingHorizontal: 0, paddingVertical: space.sm },
   itemLabel: { ...type.label, fontSize: 14, flex: 1 },
   railLabel: { ...type.micro, fontSize: 10, lineHeight: 12 },
-  badge: { minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  badgeCorner: { position: 'absolute', top: -5, right: -9, borderWidth: 2 },
-  badgeInline: { borderWidth: 0 },
-  badgeText: { ...type.micro, fontSize: 10, lineHeight: 14 },
 });

@@ -51,12 +51,11 @@ describe("speaking allowance periods", () => {
       .toEqual(speakingDayBounds(later, "America/New_York"));
   });
 
-  it("caps a reservation at every live boundary and leaves unusable final seconds unspent", () => {
+  it("caps a reservation at the daily and cycle boundaries and leaves unusable final seconds unspent", () => {
     const now = Date.parse("2026-09-13T18:00:00Z");
     const base = {
       dailyRemainingSeconds: 300,
       cycleRemainingSeconds: 6_000,
-      appointmentEndsAt: now + 10 * 60_000,
       dayEndsAt: now + 6 * 60 * 60_000,
       cycleEndsAt: now + 10 * DAY_MS,
       requestedSeconds: 6_000,
@@ -65,7 +64,6 @@ describe("speaking allowance periods", () => {
     };
     expect(speakingReservationSeconds(base)).toBe(300);
     expect(speakingReservationSeconds({ ...base, dailyRemainingSeconds: 179 })).toBe(179);
-    expect(speakingReservationSeconds({ ...base, appointmentEndsAt: now + 59_999 })).toBe(59);
     expect(speakingReservationSeconds({ ...base, cycleEndsAt: now - 1 })).toBe(0);
   });
 
@@ -74,7 +72,6 @@ describe("speaking allowance periods", () => {
     expect(speakingReservationSeconds({
       dailyRemainingSeconds: 0,
       cycleRemainingSeconds: 4_200,
-      appointmentEndsAt: now + 3 * 60 * 60_000,
       dayEndsAt: now + 6 * 60 * 60_000,
       cycleEndsAt: now + 10 * DAY_MS,
       requestedSeconds: 6_000,

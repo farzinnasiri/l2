@@ -1,5 +1,4 @@
-import type { CoachPolicySettings, CoachScheduleAllowance, CoachScheduleDraft, CoachScheduleSlot } from "./model";
-import type { TrainingRhythm } from "../learning_profile/model";
+import type { CoachPolicySettings } from "./model";
 
 export const COACH_POLICY_KEY = "base";
 export const COACH_POLICY_VERSION = 5;
@@ -59,52 +58,3 @@ export const COACH_POLICY_HARD_LIMITS = {
   maxReminderOffsetMinutes: 1440,
   maxSlotsPerDay: 6,
 } as const;
-
-export function defaultCoachSlots(rhythm: TrainingRhythm): CoachScheduleSlot[] {
-  const weekdays = rhythm === "pulse" ? [2, 4] : rhythm === "immersion" ? [1, 2, 3, 4, 5] : [1, 3, 5];
-  return weekdays.map((weekday) => ({ weekday, startMinute: 17 * 60 }));
-}
-
-export function defaultCoachSchedule(
-  rhythm: TrainingRhythm,
-  notificationsEnabled = true,
-): CoachScheduleDraft {
-  return {
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-    weeklySlots: defaultCoachSlots(rhythm),
-    notificationsEnabled,
-    reminderOffsetMinutes: 30,
-  };
-}
-
-export function defaultCoachScheduleForAllowance(
-  rhythm: TrainingRhythm,
-  allowance: CoachScheduleAllowance,
-  notificationsEnabled = true,
-): CoachScheduleDraft {
-  const suggestedStart = allowance.offeredStartMinutes[3] ?? allowance.offeredStartMinutes[0] ?? 17 * 60;
-  const reminderOffsetMinutes = allowance.reminderOffsetsMinutes.includes(30)
-    ? 30
-    : allowance.reminderOffsetsMinutes[0];
-  return {
-    ...defaultCoachSchedule(rhythm, notificationsEnabled),
-    weeklySlots: defaultCoachSlots(rhythm).map((slot) => ({ ...slot, startMinute: suggestedStart })),
-    reminderOffsetMinutes,
-  };
-}
-
-export function coachScheduleDraftMatchesAllowance(
-  draft: CoachScheduleDraft,
-  allowance: CoachScheduleAllowance,
-) {
-  const slotsByDay = new Map<number, CoachScheduleSlot[]>();
-  for (const slot of draft.weeklySlots) {
-    const slots = slotsByDay.get(slot.weekday) ?? [];
-    slots.push(slot);
-    slotsByDay.set(slot.weekday, slots);
-  }
-  return slotsByDay.size >= allowance.minDays
-    && slotsByDay.size <= allowance.maxDays
-    && [...slotsByDay.values()].every((slots) => slots.length <= allowance.maxSlotsPerDay)
-    && allowance.reminderOffsetsMinutes.includes(draft.reminderOffsetMinutes);
-}

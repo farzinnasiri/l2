@@ -21,7 +21,6 @@ import type { Id } from '@backend/_generated/dataModel';
 import { FEATURES } from '@backend/platform/features';
 import { invitationEvent, ProactiveInvitationCard, useCoachHomeInvitation } from './proactive-invitation';
 import { activityIcons, nextPlannedActivity, openActivity, useEnsureToday } from '@/domains/learning-plan/today-activities';
-import { coachAvailabilitySpeech } from '@/domains/coach-access/availability-presentation';
 import { Sheet } from '@/components/sheet';
 import { ExposureForm } from '@/domains/learning-plan/exposure-form';
 import { ReadingImport } from '@/domains/reading/reading-import';
@@ -115,7 +114,7 @@ let homeArrived = false;
  * a few ways to start. Everything else to do lives in Practice, and the full
  * day lives in Plan.
  */
-export function CoachHome({ profile, data, name, now, availability, composer, compact, disabled, showStarters = true, onPrompt, onOpenSession, onFacePress, scheduleNeedsReview }: {
+export function CoachHome({ profile, data, name, now, availability, composer, compact, disabled, showStarters = true, onPrompt, onOpenSession, onFacePress }: {
   profile: Profile;
   data: HomeData | undefined;
   name?: string;
@@ -125,7 +124,6 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
   compact: boolean;
   disabled: boolean;
   showStarters?: boolean;
-  scheduleNeedsReview?: boolean;
   onPrompt: (input: TurnInput) => void;
   onOpenSession: (id: Id<'coachSessions'>) => void;
   onFacePress: () => void;
@@ -151,8 +149,6 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
   const local = localDateContext(date);
   const localHour = date.getHours();
   const profileId = profile.learningProfileId;
-  const fullCoachAccess = !FEATURES.CALENDAR_GATED_ACCESS_ENABLED
-    || !availability || availability.accessMode === 'unrestricted' || availability.state === 'available';
   const firstName = name && !name.includes('@') ? name.trim().split(/[\s._-]+/)[0] || null : null;
   const invitation = useCoachHomeInvitation({
     profileId, language: profile.learningLanguage, level: profile.proficiencyLevel, name,
@@ -200,13 +196,11 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
     localHour,
   }) : null;
   const phrase = greeting && resolveChatHomeGreeting(greeting.copyId, profile.learningLanguage, profile.proficiencyLevel ?? 1);
-  const restingSpeech = FEATURES.CALENDAR_GATED_ACCESS_ENABLED && availability && !fullCoachAccess
-    ? coachAvailabilitySpeech(availability) : null;
   const greetingText = phrase ? fillGreetingPlaceholders(phrase.text, {
     lang: phrase.languageTag ? language.nativeLabel : language.label, name: firstName,
   }) : `A little ${language.label}?`;
   const faceSize = compact ? Math.max(80, Math.min(96, Math.round(height * .103))) : desktopHomeLayout.faceSize;
-  const settledExpression = scheduleNeedsReview ? 'thinking' : !fullCoachAccess ? 'sleepy' : data ? selectHomeCompanionExpression({
+  const settledExpression = data ? selectHomeCompanionExpression({
     battery: data.learningPlan.languageBattery,
     todayActivity: data.todayActivity,
     daysSinceActivity: data.daysSinceActivity,
@@ -270,11 +264,6 @@ export function CoachHome({ profile, data, name, now, availability, composer, co
             name: firstName, lang: language.label,
           }) : undefined} language={phrase.languageTag ?? undefined} compact={compact} />
             : <Label variant="heading" style={styles.greeting}>{greetingText}</Label>}
-        </Animated.View>}
-        {!!restingSpeech && <Animated.View entering={arrival(100)} style={styles.restingSpeech}>
-          {availability?.scheduleRequired ? <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/onboarding', params: { edit: 'coachSchedule' } })}>
-            <Label variant="caption" color={undefined}>{restingSpeech}</Label>
-          </Pressable> : <Label variant="caption">{restingSpeech}</Label>}
         </Animated.View>}
       </View>
       {compact ? <>
@@ -481,7 +470,6 @@ const styles = StyleSheet.create({
   faceButton: { zIndex: 2, flexShrink: 0, borderRadius: 64 },
   art: { aspectRatio: 1.5, maxWidth: 500, bottom: 0, right: 0, zIndex: 0 },
   greetingWrap: { maxWidth: '100%' },
-  restingSpeech: { maxWidth: 360 },
   // Balanced lines, so a long greeting never leaves one word on its own line.
   greeting: { textAlign: 'center', fontFamily: 'Inter-Bold', fontSize: 22, lineHeight: 28, letterSpacing: -.6, textWrap: 'balance' } as TextStyle,
   desktopGreeting: { fontSize: 30, lineHeight: 36, letterSpacing: -1.1, maxWidth: 720 },

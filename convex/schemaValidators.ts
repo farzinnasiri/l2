@@ -652,16 +652,6 @@ export const coachScheduleDraftValidator = v.object({
   reminderOffsetMinutes: v.number(),
 });
 
-export const coachScheduleAllowanceValidator = v.object({
-  minDays: v.number(),
-  maxDays: v.number(),
-  slotDurationMinutes: v.number(),
-  maxSlotsPerDay: v.number(),
-  allowAllDay: v.boolean(),
-  customTimeIncrementMinutes: v.number(),
-  offeredStartMinutes: v.array(v.number()),
-  reminderOffsetsMinutes: v.array(v.number()),
-});
 
 export const coachAppointmentStatusValidator = v.union(
   v.literal("scheduled"),

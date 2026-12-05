@@ -1,32 +1,24 @@
 import { DEFAULT_THEME_COLOR, isThemeColor, type ThemeColor } from '@/platform/browser/theme-colors';
 import { useClerk } from '@clerk/expo';
 import { Image } from 'expo-image';
-import { useMutation, useQuery } from 'convex/react';
+import { useMutation } from 'convex/react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentRef } from 'react';
 import { Globe, LogOut, Palette, Save, User, Volume2, X } from 'lucide-react-native';
 import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { api } from '@backend/_generated/api';
-import { FEATURES } from '@backend/platform/features';
 import { DEFAULT_VOICE } from '@/platform/audio/tts-config';
 import type { LanguageCode } from '@shared/learning-profile/languages';
 import { isProfileEditSection, type ProfileEditSection } from '@/domains/learning-profile/onboarding-flow';
-import { describeCoachScheduleSaveError } from '@/domains/coach-access/schedule-errors';
-import { coachScheduleDraftMatchesAllowance, defaultCoachScheduleForAllowance } from '@backend/domains/coach_access/coach_policy';
-import type { CoachScheduleDraft } from '@backend/domains/coach_access/model';
 import { AppearancePicker } from '@/components/appearance-picker';
 import { type Appearance } from '@/theme/appearance';
-import { Button, IconButton, Label, Waiting, useColors } from '@/components/ui';
+import { Button, IconButton, Label, useColors } from '@/components/ui';
 import { CollectionPaper } from '@/components/collection-header';
 import { uiLayout } from '@/theme/layout';
 import { radius, space, type } from '@/theme/tokens';
-import { ScheduleSetupFields, schedulePageTitle, type SchedulePage } from '@/domains/learning-profile/schedule-fields';
 import { EditProfileSection, ProfileSummary } from '@/domains/learning-profile/profile-settings';
 import { ReadingInterestFields, VoiceFields } from '@/domains/learning-profile/profile-fields';
 import { LanguageProfileSwitcher } from '@/domains/learning-profile/language-profile-switcher';
-import { SetupChrome, useSetupTransition } from '@/domains/learning-profile/setup-chrome';
-import { UpcomingAppointments } from '@/domains/learning-profile/upcoming-appointments';
-import { DeviceReminders } from '@/domains/learning-profile/device-reminders';
 import { clearLanguageSetupReturn, rememberLanguageSetupReturn } from '@/domains/learning-profile/language-setup-return';
 import { ttsCache } from '@/platform/audio/tts-cache';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
@@ -57,7 +49,7 @@ function SettingsContent({ requestedEdit, overlay }: {
 }) {
   const colors = useColors();
   const { width } = useWindowDimensions();
-  const edit = /^coachHours[1-5]?$/.test(requestedEdit ?? '') ? 'coachSchedule' : requestedEdit;
+  const edit = requestedEdit;
   const { settings, user, profile, setLearningLanguage, setSettingsPreview } = useL2();
   const { signOut } = useClerk();
   const play = useInteractionSound();
@@ -132,10 +124,7 @@ function SettingsContent({ requestedEdit, overlay }: {
     else router.setParams({ edit: section });
   }
 
-  if (edit === 'coachSchedule' && FEATURES.CALENDAR_GATED_ACCESS_ENABLED) {
-    return <CoachSchedule key={profile?.learningProfileId} onCancel={cancelEdit} />;
-  }
-  if (profile && edit && isProfileEditSection(edit) && edit !== 'coachSchedule') {
+  if (profile && edit && isProfileEditSection(edit)) {
     return <EditProfileSection key={`${profile.learningProfileId}:${edit}`} section={edit} profile={profile} onCancel={cancelEdit} />;
   }
 
@@ -190,11 +179,7 @@ function SettingsContent({ requestedEdit, overlay }: {
           contentContainerStyle={[styles.content, tab === 'profile' && !editingInterests && styles.profileContent]}
           keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
           {editingInterests && <>
-            <Label variant="muted">
-              {FEATURES.DAILY_DELIVERY_ENABLED
-                ? 'New choices shape future daily readings. Existing readings stay unchanged.'
-                : 'Your interests guide Reading Lab topics and suggested readings.'}
-            </Label>
+            <Label variant="muted">Your interests guide Reading Lab topics and suggested readings.</Label>
             <ReadingInterestFields value={interestDraft} onChange={setInterestDraft} />
           </>}
           {!editingInterests && tab === 'profile' && <>
@@ -339,75 +324,6 @@ function AudioCache() {
       {message ? <Label variant="caption" accessibilityLiveRegion="polite">{message}</Label> : null}
     </View>
   </View>;
-}
-
-function CoachSchedule({ onCancel }: { onCancel: () => void }) {
-  const { learningProfileId, profile } = useL2();
-  const play = useInteractionSound();
-  const [now] = useState(() => Date.now());
-  const savingRef = useRef(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const data = useQuery(api.domains.coach_access.availability_interface.getSchedule,
-    learningProfileId ? { learningProfileId, presentationNow: now } : 'skip');
-  const update = useMutation(api.domains.coach_access.availability_interface.saveRecurringSchedule);
-  const schedule = data?.schedule;
-  if (!learningProfileId || data === undefined) return <Waiting label="Opening your Coach Schedule…" />;
-  const initial = schedule ? {
-    revision: schedule.revision, weeklySlots: schedule.weeklySlots, timeZone: schedule.timeZone,
-    notificationsEnabled: schedule.notificationsEnabled, reminderOffsetMinutes: schedule.reminderOffsetMinutes,
-  } : defaultCoachScheduleForAllowance(profile?.trainingRhythm ?? 'flow', data.allowance, data.policy.notificationsEnabled);
-
-  return <ScheduleEditor initial={initial} allowance={data.allowance} saving={saving} error={error}
-    onSave={draft => void save(learningProfileId, draft)} onCancel={onCancel}>
-    {schedule && <UpcomingAppointments schedule={data} profileId={learningProfileId} />}
-  </ScheduleEditor>;
-
-  async function save(id: NonNullable<typeof learningProfileId>, current: CoachScheduleDraft & { revision?: number }) {
-    if (savingRef.current) return;
-    savingRef.current = true;
-    setSaving(true); setError('');
-    try {
-      const { revision, ...values } = current;
-      await update({ learningProfileId: id, expectedRevision: revision, draft: values });
-      play('notification.success');
-      onCancel();
-    } catch (cause) {
-      play('notification.error');
-      setError(describeCoachScheduleSaveError(cause).message);
-    } finally { savingRef.current = false; setSaving(false); }
-  }
-}
-
-function ScheduleEditor({ initial, allowance, saving, error, onSave, onCancel, children }: {
-  initial: CoachScheduleDraft & { revision?: number };
-  allowance: Parameters<typeof coachScheduleDraftMatchesAllowance>[1];
-  saving: boolean; error: string; children: ReactNode;
-  onSave: (draft: CoachScheduleDraft & { revision?: number }) => void; onCancel: () => void;
-}) {
-  const [draft, setDraft] = useState<CoachScheduleDraft>(initial);
-  const [revision] = useState(initial.revision);
-  const [page, setPage] = useState<SchedulePage>('commitment');
-  const [dayCount, setDayCount] = useState(() => Math.min(allowance.maxDays, Math.max(allowance.minDays,
-    new Set(initial.weeklySlots.map(slot => slot.weekday)).size)));
-  const transition = useSetupTransition(page);
-  const selectedDays = new Set(draft.weeklySlots.map(slot => slot.weekday)).size;
-  const valid = coachScheduleDraftMatchesAllowance(draft, allowance) && selectedDays === dayCount;
-
-  return <SetupChrome page={page} title={schedulePageTitle[page]} editing="Edit Coach schedule"
-    subtitle={draft.timeZone} animatedStyle={transition.style}
-    onCancel={onCancel} onBack={page === 'commitment' ? undefined : () => transition.move(-1, () => setPage(page === 'times' ? 'commitment' : 'times'))}
-    primary={saving ? 'Saving…' : page === 'reminders' ? 'Save these times' : 'Continue'} busy={saving || transition.moving} error={error}
-    disabled={page !== 'commitment' && !valid} onPrimary={() => {
-      if (page === 'reminders') onSave({ ...draft, revision });
-      else transition.move(1, () => setPage(page === 'commitment' ? 'times' : 'reminders'));
-    }}>
-    <ScheduleSetupFields page={page} draft={draft} dayCount={dayCount} allowance={allowance} onChange={setDraft} onDayCount={setDayCount} />
-    {page === 'reminders' && <>
-      {draft.notificationsEnabled && <DeviceReminders />}
-      {children}
-    </>}
-  </SetupChrome>;
 }
 
 const styles = StyleSheet.create({

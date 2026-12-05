@@ -1,7 +1,6 @@
 import { ConvexError } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { invalidateCoachBrief } from "../coaching/briefs";
 
 export type LearningFocusObservation = {
   learningFocusId?: Id<"learningActions">;
@@ -66,9 +65,6 @@ export async function applyLearningFocusObservation(
       lastSeenAt: now,
       updatedAt: now,
     });
-    if (occurrenceCount === 2) {
-      await invalidateCoachBrief(ctx, session.learningProfileId, now);
-    }
     return [{ title: observation.title, detail: observation.detail, count: occurrenceCount }];
   }
 

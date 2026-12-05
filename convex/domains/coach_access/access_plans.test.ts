@@ -35,10 +35,10 @@ describe("access plans", () => {
     const definitionId = await t.mutation(internal.domains.coach_access.policies_interface.addLateNightToBasePolicy, {});
     expect(await t.mutation(internal.domains.coach_access.policies_interface.addLateNightToBasePolicy, {})).toBe(definitionId);
     await t.mutation(internal.domains.coach_access.policies_interface.refreshEntitlements, { policyKey: "base" });
-    expect(await learner.query(api.domains.coach_access.policies_interface.getCurrent, {})).toMatchObject({
+    expect(await t.run(async (ctx) => ctx.db.query("coachEntitlements").unique())).toMatchObject({
       sourceVersion: 5,
-      effectivePolicy: { recurringEditsPerRollingWeek: 2 },
-      scheduleAllowance: {
+      effectivePolicy: {
+        recurringEditsPerRollingWeek: 2,
         offeredStartMinutes: [480, 660, 840, 1020, 1200, 1380],
         maxSlotsPerDay: 2,
         allowAllDay: false,

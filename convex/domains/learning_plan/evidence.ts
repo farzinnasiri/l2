@@ -21,7 +21,6 @@ import type { LearningPlanState } from "./state";
 import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
 import { speakingBudgetProjection } from "../coach_access/speaking_budget";
 import { nextGuidedLearningRecommendation } from "../guided_learning/recommendation";
-import { FEATURES } from "../../platform/features";
 import {
   rebaseExaminationProgress,
   UNIFIED_READING_BASIS_VERSION,
@@ -88,7 +87,6 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   const [
     profile,
     user,
-    schedule,
     actions,
     everydayJourney,
     activityPreferences,
@@ -97,9 +95,6 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   ] = await Promise.all([
     ctx.db.get(input.learningProfileId),
     ctx.db.get(input.userId),
-    ctx.db.query("coachSchedules")
-      .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", input.learningProfileId))
-      .unique(),
     ctx.db.query("learningActions")
       .withIndex("by_learningProfileId_and_lastSeenAt", (q) =>
         q.eq("learningProfileId", input.learningProfileId))
@@ -158,10 +153,9 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
   const speakingBudget = env.SPEAKING_ENABLED === "true"
     && profile.language === "it"
     && user
-    && (!FEATURES.CALENDAR_GATED_ACCESS_ENABLED || schedule?.status === "active")
     ? await speakingBudgetProjection(ctx, {
         user,
-        timeZone: FEATURES.CALENDAR_GATED_ACCESS_ENABLED ? schedule?.timeZone ?? "UTC" : learnerTimeZone(profile),
+        timeZone: learnerTimeZone(profile),
         now: input.now,
       })
     : null;
@@ -194,13 +188,7 @@ export async function collectLearningPlanState(ctx: ReadCtx, input: {
     hardTerms: activeTerms.filter(
       (term) => term.reviewCount >= 2 && term.status <= 2,
     ).length,
-    unreadReadings: (FEATURES.DAILY_DELIVERY_ENABLED ? history.deliveryReadings : [])
-      .filter((item) => item.status !== "complete")
-      .map((item) => ({
-        id: String(item._id),
-        title: item.title,
-        topic: item.topic,
-      })),
+    unreadReadings: [],
     consumedReadingCount: history.readingLabPieces.filter(
       (item) => item.consumedAt,
     ).length,

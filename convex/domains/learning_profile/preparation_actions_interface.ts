@@ -1,10 +1,8 @@
 "use node";
 
-import { FEATURES } from "../../platform/features";
 import { v } from "convex/values";
 import { internalAction } from "../../_generated/server";
 import { internal } from "../../_generated/api";
-import { generateDailyDelivery } from "../reading/actions_interface";
 import { generatePreparedTerms } from "../vocabulary/prompts/preparation.prompt";
 import { validatedPreparedTerms } from "../vocabulary/preparation";
 import type { PreparedTerm } from "../vocabulary/prepared_term";
@@ -65,35 +63,6 @@ const run = internalAction({
       if (generatedTermCount === null) {
         throw new Error("Term preparation lost its active claim");
       }
-      let generatedReadingCount = 0;
-      if (FEATURES.DAILY_DELIVERY_ENABLED && claim.requestedReadingCount > 0) {
-        const delivery = await generateDailyDelivery(ctx, {
-          learningProfileId: args.learningProfileId,
-          requestedCount: claim.requestedReadingCount,
-          date: claim.localDate,
-          claimKey: "learning_profile_preparation",
-        });
-        if (delivery.reason === "failed") {
-          throw new Error("Daily Delivery generation failed");
-        }
-        generatedReadingCount = delivery.generated;
-        if (
-          generatedReadingCount < claim.requestedReadingCount
-          || delivery.readingIds.length < claim.requestedReadingCount
-        ) {
-          throw new Error("Daily Delivery did not persist the requested Readings");
-        }
-        const readingsAdvanced = await ctx.runMutation(
-          internal.domains.learning_profile.preparation_interface.completeReadings,
-          {
-            learningProfileId: args.learningProfileId,
-            attemptCount: claim.attemptCount,
-            readingIds: delivery.readingIds,
-          },
-        );
-        if (!readingsAdvanced) throw new Error("Daily Delivery preparation lost its active claim");
-      }
-
       const ready = await ctx.runMutation(
         internal.domains.learning_profile.preparation_interface.completePlan,
         { learningProfileId: args.learningProfileId, attemptCount: claim.attemptCount },
@@ -102,7 +71,7 @@ const run = internalAction({
       event
         .endTiming("preparation")
         .set("preparation.generated_terms", generatedTermCount)
-        .set("preparation.generated_readings", generatedReadingCount)
+        .set("preparation.generated_readings", 0)
         .success();
       await scheduleWideEvent(ctx, event);
       return { status: "ready" };

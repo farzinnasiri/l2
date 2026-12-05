@@ -30,7 +30,6 @@ export type AiTextWorkload =
   | "readingReviewer"
   | "readingStructurer"
   | "readingOrientation"
-  | "appointmentReminderCopy"
   | "readingImport"
   | "sceneDescriptionPlanner"
   | "sceneDescriptionCoach"
@@ -132,7 +131,6 @@ export const STANDARD_AI_MODEL_POLICY = {
     readingReviewer: GEMINI_4_NEON_MEDIUM,
     readingStructurer: GEMINI_4_HYDROGEN_LOW,
     readingOrientation: DEEPSEEK_FLASH_LOW,
-    appointmentReminderCopy: DEEPSEEK_FLASH_LOW,
     // PDF import currently depends on OpenRouter's file-parser plugin.
     readingImport: {
       provider: "openrouter",

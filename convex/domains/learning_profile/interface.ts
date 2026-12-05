@@ -1,6 +1,5 @@
-import { FEATURES } from "../../platform/features";
 import { assertTimeZone } from "../../platform/time/local_calendar";
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { internalQuery, mutation, query } from "../../_generated/server";
 import {
   exposureChannelValidator,
@@ -10,11 +9,9 @@ import {
   coachStyleValidator,
   proficiencyLevelValidator,
   trainingRhythmValidator,
-  coachScheduleDraftValidator,
 } from "../../schemaValidators";
 import { getOrCreateUserId, maybeUserId } from "../identity/interface";
 import { emitSuccess } from "../../platform/observability/wide_events";
-import { ensureScheduleForSetup } from "../coach_access/setup";
 import { validatedInterests } from "./interests";
 import {
   profileForLanguage,
@@ -147,7 +144,6 @@ const completeSetup = mutation({
     exposureChannels: v.array(exposureChannelValidator),
     voice: v.optional(v.string()),
     speed: v.optional(v.string()),
-    coachSchedule: v.optional(coachScheduleDraftValidator),
     budgetTimeZone: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -163,21 +159,12 @@ const completeSetup = mutation({
       coachStyle,
       desiredLanguageSelf,
       languageArchetype,
-      coachSchedule,
       budgetTimeZone,
       ...profile
     } = args;
     void _learningProfileId;
-    const calendarGated = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
-    if (calendarGated && !coachSchedule) throw new ConvexError({ code: "COACH_SCHEDULE_REQUIRED" });
-    const existingSchedule = await ctx.db.query("coachSchedules")
-      .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfile._id))
-      .unique();
-    const pinnedTimeZone = calendarGated ? undefined : (
-      learningProfile.budgetTimeZone ?? assertTimeZone(budgetTimeZone ?? existingSchedule?.timeZone ?? coachSchedule?.timeZone ?? "UTC")
-    );
     await ctx.db.patch(learningProfile._id, {
-      ...(pinnedTimeZone === undefined ? {} : { budgetTimeZone: pinnedTimeZone }),
+      budgetTimeZone: learningProfile.budgetTimeZone ?? assertTimeZone(budgetTimeZone ?? "UTC"),
       ...profile,
       proficiency: proficiencyLevel,
       domains: interestAreas,
@@ -193,9 +180,6 @@ const completeSetup = mutation({
       activeLearningProfileId: learningProfile._id,
       updatedAt: Date.now(),
     });
-    if (calendarGated && coachSchedule && !existingSchedule) {
-      await ensureScheduleForSetup(ctx, { learningProfileId: learningProfile._id, userId, draft: coachSchedule });
-    }
     const completed = await ctx.db.get(learningProfile._id);
     if (completed) {
       await selectLearningProfilePreparation(ctx, completed);

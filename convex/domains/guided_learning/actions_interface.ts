@@ -155,7 +155,6 @@ const start = action({
         clientRequestId: args.clientRequestId,
         request,
         learningActivityId: args.learningActivityId,
-        appointmentOccurrenceId: reservation.appointmentId,
         accessLeaseExpiresAt: reservation.leaseExpiresAt,
         retryIncomplete: reservation.acquired,
       });

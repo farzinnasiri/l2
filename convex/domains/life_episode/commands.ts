@@ -5,7 +5,6 @@ import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { addLocalDays, assertTimeZone, validatedLocalDate } from "../../platform/time/local_calendar";
 import { collectActivityHistory } from "../learning_plan/activity_history";
 import { emitSuccess } from "../../platform/observability/wide_events";
-import { invalidateCoachBrief } from "../coaching/briefs";
 import { calculateLanguageBattery } from "../learner_state/battery";
 import { lifeGameReducer } from "./game_engine";
 import type { LifeGameState } from "./game_model";
@@ -158,7 +157,6 @@ export async function recordEngagement(ctx: MutationCtx, input: {
         "mastery.launch_kind": "life", "mastery.attribution": "unplanned",
       });
     }
-    await invalidateCoachBrief(ctx, profile._id, now);
   }
   const data = { activeSeconds, missionsCompleted, freeTalkTurns, batteryCreditsAwarded, updatedAt: now };
   const rowId = current?._id ?? await ctx.db.insert("lifeDailyEngagement", {

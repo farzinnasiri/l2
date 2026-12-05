@@ -42,7 +42,6 @@ import { MAX_MESSAGE_LENGTH, newClientTurnId, useCoachConversation, type TurnInp
 import { CoachAttachmentPreview, useCoachAttachments } from './coach-attachments';
 import { ProductionAssistance } from './production-assistance';
 import { usePersistentComposer } from './persistent-composer';
-import { CoachScheduleReview, useCoachScheduleReview } from '@/domains/learning-profile/schedule-review';
 import { ReadingText } from '@/domains/reading/reading-text';
 import { readingFromDoc } from '@/domains/reading/projections';
 import { CONVERSATION_FOCUS_LIMITS } from '@backend/domains/coaching/policy';
@@ -76,7 +75,7 @@ const SEND_ERRORS = {
   upload: 'Couldn’t upload these images.',
   allowance: 'Your time with L2 is used up for today.',
   session_allowance: 'You’ve reached the limit for this conversation. Start a new conversation to keep going.',
-  appointment: 'This conversation opens during your Coach Appointment.',
+  unavailable: 'This conversation isn’t available right now.',
   conflict: 'The conversation changed on another device. Review the latest replies before trying again.',
   send: 'Couldn’t confirm that your message was sent.',
 };
@@ -179,7 +178,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const effectiveLanguage = activeFocus?.language ?? profile.learningLanguage;
   const openingPending = activeFocus?.openingStatus === 'pending';
   // A previously started Reading Lab may still have a valid lease. The action
-  // rechecks the lease and appointment before sending, including after expiry.
+  // rechecks the lease before sending, including after expiry.
   const blocked = !isReadingLab && (activeFocus?.available
     ? availability?.capabilities.conversation_focus.allowed === false
     : availability?.capabilities.general_conversation.allowed === false);
@@ -196,8 +195,6 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const showFocusPicker = FEATURES.CONVERSATION_FOCUS_ENABLED && fullCoachAccess
     && !isReadingLab && !mode && !activityId;
   const latest = messages.at(-1);
-  const scheduleReview = useCoachScheduleReview(learningProfileId, now, focused && isHome
-    && FEATURES.CALENDAR_GATED_ACCESS_ENABLED && FEATURES.COACH_SCHEDULE_REVIEW_ENABLED);
   const productionEnabled = FEATURES.ADAPTIVE_PRODUCTION_DOCK_ENABLED && !blocked && !activeFocus
     && !isHome && !mode && !activityId && !cardSessionSetup && !readingSetup
     && (isReadingLab ? Boolean(loadedArticle && readingDiscussionOpen) : Boolean(isSupported || pending));
@@ -449,7 +446,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
   const newConversation = !isHome && !mode && !isReadingLab && !cardSessionSetup && fullCoachAccess;
   const turnStatus = roleplay && roleplay.maxTurns > 0
     ? { used: roleplay.turnCount, limit: roleplay.maxTurns, finished: roleplay.status === 'completed' }
-    : !mode && availability?.accessMode === 'limited' ? availability.limitedChat : undefined;
+    : undefined;
 
   const exitToHome = cardSessionSetup ? closeCardSetup
     : savedMode === 'guided_learning' ? () => void handleExitGuidedLearning(() => selectSession('')) : () => selectSession('');
@@ -528,7 +525,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={top}>
       <View style={styles.fill}>
       {isHome ? <CoachHomeBackdrop language={profile.learningLanguage} /> : <LanguageGlyphs />}
-      {!readingFocused && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} now={now} availability={availability} historyTrigger={historyTrigger}
+      {!readingFocused && <View style={overlayHeader && styles.overlayHeader}><CoachHomeHeader onBack={path === '/chat' ? () => goBack('/home') : undefined} data={data} historyTrigger={historyTrigger}
         turnStatus={turnStatus} newConversation={newConversation}
         onUtilityOpen={() => setHistoryOpen(false)}
         historyDisabled={Boolean(coachSessionId && (session === undefined || isSupported && turns === undefined))}
@@ -550,15 +547,12 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
       ) : isHome ? (
         <>
         <Animated.View key="welcome" style={styles.fill} exiting={welcomeExit}>
-          {focused && <HomeArrivalOverlays profileId={learningProfileId} name={name}
-            recommendation={scheduleReview} blocked={historyOpen} />}
             <ScrollView style={styles.fill} contentContainerStyle={styles.homeContent}
               keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
               <View style={[styles.column, compactHome ? styles.homeContent : styles.desktopHomeColumn]}>
                 <CoachHome profile={profile} name={name} now={now} data={data} availability={availability} compact={compactHome}
                   disabled={!canSend} composer={compactHome ? null : writer} onPrompt={send}
                   showStarters={!draft.trim() && !attachments.busy && !dictating}
-                  scheduleNeedsReview={Boolean(scheduleReview)}
                   onFacePress={() => composerRef.current?.focus()}
                   onOpenSession={adoptSession} />
                 {blocked && <Label variant="muted">Your time with L2 is used up for today. Your Readings and Library stay open.</Label>}
@@ -642,7 +636,7 @@ function ProfileWorkspace({ profile, name }: { profile: Profile; name?: string }
                 onPress={() => send({ content: GENERAL_CONVERSATION_QUICK_ACTION_MESSAGES[id], quickAction: id })} />)}
             </ScrollView>
           )}
-          {blocked && <Label variant="muted">{activeFocus?.available ? 'This Conversation Focus opens during your Coach Appointment.'
+          {blocked && <Label variant="muted">{activeFocus?.available ? 'This Conversation Focus isn’t available right now.'
             : 'Your time with L2 is used up for today.'}</Label>}
         </>}
         <Animated.View layout={dockLayout} accessibilityRole={productionEnabled ? "group" : undefined}
@@ -815,17 +809,6 @@ function CardSessionSetup({ launch, learningProfileId, allowed, onOpen, onClose 
 
 function parseSessionId(value: string | null | undefined): Id<'coachSessions'> | null {
   return value && /^[a-z0-9]{20,64}$/.test(value) ? value as Id<'coachSessions'> : null;
-}
-
-function HomeArrivalOverlays({ profileId, name, recommendation, blocked }: {
-  profileId: Id<'learningProfiles'>;
-  name?: string;
-  recommendation: ReturnType<typeof useCoachScheduleReview>;
-  blocked: boolean;
-}) {
-  // Daily Mood no longer interrupts Home: a lock-in asks for it on Plan, where it sizes the day.
-  return FEATURES.CALENDAR_GATED_ACCESS_ENABLED ? <CoachScheduleReview profileId={profileId} name={name}
-    result={recommendation} blocked={blocked} /> : null;
 }
 
 type Focus = NonNullable<FunctionReturnType<typeof api.domains.coaching.interface.getConversationFocus>>;

@@ -161,7 +161,6 @@ export async function cachePolicyForEntitlement(
 
 export {
   activePolicy,
-  coachScheduleAllowance,
   getOrSeedActivePolicy,
   normalizeCoachPolicy,
   validateCoachPolicy,

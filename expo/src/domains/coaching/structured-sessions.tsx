@@ -70,7 +70,7 @@ function TurnStatus({ turn, userSaved, audioOnly }: {
 }
 
 function TurnAccess({ allowed }: { allowed: boolean }) {
-  return !allowed ? <Label variant="muted">You can continue during your Coach Appointment.</Label> : null;
+  return !allowed ? <Label variant="muted">You can’t continue this right now.</Label> : null;
 }
 
 function RoleplaySession({ id, session, availability, underOverlayHeader, onRestart, onOpen }: SessionProps & { id: Id<'roleplaySessions'> }) {

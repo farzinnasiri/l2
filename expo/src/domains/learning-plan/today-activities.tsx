@@ -34,10 +34,10 @@ export const activityIcons = {
 
 type Availability = FunctionReturnType<typeof api.domains.coach_access.availability_interface.getStatus> | undefined;
 
-/** Coach-window activities wait for an appointment unless the learner has unrestricted access. */
+/** Coach-window speaking stays locked unless the learner has unrestricted access. */
 export function activityLocked(item: Activity, availability: Availability) {
   return item.availability === 'coach_window' && availability?.accessMode !== 'unrestricted' && (
-    item.launchKind === 'speaking' ? !availability?.activeAppointment : availability?.state !== 'available'
+    item.launchKind === 'speaking' || availability?.state !== 'available'
   );
 }
 
@@ -199,7 +199,6 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   const nextActivity = nextPlannedActivity(plan, availability);
   const completedGroups = groupCompleted(plan?.alsoCompleted ?? []);
   const visibleCompleted = showAllCompleted ? completedGroups : completedGroups.slice(0, 3);
-  const opensAt = availability?.nextAppointment?.startAt;
 
   const exposure = overview.outsideL2;
   const exposureCopy = exposure.completed ? `${formatExposureDuration(exposure.durationMinutes)} added · today is covered`
@@ -256,9 +255,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
         <View style={[styles.row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
           <Label variant="caption" style={island ? styles.groupLabel : styles.strong}>{group.label}</Label>
           {group.id === 'coach_window' && group.activities.some(item => item.status !== 'completed' && locked(item)) &&
-            <Label variant="caption">{opensAt
-              ? `Opens ${new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(opensAt)}`
-              : 'Opens during a Coach Appointment'}</Label>}
+            <Label variant="caption">Opens during a Coach Appointment</Label>}
         </View>
         <View style={island ? [styles.activityList, { borderColor: p.border, backgroundColor: p.card }]
           : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.border }}>

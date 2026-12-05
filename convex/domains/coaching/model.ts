@@ -18,7 +18,6 @@ export type CoachSession = {
   guidedLearningSessionId?: Id<"guidedLearningSessions">;
   sceneDescriptionSessionId?: Id<"sceneDescriptionSessions">;
   speakingSessionId?: Id<"speakingSessions">;
-  appointmentId?: Id<"coachAppointmentOccurrences">;
   accessLeaseExpiresAt?: number;
   createdAt: Date;
   updatedAt: Date;

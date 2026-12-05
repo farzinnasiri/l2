@@ -1,5 +1,4 @@
 import { convexTest } from "convex-test";
-import { defaultCoachSchedule } from "../coach_access/coach_policy";
 import { api } from "../../_generated/api";
 import schema from "../../schema";
 
@@ -24,7 +23,6 @@ export async function createEverydayJourneyFixture() {
     desiredLanguageSelf: { contexts: ["friendships"], qualities: ["warm"] },
     trainingRhythm: "flow",
     exposureChannels: ["l2_only"],
-    coachSchedule: defaultCoachSchedule("flow", false),
   });
 
   return { t, learner, learningProfileId: created!.learningProfileId };

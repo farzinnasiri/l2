@@ -163,7 +163,6 @@ const generateScenario = action({
         exerciseRef: args.exerciseRef,
         briefGoals: args.briefGoals,
         retryOfSessionId: args.retryOfSessionId,
-        appointmentOccurrenceId: reservation.appointmentId,
         accessLeaseExpiresAt: reservation.leaseExpiresAt,
         retryIncomplete: reservation.acquired,
       });

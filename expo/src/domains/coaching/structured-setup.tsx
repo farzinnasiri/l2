@@ -82,7 +82,7 @@ function useLaunch({ profile, onOpen, mode, availability }: SetupProps) {
 export function StructuredSetup(props: SetupProps) {
   return <>
     {!startAllowed(props.mode, props.availability) && <View style={{ paddingHorizontal: 16, paddingVertical: 6, alignItems: 'center' }}>
-      <Label variant="muted">{props.availability ? 'This activity opens during your Coach Appointment' : 'Checking Coach Access…'}</Label>
+      <Label variant="muted">{props.availability ? 'This activity isn’t available right now' : 'Checking Coach Access…'}</Label>
     </View>}
     {props.mode === 'roleplay' ? <RoleplaySetup {...props} /> : props.mode === 'guided_learning'
       ? <GuidedSetup {...props} /> : <SceneSetup {...props} />}

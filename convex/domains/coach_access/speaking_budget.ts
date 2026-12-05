@@ -1,4 +1,3 @@
-import { FEATURES } from "../../platform/features";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { addLocalDays, instantForLocal, localDateAt } from "../../platform/time/local_calendar";
@@ -82,7 +81,7 @@ export async function speakingBudgetProjection(
     windowAt(ctx, input.user._id, "cycle", cycle.startAt),
     latestDayWindow(ctx, input.user._id),
   ]);
-  const openDay = !FEATURES.CALENDAR_GATED_ACCESS_ENABLED && previousDay && previousDay.endAt > input.now
+  const openDay = previousDay && previousDay.endAt > input.now
     ? previousDay
     : null;
   const timeZone = storedCycle?.timeZone ?? input.timeZone;
@@ -171,7 +170,6 @@ export async function reserveSpeakingUsage(
   input: {
     user: Doc<"users">;
     timeZone: string;
-    appointmentEndsAt?: number;
     requestedSeconds: number;
     allowDailyOverage: boolean;
     requireDailyStartAllowance: boolean;
@@ -182,7 +180,6 @@ export async function reserveSpeakingUsage(
   const availableSeconds = speakingReservationSeconds({
     dailyRemainingSeconds: projection.dailyRemainingSeconds,
     cycleRemainingSeconds: projection.cycleRemainingSeconds,
-    appointmentEndsAt: input.appointmentEndsAt,
     dayEndsAt: projection.day.endAt,
     cycleEndsAt: projection.cycle.endAt,
     requestedSeconds: input.requestedSeconds,
@@ -249,7 +246,6 @@ export async function reserveSpeakingUsage(
 export function speakingReservationSeconds(input: {
   dailyRemainingSeconds: number;
   cycleRemainingSeconds: number;
-  appointmentEndsAt?: number;
   dayEndsAt: number;
   cycleEndsAt: number;
   requestedSeconds: number;
@@ -259,7 +255,6 @@ export function speakingReservationSeconds(input: {
   return Math.max(0, Math.floor(Math.min(
     input.allowDailyOverage ? Number.POSITIVE_INFINITY : input.dailyRemainingSeconds,
     input.cycleRemainingSeconds,
-    ((input.appointmentEndsAt ?? Number.POSITIVE_INFINITY) - input.now) / 1_000,
     (input.dayEndsAt - input.now) / 1_000,
     (input.cycleEndsAt - input.now) / 1_000,
     input.requestedSeconds,

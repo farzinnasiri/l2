@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { FEATURES } from '@backend/platform/features';
 import { isImmersivePath, tabForPath } from './route-policy';
 
 describe('route policy', () => {
@@ -12,7 +11,7 @@ describe('route policy', () => {
     expect(tabForPath('/plan')).toBe('plan');
     expect(tabForPath('/library')).toBe('library');
     expect(tabForPath('/term/abcdefghijklmnopqrstu')).toBe('library');
-    expect(tabForPath('/reading/abcdefghijklmnopqrstu')).toBe(FEATURES.DAILY_DELIVERY_ENABLED ? 'feed' : 'library');
+    expect(tabForPath('/reading/abcdefghijklmnopqrstu')).toBe('library');
   });
 
   it('gives immersive screens the whole window', () => {

@@ -1,12 +1,10 @@
 import { router, type Href } from 'expo-router';
-import { BookOpen, CalendarCheck, Dumbbell, Home, Library } from 'lucide-react-native';
-import { FEATURES } from '@backend/platform/features';
+import { CalendarCheck, Dumbbell, Home, Library } from 'lucide-react-native';
 
 /**
  * The app has two levels of navigation:
  *
- * - Tabs (`app/(app)/(tabs)`): Home, Practice, Library and Plan, plus Read with
- *   daily delivery. They are peers. Switching tabs never pushes a screen and
+ * - Tabs (`app/(app)/(tabs)`): Home, Practice, Library and Plan. They are peers. Switching tabs never pushes a screen and
  *   keeps each tab's state. Each tab has one job: Home is where you talk with
  *   L2, Practice is everything you can choose to do, Library is what you have
  *   saved, and Plan is what L2 has planned and how it is going.
@@ -21,10 +19,6 @@ import { FEATURES } from '@backend/platform/features';
  * to the existing tabs instead of stacking another copy of them.
  */
 export const tabs = [
-  ...(FEATURES.DAILY_DELIVERY_ENABLED ? [{
-    name: 'feed', href: '/feed', label: 'Read', Icon: BookOpen,
-    sf: { default: 'book', selected: 'book.fill' }, md: 'menu_book',
-  }] as const : []),
   {
     name: 'home', href: '/home', label: 'Home', Icon: Home,
     sf: { default: 'house', selected: 'house.fill' }, md: 'home',
@@ -62,5 +56,5 @@ export function goBack(fallback: Href = '/home') {
   else goToTab(fallback);
 }
 
-/** Where Readings live: the Read tab, or Library's Readings section without daily delivery. */
-export const readingsHref: Href = FEATURES.DAILY_DELIVERY_ENABLED ? '/feed' : { pathname: '/library', params: { tab: 'readings' } };
+/** Where Readings live: Library's Readings section. */
+export const readingsHref: Href = { pathname: '/library', params: { tab: 'readings' } };

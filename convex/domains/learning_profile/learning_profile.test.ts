@@ -1,25 +1,12 @@
 /// <reference types="vite/client" />
 
 import { convexTest } from "convex-test";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FEATURES } from "../../platform/features";
-import { defaultCoachSchedule } from "../coach_access/coach_policy";
+import { describe, expect, it } from "vitest";
 import { localDateAt } from "../../platform/time/local_calendar";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 
 const modules = import.meta.glob("/convex/**/*.*s");
-const mutableFeatures = FEATURES as { DAILY_DELIVERY_ENABLED: boolean; CALENDAR_GATED_ACCESS_ENABLED: boolean };
-const defaultDaily = FEATURES.DAILY_DELIVERY_ENABLED;
-const defaultCalendar = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
-beforeEach(() => {
-  mutableFeatures.DAILY_DELIVERY_ENABLED = true;
-  mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = true;
-});
-afterEach(() => {
-  mutableFeatures.DAILY_DELIVERY_ENABLED = defaultDaily;
-  mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = defaultCalendar;
-});
 
 function preparedTerms(count: number) {
   return Array.from({ length: count }, (_, index) => ({
@@ -57,7 +44,6 @@ async function completedProfile() {
     desiredLanguageSelf: { contexts: ["culture"], qualities: ["precise"] },
     trainingRhythm: "flow",
     exposureChannels: ["l2_only"],
-    coachSchedule: defaultCoachSchedule("flow", false),
   });
   return { ...fixture, learningProfileId: created!.learningProfileId };
 }
@@ -94,7 +80,7 @@ describe("learning profile", () => {
       preparation: await ctx.db.query("learningProfilePreparations").unique(),
       terms: await ctx.db.query("terms").collect(),
     }));
-    expect(state.preparation).toMatchObject({ status: "preparing_readings", attemptCount: 4, attemptLimit: 6 });
+    expect(state.preparation).toMatchObject({ status: "preparing_plan", attemptCount: 4, attemptLimit: 6 });
     expect(state.terms).toHaveLength(first.requestedTermCount);
   });
 
@@ -107,8 +93,7 @@ describe("learning profile", () => {
       interestAreas: [], interests: [], coachStyle: 1,
       desiredLanguageSelf: { contexts: ["friendships"], qualities: ["warm"] },
       trainingRhythm: "flow", exposureChannels: ["l2_only"],
-      coachSchedule: defaultCoachSchedule("flow", false),
-    });
+      });
     await expect(asUser.query(api.domains.learning_profile.interface.get, { learningProfileId: created!.learningProfileId })).resolves.toMatchObject({ setupStatus: "completed", proficiencyLevel: 0 });
     const now = Date.now();
     await expect(asUser.query(api.domains.coaching.chat_home_interface.get, {
@@ -143,8 +128,7 @@ describe("learning profile", () => {
       desiredLanguageSelf: { contexts: ["friendships"], qualities: ["warm"] },
       trainingRhythm: "flow",
       exposureChannels: ["l2_only"],
-      coachSchedule: defaultCoachSchedule("flow", false),
-    });
+      });
 
     await expect(asUser.query(api.domains.learning_profile.interface.get, {
       learningProfileId: created!.learningProfileId,
@@ -160,7 +144,7 @@ describe("learning profile", () => {
       learningProfileId: created!.learningProfileId,
       status: "selected",
       requestedTermCount: 40,
-      requestedReadingCount: 2,
+      requestedReadingCount: 0,
       generatedTermCount: 0,
       attemptCount: 0,
     });
@@ -173,7 +157,7 @@ describe("learning profile", () => {
     });
   });
 
-  it("fences Learning Profile Preparation stages to their required order", async () => {
+  it("prepares terms and then the plan, with no readings", async () => {
     const { t, asUser } = asLearner("test|preparation-order");
     const created = await asUser.mutation(
       api.domains.learning_profile.interface.create,
@@ -188,8 +172,7 @@ describe("learning profile", () => {
       desiredLanguageSelf: { contexts: ["friendships"], qualities: ["warm"] },
       trainingRhythm: "flow",
       exposureChannels: ["l2_only"],
-      coachSchedule: defaultCoachSchedule("flow", false),
-    });
+      });
     await asUser.mutation(
       api.domains.learning_profile.preparation_interface.ensure,
       { learningProfileId: created!.learningProfileId },
@@ -201,20 +184,11 @@ describe("learning profile", () => {
     expect(claim).toMatchObject({
       shouldRun: true,
       requestedTermCount: 40,
-      requestedReadingCount: 2,
+      requestedReadingCount: 0,
       attemptCount: 1,
     });
     if (!claim.shouldRun) throw new Error("Expected preparation claim");
 
-    const skipped = await t.mutation(
-      internal.domains.learning_profile.preparation_interface.completeReadings,
-      {
-        learningProfileId: created!.learningProfileId,
-        attemptCount: claim.attemptCount,
-        readingIds: [],
-      },
-    );
-    expect(skipped).toBe(false);
     const termsDone = await t.mutation(
       internal.domains.learning_profile.preparation_interface.completeTerms,
       {
@@ -240,70 +214,10 @@ describe("learning profile", () => {
       status: 0,
     });
 
-    const [readingId, secondReadingId] = await t.run(async (ctx) => {
-      const now = Date.now();
-      const first = await ctx.db.insert("digestItems", {
-        learningProfileId: created!.learningProfileId,
-        title: "The exact prepared Reading",
-        topic: "introductions",
-        paragraphs: [],
-        wordCount: 0,
-        estimatedReadTime: 0,
-        status: "unread",
-        readProgress: 0,
-        currentSentenceIndex: 0,
-        isBookmarked: false,
-        isDeleted: false,
-        generatedForDate: "2026-07-25",
-        lastReadAt: null,
-        completedAt: null,
-        createdAt: now,
-      });
-      const second = await ctx.db.insert("digestItems", {
-        learningProfileId: created!.learningProfileId,
-        title: "The second prepared Reading",
-        topic: "daily life",
-        paragraphs: [],
-        wordCount: 0,
-        estimatedReadTime: 0,
-        status: "unread",
-        readProgress: 0,
-        currentSentenceIndex: 0,
-        isBookmarked: false,
-        isDeleted: false,
-        generatedForDate: "2026-07-25",
-        lastReadAt: null,
-        completedAt: null,
-        createdAt: now + 1,
-      });
-      return [first, second] as const;
-    });
-    await expect(t.mutation(
-      internal.domains.learning_profile.preparation_interface.completeReadings,
-      {
-        learningProfileId: created!.learningProfileId,
-        attemptCount: claim.attemptCount,
-        readingIds: [readingId, readingId],
-      },
-    )).resolves.toBe(false);
-    await expect(t.mutation(
-      internal.domains.learning_profile.preparation_interface.completeReadings,
-      {
-        learningProfileId: created!.learningProfileId,
-        attemptCount: claim.attemptCount,
-        readingIds: [readingId, secondReadingId],
-      },
-    )).resolves.toBe(true);
     await expect(asUser.query(
       api.domains.learning_profile.preparation_interface.get,
       { learningProfileId: created!.learningProfileId },
-    )).resolves.toMatchObject({
-      status: "preparing_plan",
-      readings: [
-        { id: readingId, title: "The exact prepared Reading" },
-        { id: secondReadingId, title: "The second prepared Reading" },
-      ],
-    });
+    )).resolves.toMatchObject({ status: "preparing_plan", readings: [] });
 
     await t.run(async (ctx) => {
       const preparation = await ctx.db
@@ -404,13 +318,7 @@ describe("learning profile", () => {
       timeZone,
     } = await t.run(async (ctx) => {
       const now = Date.now();
-      const schedule = await ctx.db
-        .query("coachSchedules")
-        .withIndex("by_learningProfileId", (q) =>
-          q.eq("learningProfileId", learningProfileId),
-        )
-        .unique();
-      const timeZone = schedule?.timeZone ?? "UTC";
+      const timeZone = "UTC";
       const localDate = localDateAt(now, timeZone);
       const preparation = await ctx.db
         .query("learningProfilePreparations")
@@ -536,21 +444,11 @@ describe("learning profile", () => {
     const liveActivities = activities.filter((activity) => activity.status !== "replaced");
     expect(new Set(liveActivities.map((activity) => activity.ordinal)).size)
       .toBe(liveActivities.length);
-    expect(liveActivities.some((activity) =>
-      activity.status === "pending"
-      && activity.title === "Read “New prepared reading”"
-    )).toBe(true);
+    expect(liveActivities.some((activity) => activity.activityId === "digest_unread")).toBe(false);
     await expect(asUser.query(
       api.domains.learning_plan.interface.getOverview,
       { learningProfileId, localDate, timeZone },
-    )).resolves.toMatchObject({
-      plan: {
-        totalCount: liveActivities.length,
-        activities: expect.arrayContaining([
-          expect.objectContaining({ title: "Read “New prepared reading”" }),
-        ]),
-      },
-    });
+    )).resolves.toMatchObject({ plan: { totalCount: liveActivities.length } });
   });
 
   it("rejects interests outside the accepted catalogue", async () => {

@@ -1,40 +1,15 @@
 import { ConvexError, v } from "convex/values";
-import { internalMutation, mutation, query } from "../../_generated/server";
+import { internalMutation, mutation } from "../../_generated/server";
 import { internal } from "../../_generated/api";
-import { coachPolicySettingsValidator, coachScheduleAllowanceValidator } from "../../schemaValidators";
+import { coachPolicySettingsValidator } from "../../schemaValidators";
 import {
   activePolicy,
   cachePolicyForEntitlement,
-  coachScheduleAllowance,
-  resolveCoachEntitlement,
   getOrSeedActivePolicy,
   validateCoachPolicy,
 } from "./policy";
 import { requireAdmin } from "../access/authorization";
-import { requireUserId } from "../identity/interface";
 import { COACH_POLICY_KEY, COACH_POLICY_VERSION, SAFE_COACH_POLICY } from "./coach_policy";
-
-const getCurrent = query({
-  args: {},
-  returns: v.union(v.null(), v.object({
-    policyKey: v.string(),
-    sourceVersion: v.number(),
-    source: v.union(v.literal("default"), v.literal("subscription"), v.literal("billing"), v.literal("manual")),
-    effectivePolicy: coachPolicySettingsValidator,
-    scheduleAllowance: coachScheduleAllowanceValidator,
-  })),
-  handler: async (ctx) => {
-    const userId = await requireUserId(ctx);
-    const entitlement = await resolveCoachEntitlement(ctx, userId);
-    return !entitlement.fallback ? {
-      policyKey: entitlement.policyKey,
-      sourceVersion: entitlement.policyVersion,
-      source: entitlement.source,
-      effectivePolicy: entitlement.settings,
-      scheduleAllowance: coachScheduleAllowance(entitlement.settings, entitlement.unrestricted),
-    } : null;
-  },
-});
 
 const seedDefault = internalMutation({
   args: {},
@@ -140,7 +115,6 @@ const refreshEntitlements = internalMutation({
 });
 
 export {
-  getCurrent,
   seedDefault,
   addLateNightToBasePolicy,
   createDraft,

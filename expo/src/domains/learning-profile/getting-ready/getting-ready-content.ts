@@ -38,9 +38,7 @@ export type GettingReadyInput = {
     desiredLanguageSelf: DesiredLanguageSelf;
     trainingRhythm: TrainingRhythm;
     exposureChannels: ExposureChannel[];
-    coachDaysPerWeek: number | null;
     preparedTerms?: PreparedTerm[];
-    preparedReadingTitles?: string[];
 };
 
 export type StarterTerm = Pick<PreparedTerm, "term" | "meaning">
@@ -48,7 +46,7 @@ export type StarterTerm = Pick<PreparedTerm, "term" | "meaning">
 
 export type EchoChip = { emoji: string; label: string };
 
-export type GettingReadyBeatId = "listen" | "terms" | "reading" | "plan" | "coach";
+export type GettingReadyBeatId = "terms" | "plan";
 
 export type GettingReadyBeat = {
     id: GettingReadyBeatId;
@@ -59,7 +57,7 @@ export type GettingReadyBeat = {
     statusLines: string[];
 };
 
-export type PlanActivity = { icon: "terms" | "reading" | "coach"; title: string; detail: string };
+export type PlanActivity = { icon: "terms" | "coach"; title: string; detail: string };
 
 export type LanguageDressing = {
     /** Flag colors, strongest first. Drives the ambient background and progress. */
@@ -88,24 +86,13 @@ export type GettingReadyPlan = {
     coachStyleTitle: string;
     coachEmoji: string;
     coachTone: string;
-    coachDaysLabel: string;
     rhythmLabel: string;
     termCount: number;
     starterTerms: StarterTerm[];
-    reading: {
-        title: string;
-        titles: string[];
-        minutes: number;
-        count: number;
-        topicLabel: string;
-        theme: ReadingTheme;
-    };
     activities: PlanActivity[];
     beats: GettingReadyBeat[];
     dressing: LanguageDressing;
 };
-
-const READING_MINUTES_BY_LEVEL: Record<number, number> = { 0: 1, 1: 1, 2: 2, 3: 2, 4: 3, 5: 3, 6: 4 };
 
 const STARTER_TERMS: Record<LanguageCode, StarterTerm[]> = {
     it: [
@@ -151,45 +138,6 @@ const STARTER_TERMS: Record<LanguageCode, StarterTerm[]> = {
 };
 
 export type ReadingTheme = "food" | "travel" | "tech" | "news" | "social" | "culture";
-
-const READING_TITLES: Record<ReadingTheme, Record<LanguageCode, string>> = {
-    food: {
-        it: "Il mercato del sabato",
-        de: "Der Markt am Samstag",
-        es: "El mercado de los sábados",
-        fr: "Le marché du samedi",
-    },
-    travel: {
-        it: "Il treno delle otto",
-        de: "Der Zug um acht",
-        es: "El tren de las ocho",
-        fr: "Le train de huit heures",
-    },
-    tech: {
-        it: "La nonna e lo smartphone",
-        de: "Die Oma und das Smartphone",
-        es: "La abuela y el móvil",
-        fr: "La grand-mère et le smartphone",
-    },
-    news: {
-        it: "La città che cambia",
-        de: "Die Stadt im Wandel",
-        es: "La ciudad que cambia",
-        fr: "La ville qui change",
-    },
-    social: {
-        it: "Un aperitivo tra amici",
-        de: "Ein Feierabend mit Freunden",
-        es: "Unas tapas con amigos",
-        fr: "Un apéro entre amis",
-    },
-    culture: {
-        it: "Il barista che legge poesie",
-        de: "Der Bäcker, der Gedichte liest",
-        es: "El camarero que lee poemas",
-        fr: "Le boulanger qui lit des poèmes",
-    },
-};
 
 const READING_THEME_LABELS: Record<ReadingTheme, string> = {
     food: "food",
@@ -238,14 +186,6 @@ const COACH_TONES: Record<number, string> = {
     3: "deep and patient",
     4: "energetic and exacting",
     5: "warm and idiomatic",
-};
-
-const COACH_PROMISES: Record<number, string> = {
-    1: "Expect real talk.",
-    2: "Expect precision, gently.",
-    3: "Expect depth.",
-    4: "Expect energy.",
-    5: "Expect the culture, not just the words.",
 };
 
 const RHYTHM_LABELS: Record<TrainingRhythm, string> = {
@@ -307,13 +247,6 @@ function joinNaturally(labels: string[]): string {
     return `${labels.slice(0, -1).join(", ")}, and ${labels[labels.length - 1]}`;
 }
 
-function coachDaysLabel(daysPerWeek: number | null) {
-    if (!daysPerWeek) return "on your schedule";
-    if (daysPerWeek === 1) return "once a week";
-    if (daysPerWeek === 2) return "twice a week";
-    return `${daysPerWeek} days a week`;
-}
-
 function exposureChip(channels: ExposureChannel[]): EchoChip {
     const selected: ExposureChannel[] = channels.length ? channels : ["l2_only"];
     const labels = selected.map((channel, index) => {
@@ -346,14 +279,6 @@ export function buildGettingReadyPlan(input: GettingReadyInput): GettingReadyPla
     const rhythm = input.trainingRhythm;
     const preparationVolume = learningProfilePreparationVolume(rhythm);
     const termCount = preparationVolume.termCount;
-    const readingCount = preparationVolume.readingCount;
-    const minutes = READING_MINUTES_BY_LEVEL[level.id] ?? 2;
-    const fallbackReadingTitle = READING_TITLES[theme][languageCode];
-    const readingTitles = input.preparedReadingTitles?.length
-        ? input.preparedReadingTitles
-        : [fallbackReadingTitle];
-    const readingTitle = readingTitles[0] ?? fallbackReadingTitle;
-    const scheduleLabel = coachDaysLabel(input.coachDaysPerWeek);
     const age = input.birthYear && input.birthYear > 1920
         ? Math.max(0, new Date().getFullYear() - input.birthYear)
         : null;
@@ -396,11 +321,6 @@ export function buildGettingReadyPlan(input: GettingReadyInput): GettingReadyPla
             detail: "five-minute reviews when you want them",
         },
         {
-            icon: "reading",
-            title: readingCount === 1 ? `Read “${readingTitle}”` : `${readingCount} personalized readings`,
-            detail: `${minutes} min each at your level`,
-        },
-        {
             icon: "coach",
             title: "A first conversation with me",
             detail: `about ${topicLabel}, if you like`,
@@ -409,23 +329,11 @@ export function buildGettingReadyPlan(input: GettingReadyInput): GettingReadyPla
 
     const beats: GettingReadyBeat[] = [
         {
-            id: "listen",
-            label: "Reading your answers",
-            shortLabel: "Your answers",
-            narrative: `That's plenty to work with.`,
-            durationMs: 6400,
-            statusLines: [
-                `keeping every answer you gave me`,
-                `${levelLabel} ${language.label} — noted`,
-                `your ${language.label} self — noted`,
-            ],
-        },
-        {
             id: "terms",
             label: "Choosing your first words",
             shortLabel: "First words",
             narrative: `I'm picking ${termCount} chunks you'll actually reach for, ranked by the things you care about.`,
-            durationMs: 7200,
+            durationMs: 800,
             statusLines: [
                 `weighing thousands of candidates`,
                 `matching them to ${interestSentence.replace(/^you care about /, "")}`,
@@ -433,39 +341,14 @@ export function buildGettingReadyPlan(input: GettingReadyInput): GettingReadyPla
             ],
         },
         {
-            id: "reading",
-            label: readingCount === 1 ? "Writing your first reading" : "Writing your first readings",
-            shortLabel: readingCount === 1 ? "First reading" : "First readings",
-            narrative: readingCount === 1
-                ? `Now I'm writing you a short story about ${topicLabel}. Your level, naturally.`
-                : `Now I'm writing ${readingCount} readings around ${topicLabel}. Your level, naturally.`,
-            durationMs: 7400,
-            statusLines: [
-                `setting the scene: ${topicLabel}`,
-                `drafting at ${levelLabel}, line by line`,
-                `reading it back, trimming the hard parts`,
-            ],
-        },
-        {
             id: "plan",
-            label: "Planning today's Activities",
-            shortLabel: "Today",
-            narrative: "Here's today. Nothing heroic. Just a few useful things to begin with.",
-            durationMs: 5200,
+            label: "Preparing your first plan",
+            shortLabel: "Your first plan",
+            narrative: "I’m putting together a few useful activities to get you started.",
+            durationMs: 700,
             statusLines: [
                 `spacing it out: ${RHYTHM_LABELS[rhythm]}`,
                 `small enough to keep, big enough to matter`,
-            ],
-        },
-        {
-            id: "coach",
-            label: "Getting myself ready",
-            shortLabel: "Your coach",
-            narrative: `And me. I'll be your coach: ${coachStyle.title}, ${scheduleLabel}. ${COACH_PROMISES[coachStyle.id] ?? "Expect honesty."}`,
-            durationMs: 5000,
-            statusLines: [
-                `tuning my ear to your ${language.label}`,
-                `remembering: ${COACH_TONES[coachStyle.id] ?? "honest and direct"}`,
             ],
         },
     ];
@@ -486,18 +369,9 @@ export function buildGettingReadyPlan(input: GettingReadyInput): GettingReadyPla
         coachStyleTitle: coachStyle.title,
         coachEmoji: coachStyle.icon,
         coachTone: COACH_TONES[coachStyle.id] ?? "honest and direct",
-        coachDaysLabel: scheduleLabel,
         rhythmLabel: RHYTHM_LABELS[rhythm],
         termCount,
         starterTerms: input.preparedTerms ?? STARTER_TERMS[languageCode],
-        reading: {
-            title: readingTitle,
-            titles: readingTitles,
-            minutes,
-            count: readingCount,
-            topicLabel,
-            theme,
-        },
         activities,
         beats,
         dressing: LANGUAGE_DRESSING[languageCode],

@@ -1,4 +1,3 @@
-import { FEATURES } from "../../platform/features";
 import { proficiencyDefinition } from "../../../shared/learning-profile/proficiency";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -6,7 +5,6 @@ import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { env } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import { requireUserId } from "../identity/interface";
-import { activeCoachAppointment, markCoachAppointmentArrival, nextCoachAppointment } from "../coach_access/appointments";
 import {
   releaseSpeakingReservation,
   reserveSpeakingUsage,
@@ -146,19 +144,9 @@ export async function speakingAvailability(
   if (learningProfile.language !== "it") {
     return { enabled: true, canStart: false, reason: "unsupported_language" as const };
   }
-  const schedule = await ctx.db
-    .query("coachSchedules")
-    .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfile._id))
-    .unique();
-  const calendarGated = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
-  if (calendarGated && schedule?.status !== "active") {
-    return { enabled: true, canStart: false, reason: "no_schedule" as const };
-  }
   const now = Date.now();
-  const timeZone = calendarGated ? schedule?.timeZone ?? "UTC" : learnerTimeZone(learningProfile);
-  const [appointment, nextAppointment, budget, active] = await Promise.all([
-    calendarGated ? activeCoachAppointment(ctx, learningProfile._id, now) : null,
-    calendarGated ? nextCoachAppointment(ctx, learningProfile._id, now) : null,
+  const timeZone = learnerTimeZone(learningProfile);
+  const [budget, active] = await Promise.all([
     speakingBudgetProjection(ctx, { user, timeZone, now }),
     ctx.db
       .query("speakingSessions")
@@ -173,9 +161,6 @@ export async function speakingAvailability(
     cycleRemainingSeconds: budget.cycleRemainingSeconds,
     dailyResetsAt: budget.day.endAt,
     cycleRenewsAt: budget.cycle.endAt,
-    nextAppointment: nextAppointment
-      ? { id: nextAppointment._id, startAt: nextAppointment.startAt, endAt: nextAppointment.endAt }
-      : null,
   };
   if (active) {
     return { ...base, canStart: false, reason: "active_session" as const, activeSessionId: active._id };
@@ -183,17 +168,13 @@ export async function speakingAvailability(
   if (budget.cycleRemainingSeconds < SPEAKING_MINIMUM_START_SECONDS) {
     return { ...base, canStart: false, reason: "cycle_budget" as const };
   }
-  if (calendarGated && !appointment) {
-    return { ...base, canStart: false, reason: "appointment_later" as const };
-  }
-  if (!calendarGated && budget.startAttemptsRemaining <= 0) {
+  if (budget.startAttemptsRemaining <= 0) {
     return { ...base, canStart: false, reason: "daily_budget" as const, canUseCycleAllowance: false };
   }
   const canUseCycleAllowance = budget.dailyRemainingSeconds < SPEAKING_MINIMUM_START_SECONDS;
   const maximumSeconds = Math.floor(Math.min(
     budget.cycleRemainingSeconds,
-    ((appointment?.endAt ?? Number.POSITIVE_INFINITY) - now) / 1_000,
-    calendarGated || canUseCycleAllowance ? Number.POSITIVE_INFINITY : budget.dailyRemainingSeconds,
+    canUseCycleAllowance ? Number.POSITIVE_INFINITY : budget.dailyRemainingSeconds,
     (budget.day.endAt - now) / 1_000,
     (budget.cycle.endAt - now) / 1_000,
   ));
@@ -206,7 +187,6 @@ export async function speakingAvailability(
       canStart: false,
       canUseCycleAllowance: true,
       reason: "daily_budget" as const,
-      appointmentId: appointment?._id,
       maximumSeconds,
     };
   }
@@ -214,7 +194,6 @@ export async function speakingAvailability(
     ...base,
     canStart: true,
     reason: "available" as const,
-    appointmentId: appointment?._id,
     maximumSeconds,
   };
 }
@@ -265,17 +244,8 @@ export async function admitSpeakingSession(
     .order("desc")
     .take(SPEAKING_PILOT_CONCURRENCY);
   if (activeProjectSessions.length >= SPEAKING_PILOT_CONCURRENCY) fail("SPEAKING_PILOT_AT_CAPACITY");
-  const schedule = await ctx.db
-    .query("coachSchedules")
-    .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfile._id))
-    .unique();
   const now = Date.now();
-  const calendarGated = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
-  const appointment = calendarGated && schedule?.status === "active"
-    ? await activeCoachAppointment(ctx, learningProfile._id, now)
-    : null;
-  if (calendarGated && (!schedule || !appointment)) fail(schedule ? "SPEAKING_APPOINTMENT_REQUIRED" : "SPEAKING_SCHEDULE_REQUIRED");
-  const timeZone = calendarGated ? schedule?.timeZone ?? "UTC" : learnerTimeZone(learningProfile);
+  const timeZone = learnerTimeZone(learningProfile);
   const learningActivity = await resolveSpeakingLearningActivity(
     ctx,
     learningProfile._id,
@@ -288,9 +258,8 @@ export async function admitSpeakingSession(
   const reservation = await reserveSpeakingUsage(ctx, {
     user,
     timeZone,
-    appointmentEndsAt: appointment?.endAt,
     requestedSeconds: input.requestedSeconds,
-    allowDailyOverage: context.mode === "open_conversation" && (calendarGated || input.useCycleAllowance === true),
+    allowDailyOverage: context.mode === "open_conversation" && input.useCycleAllowance === true,
     requireDailyStartAllowance: !input.useCycleAllowance,
     now,
   });
@@ -304,7 +273,6 @@ export async function admitSpeakingSession(
     userId: user._id,
     learningProfileId: learningProfile._id,
     learningActivityId: input.learningActivityId,
-    appointmentOccurrenceId: appointment?._id,
     requestId: input.requestId,
     requestFingerprint: fingerprint,
     activeKey: "active",
@@ -336,7 +304,6 @@ export async function admitSpeakingSession(
   const coachSessionId = await createSpeakingCoachSession(ctx, {
     learningProfileId: learningProfile._id,
     speakingSessionId,
-    appointmentOccurrenceId: appointment?._id,
     now,
   });
   await ctx.db.patch(speakingSessionId, { coachSessionId });
@@ -346,7 +313,6 @@ export async function admitSpeakingSession(
   await emitSuccess(ctx, "speaking_session_admission", String(user._id), {
     "speaking.session_id": String(speakingSessionId),
     "speaking.profile_id": String(learningProfile._id),
-    ...(appointment ? { "speaking.appointment_id": String(appointment._id) } : {}),
     "speaking.reserved_seconds": reservation.reservedSeconds,
     "speaking.voice": input.voice,
     "speaking.mode": context.mode,
@@ -401,9 +367,7 @@ export async function claimForCreation(ctx: MutationCtx, speakingSessionId: Id<"
   const session = await ctx.db.get(speakingSessionId);
   if (!session || session.source === "external" || session.lifecycle !== "reserved") return null;
   const now = Date.now();
-  const calendarGated = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
-  const appointment = calendarGated ? await activeCoachAppointment(ctx, session.learningProfileId, now) : null;
-  if (now >= session.hardDeadlineAt || (calendarGated && (!appointment || appointment._id !== session.appointmentOccurrenceId))) {
+  if (now >= session.hardDeadlineAt) {
     await failBeforeProvider(ctx, speakingSessionId, "SPEAKING_RESERVATION_EXPIRED");
     return null;
   }
@@ -451,13 +415,9 @@ export async function markObserverReady(
 export async function markProviderStarted(ctx: MutationCtx, speakingSessionId: Id<"speakingSessions">) {
   const session = await ctx.db.get(speakingSessionId);
   if (!session || session.source === "external" || (session.lifecycle !== "creating" && session.lifecycle !== "active")) return null;
-  const calendarGated = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
   const now = Date.now();
-  if (calendarGated ? !session.appointmentOccurrenceId : now >= session.hardDeadlineAt) return null;
+  if (now >= session.hardDeadlineAt) return null;
   await ctx.db.patch(session._id, { lifecycle: "active", providerStartedAt: session.providerStartedAt ?? now, updatedAt: now });
-  if (calendarGated && session.appointmentOccurrenceId) {
-    await markCoachAppointmentArrival(ctx, session.appointmentOccurrenceId, session.learningProfileId, now);
-  }
   await markSpeakingCoachSessionStarted(ctx, session.coachSessionId, now);
   return await ctx.db.get(session._id);
 }

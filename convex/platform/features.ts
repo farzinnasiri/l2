@@ -29,19 +29,13 @@ export const FEATURES = {
   WIDE_EVENTS_ENABLED: process.env.NODE_ENV === "development",
   /** Clerk owns email verification for email/password signups */
   EMAIL_VERIFICATION_REQUIRED: false,
-  /** Let Learner State adapt appointment email tone and pause repeated reminders */
-  ADAPTIVE_COACH_EMAILS_ENABLED: true,
-  /** Let L2 recommend recurring Coach Schedule changes from attendance patterns */
-  COACH_SCHEDULE_REVIEW_ENABLED: true,
   /** Ask once per local day how the learner feels and adapt L2 for that day */
   DAILY_MOOD_CHECK_IN_ENABLED: true,
   /** Pace the shared Everyday 1000 catalog through learner-owned ten-Term steps */
   EVERYDAY_1000_ENABLED: true,
-  /** Pilot the bounded, appointment-only Speak with L2 experience */
+  /** Pilot the bounded Speak with L2 experience */
   SPEAKING_ENABLED: process.env.NEXT_PUBLIC_SPEAKING_ENABLED === "true",
   /** V3 evolution flags: independently gated rollout switches */
-  DAILY_DELIVERY_ENABLED: false,
-  CALENDAR_GATED_ACCESS_ENABLED: false,
   CHAT_AGENT_HARNESS_V2_ENABLED: true,
   READING_LAB_NEWS_ENABLED: true,
   PRACTICE_CALLS_ENABLED: true,

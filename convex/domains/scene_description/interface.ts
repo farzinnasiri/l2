@@ -117,7 +117,6 @@ const createPending = internalMutation({
     learningActivityId: v.optional(v.id("masteryMissions")),
     request: sceneDescriptionRequestValidator,
     style: sceneDescriptionStyleValidator,
-    appointmentOccurrenceId: v.optional(v.id("coachAppointmentOccurrences")),
     accessLeaseExpiresAt: v.optional(v.number()),
     retryIncomplete: v.optional(v.boolean()),
   },
@@ -158,7 +157,6 @@ const createPending = internalMutation({
         await ctx.db.patch(coachSession._id, {
           mode: "scene_description",
           sceneDescriptionSessionId: existing._id,
-          appointmentOccurrenceId: args.appointmentOccurrenceId,
           accessLeaseExpiresAt: args.accessLeaseExpiresAt,
           updatedAt: now,
         });
@@ -185,7 +183,6 @@ const createPending = internalMutation({
     await ctx.db.patch(coachSession._id, {
       mode: "scene_description",
       sceneDescriptionSessionId: id,
-      appointmentOccurrenceId: args.appointmentOccurrenceId,
       accessLeaseExpiresAt: args.accessLeaseExpiresAt,
       updatedAt: now,
     });

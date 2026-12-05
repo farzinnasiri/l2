@@ -1,25 +1,5 @@
 import { FEATURES } from "@backend/platform/features";
 
-export const ONBOARDING_STEPS = [
-    "name",
-    "birthYear",
-    "language",
-    "proficiencyLevel",
-    "interestAreas",
-    "interests",
-    "coachStyle",
-    "desiredLanguageSelf",
-    ...(FEATURES.LANGUAGE_ARCHETYPES_ENABLED ? ["languageArchetype" as const] : []),
-    "life",
-    "coachSchedule",
-    "appearance",
-    "voice",
-    "summary",
-    "commitment",
-] as const;
-
-export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
-
 export const PROFILE_EDIT_SECTIONS = [
     "name",
     "birthYear",
@@ -30,10 +10,22 @@ export const PROFILE_EDIT_SECTIONS = [
     "desiredLanguageSelf",
     ...(FEATURES.LANGUAGE_ARCHETYPES_ENABLED ? ["languageArchetype" as const] : []),
     "life",
-    "coachSchedule",
-] as const satisfies readonly OnboardingStep[];
+] as const;
 
 export type ProfileEditSection = (typeof PROFILE_EDIT_SECTIONS)[number];
+
+const FIRST_LANGUAGE_STEPS = [
+    "language",
+    "name",
+    "proficiencyLevel",
+    "interestAreas",
+    "interests",
+    "coachStyle",
+    "desiredLanguageSelf",
+    "life",
+] as const;
+
+export type OnboardingStep = (typeof FIRST_LANGUAGE_STEPS)[number] | ProfileEditSection;
 
 export const PROFILE_EDIT_LABELS: Record<ProfileEditSection, string> = {
     name: "Name",
@@ -45,7 +37,6 @@ export const PROFILE_EDIT_LABELS: Record<ProfileEditSection, string> = {
     desiredLanguageSelf: "Your language self",
     languageArchetype: "Expression style",
     life: "Language life",
-    coachSchedule: "Coach schedule",
 };
 
 export type OnboardingFlow = {
@@ -55,24 +46,12 @@ export type OnboardingFlow = {
 
 export const FIRST_LANGUAGE_FLOW: OnboardingFlow = {
     kind: "first_language",
-    steps: ONBOARDING_STEPS,
+    steps: FIRST_LANGUAGE_STEPS,
 };
 
 export const ADDITIONAL_LANGUAGE_FLOW: OnboardingFlow = {
     kind: "additional_language",
-    steps: [
-        "proficiencyLevel",
-        "interestAreas",
-        "interests",
-        "coachStyle",
-        "desiredLanguageSelf",
-        ...(FEATURES.LANGUAGE_ARCHETYPES_ENABLED ? ["languageArchetype" as const] : []),
-        "life",
-        "coachSchedule",
-        "voice",
-        "summary",
-        "commitment",
-    ],
+    steps: FIRST_LANGUAGE_STEPS.filter((step) => step !== "language" && step !== "name"),
 };
 
 const LANGUAGE_SETUP_RETURN_KEY = "l2-language-setup-return";

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useMutation } from 'convex/react';
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { CalendarClock, ChevronRight, Pencil } from 'lucide-react-native';
+import { Pencil } from 'lucide-react-native';
 import { api } from '@backend/_generated/api';
 import { FEATURES } from '@backend/platform/features';
 import { LANGUAGES, type LanguageCode } from '@shared/learning-profile/languages';
@@ -27,7 +27,7 @@ import {
 
 type Profile = NonNullable<ReturnType<typeof useL2>['profile']>;
 type Learner = ReturnType<typeof useL2>['user'];
-type Editor = Exclude<ProfileEditSection, 'coachSchedule'>;
+
 
 function summaryPanelTone(colors: ReturnType<typeof useColors>) {
   return { backgroundColor: colors.accent + '06', borderColor: colors.mutedSurface + '80' };
@@ -99,18 +99,6 @@ export function ProfileSummary({ profile, user, onEdit, onReadingInterests }: {
       <SummaryRow label="Language life"
         value={`${profile.trainingRhythm[0].toUpperCase() + profile.trainingRhythm.slice(1)} · ${profile.exposureChannels.length || 1} exposure ${profile.exposureChannels.length === 1 ? 'source' : 'sources'}`}
         onEdit={() => onEdit('life')} />
-      {FEATURES.CALENDAR_GATED_ACCESS_ENABLED && <Pressable accessibilityRole="button" accessibilityLabel="Coach schedule, weekly times and email reminders"
-        onPress={() => onEdit('coachSchedule')}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, opacity: pressed ? 0.7 : 1 })}>
-        <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSoft }}>
-          <CalendarClock size={16} color={p.accent} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Label style={{ fontFamily: 'Inter-SemiBold', fontSize: 14 }}>Coach schedule</Label>
-          <Label variant="caption">Weekly times and email reminders</Label>
-        </View>
-        <ChevronRight size={16} color={p.muted} />
-      </Pressable>}
     </Card>
   </>;
 }
@@ -168,7 +156,7 @@ const summaryStyles = StyleSheet.create({
   chip: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 12, borderWidth: 1, fontSize: 11, lineHeight: 16 },
 });
 
-export function EditProfileSection({ section, profile, onCancel }: { section: Editor; profile: Profile; onCancel: () => void }) {
+export function EditProfileSection({ section, profile, onCancel }: { section: ProfileEditSection; profile: Profile; onCancel: () => void }) {
   const { user, profiles, setLearningLanguage } = useL2();
   const play = useInteractionSound();
   const saveProfile = useMutation(api.domains.learning_profile.interface.update);

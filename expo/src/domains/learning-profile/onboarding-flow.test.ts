@@ -15,9 +15,10 @@ describe("learning-profile setup flow", () => {
     });
 
     expect(first?.kind).toBe("first_language");
-    expect(first?.steps).toEqual(expect.arrayContaining(["name", "birthYear", "language", "commitment"]));
+    expect(first?.steps).toEqual(expect.arrayContaining(["name", "language", "life"]));
     expect(additional?.kind).toBe("additional_language");
-    expect(additional?.steps).not.toEqual(expect.arrayContaining(["name", "birthYear", "language"]));
+    expect(additional?.steps).not.toContain("name");
+    expect(additional?.steps).not.toContain("language");
   });
 
   it("isolates profile editing and leaves completed setup alone", () => {

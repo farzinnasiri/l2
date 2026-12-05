@@ -12,7 +12,6 @@ import {
 import { localDateAt } from "../../platform/time/local_calendar";
 import { reconcileLearningPlanStatus } from "./plan_status";
 import { recordPreferenceSignal } from "./preferences";
-import { invalidateCoachBrief } from "../coaching/briefs";
 import { isLockInActivity } from "./challenges/lock_in";
 import { recordLockInPartDone } from "./lock_in";
 import { learnerTimeZone } from "../learning_profile/clock";
@@ -170,7 +169,6 @@ export async function recordActivityEvidence(
     signal: attribution === "explicit" ? "completed" : "voluntary_completed",
     now,
   });
-  await invalidateCoachBrief(ctx, input.learningProfileId, now);
   await emitSuccess(ctx, "learning_activity_evidence_record", String(input.userId), {
     "learning_profile.id": String(input.learningProfileId),
     "mastery.mission_id": activity ? String(activity._id) : "unplanned",
@@ -244,6 +242,5 @@ export async function removeActivityEvidence(
     await reconcileLearningPlanStatus(ctx, activity.planId, input.now);
   }
 
-  await invalidateCoachBrief(ctx, input.learningProfileId, input.now);
   return true;
 }

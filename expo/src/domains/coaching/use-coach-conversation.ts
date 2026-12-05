@@ -28,7 +28,7 @@ export type PendingTurn = TurnInput & {
   coachSessionId: Id<'coachSessions'> | null;
   expectedTurnCount: number;
   previews?: readonly { id: string; name: string; uri: string; width: number; height: number }[];
-  failure?: 'upload' | 'allowance' | 'session_allowance' | 'appointment' | 'conflict' | 'send';
+  failure?: 'upload' | 'allowance' | 'session_allowance' | 'unavailable' | 'conflict' | 'send';
 };
 
 export function newClientTurnId() {
@@ -151,7 +151,7 @@ export function useCoachConversation({
         if (alive.current) {
           const failure = turnFailure(error);
           setPending({ ...turn, failure });
-          play(failure === 'allowance' || failure === 'session_allowance' || failure === 'appointment'
+          play(failure === 'allowance' || failure === 'session_allowance' || failure === 'unavailable'
             ? 'notification.warning' : 'notification.error');
         }
       } finally {
@@ -177,7 +177,7 @@ export function useCoachConversation({
 function turnFailure(error: unknown): NonNullable<PendingTurn['failure']> {
   const message = error instanceof Error ? error.message : String(error);
   if (/COACH_SESSION_BUDGET_EXHAUSTED/.test(message)) return 'session_allowance';
-  if (/COACH_CAPABILITY_UNAVAILABLE|COACH_SCHEDULE_REQUIRED/.test(message)) return 'appointment';
+  if (/COACH_CAPABILITY_UNAVAILABLE/.test(message)) return 'unavailable';
   if (isCoachAllowanceExhausted(error)) return 'allowance';
   if (isCoachTurnConflict(error)) return 'conflict';
   return 'send';

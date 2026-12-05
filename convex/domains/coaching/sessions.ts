@@ -78,7 +78,6 @@ export async function createSpeakingCoachSession(
   input: {
     learningProfileId: Id<"learningProfiles">;
     speakingSessionId: Id<"speakingSessions">;
-    appointmentOccurrenceId?: Id<"coachAppointmentOccurrences">;
     now: number;
   },
 ) {
@@ -88,7 +87,6 @@ export async function createSpeakingCoachSession(
     origin: "chat",
     historyVisible: false,
     speakingSessionId: input.speakingSessionId,
-    appointmentOccurrenceId: input.appointmentOccurrenceId,
     status: "active",
     turnCount: 0,
     createdAt: input.now,
@@ -148,7 +146,6 @@ export function coachSessionView(
     guidedLearningSessionId: coachSession.guidedLearningSessionId,
     sceneDescriptionSessionId: coachSession.sceneDescriptionSessionId,
     speakingSessionId: coachSession.speakingSessionId,
-    appointmentId: coachSession.appointmentOccurrenceId,
     accessLeaseExpiresAt: coachSession.accessLeaseExpiresAt,
     createdAt: coachSession.createdAt,
     updatedAt: coachSession.updatedAt,

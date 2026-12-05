@@ -1,4 +1,3 @@
-import { FEATURES } from "../../platform/features";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { v } from "convex/values";
 import {
@@ -11,7 +10,7 @@ import { preparedTermValidator } from "../../schemaValidators";
 import { assignedAccessPlanKey } from "../access/plans";
 import { insertPreparedTerms } from "../vocabulary/preparation";
 import { requireOwnedLearningProfile } from "./ownership";
-import {
+import { PREPARATION_WITHOUT_READINGS,
   ensureLearningProfilePreparation,
   learningProfilePreparationIsReady,
   PREPARATION_LEASE_MS,
@@ -21,11 +20,9 @@ import { localDateAt } from "../../platform/time/local_calendar";
 import { desiredLanguageSelfForCompletedProfile } from "./desired_language_self";
 import { learnerTimeZone } from "./clock";
 
-const PREPARATION_WITHOUT_READINGS = 2;
 
 function needsReadingRetirement(preparation: Doc<"learningProfilePreparations">) {
-  return !FEATURES.DAILY_DELIVERY_ENABLED
-    && (preparation.preparationVersion ?? 1) < PREPARATION_WITHOUT_READINGS
+  return (preparation.preparationVersion ?? 1) < PREPARATION_WITHOUT_READINGS
     && !learningProfilePreparationIsReady(preparation);
 }
 
@@ -51,7 +48,7 @@ const ensure = mutation({
       ctx,
       args.learningProfileId,
     );
-    if (!FEATURES.DAILY_DELIVERY_ENABLED && learningProfile.setupStatus === "completed") {
+    if (learningProfile.setupStatus === "completed") {
       const preparation = await ctx.db.query("learningProfilePreparations")
         .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", learningProfile._id))
         .unique();
@@ -308,43 +305,6 @@ const completeTerms = internalMutation({
   },
 });
 
-const completeReadings = internalMutation({
-  args: {
-    learningProfileId: v.id("learningProfiles"),
-    attemptCount: v.number(),
-    readingIds: v.array(v.id("digestItems")),
-  },
-  handler: async (ctx, args) => {
-    const preparation = await ctx.db
-      .query("learningProfilePreparations")
-      .withIndex("by_learningProfileId", (q) =>
-        q.eq("learningProfileId", args.learningProfileId),
-      )
-      .unique();
-    const readings = await Promise.all(args.readingIds.map((id) => ctx.db.get(id)));
-    const uniqueReadingIds = new Set(args.readingIds);
-    if (
-      !preparation
-      || preparation.status !== "preparing_readings"
-      || preparation.attemptCount !== args.attemptCount
-      || readings.length !== preparation.requestedReadingCount
-      || uniqueReadingIds.size !== preparation.requestedReadingCount
-      || readings.some((reading) =>
-        !reading
-        || reading.learningProfileId !== args.learningProfileId
-        || reading.isDeleted
-      )
-    ) return false;
-    await ctx.db.patch(preparation._id, {
-      status: "preparing_plan",
-      generatedReadingCount: readings.length,
-      readingIds: args.readingIds,
-      updatedAt: Date.now(),
-    });
-    return true;
-  },
-});
-
 const completePlan = internalMutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
@@ -426,7 +386,6 @@ export {
   completeWelcome,
   claim,
   completeTerms,
-  completeReadings,
   completePlan,
   fail,
 };

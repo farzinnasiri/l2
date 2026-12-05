@@ -258,7 +258,7 @@ export function ReadingLabSetup({ learningProfileId, session, article, allowed, 
       <Label>Length · {selectedLength?.[1]} · {selectedLength?.[2]}</Label>
       <Label>{isNews ? 'Difficulty' : 'Support'} · {DIFFICULTIES.find(item => item[0] === difficulty)?.[1]}</Label>
     </>}
-    {!allowed && <Label variant="muted">Reading Lab opens during your Coach Appointment.</Label>}
+    {!allowed && <Label variant="muted">Reading Lab isn’t available right now.</Label>}
     {stage === 'review' && <SetupActions label="Start"
       onBack={preset ? undefined : back} disabled={!allowed || !topic?.label.trim()} onContinue={() => void start()} />}
     {(stage === 'format' || stage === 'topic' || stage === 'length' || stage === 'support') &&

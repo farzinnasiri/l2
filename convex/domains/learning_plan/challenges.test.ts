@@ -3,7 +3,6 @@
 import { anyApi, type ApiFromModules } from "convex/server";
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { FEATURES } from "../../platform/features";
 import { SAFE_COACH_POLICY } from "../coach_access/coach_policy";
 import { authoredChallengeByKey } from "./challenges/packs";
 import { api } from "../../_generated/api";
@@ -247,75 +246,69 @@ it("counts each consumed reading source once and rebases an existing examination
 });
 
 it("keeps historical reading launches and opens eligible coach work on demand", async () => {
-  const defaultFlags = { ...FEATURES };
-  Object.assign(FEATURES, { DAILY_DELIVERY_ENABLED: false, CALENDAR_GATED_ACCESS_ENABLED: false });
-  try {
-    const { t, learner, userId, learningProfileId } = await learnerFixture();
-    const { availableId, oldReadingId, retiredId, unreadId } = await t.run(async (ctx) => {
-      const unreadId = await ctx.db.insert("digestItems", {
-        learningProfileId, origin: "daily", title: "Daily reading", topic: "Travel",
-        paragraphs: [], wordCount: 3, estimatedReadTime: 60, status: "unread",
-        readProgress: 0, currentSentenceIndex: 0, isBookmarked: false, isDeleted: false,
-        generatedForDate: today.localDate, lastReadAt: null, completedAt: null, createdAt: now,
-      });
-      const planId = await ctx.db.insert("masteryPlans", {
-        learningProfileId, ...today, language: "it", status: "active",
-        policyVersion: LEARNING_PLAN_POLICY_VERSION, cycle: 0, swapUsed: false,
-        supplementalAdded: false, publishedAt: now, createdAt: now, updatedAt: now,
-      });
-      const mission = {
-        learningProfileId, planId, language: "it" as const, cycle: 0 as const,
-        title: "Today's activity", detail: "Try it yourself", reasonCode: "test",
-        selectionScore: 1, createdAt: now, updatedAt: now,
-      };
-      const availableId = await ctx.db.insert("masteryMissions", {
-        ...mission, ordinal: 0, activityId: "roleplay", family: "production", status: "blocked",
-        launch: { kind: "roleplay", situation: "At the bar", difficulty: "simple", pressure: "gentle", castMode: "one" },
-      });
-      const oldReadingId = await ctx.db.insert("masteryMissions", {
-        ...mission, ordinal: 1, activityId: "digest_unread", family: "input", status: "in_progress",
-        launch: { kind: "digest", digestItemId: unreadId },
-      });
-      await ctx.db.insert("masteryMissions", {
-        ...mission, ordinal: 2, activityId: "completed-reading", family: "input", status: "completed",
-        launch: { kind: "digest", digestItemId: unreadId }, completedAt: now,
-      });
-      const retiredId = await ctx.db.insert("masteryMissions", {
-        ...mission, ordinal: 3, activityId: "digest_unread", family: "input", status: "pending",
-        launch: { kind: "digest", digestItemId: unreadId },
-      });
-      return { availableId, oldReadingId, retiredId, unreadId };
+  const { t, learner, userId, learningProfileId } = await learnerFixture();
+  const { availableId, oldReadingId, retiredId, unreadId } = await t.run(async (ctx) => {
+    const unreadId = await ctx.db.insert("digestItems", {
+      learningProfileId, origin: "daily", title: "Daily reading", topic: "Travel",
+      paragraphs: [], wordCount: 3, estimatedReadTime: 60, status: "unread",
+      readProgress: 0, currentSentenceIndex: 0, isBookmarked: false, isDeleted: false,
+      generatedForDate: today.localDate, lastReadAt: null, completedAt: null, createdAt: now,
     });
-    const overview = () => learner.query(planApi.getOverview, { learningProfileId, ...today });
-    const open = (activityId: typeof availableId) =>
-      learner.mutation(planApi.openActivity, { learningProfileId, activityId });
-    const existingPlan = (await overview()).plan;
-    expect(existingPlan?.activities).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: availableId, availability: "anytime", status: "pending" }),
-      expect.objectContaining({ activityId: "completed-reading", status: "completed", launchKind: "reading" }),
-    ]));
-    expect(existingPlan?.activities.some((activity) => activity.id === retiredId)).toBe(false);
-    await learner.mutation(planApi.ensureToday, { learningProfileId, ...today });
-    expect((await t.run((ctx) => ctx.db.get(retiredId)))?.status).toBe("replaced");
-    expect(await open(availableId)).toMatchObject({ kind: "roleplay" });
-    expect(await open(oldReadingId)).toEqual({ kind: "reading", readingId: unreadId });
+    const planId = await ctx.db.insert("masteryPlans", {
+      learningProfileId, ...today, language: "it", status: "active",
+      policyVersion: LEARNING_PLAN_POLICY_VERSION, cycle: 0, swapUsed: false,
+      supplementalAdded: false, publishedAt: now, createdAt: now, updatedAt: now,
+    });
+    const mission = {
+      learningProfileId, planId, language: "it" as const, cycle: 0 as const,
+      title: "Today's activity", detail: "Try it yourself", reasonCode: "test",
+      selectionScore: 1, createdAt: now, updatedAt: now,
+    };
+    const availableId = await ctx.db.insert("masteryMissions", {
+      ...mission, ordinal: 0, activityId: "roleplay", family: "production", status: "blocked",
+      launch: { kind: "roleplay", situation: "At the bar", difficulty: "simple", pressure: "gentle", castMode: "one" },
+    });
+    const oldReadingId = await ctx.db.insert("masteryMissions", {
+      ...mission, ordinal: 1, activityId: "digest_unread", family: "input", status: "in_progress",
+      launch: { kind: "digest", digestItemId: unreadId },
+    });
+    await ctx.db.insert("masteryMissions", {
+      ...mission, ordinal: 2, activityId: "completed-reading", family: "input", status: "completed",
+      launch: { kind: "digest", digestItemId: unreadId }, completedAt: now,
+    });
+    const retiredId = await ctx.db.insert("masteryMissions", {
+      ...mission, ordinal: 3, activityId: "digest_unread", family: "input", status: "pending",
+      launch: { kind: "digest", digestItemId: unreadId },
+    });
+    return { availableId, oldReadingId, retiredId, unreadId };
+  });
+  const overview = () => learner.query(planApi.getOverview, { learningProfileId, ...today });
+  const open = (activityId: typeof availableId) =>
+    learner.mutation(planApi.openActivity, { learningProfileId, activityId });
+  const existingPlan = (await overview()).plan;
+  expect(existingPlan?.activities).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: availableId, availability: "anytime", status: "pending" }),
+    expect.objectContaining({ activityId: "completed-reading", status: "completed", launchKind: "reading" }),
+  ]));
+  expect(existingPlan?.activities.some((activity) => activity.id === retiredId)).toBe(false);
+  await learner.mutation(planApi.ensureToday, { learningProfileId, ...today });
+  expect((await t.run((ctx) => ctx.db.get(retiredId)))?.status).toBe("replaced");
+  expect(await open(availableId)).toMatchObject({ kind: "roleplay" });
+  expect(await open(oldReadingId)).toEqual({ kind: "reading", readingId: unreadId });
 
-    await t.run((ctx) => ctx.db.insert("aiUsage", {
-      userId, date: today.localDate, kind: "roleplay_scenario",
-      count: SAFE_COACH_POLICY.operationalAiLimits.roleplay_scenario!, updatedAt: now,
-    }));
-    await expect(open(availableId)).rejects.toThrow("AI_DAILY_LIMIT_REACHED");
-    expect((await overview()).plan?.activities.find((activity) => activity.id === availableId))
-      .toMatchObject({ status: "blocked" });
+  await t.run((ctx) => ctx.db.insert("aiUsage", {
+    userId, date: today.localDate, kind: "roleplay_scenario",
+    count: SAFE_COACH_POLICY.operationalAiLimits.roleplay_scenario!, updatedAt: now,
+  }));
+  await expect(open(availableId)).rejects.toThrow("AI_DAILY_LIMIT_REACHED");
+  expect((await overview()).plan?.activities.find((activity) => activity.id === availableId))
+    .toMatchObject({ status: "blocked" });
 
-    vi.setSystemTime(now + 86_400_000);
-    const tomorrow = { ...today, localDate: "2026-12-01" };
-    await learner.mutation(planApi.ensureToday, { learningProfileId, ...tomorrow });
-    const nextPlan = await learner.query(planApi.getOverview, { learningProfileId, ...tomorrow });
-    expect(nextPlan.plan?.activities.some((activity) => activity.activityId === "digest_unread")).toBe(false);
-  } finally {
-    Object.assign(FEATURES, defaultFlags);
-  }
+  vi.setSystemTime(now + 86_400_000);
+  const tomorrow = { ...today, localDate: "2026-12-01" };
+  await learner.mutation(planApi.ensureToday, { learningProfileId, ...tomorrow });
+  const nextPlan = await learner.query(planApi.getOverview, { learningProfileId, ...tomorrow });
+  expect(nextPlan.plan?.activities.some((activity) => activity.activityId === "digest_unread")).toBe(false);
 });
 
 it("gives a Challenge restarted the same day a fresh block, and archives a removed custom Challenge", async () => {

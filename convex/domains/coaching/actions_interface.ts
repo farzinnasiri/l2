@@ -46,7 +46,6 @@ type CoachReservation = {
   claimId: Id<"coachAccessClaims">;
   acquired: boolean;
   accessMode: "limited" | "available" | "unrestricted";
-  appointmentId?: Id<"coachAppointmentOccurrences">;
   leaseExpiresAt?: number;
   profile: CoachProfile;
   policyVersion: number;
@@ -67,19 +66,6 @@ function recentHistoryImageIds(messages: Doc<"chatMessages">[], limit = 4) {
     }
   }
   return ids;
-}
-
-function relationshipCueGuidance(stance: string) {
-  if (stance === "gentle_check_in") {
-    return "A light check-in about the current appointment rhythm may help. Mention it only if it fits naturally, and move quickly to a useful next step.";
-  }
-  if (stance === "schedule_mismatch") {
-    return "Recent appointments suggest that the current schedule may not fit the learner well. If the moment is appropriate, name that possibility briefly and offer an easier way to restart or reconsider the rhythm.";
-  }
-  if (stance === "direct_reset") {
-    return "The recent appointment pattern strongly suggests that the current schedule is not working. If it would help this turn, be warm but direct about resetting the schedule or beginning again with a smaller commitment.";
-  }
-  return "There is no appointment pattern worth raising proactively.";
 }
 
 const sendTurn = action({
@@ -243,15 +229,14 @@ const sendTurn = action({
       .set("scene.complexity", sceneDescriptionSession?.request.complexity ?? "none")
       .set("surface.preparation_ms", surfacePreparationMs)
       .startTiming("total");
-    const coachBrief = capability === "general_conversation" && surfaceContext?.kind === "home"
-      ? await ctx.runMutation(internal.domains.coaching.briefs_interface.getFresh, { learningProfileId: learningProfile._id })
+    const homeHistory = capability === "general_conversation" && surfaceContext?.kind === "home"
+      ? await ctx.runQuery(internal.domains.coaching.home_history_interface.get, { learningProfileId: learningProfile._id })
       : null;
     const isOrdinaryGeneralConversation = capability === "general_conversation"
       && launchContext?.mode === "general"
       && launchContext.origin === "chat"
       && !conversationFocus
       && !challengeExam;
-    const recentLearningFocuses = coachBrief?.recentLearningActions ?? [];
     const dailyMood = FEATURES.DAILY_MOOD_CHECK_IN_ENABLED
       && (capability === "general_conversation" || capability === "conversation_focus")
       ? await ctx.runQuery(internal.domains.learner_state.mood_interface.getCurrentForPrompt, {
@@ -539,15 +524,11 @@ const sendTurn = action({
             : conversationFocus ?? undefined,
           challengeExam: challengeExam ?? undefined,
           surfaceContext,
-          coachBrief: coachBrief ? [
+          coachBrief: homeHistory ? [
             "NOTES FROM THE LEARNER'S RECENT HISTORY",
             "These are the only recent-history facts you may rely on. Use them quietly when they help; do not recite this list or imply that you know anything beyond it.",
-            `Recent appointment outcomes, newest first: ${coachBrief.recentAppointments.map((item) => item.status).join(", ") || "no recent appointments"}.`,
-            `Learning activity completed this week: ${coachBrief.currentWeekAnytimeCompleted} flexible activities and ${coachBrief.currentWeekCoachCompleted} scheduled coach activities.`,
-            `Recurring learning priorities: ${recentLearningFocuses.map((item) => `${item.title} (seen ${item.count} times)`).join("; ") || "none recorded"}.`,
-            coachBrief.cueKey && coachBrief.cueKey !== coachBrief.consumedCueKey
-              ? `Optional once-only appointment note: ${relationshipCueGuidance(coachBrief.relationshipStance)} Never interrupt a social or substantive turn to force this note. Never use guilt, punishment, moral judgment, or fabricated disappointment.`
-              : "Do not bring up attendance or appointments unless the learner asks about them.",
+            `Learning activities completed this week: ${homeHistory.completedThisWeek}.`,
+            `Recurring learning priorities: ${homeHistory.learningFocuses.map((item) => `${item.title} (seen ${item.count} times)`).join("; ") || "none recorded"}.`,
           ].join("\n") : undefined,
           conversationRecall: conversationRecall?.excerpts.length
             ? { excerpts: conversationRecall.excerpts }
@@ -630,12 +611,6 @@ const sendTurn = action({
       }
 
       await ctx.runMutation(internal.domains.coach_access.interface.consume, { claimId: reservation.claimId });
-      if (coachBrief?.cueKey && coachBrief.cueKey !== coachBrief.consumedCueKey) {
-        await ctx.runMutation(internal.domains.coaching.briefs_interface.consumeCue, {
-          learningProfileId: learningProfile._id,
-          cueKey: coachBrief.cueKey,
-        });
-      }
 
       event
         .set("scene.turn_count", completedTurn.sceneDescriptionSession?.turnCount ?? 0)

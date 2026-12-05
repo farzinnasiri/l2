@@ -1,26 +1,14 @@
-import { FEATURES } from "../../platform/features";
-import { learningContentLevel } from "../../../shared/learning-profile/proficiency";
 import { ConvexError, v } from "convex/values";
-import { internalMutation, mutation, query } from "../../_generated/server";
+import { mutation, query } from "../../_generated/server";
 import {
-  readingMetadataValidator,
-  readingParagraphValidator,
-  readingSourceValidator,
   readingStatusValidator,
 } from "../../schemaValidators";
 import { maybeUserId } from "../identity/interface";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "../learning_profile/interface";
-import { READING_CONFIG } from "./config";
-import { decideDailyDelivery } from "./delivery_policy";
 import { completeReadingLearningActivity } from "../learning_plan/evidence";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { readingProgressChange } from "./progress";
-import { resolveCoachEntitlement } from "../coach_access/policy";
-import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
 import {
-  currentDailyDeliveryState,
-  insertDailyReading,
-  localDateString,
   READING_LIST_LIMIT,
   requireOwnedReading,
   unreadReadings,
@@ -33,18 +21,6 @@ const filterValidator = v.union(
   v.literal("bookmarked"),
   v.literal("archived"),
 );
-
-const generatedContentInputValidator = v.object({
-  title: v.string(),
-  topic: v.string(),
-  hook: v.optional(v.string()),
-  medium: v.optional(v.string()),
-  sources: v.optional(v.array(readingSourceValidator)),
-  paragraphs: v.array(readingParagraphValidator),
-  generatedForDate: v.string(),
-  meta: v.optional(readingMetadataValidator),
-});
-
 
 const list = query({
   args: { learningProfileId: v.id("learningProfiles"), filter: v.optional(filterValidator) },
@@ -123,255 +99,6 @@ const navigationStatus = query({
       unreadCount: unread.length,
       hasStale: unread.some((item) => item.generatedForDate < args.localDate),
     };
-  },
-});
-
-const generationStatus = query({
-  args: { learningProfileId: v.id("learningProfiles") },
-  handler: async (ctx, args) => {
-    const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const user = await ctx.db.get(userId);
-    const state = await currentDailyDeliveryState(ctx, learningProfile._id, user?.timezoneOffsetMinutes);
-    const unreadCount = state.unread.length;
-
-    if (!FEATURES.DAILY_DELIVERY_ENABLED) {
-      return {
-        shouldGenerate: false,
-        reason: "Daily Delivery is disabled.",
-        hasStale: state.hasStale,
-        unreadCount,
-        generatedCount: state.generatedCount,
-      };
-    }
-
-    if (unreadCount >= READING_CONFIG.maxUnfinishedItems) {
-      return {
-        shouldGenerate: false,
-        reason: `You have ${unreadCount} unread items. Read some first!`,
-        hasStale: state.hasStale,
-        unreadCount,
-        generatedCount: state.generatedCount,
-      };
-    }
-    const dailyAllocation = READING_CONFIG.dailyItemsByLevel[learningContentLevel(learningProfile.proficiency ?? 3)];
-    if (state.generatedCount >= dailyAllocation) {
-      return {
-        shouldGenerate: false,
-        reason: "Daily content already generated.",
-        hasStale: state.hasStale,
-        unreadCount,
-        generatedCount: state.generatedCount,
-      };
-    }
-    return {
-      shouldGenerate: true,
-      reason: "There is room for fresh content.",
-      hasStale: state.hasStale,
-      unreadCount,
-      generatedCount: state.generatedCount,
-    };
-  },
-});
-
-const prepareGeneration = internalMutation({
-  args: {
-    learningProfileId: v.id("learningProfiles"),
-    date: v.optional(v.string()),
-    requestedCount: v.optional(v.number()),
-    claimKey: v.optional(v.string()),
-  },
-  handler: async (ctx, args) => {
-    if (!FEATURES.DAILY_DELIVERY_ENABLED) {
-      return { shouldGenerate: false as const, reason: "daily_delivery_disabled" };
-    }
-    const learningProfile = await ctx.db.get(args.learningProfileId);
-    if (!learningProfile) return { shouldGenerate: false as const, reason: "profile_missing" };
-    const user = await ctx.db.get(learningProfile.userId);
-    if (!user) return { shouldGenerate: false as const, reason: "user_missing" };
-
-    const date = args.date ?? localDateString(user.timezoneOffsetMinutes);
-    const claimDate = args.claimKey ? `${date}:${args.claimKey}` : date;
-    const existingLog = await ctx.db
-      .query("digestLogs")
-      .withIndex("by_learningProfileId_and_date", (q) =>
-        q.eq("learningProfileId", learningProfile._id).eq("date", claimDate),
-      )
-      .unique();
-    const runningClaimIsFresh = existingLog?.status === "running"
-      && Date.now() - existingLog.triggeredAt < READING_CONFIG.generationLeaseMs;
-    if (existingLog?.status === "complete") {
-      return {
-        shouldGenerate: false as const,
-        reason: "already_claimed",
-        generatedCount: existingLog.generatedCount,
-        generatedItemIds: existingLog.generatedItemIds,
-      };
-    }
-    if (runningClaimIsFresh) {
-      return { shouldGenerate: false as const, reason: "already_claimed" };
-    }
-    if (existingLog && !existingLog.status && existingLog.generatedCount > 0) {
-      return { shouldGenerate: false as const, reason: "already_generated" };
-    }
-    const attemptCount = existingLog?.attemptCount ?? 0;
-    if (attemptCount >= READING_CONFIG.maxGenerationAttempts) {
-      return { shouldGenerate: false as const, reason: "attempts_exhausted" };
-    }
-
-    const unfinished = await unreadReadings(ctx, learningProfile._id);
-    const eligibility = decideDailyDelivery({
-      onboardingCompleted: learningProfile.setupStatus === "completed",
-      hasLearningProfile: learningProfile.proficiency !== undefined && learningProfile.persona !== undefined,
-      proficiencyLevel: learningProfile.proficiency ?? 3,
-      unfinishedCount: args.requestedCount === undefined ? unfinished.length : 0,
-    });
-    if (eligibility.requestedCount === 0) {
-      return { shouldGenerate: false as const, reason: eligibility.reason };
-    }
-    const requestedCount = args.requestedCount === undefined
-      ? eligibility.requestedCount
-      : Math.min(
-          Math.max(0, Math.floor(args.requestedCount)),
-          READING_CONFIG.maxUnfinishedItems,
-        );
-    if (requestedCount === 0) {
-      return { shouldGenerate: false as const, reason: "backlog_full" };
-    }
-
-    const [recentItems, terms] = await Promise.all([
-      ctx.db
-        .query("digestItems")
-        .withIndex("by_learningProfileId_and_isDeleted_and_createdAt", (q) =>
-          q.eq("learningProfileId", learningProfile._id).eq("isDeleted", false),
-        )
-        .order("desc")
-        .take(12),
-      ctx.db
-        .query("terms")
-        .withIndex("by_learningProfileId_and_createdAt", (q) =>
-          q.eq("learningProfileId", learningProfile._id),
-        )
-        .order("desc")
-        .take(60),
-    ]);
-    const now = Date.now();
-    const entitlement = await resolveCoachEntitlement(ctx, user._id);
-    if (existingLog) {
-      await ctx.db.patch(existingLog._id, {
-        status: "running",
-        requestedCount,
-        attemptCount: attemptCount + 1,
-        error: undefined,
-        triggeredAt: now,
-      });
-    } else {
-      await ctx.db.insert("digestLogs", {
-        learningProfileId: learningProfile._id,
-        date: claimDate,
-        generatedCount: 0,
-        requestedCount,
-        attemptCount: 1,
-        status: "running",
-        triggeredAt: now,
-      });
-    }
-
-    return {
-      shouldGenerate: true as const,
-      userId: learningProfile.userId,
-      date,
-      claimDate,
-      attemptCount: attemptCount + 1,
-      count: requestedCount,
-      allowsBacklogOverflow: args.requestedCount !== undefined,
-      vocabularySeeds: terms
-        .filter((term) => !term.isArchived)
-        .map((term) => term.term),
-      recentTopics: recentItems.map((item) => item.topic),
-      recentInterestIds: recentItems.flatMap((item) => {
-        const id = item.meta?.contentFocusId ?? item.meta?.ideaDomainId;
-        return id ? [id] : [];
-      }),
-      profile: {
-        learningLanguage: learningProfile.language,
-        proficiencyLevel: learningProfile.proficiency!,
-        interestAreas: learningProfile.domains ?? [],
-        interests: learningProfile.interests ?? [],
-        coachStyle: learningProfile.persona!,
-        desiredLanguageSelf: desiredLanguageSelfForCompletedProfile(learningProfile),
-        accessPlanKey: entitlement.planKey,
-      },
-    };
-  },
-});
-
-const completeGeneration = internalMutation({
-  args: {
-    learningProfileId: v.id("learningProfiles"),
-    date: v.string(),
-    claimDate: v.optional(v.string()),
-    attemptCount: v.number(),
-    allowsBacklogOverflow: v.optional(v.boolean()),
-    items: v.array(generatedContentInputValidator),
-  },
-  handler: async (ctx, args) => {
-    const log = await ctx.db
-      .query("digestLogs")
-      .withIndex("by_learningProfileId_and_date", (q) =>
-        q
-          .eq("learningProfileId", args.learningProfileId)
-          .eq("date", args.claimDate ?? args.date),
-      )
-      .unique();
-    if (!log || log.status !== "running" || log.attemptCount !== args.attemptCount) return [];
-    const unfinished = await unreadReadings(ctx, args.learningProfileId);
-    const availableSlots = args.allowsBacklogOverflow
-      ? args.items.length
-      : Math.max(0, READING_CONFIG.maxUnfinishedItems - unfinished.length);
-    const count = Math.min(args.items.length, log.requestedCount ?? args.items.length, availableSlots);
-    const saved = [];
-    const learningProfile = await ctx.db.get(args.learningProfileId);
-    if (!learningProfile) return [];
-    for (const item of args.items.slice(0, count)) {
-      const doc = await insertDailyReading(ctx, learningProfile._id, item);
-      if (doc) saved.push(doc);
-    }
-    await ctx.db.patch(log._id, {
-      status: "complete",
-      generatedCount: saved.length,
-      generatedItemIds: saved.map((reading) => reading._id),
-      completedAt: Date.now(),
-      error: undefined,
-    });
-    return saved;
-  },
-});
-
-const failGeneration = internalMutation({
-  args: {
-    learningProfileId: v.id("learningProfiles"),
-    date: v.string(),
-    claimDate: v.optional(v.string()),
-    attemptCount: v.number(),
-    error: v.string(),
-  },
-  handler: async (ctx, args) => {
-    const log = await ctx.db
-      .query("digestLogs")
-      .withIndex("by_learningProfileId_and_date", (q) =>
-        q
-          .eq("learningProfileId", args.learningProfileId)
-          .eq("date", args.claimDate ?? args.date),
-      )
-      .unique();
-    if (log?.status === "running" && log.attemptCount === args.attemptCount) {
-      await ctx.db.patch(log._id, {
-        status: "failed",
-        error: args.error.slice(0, 1000),
-        completedAt: Date.now(),
-      });
-    }
-    return null;
   },
 });
 
@@ -500,10 +227,6 @@ export {
   get,
   unreadCount,
   navigationStatus,
-  generationStatus,
-  prepareGeneration,
-  completeGeneration,
-  failGeneration,
   updateProgress,
   setStatus,
   restoreFromArchive,

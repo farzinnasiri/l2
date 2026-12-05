@@ -207,7 +207,7 @@ export function GuidedSession({ id, session, availability, underOverlayHeader, o
     </View>
     <Animated.View layout={coachLayout} style={[styles.column, styles.dock, web && active && conversationLayout.dock,
       web && active && styles.activeDock, web && active && wide && conversationLayout.desktopDock]}>
-      {!canContinue && (active || status === 'paused') && <Label variant="muted">Continue during your Coach Appointment.</Label>}
+      {!canContinue && (active || status === 'paused') && <Label variant="muted">You can’t continue this right now.</Label>}
       {!endOpen && <StructuredError message={operation.error} />}
       {active && <>
         <Pressable accessibilityRole="button" accessibilityState={{ disabled: operation.busy || turn.sending || dictating }}

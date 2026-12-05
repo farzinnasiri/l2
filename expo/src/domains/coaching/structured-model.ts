@@ -54,7 +54,7 @@ export function turnAllowed(mode: TextMode, access: Availability | undefined, se
 export function structuredError(reason: unknown, fallback: string) {
   const message = reason && typeof reason === 'object' && 'data' in reason && typeof reason.data === 'string'
     ? reason.data : reason instanceof Error ? reason.message : String(reason);
-  if (/COACH_CAPABILITY_UNAVAILABLE|COACH_SCHEDULE_REQUIRED/.test(message)) return 'This activity opens during your Coach Appointment.';
+  if (/COACH_CAPABILITY_UNAVAILABLE/.test(message)) return 'This activity isn’t available right now.';
   if (/BUDGET_EXHAUSTED|daily.*limit/i.test(message)) return 'Your allowance for this activity is used up.';
   if (/TURN_CONFLICT/.test(message)) return 'This session changed on another device. Check the latest replies before retrying.';
   return fallback;

@@ -11,7 +11,6 @@ import { assignedAccessPlanKey } from "../access/plans";
 import { chatMessageCardV2Validator, chatMessageUiValidator, coachQuickActionValidator, conversationFocusRequestValidator, l2ExpressionValidator, phrasePackValidator, phrasePackRequestValidator } from "../../schemaValidators";
 import { maybeUserId } from "../identity/interface";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
-import { requireActiveCoachWindow } from "../coach_access/access";
 import {
   conversationFocusPreview,
   validateConversationFocus,
@@ -169,7 +168,6 @@ const createFocusedGeneral = mutation({
   },
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    await requireActiveCoachWindow(ctx, userId, learningProfile._id);
     const focus = await validateConversationFocus(ctx, learningProfile, args.focus, "pending");
     const { coachSessionId } = await createGeneralCoachSession(ctx, learningProfile._id, focus);
     const coachSession = await ctx.db.get(coachSessionId);
@@ -204,7 +202,6 @@ const setConversationFocus = mutation({
   handler: async (ctx, args) => {
     const { userId, learningProfile, coachSession, generalConversation } = await requireOwnedCoachSession(ctx, args.coachSessionId);
     if (!generalConversation || coachSession.mode !== "general") throw new ConvexError("General conversation not found");
-    await requireActiveCoachWindow(ctx, userId, learningProfile._id);
     const focus = await validateConversationFocus(ctx, learningProfile, args.focus, "not_requested");
     const now = Date.now();
     await Promise.all([

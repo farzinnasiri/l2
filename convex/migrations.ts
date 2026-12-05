@@ -1,6 +1,6 @@
 import { Migrations } from "@convex-dev/migrations";
 import { ConvexError } from "convex/values";
-import { components } from "./_generated/api";
+import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 import schema from "./schema";
@@ -17,6 +17,40 @@ export const backfillLearnerTimeZone = migrations.define({
     if (timeZone) return { budgetTimeZone: timeZone };
   },
 });
+
+export const clearClaimAppointments = migrations.define({
+  table: "coachAccessClaims",
+  migrateOne: (_ctx, claim) => claim.occurrenceId === undefined ? undefined : { occurrenceId: undefined },
+});
+
+export const clearPlanAppointments = migrations.define({
+  table: "masteryPlans",
+  migrateOne: (_ctx, plan) => plan.appointmentOccurrenceId === undefined && plan.scheduleRevision === undefined
+    ? undefined : { appointmentOccurrenceId: undefined, scheduleRevision: undefined },
+});
+
+export const clearChatSessionAppointments = migrations.define({
+  table: "chatSessions",
+  migrateOne: (_ctx, session) => session.appointmentOccurrenceId === undefined ? undefined : { appointmentOccurrenceId: undefined },
+});
+
+export const clearCoachSessionAppointments = migrations.define({
+  table: "coachSessions",
+  migrateOne: (_ctx, session) => session.appointmentOccurrenceId === undefined ? undefined : { appointmentOccurrenceId: undefined },
+});
+
+export const clearSpeakingSessionAppointments = migrations.define({
+  table: "speakingSessions",
+  migrateOne: (_ctx, session) => session.appointmentOccurrenceId === undefined ? undefined : { appointmentOccurrenceId: undefined },
+});
+
+export const clearAppointmentFields = migrations.runner([
+  internal.migrations.clearClaimAppointments,
+  internal.migrations.clearPlanAppointments,
+  internal.migrations.clearChatSessionAppointments,
+  internal.migrations.clearCoachSessionAppointments,
+  internal.migrations.clearSpeakingSessionAppointments,
+]);
 
 export const backfillUserCoachAccess = migrations.define({
   table: "users",
@@ -198,14 +232,6 @@ export const consolidateLearningFocuses = internalMutation({
         });
         insertedEvidence += 1;
       }
-    }
-
-    for (const profileId of new Set(sessions.map((session) => session.learningProfileId))) {
-      const brief = await ctx.db
-        .query("coachBriefs")
-        .withIndex("by_learningProfileId", (q) => q.eq("learningProfileId", profileId))
-        .unique();
-      if (brief) await ctx.db.patch(brief._id, { dirty: true, updatedAt: Date.now() });
     }
 
     return {

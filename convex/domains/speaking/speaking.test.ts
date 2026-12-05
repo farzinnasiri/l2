@@ -1,25 +1,20 @@
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../_generated/api";
-import { FEATURES } from "../../platform/features";
 import schema from "../../schema";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 const NOW = Date.parse("2026-09-13T18:00:00Z");
 const SDP = "v=0\r\no=- 123 456 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n";
-const mutableFeatures = FEATURES as { CALENDAR_GATED_ACCESS_ENABLED: boolean };
-const defaultCalendarGating = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   process.env.SPEAKING_ENABLED = "true";
-  mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = true;
 });
 
 afterEach(() => {
   delete process.env.SPEAKING_ENABLED;
-  mutableFeatures.CALENDAR_GATED_ACCESS_ENABLED = defaultCalendarGating;
   vi.useRealTimers();
 });
 
@@ -42,39 +37,11 @@ async function account() {
       persona: 1,
       interests: ["coffee"],
       desiredLanguageSelf: { contexts: ["independence"], qualities: ["direct"] },
+      budgetTimeZone: "Europe/Rome",
       createdAt: NOW,
       updatedAt: NOW,
     });
-    const scheduleId = await ctx.db.insert("coachSchedules", {
-      learningProfileId,
-      timeZone: "Europe/Rome",
-      weeklySlots: [{ weekday: 0, startMinute: 20 * 60 }],
-      status: "active",
-      policyVersion: 1,
-      revision: 1,
-      notificationsEnabled: false,
-      reminderOffsetMinutes: 30,
-      recentPatternEdits: [],
-      recentReschedules: [],
-      createdAt: NOW,
-      updatedAt: NOW,
-    });
-    const appointmentId = await ctx.db.insert("coachAppointmentOccurrences", {
-      scheduleId,
-      learningProfileId,
-      sourceLocalDate: "2026-09-13",
-      sourceStartMinute: 19 * 60,
-      localDate: "2026-09-13",
-      timeZone: "Europe/Rome",
-      startAt: NOW - 60_000,
-      endAt: NOW + 30 * 60_000,
-      scheduleRevision: 1,
-      source: "recurring",
-      status: "scheduled",
-      createdAt: NOW,
-      updatedAt: NOW,
-    });
-    return { userId, learningProfileId, appointmentId };
+    return { userId, learningProfileId };
   });
   return { t, learner: t.withIdentity(identity), ...ids };
 }
@@ -169,11 +136,11 @@ describe("Speaking Session admission and settlement", () => {
     expect(ledger.sessions).toHaveLength(1);
     expect(ledger.windows).toHaveLength(2);
     expect(ledger.sessions[0]).toMatchObject({
-      reservedSeconds: 1_800,
+      reservedSeconds: 300,
       conversationCutoffAt: NOW + 300_000,
-      hardDeadlineAt: NOW + 1_800_000,
+      hardDeadlineAt: NOW + 300_000,
     });
-    expect(ledger.windows.map((window) => window.reservedSeconds)).toEqual([1_800, 1_800]);
+    expect(ledger.windows.map((window) => window.reservedSeconds)).toEqual([300, 300]);
   });
 
   it("releases definite pre-provider failures without erasing the start-attempt limit", async () => {
@@ -525,7 +492,7 @@ describe("Speaking Session admission and settlement", () => {
     });
     expect(state.session?.finalUsageSeconds).toBeUndefined();
     expect(state.windows.map((window) => ({ consumed: window.consumedSeconds, reserved: window.reservedSeconds })))
-      .toEqual([{ consumed: 0, reserved: 1_800 }, { consumed: 0, reserved: 1_800 }]);
+      .toEqual([{ consumed: 0, reserved: 300 }, { consumed: 0, reserved: 300 }]);
   });
 
   it("quarantines bounded unresolved execution without refunding its reservation or holding pilot capacity", async () => {
@@ -559,7 +526,7 @@ describe("Speaking Session admission and settlement", () => {
       reconciliationAttempts: 3,
     });
     expect(quarantined.session?.activeKey).toBeUndefined();
-    expect(quarantined.windows.map((window) => window.reservedSeconds)).toEqual([1_800, 1_800]);
+    expect(quarantined.windows.map((window) => window.reservedSeconds)).toEqual([300, 300]);
 
     await t.mutation(internal.domains.speaking.interface._resolveQuarantined, {
       speakingSessionId: admitted.speakingSessionId,

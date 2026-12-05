@@ -33,14 +33,10 @@ export type LiveSpeakingProps = {
 
 function availabilityMessage(availability: LiveSpeakingProps['availability']) {
   switch (availability.reason) {
-    case 'no_schedule': return 'Choose a Coach Appointment before speaking with L2.';
-    case 'appointment_later': return availability.nextAppointment
-      ? `Speaking opens ${new Date(availability.nextAppointment.startAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.`
-      : 'Speaking opens during your Coach Appointment.';
     case 'daily_budget': return 'You’ve used today’s five-minute speaking time.';
     case 'cycle_budget': return `Your speaking time renews ${new Date(availability.cycleRenewsAt).toLocaleDateString()}.`;
     case 'active_session': return 'A Speaking Session is already open.';
-    case 'not_enough_time': return 'There isn’t a useful minute left in this Coach Appointment.';
+    case 'not_enough_time': return 'There isn’t a useful minute of speaking time left today.';
     default: return 'Speaking is unavailable right now.';
   }
 }
@@ -308,7 +304,7 @@ export function LiveSpeaking({ profileId, availability, voice, learningActivityI
           ? 'Allow microphone access, then try again.'
           : reason instanceof Error && reason.name === 'SpeakingUnavailable'
             ? reason.message
-            : 'Couldn’t start speaking. Check your microphone and Coach Appointment, then try again.');
+            : 'Couldn’t start speaking. Check your microphone, then try again.');
       }
     } finally {
       stopWatchingStartup();

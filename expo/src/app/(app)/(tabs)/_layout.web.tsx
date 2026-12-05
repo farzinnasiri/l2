@@ -1,5 +1,4 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { FEATURES } from '@backend/platform/features';
 import { useColors } from '@/components/ui';
 import { tabs, type TabName } from '@/shell/navigation';
 import { WebTabBar } from '@/shell/web-navigation';
@@ -14,8 +13,8 @@ export default function TabsLayout() {
     <Tabs backBehavior="history" tabBar={({ state }) => compact
       ? <WebTabBar active={state.routes[state.index]?.name as TabName} /> : null}
       screenOptions={{ headerShown: false, animation: 'none', sceneStyle: { backgroundColor: colors.background } }}>
-      <Tabs.Screen name="feed" options={FEATURES.DAILY_DELIVERY_ENABLED ? { title: 'Read' } : { href: null }} />
-      {tabs.filter(tab => tab.name !== 'feed').map(tab => <Tabs.Screen key={tab.name} name={tab.name} options={{ title: tab.label }} />)}
+      <Tabs.Screen name="feed" options={{ href: null }} />
+      {tabs.map(tab => <Tabs.Screen key={tab.name} name={tab.name} options={{ title: tab.label }} />)}
     </Tabs>
   );
 }

@@ -6,10 +6,7 @@ import {
   COACH_POLICY_VERSION,
   SAFE_COACH_POLICY,
 } from "./coach_policy";
-import type {
-  CoachPolicySettings,
-  CoachScheduleAllowance,
-} from "./model";
+import type { CoachPolicySettings } from "./model";
 
 type ReadCtx = QueryCtx | MutationCtx;
 
@@ -24,23 +21,6 @@ export function normalizeCoachPolicy(settings: CoachPolicySettings): NormalizedC
     maxSlotsPerDay: settings.maxSlotsPerDay ?? SAFE_COACH_POLICY.maxSlotsPerDay!,
     allowAllDay: settings.allowAllDay ?? SAFE_COACH_POLICY.allowAllDay!,
     offeredStartMinutes: settings.offeredStartMinutes ?? SAFE_COACH_POLICY.offeredStartMinutes!,
-  };
-}
-
-export function coachScheduleAllowance(
-  settings: CoachPolicySettings,
-  unrestricted: boolean,
-): CoachScheduleAllowance {
-  const policy = normalizeCoachPolicy(settings);
-  return {
-    minDays: policy.minRecurringDays,
-    maxDays: unrestricted ? 7 : policy.maxRecurringDays,
-    slotDurationMinutes: policy.slotMinutes,
-    maxSlotsPerDay: unrestricted ? policy.offeredStartMinutes.length : policy.maxSlotsPerDay,
-    allowAllDay: unrestricted || policy.allowAllDay,
-    customTimeIncrementMinutes: policy.timeIncrementMinutes,
-    offeredStartMinutes: policy.offeredStartMinutes,
-    reminderOffsetsMinutes: policy.reminderOffsetsMinutes,
   };
 }
 

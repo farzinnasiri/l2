@@ -1,5 +1,3 @@
-import { FEATURES } from "../../platform/features";
-import type { Doc } from "../../_generated/dataModel";
 import type { TrainingRhythm } from "../learning_profile/model";
 import type { LearningPlanState } from "../learning_plan/state";
 import type {
@@ -107,72 +105,17 @@ export function deriveLearningMeasures(state: LearningMeasureInput): LearningSta
   };
 }
 
-function isoWeekday(localDate: string) {
-  const weekday = new Date(`${localDate}T00:00:00Z`).getUTCDay();
-  return weekday === 0 ? 7 : weekday;
-}
-
-export function deriveScheduleFit(
-  appointments: Doc<"coachAppointmentOccurrences">[],
-): LearnerStateSnapshot["scheduleFit"] {
-  const outcomes = appointments
-    .filter((appointment) => appointment.status === "attended" || appointment.status === "missed")
-    .sort((left, right) => right.startAt - left.startAt);
-  const attendedAppointments = outcomes.filter((appointment) => appointment.status === "attended").length;
-  const missedAppointments = outcomes.filter((appointment) => appointment.status === "missed").length;
-  const consecutiveMisses = outcomes.findIndex((appointment) => appointment.status === "attended");
-  const outcomesByDate = new Map<string, { attended: boolean; missed: boolean }>();
-  for (const appointment of outcomes) {
-    const date = outcomesByDate.get(appointment.sourceLocalDate)
-      ?? { attended: false, missed: false };
-    date.attended ||= appointment.status === "attended";
-    date.missed ||= appointment.status === "missed";
-    outcomesByDate.set(appointment.sourceLocalDate, date);
-  }
-  const observedDays = outcomesByDate.size;
-  const missedDays = [...outcomesByDate.values()]
-    .filter((outcome) => outcome.missed && !outcome.attended)
-    .length;
-
-  return {
-    score: outcomes.length > 0
-      ? Math.round((attendedAppointments / outcomes.length) * 100)
-      : null,
-    observedAppointments: outcomes.length,
-    attendedAppointments,
-    missedAppointments,
-    consecutiveMisses: consecutiveMisses === -1 ? outcomes.length : consecutiveMisses,
-    observedDays,
-    missedDays,
-    recentAppointmentOutcomes: outcomes.map((appointment) => ({
-      startAt: appointment.startAt,
-      weekday: isoWeekday(appointment.sourceLocalDate),
-      startMinute: appointment.sourceStartMinute,
-      status: appointment.status as "attended" | "missed",
-    })),
-  };
-}
 
 export function deriveLearnerState(input: {
   learningProfileId: string;
   computedAt: number;
   profileCreatedAt: number;
   state: LearningPlanState;
-  schedule: Doc<"coachSchedules"> | null;
-  appointments: Doc<"coachAppointmentOccurrences">[];
 }): LearnerStateSnapshot {
   const baseline = LEARNER_STATE_POLICY.rhythmBaselines[input.state.trainingRhythm];
   const learning = deriveLearningMeasures(input.state);
-  const calendarGated = FEATURES.CALENDAR_GATED_ACCESS_ENABLED;
-  const scheduleFit = deriveScheduleFit(calendarGated ? input.appointments : []);
-  const expectedAppointmentsPer14 = calendarGated ? (input.schedule?.weeklySlots.length ?? 0) * 2 : 0;
   const reasons = [
     `${input.state.activeDaysLast14} active days against a ${baseline.expectedActiveDaysPer14}-day baseline`,
-    ...(calendarGated ? [
-      scheduleFit.observedAppointments > 0
-        ? `${scheduleFit.attendedAppointments} attended and ${scheduleFit.missedAppointments} missed recent appointments`
-        : "no recent appointment outcomes",
-    ] : []),
     input.state.daysSinceActivity === null
       ? "no meaningful activity in the recent window"
       : `last meaningful activity ${input.state.daysSinceActivity} day${input.state.daysSinceActivity === 1 ? "" : "s"} ago`,
@@ -185,14 +128,12 @@ export function deriveLearnerState(input: {
     baseline: {
       trainingRhythm: input.state.trainingRhythm,
       expectedActiveDaysPer14: baseline.expectedActiveDaysPer14,
-      expectedAppointmentsPer14,
       targetBattery: baseline.targetBattery,
       observationDays: Math.max(0, Math.floor((input.computedAt - input.profileCreatedAt) / 86_400_000)),
     },
     battery: learning.battery,
     consistency: learning.consistency,
     momentum: learning.momentum,
-    scheduleFit,
     lastMeaningfulActivityAt: learning.lastMeaningfulActivityAt,
     reasons,
   };

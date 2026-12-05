@@ -90,7 +90,7 @@ async function learningPlanView(
           planDailyActivities(state, {
             cycle: 1,
             existingActivityIds,
-            coachWindow: Boolean(plan.appointmentOccurrenceId),
+            coachWindow: false,
             coachActivityCount: 1,
             replacementFamily: family,
           }).activities.length > 0,
