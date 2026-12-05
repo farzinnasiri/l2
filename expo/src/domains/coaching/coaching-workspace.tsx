@@ -746,9 +746,9 @@ function CardSessionSetup({ launch, learningProfileId, allowed, onOpen, onClose 
         if (result.status === 'ready' && launch.request.channel !== 'call') await start({ roleplaySessionId: result._id });
         if (mounted.current) onOpen(result.coachSessionId);
       } else {
-        const active = parent.current ??= await create({ learningProfileId });
+        const sessionSeparateFromSourceChat = parent.current ??= await create({ learningProfileId });
         if (!mounted.current) return;
-        const generalConversationId = active.generalConversationId;
+        const generalConversationId = sessionSeparateFromSourceChat.generalConversationId;
         if (!generalConversationId) throw new Error('Reading Lab requires a conversation');
         const result = await runWithOneTransientRetry(() => news({
           generalConversationId, clientRequestId, topicSource: 'news', newsRegion: launch.region, topic: launch.topic,
@@ -757,7 +757,7 @@ function CardSessionSetup({ launch, learningProfileId, allowed, onOpen, onClose 
         if (result?.status === 'failed') requestId.current = undefined;
         if (!result || result.status === 'failed') throw new Error('Reading Lab is unavailable');
         if (!mounted.current) return;
-        if (result.status === 'ready') onOpen(result.coachSessionId ?? active.id);
+        if (result.status === 'ready') onOpen(result.coachSessionId ?? sessionSeparateFromSourceChat.id);
         else setPendingNews(generalConversationId);
       }
     } catch (reason) {
