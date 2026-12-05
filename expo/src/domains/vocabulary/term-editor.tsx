@@ -6,7 +6,6 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInp
 import { api } from "@backend/_generated/api";
 import type { Doc, Id } from "@backend/_generated/dataModel";
 import { FEATURES } from "@backend/platform/features";
-import { normalizeTermLabels } from "@shared/vocabulary/labels";
 import type { Meaning } from "@backend/domains/vocabulary/model";
 import { Sheet } from "@/components/sheet";
 import { Button, Card, Field, Label, useColors } from "@/components/ui";
@@ -125,7 +124,6 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
           text: example.text.trim(), translation: example.translation.trim(),
         })),
       }));
-      const cleanLabels = normalizeTermLabels(labels.split(","));
       if (!cleanMeanings.length) {
         const translated = (await translate({ term: text })).termTranslation.trim();
         if (!translated) throw new Error("No translation returned");
@@ -146,7 +144,7 @@ export function TermEditor({ initial, open, learningProfileId, activityId, activ
             ...(notes !== (baseline.notes ?? "") && { notes }),
             ...(level !== baseline.status && { status: level }),
           })
-        : await create({ learningProfileId, term: text, meanings: cleanMeanings, notes, labels: cleanLabels, status: level, learningActivityId: activityId });
+        : await create({ learningProfileId, term: text, meanings: cleanMeanings, notes, labels: labels.split(","), status: level, learningActivityId: activityId });
 
       if (!saved) throw new Error("Term was not saved");
       if (mounted.current) {

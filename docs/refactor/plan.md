@@ -148,7 +148,6 @@ Production has not run the stop 0 or stop 1 migrations, and `main` no longer has
 These moved as they were and must get a backend owner in stop 1:
 
 - `learningContentLevel` in `shared/learning-profile/proficiency.ts` maps A0 to A1 and gates topic unlocks on the server.
-- `normalizeTermLabels` in `shared/vocabulary/labels.ts` decides which eight labels survive a save.
 - `matchPracticeAnswer` in Expo grades dictation, and the screen turns that grade into practice evidence.
 
 ## Stop 0 ratchet
