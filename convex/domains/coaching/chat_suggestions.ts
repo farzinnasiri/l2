@@ -1,7 +1,6 @@
 import { interestById } from "../../../shared/learning-profile/interest_catalog";
 import type { LanguageCode } from "../../../shared/learning-profile/languages";
-import { seededRandom } from "../../../shared/practice/deterministic_shuffle";
-import { addLocalDays } from "../../platform/time/local_calendar";
+import { shuffleDeterministically } from "../../../shared/practice/deterministic_shuffle";
 
 export type HomeChatSuggestionIntent = "prepare" | "explore" | "practice";
 
@@ -103,66 +102,33 @@ export const PHRASE_PACK_SAVE_SUGGESTIONS = [
   "Save all the phrases and let's practice.",
 ];
 
-function pick<T>(values: readonly T[], random: () => number): T {
-  return values[Math.floor(random() * values.length)] ?? values[0];
-}
-
-export function selectHomeChatSuggestions(
-  interests: readonly string[] = [],
-  options: { language: LanguageCode; proficiencyLevel?: number; random?: () => number; excludedMessages?: readonly string[] },
-): HomeChatSuggestion[] {
-  const random = options.random ?? Math.random;
-  const excluded = new Set(options.excludedMessages ?? []);
-  const startingFromZero = options.proficiencyLevel === 0;
-  const catalog = startingFromZero ? STARTING_FROM_ZERO_SUGGESTIONS : HOME_CHAT_SUGGESTION_CATALOG;
-  const available = (intent: HomeChatSuggestionIntent) => {
-    const candidates = catalog.filter(
-      (suggestion) => suggestion.intent === intent && !excluded.has(suggestion.message),
-    );
-    return candidates.length
-      ? candidates
-      : catalog.filter((suggestion) => suggestion.intent === intent);
-  };
-
-  const personalCandidates = interests
-    .map(interestById)
-    .filter((interest): interest is NonNullable<typeof interest> => Boolean(interest))
-    .flatMap((interest) => (startingFromZero
-      ? [(topic: string) => `Teach me one useful word for talking about ${topic}.`]
-      : PERSONAL_INTEREST_TEMPLATES).map((template) => ({
-      intent: "explore" as const,
-      message: template(interest.label.toLowerCase()),
-    })));
-  const conversationCandidates = (startingFromZero ? [] : CONVERSATION_OPENERS[options.language]).map((message) => ({
-    intent: "explore" as const,
-    message,
-  }));
-  const exploreCandidates = [
-    ...personalCandidates,
-    ...conversationCandidates,
-    ...(!personalCandidates.length ? available("explore") : []),
-  ];
-  const unseenExploreCandidates = exploreCandidates.filter(
-    (suggestion) => !excluded.has(suggestion.message),
-  );
-  const explore = pick(unseenExploreCandidates.length ? unseenExploreCandidates : exploreCandidates, random);
-
-  return [
-    pick(available("prepare"), random),
-    explore,
-    pick(available("practice"), random),
-  ];
+function dayNumber(localDate: string) {
+  return Math.round(Date.parse(`${localDate}T00:00:00Z`) / 86_400_000);
 }
 
 export function conversationStarters(
   learningProfile: { _id: string; interests?: readonly string[]; language: LanguageCode; proficiency?: number },
   localDate: string,
 ): HomeChatSuggestion[] {
-  const forDay = (day: string, excludedMessages: readonly string[] = []) => selectHomeChatSuggestions(learningProfile.interests ?? [], {
-    language: learningProfile.language,
-    proficiencyLevel: learningProfile.proficiency,
-    random: seededRandom(`${learningProfile._id}:${learningProfile.proficiency ?? "unknown"}:${day}`),
-    excludedMessages,
+  const startingFromZero = learningProfile.proficiency === 0;
+  const catalog = startingFromZero ? STARTING_FROM_ZERO_SUGGESTIONS : HOME_CHAT_SUGGESTION_CATALOG;
+  const personal = (learningProfile.interests ?? [])
+    .map(interestById)
+    .filter((interest): interest is NonNullable<typeof interest> => Boolean(interest))
+    .flatMap((interest) => (startingFromZero
+      ? [(topic: string) => `Teach me one useful word for talking about ${topic}.`]
+      : PERSONAL_INTEREST_TEMPLATES).map((template) => template(interest.label.toLowerCase())));
+  const ofIntent = (intent: HomeChatSuggestionIntent) => catalog.filter((item) => item.intent === intent).map((item) => item.message);
+  const lists: Record<HomeChatSuggestionIntent, string[]> = {
+    prepare: ofIntent("prepare"),
+    explore: personal.length
+      ? [...personal, ...(startingFromZero ? [] : CONVERSATION_OPENERS[learningProfile.language])]
+      : ofIntent("explore"),
+    practice: ofIntent("practice"),
+  };
+  const day = dayNumber(localDate);
+  return (["prepare", "explore", "practice"] as const).map((intent) => {
+    const order = shuffleDeterministically(lists[intent], `${learningProfile._id}:${learningProfile.proficiency ?? "unknown"}:${intent}`);
+    return { intent, message: order[((day % order.length) + order.length) % order.length] };
   });
-  return forDay(localDate, forDay(addLocalDays(localDate, -1)).map((starter) => starter.message));
 }

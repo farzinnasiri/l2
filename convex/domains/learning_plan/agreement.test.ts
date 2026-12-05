@@ -9,6 +9,7 @@ import { isFinalStep } from "../../../shared/challenges/model";
 import {
   acceptProposal,
   declineProposal,
+  endAgreement,
   extendAgreement,
   proposeChallenge,
   startChallengeAgreement,
@@ -86,5 +87,26 @@ it("extends once as a new accepted revision on the same agreement", async () => 
     const extended = (await ctx.db.get(agreement._id))!;
     expect(await ctx.db.get(extended.revisionId)).toMatchObject({ baseRevisionId: agreement.revisionId, status: "accepted" });
     await expect(extendAgreement(ctx, extended, now)).rejects.toThrow("already extended");
+  });
+});
+
+it("judges a proposal against the running agreement whether or not its expiry was recorded yet", async () => {
+  const { t, learningProfileId } = await fixture();
+  await t.run(async (ctx) => {
+    const old = await startChallengeAgreement(ctx, { learningProfileId, challenge: bar, now, ...day });
+    const afterDeadline = Date.parse(`${addDays(old.terms.deadline, 2)}T12:00:00Z`);
+    const later = { localDate: addDays(old.terms.deadline, 2), timeZone: day.timeZone };
+    const before = await proposeChallenge(ctx, { learningProfileId, challenge: grammar, proposedBy: "l2", now: afterDeadline, ...later });
+    await endAgreement(ctx, (await ctx.db.get(old._id))!, "deadline_passed", afterDeadline);
+    await acceptProposal(ctx, { revisionId: before, challenge: grammar, now: afterDeadline, ...later });
+
+    const next = (await ctx.db.query("planAgreements").withIndex("by_learningProfileId_and_status", (q) =>
+      q.eq("learningProfileId", learningProfileId).eq("status", "active")).unique())!;
+    const pastNext = Date.parse(`${addDays(next.terms.deadline, 2)}T12:00:00Z`);
+    const after = { localDate: addDays(next.terms.deadline, 2), timeZone: day.timeZone };
+    const proposal = await proposeChallenge(ctx, { learningProfileId, challenge: bar, proposedBy: "l2", now: pastNext, ...after });
+    const accepted = await acceptProposal(ctx, { revisionId: proposal, challenge: bar, now: pastNext, ...after });
+    expect(accepted.status).toBe("active");
+    expect((await ctx.db.get(next._id))?.status).toBe("deadline_passed");
   });
 });

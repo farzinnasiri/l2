@@ -74,8 +74,10 @@ async function openProposals(ctx: DbCtx, learningProfileId: Id<"learningProfiles
     .take(10);
 }
 
-async function currentRevisionId(ctx: DbCtx, learningProfileId: Id<"learningProfiles">) {
-  return (await activeAgreements(ctx, learningProfileId))[0]?.revisionId;
+async function runningRevisionId(ctx: DbCtx, learningProfileId: Id<"learningProfiles">, now: number) {
+  const running = (await activeAgreements(ctx, learningProfileId))
+    .filter((agreement) => agreementStatusNow(agreement, now) === "active");
+  return running[0]?.revisionId;
 }
 
 export async function proposeChallenge(ctx: MutationCtx, input: {
@@ -91,7 +93,7 @@ export async function proposeChallenge(ctx: MutationCtx, input: {
   }
   return await ctx.db.insert("planAgreementRevisions", {
     learningProfileId: input.learningProfileId,
-    baseRevisionId: await currentRevisionId(ctx, input.learningProfileId),
+    baseRevisionId: await runningRevisionId(ctx, input.learningProfileId, input.now),
     status: "proposed",
     proposedBy: input.proposedBy,
     challengeKey: input.challenge.challengeKey,
@@ -119,7 +121,7 @@ export async function acceptProposal(ctx: MutationCtx, input: {
     throw new ConvexError("This proposal is out of date");
   }
   const { now } = input;
-  if (revision.baseRevisionId !== await currentRevisionId(ctx, revision.learningProfileId)) {
+  if (revision.baseRevisionId !== await runningRevisionId(ctx, revision.learningProfileId, now)) {
     throw new ConvexError("This proposal is out of date");
   }
   const terms = challengeTerms(input.challenge, input.localDate, input.timeZone);

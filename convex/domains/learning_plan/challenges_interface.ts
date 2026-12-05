@@ -242,9 +242,11 @@ export async function currentLockIn(ctx: QueryCtx, learningProfile: Doc<"learnin
         .withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", finished))
         .order("desc")
         .take(20);
-      const latest = agreements.filter((item) => item.updatedAt >= weekAgo).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-      const challenge = latest && await agreementChallenge(ctx, latest);
-      if (latest && challenge) return await view(ctx, latest, challenge, localDate);
+      for (const latest of agreements.filter((item) => item.updatedAt >= weekAgo).sort((a, b) => b.updatedAt - a.updatedAt)) {
+        if ((await latestAgreementFor(ctx, learningProfile._id, latest.challengeKey))?._id !== latest._id) continue;
+        const challenge = await agreementChallenge(ctx, latest);
+        if (challenge) return await view(ctx, latest, challenge, localDate);
+      }
     }
     return null;
 }

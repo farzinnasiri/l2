@@ -8,7 +8,7 @@ import schema from "../../schema";
 import { authoredChallengeByKey } from "../../../shared/challenges/packs";
 import type { ChatMessageCardV2, PhrasePack } from "../../../shared/vocabulary/phrase_pack";
 import type { AuthoredChallenge } from "../../../shared/challenges/model";
-import { buildChallengeCard, buildPhrasePackCard, buildSessionLaunchCard } from "./cards";
+import { buildChallengeCard, buildPhrasePackCard, buildSessionLaunchCard, proposeChallengeCard } from "./cards";
 import { buildHarnessTools, l2TurnActor, recoverHarnessTurn } from "./harness_tools";
 import { generateCoachReply } from "./reply";
 
@@ -40,8 +40,9 @@ async function fixture() {
   // convex-test exposes additional local-function overloads on these methods.
   const actionCtx = { runQuery: learner.query, runMutation: learner.mutation } as unknown as Pick<ActionCtx, "runQuery" | "runMutation">;
   const addCard = (card: ChatMessageCardV2) => t.run(async (ctx) => {
+    const published = await proposeChallengeCard(ctx, (await ctx.db.get(learningProfileId))!, card);
     const id = await ctx.db.insert("chatMessages", {
-      sessionId: generalConversationId, role: "assistant", content: "Want to go ahead?", sequence: 1, createdAt: 1, ui: card,
+      sessionId: generalConversationId, role: "assistant", content: "Want to go ahead?", sequence: 1, createdAt: 1, ui: published,
     });
     return (await ctx.db.get(id))!;
   });
@@ -197,9 +198,44 @@ test("inspect has no durable effect and the single offer survives retry before t
     coachUi: recovered.card,
   });
   const cards = await learner.query(api.domains.coaching.interface.getConversationCards, { learningProfileId, generalConversationId });
-  expect(cards).toEqual([{ messageId: committed.assistantMessage?._id, card: recovered.card }]);
+  const revisions = await t.run((ctx) => ctx.db.query("planAgreementRevisions").collect());
+  expect(revisions).toMatchObject([{ status: "proposed", proposedBy: "l2" }]);
+  expect(cards).toEqual([{
+    messageId: committed.assistantMessage?._id,
+    card: { ...recovered.card, ownerRefJson: JSON.stringify({ challengeKey: challenge.challengeKey, edition: challenge.edition, revisionId: revisions[0]._id }) },
+  }]);
   expect(await t.run((ctx) => ctx.db.query("planAgreements").collect())).toEqual([]);
-  expect(await t.run((ctx) => ctx.db.query("planAgreementRevisions").collect())).toMatchObject([{ status: "proposed", proposedBy: "l2" }]);
+});
+
+test("a staged Challenge offer whose turn loses leaves the visible card working", async () => {
+  const { t, learner, actionCtx: ctx, learningProfileId, generalConversationId, coachSessionId, addCard } = await fixture();
+  const visible = await addCard(buildChallengeCard(challenge));
+  const turn = { generalConversationId, clientTurnId: "losing-turn", requestFingerprint: "losing-request", expectedTurnCount: 1 };
+  const [, offer] = buildHarnessTools({
+    ctx, learningProfile: { _id: learningProfileId, language: "it" }, activeFocus: null, focusChunks: [],
+    history: [], learnerMessage: "Something else?", turn, recovered: null,
+    onOffer: vi.fn(), generatePack: async () => market, draftChallenge: async () => interview,
+  });
+  expect(await offer.execute({ kind: "challenge", key: challenge.challengeKey })).toMatchObject({ offered: "challenge_card" });
+  await t.run((db) => db.db.patch(generalConversationId, { turnCount: 2 }));
+  await expect(learner.mutation(internal.domains.coaching.interface.appendTurn, {
+    coachSessionId, clientTurnId: turn.clientTurnId, expectedTurnCount: turn.expectedTurnCount,
+    learnerContent: "Something else?", coachContent: "Try this one", coachUi: buildChallengeCard(challenge),
+  })).rejects.toThrow("COACH_TURN_CONFLICT");
+  expect(await learner.mutation(api.domains.coaching.interface.applyCardAction, {
+    learningProfileId, messageId: visible._id, expectedCardRevision: 1, action: "primary", submissionId: "still-works",
+  })).toMatchObject({ status: "applied" });
+});
+
+test("a Challenge card from before proposals asks for a fresh offer instead of starting", async () => {
+  const { t, learner, learningProfileId, generalConversationId } = await fixture();
+  const messageId = await t.run((ctx) => ctx.db.insert("chatMessages", {
+    sessionId: generalConversationId, role: "assistant", content: "Lock in?", sequence: 1, createdAt: 1, ui: buildChallengeCard(challenge),
+  }));
+  expect(await learner.mutation(api.domains.coaching.interface.applyCardAction, {
+    learningProfileId, messageId, expectedCardRevision: 1, action: "primary", submissionId: "legacy",
+  })).toEqual({ status: "owner_changed" });
+  expect(await t.run((ctx) => ctx.db.query("planAgreements").collect())).toEqual([]);
 });
 
 test("conversational apply rejects uncertain or ambiguous assent and recovers an authorized action", async () => {

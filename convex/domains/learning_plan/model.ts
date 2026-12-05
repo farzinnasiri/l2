@@ -1,3 +1,4 @@
+import type { Id } from "../../_generated/dataModel";
 import type { RoleplayLaunchSpec } from "../../../shared/roleplay/model";
 import type {
   SceneDescriptionComplexity,
@@ -40,6 +41,7 @@ export type RoleplayActivityLaunch = RoleplayLaunchSpec & {
   /** A lock-in roleplay is scored against its Challenge step's criterion. */
   exerciseRef?: {
     challengeKey?: string;
+    agreementId?: Id<"planAgreements">;
     edition?: number;
     outcomeKey: string;
     criterionKey: string;

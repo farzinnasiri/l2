@@ -179,6 +179,7 @@ function communicationTarget(step: AuthoredChallengeStep) {
 async function partActivity(
   ctx: MutationCtx,
   plan: Doc<"masteryPlans">,
+  agreementId: Id<"planAgreements">,
   challenge: AuthoredChallenge,
   step: AuthoredChallengeStep,
   part: LockInPart,
@@ -246,7 +247,7 @@ async function partActivity(
       channel: step.preferredChannel,
       briefGoals: step.roleplaySeed.briefGoals,
       exerciseRef: {
-        challengeKey: challenge.challengeKey, edition: challenge.edition, outcomeKey: step.outcomeKey,
+        challengeKey: challenge.challengeKey, agreementId, edition: challenge.edition, outcomeKey: step.outcomeKey,
         criterionKey: step.criterionKey, variantKey: step.variantKey, rubricVersion: step.rubricVersion,
       },
     },
@@ -308,6 +309,7 @@ function sessionActivity(step: PrepChallengeStep): PartActivity | null {
 }
 
 async function insertStepBlock(ctx: MutationCtx, plan: Doc<"masteryPlans">, input: {
+  agreementId: Id<"planAgreements">;
   challenge: AuthoredChallenge;
   step: AuthoredChallengeStep;
   cycle: 0 | 1;
@@ -319,7 +321,7 @@ async function insertStepBlock(ctx: MutationCtx, plan: Doc<"masteryPlans">, inpu
   let ordinal = live.reduce((next, activity) => Math.max(next, activity.ordinal + 1), 0);
   const now = Date.now();
   for (const part of lockInStepParts(input.step, { lightDay: input.lightDay })) {
-    const activity = await partActivity(ctx, plan, input.challenge, input.step, part);
+    const activity = await partActivity(ctx, plan, input.agreementId, input.challenge, input.step, part);
     if (!activity) continue;
     await ctx.db.insert("masteryMissions", {
       planId: plan._id,
@@ -374,7 +376,7 @@ export async function ensureLockInDay(ctx: MutationCtx, plan: Doc<"masteryPlans"
   const step = owner.challenge.steps.find((item) => item.stepKey === owner.agreement.currentStepKey);
   if (step) {
     await insertStepBlock(ctx, plan, {
-      challenge: owner.challenge, step, cycle: 0,
+      agreementId: owner.agreement._id, challenge: owner.challenge, step, cycle: 0,
       lightDay: await lightDay(ctx, plan.learningProfileId, plan.localDate),
     });
   }
@@ -392,7 +394,7 @@ export async function keepGoing(ctx: MutationCtx, learningProfileId: Id<"learnin
   }
   const step = active.challenge.steps.find((item) => item.stepKey === active.agreement.currentStepKey);
   if (!step) throw new ConvexError("This challenge is finished");
-  await insertStepBlock(ctx, plan, { challenge: active.challenge, step, cycle: 1, lightDay: false });
+  await insertStepBlock(ctx, plan, { agreementId: active.agreement._id, challenge: active.challenge, step, cycle: 1, lightDay: false });
 }
 
 /** A low Daily Mood takes today's unstarted Learn part out of the block. */
@@ -418,13 +420,20 @@ export async function lightenLockInDay(ctx: MutationCtx, learningProfileId: Id<"
 export async function recordLockInStepMet(ctx: MutationCtx, input: {
   learningProfileId: Id<"learningProfiles">;
   challengeKey: string;
+  agreementId?: Id<"planAgreements">;
+  roleplayStartedAt: number;
   outcomeKey: string;
   criterionKey: string;
   sourceAttemptKey: string;
   now: number;
 }) {
-  const agreement = await latestAgreementFor(ctx, input.learningProfileId, input.challengeKey);
-  if (!agreement || agreement.status !== "active") return;
+  const agreement = input.agreementId
+    ? await ctx.db.get(input.agreementId)
+    : await latestAgreementFor(ctx, input.learningProfileId, input.challengeKey);
+  if (!agreement || agreement.status !== "active"
+    || agreement.learningProfileId !== input.learningProfileId
+    || agreement.challengeKey !== input.challengeKey
+    || agreement.startedAt > input.roleplayStartedAt) return;
   const challenge = await agreementChallenge(ctx, agreement);
   const step = challenge?.steps.find((entry) => isRoleplayStep(entry)
     && entry.outcomeKey === input.outcomeKey && entry.criterionKey === input.criterionKey);

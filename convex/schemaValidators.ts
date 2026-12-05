@@ -421,6 +421,7 @@ export const practiceSizeValidator = v.union(v.literal(5), v.literal(10));
 
 export const roleplayExerciseRefValidator = v.object({
   challengeKey: v.optional(v.string()),
+  agreementId: v.optional(v.id("planAgreements")),
   edition: v.optional(v.number()),
   outcomeKey: v.string(),
   criterionKey: v.string(),

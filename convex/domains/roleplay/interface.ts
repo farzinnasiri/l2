@@ -730,6 +730,8 @@ async function recordRoleplayOutcome(
     await recordLockInStepMet(ctx, {
       learningProfileId: session.learningProfileId,
       challengeKey: exercise.challengeKey,
+      agreementId: exercise.agreementId,
+      roleplayStartedAt: session.createdAt,
       outcomeKey: exercise.outcomeKey,
       criterionKey: exercise.criterionKey,
       sourceAttemptKey: `roleplay:${session._id}`,

@@ -92,7 +92,7 @@ it("makes one lock-in's block today's plan, with its phrases in the Library", as
   expect(await t.run((ctx) => ctx.db.query("activityEvidence").collect()).then((rows) =>
     rows.filter((row) => row.family === "capture"))).toHaveLength(0);
   expect(await learner.mutation(planApi.openActivity, { learningProfileId: dated.learningProfileId, activityId: block[2]!.id }))
-    .toMatchObject({ kind: "roleplay", exerciseRef: { challengeKey, criterionKey: roleplaySteps[0]!.criterionKey } });
+    .toMatchObject({ kind: "roleplay", exerciseRef: { challengeKey, agreementId: expect.any(String), criterionKey: roleplaySteps[0]!.criterionKey } });
   expect(await lockIn()).toMatchObject({
     status: "active", day: 1, days: 7, daysLeft: 7, metCount: 0, needsMood: true,
     today: { minutes: 45, minutesLeft: 45, parts: 3, partsDone: 0, canKeepGoing: false },
@@ -113,7 +113,7 @@ it("advances on a met step, completes on the final test, and ignores results aft
   await start();
   const steps = [...roleplaySteps].sort((left, right) => left.order - right.order);
   const meet = (index: number, sourceAttemptKey = `roleplay:${index}`) => t.run((ctx) => recordLockInStepMet(ctx, {
-    learningProfileId, challengeKey, outcomeKey: steps[index]!.outcomeKey,
+    learningProfileId, challengeKey, outcomeKey: steps[index]!.outcomeKey, roleplayStartedAt: Date.now(),
     criterionKey: steps[index]!.criterionKey, sourceAttemptKey, now: Date.now(),
   }));
 
@@ -140,6 +140,42 @@ it("advances on a met step, completes on the final test, and ignores results aft
   expect(await lockIn()).toMatchObject({ status: "active", metCount: 0 });
   await meet(steps.length - 1, "roleplay:final");
   expect(await lockIn()).toMatchObject({ status: "completed" });
+});
+
+it("a late roleplay verdict counts only toward the attempt it was started in", async () => {
+  const { t, learner, learningProfileId, dated, start, ensureToday, lockIn } = await lockInFixture();
+  await ensureToday();
+  await start();
+  const first = (await t.run((ctx) => ctx.db.query("planAgreements").unique()))!;
+  const finalStep = [...roleplaySteps].sort((left, right) => left.order - right.order).at(-1)!;
+  const roleplayStartedAt = Date.now();
+  await learner.mutation(challenges.stop, { ...dated, challengeKey });
+  vi.setSystemTime(now + 60_000);
+  await start();
+  const verdict = (agreementId: typeof first._id | undefined, startedAt: number) => t.run((ctx) => recordLockInStepMet(ctx, {
+    learningProfileId, challengeKey, agreementId, roleplayStartedAt: startedAt,
+    outcomeKey: finalStep.outcomeKey, criterionKey: finalStep.criterionKey, sourceAttemptKey: "roleplay:late", now: Date.now(),
+  }));
+  await verdict(first._id, roleplayStartedAt);
+  await verdict(undefined, roleplayStartedAt);
+  expect(await lockIn()).toMatchObject({ status: "active", metCount: 0 });
+  expect(await t.run((ctx) => ctx.db.query("challengeStepResults").collect())).toEqual([]);
+});
+
+it("hides a completed attempt once the Challenge was restarted and stopped", async () => {
+  const { t, learner, learningProfileId, dated, start, ensureToday, lockIn } = await lockInFixture();
+  await ensureToday();
+  await start();
+  const finalStep = [...roleplaySteps].sort((left, right) => left.order - right.order).at(-1)!;
+  await t.run((ctx) => recordLockInStepMet(ctx, {
+    learningProfileId, challengeKey, roleplayStartedAt: Date.now(),
+    outcomeKey: finalStep.outcomeKey, criterionKey: finalStep.criterionKey, sourceAttemptKey: "roleplay:final", now: Date.now(),
+  }));
+  expect(await lockIn()).toMatchObject({ status: "completed" });
+  vi.setSystemTime(now + 60_000);
+  await start();
+  await learner.mutation(challenges.stop, { ...dated, challengeKey });
+  expect(await lockIn()).toBeNull();
 });
 
 it("lightens a low day, keeps going after the block, and extends once", async () => {

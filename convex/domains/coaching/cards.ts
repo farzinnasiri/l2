@@ -10,7 +10,7 @@ import type {
   ChatMessageCardV2,
   PhrasePack,
 } from "../../../shared/vocabulary/phrase_pack";
-import { beginAgreedChallenge, latestChallenge, startLockIn } from "../learning_plan/lock_in";
+import { beginAgreedChallenge, latestChallenge } from "../learning_plan/lock_in";
 import { acceptProposal, declineProposal, proposeChallenge } from "../learning_plan/agreement";
 import { advanceLearnerDay } from "../learning_profile/clock";
 
@@ -44,14 +44,25 @@ export function buildSessionLaunchCard(title: string, launch: CardLaunch, subtit
   return card({ template: "session_launch", title, ...(subtitle ? { subtitle } : {}) }, launch, launch);
 }
 
-export function buildChallengeCard(challenge: AuthoredChallenge, revisionId?: Id<"planAgreementRevisions">) {
+export function buildChallengeCard(challenge: AuthoredChallenge) {
   const { challengeKey, edition, title, outcome, summary, steps, days, dailyMinutes } = challenge;
   return card({ template: "challenge_card", title, subtitle: `${days} days · about ${dailyMinutes} min a day` }, {
     challengeKey, edition, outcome, summary, days, dailyMinutes, steps: steps.map(({ stepKey, title }) => ({ stepKey, title })),
-  }, { challengeKey, edition, ...(revisionId ? { revisionId } : {}) });
+  }, { challengeKey, edition });
 }
 
 type ChallengeCardOwner = { challengeKey: string; edition: number; revisionId?: Id<"planAgreementRevisions"> };
+
+async function offeredChallenge(ctx: MutationCtx, learningProfile: Doc<"learningProfiles">, offered: ChatMessageCardV2) {
+  const { challengeKey, edition } = JSON.parse(offered.ownerRefJson) as ChallengeCardOwner;
+  const challenge = await latestChallenge(ctx, learningProfile, challengeKey);
+  if (challenge?.edition !== edition) throw new ConvexError("Challenge is unavailable");
+  return challenge;
+}
+
+export async function checkOfferedCard(ctx: MutationCtx, learningProfile: Doc<"learningProfiles">, offered: ChatMessageCardV2) {
+  if (offered.template === "challenge_card") await offeredChallenge(ctx, learningProfile, offered);
+}
 
 export async function proposeChallengeCard(
   ctx: MutationCtx,
@@ -59,15 +70,15 @@ export async function proposeChallengeCard(
   offered: ChatMessageCardV2,
 ): Promise<ChatMessageCardV2> {
   if (offered.template !== "challenge_card") return offered;
-  const { challengeKey, edition } = JSON.parse(offered.ownerRefJson) as ChallengeCardOwner;
-  const challenge = await latestChallenge(ctx, learningProfile, challengeKey);
-  if (challenge?.edition !== edition) throw new ConvexError("Challenge is unavailable");
+  const owner = JSON.parse(offered.ownerRefJson) as ChallengeCardOwner;
+  if (owner.revisionId) return offered;
+  const challenge = await offeredChallenge(ctx, learningProfile, offered);
   const now = Date.now();
   const { localDate, timeZone } = await advanceLearnerDay(ctx, learningProfile, now);
   const revisionId = await proposeChallenge(ctx, {
     learningProfileId: learningProfile._id, challenge, proposedBy: "l2", localDate, timeZone, now,
   });
-  return { ...offered, ownerRefJson: JSON.stringify({ challengeKey, edition, revisionId }) };
+  return { ...offered, ownerRefJson: JSON.stringify({ challengeKey: owner.challengeKey, edition: owner.edition, revisionId }) };
 }
 
 export function isActiveCard(value: ChatMessageCardV2) {
@@ -234,11 +245,7 @@ export async function applyCardActionImpl(
           return { status: "owner_changed" };
         }
         const { localDate, timeZone } = await advanceLearnerDay(ctx, learningProfile, now);
-        if (!revisionId) {
-          const started = await startLockIn(ctx, { learningProfile, challengeKey, localDate, timeZone, now });
-          result = { agreementId: started.agreementId };
-          break;
-        }
+        if (!revisionId) return { status: "owner_changed" };
         const proposal = await ctx.db.get(revisionId);
         if (proposal?.status !== "proposed" || proposal.learningProfileId !== learningProfile._id) return { status: "owner_changed" };
         const agreement = await acceptProposal(ctx, { revisionId, challenge: definition, localDate, timeZone, now })

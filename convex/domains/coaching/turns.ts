@@ -3,6 +3,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import { markCoachResultPersisted } from "../coach_access/claims";
+import { proposeChallengeCard } from "./cards";
 import type { CoachQuickAction } from "./model_runtime";
 import type { ChatMessageUi, PhrasePackRequest } from "../../../shared/vocabulary/phrase_pack";
 
@@ -71,6 +72,9 @@ export async function appendCoachTurn(
     || image.messageId)) {
     throw new ConvexError("Image is unavailable");
   }
+  const coachUi = input.coachUi?.kind === "card_v2"
+    ? await proposeChallengeCard(ctx, (await ctx.db.get(generalConversation.learningProfileId))!, input.coachUi)
+    : input.coachUi;
   const now = Date.now();
   const extraBubbles = (input.coachExtraBubbles ?? []).map((bubble) => bubble.trim()).filter(Boolean);
   const latestMessage = await ctx.db.query("chatMessages")
@@ -95,7 +99,7 @@ export async function appendCoachTurn(
     role: "assistant",
     content: input.coachContent,
     expression: input.coachExpression,
-    ui: input.coachUi,
+    ui: coachUi,
     phrasePackOffer: input.phrasePackOffer,
     suggestions: extraBubbles.length ? undefined : input.suggestions,
     sequence: sequence + 1,
