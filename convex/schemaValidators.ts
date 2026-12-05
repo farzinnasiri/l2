@@ -428,9 +428,31 @@ export const roleplayExerciseRefValidator = v.object({
   rubricVersion: v.number(),
 });
 
-/** A chat that is a prep Challenge's exam: L2 examines the learner and decides. */
+export const planAgreementTermsValidator = v.object({
+  title: v.string(),
+  goal: v.string(),
+  days: v.number(),
+  dailyMinutes: v.number(),
+  startsOn: v.string(),
+  deadline: v.string(),
+  timeZone: v.string(),
+  extendable: v.boolean(),
+  verification: v.object({
+    stepKey: v.string(),
+    kind: v.union(v.literal("roleplay"), v.literal("prep"), v.literal("exam")),
+  }),
+});
+
+export const planAgreementStatusValidator = v.union(
+  v.literal("active"), v.literal("verified"), v.literal("ended_by_learner"), v.literal("deadline_passed"),
+);
+
+export const planAgreementRevisionStatusValidator = v.union(
+  v.literal("proposed"), v.literal("accepted"), v.literal("declined"), v.literal("withdrawn"),
+);
+
 export const challengeExamValidator = v.object({
-  enrollmentId: v.id("challengeEnrollments"),
+  agreementId: v.id("planAgreements"),
   challengeKey: v.string(),
   edition: v.number(),
   stepKey: v.string(),

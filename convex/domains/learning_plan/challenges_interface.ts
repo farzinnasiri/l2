@@ -4,8 +4,6 @@ import { internalMutation, internalQuery, mutation, query, type QueryCtx } from 
 import { isFinalStep, type AuthoredChallenge } from "../../../shared/challenges/model";
 import {
   isLockInActivity,
-  LOCK_IN_EXTENSION_DAYS,
-  addDays,
   lockInDay,
   lockInDaysLeft,
   orderedChallengeSteps,
@@ -18,10 +16,8 @@ import { liveLearningPlanActivities } from "./activities";
 import { ensureLearningPlan } from "./interface";
 import { customChallengeValidator, withoutAuthoringFields } from "./challenge_validators";
 import {
-  challengeEnrollment,
+  agreementChallenge,
   customChallengeRow,
-  enrollmentChallenge,
-  enrollmentStatus,
   isCustomChallengeKey,
   keepGoing,
   latestChallenge,
@@ -31,6 +27,14 @@ import {
   startLockIn,
 } from "./lock_in";
 import { lockInEndsOn } from "../../../shared/challenges/lock_in";
+import {
+  activeAgreements,
+  agreementStatusNow,
+  endAgreement,
+  extendAgreement,
+  latestAgreementFor,
+  type PlanAgreement,
+} from "./agreement";
 
 
 const dateArgs = {
@@ -102,49 +106,50 @@ const lockInView = v.object({
 
 async function view(
   ctx: QueryCtx,
-  enrollment: Doc<"challengeEnrollments">,
+  agreement: PlanAgreement,
   challenge: AuthoredChallenge,
   localDate: string,
 ): Promise<Infer<typeof lockInView> | null> {
-  const effective = enrollmentStatus(enrollment);
-  const met = await metStepKeys(ctx, enrollment, challenge);
+  const effective = agreementStatusNow(agreement);
+  const met = await metStepKeys(ctx, agreement, challenge);
+  const { startsOn, deadline } = agreement.terms;
   const plan = await ctx.db.query("masteryPlans")
     .withIndex("by_learningProfileId_and_localDate", (q) =>
-      q.eq("learningProfileId", enrollment.learningProfileId).eq("localDate", localDate))
+      q.eq("learningProfileId", agreement.learningProfileId).eq("localDate", localDate))
     .unique();
   const block = plan && effective === "active"
     ? (await liveLearningPlanActivities(ctx, plan._id)).filter((activity) =>
-      isLockInActivity(activity.activityId) && activity.createdAt >= enrollment.startedAt)
+      isLockInActivity(activity.activityId) && activity.createdAt >= agreement.startedAt)
     : [];
   const done = block.filter((activity) => activity.status === "completed");
   const minutes = (items: typeof block) => items.reduce((total, activity) => total + (activity.estimatedMinutes ?? 0), 0);
   const mood = effective === "active" ? await ctx.db.query("dailyMoodCheckIns")
     .withIndex("by_learningProfileId_and_localDate", (q) =>
-      q.eq("learningProfileId", enrollment.learningProfileId).eq("localDate", localDate))
+      q.eq("learningProfileId", agreement.learningProfileId).eq("localDate", localDate))
     .unique() : null;
   return {
     challengeKey: challenge.challengeKey,
     title: challenge.title,
     outcome: challenge.outcome,
     status: effective,
-    day: Math.max(1, Math.min(lockInDay(enrollment.startedOn, enrollment.endsOn), lockInDay(enrollment.startedOn, localDate))),
-    days: lockInDay(enrollment.startedOn, enrollment.endsOn),
-    startedOn: enrollment.startedOn,
-    endsOn: enrollment.endsOn,
-    daysLeft: lockInDaysLeft(enrollment.endsOn, localDate),
+    day: Math.max(1, Math.min(lockInDay(startsOn, deadline), lockInDay(startsOn, localDate))),
+    days: lockInDay(startsOn, deadline),
+    startedOn: startsOn,
+    endsOn: deadline,
+    daysLeft: lockInDaysLeft(deadline, localDate),
     dailyMinutes: challenge.dailyMinutes,
-    canExtend: effective === "active" && enrollment.extendedAt === undefined,
+    canExtend: effective === "active" && agreement.terms.extendable,
     steps: orderedChallengeSteps(challenge).map((step) => ({
       stepKey: step.stepKey,
       title: step.title,
       finalTest: isFinalStep(step),
       kind: step.kind ?? "roleplay",
       met: met.has(step.stepKey),
-      current: effective === "active" && step.stepKey === enrollment.currentStepKey,
+      current: effective === "active" && step.stepKey === agreement.currentStepKey,
     })),
     metCount: met.size,
     custom: isCustomChallengeKey(challenge.challengeKey),
-    finale: challenge.finale ? { ...challenge.finale, done: enrollment.finaleDoneAt !== undefined } : null,
+    finale: challenge.finale ? { ...challenge.finale, done: agreement.finaleDoneAt !== undefined } : null,
     today: {
       minutes: minutes(block),
       minutesLeft: minutes(block) - minutes(done),
@@ -160,8 +165,8 @@ async function challengeSummaries(ctx: QueryCtx, learningProfile: Doc<"learningP
   const challenges = (await lockInChallenges(ctx, learningProfile))
     .filter((challenge) => onlyKey === undefined || challenge.challengeKey === onlyKey);
   return await Promise.all(challenges.map(async (challenge) => {
-    const enrollment = await challengeEnrollment(ctx, learningProfile._id, challenge.challengeKey);
-    const owned = enrollment && await enrollmentChallenge(ctx, enrollment);
+    const agreement = await latestAgreementFor(ctx, learningProfile._id, challenge.challengeKey);
+    const owned = agreement && await agreementChallenge(ctx, agreement);
     return {
       challengeKey: challenge.challengeKey,
       edition: challenge.edition,
@@ -171,9 +176,9 @@ async function challengeSummaries(ctx: QueryCtx, learningProfile: Doc<"learningP
       days: challenge.days,
       dailyMinutes: challenge.dailyMinutes,
       stepCount: challenge.steps.length,
-      status: enrollment && owned ? enrollmentStatus(enrollment) : "available" as const,
-      metCount: enrollment && owned ? (await metStepKeys(ctx, enrollment, owned)).size : 0,
-      endsOn: enrollment?.endsOn ?? null,
+      status: agreement && owned ? agreementStatusNow(agreement) : "available" as const,
+      metCount: agreement && owned ? (await metStepKeys(ctx, agreement, owned)).size : 0,
+      endsOn: agreement?.terms.deadline ?? null,
       custom: isCustomChallengeKey(challenge.challengeKey),
       finale: challenge.finale?.title ?? null,
       category: challenge.category ?? "roleplay",
@@ -222,21 +227,18 @@ export const getLockIn = query({
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const { localDate } = learnerDay(learningProfile);
-    const recent = await ctx.db.query("challengeEnrollments")
-      .withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", "active"))
-      .take(4);
-    for (const enrollment of recent) {
-      const challenge = await enrollmentChallenge(ctx, enrollment);
-      if (challenge) return await view(ctx, enrollment, challenge, localDate);
+    for (const agreement of await activeAgreements(ctx, learningProfile._id)) {
+      const challenge = await agreementChallenge(ctx, agreement);
+      if (challenge) return await view(ctx, agreement, challenge, localDate);
     }
-    // Show a result for a week after it happened.
     const weekAgo = Date.now() - 7 * 86_400_000;
-    for (const finished of ["completed", "expired"] as const) {
-      const enrollments = await ctx.db.query("challengeEnrollments")
+    for (const finished of ["verified", "deadline_passed"] as const) {
+      const agreements = await ctx.db.query("planAgreements")
         .withIndex("by_learningProfileId_and_status", (q) => q.eq("learningProfileId", learningProfile._id).eq("status", finished))
+        .order("desc")
         .take(20);
-      const latest = enrollments.filter((item) => item.updatedAt >= weekAgo).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-      const challenge = latest && await enrollmentChallenge(ctx, latest);
+      const latest = agreements.filter((item) => item.updatedAt >= weekAgo).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+      const challenge = latest && await agreementChallenge(ctx, latest);
       if (latest && challenge) return await view(ctx, latest, challenge, localDate);
     }
     return null;
@@ -268,12 +270,9 @@ export const extend = mutation({
   returns: v.object({ endsOn: v.string() }),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
-    if (!enrollment || enrollmentStatus(enrollment) !== "active") throw new ConvexError("This challenge isn't running");
-    if (enrollment.extendedAt !== undefined) throw new ConvexError("This challenge was already extended");
-    const now = Date.now();
-    const endsOn = addDays(enrollment.endsOn, LOCK_IN_EXTENSION_DAYS);
-    await ctx.db.patch(enrollment._id, { endsOn, extendedAt: now, revision: enrollment.revision + 1, updatedAt: now });
+    const agreement = await latestAgreementFor(ctx, learningProfile._id, args.challengeKey);
+    if (!agreement) throw new ConvexError("This challenge isn't running");
+    const { deadline: endsOn } = await extendAgreement(ctx, agreement, Date.now());
     await emitSuccess(ctx, "lock_in_extend", String(userId), {
       "learning_profile.id": String(learningProfile._id), "challenge.key": args.challengeKey, "challenge.ends_on": endsOn,
     });
@@ -288,10 +287,10 @@ export const stop = mutation({
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const { localDate } = await advanceLearnerDay(ctx, learningProfile);
-    const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
-    if (!enrollment || enrollment.status !== "active") return null;
+    const agreement = await latestAgreementFor(ctx, learningProfile._id, args.challengeKey);
+    if (!agreement || agreement.status !== "active") return null;
     const now = Date.now();
-    await ctx.db.patch(enrollment._id, { status: "stopped", revision: enrollment.revision + 1, updatedAt: now });
+    await endAgreement(ctx, agreement, "ended_by_learner", now);
     // Today goes back to maintenance: unfinished lock-in parts leave the plan.
     const plan = await ctx.db.query("masteryPlans")
       .withIndex("by_learningProfileId_and_localDate", (q) =>
@@ -339,15 +338,13 @@ export const setFinaleDone = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
-    const challenge = enrollment && await enrollmentChallenge(ctx, enrollment);
-    if (!enrollment || !challenge?.finale) throw new ConvexError("This challenge has no finale");
-    const effective = enrollmentStatus(enrollment);
+    const agreement = await latestAgreementFor(ctx, learningProfile._id, args.challengeKey);
+    const challenge = agreement && await agreementChallenge(ctx, agreement);
+    if (!agreement || !challenge?.finale) throw new ConvexError("This challenge has no finale");
+    const effective = agreementStatusNow(agreement);
     if (effective !== "active" && effective !== "completed") throw new ConvexError("This challenge has ended");
     const now = Date.now();
-    await ctx.db.patch(enrollment._id, {
-      finaleDoneAt: args.done ? now : undefined, revision: enrollment.revision + 1, updatedAt: now,
-    });
+    await ctx.db.patch(agreement._id, { finaleDoneAt: args.done ? now : undefined, updatedAt: now });
     if (args.done) {
       await emitSuccess(ctx, "lock_in_finale_done", String(userId), {
         "learning_profile.id": String(learningProfile._id), "challenge.key": args.challengeKey,
@@ -365,10 +362,10 @@ export const removeCustom = mutation({
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const row = await customChallengeRow(ctx, learningProfile._id, args.challengeKey);
     if (!row) return null;
-    const enrollment = await challengeEnrollment(ctx, learningProfile._id, args.challengeKey);
-    if (enrollment && enrollmentStatus(enrollment) === "active") throw new ConvexError("Stop your current challenge first");
+    const agreement = await latestAgreementFor(ctx, learningProfile._id, args.challengeKey);
+    if (agreement && agreementStatusNow(agreement) === "active") throw new ConvexError("Stop your current challenge first");
     // A draft never ran, so it goes. A saved one is archived so past results can still be shown.
-    if (row.status === "draft" || !enrollment) await ctx.db.delete(row._id);
+    if (row.status === "draft" || !agreement) await ctx.db.delete(row._id);
     else await ctx.db.patch(row._id, { status: "archived", updatedAt: Date.now() });
     return null;
   },

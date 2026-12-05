@@ -32,6 +32,7 @@ import {
   applyCardActionArgs,
   applyCardActionImpl,
   cardActionResultValidator,
+  proposeChallengeCard,
   type CardActionResult,
 } from "./cards";
 import {
@@ -557,7 +558,9 @@ export const stageHarnessOffer = internalMutation({
     const previous = await readHarnessTurnEffect(ctx, args);
     if (previous) return previous;
     if (generalConversation.turnCount !== args.expectedTurnCount) throw new ConvexError("COACH_TURN_CONFLICT");
-    return persistHarnessTurnEffect(ctx, args, generalConversation.learningProfileId, { kind: "offer", card: args.card });
+    const learningProfile = await actorLearningProfile(ctx, actor, generalConversation.learningProfileId);
+    const card = await proposeChallengeCard(ctx, learningProfile, args.card);
+    return persistHarnessTurnEffect(ctx, args, generalConversation.learningProfileId, { kind: "offer", card });
   },
 });
 

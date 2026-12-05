@@ -21,7 +21,7 @@ export type CardLaunchReceipt = {
   clientRequestId?: string;
   coachSessionId?: Id<'coachSessions'>;
   generalConversationId?: Id<'chatSessions'>;
-  enrollmentId?: Id<'challengeEnrollments'>;
+  agreementId?: Id<'planAgreements'>;
 };
 
 export type CardLaunchIntent = {

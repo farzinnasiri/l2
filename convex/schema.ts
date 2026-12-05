@@ -10,6 +10,9 @@ import {
   coachQuickActionValidator,
   conversationFocusValidator,
   challengeExamValidator,
+  planAgreementTermsValidator,
+  planAgreementStatusValidator,
+  planAgreementRevisionStatusValidator,
   readingMetadataValidator,
   readingOriginValidator,
   readingParagraphValidator,
@@ -831,7 +834,6 @@ export default defineSchema({
     historyVisible: v.boolean(),
     generalConversationId: v.optional(v.id("chatSessions")),
     // Migration-only: remove after the production backfill has run.
-    legacyChatSessionId: v.optional(v.id("chatSessions")),
     readingLabSessionId: v.optional(v.id("readingLabPieces")),
     roleplaySessionId: v.optional(v.id("roleplaySessions")),
     guidedLearningSessionId: v.optional(v.id("guidedLearningSessions")),
@@ -1508,35 +1510,6 @@ export default defineSchema({
       "attemptedAt",
     ]),
 
-  // Authored real-world & phrase Challenge enrollments owned by learning_plan.
-  /** One row per Learning Profile and Challenge, holding the current lock-in attempt. */
-  challengeEnrollments: defineTable({
-    learningProfileId: v.id("learningProfiles"),
-    challengeKey: v.string(),
-    edition: v.number(),
-    status: v.union(v.literal("active"), v.literal("completed"), v.literal("expired"), v.literal("stopped")),
-    currentStepKey: v.string(),
-    revision: v.number(),
-    startedAt: v.number(),
-    // A lock-in runs from startedOn through endsOn, local dates in timeZone.
-    startedOn: v.string(),
-    endsOn: v.string(),
-    timeZone: v.string(),
-    extendedAt: v.optional(v.number()),
-    /** The learner said they did the finale for real during this attempt. */
-    finaleDoneAt: v.optional(v.number()),
-    updatedAt: v.number(),
-    completedAt: v.optional(v.number()),
-  })
-    .index("by_learningProfileId_and_challengeKey", [
-      "learningProfileId",
-      "challengeKey",
-    ])
-    .index("by_learningProfileId_and_status", [
-      "learningProfileId",
-      "status",
-    ]),
-
   /**
    * Challenges a learner made with L2. A draft becomes saved when the learner
    * locks in; saved ones stay in their list to retry.
@@ -1553,22 +1526,52 @@ export default defineSchema({
     .index("by_learningProfileId_and_challengeKey", ["learningProfileId", "challengeKey"])
     .index("by_learningProfileId_and_status", ["learningProfileId", "status"]),
 
+  planAgreements: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    challengeKey: v.string(),
+    edition: v.number(),
+    status: planAgreementStatusValidator,
+    revisionId: v.id("planAgreementRevisions"),
+    terms: planAgreementTermsValidator,
+    currentStepKey: v.string(),
+    startedAt: v.number(),
+    finaleDoneAt: v.optional(v.number()),
+    endedAt: v.optional(v.number()),
+    updatedAt: v.number(),
+  })
+    .index("by_learningProfileId_and_status", ["learningProfileId", "status"])
+    .index("by_learningProfileId_and_challengeKey_and_startedAt", ["learningProfileId", "challengeKey", "startedAt"]),
+
+  planAgreementRevisions: defineTable({
+    learningProfileId: v.id("learningProfiles"),
+    agreementId: v.optional(v.id("planAgreements")),
+    baseRevisionId: v.optional(v.id("planAgreementRevisions")),
+    status: planAgreementRevisionStatusValidator,
+    proposedBy: v.union(v.literal("learner"), v.literal("l2")),
+    challengeKey: v.string(),
+    edition: v.number(),
+    terms: planAgreementTermsValidator,
+    createdAt: v.number(),
+    decidedAt: v.optional(v.number()),
+  })
+    .index("by_learningProfileId_and_status", ["learningProfileId", "status"]),
+
   challengeStepResults: defineTable({
     learningProfileId: v.id("learningProfiles"),
-    enrollmentId: v.id("challengeEnrollments"),
+    agreementId: v.id("planAgreements"),
     challengeKey: v.string(),
     stepKey: v.string(),
     sourceAttemptKey: v.string(),
     criterionKeys: v.array(v.string()),
     completedAt: v.number(),
   })
-    .index("by_enrollmentId_and_stepKey_and_sourceAttemptKey", [
-      "enrollmentId",
+    .index("by_agreementId_and_stepKey_and_sourceAttemptKey", [
+      "agreementId",
       "stepKey",
       "sourceAttemptKey",
     ])
-    .index("by_enrollmentId_and_completedAt", [
-      "enrollmentId",
+    .index("by_agreementId_and_completedAt", [
+      "agreementId",
       "completedAt",
     ]),
 

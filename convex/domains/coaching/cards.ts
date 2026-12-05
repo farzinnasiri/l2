@@ -11,7 +11,8 @@ import type {
   ChatMessageCardV2,
   PhrasePack,
 } from "../../../shared/vocabulary/phrase_pack";
-import { latestChallenge, startLockIn } from "../learning_plan/lock_in";
+import { beginAgreedChallenge, latestChallenge, startLockIn } from "../learning_plan/lock_in";
+import { acceptProposal, declineProposal, proposeChallenge } from "../learning_plan/agreement";
 import { advanceLearnerDay } from "../learning_profile/clock";
 
 type CardFields = Pick<ChatMessageCardV2, "template" | "title" | "subtitle" | "expectedOwnerRevision">;
@@ -44,11 +45,30 @@ export function buildSessionLaunchCard(title: string, launch: CardLaunch, subtit
   return card({ template: "session_launch", title, ...(subtitle ? { subtitle } : {}) }, launch, launch);
 }
 
-export function buildChallengeCard(challenge: AuthoredChallenge) {
+export function buildChallengeCard(challenge: AuthoredChallenge, revisionId?: Id<"planAgreementRevisions">) {
   const { challengeKey, edition, title, outcome, summary, steps, days, dailyMinutes } = challenge;
   return card({ template: "challenge_card", title, subtitle: `${days} days · about ${dailyMinutes} min a day` }, {
     challengeKey, edition, outcome, summary, days, dailyMinutes, steps: steps.map(({ stepKey, title }) => ({ stepKey, title })),
-  }, { challengeKey, edition });
+  }, { challengeKey, edition, ...(revisionId ? { revisionId } : {}) });
+}
+
+type ChallengeCardOwner = { challengeKey: string; edition: number; revisionId?: Id<"planAgreementRevisions"> };
+
+export async function proposeChallengeCard(
+  ctx: MutationCtx,
+  learningProfile: Doc<"learningProfiles">,
+  offered: ChatMessageCardV2,
+): Promise<ChatMessageCardV2> {
+  if (offered.template !== "challenge_card") return offered;
+  const { challengeKey, edition } = JSON.parse(offered.ownerRefJson) as ChallengeCardOwner;
+  const challenge = await latestChallenge(ctx, learningProfile, challengeKey);
+  if (challenge?.edition !== edition) throw new ConvexError("Challenge is unavailable");
+  const now = Date.now();
+  const { localDate, timeZone } = await advanceLearnerDay(ctx, learningProfile, now);
+  const revisionId = await proposeChallenge(ctx, {
+    learningProfileId: learningProfile._id, challenge, proposedBy: "l2", localDate, timeZone, now,
+  });
+  return { ...offered, ownerRefJson: JSON.stringify({ challengeKey, edition, revisionId }) };
 }
 
 export function isActiveCard(value: ChatMessageCardV2) {
@@ -179,6 +199,10 @@ export async function applyCardActionImpl(
   if (args.action === "dismiss") {
     phase = "withdrawn";
     result = { dismissed: true };
+    if (current.template === "challenge_card") {
+      const { revisionId } = JSON.parse(current.ownerRefJson) as ChallengeCardOwner;
+      if (revisionId) await declineProposal(ctx, revisionId, now);
+    }
   } else {
     if (current.template !== "phrase_pack" && (args.action !== "primary" || keys)) {
       throw new ConvexError("This card does not support phrase selection");
@@ -206,15 +230,28 @@ export async function applyCardActionImpl(
       case "attempt_receipt":
         return { status: "unavailable" };
       case "challenge_card": {
-        const { challengeKey, edition } = JSON.parse(current.ownerRefJson) as { challengeKey: string; edition: number };
+        const { challengeKey, edition, revisionId } = JSON.parse(current.ownerRefJson) as ChallengeCardOwner;
         const definition = await latestChallenge(ctx, learningProfile, challengeKey);
         if (!FEATURES.REAL_WORLD_CHALLENGES_ENABLED) return { status: "unavailable" };
         if (definition?.edition !== edition || definition.language !== learningProfile.language) {
           return { status: "owner_changed" };
         }
         const { localDate, timeZone } = await advanceLearnerDay(ctx, learningProfile, now);
-        const started = await startLockIn(ctx, { learningProfile, challengeKey, localDate, timeZone, now });
-        result = { enrollmentId: started.enrollmentId };
+        if (!revisionId) {
+          const started = await startLockIn(ctx, { learningProfile, challengeKey, localDate, timeZone, now });
+          result = { agreementId: started.agreementId };
+          break;
+        }
+        const proposal = await ctx.db.get(revisionId);
+        if (proposal?.status !== "proposed" || proposal.learningProfileId !== learningProfile._id) return { status: "owner_changed" };
+        const agreement = await acceptProposal(ctx, { revisionId, challenge: definition, localDate, timeZone, now })
+          .catch((error: unknown) => {
+            if (error instanceof ConvexError) return null;
+            throw error;
+          });
+        if (!agreement) return { status: "owner_changed" };
+        await beginAgreedChallenge(ctx, { learningProfile, challenge: definition, localDate, now });
+        result = { agreementId: agreement._id };
         break;
       }
       case "session_launch": {

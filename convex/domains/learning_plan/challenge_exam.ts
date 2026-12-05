@@ -6,7 +6,8 @@ import { orderedChallengeSteps } from "../../../shared/challenges/lock_in";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { createGeneralCoachSession } from "../coaching/sessions";
 import { emitSuccess } from "../../platform/observability/wide_events";
-import { challengeEnrollment, enrollmentChallenge, enrollmentStatus, recordStepMet } from "./lock_in";
+import { agreementChallenge, recordStepMet } from "./lock_in";
+import { agreementStatusNow, latestAgreementFor } from "./agreement";
 import { reconcileLearningPlanStatus } from "./plan_status";
 import { buildChallengeExamPrompt } from "./prompts/challenge-exam.prompt";
 
@@ -34,11 +35,11 @@ export const startExam = mutation({
       throw new ConvexError("This exam is finished. If you want another try, use Keep going on the Plan tab.");
     }
     const launch = activity.launch;
-    const enrollment = await challengeEnrollment(ctx, learningProfile._id, launch.challengeKey);
-    if (!enrollment || enrollmentStatus(enrollment) !== "active" || activity.createdAt < enrollment.startedAt) {
+    const agreement = await latestAgreementFor(ctx, learningProfile._id, launch.challengeKey);
+    if (!agreement || agreementStatusNow(agreement) !== "active" || activity.createdAt < agreement.startedAt) {
       throw new ConvexError("This Challenge isn't running any more");
     }
-    const challenge = await enrollmentChallenge(ctx, enrollment);
+    const challenge = await agreementChallenge(ctx, agreement);
     const step = challenge?.steps.find((entry) => entry.stepKey === launch.stepKey);
     if (!challenge || step?.kind !== "exam") throw new ConvexError("Exam not found");
 
@@ -54,7 +55,7 @@ export const startExam = mutation({
     const { coachSessionId, generalConversationId } = await createGeneralCoachSession(ctx, learningProfile._id);
     await ctx.db.patch(generalConversationId, {
       challengeExam: {
-        enrollmentId: enrollment._id,
+        agreementId: agreement._id,
         challengeKey: challenge.challengeKey,
         edition: challenge.edition,
         stepKey: step.stepKey,
@@ -92,8 +93,8 @@ export const forPrompt = internalQuery({
     const conversation = await ctx.db.get(args.generalConversationId);
     const exam = conversation?.challengeExam;
     if (!conversation || !exam) return null;
-    const enrollment = await ctx.db.get(exam.enrollmentId);
-    const challenge = enrollment && await enrollmentChallenge(ctx, enrollment);
+    const agreement = await ctx.db.get(exam.agreementId);
+    const challenge = agreement && await agreementChallenge(ctx, agreement);
     const step = challenge?.steps.find((entry) => entry.stepKey === exam.stepKey);
     if (!challenge || step?.kind !== "exam") return null;
     const prep = orderedChallengeSteps(challenge).filter((entry) => entry.stepKey !== step.stepKey);
@@ -134,13 +135,12 @@ export async function recordExamVerdict(
     await ctx.db.patch(activity._id, { status: "completed", completedAt: now, updatedAt: now });
     await reconcileLearningPlanStatus(ctx, activity.planId, now);
   }
-  const enrollment = await ctx.db.get(exam.enrollmentId);
-  // A pass from an earlier attempt's exam doesn't count toward a restarted one.
-  if (verdict.decision !== "passed" || !enrollment || enrollment.startedAt > exam.startedAt) return;
-  const challenge = await enrollmentChallenge(ctx, enrollment);
+  const agreement = await ctx.db.get(exam.agreementId);
+  if (verdict.decision !== "passed" || !agreement) return;
+  const challenge = await agreementChallenge(ctx, agreement);
   const step = challenge?.steps.find((entry) => entry.stepKey === exam.stepKey);
   if (!challenge || !step) return;
   await recordStepMet(ctx, {
-    enrollment, challenge, step, criterionKey: "exam_passed", sourceAttemptKey: `exam:${conversation._id}`, now,
+    agreement, challenge, step, criterionKey: "exam_passed", sourceAttemptKey: `exam:${conversation._id}`, now,
   });
 }

@@ -1,0 +1,90 @@
+/// <reference types="vite/client" />
+
+import { convexTest } from "convex-test";
+import { expect, it } from "vitest";
+import schema from "../../schema";
+import { authoredChallengeByKey } from "../../../shared/challenges/packs";
+import { addDays } from "../../../shared/challenges/lock_in";
+import { isFinalStep } from "../../../shared/challenges/model";
+import {
+  acceptProposal,
+  declineProposal,
+  extendAgreement,
+  proposeChallenge,
+  startChallengeAgreement,
+} from "./agreement";
+
+const modules = import.meta.glob("/convex/**/*.*s");
+const now = Date.parse("2026-11-30T12:00:00Z");
+const day = { localDate: "2026-11-30", timeZone: "Europe/Rome" };
+const bar = authoredChallengeByKey("it_bar_restaurant")!;
+const grammar = authoredChallengeByKey("it_grammar_basics")!;
+
+async function fixture() {
+  const t = convexTest(schema, modules);
+  const learningProfileId = await t.run(async (ctx) => {
+    const userId = await ctx.db.insert("users", {
+      tokenIdentifier: "test|agreement", clerkUserId: "agreement", role: "learner", createdAt: now, updatedAt: now,
+    });
+    return await ctx.db.insert("learningProfiles", {
+      userId, language: "it", setupStatus: "completed", createdAt: now, updatedAt: now,
+    });
+  });
+  return { t, learningProfileId };
+}
+
+it("accepts an L2 proposal once and snapshots its terms", async () => {
+  const { t, learningProfileId } = await fixture();
+  const agreement = await t.run(async (ctx) => {
+    const revisionId = await proposeChallenge(ctx, { learningProfileId, challenge: bar, proposedBy: "l2", now, ...day });
+    const accepted = await acceptProposal(ctx, { revisionId, challenge: bar, now, ...day });
+    await expect(acceptProposal(ctx, { revisionId, challenge: bar, now, ...day })).rejects.toThrow("no longer open");
+    return accepted;
+  });
+  expect(agreement).toMatchObject({
+    status: "active",
+    challengeKey: bar.challengeKey,
+    terms: { startsOn: "2026-11-30", days: bar.days, timeZone: "Europe/Rome", extendable: true },
+  });
+  expect(agreement.terms.verification.stepKey).toBe(bar.steps.find(isFinalStep)?.stepKey);
+  expect(await t.run((ctx) => ctx.db.get(agreement.revisionId))).toMatchObject({ status: "accepted", agreementId: agreement._id });
+});
+
+it("keeps one open proposal and lets the learner decline it", async () => {
+  const { t, learningProfileId } = await fixture();
+  const [first, second] = await t.run(async (ctx) => [
+    await proposeChallenge(ctx, { learningProfileId, challenge: bar, proposedBy: "l2", now, ...day }),
+    await proposeChallenge(ctx, { learningProfileId, challenge: grammar, proposedBy: "l2", now, ...day }),
+  ]);
+  await t.run((ctx) => declineProposal(ctx, second, now));
+  expect(await t.run(async (ctx) => [(await ctx.db.get(first))?.status, (await ctx.db.get(second))?.status]))
+    .toEqual(["withdrawn", "declined"]);
+  expect(await t.run((ctx) => ctx.db.query("planAgreements").collect())).toEqual([]);
+});
+
+it("refuses a proposal whose base agreement changed, and a new agreement ends the old one", async () => {
+  const { t, learningProfileId } = await fixture();
+  await t.run(async (ctx) => {
+    const stale = await proposeChallenge(ctx, { learningProfileId, challenge: grammar, proposedBy: "l2", now, ...day });
+    const running = await startChallengeAgreement(ctx, { learningProfileId, challenge: bar, now, ...day });
+    expect((await ctx.db.get(stale))?.status).toBe("withdrawn");
+    const fresh = await proposeChallenge(ctx, { learningProfileId, challenge: grammar, proposedBy: "l2", now, ...day });
+    await extendAgreement(ctx, running, now);
+    await expect(acceptProposal(ctx, { revisionId: fresh, challenge: grammar, now, ...day })).rejects.toThrow("out of date");
+    const rebased = await proposeChallenge(ctx, { learningProfileId, challenge: grammar, proposedBy: "l2", now, ...day });
+    await acceptProposal(ctx, { revisionId: rebased, challenge: grammar, now, ...day });
+    expect((await ctx.db.get(running._id))?.status).toBe("ended_by_learner");
+  });
+});
+
+it("extends once as a new accepted revision on the same agreement", async () => {
+  const { t, learningProfileId } = await fixture();
+  await t.run(async (ctx) => {
+    const agreement = await startChallengeAgreement(ctx, { learningProfileId, challenge: bar, now, ...day });
+    const terms = await extendAgreement(ctx, agreement, now);
+    expect(terms).toMatchObject({ deadline: addDays(agreement.terms.deadline, 3), extendable: false });
+    const extended = (await ctx.db.get(agreement._id))!;
+    expect(await ctx.db.get(extended.revisionId)).toMatchObject({ baseRevisionId: agreement.revisionId, status: "accepted" });
+    await expect(extendAgreement(ctx, extended, now)).rejects.toThrow("already extended");
+  });
+});

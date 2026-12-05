@@ -88,8 +88,9 @@ test("two devices join a pinned Challenge once and replay the original successfu
   await learner.mutation(api.domains.coaching.interface.applyCardAction, {
     ...action, messageId: another._id, submissionId: "another-card",
   });
-  const enrollments = await t.run((ctx) => ctx.db.query("challengeEnrollments").collect());
-  expect(enrollments).toMatchObject([{
+  const agreements = await t.run((ctx) => ctx.db.query("planAgreements").withIndex("by_learningProfileId_and_status", (q) =>
+    q.eq("learningProfileId", learningProfileId).eq("status", "active")).collect());
+  expect(agreements).toMatchObject([{
     challengeKey: challenge.challengeKey, edition: challenge.edition, currentStepKey: challenge.steps[0].stepKey,
   }]);
   const cards = await learner.query(api.domains.coaching.interface.getConversationCards, { learningProfileId, generalConversationId });
@@ -158,10 +159,10 @@ test("a Challenge made with L2 locks in from its chat card and stays in the list
     learningProfileId, messageId: card._id, expectedCardRevision: 1, action: "primary", submissionId: "lock-in",
   })).toMatchObject({ status: "applied" });
   const state = await t.run(async (ctx) => ({
-    enrollments: await ctx.db.query("challengeEnrollments").collect(),
+    agreements: await ctx.db.query("planAgreements").collect(),
     rows: await ctx.db.query("customChallenges").collect(),
   }));
-  expect(state.enrollments).toMatchObject([{ challengeKey: interview.challengeKey, status: "active", currentStepKey: "s1" }]);
+  expect(state.agreements).toMatchObject([{ challengeKey: interview.challengeKey, status: "active", currentStepKey: "s1" }]);
   expect(state.rows).toMatchObject([{ status: "saved" }]);
 });
 
@@ -197,7 +198,8 @@ test("inspect has no durable effect and the single offer survives retry before t
   });
   const cards = await learner.query(api.domains.coaching.interface.getConversationCards, { learningProfileId, generalConversationId });
   expect(cards).toEqual([{ messageId: committed.assistantMessage?._id, card: recovered.card }]);
-  expect(await t.run((ctx) => ctx.db.query("challengeEnrollments").collect())).toEqual([]);
+  expect(await t.run((ctx) => ctx.db.query("planAgreements").collect())).toEqual([]);
+  expect(await t.run((ctx) => ctx.db.query("planAgreementRevisions").collect())).toMatchObject([{ status: "proposed", proposedBy: "l2" }]);
 });
 
 test("conversational apply rejects uncertain or ambiguous assent and recovers an authorized action", async () => {
@@ -227,7 +229,13 @@ test("OpenRouter inspect then parallel respond and offer stages one Challenge ma
   const { t, actionCtx: ctx, learningProfileId, generalConversationId } = await fixture();
   const turn = { generalConversationId, clientTurnId: "openrouter-challenge", requestFingerprint: "challenge-request", expectedTurnCount: 1 };
   const onOffer = vi.fn();
-  const draftChallenge = vi.fn(async () => interview);
+  const draftChallenge = vi.fn(async () => {
+    await t.run((db) => db.db.insert("customChallenges", {
+      learningProfileId, challengeKey: interview.challengeKey, status: "draft", request: "job interview",
+      challenge: interview, createdAt: 1, updatedAt: 1,
+    }));
+    return interview;
+  });
   const tools = buildHarnessTools({
     ctx, learningProfile: { _id: learningProfileId, language: "it" }, activeFocus: null, focusChunks: [],
     history: [], learnerMessage: "Make me a challenge for a job interview", turn, recovered: null,
@@ -271,7 +279,7 @@ test("OpenRouter inspect then parallel respond and offer stages one Challenge ma
     expect(draftChallenge).toHaveBeenCalledWith({ goal: "A job interview in Italian", days: 5, depth: "full" });
     expect(onOffer).toHaveBeenCalledTimes(1);
     expect(await recoverHarnessTurn(ctx, l2TurnActor(learningProfileId, turn), turn)).toMatchObject({ kind: "offer", card: { template: "challenge_card", phase: "offered" } });
-    expect(await t.run((db) => db.db.query("challengeEnrollments").collect())).toEqual([]);
+    expect(await t.run((db) => db.db.query("planAgreements").collect())).toEqual([]);
     const body = JSON.parse(String(fetch.mock.calls[0][1]?.body));
     const system = body.messages.filter((message: { role: string }) => message.role === "system")
       .map((message: { content: string }) => message.content).join("\n");

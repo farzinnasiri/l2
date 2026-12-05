@@ -104,6 +104,7 @@ import type * as domains_learning_plan_activity_catalog from "../domains/learnin
 import type * as domains_learning_plan_activity_evidence from "../domains/learning_plan/activity_evidence.js";
 import type * as domains_learning_plan_activity_history from "../domains/learning_plan/activity_history.js";
 import type * as domains_learning_plan_activity_identity from "../domains/learning_plan/activity_identity.js";
+import type * as domains_learning_plan_agreement from "../domains/learning_plan/agreement.js";
 import type * as domains_learning_plan_availability from "../domains/learning_plan/availability.js";
 import type * as domains_learning_plan_challenge_builder from "../domains/learning_plan/challenge_builder.js";
 import type * as domains_learning_plan_challenge_builder_actions_interface from "../domains/learning_plan/challenge_builder_actions_interface.js";
@@ -334,6 +335,7 @@ declare const fullApi: ApiFromModules<{
   "domains/learning_plan/activity_evidence": typeof domains_learning_plan_activity_evidence;
   "domains/learning_plan/activity_history": typeof domains_learning_plan_activity_history;
   "domains/learning_plan/activity_identity": typeof domains_learning_plan_activity_identity;
+  "domains/learning_plan/agreement": typeof domains_learning_plan_agreement;
   "domains/learning_plan/availability": typeof domains_learning_plan_availability;
   "domains/learning_plan/challenge_builder": typeof domains_learning_plan_challenge_builder;
   "domains/learning_plan/challenge_builder_actions_interface": typeof domains_learning_plan_challenge_builder_actions_interface;

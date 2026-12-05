@@ -131,8 +131,8 @@ it("advances on a met step, completes on the final test, and ignores results aft
   expect(await t.run((ctx) => ctx.db.query("challengeStepResults").collect())).toHaveLength(2);
   await t.withIdentity({ subject: "challenge-learner", tokenIdentifier: "test|challenge-learner" })
     .mutation(planApi.ensureToday, later);
-  const enrollment = await t.run((ctx) => ctx.db.query("challengeEnrollments").unique());
-  expect(enrollment?.status).toBe("expired");
+  const agreement = await t.run((ctx) => ctx.db.query("planAgreements").unique());
+  expect(agreement?.status).toBe("deadline_passed");
 
   // Trying again starts a fresh attempt; the final test completes it.
   vi.setSystemTime(now + 3_600_000);
@@ -385,8 +385,8 @@ it("counts a prep step when its parts are done, and lets L2's exam verdict decid
   expect((await lockIn())?.steps.find((step) => step.current)?.stepKey).toBe("grammar_basics_plurals");
 
   // Skip to exam day: one part, the talk with L2.
-  const enrollment = (await t.run((ctx) => ctx.db.query("challengeEnrollments").unique()))!;
-  await t.run((ctx) => ctx.db.patch(enrollment._id, { currentStepKey: "grammar_basics_exam" }));
+  const agreement = (await t.run((ctx) => ctx.db.query("planAgreements").unique()))!;
+  await t.run((ctx) => ctx.db.patch(agreement._id, { currentStepKey: "grammar_basics_exam" }));
   vi.setSystemTime(Date.parse("2026-12-01T12:00:00Z"));
   const tomorrow = { learningProfileId, localDate: "2026-12-01", timeZone: "UTC" };
   await learner.mutation(planApi.ensureToday, tomorrow);
@@ -415,7 +415,7 @@ it("counts a prep step when its parts are done, and lets L2's exam verdict decid
   await expect(learner.mutation(examApi.startExam, { learningProfileId, activityId: examDay[0]!.id })).rejects.toThrow("finished");
   // A decided exam can't be decided again.
   await t.run(async (ctx) => recordExamVerdict(ctx, (await ctx.db.get(conversation._id))!, { decision: "passed", feedback: "" }));
-  expect(await t.run((ctx) => ctx.db.get(enrollment._id))).toMatchObject({ status: "active" });
+  expect(await t.run((ctx) => ctx.db.get(agreement._id))).toMatchObject({ status: "active" });
 
   // Keep going adds another exam; a pass there completes the Challenge.
   await learner.mutation(challenges.keepGoingToday, { learningProfileId, localDate: "2026-12-01", timeZone: "UTC" });
@@ -426,6 +426,6 @@ it("counts a prep step when its parts are done, and lets L2's exam verdict decid
   const second = (await t.run(async (ctx) => (await ctx.db.query("chatSessions").collect())
     .find((row) => row.challengeExam?.planActivityId === retry[0]!.id)))!;
   await t.run(async (ctx) => recordExamVerdict(ctx, second, { decision: "passed", feedback: "All five shown." }));
-  expect(await t.run((ctx) => ctx.db.get(enrollment._id))).toMatchObject({ status: "completed" });
+  expect(await t.run((ctx) => ctx.db.get(agreement._id))).toMatchObject({ status: "verified" });
   expect(dated.learningProfileId).toBe(learningProfileId);
 });
