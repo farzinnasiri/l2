@@ -1,6 +1,6 @@
 import { cronJobs } from "convex/server";
 import { internal } from "./_generated/api";
-import { READING_CONFIG } from "../src/domains/reading/config";
+import { READING_CONFIG } from "./domains/reading/config";
 
 const crons = cronJobs();
 

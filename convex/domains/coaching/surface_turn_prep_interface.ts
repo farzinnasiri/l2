@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { internalQuery } from "../../_generated/server";
 import { coachSurfaceRefValidator } from "../../schemaValidators";
-import type { CoachSurfaceRef } from "../../../src/domains/l2-presence/model";
+import type { CoachSurfaceRef } from "./presence/model";
 import { requireOwnedCoachSession } from "./sessions";
 import { getCoachTurnByClientId } from "./turns";
 import { resolveCoachSurfaceContext } from "./surface_context";

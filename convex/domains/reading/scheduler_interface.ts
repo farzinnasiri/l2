@@ -1,8 +1,8 @@
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { v } from "convex/values";
 import { internalMutation } from "../../_generated/server";
 import { internal } from "../../_generated/api";
-import { READING_CONFIG } from "../../../src/domains/reading/config";
+import { READING_CONFIG } from "./config";
 
 const dispatch = internalMutation({
   args: {

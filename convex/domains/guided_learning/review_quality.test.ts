@@ -1,8 +1,8 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { findLanguageEssentialTopic } from "../../../src/domains/guided-learning/essentials-catalog";
+import { findLanguageEssentialTopic } from "./essentials_catalog";
 import { structuredOutput } from "../../platform/ai/service";
 import { generateScopedGuidedLearningReview } from "./scoped_review";
-import type { CoachPromptMessage } from "../../../src/domains/coaching/prompts/stack";
+import type { CoachPromptMessage } from "../coaching/prompts/stack";
 
 vi.mock("../../platform/ai/service", () => ({ structuredOutput: vi.fn() }));
 const generate = vi.mocked(structuredOutput);

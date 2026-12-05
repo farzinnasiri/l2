@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../_generated/api";
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { createCoachAccessFixture } from "../coach_access/access_claims.fixture";
 import { structuredOutput } from "../../platform/ai/service";
 import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";

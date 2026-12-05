@@ -27,18 +27,18 @@ import {
   calculateRoleplayPaceTargetMs,
   normalizeRoleplayResponseTiming,
   summarizeRoleplayPace,
-} from "../../../src/domains/roleplay/pace";
-import { buildStableCoachContext } from "../../../src/domains/coaching/prompts/stack";
+} from "./pace";
+import { buildStableCoachContext } from "../coaching/prompts/stack";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { RoleplayScenario } from "../../../src/domains/roleplay/model";
+import type { RoleplayScenario } from "./model";
 import type { RoleplayRuntimeMessage } from "./prompts/turn.prompt";
-import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
+import { LANGUAGES } from "../../../shared/learning-profile/languages";
 import {
   boundedText,
   MAX_CHAT_MESSAGE_CHARACTERS,
   requireAiAccess,
 } from "../../platform/ai/access";
-import { calculateRoleplayReviewScore } from "../../../src/domains/roleplay/policy";
+import { calculateRoleplayReviewScore } from "./policy";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import { generateSpeechFile } from "../../platform/ai/service";

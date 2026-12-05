@@ -1,9 +1,9 @@
 import { aiModelRoute } from "../../../platform/ai/models";
 import { textOutput } from "../../../platform/ai/service";
-import type { CoachProfile } from "@/domains/coaching/model-runtime";
-import { proficiencyDefinition } from "@/domains/learning-profile/proficiency";
+import type { CoachProfile } from "../../coaching/model_runtime";
+import { proficiencyDefinition } from "../../../../shared/learning-profile/proficiency";
 import type { RoleplayGenerationInput } from "./scenario.prompt";
-import type { RoleplayScenario } from "@/domains/roleplay/model";
+import type { RoleplayScenario } from "../model";
 import { roleplayParticipantIdentity } from "./participant.prompt";
 
 export type CompiledRoleplayPrompt = {

@@ -2,7 +2,7 @@ import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
-import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
+import { SAFE_COACH_POLICY } from "./coach_policy";
 import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
 
 const modules = import.meta.glob("/convex/**/*.*s");

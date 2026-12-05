@@ -9,7 +9,7 @@ import { useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import { compressConversationImage } from '@l2/domains/coaching/client/conversation-image-compression';
+import { compressConversationImage } from '@/domains/coaching/conversation-image-compression';
 import { Label, useColors } from '@/components/ui';
 import { scaledJpeg } from '@/platform/media/scaled-jpeg';
 import { newClientTurnId } from './use-coach-conversation';

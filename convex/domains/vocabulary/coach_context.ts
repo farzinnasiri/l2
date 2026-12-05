@@ -5,7 +5,7 @@ import {
   L2_SURFACE_LIMITS,
   type CoachSurfaceContextDraft,
   type CoachSurfaceRef,
-} from "../../../src/domains/l2-presence/model";
+} from "../coaching/presence/model";
 
 type TermLibrarySurfaceRef = Extract<CoachSurfaceRef, { kind: "term_library" }>;
 type TermSurfaceRef = Extract<CoachSurfaceRef, { kind: "term" }>;

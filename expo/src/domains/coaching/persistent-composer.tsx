@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ComponentRef, type
 import { createPortal } from 'react-dom';
 import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { MOTION_EASE_OUT } from '@l2/platform/sensory/motion';
+import { MOTION_EASE_OUT } from '@/platform/sensory/motion';
 
 export function usePersistentComposer(enabled: boolean, home: boolean, composer: ReactNode) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);

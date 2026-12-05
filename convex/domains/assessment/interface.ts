@@ -18,7 +18,7 @@ import { localDateAt } from "../../platform/time/local_calendar";
 import {
   ASSESSMENT_POLICY,
   buildExamReport,
-} from "../../../src/domains/assessment/policy";
+} from "./policy";
 import { publicTask, selectExamTasks } from "./bank";
 import { reviewValidator } from "./validators";
 import { resolveCoachEntitlement } from "../coach_access/policy";

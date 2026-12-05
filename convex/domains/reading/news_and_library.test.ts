@@ -12,8 +12,8 @@ const mocks = vi.hoisted(() => ({
   generatePreparedTerms: vi.fn(),
   webSearchWithCitations: vi.fn(),
 }));
-vi.mock("../../../src/constants/features", async (importOriginal) => {
-  const { FEATURES } = await importOriginal<typeof import("../../../src/constants/features")>();
+vi.mock("../../platform/features", async (importOriginal) => {
+  const { FEATURES } = await importOriginal<typeof import("../../platform/features")>();
   return {
     FEATURES: {
       ...FEATURES,

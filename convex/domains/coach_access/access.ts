@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { activeCoachAppointment } from "./appointments";
 import { resolveCoachEntitlement } from "./policy";
 

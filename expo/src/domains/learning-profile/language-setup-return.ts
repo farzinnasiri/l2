@@ -1,5 +1,5 @@
 import { localValue } from '@/platform/storage/local-value';
-import type { LanguageCode } from '@l2/domains/learning-profile/languages';
+import type { LanguageCode } from '@shared/learning-profile/languages';
 
 const key = 'l2-language-setup-return';
 

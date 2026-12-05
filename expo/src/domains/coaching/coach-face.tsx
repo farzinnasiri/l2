@@ -2,8 +2,8 @@ import { useEffect, useId } from 'react';
 import { View } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, ClipPath, Defs, G, Rect } from 'react-native-svg';
-import type { L2Expression } from '@l2/platform/sensory/model';
-import { L2_FACE_STATES } from '@l2/platform/sensory/l2-face/expressions';
+import type { L2Expression } from '@shared/sensory/model';
+import { L2_FACE_STATES } from '@/platform/sensory/l2-face/expressions';
 
 const eyeY = 14;
 const eyeRadius = 10;

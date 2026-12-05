@@ -1,7 +1,7 @@
 import { ConvexError, type Infer, v } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type QueryCtx } from "../../_generated/server";
-import { isFinalStep, type AuthoredChallenge } from "../../../src/domains/challenges/model";
+import { isFinalStep, type AuthoredChallenge } from "./challenges/model";
 import {
   isLockInActivity,
   LOCK_IN_EXTENSION_DAYS,
@@ -9,7 +9,7 @@ import {
   lockInDay,
   lockInDaysLeft,
   orderedChallengeSteps,
-} from "../../../src/domains/challenges/lock-in";
+} from "./challenges/lock_in";
 import { assertTimeZone, validatedLocalDate } from "../../platform/time/local_calendar";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";

@@ -1,6 +1,6 @@
 import type { Doc } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
-import type { CoachSurfaceContextDraft, CoachSurfaceRef } from "../../../src/domains/l2-presence/model";
+import type { CoachSurfaceContextDraft, CoachSurfaceRef } from "./presence/model";
 import { collectLearningPlanState } from "../learning_plan/evidence";
 import { learningPlanActivitySummaryForDate } from "../learning_plan/overview";
 import { validatedLocalDate } from "../../platform/time/local_calendar";

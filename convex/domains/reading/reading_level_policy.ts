@@ -1,4 +1,4 @@
-import { PROFICIENCY_LEVELS } from "../../../src/domains/learning-profile/profile-options";
+import { PROFICIENCY_LEVELS } from "../learning_profile/profile_options";
 
 export type ReadingLabDifficulty = "simple" | "adaptive" | "challenge";
 

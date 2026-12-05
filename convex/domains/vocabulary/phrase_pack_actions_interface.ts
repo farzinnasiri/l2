@@ -5,7 +5,7 @@ import { internalAction } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import { getContextAwareMeaning } from "../../platform/ai/service";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
-import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
+import { LANGUAGES } from "../../../shared/learning-profile/languages";
 
 export const enrichSavedPhrase = internalAction({
   args: { termId: v.id("terms"), place: v.string(), translation: v.optional(v.string()), attempt: v.optional(v.number()) },

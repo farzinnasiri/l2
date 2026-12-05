@@ -92,7 +92,7 @@ In German, Outspoken means someone who trusts that their perspective deserves a 
 Twelve illustrations were created using the built-in image_gen tool, one call per
 archetype, with a shared reference for rounded charcoal outlines, muted sage
 clothing, simple faces, and pale gray-green backgrounds matching L2's visual style.
-Final web assets are `public/images/language-archetypes/{id}-illustrated.webp`,
+Final web assets are `expo/assets/images/language-archetypes/{id}-illustrated.webp`,
 640 × 960, with a 2:3 aspect ratio. The original generated PNGs are preserved.
 `illustration-generation.json` contains the generation prompt and source path for
 each final asset. `image-generation.json` records the superseded photographic set.

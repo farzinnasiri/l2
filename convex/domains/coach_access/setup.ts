@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
-import type { CoachScheduleDraft } from "../../../src/domains/coach-access/model";
+import type { CoachScheduleDraft } from "./model";
 import { ensureCoachEntitlement, resolveCoachEntitlement } from "./policy";
 import { materializeSchedule, validateScheduleDraft } from "./schedule";
 

@@ -9,11 +9,11 @@ import type { Id } from '@backend/_generated/dataModel';
 import { Label, useColors } from '@/components/ui';
 import { motionTiming } from '@/theme/motion';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
-import type { LanguageCode } from '@l2/domains/learning-profile/languages';
-import type { ProactiveInvitation } from '@l2/domains/l2-presence/model';
-import { selectProactiveInvitation, shouldPlanProactiveHomeInvitation, proactiveHomeInvitationDelay } from '@l2/domains/l2-presence/proactive-invitations';
-import { useProactiveHomeInvitation } from '@l2/domains/l2-presence/client/use-proactive-home-invitation';
-import { createWideEvent } from '@l2/platform/observability/wide-events';
+import type { LanguageCode } from '@shared/learning-profile/languages';
+import type { ProactiveInvitation } from '@backend/domains/coaching/presence/model';
+import { selectProactiveInvitation, shouldPlanProactiveHomeInvitation, proactiveHomeInvitationDelay } from '@backend/domains/coaching/presence/proactive_invitations';
+import { useProactiveHomeInvitation } from '@/domains/coaching/use-proactive-home-invitation';
+import { createWideEvent } from '@shared/observability/wide-events';
 
 type Plan = { invitation: ProactiveInvitation; showAt: number };
 const nativePlans = new Map<string, Plan | null>();

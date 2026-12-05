@@ -2,7 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { api } from "../../_generated/api";
 import { env, internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "../../_generated/server";
 import type { Doc } from "../../_generated/dataModel";
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { collectLearningPlanState } from "./evidence";
 import { activityMinutes, learningPlanOverview } from "./overview";
@@ -12,13 +12,13 @@ import { localDateAt, validatedLocalDate } from "../../platform/time/local_calen
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { resolveCoachEntitlement } from "../coach_access/policy";
 import { activeCoachAppointment, coachAppointmentForLocalDate } from "../coach_access/appointments";
-import type { LearningActivityLaunch } from "../../../src/domains/learning-plan/model";
+import type { LearningActivityLaunch } from "./model";
 import { liveLearningPlanActivities } from "./activities";
 import {
   ensureEverydayJourneyActivity,
   EVERYDAY_1000_ACTIVITY_ID,
 } from "./everyday_activity";
-import { EVERYDAY_JOURNEY_POLICY } from "../../../src/domains/vocabulary/everyday-journey";
+import { EVERYDAY_JOURNEY_POLICY } from "../vocabulary/everyday_bands";
 import { learningActivityAvailability } from "./availability";
 import type { Id } from "../../_generated/dataModel";
 import { evidenceLaunchKind } from "./activity_identity";

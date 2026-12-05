@@ -4,11 +4,11 @@ import { Platform } from "react-native";
 import { usePanGesture } from "react-native-gesture-handler";
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { COMPANION_FLIGHT_MS, companionStartFromOrigin, takeCompanionOrigin } from "@l2/platform/sensory/l2-face/companion-flight";
+import { COMPANION_FLIGHT_MS, companionStartFromOrigin, takeCompanionOrigin } from "@/platform/sensory/l2-face/companion-flight";
 import {
   COMPANION_POSITION_KEY, companionBounds, parseCompanionPosition, placeCompanion,
   settleCompanion, type CompanionPosition,
-} from "@l2/platform/sensory/l2-face/companion-position";
+} from "@/platform/sensory/l2-face/companion-position";
 import { localValue } from "@/platform/storage/local-value";
 import { motionTiming } from "@/theme/motion";
 

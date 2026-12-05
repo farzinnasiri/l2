@@ -1,8 +1,8 @@
 import type { Id } from "../../_generated/dataModel";
 import { examVerdictValidator, recordExamVerdict } from "../learning_plan/challenge_exam";
-import { proficiencyBand } from "../../../src/domains/learning-profile/proficiency";
+import { proficiencyBand } from "../../../shared/learning-profile/proficiency";
 import { savedPhrasePackTerms, savePhrasePackTerms } from "../vocabulary/interface";
-import { PHRASE_PACK_SAVE_SUGGESTIONS } from "../../../src/domains/coaching/chat-suggestions";
+import { PHRASE_PACK_SAVE_SUGGESTIONS } from "./chat_suggestions";
 import { ConvexError, v, type Infer, type ObjectType } from "convex/values";
 import { paginationOptsValidator } from "convex/server";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "../../_generated/server";
@@ -37,7 +37,7 @@ import {
   proactiveInvitationTemplateById,
   firstNameForProactiveInvitation,
   renderProactiveInvitation,
-} from "../../../src/domains/l2-presence/proactive-invitations";
+} from "./presence/proactive_invitations";
 
 const DEFAULT_TURN_MESSAGE_LIMIT = 60;
 

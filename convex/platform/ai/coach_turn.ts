@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { L2_EXPRESSIONS, type L2Expression } from "../../../src/platform/sensory/model";
+import { L2_EXPRESSIONS, type L2Expression } from "../../../shared/sensory/model";
 import { structuredOutput, textOutput } from "./service";
-import { buildCoachPromptStack, logCoachPromptStack, type CoachPromptMessage } from "../../../src/domains/coaching/prompts/stack";
-import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
-import type { SceneDescriptionSessionDirection } from "../../../src/domains/scene-description/policy";
+import { buildCoachPromptStack, logCoachPromptStack, type CoachPromptMessage } from "../../domains/coaching/prompts/stack";
+import type { CoachProfile } from "../../domains/coaching/model_runtime";
+import type { SceneDescriptionSessionDirection } from "../../domains/scene_description/policy";
 
 export type CoachRuntimeMode = "general" | "reading_lab" | "scene_description" | "roleplay_live" | "roleplay_review";
 

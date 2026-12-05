@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CoachPromptMessage } from "@/domains/coaching/prompts/stack";
+import type { CoachPromptMessage } from "../../coaching/prompts/stack";
 import { structuredOutput } from "../../../platform/ai/service";
 
 const sceneDescriptionReviewSchema = z.object({

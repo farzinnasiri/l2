@@ -1,4 +1,4 @@
-import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
+import type { ActivityFamily } from "./model";
 import { buildCandidates, type ActivityCandidate } from "./activity_catalog";
 import {
   LEARNING_PLAN_MAX_PLANNED_ACTIVITIES,

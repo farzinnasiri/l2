@@ -1,7 +1,7 @@
 import { Laptop, Moon, Sun } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSystemColorScheme } from '@/theme/color-scheme';
-import { THEME_COLORS, type ThemeColor } from '@l2/platform/browser/theme-colors';
+import { THEME_COLORS, type ThemeColor } from '@/platform/browser/theme-colors';
 import { palette, type Appearance } from '@/theme/appearance';
 import { Label } from './ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';

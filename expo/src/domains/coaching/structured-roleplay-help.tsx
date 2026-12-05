@@ -6,7 +6,7 @@ import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
-import { runWithOneTransientRetry } from '@l2/domains/coaching/client/transient-action-retry';
+import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
 import { useL2 } from '@/shell/l2-provider';
 import { MessageMarkdown } from './message-markdown';
 import { CoachFace } from './coach-face';

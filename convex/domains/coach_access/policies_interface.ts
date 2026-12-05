@@ -12,7 +12,7 @@ import {
 } from "./policy";
 import { requireAdmin } from "../access/authorization";
 import { requireUserId } from "../identity/interface";
-import { COACH_POLICY_KEY, COACH_POLICY_VERSION, SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
+import { COACH_POLICY_KEY, COACH_POLICY_VERSION, SAFE_COACH_POLICY } from "./coach_policy";
 
 const getCurrent = query({
   args: {},

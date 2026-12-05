@@ -1,151 +1,75 @@
 # L2
 
-L2 is a language-learning app for building a personal vocabulary library,
-reading generated daily material, practicing terms, and chatting with an AI tutor.
-
-It is built with Next.js, Convex, Clerk, Tailwind, and OpenAI.
+L2 is a language-learning companion for iOS, Android and the web
+(myl2.app). You talk with L2, it plans your practice, and it remembers what
+matters about you.
 
 ## What It Does
 
+- Chat with L2, which can start practice, readings, roleplays and Challenges.
 - Save terms with meanings, context phrases, notes, favorites, and SRS status.
-- Read personalized daily readings with sentence/paragraph/article modes.
+- Read personalized readings with sentence, paragraph and article modes.
 - Practice terms through Convex-backed sessions and cooldown rules.
-- Chat with an AI tutor using persisted conversation history.
 - Use speech features for transcription and text-to-speech playback.
 - Complete onboarding to set target language, proficiency, interests, and tone.
 
 ## Stack
 
-- Next.js 16 App Router
+- Expo and expo-router for iOS, Android and the web
 - React 19 and TypeScript
-- Tailwind CSS v4 with shadcn/Radix UI primitives
-- Convex for database, queries, mutations, and generated types
+- Convex for the database, functions, scheduling and generated types
 - Clerk for authentication
-- OpenAI and LangChain for AI features
-- `framer-motion` for interaction motion
+- OpenAI, OpenRouter and LangChain for AI features
+
+## Project Layout
+
+- `convex/` - every decision, prompt, pack and feature flag
+- `expo/` - the app: routes, screens, components and theme
+- `shared/` - values both need: language catalogs, wire types, formatting
+
+See `AGENTS.md` for the boundary rules and `docs/refactor/plan.md` for the
+current plan.
 
 ## Setup
 
-Install dependencies:
-
 ```bash
-pnpm install
+make install
+cp .env.development.example .env.local
+cp expo/.env.example expo/.env.local
 ```
 
-Create local env files from the examples:
-
-```bash
-cp .env.development.example .env.development.local
-cp .env.production.example .env.production.local
-```
-
-Fill in the Clerk and Convex frontend values locally. Put OpenAI/model/TTS values
-on Convex with `pnpm exec convex env set`; they are backend secrets.
+Fill in the Expo public values locally. Put OpenAI, model and TTS values on
+Convex with `pnpm exec convex env set`; they are backend secrets.
 
 ## Development
 
-Run the Next dev server:
-
 ```bash
-pnpm run dev
-```
-
-Run Convex for function sync, generated types, and backend actions:
-
-```bash
-pnpm exec convex dev
-```
-
-Useful checks:
-
-```bash
-pnpm run lint
-pnpm run build
+make dev                 # the app at https://l2.localhost
+pnpm exec convex dev     # function sync and generated types
+make lint
+make check               # type checks and tests
+make build               # web export into expo/dist/web
 ```
 
 ## Environment
 
-Vercel/Next frontend environment:
-
-- `NEXT_PUBLIC_CONVEX_URL`
-- `NEXT_PUBLIC_CONVEX_SITE_URL`
-- `CONVEX_DEPLOYMENT`
-- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
-- `CLERK_SECRET_KEY`
-
-`CLERK_SECRET_KEY` is still needed by Vercel because route protection runs in
-Clerk middleware. OpenAI/OpenRouter/model/TTS secrets should not be configured in Vercel.
-
-Convex backend environment:
+Set these on the Convex deployment:
 
 - `CLERK_JWT_ISSUER_DOMAIN`
 - `OPENAI_API_KEY`
 - `OPENROUTER_API_KEY`
-
-Voice selection:
-
-- `TTS_FEMALE_VOICE`
-- `TTS_MALE_VOICE`
+- `TTS_FEMALE_VOICE`, `TTS_MALE_VOICE`
 
 Text model routes are versioned product configuration in
-`src/domains/access/ai-model-policy.ts`. Access Plans select a policy; model
-names are not deployment environment variables.
-
-## Project Layout
-
-- `src/app/` - routes and pages
-- `src/components/` - feature UI and shared components
-- `src/lib/` - app logic, AI services, mappers, caches
-- `src/constants/` - config, feature flags, prompt constants
-- `src/types/` - shared TypeScript types
-- `convex/` - backend schema, validators, queries, mutations, and actions
+`convex/domains/access/ai_model_policy.ts`. Access Plans select a policy;
+model names are not deployment environment variables.
 
 ## Deployment
 
-The app is intended for Vercel plus Convex. Vercel hosts the Next frontend and
-Clerk middleware; Convex owns the database and AI/backend work.
-
-For a Vercel deployment pointed at the development backend, set Vercel env vars
-to the development Convex and Clerk values. The committed
-`.env.vercel-development.example` is the frontend-only copy list:
-
-```bash
-CONVEX_DEPLOYMENT=dev:impressive-jay-592
-NEXT_PUBLIC_CONVEX_URL=https://impressive-jay-592.eu-west-1.convex.cloud
-NEXT_PUBLIC_CONVEX_SITE_URL=https://impressive-jay-592.eu-west-1.convex.site
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
-CLERK_SECRET_KEY=sk_test_...
-```
-
-For production, use the production Convex and Clerk values:
-
-```bash
-CONVEX_DEPLOYMENT=prod:aware-salamander-508
-NEXT_PUBLIC_CONVEX_URL=https://aware-salamander-508.eu-west-1.convex.cloud
-NEXT_PUBLIC_CONVEX_SITE_URL=https://aware-salamander-508.eu-west-1.convex.site
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_...
-CLERK_SECRET_KEY=sk_live_...
-```
-
-The committed `.env.vercel-production.example` has the production frontend-only
-copy list.
-
-Set AI provider keys and voice choices on the matching Convex deployment, not
-in Vercel:
-
-```bash
-pnpm exec convex env set CLERK_JWT_ISSUER_DOMAIN "https://your-clerk-issuer"
-pnpm exec convex env set OPENAI_API_KEY "..."
-pnpm exec convex env set OPENROUTER_API_KEY "..."
-pnpm exec convex env set TTS_FEMALE_VOICE "marin"
-pnpm exec convex env set TTS_MALE_VOICE "cedar"
-```
-
-Then verify:
-
-```bash
-pnpm run build
-```
+Vercel builds `expo/` into myl2.app (see `expo/vercel.json`); iOS builds are
+described in `docs/releases.md`. Convex owns the database and all backend
+work. The active backend is the development deployment
+`dev:impressive-jay-592`; see `AGENTS.md` before deploying anything.
 
 ## Package manager
 

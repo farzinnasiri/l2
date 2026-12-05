@@ -4,11 +4,10 @@
     "strict": true,
     "paths": {
       "@/*": [
-        "./src/*",
-        "../src/*"
+        "./src/*"
       ],
-      "@l2/*": [
-        "../src/*"
+      "@shared/*": [
+        "../shared/*"
       ],
       "@backend/*": [
         "../convex/*"

@@ -1,4 +1,4 @@
-import { L2Face, type L2Expression } from '@l2/platform/sensory/l2-face/l2-face';
+import { L2Face, type L2Expression } from '@/platform/sensory/l2-face/l2-face';
 import styles from './home-art.module.css';
 
 export function CoachFace({ expression = 'happy', size = 104, animated = true, gaze }: {

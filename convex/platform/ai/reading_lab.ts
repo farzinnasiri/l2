@@ -1,11 +1,11 @@
 import { z } from "zod";
 import type { GroundedNewsEvidence } from "../../domains/reading/news_actions_interface";
-import { INTEREST_AREA_LABELS } from "@/domains/learning-profile/profile-options";
-import { selectReadingLabScenario } from "@/domains/reading/lab/director";
+import { INTEREST_AREA_LABELS } from "../../domains/learning_profile/profile_options";
+import { selectReadingLabScenario } from "../../domains/reading/lab/director";
 import { structuredOutput } from "./service";
-import type { CoachProfile } from "@/domains/coaching/model-runtime";
-import { isLanguageCode, LANGUAGES } from "@/domains/learning-profile/languages";
-import { readingMarkdownToPlainText, reconcileReadingMarkdown } from "@/domains/reading/markdown";
+import type { CoachProfile } from "../../domains/coaching/model_runtime";
+import { isLanguageCode, LANGUAGES } from "../../../shared/learning-profile/languages";
+import { readingMarkdownToPlainText, reconcileReadingMarkdown } from "../../../shared/reading/markdown";
 import {
   buildReadingLabAuditPrompt,
   buildReadingLabDraftPrompt,

@@ -12,28 +12,49 @@ that life, even when this means less time inside the app.
 
 ## Project Shape
 
-L2 is a Next.js App Router language-learning app backed by Convex and Clerk.
-The main product surfaces are:
+L2 is an Expo (expo-router) app for iOS, Android and the web at myl2.app,
+backed by Convex and Clerk. There are two roots and one shared folder:
 
-- term library and SRS review
-- daily reading delivery
-- practice sessions
-- AI coaching sessions
-- onboarding, settings, TTS, and transcription
+- `convex/` - every decision, prompt, pack and feature flag
+  - `convex/domains/<domain>/` - policy, persistence and orchestration
+  - `convex/platform/` - technical adapters (AI providers, push, email, time)
+  - root Convex files compose domains only
+- `expo/` - presentation
+  - `expo/src/app/` - routes
+  - `expo/src/domains/<domain>/` - screens and presentation logic
+  - `expo/src/components/`, `expo/src/theme/` - shared primitives and tokens
+- `shared/` - values both roots need and nothing that decides: language and
+  proficiency catalogs, wire types, formatting, the wide-event kit
 
-Use the paired-domain architecture before inventing new boundaries:
+Expo imports the backend through `@backend/_generated/*`, shared values
+through `@shared/*`, and itself through `@/*`. `shared/` imports from neither
+root. Lint enforces this. `expoBackendImportsToRemove` in `eslint.config.mjs`
+lists the backend modules Expo still imports directly; it only shrinks.
 
-- `src/app/` - thin App Router composition entrypoints
-- `src/domains/` - frontend domain model, application logic, and domain UI
-- `convex/domains/` - backend domain policy, persistence, and orchestration
-- `src/components/ui/` - shadcn/Radix primitives
-- `src/platform/`, `convex/platform/` - technical adapters
-- `src/shell/` - authenticated provider and navigation composition
-- `convex/` - framework composition roots only
+The refactor plan, its standards and its stops are in
+`docs/refactor/plan.md`. Read it before changing structure, the L2 loop, the
+Plan Agreement, or anything a CLI or MCP client would need.
 
 Before changing structure, trace the relevant flow through the current code and read the high-level architecture docs; do not infer the design from filenames alone.
-Preserve the paired-domain direction established by the refactor, including thin composition roots and domain-owned policy, application logic, and UI.
 Do not introduce new root-level modules, cross-domain shortcuts, or parallel abstractions until you have confirmed the existing boundary cannot own the change cleanly.
+
+## Engineering Standards
+
+- Every capability is a backend operation. Clients present; they do not decide,
+  compute deadlines, or supply the time.
+- One operation serves every actor (learner, L2, system). Authority lives in
+  the types: an operation L2 may not do alone does not accept the L2 actor.
+- A domain owns its tables. Other domains go through its functions.
+- No code comments. Put the reason in a function or test name. A provider
+  quirk becomes a named function and a test that reproduces it.
+- Deep modules: interface files register functions, the domain holds the
+  logic. Split by authority or lifecycle, never by line count.
+- Duplicate across contexts when the meaning differs; deduplicate inside a
+  context when the rule is the same. Say which in the commit.
+- A changed public Convex function keeps working for installed apps for one
+  release.
+- The app keeps its look while the plan is built; see the rule at the top of
+  `docs/refactor/plan.md`.
 
 ## Commands
 
@@ -42,6 +63,7 @@ make install
 make dev
 make lint
 make test
+make typecheck
 make build
 pnpm exec convex dev
 ```
@@ -59,9 +81,6 @@ pnpm exec convex dev
 - In this repository, "deploy" or "sync the backend" means deploy to that development environment with `pnpm exec convex dev --once`.
 - Do not run `pnpm exec convex deploy` or target the unused `prod:aware-salamander-508` deployment unless the user explicitly authorizes a production deployment in the current conversation.
 - Treat `main` as the code source of truth for the deployed frontend and development backend. If development is intentionally deployed from uncommitted code, report that divergence explicitly.
-
-`pnpm run build` intentionally uses webpack through the package script. Do not
-change build tooling casually.
 
 ## Ground Rules
 
@@ -94,10 +113,10 @@ change build tooling casually.
   identity manually unless the existing API already requires it.
 - Do not add auth bypasses for local testing.
 - Keep generated files generated. Do not hand-edit `convex/_generated/**`,
-  `.next/**`, service worker output, or build artifacts.
+  `expo/src/theme/appearance-tokens.ts`, or build artifacts.
 - If you touch Convex code, read `convex/_generated/ai/guidelines.md` first.
-- New experimental behavior should be behind `src/constants/features.ts` unless
-  the feature is clearly permanent.
+- New experimental behavior should be behind `convex/platform/features.ts`
+  unless the feature is clearly permanent.
 - Instrument new features so product usage, outcomes, and failures are observable.
 - Trace AI interactions when a feature calls an LLM, with the relevant user and session context.
 - Use the existing observability infrastructure; inspect the code before extending it.
@@ -112,8 +131,7 @@ change build tooling casually.
 
 ## Source-of-Truth Boundaries
 
-- Backend work with secrets or external APIs belongs in Convex actions, not
-  Next Server Actions.
+- Backend work with secrets or external APIs belongs in Convex actions.
 - Human-editable AI prompt policy belongs in the owning domain's `prompts/`
   directory and uses `*.prompt.ts`; `docs/ai-prompts.md` is the discovery map.
   Keep provider execution and model routing in `convex/platform/ai/`.
@@ -136,11 +154,13 @@ change build tooling casually.
   patterns, animation rules, or sound conventions. Keep transient feature and
   screen inventories out of it.
 - Match the existing app style before introducing a new visual language.
-- Use shadcn/Radix primitives from `src/components/ui/` where they exist.
-- Use `framer-motion` for gestures, reveal/hide transitions, and layout motion
-  that already follows local patterns.
-- Use `lucide-react` icons for icon buttons.
-- Keep mobile layouts real, not just scaled-down desktop.
+- Use the shared primitives in `expo/src/components/` (Sheet, ActionMenu,
+  Segmented, PressableScale, HeaderButton) and the tokens in `expo/src/theme/`.
+  `docs/architecture/expo-ui-contract.md` maps them.
+- Author appearance colors in `expo/src/theme/appearance-tokens.css` and run
+  `pnpm --dir expo appearance:generate`.
+- Keep mobile layouts real, not just scaled-down desktop. The only layout fork
+  is the 640-point `wide` breakpoint.
 - For reader/practice/chat interactions, verify the interaction in a browser when
   possible. If auth blocks browser verification, say that explicitly.
 
@@ -167,9 +187,12 @@ Current test users: test1+clerk_test@example.com -> italian
 For ordinary code changes, run:
 
 ```bash
-pnpm run lint
-pnpm run build
+make lint
+make check
+make build
 ```
+
+`make check` type checks both roots and runs every test.
 
 Current lint has warnings in existing code. Do not expand the warning set. If a
 new dependency or framework rule creates a large unrelated lint refactor, prefer

@@ -1,13 +1,13 @@
 import { useIsFocused } from "expo-router";
 import type { Id } from "@backend/_generated/dataModel";
-import { coachSurfaceScopeKey, type CoachSurfaceRef, type OmnipresentCoachPrompt } from "@l2/domains/l2-presence/model";
+import { coachSurfaceScopeKey, type CoachSurfaceRef, type OmnipresentCoachPrompt } from "@backend/domains/coaching/presence/model";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { X } from "lucide-react-native";
 import { Label, useColors } from "@/components/ui";
 import { ContextualCompanionFace } from "@/domains/coaching/contextual-companion-face";
 import { ContextualCoachPanel } from "@/domains/coaching/surface-coach";
-import { FEATURES } from "@l2/constants/features";
+import { FEATURES } from "@backend/platform/features";
 import { openCoachSurface, type SurfaceRequest } from "@/domains/coaching/surface-handoff";
 import { ReadingIcon } from "./reading-tile";
 

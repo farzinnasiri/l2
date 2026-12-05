@@ -3,7 +3,7 @@ import { AppState, Platform } from "react-native";
 import { useAction, useMutation } from "convex/react";
 import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
-import type { ExamResponse } from "@l2/domains/assessment/model";
+import type { ExamResponse } from "@backend/domains/assessment/model";
 import { useExaminationDrafts } from "./examination-drafts";
 import { AnswerQueue } from "./answer-queue";
 import { localValue } from "@/platform/storage/local-value";

@@ -1,5 +1,5 @@
-import type { L2Expression } from '@l2/platform/sensory/model';
-import { useMascotGaze } from '@l2/domains/coaching/ui/use-mascot-gaze';
+import type { L2Expression } from '@shared/sensory/model';
+import { useMascotGaze } from '@/domains/coaching/use-mascot-gaze';
 import { CoachFace } from './coach-face.web';
 
 export function HomeFace({ size = 120, expression, animated }: { size?: number; expression?: L2Expression; animated?: boolean }) {

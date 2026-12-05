@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { convexTest } from "convex-test";
 import { internal } from "../../_generated/api";
 import schema from "../../schema";
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 const mutableFeatures = FEATURES as { CALENDAR_GATED_ACCESS_ENABLED: boolean };

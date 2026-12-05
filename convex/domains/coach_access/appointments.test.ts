@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
 import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
-import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
-import { FEATURES } from "../../../src/constants/features";
+import { SAFE_COACH_POLICY } from "./coach_policy";
+import { FEATURES } from "../../platform/features";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 

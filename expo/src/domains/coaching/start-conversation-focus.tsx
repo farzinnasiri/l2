@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import { FEATURES } from '@l2/constants/features';
+import { FEATURES } from '@backend/platform/features';
 import { Button, Label, useColors } from '@/components/ui';
 
 const createFocus = api.domains.coaching.interface.createFocusedGeneral;

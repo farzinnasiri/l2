@@ -3,7 +3,7 @@
 import type { ActionCtx } from "../../../_generated/server";
 import type { Id } from "../../../_generated/dataModel";
 import { internal } from "../../../_generated/api";
-import { CONVERSATION_RECALL_LIMITS } from "../../../../src/domains/coaching/policy";
+import { CONVERSATION_RECALL_LIMITS } from "../policy";
 import {
   CONVERSATION_RECALL_EMBEDDING_VERSION,
   embedConversationRecallText,

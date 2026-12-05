@@ -17,7 +17,7 @@ import {
   effectiveExposureMinutes,
   EXPOSURE_POLICY_VERSION,
   sourceHasVisuals,
-} from "../../../src/domains/learning-plan/exposure";
+} from "./exposure";
 import { completeLearningActivity } from "./evidence";
 import { removeActivityEvidence } from "./activity_evidence";
 

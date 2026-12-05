@@ -4,8 +4,8 @@ import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from "reac
 import { hideCoachDock, newCoachDockId, showCoachDock } from "@/shell/coach-dock";
 import { GestureDetector } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
-import type { L2Expression } from "@l2/platform/sensory/model";
-import type { L2CompanionAnchor } from "@l2/platform/sensory/l2-face/companion-position";
+import type { L2Expression } from "@shared/sensory/model";
+import type { L2CompanionAnchor } from "@/platform/sensory/l2-face/companion-position";
 import { CoachFace } from "./coach-face";
 import { uiLayout } from "@/theme/layout";
 import { useContentInset } from "@/shell/sidebar-state";

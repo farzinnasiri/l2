@@ -2,7 +2,7 @@ import { ConvexError } from "convex/values";
 import type { ActionCtx } from "../../_generated/server";
 import type { Id } from "../../_generated/dataModel";
 import { internal } from "../../_generated/api";
-import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
+import type { CoachProfile } from "../../domains/coaching/model_runtime";
 import { desiredLanguageSelfForCompletedProfile } from "../../domains/learning_profile/desired_language_self";
 
 export const MAX_CHAT_MESSAGE_CHARACTERS = 10_000;

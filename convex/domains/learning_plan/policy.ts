@@ -1,5 +1,5 @@
-import type { ExposureChannel, TrainingRhythm } from "../../../src/domains/learning-profile/model";
-import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
+import type { ExposureChannel, TrainingRhythm } from "../learning_profile/model";
+import type { ActivityFamily } from "./model";
 import type { LearningStateMeasures } from "../learner_state/model";
 
 export const LEARNING_PLAN_POLICY_VERSION = "learning_plan_v6_guided_progression";

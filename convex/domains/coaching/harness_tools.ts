@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { api, internal } from "../../_generated/api";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { ActionCtx } from "../../_generated/server";
 import type { ConversationTool } from "../../platform/ai/service";
-import { authoredOutcomeByKey } from "../../../src/domains/challenges/packs";
-import type { AuthoredChallenge } from "../../../src/domains/challenges/model";
-import type { ChatMessageCardV2, PhrasePack, PhrasePackRequest } from "../../../src/domains/vocabulary/phrase-pack";
+import { authoredOutcomeByKey } from "../learning_plan/challenges/packs";
+import type { AuthoredChallenge } from "../learning_plan/challenges/model";
+import type { ChatMessageCardV2, PhrasePack, PhrasePackRequest } from "../vocabulary/phrase_pack";
 import type { ActiveOutcomeFocus } from "../learner_state/outcomes";
 import {
   buildChallengeCard,

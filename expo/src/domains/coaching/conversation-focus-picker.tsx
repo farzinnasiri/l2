@@ -6,10 +6,10 @@ import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Sheet } from '@/components/sheet';
 import { Button, Field, Label, useColors } from '@/components/ui';
-import type { ConversationFocusPreview, ConversationFocusRequest } from '@l2/domains/coaching/model-focus';
-import { CONVERSATION_FOCUS_LIMITS } from '@l2/domains/coaching/policy';
-import { localDateContext } from '@l2/platform/local-date';
-import { FEATURES } from '@l2/constants/features';
+import type { ConversationFocusPreview, ConversationFocusRequest } from '@backend/domains/coaching/model_focus';
+import { CONVERSATION_FOCUS_LIMITS } from '@backend/domains/coaching/policy';
+import { localDateContext } from '@/platform/local-date';
+import { FEATURES } from '@backend/platform/features';
 import { TermEditor } from '@/domains/vocabulary/term-editor';
 
 const pageSize = 10;

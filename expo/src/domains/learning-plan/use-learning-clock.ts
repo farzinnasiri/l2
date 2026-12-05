@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { localDateContext } from '@l2/platform/local-date';
+import { localDateContext } from '@/platform/local-date';
 
 // Catch-up and invitation queries return the server's next boundary. Refresh
 // their subscriptions at that instant or on foreground after a missed boundary.

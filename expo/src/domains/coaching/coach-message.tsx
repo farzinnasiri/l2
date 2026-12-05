@@ -7,8 +7,8 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
-import { FEATURES } from '@l2/constants/features';
-import type { PhrasePack } from '@l2/domains/vocabulary/phrase-pack';
+import { FEATURES } from '@backend/platform/features';
+import type { PhrasePack } from '@backend/domains/vocabulary/phrase_pack';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { Sheet } from '@/components/sheet';
 import { MessageMarkdown } from './message-markdown';
@@ -18,11 +18,11 @@ import { useL2 } from '@/shell/l2-provider';
 import { PronunciationButton } from '@/domains/vocabulary/pronunciation-button';
 import { ReadingGloss, type ReadingWord } from '@/domains/reading/reading-gloss';
 import { readableSelection, useSettledWebSelection } from '@/platform/browser/text-selection';
-import type { LanguageCode } from '@l2/domains/learning-profile/languages';
-import { readingMarkdownToPlainText } from '@l2/domains/reading/markdown';
-import type { ReadingParagraph } from '@l2/domains/reading/model';
+import type { LanguageCode } from '@shared/learning-profile/languages';
+import { readingMarkdownToPlainText } from '@shared/reading/markdown';
+import type { ReadingParagraph } from '@backend/domains/reading/model';
 import { readingWords } from '@/domains/reading/reader-model';
-import { extractSelectionContext } from '@l2/domains/reading/selection';
+import { extractSelectionContext } from '@/domains/reading/selection';
 import { ChatCardRenderer, type CoachCardActions } from './chat-card-renderer';
 
 // CoachTurns forwards these options to each assistant message.

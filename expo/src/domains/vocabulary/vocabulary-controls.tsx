@@ -2,7 +2,7 @@ import type { ErrorBoundaryProps } from "expo-router";
 import { Pressable } from "react-native";
 import { MessageCircle } from "lucide-react-native";
 import type { Id } from "@backend/_generated/dataModel";
-import type { CoachSurfaceRef, OmnipresentCoachPrompt } from "@l2/domains/l2-presence/model";
+import type { CoachSurfaceRef, OmnipresentCoachPrompt } from "@backend/domains/coaching/presence/model";
 import { Button, Label, Screen, useColors } from "@/components/ui";
 import { openCoachSurface } from "@/domains/coaching/surface-handoff";
 

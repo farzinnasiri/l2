@@ -1,7 +1,7 @@
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
-import { learningProfilePreparationVolume } from "../../../src/domains/learning-profile/preparation";
+import { learningProfilePreparationVolume } from "./preparation_volume";
 
 export const PREPARATION_MAX_ATTEMPTS = 3;
 export const PREPARATION_LEASE_MS = 10 * 60 * 1000;

@@ -3,7 +3,7 @@ import type { MutationCtx } from "../../_generated/server";
 import {
   GUIDED_LEARNING_MEMORY_MAX_EVIDENCE,
   applyGuidedLearningMemoryAdjustment,
-} from "../../../src/domains/guided-learning/policy";
+} from "./policy";
 
 export function guidedLearningTargetKey(target: Doc<"guidedLearningSessions">["request"]["target"]) {
   if (target.id !== "custom") return `catalog:${target.categoryId}:${target.id}`;

@@ -6,13 +6,13 @@ import {
 } from "@langchain/core/messages";
 import { ChatOpenRouter } from "@langchain/openrouter";
 import { z } from "zod";
-import type { LanguageCode } from "@/domains/learning-profile/languages";
+import type { LanguageCode } from "../../../shared/learning-profile/languages";
 import { observeLangChainCall } from "./service";
 import { aiModelRoute } from "./models";
 import {
     assertImportPreserved,
     type CanonicalImportedReading,
-} from "@/domains/reading/import-policy";
+} from "../../domains/reading/import_policy";
 
 const sentenceSchema = z.object({
     text: z.string().trim().min(1),

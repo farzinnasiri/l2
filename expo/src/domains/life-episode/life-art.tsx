@@ -1,18 +1,18 @@
 import { Image } from 'expo-image';
 import { View } from 'react-native';
-import type { LifeAvatar } from '@l2/domains/life-episode/game-model';
-import type { LifeRect, LifeVenue, LifeWorldPack } from '@l2/domains/life-episode/world-pack';
+import type { LifeAvatar } from '@backend/domains/life_episode/game_model';
+import type { LifeRect, LifeVenue, LifeWorldPack } from '@backend/domains/life_episode/world_pack';
 import { atlasCrop } from './life-world-model';
 
-export const travertine = require('../../../../public/life/tessere/travertine.webp') as number;
+export const travertine = require('../../../assets/life/tessere/travertine.webp') as number;
 const players = {
-  male: require('../../../../public/life/tessere/player-walk.webp') as number,
-  female: require('../../../../public/life/tessere/player-female.webp') as number,
+  male: require('../../../assets/life/tessere/player-walk.webp') as number,
+  female: require('../../../assets/life/tessere/player-female.webp') as number,
 };
 
 const scenery = {
-  base: { source: require('../../../../public/life/tessere/city-atlas.webp') as number, width: 1536, height: 1024 },
-  venues: { source: require('../../../../public/life/tessere/city-atlas-venues.webp') as number, width: 1264, height: 848 },
+  base: { source: require('../../../assets/life/tessere/city-atlas.webp') as number, width: 1536, height: 1024 },
+  venues: { source: require('../../../assets/life/tessere/city-atlas-venues.webp') as number, width: 1264, height: 848 },
 };
 
 function AtlasTile({ source, atlasWidth, atlasHeight, crop, size }: {

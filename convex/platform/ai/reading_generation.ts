@@ -1,17 +1,17 @@
 import { z } from "zod";
-import { COACH_STYLES } from "@/domains/learning-profile/profile-options";
+import { COACH_STYLES } from "../../domains/learning_profile/profile_options";
 import { readingLevelPolicy } from "../../domains/reading/reading_level_policy";
 import {
     DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
     DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
     type DesiredLanguageSelf,
-} from "@/domains/learning-profile/desired-language-self";
-import { STORY_LENGTH_CONFIG, type StoryLength } from "@/domains/reading/story-pipeline";
-import { getLanguagePolishInstructions } from "@/domains/reading/story-language-instructions";
-import { LANGUAGES, type LanguageCode } from "@/domains/learning-profile/languages";
+} from "../../domains/learning_profile/desired_language_self_catalog";
+import { STORY_LENGTH_CONFIG, type StoryLength } from "../../domains/reading/story_pipeline";
+import { getLanguagePolishInstructions } from "../../domains/reading/story_language_instructions";
+import { LANGUAGES, type LanguageCode } from "../../../shared/learning-profile/languages";
 import { webSearchTextOutput } from "./service";
-import { READING_CONFIG } from "@/domains/reading/config";
-import type { DeliveryInterest } from "@/domains/reading/delivery-interests";
+import { READING_CONFIG } from "../../domains/reading/config";
+import type { DeliveryInterest } from "../../domains/reading/delivery_interests";
 
 const sourceSchema = z.object({
     title: z.string().min(1),

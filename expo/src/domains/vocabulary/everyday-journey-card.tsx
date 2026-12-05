@@ -8,7 +8,7 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } 
 import { ArrowRight, Check, LockKeyhole, Route, Sparkles } from "lucide-react-native";
 import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
-import { everydayBand, EVERYDAY_BANDS, EVERYDAY_JOURNEY_POLICY } from "@l2/domains/vocabulary/everyday-journey";
+import { everydayBand, EVERYDAY_BANDS, EVERYDAY_JOURNEY_POLICY } from "@backend/domains/vocabulary/everyday_bands";
 import { Button, Card, Label, useColors } from "@/components/ui";
 import { EverydayJourneyStart } from "./everyday-journey-start";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";

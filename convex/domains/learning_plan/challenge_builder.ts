@@ -7,16 +7,16 @@ import type { ActionCtx } from "../../_generated/server";
 import { boundedText, requireAiAccess } from "../../platform/ai/access";
 import { structuredOutput } from "../../platform/ai/service";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
-import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
-import { proficiencyBand } from "../../../src/domains/learning-profile/proficiency";
-import type { AuthoredChallenge } from "../../../src/domains/challenges/model";
+import { LANGUAGES } from "../../../shared/learning-profile/languages";
+import { proficiencyBand } from "../../../shared/learning-profile/proficiency";
+import type { AuthoredChallenge } from "./challenges/model";
 import {
   madeChallengeSchema,
   makeChallengePrompt,
   normalizeMadeChallenge,
   type MadeChallengeDepth,
-} from "../../../src/domains/challenges/make-challenge";
-import { CHALLENGE_LIMITS } from "../../../src/domains/challenges/validate";
+} from "./challenges/make_challenge";
+import { CHALLENGE_LIMITS } from "./challenges/validate";
 import { CUSTOM_CHALLENGE_PREFIX } from "./lock_in";
 
 export const MAKE_CHALLENGE_DAILY_LIMIT = 12;

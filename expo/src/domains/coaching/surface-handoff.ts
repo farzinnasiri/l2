@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Id } from '@backend/_generated/dataModel';
-import { FEATURES } from '@l2/constants/features';
-import type { OpenL2CoachRequest } from '@l2/domains/l2-presence/model';
+import { FEATURES } from '@backend/platform/features';
+import type { OpenL2CoachRequest } from '@backend/domains/coaching/presence/model';
 
 export type SurfaceRequest = Omit<OpenL2CoachRequest, 'surface'> & {
   surface: NonNullable<OpenL2CoachRequest['surface']>;

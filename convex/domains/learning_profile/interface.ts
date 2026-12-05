@@ -1,4 +1,4 @@
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { assertTimeZone } from "../../platform/time/local_calendar";
 import { ConvexError, v } from "convex/values";
 import { internalQuery, mutation, query } from "../../_generated/server";

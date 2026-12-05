@@ -1,8 +1,7 @@
 # L2 on Expo
 
-This app targets iOS, Android and the browser using the existing L2 Clerk
-instance and Convex functions. The Next.js app at the repository root is the
-reference for the migration.
+This app targets iOS, Android and the browser using the L2 Clerk instance and
+Convex functions. It is the only L2 client.
 
 ## Run locally
 

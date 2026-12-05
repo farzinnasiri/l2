@@ -2,8 +2,8 @@ import { ConvexError } from "convex/values";
 import {
   interestById,
   MAX_READING_INTERESTS,
-} from "../../../src/domains/learning-profile/interests";
-import { normalizeDeliveryInterestIds } from "../../../src/domains/reading/delivery-interests";
+} from "./interest_catalog";
+import { normalizeDeliveryInterestIds } from "../reading/delivery_interests";
 
 export function validatedInterests(interests: string[]) {
   if (interests.some((interest) => !interestById(interest))) {

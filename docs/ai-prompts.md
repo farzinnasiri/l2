@@ -21,25 +21,26 @@ rg --files -g '*.prompt.ts'
 
 ## Coaching
 
-The coaching prompt stack is in `src/domains/coaching/prompts/`:
+The coaching prompt stack is in `convex/domains/coaching/prompts/`:
 
 - `base.prompt.ts` - stable L2 identity and general coaching behavior
 - `profile-block.prompt.ts` - learner profile context
 - `adaptive-policy.prompt.ts` - proficiency and learner-specific policy
 - `flow.prompt.ts` - feature and session-specific coaching instructions
 - `general-conversation.prompt.ts` - general chat personality, phrase-pack tool policy, and optional structured suggested replies for action decisions The recent-moves nudge flags a run of questions, a repeated opener or an emoji on every reply, only when the pattern is in the history.
-- `natural-speech.prompt.ts` - how real people text, for any language: reply length, reactions, glue words, seams, and what makes AI chat sound like an assistant or therapist. Each language adds a pack in `src/domains/coaching/natural-speech/packs/` (glue words, minimal replies, texting habits, stiff-versus-natural rewrites, example chats). Against regression to the mean, the voice prompts rotate every three learner turns (`natural-speech/rotation.ts`): rule order, one of several phrasings per rule, which examples and one-word replies are shown, a spotlight of less obvious glue words, and the order of the move list. The seed is the conversation's first message and the learner turn count, so nothing is stored and a retried turn gets the same prompt; the frequency table never rotates. The Italian frequencies come from the Easy Italian transcripts measured for the Life game; the other packs are ranked from general knowledge. `node scripts/eval-l2-naturalness.mjs <label>` runs scripted chats through the real stack on dev and reports surface metrics (minimal replies, glue words per 100 words, assistant phrases, openers).
+- `natural-speech.prompt.ts` - how real people text, for any language: reply length, reactions, glue words, seams, and what makes AI chat sound like an assistant or therapist. Each language adds a pack in `convex/domains/coaching/natural_speech/packs/` (glue words, minimal replies, texting habits, stiff-versus-natural rewrites, example chats). Against regression to the mean, the voice prompts rotate every three learner turns (`natural_speech/rotation.ts`): rule order, one of several phrasings per rule, which examples and one-word replies are shown, a spotlight of less obvious glue words, and the order of the move list. The seed is the conversation's first message and the learner turn count, so nothing is stored and a retried turn gets the same prompt; the frequency table never rotates. The Italian frequencies come from the Easy Italian transcripts measured for the Life game; the other packs are ranked from general knowledge. `node scripts/eval-l2-naturalness.mjs <label>` runs scripted chats through the real stack on dev and reports surface metrics (minimal replies, glue words per 100 words, assistant phrases, openers).
 - `conversation-recall.prompt.ts` - relevant, source-backed excerpts from earlier ordinary General Conversations
 - `daily-mood.prompt.ts` - same-day, learner-reported mood modulation for General Conversation; the middle response injects no prompt
 - `quick-action.prompt.ts` - focused instructions for learner-invoked coach actions
 - `conversation-focus.prompt.ts` - reading and term focus context
 - `phrase-practice.prompt.ts` - shared in-chat teaching guidance for phrase cards and attached terms
 - `language-archetype.prompt.ts` - optional learner expression aspiration; added only to direct L2 turns, guided-learning dialogue, Plan with L2, and learner-invoked Production Assistance. Missing/cleared selections add no text. The stable foundation used by background reviews excludes it.
+- `learner-portrait.prompt.ts` - updating the Learner Portrait from a conversation; `learner-portrait-context.prompt.ts` adds the portrait to a reply
 - `stack.ts` - prompt assembly and development logging
 
 Surface-aware General Conversations reuse the shared identity, profile, and
 adaptive policy, then use
-`src/domains/l2-presence/prompts/surface-context.prompt.ts` as their activity
+`convex/domains/coaching/presence/prompts/surface-context.prompt.ts` as their activity
 layer. Product domains resolve their current Surface Context under
 `convex/domains/*/coach_context.ts`; the coaching domain formats that validated
 context rather than scraping UI state or accepting client-authored facts.
@@ -117,7 +118,7 @@ builder or operation.
 
 ## Vocabulary
 
-Phrase-pack search and generation policy is in `src/domains/vocabulary/prompts/phrase-pack.prompt.ts`.
+Phrase-pack search and generation policy is in `convex/domains/vocabulary/prompts/phrase-pack.prompt.ts`.
 
 Term preparation is in `convex/domains/vocabulary/prompts/`:
 
@@ -130,7 +131,7 @@ in `convex/platform/ai/service.ts`. The prompt receives the displayed meaning
 and context so valid alternatives are not deliberately used as distractors.
 
 Reviewed Italian teaching-reference corrections live in
-`src/domains/guided-learning/italian-authoring-review.json`. Apply them to the
+`convex/domains/guided_learning/italian-authoring-review.json`. Apply them to the
 generated authoring with
 `node scripts/generate-guided-learning-authoring.mjs --apply-italian-review`.
 The generation script also reapplies them after model generation.
@@ -141,7 +142,6 @@ Appointment reminder copy is in `convex/domains/coach_access/prompts/`:
 
 - `appointment-reminder.prompt.ts` - fact-bounded phrasing after deterministic reminder eligibility and posture selection
 
-## Partners
+## Production assistance
 
-- `convex/domains/practice_partners/prompts/partner.prompt.ts` - Partner biography, personal texting voice with examples, persona-preserving edits, and dated conversation policy. Creation saves an MBTI writing profile sampled from trait-compatible types, with variable axis strengths, then samples work, education, and adult age directions. GPT-6 Luna with high reasoning generates natural biographical prose. Friendship, romance, and colleague relationships have distinct setup and reply instructions. Replies use the saved profile, persona, user display name, local time, and full stored history as shared memory, with relationship familiarity inferred from actual exchanges. There is no compaction or separate memory or relationship state engine; recall is limited by model context capacity. Cosmetic edits retain the person and skip generation; trait edits preserve unaffected axes. Texts can show hesitation, disagreement, mood, slang, or affection without forced imperfections or question quotas. Texting rhythm does not schedule artificial delivery delays.
-- `convex/domains/coaching/prompts/production-assistance.prompt.ts` - private L2 Production Dock help for composing a message to a Partner.
+- `convex/domains/coaching/prompts/production-assistance.prompt.ts` - private L2 Production Dock help for composing a message in a chat with L2, a roleplay, or Learn with L2.

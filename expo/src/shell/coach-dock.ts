@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { Platform } from 'react-native';
-import type { L2Expression } from '@l2/platform/sensory/model';
+import type { L2Expression } from '@shared/sensory/model';
 import { useLayoutClass } from '@/theme/tokens';
 
 /**

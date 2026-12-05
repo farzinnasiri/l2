@@ -6,10 +6,10 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { AppState, Platform } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
-import { lifeGameReducer } from '@l2/domains/life-episode/game-engine';
-import type { LifeAvatar, LifeGameEvent, LifeGameState, LifeTurnResult } from '@l2/domains/life-episode/game-model';
-import type { LifeText, LifeWorldPack } from '@l2/domains/life-episode/world-pack';
-import { createWideEvent } from '@l2/platform/observability/wide-events';
+import { lifeGameReducer } from '@backend/domains/life_episode/game_engine';
+import type { LifeAvatar, LifeGameEvent, LifeGameState, LifeTurnResult } from '@backend/domains/life_episode/game_model';
+import type { LifeText, LifeWorldPack } from '@backend/domains/life_episode/world_pack';
+import { createWideEvent } from '@shared/observability/wide-events';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { lifeApi, localLifeDate, type LifeEngagement } from './life-api';

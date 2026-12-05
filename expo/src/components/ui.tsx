@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
-import type { SoundRole } from '@l2/platform/sensory/sensory-ui/config/sound-roles';
+import type { SoundRole } from '@/platform/sensory/sound-roles';
 import { useColors } from '@/theme/appearance';
 import { cssEasing, duration } from '@/theme/motion';
 import { control, radius, space, type } from '@/theme/tokens';

@@ -1,6 +1,6 @@
 "use node";
 
-import { learningContentLevel } from "../../../src/domains/learning-profile/proficiency";
+import { learningContentLevel } from "../../../shared/learning-profile/proficiency";
 import { v } from "convex/values";
 import { action, internalAction, type ActionCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
@@ -23,11 +23,11 @@ import {
   generateGuidedLearningTurn,
   GUIDED_LEARNING_TEACHING_PROMPT_VERSION,
 } from "../../platform/ai/guided_learning";
-import type { GuidedLearningMemoryContext, GuidedLearningRequest } from "../../../src/domains/guided-learning/model";
+import type { GuidedLearningMemoryContext, GuidedLearningRequest } from "./model";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
-import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
-import { buildStableCoachContext } from "../../../src/domains/coaching/prompts/stack";
+import { LANGUAGES } from "../../../shared/learning-profile/languages";
+import { buildStableCoachContext } from "../coaching/prompts/stack";
 import { generateGuidedLearningReview } from "./prompts/review.prompt";
 import {
   generateGuidedLearningLessonNotes,
@@ -37,14 +37,14 @@ import {
   generateScopedGuidedLearningReview,
   GUIDED_LEARNING_REVIEW_PROMPT_VERSION,
 } from "./scoped_review";
-import { findLanguageEssentialTopic } from "../../../src/domains/guided-learning/essentials-catalog";
+import { findLanguageEssentialTopic } from "./essentials_catalog";
 import { communicationTopic } from "./communication_topic";
-import { guidedLearningTurnBudget } from "../../../src/domains/guided-learning/policy";
+import { guidedLearningTurnBudget } from "./policy";
 import {
   assertValidGuidedLearningTopic,
   guidedLearningTopicRequiresAudio,
   resolveGuidedLearningTopicEvidence,
-} from "../../../src/domains/guided-learning/topic";
+} from "./topic";
 
 function memoryContext(memory: Doc<"guidedLearningMemories"> | null): GuidedLearningMemoryContext | undefined {
   if (!memory) return undefined;

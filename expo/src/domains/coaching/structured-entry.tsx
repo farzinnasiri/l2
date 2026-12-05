@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Label, Waiting } from '@/components/ui';
-import { resolveCoachLearningActivityEntry } from '@l2/domains/coaching/learning-activity-entry';
+import { resolveCoachLearningActivityEntry } from '@/domains/coaching/learning-activity-entry';
 import { structuredEnabled, structuredError, structuredMode, type ActivityEntry, type Availability, type CoachProfile, type SpeakingAvailability } from './structured-model';
 import { StructuredSetup } from './structured-setup';
 import { SpeakingSetup } from './structured-speaking';

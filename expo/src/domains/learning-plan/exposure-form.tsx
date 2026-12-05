@@ -10,13 +10,13 @@ import { Button, Field, Label, useColors } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
 import { motionTiming } from '@/theme/motion';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
-import { LANGUAGES } from '@l2/domains/learning-profile/languages';
+import { LANGUAGES } from '@shared/learning-profile/languages';
 import {
   COMPREHENSION_LEVELS, EXPOSURE_ATTENTION_MODES, EXPOSURE_SOURCES, EXPOSURE_SUBTITLE_MODES, EXPOSURE_TOPICS,
   effectiveExposureMinutes, formatExposureDuration, type ComprehensionLevel, type ExposureAttentionMode, type ExposureSource, type ExposureSubtitleMode,
-} from '@l2/domains/learning-plan/exposure';
-import { durationIndexForMinutes, durationMinutesAtIndex } from '@l2/domains/learning-plan/duration-options';
-import { localDateContext } from '@l2/platform/local-date';
+} from '@backend/domains/learning_plan/exposure';
+import { durationIndexForMinutes, durationMinutesAtIndex } from '@/domains/learning-plan/duration-options';
+import { localDateContext } from '@/platform/local-date';
 import type { LearningOverview } from './learning-progress';
 import { ProgressMeter } from './learning-progress';
 import { ExposureDuration } from './exposure-duration';

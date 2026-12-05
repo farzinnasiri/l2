@@ -6,9 +6,9 @@ import { boundedText } from "../../platform/ai/access";
 import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { recordLearnerOutcome } from "../learner_state/outcomes";
 import { recordActivityEvidence } from "../learning_plan/activity_evidence";
-import { FEATURES } from "../../../src/constants/features";
-import { createLifeGame, learnerDaySeed, lifeGameReducer, missionPermissionsFor } from "../../../src/domains/life-episode/game-engine";
-import type { LifeDialogueSession, LifeGameState, LifeTurnResult } from "../../../src/domains/life-episode/game-model";
+import { FEATURES } from "../../platform/features";
+import { createLifeGame, learnerDaySeed, lifeGameReducer, missionPermissionsFor } from "./game_engine";
+import type { LifeDialogueSession, LifeGameState, LifeTurnResult } from "./game_model";
 import {
   checkpointEvents, creditedCheckpointSeconds, engagementDate, findSave, lifeLanguageBattery, readSave,
   recordEngagement, replayCheckpoint, requireLifePack, requireVersion, todayEngagement,

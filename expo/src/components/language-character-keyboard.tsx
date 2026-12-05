@@ -1,8 +1,8 @@
 import { useRef, useState, type ComponentRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { ArrowBigUp, Keyboard, X } from "lucide-react-native";
-import { SPECIAL_CHARACTERS } from "@l2/domains/learning-profile/language-characters";
-import type { LanguageCode } from "@l2/domains/learning-profile/languages";
+import { SPECIAL_CHARACTERS } from "@/domains/learning-profile/language-characters";
+import type { LanguageCode } from "@shared/learning-profile/languages";
 import { IconButton, Label, useColors } from "./ui";
 import { Sheet, type SheetAnchor } from "./sheet";
 

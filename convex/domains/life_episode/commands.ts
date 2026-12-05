@@ -7,10 +7,10 @@ import { collectActivityHistory } from "../learning_plan/activity_history";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { invalidateCoachBrief } from "../coaching/briefs";
 import { calculateLanguageBattery } from "../learner_state/battery";
-import { lifeGameReducer } from "../../../src/domains/life-episode/game-engine";
-import type { LifeGameState } from "../../../src/domains/life-episode/game-model";
-import { LIFE_WORLD_PACKS, lifeWorldPackById } from "../../../src/domains/life-episode/packs";
-import type { LifeWorldPack } from "../../../src/domains/life-episode/world-pack";
+import { lifeGameReducer } from "./game_engine";
+import type { LifeGameState } from "./game_model";
+import { LIFE_WORLD_PACKS, lifeWorldPackById } from "./packs";
+import type { LifeWorldPack } from "./world_pack";
 
 type ReadCtx = QueryCtx | MutationCtx;
 const MAX_TICK_MS = 60_000;

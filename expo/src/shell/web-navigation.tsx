@@ -20,7 +20,7 @@ import { SidebarHistory } from './sidebar-history';
 import { LanguageProfileSwitcher } from '@/domains/learning-profile/language-profile-switcher';
 import { setSidebarCollapsed, useSidebarCollapsed } from './sidebar-state';
 
-const mark = require('../../../public/brand/l2-face-smile-transparent.svg');
+const mark = require('../../assets/brand/l2-face-smile-transparent.svg');
 
 /**
  * A real link (so it can open in a new tab) that navigates in place on a

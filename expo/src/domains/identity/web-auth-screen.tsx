@@ -5,7 +5,7 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
 import { Waiting } from '@/components/ui';
 import { authDestination } from '@/shell/return-destination';
 import { useColors } from '@/theme/appearance';
-import { AuthShell, L2_AUTH_APPEARANCE } from '@l2/domains/identity/ui/auth-shell';
+import { AuthShell, L2_AUTH_APPEARANCE } from '@/domains/identity/auth-shell';
 
 export function WebAuthScreen({ signup = false }: { signup?: boolean }) {
   const { isLoaded, isSignedIn } = useAuth();
@@ -35,7 +35,7 @@ export function WebAuthScreen({ signup = false }: { signup?: boolean }) {
     '--auth-title-font': 'Inter-Bold',
   } as const;
   const homeLink = <a href="/" aria-label="L2 home">
-    <Image source={require('../../../../public/brand/l2-face-smile-transparent.svg')} alt="L2" style={{ width: 56, height: 56 }} />
+    <Image source={require('../../../assets/brand/l2-face-smile-transparent.svg')} alt="L2" style={{ width: 56, height: 56 }} />
   </a>;
 
   return <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>

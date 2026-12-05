@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { languageArchetypePrompt } from "@/domains/coaching/prompts/language-archetype.prompt";
-import { buildStableCoachContext, logCoachPromptStack, type CoachPromptMessage } from "@/domains/coaching/prompts/stack";
-import type { CoachProfile } from "@/domains/coaching/model-runtime";
+import { languageArchetypePrompt } from "../../domains/coaching/prompts/language-archetype.prompt";
+import { buildStableCoachContext, logCoachPromptStack, type CoachPromptMessage } from "../../domains/coaching/prompts/stack";
+import type { CoachProfile } from "../../domains/coaching/model_runtime";
 import { structuredOutput } from "./service";
 import {
   GUIDED_LEARNING_HARD_TURN_LIMIT,
@@ -9,8 +9,8 @@ import {
   GUIDED_LEARNING_SOFT_TURN_TARGET,
   guidedLearningSegmentLimit,
   guidedLearningTurnBudget,
-} from "@/domains/guided-learning/policy";
-import { formatTeachingBrief } from "@/domains/guided-learning/curriculum";
+} from "../../domains/guided_learning/policy";
+import { formatTeachingBrief } from "../../domains/guided_learning/curriculum";
 import { GUIDED_LEARNING_SESSION_PROMPT } from "../../domains/guided_learning/prompts/session.prompt";
 import { GUIDED_LEARNING_LESSON_PROMPT } from "../../domains/guided_learning/prompts/lesson.prompt";
 import { GUIDED_LEARNING_PRACTICE_PROMPT } from "../../domains/guided_learning/prompts/practice.prompt";
@@ -23,7 +23,7 @@ import type {
   GuidedLearningRequest,
   GuidedLearningSupport,
   GuidedLearningTurn,
-} from "@/domains/guided-learning/model";
+} from "../../domains/guided_learning/model";
 
 export const guidedLearningTurnSchema = z.object({
   message: z.string().min(1),

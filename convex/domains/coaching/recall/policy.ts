@@ -1,4 +1,4 @@
-import { CONVERSATION_RECALL_LIMITS } from "../../../../src/domains/coaching/policy";
+import { CONVERSATION_RECALL_LIMITS } from "../policy";
 
 const SEARCH_STOP_WORDS = new Set([
   "about", "after", "again", "also", "and", "are", "but", "can", "did", "does", "for", "from", "have", "hello", "hey", "hi", "how", "into", "just", "like", "now", "said", "say", "tell", "that", "the", "then", "there", "they", "this", "was", "what", "when", "where", "which", "who", "why", "with", "would", "you", "your",

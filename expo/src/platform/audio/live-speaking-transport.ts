@@ -2,7 +2,7 @@ import { AudioModule } from 'expo-audio';
 import { randomUUID } from 'expo-crypto';
 import { AppState } from 'react-native';
 import type { MediaStream, RTCPeerConnection } from 'react-native-webrtc';
-import type { OpenAILiveBrowserEvent } from '@l2/platform/audio/openai-live-webrtc';
+import type { OpenAILiveBrowserEvent } from '@/platform/audio/openai-live-webrtc';
 import { speakingUnavailable, type PrepareLiveSpeaking } from './live-speaking-contract';
 
 function waitForIce(connection: RTCPeerConnection, signal: AbortSignal) {

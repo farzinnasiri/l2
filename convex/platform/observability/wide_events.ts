@@ -1,9 +1,9 @@
 import { internal } from "../../_generated/api";
 import type { ActionCtx, MutationCtx } from "../../_generated/server";
 import { env } from "../../_generated/server";
-import { WideEventBuilder } from "../../../src/platform/observability/wide-events/builder";
-import type { WideEventType } from "../../../src/platform/observability/wide-events/types";
-import { safeWideEventProperties } from "../../../src/platform/observability/wide-events/privacy";
+import { WideEventBuilder } from "../../../shared/observability/wide-events/builder";
+import type { WideEventType } from "../../../shared/observability/wide-events/types";
+import { safeWideEventProperties } from "../../../shared/observability/wide-events/privacy";
 
 type EventContext = ActionCtx | MutationCtx;
 type EventProperty = string | number | boolean | string[];

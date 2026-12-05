@@ -1,4 +1,4 @@
-import type { LifePoint, LifeRect, LifeWorldPack } from '@l2/domains/life-episode/world-pack';
+import type { LifePoint, LifeRect, LifeWorldPack } from '@backend/domains/life_episode/world_pack';
 import { atlasCrop } from './life-world-model';
 
 export type Facing = 'north' | 'east' | 'south' | 'west';

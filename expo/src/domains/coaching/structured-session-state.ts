@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { runWithOneTransientRetry } from '@l2/domains/coaching/client/transient-action-retry';
-import type { SceneDescriptionQuickAction } from '@l2/domains/coaching/quick-actions';
+import { runWithOneTransientRetry } from '@/domains/coaching/transient-action-retry';
+import type { SceneDescriptionQuickAction } from '@/domains/coaching/quick-actions';
 import { newClientTurnId } from './use-coach-conversation';
 import { structuredError } from './structured-model';
 

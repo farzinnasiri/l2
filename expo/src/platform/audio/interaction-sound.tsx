@@ -2,25 +2,25 @@ import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { Platform } from 'react-native';
-import { L2_SOUND_CATEGORIES, L2_SOUND_NAMES, L2_SOUND_VOLUME } from '@l2/platform/sensory/sensory-ui/config/l2-pack';
-import { parseRole, type SoundRole } from '@l2/platform/sensory/sensory-ui/config/sound-roles';
-import { decodeAudioData, playSound, type SoundPlayback } from '@l2/platform/sensory/sensory-ui/config/engine';
+import { L2_SOUND_CATEGORIES, L2_SOUND_NAMES, L2_SOUND_VOLUME } from '@/platform/sensory/l2-pack';
+import { parseRole, type SoundRole } from '@/platform/sensory/sound-roles';
+import { decodeAudioData, playSound, type SoundPlayback } from '@/platform/sensory/engine';
 
 // Metro resolves packaged media from literal imports.
 const assets: Record<(typeof L2_SOUND_NAMES)[SoundRole], string | number> = {
-  tap_01: require('../../../../public/sounds/snd01/tap_01.mp3') as string | number,
-  tap_02: require('../../../../public/sounds/snd01/tap_02.mp3') as string | number,
-  toggle_on: require('../../../../public/sounds/snd01/toggle_on.mp3') as string | number,
-  select: require('../../../../public/sounds/snd01/select.mp3') as string | number,
-  transition_up: require('../../../../public/sounds/snd01/transition_up.mp3') as string | number,
-  transition_down: require('../../../../public/sounds/snd01/transition_down.mp3') as string | number,
-  swipe_01: require('../../../../public/sounds/snd01/swipe_01.mp3') as string | number,
-  swipe_02: require('../../../../public/sounds/snd01/swipe_02.mp3') as string | number,
-  tap_03: require('../../../../public/sounds/snd01/tap_03.mp3') as string | number,
-  notification: require('../../../../public/sounds/snd01/notification.mp3') as string | number,
-  caution: require('../../../../public/sounds/snd01/caution.mp3') as string | number,
-  disabled: require('../../../../public/sounds/snd01/disabled.mp3') as string | number,
-  celebration: require('../../../../public/sounds/snd01/celebration.mp3') as string | number,
+  tap_01: require('../../../assets/sounds/snd01/tap_01.mp3') as string | number,
+  tap_02: require('../../../assets/sounds/snd01/tap_02.mp3') as string | number,
+  toggle_on: require('../../../assets/sounds/snd01/toggle_on.mp3') as string | number,
+  select: require('../../../assets/sounds/snd01/select.mp3') as string | number,
+  transition_up: require('../../../assets/sounds/snd01/transition_up.mp3') as string | number,
+  transition_down: require('../../../assets/sounds/snd01/transition_down.mp3') as string | number,
+  swipe_01: require('../../../assets/sounds/snd01/swipe_01.mp3') as string | number,
+  swipe_02: require('../../../assets/sounds/snd01/swipe_02.mp3') as string | number,
+  tap_03: require('../../../assets/sounds/snd01/tap_03.mp3') as string | number,
+  notification: require('../../../assets/sounds/snd01/notification.mp3') as string | number,
+  caution: require('../../../assets/sounds/snd01/caution.mp3') as string | number,
+  disabled: require('../../../assets/sounds/snd01/disabled.mp3') as string | number,
+  celebration: require('../../../assets/sounds/snd01/celebration.mp3') as string | number,
 };
 
 /**

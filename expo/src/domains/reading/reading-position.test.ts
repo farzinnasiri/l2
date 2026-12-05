@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ReadingParagraph } from "@l2/domains/reading/model";
+import type { ReadingParagraph } from "@backend/domains/reading/model";
 import { readingPassages, resumeSentenceIndex, sentenceProgress } from "./reading-position";
 
 function paragraph(index: number, texts: string[]): ReadingParagraph {

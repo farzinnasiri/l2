@@ -1,5 +1,5 @@
 import { useQuery } from 'convex/react';
-import { FEATURES } from '@l2/constants/features';
+import { FEATURES } from '@backend/platform/features';
 import { api } from '@backend/_generated/api';
 import { useL2 } from './l2-provider';
 

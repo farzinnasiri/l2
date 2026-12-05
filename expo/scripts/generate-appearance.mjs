@@ -1,8 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const root = new URL('../../', import.meta.url);
-const paper = readFileSync(new URL('src/platform/browser/paper-colors.css', root), 'utf8');
-const global = readFileSync(new URL('src/app/globals.css', root), 'utf8');
+const theme = new URL('../src/theme/', import.meta.url);
+const paper = readFileSync(new URL('paper-colors.css', theme), 'utf8');
+const global = readFileSync(new URL('appearance-tokens.css', theme), 'utf8');
 const destination = new URL('../src/theme/appearance-tokens.ts', import.meta.url);
 
 const roles = {

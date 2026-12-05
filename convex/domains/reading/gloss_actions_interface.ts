@@ -8,7 +8,7 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { boundedText, requireAiAccess } from "../../platform/ai/access";
 import { getContextAwareMeaning } from "../../platform/ai/service";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
-import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
+import { LANGUAGES } from "../../../shared/learning-profile/languages";
 
 function selectionKey(selectedText: string, contextSentence: string) {
   const normalized = `${selectedText.toLocaleLowerCase()}\n${contextSentence.toLocaleLowerCase()}`

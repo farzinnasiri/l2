@@ -1,12 +1,12 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
-import { BASE_ACCESS_PLAN_KEY } from "../../../src/domains/coach-access/config";
+import { SAFE_COACH_POLICY } from "./coach_policy";
+import { BASE_ACCESS_PLAN_KEY } from "./config";
 import type {
   CoachEntitlement,
   CoachPolicySettings,
-} from "../../../src/domains/coach-access/model";
+} from "./model";
 import {
   activePolicy,
   normalizeCoachPolicy,

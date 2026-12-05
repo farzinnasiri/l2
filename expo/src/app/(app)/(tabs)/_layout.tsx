@@ -1,5 +1,5 @@
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
-import { FEATURES } from '@l2/constants/features';
+import { FEATURES } from '@backend/platform/features';
 import { useColors } from '@/components/ui';
 import { tabs } from '@/shell/navigation';
 import { useUnreadReadings } from '@/shell/use-unread-readings';

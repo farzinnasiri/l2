@@ -158,7 +158,7 @@ export function AuthScreen({ signup = false }: { signup?: boolean }) {
           <View style={styles.column}>
             <Pressable accessibilityRole="link" accessibilityLabel="L2 home" disabled={busy} onPress={() => router.replace('/')}
               style={styles.brand}>
-              <Image alt="" accessible={false} source={require('../../../../public/brand/l2-face-smile-transparent.svg')} style={styles.mark} />
+              <Image alt="" accessible={false} source={require('../../../assets/brand/l2-face-smile-transparent.svg')} style={styles.mark} />
             </Pressable>
             <View style={styles.heading}>
               <Label variant="title" style={styles.title}>{title}</Label>

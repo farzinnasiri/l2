@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { structuredOutput, webSearchTextOutput } from "./service";
-import { clampPhrasePackCount, type PhrasePack } from "../../../src/domains/vocabulary/phrase-pack";
-import { normalizeTermLabel } from "../../../src/domains/vocabulary/labels";
-import type { LanguageCode } from "../../../src/domains/learning-profile/languages";
-import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
-import { phrasePackPrompt, phrasePackSearchPrompt } from "../../../src/domains/vocabulary/prompts/phrase-pack.prompt";
+import { clampPhrasePackCount, type PhrasePack } from "../../domains/vocabulary/phrase_pack";
+import { normalizeTermLabel } from "../../../shared/vocabulary/labels";
+import type { LanguageCode } from "../../../shared/learning-profile/languages";
+import { LANGUAGES } from "../../../shared/learning-profile/languages";
+import { phrasePackPrompt, phrasePackSearchPrompt } from "../../domains/vocabulary/prompts/phrase-pack.prompt";
 
 const SEARCH_COUNTRY: Record<LanguageCode, { country: string; timezone: string }> = {
   it: { country: "IT", timezone: "Europe/Rome" },

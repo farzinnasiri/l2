@@ -5,11 +5,11 @@ import { createContext, useContext, useEffect, useLayoutEffect, useState, type R
 import { Platform } from 'react-native';
 import { useSystemColorScheme } from '@/theme/color-scheme';
 import { api } from '@backend/_generated/api';
-import type { LanguageCode } from '@l2/domains/learning-profile/languages';
+import type { LanguageCode } from '@shared/learning-profile/languages';
 import { ExaminationDrafts } from '@/domains/assessment/examination-drafts';
 import { InteractionSoundProvider } from '@/platform/audio/interaction-sound';
 import { type Appearance, ColorsContext, palette } from '@/theme/appearance';
-import { DEFAULT_THEME_COLOR, isThemeColor, type ThemeColor } from '@l2/platform/browser/theme-colors';
+import { DEFAULT_THEME_COLOR, isThemeColor, type ThemeColor } from '@/platform/browser/theme-colors';
 import { syncBrowserAppearance } from '@/theme/browser-appearance';
 
 type Profile = NonNullable<FunctionReturnType<typeof api.domains.learning_profile.interface.getActive>>;

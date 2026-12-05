@@ -1,14 +1,14 @@
 import type { ApiFromModules } from "convex/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { api } from "../../_generated/api";
 import { structuredOutput } from "../../platform/ai/service";
 import { TEST_LOCAL_DATE, TEST_NOW } from "../../platform/testing/test_clock.fixture";
 import { createCoachAccessFixture } from "../coach_access/access_claims.fixture";
 import { resolveCoachSurfaceContext } from "../coaching/surface_context";
-import { createWorldNavigation } from "../../../src/domains/life-episode/navigation";
-import { italianWorld as pack } from "../../../src/domains/life-episode/packs/italian-world";
-import type { LifeGameEvent, LifeGameState, LifeTurnResult } from "../../../src/domains/life-episode/game-model";
+import { createWorldNavigation } from "./navigation";
+import { italianWorld as pack } from "./packs/italian_world";
+import type { LifeGameEvent, LifeGameState, LifeTurnResult } from "./game_model";
 
 vi.mock("../../platform/ai/service", () => ({ structuredOutput: vi.fn() }));
 

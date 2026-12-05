@@ -4,7 +4,7 @@ import {
   readingLabDifficultyValidator,
   readingLabLengthValidator,
 } from "../../schemaValidators";
-import { stableScore } from "../../../src/domains/reading/lab/random";
+import { stableScore } from "./lab/random";
 import type { Doc } from "../../_generated/dataModel";
 
 const READING_SEED_POOL_LIMIT = 200;

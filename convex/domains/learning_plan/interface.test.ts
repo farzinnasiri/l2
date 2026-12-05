@@ -2,7 +2,7 @@
 
 import { convexTest } from "convex-test";
 import { describe, expect, it } from "vitest";
-import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
+import { SAFE_COACH_POLICY } from "../coach_access/coach_policy";
 import { api } from "../../_generated/api";
 import schema from "../../schema";
 import { LEARNING_PLAN_POLICY_VERSION } from "./policy";

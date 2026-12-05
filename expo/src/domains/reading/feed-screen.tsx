@@ -7,10 +7,10 @@ import Animated, { FadeIn, FadeOut, FadeOutLeft, LinearTransition, ReduceMotion,
 
 import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
-import { READING_CONFIG } from "@l2/domains/reading/config";
-import { readingFromDoc } from "@l2/domains/reading/client/projections";
-import { resolveAdaptivePhrase, type AdaptiveCopyId } from "@l2/domains/learning-profile/adaptive-copy";
-import { FEATURES } from "@l2/constants/features";
+import { READING_CONFIG } from "@backend/domains/reading/config";
+import { readingFromDoc } from "@/domains/reading/projections";
+import { resolveAdaptivePhrase, type AdaptiveCopyId } from "@/domains/learning-profile/adaptive-copy";
+import { FEATURES } from "@backend/platform/features";
 
 import { Button, Card, HeaderButton, Label, Screen, useColors } from "@/components/ui";
 import { CollectionPaper } from "@/components/collection-header";

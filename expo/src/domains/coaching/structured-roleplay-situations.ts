@@ -1,5 +1,5 @@
 import type { Doc } from '@backend/_generated/dataModel';
-import type { SituationBucketSeed, SituationSeed } from '@l2/domains/roleplay/surprise-situations';
+import type { SituationBucketSeed, SituationSeed } from '@backend/domains/roleplay/surprise_situations';
 
 export type RoleplayChannel = NonNullable<Doc<'roleplaySessions'>['channel']>;
 export type RoleplayExerciseRef = Doc<'roleplaySessions'>['exerciseRef'];

@@ -11,7 +11,7 @@ import {
   COMMITMENT_NARRATION_DIRECTION,
   COMMITMENT_NARRATION_VERSION,
   COMMITMENT_NARRATION_VOICE,
-} from "../../../src/domains/learning-profile/commitment-narration";
+} from "./commitment_narration";
 
 const generateAll = action({
   args: { replace: v.optional(v.boolean()) },

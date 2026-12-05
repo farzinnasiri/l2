@@ -1,4 +1,4 @@
-import type { OpenAILiveBrowserEvent, OpenAILiveTransport } from '@l2/platform/audio/openai-live-webrtc';
+import type { OpenAILiveBrowserEvent, OpenAILiveTransport } from '@/platform/audio/openai-live-webrtc';
 
 export type LiveSpeakingOptions = {
   signal: AbortSignal;

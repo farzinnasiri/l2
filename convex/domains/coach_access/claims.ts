@@ -2,7 +2,7 @@ import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { coachCapabilityDefinition } from "./capabilities";
-import type { CoachCapability } from "../../../src/domains/coach-access/model";
+import type { CoachCapability } from "./model";
 
 type Claim = Doc<"coachAccessClaims">;
 

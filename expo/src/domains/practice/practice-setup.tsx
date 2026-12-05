@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, { FadeIn, ReduceMotion, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 import { Brain, ChevronLeft, ChevronRight, Clock, Dices, Route, Sparkles } from "lucide-react-native";
-import { PRACTICE_MODES, type PracticeMode, type PracticeScope } from "@l2/domains/practice/config";
+import { PRACTICE_MODES, type PracticeMode, type PracticeScope } from "@/domains/practice/config";
 import { Card, IconButton, Label, useColors } from "@/components/ui";
 import { CollectionPaper } from "@/components/collection-header";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";

@@ -5,7 +5,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Platform } from 'react-native';
 import { api } from '@backend/_generated/api';
-import { LANGUAGES, type LanguageCode } from '@l2/domains/learning-profile/languages';
+import { LANGUAGES, type LanguageCode } from '@shared/learning-profile/languages';
 import { speechWav } from '@/domains/vocabulary/speech-wav';
 import { setLearningAudioMode } from '@/platform/audio/foreground-mode';
 

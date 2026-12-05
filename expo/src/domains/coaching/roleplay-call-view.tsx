@@ -10,8 +10,8 @@ import { Button, Card, Label, useColors } from '@/components/ui';
 import { loadSpeech, speechWav } from '@/domains/vocabulary/speech-wav';
 import { setLearningAudioMode } from '@/platform/audio/foreground-mode';
 import { useL2 } from '@/shell/l2-provider';
-import { LANGUAGES, type LanguageCode } from '@l2/domains/learning-profile/languages';
-import { DEFAULT_VOICE } from '@l2/platform/audio/tts-config';
+import { LANGUAGES, type LanguageCode } from '@shared/learning-profile/languages';
+import { DEFAULT_VOICE } from '@/platform/audio/tts-config';
 import { CoachDictation } from './coach-dictation';
 import { RoleplayComposer, RoleplayGoals, roleplayContact, roleplayRepair, styles, supportOptions,
   type RoleplayChannelProps, type RoleplayTurnEvidence } from './structured-ui';

@@ -3,11 +3,11 @@
 import { v } from "convex/values";
 import { internalAction } from "../../../_generated/server";
 import { generateCoachReply } from "../reply";
-import type { CoachMessage } from "../../../../src/domains/coaching/model";
-import type { CoachProfile } from "../../../../src/domains/coaching/model-runtime";
-import { NATURALNESS_SCENARIOS } from "../../../../src/domains/coaching/natural-speech/eval-scenarios";
-import { naturalSpeechPack } from "../../../../src/domains/coaching/natural-speech/packs";
-import { naturalnessReport } from "../../../../src/domains/coaching/natural-speech/metrics";
+import type { CoachMessage } from "../model";
+import type { CoachProfile } from "../model_runtime";
+import { NATURALNESS_SCENARIOS } from "../natural_speech/eval_scenarios";
+import { naturalSpeechPack } from "../natural_speech/packs";
+import { naturalnessReport } from "../natural_speech/metrics";
 
 /** A synthetic learner: only the fields the conversation prompts read. Nothing is stored. */
 function evalProfile(proficiencyLevel: number, learningLanguage: string) {

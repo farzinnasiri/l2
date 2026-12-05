@@ -3,7 +3,7 @@ import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from
 import type { Doc, Id } from "../../_generated/dataModel";
 import { l2ExpressionValidator } from "../../schemaValidators";
 import { markCoachResultPersisted } from "../coach_access/claims";
-import { CONVERSATION_FOCUS_LIMITS } from "../../../src/domains/coaching/policy";
+import { CONVERSATION_FOCUS_LIMITS } from "./policy";
 import {
   withOpeningStatus,
 } from "./focus";

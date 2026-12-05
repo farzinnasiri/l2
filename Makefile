@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help install dev dev-client lint test typecheck check build \
+.PHONY: help install dev dev-client lint boundaries test typecheck check build \
 	build-ios-dev build-ios-sim build-ios-preview build-ios-beta submit-beta \
 	build-ios-release submit-release submit-build builds credentials
 
@@ -22,16 +22,20 @@ dev-client: ## The same, for L2 Dev (the development build) on your iPhone
 
 # --- Quality --------------------------------------------------------------
 
-lint: ## Lint the repository root
+lint: ## Lint the backend, shared folder and Expo app
 	pnpm run lint
 
 test: ## Run all unit tests (root, Convex and Expo)
 	pnpm test
 
-typecheck: ## Type check the Expo app and its generated appearance
+typecheck: ## Type check the backend, the shared folder, the Expo app and its generated appearance
+	pnpm run typecheck
 	cd expo && pnpm check
 
-check: typecheck test ## Type check and test, as CI does
+boundaries: ## Check the convex/shared/expo import boundaries
+	pnpm run lint:boundaries
+
+check: typecheck boundaries test ## Type check, boundaries and tests, as CI does
 
 build: ## Export the Expo web app into expo/dist/web
 	cd expo && pnpm build:web

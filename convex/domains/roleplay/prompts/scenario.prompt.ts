@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
+import { PROFICIENCY_LEVELS } from "../../learning_profile/profile_options";
 import { structuredOutput } from "../../../platform/ai/service";
-import type { CoachProfile } from "@/domains/coaching/model-runtime";
-import type { RoleplayCastMode, RoleplayDifficulty, RoleplayPressure, RoleplayScenario } from "@/domains/roleplay/model";
-import type { LearningTarget } from "@/domains/guided-learning/learning-target";
-import { isLanguageCode, LANGUAGES } from "@/domains/learning-profile/languages";
+import type { CoachProfile } from "../../coaching/model_runtime";
+import type { RoleplayCastMode, RoleplayDifficulty, RoleplayPressure, RoleplayScenario } from "../model";
+import type { LearningTarget } from "../../guided_learning/learning_target";
+import { isLanguageCode, LANGUAGES } from "../../../../shared/learning-profile/languages";
 import type { Doc } from "../../../_generated/dataModel";
 import { roleplayParticipantIdentity } from "./participant.prompt";
 

@@ -10,18 +10,28 @@ import {
   clampChallengeLevel,
   shouldCompleteGuidedLearning,
   guidedLearningTurnBudget,
-} from "../../../src/domains/guided-learning/policy";
-import { customLearningTarget } from "../../../src/domains/guided-learning/learning-target-catalog";
-import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
+} from "./policy";
+import type { CoachProfile } from "../coaching/model_runtime";
 import { buildGuidedLearningPrompt } from "../../platform/ai/guided_learning";
+import type { LearningTarget } from "./learning_target";
+
+function customLearningTarget(label: string): LearningTarget {
+  return {
+    id: "custom",
+    categoryId: "custom",
+    label,
+    outcome: `Use ${label} accurately and naturally across more than one real context.`,
+    strategy: "communication",
+  };
+}
 import { buildGuidedLearningReviewInstructions } from "./prompts/review.prompt";
-import { findLanguageEssentialTopic, LANGUAGE_ESSENTIAL_TOPICS } from "../../../src/domains/guided-learning/essentials-catalog";
-import type { GuidedLearningRequest } from "../../../src/domains/guided-learning/model";
+import { findLanguageEssentialTopic, LANGUAGE_ESSENTIAL_TOPICS } from "./essentials_catalog";
+import type { GuidedLearningRequest } from "./model";
 import {
   assertValidGuidedLearningTopic,
   guidedLearningTopicRequiresAudio,
   resolveGuidedLearningTopicEvidence,
-} from "../../../src/domains/guided-learning/topic";
+} from "./topic";
 import { computePracticeReviewDecision } from "./scoped_review";
 
 const modules = import.meta.glob("/convex/**/*.*s");

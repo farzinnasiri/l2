@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { FEATURES } from '@l2/constants/features';
+import { FEATURES } from '@backend/platform/features';
 import { useColors } from '@/components/ui';
 import { tabs, type TabName } from '@/shell/navigation';
 import { WebTabBar } from '@/shell/web-navigation';

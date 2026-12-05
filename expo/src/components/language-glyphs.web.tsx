@@ -1,4 +1,4 @@
-import { LanguageGlyphBackground } from "@l2/components/language-glyph-background";
+import { LanguageGlyphBackground } from "@/components/language-glyph-background";
 import { useColors } from "./ui";
 
 /**

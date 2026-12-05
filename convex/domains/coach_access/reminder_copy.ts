@@ -1,4 +1,4 @@
-import { LANGUAGES, type LanguageCode } from "../../../src/domains/learning-profile/languages";
+import { LANGUAGES, type LanguageCode } from "../../../shared/learning-profile/languages";
 import type { CoachEmailKind } from "./reminder_policy";
 
 export type AppointmentEmailCopy = {

@@ -25,7 +25,7 @@ import {
   SCENE_DESCRIPTION_MINIMUM_TURNS,
   advanceSceneDescriptionSession,
   canFinishSceneDescription,
-} from "../../../src/domains/scene-description/policy";
+} from "./policy";
 import { requireOwnedSceneDescriptionSession } from "./sessions";
 
 type SceneCompletionReason = "learner" | "coach" | "maximum_turns";

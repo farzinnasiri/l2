@@ -1,6 +1,6 @@
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import type { Doc } from "../../_generated/dataModel";
-import type { TrainingRhythm } from "../../../src/domains/learning-profile/model";
+import type { TrainingRhythm } from "../learning_profile/model";
 import type { LearningPlanState } from "../learning_plan/state";
 import type {
   LearnerStateSnapshot,

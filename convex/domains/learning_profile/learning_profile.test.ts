@@ -2,8 +2,8 @@
 
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FEATURES } from "../../../src/constants/features";
-import { defaultCoachSchedule } from "../../../src/domains/coach-access/policy";
+import { FEATURES } from "../../platform/features";
+import { defaultCoachSchedule } from "../coach_access/coach_policy";
 import { localDateAt } from "../../platform/time/local_calendar";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";

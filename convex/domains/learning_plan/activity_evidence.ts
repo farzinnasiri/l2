@@ -1,6 +1,6 @@
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
-import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
+import type { ActivityFamily } from "./model";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { liveLearningPlanActivities } from "./activities";
 import {
@@ -13,7 +13,7 @@ import { localDateAt } from "../../platform/time/local_calendar";
 import { reconcileLearningPlanStatus } from "./plan_status";
 import { recordPreferenceSignal } from "./preferences";
 import { invalidateCoachBrief } from "../coaching/briefs";
-import { isLockInActivity } from "../../../src/domains/challenges/lock-in";
+import { isLockInActivity } from "./challenges/lock_in";
 import { recordLockInPartDone } from "./lock_in";
 
 type EvidenceAttribution = Doc<"activityEvidence">["attribution"];

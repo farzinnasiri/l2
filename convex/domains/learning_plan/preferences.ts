@@ -1,6 +1,6 @@
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
+import type { ActivityFamily } from "./model";
 import {
   learningActivityKey,
   type ActivityEvidenceLaunchKind,

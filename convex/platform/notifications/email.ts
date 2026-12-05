@@ -2,7 +2,7 @@ import { Resend } from "@convex-dev/resend";
 import { components } from "../../_generated/api";
 import { env, type MutationCtx } from "../../_generated/server";
 import type { Id } from "../../_generated/dataModel";
-import type { LanguageCode } from "../../../src/domains/learning-profile/languages";
+import type { LanguageCode } from "../../../shared/learning-profile/languages";
 import type { AppointmentEmailCopy } from "../../domains/coach_access/reminder_copy";
 import type { CoachEmailKind } from "../../domains/coach_access/reminder_policy";
 import { coachAppointmentReminderEmail } from "./coach_appointment_email";

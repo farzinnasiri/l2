@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { CoachScheduleAllowance, CoachScheduleDraft, CoachScheduleSlot } from '@l2/domains/coach-access/model';
+import type { CoachScheduleAllowance, CoachScheduleDraft, CoachScheduleSlot } from '@backend/domains/coach_access/model';
 import { ProfileChoice as Choice } from './profile-choice';
 import { Button, Card, Field, Label } from '@/components/ui';
 

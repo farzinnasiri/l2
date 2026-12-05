@@ -1,8 +1,8 @@
-import type { ExposureChannel, TrainingRhythm } from "../../../src/domains/learning-profile/model";
-import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
+import type { ExposureChannel, TrainingRhythm } from "../learning_profile/model";
+import type { ActivityFamily } from "./model";
 import type { ActivityPreference } from "./preferences";
-import type { DesiredLanguageSelf } from "../../../src/domains/learning-profile/desired-language-self";
-import type { GuidedLearningRecommendation } from "../../../src/domains/guided-learning/recommendation";
+import type { DesiredLanguageSelf } from "../learning_profile/desired_language_self_catalog";
+import type { GuidedLearningRecommendation } from "../guided_learning/recommendation";
 
 export type LearningPlanState = {
   userId: string;

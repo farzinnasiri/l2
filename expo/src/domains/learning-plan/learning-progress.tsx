@@ -7,10 +7,10 @@ import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
-import { FEATURES } from '@l2/constants/features';
-import { resolveAdaptivePhrase, type AdaptiveCopyId } from '@l2/domains/learning-profile/adaptive-copy';
-import { proficiencyBand } from '@l2/domains/learning-profile/proficiency';
-import { PROFICIENCY_LEVELS } from '@l2/domains/learning-profile/profile-options';
+import { FEATURES } from '@backend/platform/features';
+import { resolveAdaptivePhrase, type AdaptiveCopyId } from '@/domains/learning-profile/adaptive-copy';
+import { proficiencyBand } from '@shared/learning-profile/proficiency';
+import { PROFICIENCY_LEVELS } from '@backend/domains/learning_profile/profile_options';
 import { useLearningDate } from './use-learning-clock';
 
 export type LearningOverview = FunctionReturnType<typeof api.domains.learning_plan.interface.getOverview>;

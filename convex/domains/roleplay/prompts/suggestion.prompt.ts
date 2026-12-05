@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { structuredOutput } from "../../../platform/ai/service";
-import type { CoachProfile } from "@/domains/coaching/model-runtime";
-import { INTEREST_AREA_LABELS, PROFICIENCY_LEVELS } from "@/domains/learning-profile/profile-options";
+import type { CoachProfile } from "../../coaching/model_runtime";
+import { INTEREST_AREA_LABELS, PROFICIENCY_LEVELS } from "../../learning_profile/profile_options";
 
 const situationSuggestionSchema = z.object({ situation: z.string() });
 

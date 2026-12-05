@@ -1,6 +1,6 @@
 import { makeFunctionReference } from 'convex/server';
 import type { Id } from '@backend/_generated/dataModel';
-import type { LifeAvatar, LifeRelationship } from '@l2/domains/life-episode/game-model';
+import type { LifeAvatar, LifeRelationship } from '@backend/domains/life_episode/game_model';
 
 export type LifeEngagement = {
   activeSeconds: number;

@@ -12,15 +12,15 @@ import {
   type AiReasoningEffort,
   type AiTextWorkload,
 } from "./models";
-import { Speed } from "../../../src/platform/audio/model";
-import type { Meaning } from "../../../src/domains/vocabulary/model";
-import { exampleContainsPhrase } from "../../../src/domains/vocabulary/phrase-pack";
-import { createWideEvent } from "../../../src/platform/observability/wide-events";
+import { Speed } from "../audio/model";
+import type { Meaning } from "../../domains/vocabulary/model";
+import { exampleContainsPhrase } from "../../domains/vocabulary/phrase_pack";
+import { createWideEvent } from "../../../shared/observability/wide-events";
 import {
   observeGeneration,
   type AiUsage,
 } from "../observability/ai_telemetry_core";
-import { TTS_AUDIO_FORMAT } from "../../../src/platform/audio/encoding";
+import { TTS_AUDIO_FORMAT } from "../../../shared/audio/encoding";
 import {
   contextAwareMeaningPrompt,
   contextAwareMeaningSchema,

@@ -1,5 +1,5 @@
 import type { Doc } from '@backend/_generated/dataModel';
-import type { LanguageCode } from '@l2/domains/learning-profile/languages';
+import type { LanguageCode } from '@shared/learning-profile/languages';
 import { ArrowLeft, Check, ChevronRight, Send } from 'lucide-react-native';
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type StyleProp, type ViewStyle, type TextInputProps } from 'react-native';
@@ -9,8 +9,8 @@ import { uiLayout } from '@/theme/layout';
 import { Button, Card, Label, useColors, Waiting } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
-import { FEATURES } from '@l2/constants/features';
-import type { ProductionAssistanceSurface } from '@l2/domains/coaching/production-assistance';
+import { FEATURES } from '@backend/platform/features';
+import type { ProductionAssistanceSurface } from '@backend/domains/coaching/production_assistance';
 import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coach-composer';
 import { LatestCoachTurn, coachLayout } from './coach-transcript';
 import { MessageMarkdown } from './message-markdown';

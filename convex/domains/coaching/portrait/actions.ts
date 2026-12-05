@@ -8,8 +8,8 @@ import type { Id } from "../../../_generated/dataModel";
 import { structuredOutput } from "../../../platform/ai/service";
 import { withL2AiTrace } from "../../../platform/observability/ai_telemetry";
 import { createConvexWideEvent, scheduleWideEvent } from "../../../platform/observability/wide_events";
-import { LANGUAGES } from "../../../../src/domains/learning-profile/languages";
-import { LEARNER_PORTRAIT_LIMITS } from "../../../../src/domains/coaching/learner-portrait";
+import { LANGUAGES } from "../../../../shared/learning-profile/languages";
+import { LEARNER_PORTRAIT_LIMITS } from "../learner_portrait";
 import {
   buildLearnerPortraitWriterPrompt,
   LEARNER_PORTRAIT_WRITER_SYSTEM_PROMPT,

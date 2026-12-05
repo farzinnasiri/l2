@@ -2,7 +2,7 @@ import { useQuery } from 'convex/react';
 import { Redirect, Stack, usePathname, useGlobalSearchParams } from 'expo-router';
 import { Platform, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
-import { FEATURES } from '@l2/constants/features';
+import { FEATURES } from '@backend/platform/features';
 import { SurfaceCoachHost } from '@/domains/coaching/surface-coach';
 import { ExposureFeedbackProvider } from '@/domains/learning-plan/exposure-feedback';
 import { api } from '@backend/_generated/api';

@@ -29,7 +29,7 @@
 | **Interest Area**                | A broad subject area used to personalize learning material.                                                                                                                                  | Domain, learning domain, category                 |
 | **Interest**                     | A specific topic used to personalize readings and activities.                                                                                                                                | Content focus, precise interest, domain           |
 
-Proficiency definitions live in `src/domains/learning-profile/proficiency.ts`.
+Proficiency definitions live in `shared/learning-profile/proficiency.ts`.
 Stable IDs are 0 for **A0 / Starting from zero**, then 1–6 for A1–C2. A0 is
 an L2 entry label informed by CEFR Pre-A1, not an additional certified CEFR
 level. An unset setup selection is distinct from zero. Plain capability

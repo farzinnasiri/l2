@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Card, Field, Label, useColors } from '@/components/ui';
-import { describeCoachScheduleSaveError } from '@l2/domains/coach-access/schedule-errors';
+import { describeCoachScheduleSaveError } from '@/domains/coach-access/schedule-errors';
 
 type Schedule = FunctionReturnType<typeof api.domains.coach_access.availability_interface.getSchedule>;
 type Appointment = Schedule['upcoming'][number];

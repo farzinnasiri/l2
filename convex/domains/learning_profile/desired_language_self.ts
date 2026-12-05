@@ -3,7 +3,7 @@ import type { Doc } from "../../_generated/dataModel";
 import {
   isCompleteDesiredLanguageSelf,
   type DesiredLanguageSelf,
-} from "../../../src/domains/learning-profile/desired-language-self";
+} from "./desired_language_self_catalog";
 
 export function validatedDesiredLanguageSelf(value: DesiredLanguageSelf) {
   if (!isCompleteDesiredLanguageSelf(value)) {

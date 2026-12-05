@@ -2,8 +2,8 @@ import { duration as motionDuration, easing as motionEasing } from '@/theme/moti
 import { View } from 'react-native';
 import Animated, { FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import { Circle, G, Path, Rect, Svg } from 'react-native-svg';
-import type { L2Expression } from '@l2/platform/sensory/model';
-import type { LanguageDressing } from '@l2/domains/learning-profile/ui/getting-ready/getting-ready-content';
+import type { L2Expression } from '@shared/sensory/model';
+import type { LanguageDressing } from '@/domains/learning-profile/getting-ready/getting-ready-content';
 import { CoachFace } from '@/domains/coaching/coach-face';
 
 const art: Record<LanguageDressing['accessory'], React.ReactNode> = {

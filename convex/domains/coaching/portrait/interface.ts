@@ -7,7 +7,7 @@ import {
   normalizeLearnerPortrait,
   shouldRefreshLearnerPortrait,
   type LearnerPortrait,
-} from "../../../../src/domains/coaching/learner-portrait";
+} from "../learner_portrait";
 import { learnerPortraitConversationValidator, learnerPortraitNotesValidator } from "./validators";
 import { assignedAccessPlanKey } from "../../access/plans";
 

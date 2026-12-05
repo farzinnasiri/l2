@@ -4,12 +4,12 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { savePhrasePackTerms } from "../vocabulary/interface";
-import { FEATURES } from "../../../src/constants/features";
-import type { AuthoredChallenge } from "../../../src/domains/challenges/model";
+import { FEATURES } from "../../platform/features";
+import type { AuthoredChallenge } from "../learning_plan/challenges/model";
 import type {
   ChatMessageCardV2,
   PhrasePack,
-} from "../../../src/domains/vocabulary/phrase-pack";
+} from "../vocabulary/phrase_pack";
 import { assertTimeZone, localDateAt } from "../../platform/time/local_calendar";
 import { latestChallenge, startLockIn } from "../learning_plan/lock_in";
 

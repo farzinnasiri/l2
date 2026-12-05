@@ -1,12 +1,12 @@
-import { A0_A1_BANK } from "../../../src/domains/assessment/italian/a0-a1";
-import { A1_A2_BANK } from "../../../src/domains/assessment/italian/a1-a2";
-import { B1_B2_BANK } from "../../../src/domains/assessment/italian/b1-b2";
-import { C1_C2_BANK } from "../../../src/domains/assessment/italian/c1-c2";
+import { A0_A1_BANK } from "./italian/a0_a1";
+import { A1_A2_BANK } from "./italian/a1_a2";
+import { B1_B2_BANK } from "./italian/b1_b2";
+import { C1_C2_BANK } from "./italian/c1_c2";
 import {
   EXAM_SECTIONS,
   type ItalianExamTask,
   type PublicExamTask,
-} from "../../../src/domains/assessment/model";
+} from "./model";
 
 export const ITALIAN_BANK = [
   ...A0_A1_BANK,

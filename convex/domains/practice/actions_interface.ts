@@ -3,9 +3,9 @@
 import { v } from "convex/values";
 import { action } from "../../_generated/server";
 import { internal } from "../../_generated/api";
-import { generateTasks, withRecallOptions, type PracticeTask } from "../../../src/domains/practice/logic";
+import { generateTasks, withRecallOptions, type PracticeTask } from "./logic";
 import { generateDistractors } from "../../platform/ai/service";
-import { termId, type Term } from "../../../src/domains/vocabulary/model";
+import { termId, type Term } from "../vocabulary/model";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";

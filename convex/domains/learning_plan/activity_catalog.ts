@@ -1,6 +1,6 @@
-import type { ActivityFamily, LearningActivityLaunch } from "../../../src/domains/learning-plan/model";
+import type { ActivityFamily, LearningActivityLaunch } from "./model";
 import type { LearningPlanState } from "./state";
-import type { DesiredLanguageSelfContext } from "../../../src/domains/learning-profile/desired-language-self";
+import type { DesiredLanguageSelfContext } from "../learning_profile/desired_language_self_catalog";
 import { buildPlannedRoleplayLaunch } from "../roleplay/planning";
 import {
   learningActivityKey,

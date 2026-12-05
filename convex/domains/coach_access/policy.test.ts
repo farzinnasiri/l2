@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
+import { SAFE_COACH_POLICY } from "./coach_policy";
 import { validateCoachPolicy } from "./policy";
 
 describe("coach policy safety bounds", () => {

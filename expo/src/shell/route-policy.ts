@@ -1,4 +1,4 @@
-import { FEATURES } from '@l2/constants/features';
+import { FEATURES } from '@backend/platform/features';
 
 export type TabName = 'feed' | 'home' | 'explore' | 'library' | 'plan';
 

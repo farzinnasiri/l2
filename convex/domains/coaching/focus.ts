@@ -1,8 +1,8 @@
 import { ConvexError } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { CONVERSATION_FOCUS_LIMITS } from "../../../src/domains/coaching/policy";
-import type { ConversationFocusRequest } from "../../../src/domains/coaching/model-focus";
+import { CONVERSATION_FOCUS_LIMITS } from "./policy";
+import type { ConversationFocusRequest } from "./model_focus";
 
 type ReadCtx = QueryCtx | MutationCtx;
 

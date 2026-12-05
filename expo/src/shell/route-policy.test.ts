@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FEATURES } from '@l2/constants/features';
+import { FEATURES } from '@backend/platform/features';
 import { isImmersivePath, tabForPath } from './route-policy';
 
 describe('route policy', () => {

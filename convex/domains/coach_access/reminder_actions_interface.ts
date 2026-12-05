@@ -1,13 +1,13 @@
 "use node";
 
 import { z } from "zod";
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { v } from "convex/values";
 import type { FunctionReturnType } from "convex/server";
 import { internal } from "../../_generated/api";
 import { internalAction } from "../../_generated/server";
-import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
-import { COACH_STYLES } from "../../../src/domains/learning-profile/profile-options";
+import { LANGUAGES } from "../../../shared/learning-profile/languages";
+import { COACH_STYLES } from "../learning_profile/profile_options";
 import { structuredOutput } from "../../platform/ai/service";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import { deterministicAppointmentEmailCopy, type AppointmentEmailCopy } from "./reminder_copy";

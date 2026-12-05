@@ -1,4 +1,4 @@
-import { applyThemeColor, DEFAULT_THEME_COLOR, THEME_COLORS, THEME_COLOR_STORAGE_KEY, type ThemeColor } from '@l2/platform/browser/theme-colors';
+import { applyThemeColor, DEFAULT_THEME_COLOR, THEME_COLORS, THEME_COLOR_STORAGE_KEY, type ThemeColor } from '@/platform/browser/theme-colors';
 import type { Appearance } from './appearance';
 
 const modeKey = 'l2-appearance-mode';

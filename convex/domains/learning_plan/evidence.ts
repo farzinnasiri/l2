@@ -3,9 +3,9 @@ import { env, type MutationCtx, type QueryCtx } from "../../_generated/server";
 import type {
   ExposureChannel,
   TrainingRhythm,
-} from "../../../src/domains/learning-profile/model";
-import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
-import { dailyExposureTarget } from "../../../src/domains/learning-plan/exposure";
+} from "../learning_profile/model";
+import type { ActivityFamily } from "./model";
+import { dailyExposureTarget } from "./exposure";
 import { recordActivityEvidence } from "./activity_evidence";
 import {
   collectActivityHistory,
@@ -20,8 +20,8 @@ import { preferenceMap } from "./preferences";
 import type { LearningPlanState } from "./state";
 import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
 import { speakingBudgetProjection } from "../coach_access/speaking_budget";
-import { nextGuidedLearningRecommendation } from "../../../src/domains/guided-learning/recommendation";
-import { FEATURES } from "../../../src/constants/features";
+import { nextGuidedLearningRecommendation } from "../guided_learning/recommendation";
+import { FEATURES } from "../../platform/features";
 import {
   rebaseExaminationProgress,
   UNIFIED_READING_BASIS_VERSION,

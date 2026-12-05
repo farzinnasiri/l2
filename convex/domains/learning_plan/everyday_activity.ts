@@ -7,7 +7,7 @@ import { reconcileLearningPlanStatus } from "./plan_status";
 import {
   EVERYDAY_JOURNEY_POLICY,
   everydayBand,
-} from "../../../src/domains/vocabulary/everyday-journey";
+} from "../vocabulary/everyday_bands";
 
 export { EVERYDAY_1000_ACTIVITY_ID } from "./activity_identity";
 

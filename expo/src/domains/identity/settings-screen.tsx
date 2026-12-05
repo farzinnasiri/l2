@@ -1,4 +1,4 @@
-import { DEFAULT_THEME_COLOR, isThemeColor, type ThemeColor } from '@l2/platform/browser/theme-colors';
+import { DEFAULT_THEME_COLOR, isThemeColor, type ThemeColor } from '@/platform/browser/theme-colors';
 import { useClerk } from '@clerk/expo';
 import { Image } from 'expo-image';
 import { useMutation, useQuery } from 'convex/react';
@@ -7,13 +7,13 @@ import { useCallback, useEffect, useRef, useState, type ComponentProps, type Com
 import { Globe, LogOut, Palette, Save, User, Volume2, X } from 'lucide-react-native';
 import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { api } from '@backend/_generated/api';
-import { FEATURES } from '@l2/constants/features';
-import { DEFAULT_VOICE } from '@l2/platform/audio/tts-config';
-import type { LanguageCode } from '@l2/domains/learning-profile/languages';
-import { isProfileEditSection, type ProfileEditSection } from '@l2/domains/learning-profile/onboarding-flow';
-import { describeCoachScheduleSaveError } from '@l2/domains/coach-access/schedule-errors';
-import { coachScheduleDraftMatchesAllowance, defaultCoachScheduleForAllowance } from '@l2/domains/coach-access/policy';
-import type { CoachScheduleDraft } from '@l2/domains/coach-access/model';
+import { FEATURES } from '@backend/platform/features';
+import { DEFAULT_VOICE } from '@/platform/audio/tts-config';
+import type { LanguageCode } from '@shared/learning-profile/languages';
+import { isProfileEditSection, type ProfileEditSection } from '@/domains/learning-profile/onboarding-flow';
+import { describeCoachScheduleSaveError } from '@/domains/coach-access/schedule-errors';
+import { coachScheduleDraftMatchesAllowance, defaultCoachScheduleForAllowance } from '@backend/domains/coach_access/coach_policy';
+import type { CoachScheduleDraft } from '@backend/domains/coach_access/model';
 import { AppearancePicker } from '@/components/appearance-picker';
 import { type Appearance } from '@/theme/appearance';
 import { Button, IconButton, Label, Waiting, useColors } from '@/components/ui';
@@ -212,8 +212,8 @@ function SettingsContent({ requestedEdit, overlay }: {
             <View style={[styles.row, { justifyContent: 'center' }]}>
               <Label variant="caption">Made by</Label>
               <Image alt="ooof labs" style={{ width: 112, height: 34 }}
-                source={colors.dark ? require('../../../../public/brand/ooof-labs/ooof-labs-white.svg')
-                  : require('../../../../public/brand/ooof-labs/ooof-labs-petrol.svg')} />
+                source={colors.dark ? require('../../../assets/brand/ooof-labs/ooof-labs-white.svg')
+                  : require('../../../assets/brand/ooof-labs/ooof-labs-petrol.svg')} />
             </View>
           </>}
           {!editingInterests && tab === 'theme' && <AppearancePicker mode={mode} color={accent}

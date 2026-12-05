@@ -1,13 +1,13 @@
 "use node";
 
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { v } from "convex/values";
 import { internalAction } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import { generateDailyDelivery } from "../reading/actions_interface";
 import { generatePreparedTerms } from "../vocabulary/prompts/preparation.prompt";
 import { validatedPreparedTerms } from "../vocabulary/preparation";
-import type { PreparedTerm } from "../../../src/domains/vocabulary/preparation";
+import type { PreparedTerm } from "../vocabulary/prepared_term";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import {
   createConvexWideEvent,

@@ -3,7 +3,7 @@ import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import schema from "../../schema";
 import { api, internal } from "../../_generated/api";
-import type { ExamTaskResult } from "../../../src/domains/assessment/model";
+import type { ExamTaskResult } from "./model";
 import { calculateLevelReadiness } from "../learning_plan/level_readiness";
 
 const modules = import.meta.glob("/convex/**/*.*s");

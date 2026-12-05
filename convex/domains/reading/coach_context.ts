@@ -1,12 +1,12 @@
 import { ConvexError } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
-import { CONVERSATION_FOCUS_LIMITS } from "../../../src/domains/coaching/policy";
+import { CONVERSATION_FOCUS_LIMITS } from "../coaching/policy";
 import {
   L2_SURFACE_LIMITS,
   type CoachSurfaceContextDraft,
   type CoachSurfaceRef,
-} from "../../../src/domains/l2-presence/model";
+} from "../coaching/presence/model";
 import { verifiedReadingLabSelection } from "./lab_session";
 
 type ReadingListSurfaceRef = Extract<CoachSurfaceRef, { kind: "reading_list" }>;

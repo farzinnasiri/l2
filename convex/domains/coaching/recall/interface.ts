@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../../../_generated/server";
 import { internalMutation, internalQuery } from "../../../_generated/server";
 import type { Doc, Id } from "../../../_generated/dataModel";
-import { CONVERSATION_RECALL_LIMITS } from "../../../../src/domains/coaching/policy";
+import { CONVERSATION_RECALL_LIMITS } from "../policy";
 import {
   conversationRecallLearnerText,
   conversationRecallVectorPartition,

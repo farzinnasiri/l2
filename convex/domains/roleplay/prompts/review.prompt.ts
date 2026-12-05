@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { structuredOutput } from "../../../platform/ai/service";
-import type { RoleplayReviewPace, RoleplayScenario } from "@/domains/roleplay/model";
-import type { LearningTarget } from "@/domains/guided-learning/learning-target";
-import type { CoachPromptMessage } from "@/domains/coaching/prompts/stack";
+import type { RoleplayReviewPace, RoleplayScenario } from "../model";
+import type { LearningTarget } from "../../guided_learning/learning_target";
+import type { CoachPromptMessage } from "../../coaching/prompts/stack";
 import type { Doc } from "../../../_generated/dataModel";
 
 const reviewCriterionSchema = z.object({

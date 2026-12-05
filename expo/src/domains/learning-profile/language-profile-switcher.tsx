@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { ChevronDown, ChevronsUpDown } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from '@l2/domains/learning-profile/languages';
+import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from '@shared/learning-profile/languages';
 import { ActionMenu } from '@/components/action-menu';
 import { Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';

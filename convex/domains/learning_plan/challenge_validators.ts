@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { isRoleplayStep, type AuthoredChallengeStep } from "../../../src/domains/challenges/model";
+import { isRoleplayStep, type AuthoredChallengeStep } from "./challenges/model";
 
 const phrase = v.object({ term: v.string(), translation: v.string() });
 

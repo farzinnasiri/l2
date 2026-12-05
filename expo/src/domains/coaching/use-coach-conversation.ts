@@ -8,7 +8,7 @@ import {
   isCoachAllowanceExhausted,
   isCoachTurnConflict,
   runWithOneTransientRetry,
-} from '@l2/domains/coaching/client/transient-action-retry';
+} from '@/domains/coaching/transient-action-retry';
 
 const coach = api.domains.coaching.interface;
 const sendTurn = api.domains.coaching.actions_interface.sendTurn;

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { languageArchetypePrompt } from "../../../../src/domains/coaching/prompts/language-archetype.prompt";
+import { languageArchetypePrompt } from "./language-archetype.prompt";
 import { structuredOutput } from "../../../platform/ai/service";
-import { LANGUAGES } from "../../../../src/domains/learning-profile/languages";
+import { LANGUAGES } from "../../../../shared/learning-profile/languages";
 import {
   extractProductionContinuation,
   extractProductionSlotHint,
@@ -9,8 +9,8 @@ import {
   type ExpressMeaningAssistance,
   type NextStepAssistance,
   type ProductionAssistanceSurface,
-} from "../../../../src/domains/coaching/production-assistance";
-import type { CoachProfile } from "../../../../src/domains/coaching/model-runtime";
+} from "../production_assistance";
+import type { CoachProfile } from "../model_runtime";
 
 const suggestionBaseSchema = z.object({
   label: z.string(),

@@ -2,7 +2,7 @@ import {
   LEARNER_PORTRAIT_LIMITS,
   LEARNER_PORTRAIT_SECTIONS,
   type LearnerPortrait,
-} from "../../../../src/domains/coaching/learner-portrait";
+} from "../learner_portrait";
 
 export type LearnerPortraitWriterInput = {
   learnerName: string;

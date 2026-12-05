@@ -1,4 +1,4 @@
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, mutation, type MutationCtx } from "../../_generated/server";
@@ -20,7 +20,7 @@ import {
 } from "./capabilities";
 import { activeCoachAppointment, markCoachAppointmentArrival } from "./appointments";
 import { emitSuccess } from "../../platform/observability/wide_events";
-import type { CoachCapability } from "../../../src/domains/coach-access/model";
+import type { CoachCapability } from "./model";
 import { desiredLanguageSelfForCompletedProfile } from "../learning_profile/desired_language_self";
 
 const reservationValidator = v.object({

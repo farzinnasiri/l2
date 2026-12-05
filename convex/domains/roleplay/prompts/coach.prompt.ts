@@ -1,8 +1,8 @@
 import { runCoachTurn } from "../../../platform/ai/coach_turn";
 import { textOutput } from "../../../platform/ai/service";
-import { getProficiencyLevelById } from "@/domains/coaching/config";
-import type { CoachProfile } from "@/domains/coaching/model-runtime";
-import type { RoleplayReview, RoleplayScenario, RoleplayStatus } from "@/domains/roleplay/model";
+import { getProficiencyLevelById } from "../../coaching/config";
+import type { CoachProfile } from "../../coaching/model_runtime";
+import type { RoleplayReview, RoleplayScenario, RoleplayStatus } from "../model";
 import type { RoleplayRuntimeMessage } from "./turn.prompt";
 
 export type RoleplayCoachMessage = {

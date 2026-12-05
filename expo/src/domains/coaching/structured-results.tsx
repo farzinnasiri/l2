@@ -6,13 +6,13 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } 
 import { api } from '@backend/_generated/api';
 import type { Doc, Id } from '@backend/_generated/dataModel';
 import { PronunciationButton } from '@/domains/vocabulary/pronunciation-button';
-import { getReviewScoreBand, normalizeReviewScore, reviewGaugeArc, reviewGaugeGeometry, reviewGaugePoint, reviewScoreToneColors } from '@l2/domains/coaching/review-score';
+import { getReviewScoreBand, normalizeReviewScore, reviewGaugeArc, reviewGaugeGeometry, reviewGaugePoint, reviewScoreToneColors } from '@/domains/coaching/review-score';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { Button, Card, IconButton, Label, useColors } from '@/components/ui';
-import type { GuidedLearningReview } from '@l2/domains/guided-learning/model';
-import type { RoleplayReview } from '@l2/domains/roleplay/model';
-import type { SceneDescriptionReview } from '@l2/domains/scene-description/model';
+import type { GuidedLearningReview } from '@backend/domains/guided_learning/model';
+import type { RoleplayReview } from '@backend/domains/roleplay/model';
+import type { SceneDescriptionReview } from '@backend/domains/scene_description/model';
 import { useStructuredOperation } from './structured-session-state';
 import { StructuredError, styles } from './structured-ui';
 

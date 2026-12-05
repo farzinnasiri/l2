@@ -16,7 +16,7 @@ import { emitFailure } from "../../platform/observability/wide_events";
 import type {
   ExamTaskResult,
   ItalianExamTask,
-} from "../../../src/domains/assessment/model";
+} from "./model";
 import { gradeObjectiveTask } from "./objective_grading";
 import { ITALIAN_EXAM_REVIEW_PROMPT } from "./prompts/examination.prompt";
 

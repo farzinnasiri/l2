@@ -1,6 +1,6 @@
 "use node";
 
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../features";
 import { v } from "convex/values";
 import { internalAction } from "../../_generated/server";
 import { internal } from "../../_generated/api";

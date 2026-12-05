@@ -3,8 +3,8 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import { markCoachResultPersisted } from "../coach_access/claims";
-import type { CoachQuickAction } from "../../../src/domains/coaching/model-runtime";
-import type { ChatMessageUi, PhrasePackRequest } from "../../../src/domains/vocabulary/phrase-pack";
+import type { CoachQuickAction } from "./model_runtime";
+import type { ChatMessageUi, PhrasePackRequest } from "../vocabulary/phrase_pack";
 
 export async function getCoachTurnByClientId(
   ctx: QueryCtx | MutationCtx,

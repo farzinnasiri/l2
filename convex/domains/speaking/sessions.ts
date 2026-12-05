@@ -1,5 +1,5 @@
-import { FEATURES } from "../../../src/constants/features";
-import { proficiencyDefinition } from "../../../src/domains/learning-profile/proficiency";
+import { FEATURES } from "../../platform/features";
+import { proficiencyDefinition } from "../../../shared/learning-profile/proficiency";
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";

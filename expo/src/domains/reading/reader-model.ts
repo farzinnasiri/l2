@@ -1,4 +1,4 @@
-import { extractSentenceSelectionContext } from "@l2/domains/reading/selection";
+import { extractSentenceSelectionContext } from "@/domains/reading/selection";
 
 export const feedTabs = [
   { filter: "unread", label: "For You", empty: "New Readings will appear here." },

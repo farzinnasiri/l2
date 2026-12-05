@@ -1,5 +1,5 @@
-import { FEATURES } from "../../../src/constants/features";
-import { learningContentLevel } from "../../../src/domains/learning-profile/proficiency";
+import { FEATURES } from "../../platform/features";
+import { learningContentLevel } from "../../../shared/learning-profile/proficiency";
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "../../_generated/server";
 import {
@@ -10,8 +10,8 @@ import {
 } from "../../schemaValidators";
 import { maybeUserId } from "../identity/interface";
 import { requireCompletedLearningProfile, requireOwnedLearningProfile } from "../learning_profile/interface";
-import { READING_CONFIG } from "../../../src/domains/reading/config";
-import { decideDailyDelivery } from "../../../src/domains/reading/delivery-policy";
+import { READING_CONFIG } from "./config";
+import { decideDailyDelivery } from "./delivery_policy";
 import { completeReadingLearningActivity } from "../learning_plan/evidence";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { readingProgressChange } from "./progress";

@@ -8,7 +8,7 @@ import {
   validatedLocalDate,
 } from "../../platform/time/local_calendar";
 import { emitSuccess } from "../../platform/observability/wide_events";
-import { LOCK_IN_LIGHT_DAY_MOODS } from "../../../src/domains/challenges/lock-in";
+import { LOCK_IN_LIGHT_DAY_MOODS } from "../learning_plan/challenges/lock_in";
 import { lightenLockInDay } from "../learning_plan/lock_in";
 
 const getForToday = query({

@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Card, Label, Waiting } from '@/components/ui';
-import { formatSpeakingDuration, groupCaptionFragments, type CaptionBlock } from '@l2/domains/speaking/model';
+import { formatSpeakingDuration, groupCaptionFragments, type CaptionBlock } from '@/domains/speaking/model';
 import { StructuredPage } from './structured-ui';
 
 export function SpeakingSession({ id, onExit, error }: { id: Id<'speakingSessions'>; onExit?: () => void; error?: string | null }) {

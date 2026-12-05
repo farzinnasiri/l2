@@ -1,8 +1,8 @@
 import type { Doc } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
-import type { CoachSurfaceContextDraft, CoachSurfaceRef } from "../../../src/domains/l2-presence/model";
-import { formatGameClock, timeSlotForMinutes, venueOpenAtMinutes } from "../../../src/domains/life-episode/clock";
-import { activeMissionFor, characterAtPlace, interpolateLifeText } from "../../../src/domains/life-episode/game-engine";
+import type { CoachSurfaceContextDraft, CoachSurfaceRef } from "../coaching/presence/model";
+import { formatGameClock, timeSlotForMinutes, venueOpenAtMinutes } from "./clock";
+import { activeMissionFor, characterAtPlace, interpolateLifeText } from "./game_engine";
 import { findSave, readSave, requireLifePack } from "./commands";
 import { findMemory } from "./memory";
 

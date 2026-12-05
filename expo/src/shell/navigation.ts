@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { BookOpen, CalendarCheck, Dumbbell, Home, Library } from 'lucide-react-native';
-import { FEATURES } from '@l2/constants/features';
+import { FEATURES } from '@backend/platform/features';
 
 /**
  * The app has two levels of navigation:

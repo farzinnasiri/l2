@@ -1,4 +1,4 @@
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { mutation, query, type MutationCtx } from "../../_generated/server";
@@ -16,7 +16,7 @@ import { materializeSchedule, validateScheduleDraft } from "./schedule";
 import { scheduleReviewKeyMatchesRevision } from "./schedule_review";
 import { ensureScheduleForSetup } from "./setup";
 import { addLocalDays, instantForLocal, localDateAt, nextLocalMidnight } from "../../platform/time/local_calendar";
-import type { CoachCapability, CoachPolicySettings } from "../../../src/domains/coach-access/model";
+import type { CoachCapability, CoachPolicySettings } from "./model";
 import { internal } from "../../_generated/api";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { COACH_CAPABILITIES, coachCapabilityDefinition } from "./capabilities";

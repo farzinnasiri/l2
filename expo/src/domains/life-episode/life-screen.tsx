@@ -4,7 +4,7 @@ import { ArrowRight, LockKeyhole, MapPin, MessageCircle, Star } from 'lucide-rea
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
-import { lightingForMinutes, timeSlotLabel, venueOpenAtMinutes } from '@l2/domains/life-episode/clock';
+import { lightingForMinutes, timeSlotLabel, venueOpenAtMinutes } from '@backend/domains/life_episode/clock';
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { LifePlay, type LifeWorldProps } from './life-play';
 import { VenueArt, travertine } from './life-art';

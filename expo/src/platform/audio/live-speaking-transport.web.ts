@@ -1,4 +1,4 @@
-import { prepareOpenAILiveWebRtc } from '@l2/platform/audio/openai-live-webrtc';
+import { prepareOpenAILiveWebRtc } from '@/platform/audio/openai-live-webrtc';
 import { speakingUnavailable, type PrepareLiveSpeaking } from './live-speaking-contract';
 
 export const prepareLiveSpeaking: PrepareLiveSpeaking = async options => {

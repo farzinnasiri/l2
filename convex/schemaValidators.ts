@@ -280,15 +280,6 @@ export const activityEvidenceAttributionValidator = v.union(
   v.literal("unplanned"),
 );
 
-export const partnerKindValidator = v.union(v.literal("buddy"), v.literal("romantic"), v.literal("colleague"));
-export const partnerGenderValidator = v.union(v.literal("unspecified"), v.literal("woman"), v.literal("man"), v.literal("nonbinary"));
-export const partnerLookValidator = v.union(v.literal("sage"), v.literal("clay"), v.literal("blue"), v.literal("plum"), v.literal("rose"), v.literal("amber"), v.literal("cocoa"), v.literal("night"));
-export const partnerHairValidator = v.union(v.literal("none"), v.literal("man-textured-crop"), v.literal("man-side-part"), v.literal("man-curly-top"), v.literal("man-brushed-back"), v.literal("man-shoulder-layers"), v.literal("man-wavy-shag"), v.literal("woman-pixie"), v.literal("woman-bob"), v.literal("woman-long-waves"), v.literal("woman-curls"), v.literal("woman-long-straight"), v.literal("woman-side-ponytail"));
-export const partnerHairColorValidator = v.union(v.literal("black"), v.literal("brown"), v.literal("gray"), v.literal("blonde"));
-export const partnerAccessoryValidator = v.union(v.literal("none"), v.literal("cap"), v.literal("glasses"), v.literal("moustache"), v.literal("earrings"), v.literal("flower"), v.literal("necklace"), v.literal("beret"), v.literal("bow"), v.literal("sparkle"), v.literal("bucket-hat"), v.literal("beanie"), v.literal("beard"), v.literal("sunglasses"));
-export const partnerContextValidator = v.union(v.literal("work"), v.literal("study"), v.literal("project"), v.literal("conference"), v.literal("coworking"), v.literal("friends"), v.literal("neighborhood"), v.literal("online"), v.literal("hobby"), v.literal("event"), v.literal("cafe"), v.literal("chance"), v.null());
-export const partnerExpressionValidator = v.union(v.literal("happy"), v.literal("playful"), v.literal("winking"), v.literal("thinking"), v.literal("neutral"), v.literal("excited"));
-export const partnerStatusValidator = v.union(v.literal("pending"), v.literal("ready"), v.literal("failed"));
 
 export const l2ExpressionValidator = v.union(
   v.literal("neutral"),

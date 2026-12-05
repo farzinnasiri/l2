@@ -1,15 +1,15 @@
 import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import {
   isFinalStep,
   isRoleplayStep,
   type AuthoredChallenge,
   type AuthoredChallengeStep,
   type PrepChallengeStep,
-} from "../../../src/domains/challenges/model";
-import { authoredChallengeByKey, authoredChallengesForLanguage } from "../../../src/domains/challenges/packs";
+} from "./challenges/model";
+import { authoredChallengeByKey, authoredChallengesForLanguage } from "./challenges/packs";
 import {
   effectiveLockInStatus,
   isLockInActivity,
@@ -22,10 +22,10 @@ import {
   parseLockInActivityId,
   type LockInPart,
   type LockInStatus,
-} from "../../../src/domains/challenges/lock-in";
-import { COMMUNICATION_FAMILIES } from "../../../src/domains/guided-learning/communication-catalog";
-import { findLanguageEssentialTopic } from "../../../src/domains/guided-learning/essentials-catalog";
-import { learningContentLevel } from "../../../src/domains/learning-profile/proficiency";
+} from "./challenges/lock_in";
+import { COMMUNICATION_FAMILIES } from "../guided_learning/communication_catalog";
+import { findLanguageEssentialTopic } from "../guided_learning/essentials_catalog";
+import { learningContentLevel } from "../../../shared/learning-profile/proficiency";
 import { localDateAt } from "../../platform/time/local_calendar";
 import { savePhrasePackTerms } from "../vocabulary/interface";
 import { liveLearningPlanActivities } from "./activities";

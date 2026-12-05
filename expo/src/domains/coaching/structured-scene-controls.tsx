@@ -5,10 +5,10 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { Sheet } from '@/components/sheet';
 import { IconButton, Label, useColors } from '@/components/ui';
-import { createWideEvent } from '@l2/platform/observability/wide-events';
-import type { SceneDescriptionInteraction } from '@l2/domains/scene-description/client/scene-description-observability';
+import { createWideEvent } from '@shared/observability/wide-events';
+import type { SceneDescriptionInteraction } from '@/domains/scene-description/scene-description-observability';
 import { motionTiming } from '@/theme/motion';
-import { sceneDescriptionStyle, type SceneDescriptionSession } from '@l2/domains/scene-description/model';
+import { sceneDescriptionStyle, type SceneDescriptionSession } from '@backend/domains/scene_description/model';
 
 const timing = motionTiming('ui');
 const lensIn = FadeIn.duration(timing.duration).easing(timing.easing).reduceMotion(ReduceMotion.System);

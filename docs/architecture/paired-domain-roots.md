@@ -2,14 +2,15 @@
 
 L2 organizes product knowledge by domain on both sides of the application:
 
-- `src/domains/<domain>/` owns browser-facing domain models, application logic,
-  and domain UI.
 - `convex/domains/<domain>/` owns authorization, persistence policy, lifecycle
-  transitions, projections, and backend orchestration for the same domain.
-- `src/app/` and root Convex files compose domains; they do not own product
-  policy.
-- `src/platform/` and `convex/platform/` own technical adapters whose behavior
-  is independent of a product domain.
+  transitions, projections, backend orchestration, prompts and packs.
+- `expo/src/domains/<domain>/` owns the screens and presentation logic for the
+  same domain. It reads the backend through `@backend/_generated/*`.
+- `expo/src/app/` and root Convex files compose domains; they do not own
+  product policy.
+- `expo/src/platform/` and `convex/platform/` own technical adapters whose
+  behavior is independent of a product domain.
+- `shared/` holds values both roots need and nothing that decides.
 
 ## Ownership rule
 

@@ -20,7 +20,7 @@ import {
   mergeMeaning,
   type Meaning,
 } from "./meanings";
-import { normalizeTermLabels } from "../../../src/domains/vocabulary/labels";
+import { normalizeTermLabels } from "../../../shared/vocabulary/labels";
 
 const sortFieldValidator = v.union(
   v.literal("createdAt"),

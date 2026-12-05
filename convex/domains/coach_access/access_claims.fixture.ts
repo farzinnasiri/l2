@@ -2,7 +2,7 @@ import { convexTest } from "convex-test";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import schema from "../../schema";
-import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
+import { SAFE_COACH_POLICY } from "./coach_policy";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 

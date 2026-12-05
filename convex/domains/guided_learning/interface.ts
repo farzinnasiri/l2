@@ -30,7 +30,7 @@ import {
   shouldCompleteGuidedLearning,
   supportForEvidence,
   guidedLearningTurnBudget,
-} from "../../../src/domains/guided-learning/policy";
+} from "./policy";
 import { markCoachResultPersisted } from "../coach_access/claims";
 import { recordLearnerOutcome } from "../learner_state/outcomes";
 import { completeLearningActivity } from "../learning_plan/evidence";

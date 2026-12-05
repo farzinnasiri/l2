@@ -1,16 +1,16 @@
 import { z } from "zod";
-import type { CoachProfile } from "../../../../src/domains/coaching/model-runtime";
-import { interestById } from "../../../../src/domains/learning-profile/interests";
-import { LANGUAGES } from "../../../../src/domains/learning-profile/languages";
+import type { CoachProfile } from "../../coaching/model_runtime";
+import { interestById } from "../../learning_profile/interest_catalog";
+import { LANGUAGES } from "../../../../shared/learning-profile/languages";
 import {
   INTEREST_AREA_LABELS,
   PROFICIENCY_LEVELS,
-} from "../../../../src/domains/learning-profile/profile-options";
+} from "../../learning_profile/profile_options";
 import {
   DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
   DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
-} from "../../../../src/domains/learning-profile/desired-language-self";
-import type { PreparedTerm } from "../../../../src/domains/vocabulary/preparation";
+} from "../../learning_profile/desired_language_self_catalog";
+import type { PreparedTerm } from "../prepared_term";
 import { structuredOutput } from "../../../platform/ai/service";
 
 export type TermPreparationProfile = Pick<

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { COMPANION_FLIGHT_MS, takeCompanionOrigin } from '@l2/platform/sensory/l2-face/companion-flight';
+import { COMPANION_FLIGHT_MS, takeCompanionOrigin } from '@/platform/sensory/l2-face/companion-flight';
 
 export function CoachFaceFlight({ children }: { children: ReactNode }) {
   const destination = useRef<ComponentRef<typeof View>>(null);

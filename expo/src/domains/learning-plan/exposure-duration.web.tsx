@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { DurationDial } from '@l2/domains/learning-plan/ui/duration-dial';
+import { DurationDial } from '@/domains/learning-plan/duration-dial';
 import { useColors } from '@/components/ui';
 import type { ExposureDurationProps } from './exposure-duration';
 import styles from './exposure-duration.module.css';

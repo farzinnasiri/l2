@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, query } from "../../_generated/server";
-import { COMMITMENT_NARRATION_VERSION } from "../../../src/domains/learning-profile/commitment-narration";
+import { COMMITMENT_NARRATION_VERSION } from "./commitment_narration";
 
 const beatIdValidator = v.union(
   v.literal("honesty"),

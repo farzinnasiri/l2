@@ -1,8 +1,8 @@
 import type {
   CoachCapability,
   CoachPolicySettings,
-} from "../../../src/domains/coach-access/model";
-import type { CoachSessionMode } from "../../../src/domains/coaching/model";
+} from "./model";
+import type { CoachSessionMode } from "../coaching/model";
 
 type StructuredCoachFlow = CoachPolicySettings["enabledStructuredFlows"][number];
 

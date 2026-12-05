@@ -1,4 +1,4 @@
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { addLocalDays, instantForLocal, localDateAt } from "../../platform/time/local_calendar";

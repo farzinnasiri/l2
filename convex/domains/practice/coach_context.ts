@@ -5,10 +5,10 @@ import {
   L2_SURFACE_LIMITS,
   type CoachSurfaceContextDraft,
   type CoachSurfaceRef,
-} from "../../../src/domains/l2-presence/model";
-import { generateTasks } from "../../../src/domains/practice/logic";
-import { createRecallPrompt } from "../../../src/domains/practice/recall";
-import { termId, type Term } from "../../../src/domains/vocabulary/model";
+} from "../coaching/presence/model";
+import { generateTasks } from "./logic";
+import { createRecallPrompt } from "./recall";
+import { termId, type Term } from "../vocabulary/model";
 
 type PracticeSurfaceRef = Extract<CoachSurfaceRef, { kind: "practice" }>;
 

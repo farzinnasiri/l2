@@ -3,15 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
 import schema from "../../schema";
-import { calculateRoleplayReviewScore, canTransitionRoleplay } from "../../../src/domains/roleplay/policy";
+import { calculateRoleplayReviewScore, canTransitionRoleplay } from "./policy";
 import { generateRoleplayScenario, roleplayScenarioSchema } from "./prompts/scenario.prompt";
 import { compileRoleplaySimulationPrompt } from "./prompts/character.prompt";
 import { generateRoleplayTurn } from "./prompts/turn.prompt";
 import { generateRoleplayReview } from "./prompts/review.prompt";
 import { generateRoleplaySituationReading } from "./prompts/coach.prompt";
 import { structuredOutput, textOutput } from "../../platform/ai/service";
-import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
-import type { RoleplayReview } from "../../../src/domains/roleplay/model";
+import type { CoachProfile } from "../coaching/model_runtime";
+import type { RoleplayReview } from "./model";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 

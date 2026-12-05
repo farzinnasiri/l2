@@ -5,9 +5,9 @@ import { ArrowLeft, MessageCircle, Star, Trash2, Wand2 } from "lucide-react-nati
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { api } from "@backend/_generated/api";
 import type { Doc, Id } from "@backend/_generated/dataModel";
-import { FEATURES } from "@l2/constants/features";
-import { normalizeTermLabels } from "@l2/domains/vocabulary/labels";
-import type { Meaning } from "@l2/domains/vocabulary/model";
+import { FEATURES } from "@backend/platform/features";
+import { normalizeTermLabels } from "@shared/vocabulary/labels";
+import type { Meaning } from "@backend/domains/vocabulary/model";
 import { Sheet } from "@/components/sheet";
 import { Button, Card, Field, Label, useColors } from "@/components/ui";
 import { openCoachSurface } from "@/domains/coaching/surface-handoff";

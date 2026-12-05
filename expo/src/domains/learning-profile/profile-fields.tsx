@@ -8,20 +8,20 @@ import { ChevronDown, Pause, Rabbit, Sparkles, Turtle, Volume2 } from 'lucide-re
 import { ProfileChoice as Choice } from './profile-choice';
 import { useVoicePreview } from './voice-preview';
 import { Button, Card, Field, IconButton, Label, useColors } from '@/components/ui';
-import { LANGUAGE_ARCHETYPES, type LanguageArchetypeId } from '@l2/domains/learning-profile/language-archetypes';
-import { birthYearBounds } from '@l2/domains/learning-profile/birth-year';
-import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from '@l2/domains/learning-profile/languages';
-import { PROFICIENCY_LEVELS, type ProficiencyLevelId } from '@l2/domains/learning-profile/proficiency';
-import { INTEREST_CATEGORIES, MAX_READING_INTERESTS, interestById } from '@l2/domains/learning-profile/interests';
-import { COACH_STYLES, INTEREST_AREAS } from '@l2/domains/learning-profile/profile-options';
+import { LANGUAGE_ARCHETYPES, type LanguageArchetypeId } from '@backend/domains/learning_profile/language_archetypes';
+import { birthYearBounds } from '@/domains/learning-profile/birth-year';
+import { LANGUAGES, LANGUAGE_CODES, type LanguageCode } from '@shared/learning-profile/languages';
+import { PROFICIENCY_LEVELS, type ProficiencyLevelId } from '@shared/learning-profile/proficiency';
+import { INTEREST_CATEGORIES, MAX_READING_INTERESTS, interestById } from '@backend/domains/learning_profile/interest_catalog';
+import { COACH_STYLES, INTEREST_AREAS } from '@backend/domains/learning_profile/profile_options';
 import {
   DESIRED_LANGUAGE_SELF_CONTEXTS, DESIRED_LANGUAGE_SELF_QUALITIES,
   DESIRED_LANGUAGE_SELF_CONTEXT_LIMIT, DESIRED_LANGUAGE_SELF_QUALITY_LIMIT, type DesiredLanguageSelf,
-} from '@l2/domains/learning-profile/desired-language-self';
-import type { ExposureChannel, TrainingRhythm } from '@l2/domains/learning-profile/model';
-import { DEFAULT_VOICE, VOICES } from '@l2/platform/audio/tts-config';
+} from '@backend/domains/learning_profile/desired_language_self_catalog';
+import type { ExposureChannel, TrainingRhythm } from '@backend/domains/learning_profile/model';
+import { DEFAULT_VOICE, VOICES } from '@/platform/audio/tts-config';
 
-import { FEATURES } from '@l2/constants/features';
+import { FEATURES } from '@backend/platform/features';
 
 export type CoachStyle = 1 | 2 | 3 | 4 | 5;
 export type SpeechSpeed = 'slow' | 'normal' | 'fast';
@@ -193,18 +193,18 @@ export function LanguageSelfFields({ page, value, onChange }: {
 }
 
 const archetypePortraits: Record<LanguageArchetypeId, number> = {
-  'de-outspoken': require('../../../../public/images/language-archetypes/de-outspoken-illustrated.webp') as number,
-  'de-precise': require('../../../../public/images/language-archetypes/de-precise-illustrated.webp') as number,
-  'de-reflective': require('../../../../public/images/language-archetypes/de-reflective-illustrated.webp') as number,
-  'es-charismatic': require('../../../../public/images/language-archetypes/es-charismatic-illustrated.webp') as number,
-  'es-easygoing': require('../../../../public/images/language-archetypes/es-easygoing-illustrated.webp') as number,
-  'es-passionate': require('../../../../public/images/language-archetypes/es-passionate-illustrated.webp') as number,
-  'fr-elegant': require('../../../../public/images/language-archetypes/fr-elegant-illustrated.webp') as number,
-  'fr-poetic': require('../../../../public/images/language-archetypes/fr-poetic-illustrated.webp') as number,
-  'fr-spirited': require('../../../../public/images/language-archetypes/fr-spirited-illustrated.webp') as number,
-  'it-elegant': require('../../../../public/images/language-archetypes/it-elegant-illustrated.webp') as number,
-  'it-passionate': require('../../../../public/images/language-archetypes/it-passionate-illustrated.webp') as number,
-  'it-playful': require('../../../../public/images/language-archetypes/it-playful-illustrated.webp') as number,
+  'de-outspoken': require('../../../assets/images/language-archetypes/de-outspoken-illustrated.webp') as number,
+  'de-precise': require('../../../assets/images/language-archetypes/de-precise-illustrated.webp') as number,
+  'de-reflective': require('../../../assets/images/language-archetypes/de-reflective-illustrated.webp') as number,
+  'es-charismatic': require('../../../assets/images/language-archetypes/es-charismatic-illustrated.webp') as number,
+  'es-easygoing': require('../../../assets/images/language-archetypes/es-easygoing-illustrated.webp') as number,
+  'es-passionate': require('../../../assets/images/language-archetypes/es-passionate-illustrated.webp') as number,
+  'fr-elegant': require('../../../assets/images/language-archetypes/fr-elegant-illustrated.webp') as number,
+  'fr-poetic': require('../../../assets/images/language-archetypes/fr-poetic-illustrated.webp') as number,
+  'fr-spirited': require('../../../assets/images/language-archetypes/fr-spirited-illustrated.webp') as number,
+  'it-elegant': require('../../../assets/images/language-archetypes/it-elegant-illustrated.webp') as number,
+  'it-passionate': require('../../../assets/images/language-archetypes/it-passionate-illustrated.webp') as number,
+  'it-playful': require('../../../assets/images/language-archetypes/it-playful-illustrated.webp') as number,
 };
 
 export function ArchetypeFields({ language, value, onChange }: { language: LanguageCode; value: LanguageArchetypeId | null; onChange: (value: LanguageArchetypeId | null) => void }) {

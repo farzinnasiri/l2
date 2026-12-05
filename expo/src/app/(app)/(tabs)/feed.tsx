@@ -1,5 +1,5 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
-import { FEATURES } from '@l2/constants/features';
+import { FEATURES } from '@backend/platform/features';
 import { FeedScreen, ReadingErrorBoundary } from '@/domains/reading/feed-screen';
 
 export { ReadingErrorBoundary as ErrorBoundary };

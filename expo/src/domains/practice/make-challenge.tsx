@@ -11,9 +11,9 @@ import { Button, Card, Field, Label, useColors } from '@/components/ui';
 import { useLearningDate } from '@/domains/learning-plan/use-learning-clock';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { goToTab } from '@/shell/navigation';
-import { formatLockInDate, lockInEndsOn } from '@l2/domains/challenges/lock-in';
-import { madeChallengeDailyMinutes, type MadeChallengeDepth } from '@l2/domains/challenges/make-challenge';
-import { isFinalStep } from '@l2/domains/challenges/model';
+import { formatLockInDate, lockInEndsOn } from '@backend/domains/learning_plan/challenges/lock_in';
+import { madeChallengeDailyMinutes, type MadeChallengeDepth } from '@backend/domains/learning_plan/challenges/make_challenge';
+import { isFinalStep } from '@backend/domains/learning_plan/challenges/model';
 
 const builderApi = api.domains.learning_plan.challenge_builder_actions_interface;
 const challengesApi = api.domains.learning_plan.challenges_interface;

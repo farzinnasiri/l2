@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { L2_EXPRESSIONS, type L2Expression } from "@/platform/sensory/model";
+import { L2_EXPRESSIONS, type L2Expression } from "../../../shared/sensory/model";
 import { structuredOutput, conversationToolOutput, type ConversationTool } from "./service";
-import { coachPromptTelemetry, type CoachPromptMessage } from "../../../src/domains/coaching/prompts/stack";
+import { coachPromptTelemetry, type CoachPromptMessage } from "../../domains/coaching/prompts/stack";
 import type { AiTextWorkload } from "../../domains/access/ai_model_policy";
-import type { PhrasePackRequest } from "../../../src/domains/vocabulary/phrase-pack";
-import { clampPhrasePackCount } from "../../../src/domains/vocabulary/phrase-pack";
-import { normalizeTermLabel } from "../../../src/domains/vocabulary/labels";
+import type { PhrasePackRequest } from "../../domains/vocabulary/phrase_pack";
+import { clampPhrasePackCount } from "../../domains/vocabulary/phrase_pack";
+import { normalizeTermLabel } from "../../../shared/vocabulary/labels";
 import type { BaseMessageLike } from "@langchain/core/messages";
-import { LEGACY_PHRASE_PACK_PROMPT, MAIN_CHAT_HARNESS_PROMPT } from "../../../src/domains/coaching/prompts/general-conversation.prompt";
+import { LEGACY_PHRASE_PACK_PROMPT, MAIN_CHAT_HARNESS_PROMPT } from "../../domains/coaching/prompts/general-conversation.prompt";
 
 export const CONVERSATION_MOVES = [
   "react",

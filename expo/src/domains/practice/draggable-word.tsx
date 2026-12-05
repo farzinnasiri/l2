@@ -6,7 +6,7 @@ import Animated, {
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { X } from "lucide-react-native";
 import { IconButton, useColors } from "@/components/ui";
-import { PRACTICE_MOTION } from "@l2/domains/practice/ui/practice-motion";
+import { PRACTICE_MOTION } from "@/domains/practice/practice-motion";
 import { motionTiming } from "@/theme/motion";
 import { PracticeTile } from "./practice-tile";
 import type { Point } from "./sentence-drop";

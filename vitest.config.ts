@@ -4,9 +4,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "src"),
-      "@l2": path.resolve(__dirname, "src"),
+      "@shared": path.resolve(__dirname, "shared"),
       "@backend": path.resolve(__dirname, "convex"),
+      "@": path.resolve(__dirname, "expo/src"),
     },
     // Expo has its own React version; hook tests must share the renderer's copy.
     dedupe: ["react", "react-dom"],

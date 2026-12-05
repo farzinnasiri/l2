@@ -4,15 +4,15 @@ import { Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimens
 import Animated, { FadeIn, FadeOut, LinearTransition, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
 import type { SheetAnchor } from '@/components/sheet';
-import { SPECIAL_CHARACTERS } from '@l2/domains/learning-profile/language-characters';
-import type { LanguageCode } from '@l2/domains/learning-profile/languages';
-import { homeComposerHints } from '@l2/domains/coaching/chat-suggestions';
-import { useComposerTypewriter } from '@l2/domains/coaching/use-composer-typewriter';
+import { SPECIAL_CHARACTERS } from '@/domains/learning-profile/language-characters';
+import type { LanguageCode } from '@shared/learning-profile/languages';
+import { homeComposerHints } from '@backend/domains/coaching/chat_suggestions';
+import { useComposerTypewriter } from '@/domains/coaching/use-composer-typewriter';
 import { motionTiming } from '@/theme/motion';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { CoachDictation } from './coach-dictation';
 import { MAX_COACH_ATTACHMENTS } from './coach-attachments';
-import { composeProductionTemplateDraft } from '@l2/domains/coaching/production-assistance';
+import { composeProductionTemplateDraft } from '@backend/domains/coaching/production_assistance';
 import { MAX_MESSAGE_LENGTH } from './use-coach-conversation';
 
 export type ComposerHandle = {

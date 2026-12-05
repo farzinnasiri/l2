@@ -9,7 +9,7 @@ import { Sheet } from "@/components/sheet";
 import { dismissCoachSurface, useCoachSurface } from "@/domains/coaching/surface-handoff";
 import { ContextualCompanionFace } from "@/domains/coaching/contextual-companion-face";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
-import type { L2Expression } from "@l2/platform/sensory/model";
+import type { L2Expression } from "@shared/sensory/model";
 
 export function TermIconAction({ icon: Icon, label, onPress, color, background, disabled, selected, expanded }: {
   icon: LucideIcon;

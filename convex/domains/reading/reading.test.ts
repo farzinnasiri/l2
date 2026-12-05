@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { api, internal } from "../../_generated/api";
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { installDeterministicTestClock } from "../../platform/testing/test_clock.fixture";
 import { createReadingFixture, generatedReadingInput, READING_TEST_DATE } from "./reading.fixture";
 

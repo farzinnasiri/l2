@@ -1,5 +1,5 @@
 import { convexTest } from "convex-test";
-import { defaultCoachSchedule } from "../../../src/domains/coach-access/policy";
+import { defaultCoachSchedule } from "../coach_access/coach_policy";
 import { api } from "../../_generated/api";
 import schema from "../../schema";
 

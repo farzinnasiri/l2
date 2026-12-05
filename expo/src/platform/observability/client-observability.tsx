@@ -3,8 +3,8 @@ import { usePathname } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { useL2 } from '@/shell/l2-provider';
-import { createWideEvent, initWideEvents, type WideEventSink } from '@l2/platform/observability/wide-events';
-import { safeWideEventProperties } from '@l2/platform/observability/wide-events/privacy';
+import { createWideEvent, initWideEvents, type WideEventSink } from '@shared/observability/wide-events';
+import { safeWideEventProperties } from '@shared/observability/wide-events/privacy';
 
 const token = process.env.EXPO_PUBLIC_POSTHOG_PROJECT_TOKEN;
 const host = process.env.EXPO_PUBLIC_POSTHOG_HOST;

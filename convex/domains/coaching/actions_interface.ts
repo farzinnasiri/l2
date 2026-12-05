@@ -13,32 +13,32 @@ import {
   phrasePackGatherLine,
   type PhrasePack,
   type ChatMessageCardV2,
-} from "../../../src/domains/vocabulary/phrase-pack";
-import { proficiencyBand } from "../../../src/domains/learning-profile/proficiency";
+} from "../vocabulary/phrase_pack";
+import { proficiencyBand } from "../../../shared/learning-profile/proficiency";
 import { languageValidator } from "../../schemaValidators";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
-import type { CoachMessage } from "../../../src/domains/coaching/model";
-import type { CoachQuickAction } from "../../../src/domains/coaching/model-runtime";
-import type { ResolvedConversationFocus } from "../../../src/domains/coaching/model-runtime";
-import { focusedOpeningInstruction } from "../../../src/domains/coaching/prompts/conversation-focus.prompt";
-import { CONVERSATION_FOCUS_LIMITS } from "../../../src/domains/coaching/policy";
+import type { CoachMessage } from "./model";
+import type { CoachQuickAction } from "./model_runtime";
+import type { ResolvedConversationFocus } from "./model_runtime";
+import { focusedOpeningInstruction } from "./prompts/conversation-focus.prompt";
+import { CONVERSATION_FOCUS_LIMITS } from "./policy";
 import type { Doc, Id } from "../../_generated/dataModel";
 import {
   boundedText,
   MAX_CHAT_MESSAGE_CHARACTERS,
 } from "../../platform/ai/access";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
-import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
+import type { CoachProfile } from "./model_runtime";
 import { coachQuickActionValidator, coachSurfaceRefValidator } from "../../schemaValidators";
-import type { CoachSurfaceContext } from "../../../src/domains/l2-presence/model";
+import type { CoachSurfaceContext } from "./presence/model";
 import { verifiedReadingLabSelection } from "../reading/lab_session";
 import { retrieveConversationRecall } from "./recall/retrieval";
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { buildHarnessTools, harnessCardPrompt, recoverHarnessTurn } from "./harness_tools";
 import { readPackSnapshot } from "./cards";
-import { authoredOutcomeByKey } from "../../../src/domains/challenges/packs";
-import { buildActiveFocusPrompt } from "../../../src/domains/coaching/prompts/general-conversation.prompt";
-import { buildActiveFocusRepetitionPrompt } from "../../../src/domains/coaching/prompts/natural-speech.prompt";
+import { authoredOutcomeByKey } from "../learning_plan/challenges/packs";
+import { buildActiveFocusPrompt } from "./prompts/general-conversation.prompt";
+import { buildActiveFocusRepetitionPrompt } from "./prompts/natural-speech.prompt";
 import { draftCustomChallenge } from "../learning_plan/challenge_builder";
 
 

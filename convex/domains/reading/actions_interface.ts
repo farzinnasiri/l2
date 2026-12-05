@@ -9,9 +9,9 @@ import {
   type ReadingGenerationProfile,
   type GeneratedReadingInput,
 } from "../../platform/ai/reading_generation";
-import { dailyReadingLength } from "../../../src/domains/reading/delivery-policy";
+import { dailyReadingLength } from "./delivery_policy";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
-import { planDeliveryInterests, resolveDeliveryInterests } from "../../../src/domains/reading/delivery-interests";
+import { planDeliveryInterests, resolveDeliveryInterests } from "./delivery_interests";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 
 type PrepareResult =

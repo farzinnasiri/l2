@@ -4,15 +4,15 @@ import ts from "typescript";
 import OpenAI from "openai";
 
 const catalogPath = new URL(
-  "../src/domains/guided-learning/essentials-catalog.ts",
+  "../convex/domains/guided_learning/essentials_catalog.ts",
   import.meta.url,
 );
 const outputPath = new URL(
-  "../src/domains/guided-learning/essentials-authoring.generated.json",
+  "../convex/domains/guided_learning/essentials-authoring.generated.json",
   import.meta.url,
 );
 const italianReviewPath = new URL(
-  "../src/domains/guided-learning/italian-authoring-review.json",
+  "../convex/domains/guided_learning/italian-authoring-review.json",
   import.meta.url,
 );
 

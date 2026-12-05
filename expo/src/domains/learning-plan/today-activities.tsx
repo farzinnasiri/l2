@@ -10,14 +10,14 @@ import Animated, { FadeIn, FadeInUp, FadeOut, ReduceMotion, useReducedMotion } f
 import Svg, { Circle as Ring } from 'react-native-svg';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { localValue } from '@/platform/storage/local-value';
-import { formatExposureDuration } from '@l2/domains/learning-plan/exposure';
-import { createWideEvent } from '@l2/platform/observability/wide-events';
+import { formatExposureDuration } from '@backend/domains/learning_plan/exposure';
+import { createWideEvent } from '@shared/observability/wide-events';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
 import { useL2 } from '@/shell/l2-provider';
-import { LANGUAGES } from '@l2/domains/learning-profile/languages';
-import { resolveAdaptivePhrase } from '@l2/domains/learning-profile/adaptive-copy';
+import { LANGUAGES } from '@shared/learning-profile/languages';
+import { resolveAdaptivePhrase } from '@/domains/learning-profile/adaptive-copy';
 import { type LearningOverview } from './learning-progress';
 import { goToTab } from '@/shell/navigation';
 import { useLearningDate, useServerBoundary } from './use-learning-clock';

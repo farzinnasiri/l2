@@ -10,11 +10,11 @@ import {
   transcribeAudio,
   generateSpeechAudio,
 } from "./service";
-import { Speed } from "../../../src/platform/audio/model";
+import { Speed } from "../audio/model";
 import { boundedText, requireAiAccess } from "./access";
 import { createConvexWideEvent, scheduleWideEvent } from "../observability/wide_events";
 import { withL2AiTrace } from "../observability/ai_telemetry";
-import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
+import { LANGUAGES } from "../../../shared/learning-profile/languages";
 
 const translate = action({
   args: {

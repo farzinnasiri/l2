@@ -85,10 +85,10 @@ export function TodaySummary({ overview }: { overview: LearningOverview }) {
   const total = plan?.totalCount ?? 0;
   const progress = !ready ? 0 : total === 0 ? 1 : Math.min(1, done / total);
   const hour = new Date().getHours();
-  const landscape = hour >= 5 && hour < 11 ? require('../../../../public/images/today-morning.png')
-    : hour >= 11 && hour < 17 ? require('../../../../public/images/today-daytime.png')
-      : hour >= 17 && hour < 21 ? require('../../../../public/images/today-evening.png')
-        : require('../../../../public/images/today-night.png');
+  const landscape = hour >= 5 && hour < 11 ? require('../../../assets/images/today-morning.png')
+    : hour >= 11 && hour < 17 ? require('../../../assets/images/today-daytime.png')
+      : hour >= 17 && hour < 21 ? require('../../../assets/images/today-evening.png')
+        : require('../../../assets/images/today-night.png');
   const size = compact ? 68 : 82;
   const circumference = 2 * Math.PI * 31;
   const ring = progress >= 1 ? colors.success : colors.accent;

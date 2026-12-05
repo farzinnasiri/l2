@@ -1,4 +1,4 @@
-import { OPENAI_AUDIO_SAMPLE_RATE } from "@l2/platform/audio/encoding";
+import { OPENAI_AUDIO_SAMPLE_RATE } from "@shared/audio/encoding";
 import { ttsCache } from "@/platform/audio/tts-cache";
 
 type SpeechRequest = { text: string; voiceId: string; speed: "slow" | "normal" | "fast"; language: string };

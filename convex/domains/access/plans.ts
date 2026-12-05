@@ -4,8 +4,8 @@ import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import {
   BASE_ACCESS_PLAN_KEY,
   BASE_ACCESS_PLAN_VERSION,
-} from "../../../src/domains/coach-access/config";
-import { COACH_POLICY_KEY } from "../../../src/domains/coach-access/policy";
+} from "../coach_access/config";
+import { COACH_POLICY_KEY } from "../coach_access/coach_policy";
 import { getOrSeedActivePolicy } from "../coach_access/policy_definitions";
 
 type ReadCtx = QueryCtx | MutationCtx;

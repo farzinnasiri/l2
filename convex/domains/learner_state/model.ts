@@ -1,4 +1,4 @@
-import type { TrainingRhythm } from "../../../src/domains/learning-profile/model";
+import type { TrainingRhythm } from "../learning_profile/model";
 
 export type MomentumLevel = "above_baseline" | "near_baseline" | "below_baseline";
 export type MomentumDirection = "rising" | "steady" | "falling";

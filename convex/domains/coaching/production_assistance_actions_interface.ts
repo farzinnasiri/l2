@@ -10,7 +10,7 @@ import {
 } from "../../platform/observability/wide_events";
 import type {
   ProductionAssistanceResult,
-} from "../../../src/domains/coaching/production-assistance";
+} from "./production_assistance";
 import {
   checkDraft,
   expressMeaning,

@@ -10,9 +10,9 @@ import { Button, Card, Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { goToTab } from '@/shell/navigation';
 import { radius, space } from '@/theme/tokens';
-import { formatLockInDate, LOCK_IN_EXTENSION_DAYS } from '@l2/domains/challenges/lock-in';
-import { DAILY_MOODS, type DailyMood } from '@l2/domains/learner-state/mood';
-import { createWideEvent } from '@l2/platform/observability/wide-events';
+import { formatLockInDate, LOCK_IN_EXTENSION_DAYS } from '@backend/domains/learning_plan/challenges/lock_in';
+import { DAILY_MOODS, type DailyMood } from '@backend/domains/learner_state/mood';
+import { createWideEvent } from '@shared/observability/wide-events';
 import { useLearningDate } from './use-learning-clock';
 
 const challengesApi = api.domains.learning_plan.challenges_interface;

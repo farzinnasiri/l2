@@ -6,7 +6,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { api } from '@backend/_generated/api';
-import { OPENAI_AUDIO_SAMPLE_RATE } from '@l2/platform/audio/encoding';
+import { OPENAI_AUDIO_SAMPLE_RATE } from '@shared/audio/encoding';
 import { setLearningAudioMode } from '@/platform/audio/foreground-mode';
 import { readRecording } from '@/platform/audio/read-recording';
 import { loadSpeech, speechWav } from '@/domains/vocabulary/speech-wav';

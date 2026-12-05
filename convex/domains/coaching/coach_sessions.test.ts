@@ -2,7 +2,7 @@ import { convexTest } from "convex-test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../_generated/api";
 import schema from "../../schema";
-import { SAFE_COACH_POLICY } from "../../../src/domains/coach-access/policy";
+import { SAFE_COACH_POLICY } from "../coach_access/coach_policy";
 import * as aiService from "../../platform/ai/service";
 import * as recall from "./recall/retrieval";
 

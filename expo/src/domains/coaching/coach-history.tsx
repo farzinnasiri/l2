@@ -6,7 +6,7 @@ import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Label, useColors } from '@/components/ui';
-import { LANGUAGES } from '@l2/domains/learning-profile/languages';
+import { LANGUAGES } from '@shared/learning-profile/languages';
 import { useL2 } from '@/shell/l2-provider';
 import { Sheet, type SheetAnchor } from '@/components/sheet';
 import { HomeHeaderOverlay } from './home-header-overlay';

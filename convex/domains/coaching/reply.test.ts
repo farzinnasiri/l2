@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runCoachTurn, runExpressiveCoachTurn } from "../../platform/ai/coach_turn";
 import { runGeneralConversationTurn } from "../../platform/ai/general_conversation";
 import { generateCoachReply } from "./reply";
-import { FEATURES } from "../../../src/constants/features";
-import type { CoachProfile } from "../../../src/domains/coaching/model-runtime";
+import { FEATURES } from "../../platform/features";
+import type { CoachProfile } from "./model_runtime";
 
 vi.mock("../../platform/ai/coach_turn", () => ({
   runCoachTurn: vi.fn(),

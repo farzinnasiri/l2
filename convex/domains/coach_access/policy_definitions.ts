@@ -5,11 +5,11 @@ import {
   COACH_POLICY_KEY,
   COACH_POLICY_VERSION,
   SAFE_COACH_POLICY,
-} from "../../../src/domains/coach-access/policy";
+} from "./coach_policy";
 import type {
   CoachPolicySettings,
   CoachScheduleAllowance,
-} from "../../../src/domains/coach-access/model";
+} from "./model";
 
 type ReadCtx = QueryCtx | MutationCtx;
 

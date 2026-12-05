@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import { DEFAULT_THEME_COLOR, type ThemeColor } from '@l2/platform/browser/theme-colors';
+import { DEFAULT_THEME_COLOR, type ThemeColor } from '@/platform/browser/theme-colors';
 import { appearanceTokens } from './appearance-tokens';
 
 export type { ThemeColor };

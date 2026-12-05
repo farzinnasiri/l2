@@ -14,9 +14,9 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import { boundedText } from "../../platform/ai/access";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
-import { LANGUAGES } from "../../../src/domains/learning-profile/languages";
+import { LANGUAGES } from "../../../shared/learning-profile/languages";
 
-import { FEATURES } from "../../../src/constants/features";
+import { FEATURES } from "../../platform/features";
 import { getNewsEvidence, type GroundedNewsEvidence } from "./news_actions_interface";
 
 const NEWS_REGION_BY_LANGUAGE = { it: "Italy", de: "Germany", es: "Spain", fr: "France" };

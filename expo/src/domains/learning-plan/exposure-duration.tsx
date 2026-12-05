@@ -2,8 +2,8 @@ import Slider from '@expo/ui/community/slider';
 import { Minus, Plus } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
-import { DURATION_OPTIONS, durationIndexForMinutes, durationMinutesAtIndex } from '@l2/domains/learning-plan/duration-options';
-import { formatExposureDuration } from '@l2/domains/learning-plan/exposure';
+import { DURATION_OPTIONS, durationIndexForMinutes, durationMinutesAtIndex } from '@/domains/learning-plan/duration-options';
+import { formatExposureDuration } from '@backend/domains/learning_plan/exposure';
 
 export type ExposureDurationProps = {
   value: number; suggestedMinutes: number; goalComplete: boolean; onChange: (minutes: number) => void; onCommit: () => void;

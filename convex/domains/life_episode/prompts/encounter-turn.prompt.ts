@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { BEAT_GOALS, CAST, turnPermissions } from "../../../../src/domains/life-episode/content";
-import { CAST_IDS, MOVES, type Band, type Beat, type EncounterId, type Line } from "../../../../src/domains/life-episode/model";
+import { BEAT_GOALS, CAST, turnPermissions } from "../content";
+import { CAST_IDS, MOVES, type Band, type Beat, type EncounterId, type Line } from "../model";
 
 export const encounterTurnSchema = z.object({
   npcLines: z.array(z.object({ speakerId: z.enum(CAST_IDS), it: z.string(), en: z.string() })),

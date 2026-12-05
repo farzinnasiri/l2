@@ -2,7 +2,6 @@ import { customChallengeValidator } from "./domains/learning_plan/challenge_vali
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { taskValidator, reportValidator, applicationValidator } from "./domains/assessment/validators";
-import { partnerPersonalityProfileValidator } from "./domains/practice_partners/personality";
 import { learnerPortraitConversationValidator, learnerPortraitNotesValidator } from "./domains/coaching/portrait/validators";
 import {
   generalConversationRoleValidator,
@@ -108,15 +107,6 @@ import {
   speakingSessionLifecycleValidator,
   speakingTranscriptSpeakerValidator,
   speakingVoiceValidator,
-  partnerKindValidator,
-  partnerGenderValidator,
-  partnerLookValidator,
-  partnerHairValidator,
-  partnerHairColorValidator,
-  partnerAccessoryValidator,
-  partnerContextValidator,
-  partnerExpressionValidator,
-  partnerStatusValidator,
   learnerOutcomeSourceValidator,
   learnerOutcomeSupportValidator,
   learnerOutcomeResultValidator,
@@ -1131,56 +1121,6 @@ export default defineSchema({
     .index("by_guidedLearningSessionId", ["guidedLearningSessionId"])
     .index("by_sceneDescriptionSessionId", ["sceneDescriptionSessionId"])
     .index("by_speakingSessionId", ["speakingSessionId"]),
-
-  partners: defineTable({
-    userId: v.id("users"),
-    learningProfileId: v.id("learningProfiles"),
-    language: languageValidator,
-    kind: partnerKindValidator,
-    name: v.string(),
-    gender: partnerGenderValidator,
-    personality: v.string(),
-    personalityProfile: v.optional(partnerPersonalityProfileValidator),
-    context: partnerContextValidator,
-    expression: partnerExpressionValidator,
-    look: partnerLookValidator,
-    ringLook: v.union(partnerLookValidator, v.null()),
-    innerLook: v.union(partnerLookValidator, v.null()),
-    hair: partnerHairValidator,
-    hairColor: partnerHairColorValidator,
-    accessory: partnerAccessoryValidator,
-    muted: v.boolean(),
-    status: partnerStatusValidator,
-    setupStep: v.optional(v.union(v.literal("saving"), v.literal("generating"), v.literal("opening"))),
-    generationRequestId: v.string(),
-    timeZone: v.string(),
-    backstory: v.optional(v.string()),
-    textingStyle: v.optional(v.string()),
-    opener: v.optional(v.string()),
-    pendingTurnId: v.optional(v.string()),
-    pendingTurnAt: v.optional(v.number()),
-    turnCount: v.number(),
-    lastMessagePreview: v.optional(v.string()),
-    lastMessageAt: v.optional(v.number()),
-    createdAt: v.number(),
-    updatedAt: v.number(),
-  })
-    .index("by_userId_and_createdAt", ["userId", "createdAt"])
-    .index("by_userId_and_kind", ["userId", "kind"])
-    .index("by_userId_and_generationRequestId", ["userId", "generationRequestId"])
-    .index("by_learningProfileId_and_updatedAt", ["learningProfileId", "updatedAt"]),
-
-  partnerMessages: defineTable({
-    partnerId: v.id("partners"),
-    role: v.union(v.literal("learner"), v.literal("partner")),
-    content: v.string(),
-    clientTurnId: v.optional(v.string()),
-    responseTo: v.optional(v.string()),
-    createdAt: v.number(),
-  })
-    .index("by_partnerId_and_createdAt", ["partnerId", "createdAt"])
-    .index("by_partnerId_and_clientTurnId", ["partnerId", "clientTurnId"])
-    .index("by_partnerId_and_responseTo", ["partnerId", "responseTo"]),
 
   speakingUsageWindows: defineTable({
     userId: v.id("users"),

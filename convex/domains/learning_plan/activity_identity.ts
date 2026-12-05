@@ -1,5 +1,5 @@
 import type { Doc } from "../../_generated/dataModel";
-import type { ActivityFamily } from "../../../src/domains/learning-plan/model";
+import type { ActivityFamily } from "./model";
 
 export const EVERYDAY_1000_ACTIVITY_ID = "everyday_1000_daily";
 

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { characterVenueAtTime, lightingForMinutes, timeSlotForMinutes } from '@l2/domains/life-episode/clock';
-import { distance, findVenueApproachPoint, flowingTrail, LIFE_VENUE_REACH } from '@l2/domains/life-episode/navigation';
-import type { LifeCharacter, LifePoint, LifeRect } from '@l2/domains/life-episode/world-pack';
+import { characterVenueAtTime, lightingForMinutes, timeSlotForMinutes } from '@backend/domains/life_episode/clock';
+import { distance, findVenueApproachPoint, flowingTrail, LIFE_VENUE_REACH } from '@backend/domains/life_episode/navigation';
+import type { LifeCharacter, LifePoint, LifeRect } from '@backend/domains/life_episode/world_pack';
 import type { LifeWorldProps } from './life-play';
 import { missionAt, regionLabel, type LifeDestination } from './life-world-model';
 import { loadStoneArt, paintPerson, type Facing } from './stone-art.web';

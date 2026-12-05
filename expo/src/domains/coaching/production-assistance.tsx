@@ -8,12 +8,12 @@ import type { Id } from '@backend/_generated/dataModel';
 import { Button, Field, IconButton, Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { motionTiming } from '@/theme/motion';
-import { captureProductionAssistanceEvent, type ProductionAssistanceClientAction } from '@l2/domains/coaching/client/production-assistance-observability';
+import { captureProductionAssistanceEvent, type ProductionAssistanceClientAction } from '@/domains/coaching/production-assistance-observability';
 import {
   appendProductionContinuation, composeProductionTemplateDraft, extractProductionContinuation,
   productionAssistanceAutoCheckCandidate, productionAssistanceCheckKey, productionAssistanceTextKey,
   type ProductionAssistanceIntent, type ProductionAssistanceResult, type ProductionAssistanceSurface, type ProductionSuggestion,
-} from '@l2/domains/coaching/production-assistance';
+} from '@backend/domains/coaching/production_assistance';
 import { CoachDictation } from './coach-dictation';
 import { CoachFace } from './coach-face';
 import { CoachFaceFlight } from './coach-face-flight';

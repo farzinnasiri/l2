@@ -3,7 +3,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import OpenAI from "openai";
 
-const sourcePath = new URL("../src/domains/guided-learning/communication-catalog.ts", import.meta.url);
+const sourcePath = new URL("../convex/domains/guided_learning/communication_catalog.ts", import.meta.url);
 const outputPath = new URL("../convex/domains/guided_learning/communication-authoring.generated.json", import.meta.url);
 const languageNames = { it: "Italian", es: "Spanish", fr: "French", de: "German" };
 const levels = [

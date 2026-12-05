@@ -1,8 +1,8 @@
 import { ConvexError } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
-import type { CoachSurfaceContext, CoachSurfaceRef } from "../../../src/domains/l2-presence/model";
-import { finalizeCoachSurfaceContext } from "../../../src/domains/l2-presence/context";
+import type { CoachSurfaceContext, CoachSurfaceRef } from "./presence/model";
+import { finalizeCoachSurfaceContext } from "./presence/context";
 import { resolveChatHomeCoachContext } from "./home_surface_context";
 import { resolveLifeCoachContext } from "../life_episode/coach_context";
 import { resolvePracticeCoachContext } from "../practice/coach_context";
