@@ -42,16 +42,16 @@ const VILLAGES = {
 };
 
 export type CoachAvailability = FunctionReturnType<typeof api.domains.coach_access.availability_interface.getStatus>;
-export type HomeData = FunctionReturnType<typeof api.domains.coaching.chat_home_interface.get>;
+export type HomeData = FunctionReturnType<typeof api.domains.learning_plan.today_interface.get>;
 type HomeChatSuggestion = HomeData['conversationStarters'][number];
 type Profile = NonNullable<FunctionReturnType<typeof api.domains.learning_profile.interface.getActive>>;
 export function useCoachHomeData(learningProfileId: Profile['learningProfileId'], now: number, enabled: boolean) {
   const date = new Date(now);
   const context = localDateContext(date);
-  const key = `l2.home-summary:${learningProfileId}`;
+  const key = `l2.home-summary.v2:${learningProfileId}`;
   const scope = `${key}:${context.localDate}:${context.timeZone}`;
   const [held, setHeld] = useState<{ scope: string; data: HomeData }>();
-  const live = useQuery(api.domains.coaching.chat_home_interface.get, enabled ? { learningProfileId } : 'skip');
+  const live = useQuery(api.domains.learning_plan.today_interface.get, enabled ? { learningProfileId } : 'skip');
   const cached = useMemo(() => {
     if (!enabled) return;
     try {

@@ -42,7 +42,7 @@ const LEGACY_CLIENT_CLOCK_ARGS_FOR_ONE_RELEASE = new Set(Object.entries({
 }).flatMap(([id, paths]) => paths.map((path) => `${id} ${path}`)));
 
 const ALLOWED_UNTIL_STOP = new Map([
-  ["domains/coaching/chat_home_interface.ts:get", "stop 2: Home reads the plan agreement"],
+  ["domains/coaching/chat_home_interface.ts:get", "kept one release for installed apps; learning_plan/today_interface.ts:get replaces it"],
 ]);
 
 const SCREEN_WORDS = new Set(["home", "screen", "tab", "page", "island", "feed", "inbox"]);

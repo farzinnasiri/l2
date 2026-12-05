@@ -226,6 +226,11 @@ export const getLockIn = query({
   returns: v.union(lockInView, v.null()),
   handler: async (ctx, args) => {
     const { learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
+    return await currentLockIn(ctx, learningProfile);
+  },
+});
+
+export async function currentLockIn(ctx: QueryCtx, learningProfile: Doc<"learningProfiles">) {
     const { localDate } = learnerDay(learningProfile);
     for (const agreement of await activeAgreements(ctx, learningProfile._id)) {
       const challenge = await agreementChallenge(ctx, agreement);
@@ -242,8 +247,7 @@ export const getLockIn = query({
       if (latest && challenge) return await view(ctx, latest, challenge, localDate);
     }
     return null;
-  },
-});
+}
 
 /** Start (or restart) a lock-in. Another active lock-in stops. */
 export const start = mutation({

@@ -22,7 +22,7 @@ export function TodayIsland({ open, learningProfileId, trigger, onClose }: {
   onClose: () => void;
 }) {
   const colors = useColors();
-  const overview = useQuery(api.domains.learning_plan.interface.getOverview, { learningProfileId });
+  const overview = useQuery(api.domains.learning_plan.today_interface.get, { learningProfileId })?.learningPlan;
   const after = useRef<(() => void) | null>(null);
   const then = (action: () => void) => { after.current = action; onClose(); };
   return <HomeHeaderOverlay kind="today" trigger={trigger} open={open} title="Today" onClose={onClose}

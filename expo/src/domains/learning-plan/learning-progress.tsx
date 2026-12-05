@@ -12,7 +12,7 @@ import { resolveAdaptivePhrase, type AdaptiveCopyId } from '@/domains/learning-p
 import { proficiencyBand } from '@shared/learning-profile/proficiency';
 import { PROFICIENCY_LEVELS } from '@shared/learning-profile/profile_options';
 
-export type LearningOverview = FunctionReturnType<typeof api.domains.learning_plan.interface.getOverview>;
+export type LearningOverview = FunctionReturnType<typeof api.domains.learning_plan.today_interface.get>['learningPlan'];
 
 export function ProgressMeter({ label, value, color, height = 8 }: { label: string; value: number; color?: string; height?: number }) {
   const p = useColors();
@@ -24,7 +24,7 @@ export function ProgressMeter({ label, value, color, height = 8 }: { label: stri
 }
 
 export function useLearningOverview(learningProfileId: Id<'learningProfiles'>) {
-  return useQuery(api.domains.learning_plan.interface.getOverview, { learningProfileId });
+  return useQuery(api.domains.learning_plan.today_interface.get, { learningProfileId })?.learningPlan;
 }
 
 function batteryPercentage(value: number) {

@@ -15,10 +15,10 @@ import { DAILY_MOODS, type DailyMood } from '@shared/learner-state/mood';
 import { createWideEvent } from '@shared/observability/wide-events';
 
 const challengesApi = api.domains.learning_plan.challenges_interface;
-export type LockIn = NonNullable<FunctionReturnType<typeof challengesApi.getLockIn>>;
+export type LockIn = NonNullable<FunctionReturnType<typeof api.domains.learning_plan.today_interface.get>['lockIn']>;
 
 export function useLockIn(learningProfileId: Id<'learningProfiles'> | undefined) {
-  return useQuery(challengesApi.getLockIn, learningProfileId ? { learningProfileId } : 'skip');
+  return useQuery(api.domains.learning_plan.today_interface.get, learningProfileId ? { learningProfileId } : 'skip')?.lockIn;
 }
 
 /** "Day 3 of 7", for the Today pill and the card. */

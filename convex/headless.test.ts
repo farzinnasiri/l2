@@ -55,7 +55,7 @@ it("runs the learner's core path with no UI", async () => {
   });
 
   await learner.mutation(api.domains.learning_plan.interface.ensureToday, { learningProfileId });
-  const home = await learner.query(api.domains.coaching.chat_home_interface.get, { learningProfileId });
+  const home = await learner.query(api.domains.learning_plan.today_interface.get, { learningProfileId });
   expect(home.learningPlan.plan?.activities.length).toBeGreaterThan(0);
 
   const chat = await learner.mutation(api.domains.coaching.interface.createGeneral, { learningProfileId });
@@ -101,6 +101,7 @@ it("runs the learner's core path with no UI", async () => {
     learningProfileId, challengeKey: challenge.challengeKey,
   });
   expect(lockIn.endsOn).toBe(challenge.endsOnIfStartedToday);
-  expect(await learner.query(api.domains.learning_plan.challenges_interface.getLockIn, { learningProfileId }))
-    .toMatchObject({ challengeKey: challenge.challengeKey, status: "active" });
+  const today = await learner.query(api.domains.learning_plan.today_interface.get, { learningProfileId });
+  expect(today.lockIn).toMatchObject({ challengeKey: challenge.challengeKey, status: "active", endsOn: lockIn.endsOn });
+  expect(today.learningPlan.plan?.activities.filter((activity) => activity.lockIn).length).toBeGreaterThan(0);
 });
