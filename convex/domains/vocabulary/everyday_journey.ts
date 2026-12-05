@@ -12,7 +12,7 @@ import {
 import {
   EVERYDAY_JOURNEY_POLICY,
   type EverydayPriority,
-} from "./everyday_bands";
+} from "../../../shared/vocabulary/everyday_bands";
 type Journey = Doc<"everydayTermJourneys">;
 type Term = Doc<"terms">;
 type EverydayMasteryTransition = {

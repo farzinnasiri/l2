@@ -1,4 +1,4 @@
-import type { LanguageCode } from "../../../shared/learning-profile/languages";
+import type { LanguageCode } from "../learning-profile/languages";
 
 export type GuidedLearningMode = "lesson" | "practice";
 export type GuidedLearningTopicKind = "chapter" | "communication_target";

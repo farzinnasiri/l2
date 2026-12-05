@@ -13,7 +13,7 @@ import {
   appendProductionContinuation, composeProductionTemplateDraft, extractProductionContinuation,
   productionAssistanceAutoCheckCandidate, productionAssistanceCheckKey, productionAssistanceTextKey,
   type ProductionAssistanceIntent, type ProductionAssistanceResult, type ProductionAssistanceSurface, type ProductionSuggestion,
-} from '@backend/domains/coaching/production_assistance';
+} from '@shared/coaching/production_assistance';
 import { CoachDictation } from './coach-dictation';
 import { CoachFace } from './coach-face';
 import { CoachFaceFlight } from './coach-face-flight';

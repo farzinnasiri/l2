@@ -5,7 +5,7 @@ import { internalAction } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import { generatePreparedTerms } from "../vocabulary/prompts/preparation.prompt";
 import { validatedPreparedTerms } from "../vocabulary/preparation";
-import type { PreparedTerm } from "../vocabulary/prepared_term";
+import type { PreparedTerm } from "../../../shared/vocabulary/prepared_term";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import {
   createConvexWideEvent,

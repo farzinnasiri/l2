@@ -9,7 +9,7 @@ import type { AuthoredChallenge } from "../learning_plan/challenges/model";
 import type {
   ChatMessageCardV2,
   PhrasePack,
-} from "../vocabulary/phrase_pack";
+} from "../../../shared/vocabulary/phrase_pack";
 import { latestChallenge, startLockIn } from "../learning_plan/lock_in";
 import { advanceLearnerDay } from "../learning_profile/clock";
 

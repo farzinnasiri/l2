@@ -5,7 +5,7 @@ import {
   resolveGuidedLearningTopicEvidence,
   type GuidedLearningTopic,
   type GuidedLearningTopicSeed,
-} from "./topic";
+} from "../../../shared/guided-learning/topic";
 
 const RAW_LANGUAGE_ESSENTIAL_TOPICS = [
   {

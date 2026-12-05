@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { structuredOutput } from "../../../platform/ai/service";
-import type { RoleplayReviewPace, RoleplayScenario } from "../model";
-import type { LearningTarget } from "../../guided_learning/learning_target";
+import type { RoleplayReviewPace, RoleplayScenario } from "../../../../shared/roleplay/model";
+import type { LearningTarget } from "../../../../shared/guided-learning/learning_target";
 import type { CoachPromptMessage } from "../../coaching/prompts/stack";
 import type { Doc } from "../../../_generated/dataModel";
 

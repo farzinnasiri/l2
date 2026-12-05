@@ -1,4 +1,4 @@
-import type { DailyMood } from "../../learner_state/mood";
+import type { DailyMood } from "../../../../shared/learner-state/mood";
 
 export function buildDailyMoodPrompt(
   mood: DailyMood | undefined,

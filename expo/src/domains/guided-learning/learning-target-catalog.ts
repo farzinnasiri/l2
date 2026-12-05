@@ -1,4 +1,4 @@
-import type { LearningTarget, LearningTargetStrategy } from "@backend/domains/guided_learning/learning_target";
+import type { LearningTarget, LearningTargetStrategy } from "@shared/guided-learning/learning_target";
 
 export type LearningTargetCategory = {
   id: string;

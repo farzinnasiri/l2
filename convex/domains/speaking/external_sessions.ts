@@ -5,7 +5,7 @@ import { requireCompletedLearningProfile } from "../learning_profile/interface";
 import { resolveSpeakingLearningActivity, markSpeakingLearningActivityStarted } from "../learning_plan/speaking_activity";
 import { createSpeakingCoachSession, completeSpeakingCoachSession } from "../coaching/sessions";
 import { emitFailure, emitSuccess } from "../../platform/observability/wide_events";
-import { parseExternalSpeakingConversation } from "./external_conversation";
+import { parseExternalSpeakingConversation } from "../../../shared/speaking/external_conversation";
 import { ownedSpeakingSession, sessionContext, speakingEvidence } from "./sessions";
 import { SPEAKING_POLICY_VERSION, type SpeakingSessionContext } from "./model";
 import { externalVoiceInstructions, EXTERNAL_SPEAKING_PROMPT_VERSION } from "./prompts/external-voice.prompt";

@@ -9,7 +9,7 @@ import { FEATURES } from "@backend/platform/features";
 import type { Doc, Id } from "@backend/_generated/dataModel";
 import { readingFromDoc } from "@/domains/reading/projections";
 import type { Reading, ReadingMode } from "@backend/domains/reading/model";
-import { READING_CONFIG } from "@backend/domains/reading/config";
+import { READING_CONFIG } from "@shared/reading/config";
 import { Button, Card, Label, Screen, useColors } from "@/components/ui";
 import { useL2 } from "@/shell/l2-provider";
 import { localValue } from "@/platform/storage/local-value";

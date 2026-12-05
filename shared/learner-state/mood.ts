@@ -1,4 +1,4 @@
-import type { L2Expression } from "../../../shared/sensory/model";
+import type { L2Expression } from "../sensory/model";
 
 export const DAILY_MOODS = [
   "very_low",

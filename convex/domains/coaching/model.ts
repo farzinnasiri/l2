@@ -1,6 +1,6 @@
 import type { Id } from "../../_generated/dataModel";
 import type { L2Expression } from "../../../shared/sensory/model";
-import type { ChatMessageUi, PhrasePackRequest } from "../vocabulary/phrase_pack";
+import type { ChatMessageUi, PhrasePackRequest } from "../../../shared/vocabulary/phrase_pack";
 
 export type CoachSessionMode = "general" | "reading_lab" | "roleplay" | "guided_learning" | "scene_description" | "speaking";
 export type CoachSessionStatus = "active" | "completed";

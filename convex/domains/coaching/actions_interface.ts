@@ -13,7 +13,7 @@ import {
   phrasePackGatherLine,
   type PhrasePack,
   type ChatMessageCardV2,
-} from "../vocabulary/phrase_pack";
+} from "../../../shared/vocabulary/phrase_pack";
 import { proficiencyBand } from "../../../shared/learning-profile/proficiency";
 import { languageValidator } from "../../schemaValidators";
 import { createConvexWideEvent, scheduleWideEvent } from "../../platform/observability/wide_events";
@@ -21,7 +21,7 @@ import type { CoachMessage } from "./model";
 import type { CoachQuickAction } from "./model_runtime";
 import type { ResolvedConversationFocus } from "./model_runtime";
 import { focusedOpeningInstruction } from "./prompts/conversation-focus.prompt";
-import { CONVERSATION_FOCUS_LIMITS } from "./policy";
+import { CONVERSATION_FOCUS_LIMITS } from "../../../shared/coaching/policy";
 import type { Doc, Id } from "../../_generated/dataModel";
 import {
   boundedText,

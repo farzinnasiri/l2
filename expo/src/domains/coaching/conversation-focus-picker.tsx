@@ -7,7 +7,7 @@ import type { Id } from '@backend/_generated/dataModel';
 import { Sheet } from '@/components/sheet';
 import { Button, Field, Label, useColors } from '@/components/ui';
 import type { ConversationFocusPreview, ConversationFocusRequest } from '@backend/domains/coaching/model_focus';
-import { CONVERSATION_FOCUS_LIMITS } from '@backend/domains/coaching/policy';
+import { CONVERSATION_FOCUS_LIMITS } from '@shared/coaching/policy';
 import { FEATURES } from '@backend/platform/features';
 import { TermEditor } from '@/domains/vocabulary/term-editor';
 

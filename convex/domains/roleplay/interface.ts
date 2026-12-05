@@ -15,7 +15,7 @@ import {
 } from "../../schemaValidators";
 import { maybeUserId } from "../identity/interface";
 import { completeLearningActivity } from "../learning_plan/evidence";
-import { calculateRoleplayPaceTargetMs } from "./pace";
+import { calculateRoleplayPaceTargetMs } from "../../../shared/roleplay/pace";
 import { applyLearningFocusObservation } from "../learning_plan/learning_focus";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { markCoachResultPersisted } from "../coach_access/claims";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exampleContainsPhrase, inferPhrasePackRequest } from "./phrase_pack";
+import { exampleContainsPhrase, inferPhrasePackRequest } from "../../../shared/vocabulary/phrase_pack";
 
 describe("phrase-pack consent", () => {
   it("accepts multilingual confirmations of the exact offered situation and label", () => {

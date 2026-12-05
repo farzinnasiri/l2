@@ -1,4 +1,4 @@
-import { CONVERSATION_FOCUS_LIMITS } from "../policy";
+import { CONVERSATION_FOCUS_LIMITS } from "../../../../shared/coaching/policy";
 import type { ResolvedConversationFocus } from "../model_runtime";
 
 const OMISSION = "[Sections omitted because the reading is long.]";

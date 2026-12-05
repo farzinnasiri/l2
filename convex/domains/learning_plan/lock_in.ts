@@ -23,7 +23,7 @@ import {
   type LockInPart,
   type LockInStatus,
 } from "./challenges/lock_in";
-import { COMMUNICATION_FAMILIES } from "../guided_learning/communication_catalog";
+import { COMMUNICATION_FAMILIES } from "../../../shared/guided-learning/communication_catalog";
 import { findLanguageEssentialTopic } from "../guided_learning/essentials_catalog";
 import { learningContentLevel } from "../../../shared/learning-profile/proficiency";
 import { localDateAt } from "../../platform/time/local_calendar";

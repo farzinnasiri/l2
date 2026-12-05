@@ -13,8 +13,8 @@ import {
   type AiTextWorkload,
 } from "./models";
 import { Speed } from "../audio/model";
-import type { Meaning } from "../../domains/vocabulary/model";
-import { exampleContainsPhrase } from "../../domains/vocabulary/phrase_pack";
+import type { Meaning } from "../../../shared/vocabulary/model";
+import { exampleContainsPhrase } from "../../../shared/vocabulary/phrase_pack";
 import { createWideEvent } from "../../../shared/observability/wide-events";
 import {
   observeGeneration,

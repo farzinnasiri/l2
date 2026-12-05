@@ -1,7 +1,7 @@
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
-import type { PracticeTask, PracticeTaskEvidence } from "@backend/domains/practice/logic";
+import type { PracticeTask, PracticeTaskEvidence } from "@shared/practice/logic";
 import { localValue } from "@/platform/storage/local-value";
 
 export type PracticeResult = FunctionReturnType<typeof api.domains.practice.interface.recordResult>;

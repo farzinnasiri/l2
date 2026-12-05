@@ -7,7 +7,7 @@ import Animated, { cancelAnimation, FadeIn, FadeOut, useAnimatedStyle, useReduce
 import { scheduleOnRN } from "react-native-worklets";
 import type { Doc } from "@backend/_generated/dataModel";
 import { FEATURES } from "@backend/platform/features";
-import { everydayBand } from "@backend/domains/vocabulary/everyday_bands";
+import { everydayBand } from "@shared/vocabulary/everyday_bands";
 import { Card, Label, useColors } from "@/components/ui";
 import { motionTiming, project, rubberband, spring } from "@/theme/motion";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";

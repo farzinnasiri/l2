@@ -15,7 +15,7 @@ import {
 import { isLanguageCode, LANGUAGES, type LanguageCode } from "@shared/learning-profile/languages";
 import type { ExposureChannel, TrainingRhythm } from "@shared/learning-profile/profile_options";
 import { learningProfilePreparationVolume } from "@shared/learning-profile/preparation_volume";
-import type { PreparedTerm } from "@backend/domains/vocabulary/prepared_term";
+import type { PreparedTerm } from "@shared/vocabulary/prepared_term";
 import type { L2FaceColors } from "@/platform/sensory/l2-face/l2-face";
 
 /**

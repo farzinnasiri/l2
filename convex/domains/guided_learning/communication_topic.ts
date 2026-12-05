@@ -1,11 +1,11 @@
 import { proficiencyDefinition } from "../../../shared/learning-profile/proficiency";
 import { LANGUAGES, type LanguageCode } from "../../../shared/learning-profile/languages";
-import { COMMUNICATION_FAMILIES } from "./communication_catalog";
+import { COMMUNICATION_FAMILIES } from "../../../shared/guided-learning/communication_catalog";
 import {
   assertValidGuidedLearningTopic,
   type GuidedLearningRequirement,
   type GuidedLearningTopic,
-} from "./topic";
+} from "../../../shared/guided-learning/topic";
 import authoring from "./communication-authoring.generated.json";
 
 type AuthoredRequirement = Omit<GuidedLearningRequirement, "id"> & {

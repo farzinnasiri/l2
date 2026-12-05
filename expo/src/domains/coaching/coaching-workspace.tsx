@@ -44,7 +44,7 @@ import { ProductionAssistance } from './production-assistance';
 import { usePersistentComposer } from './persistent-composer';
 import { ReadingText } from '@/domains/reading/reading-text';
 import { readingFromDoc } from '@/domains/reading/projections';
-import { CONVERSATION_FOCUS_LIMITS } from '@backend/domains/coaching/policy';
+import { CONVERSATION_FOCUS_LIMITS } from '@shared/coaching/policy';
 import { startHomeCompanionFlight } from '@/shell/home-companion-flight';
 import { appDestination } from '@/shell/return-destination';
 import { goBack, goToTab } from '@/shell/navigation';

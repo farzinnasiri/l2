@@ -6,7 +6,7 @@ import type { ActionCtx } from "../../_generated/server";
 import type { ConversationTool } from "../../platform/ai/service";
 import { authoredOutcomeByKey } from "../learning_plan/challenges/packs";
 import type { AuthoredChallenge } from "../learning_plan/challenges/model";
-import type { ChatMessageCardV2, PhrasePack, PhrasePackRequest } from "../vocabulary/phrase_pack";
+import type { ChatMessageCardV2, PhrasePack, PhrasePackRequest } from "../../../shared/vocabulary/phrase_pack";
 import type { ActiveOutcomeFocus } from "../learner_state/outcomes";
 import type { L2Actor } from "../learning_profile/actor";
 import {

@@ -1,5 +1,5 @@
 import { ConvexError } from "convex/values";
-import type { PreparedTerm } from "./prepared_term";
+import type { PreparedTerm } from "../../../shared/vocabulary/prepared_term";
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { emitSuccess } from "../../platform/observability/wide_events";

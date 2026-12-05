@@ -2,7 +2,7 @@ import { useRef, useState, type ComponentProps, type ComponentRef } from "react"
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
 import { Label, useColors } from "@/components/ui";
 import { LanguageCharacterKeyboard } from "@/components/language-character-keyboard";
-import type { ExamResponse, PublicExamTask } from "@backend/domains/assessment/model";
+import type { ExamResponse, PublicExamTask } from "@shared/assessment/model";
 import { ExaminationListening, ExaminationRecording } from "./examination-audio";
 import { questionCount } from "./examination-model";
 

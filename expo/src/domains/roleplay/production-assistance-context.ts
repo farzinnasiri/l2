@@ -1,4 +1,4 @@
-import type { RoleplayDisplayMessage, RoleplayScenario } from "@backend/domains/roleplay/model";
+import type { RoleplayDisplayMessage, RoleplayScenario } from "@shared/roleplay/model";
 
 type ContextMessage = Pick<
   RoleplayDisplayMessage,

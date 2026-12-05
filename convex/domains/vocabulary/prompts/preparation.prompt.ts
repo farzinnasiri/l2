@@ -10,7 +10,7 @@ import {
   DESIRED_LANGUAGE_SELF_CONTEXT_BY_ID,
   DESIRED_LANGUAGE_SELF_QUALITY_BY_ID,
 } from "../../../../shared/learning-profile/desired_language_self_catalog";
-import type { PreparedTerm } from "../prepared_term";
+import type { PreparedTerm } from "../../../../shared/vocabulary/prepared_term";
 import { structuredOutput } from "../../../platform/ai/service";
 
 export type TermPreparationProfile = Pick<

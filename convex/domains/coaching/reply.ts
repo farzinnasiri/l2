@@ -12,10 +12,10 @@ import { runCoachTurn, runExpressiveCoachTurn } from "../../platform/ai/coach_tu
 import { runGeneralConversationTurn, type GeneralConversationReply } from "../../platform/ai/general_conversation";
 import { buildCoachSurfacePrompt } from "./presence/prompts/surface-context.prompt";
 import { buildSceneDescriptionCoachPrompt } from "../scene_description/prompts/coach.prompt";
-import type { SceneDescriptionSessionDirection } from "../scene_description/policy";
+import type { SceneDescriptionSessionDirection } from "../../../shared/scene-description/policy";
 import { buildConversationRecallPrompt } from "./prompts/conversation-recall.prompt";
 import { buildDailyMoodPrompt } from "./prompts/daily-mood.prompt";
-import { buildSessionPhrasePackPrompt } from "../vocabulary/phrase_pack";
+import { buildSessionPhrasePackPrompt } from "../../../shared/vocabulary/phrase_pack";
 import { FEATURES } from "../../platform/features";
 import { buildNaturalSpeechPrompt } from "./prompts/natural-speech.prompt";
 import { conversationRotation } from "./natural_speech/rotation";

@@ -11,7 +11,7 @@ import { generateRoleplayReview } from "./prompts/review.prompt";
 import { generateRoleplaySituationReading } from "./prompts/coach.prompt";
 import { structuredOutput, textOutput } from "../../platform/ai/service";
 import type { CoachProfile } from "../coaching/model_runtime";
-import type { RoleplayReview } from "./model";
+import type { RoleplayReview } from "../../../shared/roleplay/model";
 
 const modules = import.meta.glob("/convex/**/*.*s");
 

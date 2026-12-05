@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { CoachPromptMessage } from "../../coaching/prompts/stack";
 import { formatTeachingBrief } from "../curriculum";
-import type { LearningTarget } from "../learning_target";
+import type { LearningTarget } from "../../../../shared/guided-learning/learning_target";
 import { structuredOutput } from "../../../platform/ai/service";
 
 const reviewExtractionSchema = z.object({

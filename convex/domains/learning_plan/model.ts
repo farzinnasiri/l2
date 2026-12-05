@@ -1,9 +1,9 @@
-import type { RoleplayLaunchSpec } from "../roleplay/model";
+import type { RoleplayLaunchSpec } from "../../../shared/roleplay/model";
 import type {
   SceneDescriptionComplexity,
   SceneDescriptionDifficulty,
 } from "../scene_description/model";
-import type { GuidedLearningSelectionInput } from "../guided_learning/topic";
+import type { GuidedLearningSelectionInput } from "../../../shared/guided-learning/topic";
 
 export type ActivityFamily = "retrieval" | "input" | "production" | "repair" | "capture";
 export type LearningActivityStatus = "pending" | "in_progress" | "completed" | "replaced" | "blocked";

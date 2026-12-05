@@ -7,7 +7,7 @@ import Animated, { FadeIn, FadeOut, FadeOutLeft, LinearTransition, ReduceMotion,
 
 import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
-import { READING_CONFIG } from "@backend/domains/reading/config";
+import { READING_CONFIG } from "@shared/reading/config";
 import { readingFromDoc } from "@/domains/reading/projections";
 import { resolveAdaptivePhrase, type AdaptiveCopyId } from "@/domains/learning-profile/adaptive-copy";
 import { FEATURES } from "@backend/platform/features";

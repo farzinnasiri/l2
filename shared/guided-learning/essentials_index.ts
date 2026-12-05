@@ -1,4 +1,4 @@
-import type { LanguageCode } from "../../../shared/learning-profile/languages";
+import type { LanguageCode } from "../learning-profile/languages";
 
 export type LanguageEssentialSummary = {
   id: string;

@@ -10,7 +10,7 @@ import { RecordingWaveform } from "@/platform/audio/recording-waveform";
 import { setLearningAudioMode } from "@/platform/audio/foreground-mode";
 import { File, Paths } from "expo-file-system";
 import { Button, Card, Label, useColors } from "@/components/ui";
-import type { ExamResponse } from "@backend/domains/assessment/model";
+import type { ExamResponse } from "@shared/assessment/model";
 import { useExaminationPlayback } from "./examination-playback";
 import { examinationError } from "./examination-model";
 

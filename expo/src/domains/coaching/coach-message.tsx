@@ -8,7 +8,7 @@ import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
 import { FEATURES } from '@backend/platform/features';
-import type { PhrasePack } from '@backend/domains/vocabulary/phrase_pack';
+import type { PhrasePack } from '@shared/vocabulary/phrase_pack';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { Sheet } from '@/components/sheet';
 import { MessageMarkdown } from './message-markdown';

@@ -6,7 +6,7 @@ import {
   EXAM_SECTIONS,
   type ItalianExamTask,
   type PublicExamTask,
-} from "./model";
+} from "../../../shared/assessment/model";
 
 export const ITALIAN_BANK = [
   ...A0_A1_BANK,

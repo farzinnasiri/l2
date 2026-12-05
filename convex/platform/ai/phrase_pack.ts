@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { structuredOutput, webSearchTextOutput } from "./service";
-import { clampPhrasePackCount, type PhrasePack } from "../../domains/vocabulary/phrase_pack";
+import { clampPhrasePackCount, type PhrasePack } from "../../../shared/vocabulary/phrase_pack";
 import { normalizeTermLabel } from "../../../shared/vocabulary/labels";
 import type { LanguageCode } from "../../../shared/learning-profile/languages";
 import { LANGUAGES } from "../../../shared/learning-profile/languages";

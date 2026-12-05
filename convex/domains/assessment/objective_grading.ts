@@ -2,7 +2,7 @@ import type {
   ExamResponse,
   ExamTaskResult,
   ItalianExamTask,
-} from "./model";
+} from "../../../shared/assessment/model";
 
 export function gradeObjectiveTask(
   task: Exclude<ItalianExamTask, { kind: "production" }>,

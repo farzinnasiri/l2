@@ -1,6 +1,6 @@
 import { BookOpen, Headphones, Languages, Mic, PenLine } from "lucide-react-native";
 import { ConvexError } from "convex/values";
-import { EXAM_SECTIONS, type ExamResponse, type PublicExamTask } from "@backend/domains/assessment/model";
+import { EXAM_SECTIONS, type ExamResponse, type PublicExamTask } from "@shared/assessment/model";
 
 export type ExaminationPosition = { taskIndex: number; questionIndex: number };
 

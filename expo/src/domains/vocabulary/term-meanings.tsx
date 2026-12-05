@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native"
 import { useReducedMotion } from "react-native-reanimated";
 import { FEATURES } from "@backend/platform/features";
 import type { LanguageCode } from "@shared/learning-profile/languages";
-import type { Meaning } from "@backend/domains/vocabulary/model";
+import type { Meaning } from "@shared/vocabulary/model";
 import { Button, Card, Field, IconButton, Label, useColors } from "@/components/ui";
 import { useInteractionSound } from "@/platform/audio/interaction-sound";
 import { PronunciationButton } from "./pronunciation-button";

@@ -3,8 +3,8 @@ import { L2_EXPRESSIONS, type L2Expression } from "../../../shared/sensory/model
 import { structuredOutput, conversationToolOutput, type ConversationTool } from "./service";
 import { coachPromptTelemetry, type CoachPromptMessage } from "../../domains/coaching/prompts/stack";
 import type { AiTextWorkload } from "../../domains/access/ai_model_policy";
-import type { PhrasePackRequest } from "../../domains/vocabulary/phrase_pack";
-import { clampPhrasePackCount } from "../../domains/vocabulary/phrase_pack";
+import type { PhrasePackRequest } from "../../../shared/vocabulary/phrase_pack";
+import { clampPhrasePackCount } from "../../../shared/vocabulary/phrase_pack";
 import { normalizeTermLabel } from "../../../shared/vocabulary/labels";
 import type { BaseMessageLike } from "@langchain/core/messages";
 import { LEGACY_PHRASE_PACK_PROMPT, MAIN_CHAT_HARNESS_PROMPT } from "../../domains/coaching/prompts/general-conversation.prompt";

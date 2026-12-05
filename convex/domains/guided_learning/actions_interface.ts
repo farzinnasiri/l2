@@ -23,7 +23,7 @@ import {
   generateGuidedLearningTurn,
   GUIDED_LEARNING_TEACHING_PROMPT_VERSION,
 } from "../../platform/ai/guided_learning";
-import type { GuidedLearningMemoryContext, GuidedLearningRequest } from "./model";
+import type { GuidedLearningMemoryContext, GuidedLearningRequest } from "../../../shared/guided-learning/model";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { withL2AiTrace } from "../../platform/observability/ai_telemetry";
 import { LANGUAGES } from "../../../shared/learning-profile/languages";
@@ -44,7 +44,7 @@ import {
   assertValidGuidedLearningTopic,
   guidedLearningTopicRequiresAudio,
   resolveGuidedLearningTopicEvidence,
-} from "./topic";
+} from "../../../shared/guided-learning/topic";
 
 function memoryContext(memory: Doc<"guidedLearningMemories"> | null): GuidedLearningMemoryContext | undefined {
   if (!memory) return undefined;

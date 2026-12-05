@@ -1,4 +1,4 @@
-import type { LearningTarget } from "../guided_learning/learning_target";
+import type { LearningTarget } from "../guided-learning/learning_target";
 import type { RoleplayPaceBand, RoleplayResponseTiming } from "./pace";
 
 export type { RoleplayPaceBand, RoleplayResponseTiming } from "./pace";

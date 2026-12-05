@@ -1,6 +1,6 @@
 import { INTEREST_AREA_LABELS } from "../../../../shared/learning-profile/profile_options";
 import type { CoachProfile } from "../../coaching/model_runtime";
-import { ADJACENT_TOPICS } from "./topics";
+import { ADJACENT_TOPICS } from "../../../../shared/reading/lab/topics";
 import { seededRandom, shuffleWithSeed } from "./random";
 
 type TopicOverride = {

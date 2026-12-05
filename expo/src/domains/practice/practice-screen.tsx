@@ -10,7 +10,7 @@ import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
 import { FEATURES } from "@backend/platform/features";
 import { PRACTICE_MODES, type PracticeMode, type PracticeScope } from "@/domains/practice/config";
-import { practiceTaskVariation, type PracticeTaskEvidence } from "@backend/domains/practice/logic";
+import { practiceTaskVariation, type PracticeTaskEvidence } from "@shared/practice/logic";
 import { coachSurfaceScopeKey, type CoachSurfaceRef, type OmnipresentCoachPrompt } from "@backend/domains/coaching/presence/model";
 import type { LanguageCode } from "@shared/learning-profile/languages";
 import { createWideEvent } from "@shared/observability/wide-events";

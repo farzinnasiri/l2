@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { ArrowLeft, ArrowRight, Camera, Check, FileText, Images, ScanText, Sparkles, X } from 'lucide-react-native';
 import type { Id } from '@backend/_generated/dataModel';
-import { READING_IMPORT_LIMITS } from '@backend/domains/reading/import_config';
+import { READING_IMPORT_LIMITS } from '@shared/reading/import_config';
 import type { ReadingImportKind } from '@backend/domains/reading/model';
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { Sheet } from '@/components/sheet';

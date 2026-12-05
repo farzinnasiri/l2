@@ -6,7 +6,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInp
 import { api } from "@backend/_generated/api";
 import type { Doc, Id } from "@backend/_generated/dataModel";
 import { FEATURES } from "@backend/platform/features";
-import type { Meaning } from "@backend/domains/vocabulary/model";
+import type { Meaning } from "@shared/vocabulary/model";
 import { Sheet } from "@/components/sheet";
 import { Button, Card, Field, Label, useColors } from "@/components/ui";
 import { openCoachSurface } from "@/domains/coaching/surface-handoff";

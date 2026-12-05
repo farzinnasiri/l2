@@ -1,11 +1,11 @@
 import { learningContentLevel } from "../../../shared/learning-profile/proficiency";
-import { COMMUNICATION_FAMILIES } from "./communication_catalog";
-import { LANGUAGE_ESSENTIAL_INDEX } from "./essentials_index";
-import type { LearningTarget } from "./learning_target";
+import { COMMUNICATION_FAMILIES } from "../../../shared/guided-learning/communication_catalog";
+import { LANGUAGE_ESSENTIAL_INDEX } from "../../../shared/guided-learning/essentials_index";
+import type { LearningTarget } from "../../../shared/guided-learning/learning_target";
 import {
   guidedLearningTopicRequiresAudio,
   type GuidedLearningSelectionInput,
-} from "./topic";
+} from "../../../shared/guided-learning/topic";
 import type { LanguageCode } from "../../../shared/learning-profile/languages";
 
 export type GuidedLearningProgressSnapshot = {

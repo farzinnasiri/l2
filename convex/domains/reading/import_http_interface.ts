@@ -2,7 +2,7 @@ import { makeFunctionReference } from "convex/server";
 import { httpAction } from "../../_generated/server";
 import type { Id } from "../../_generated/dataModel";
 import type { LanguageCode } from "../../../shared/learning-profile/languages";
-import { READING_IMPORT_LIMITS } from "./import_config";
+import { READING_IMPORT_LIMITS } from "../../../shared/reading/import_config";
 
 const profileForImport = makeFunctionReference<
   "query",

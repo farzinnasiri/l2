@@ -27,10 +27,10 @@ import {
   calculateRoleplayPaceTargetMs,
   normalizeRoleplayResponseTiming,
   summarizeRoleplayPace,
-} from "./pace";
+} from "../../../shared/roleplay/pace";
 import { buildStableCoachContext } from "../coaching/prompts/stack";
 import type { Doc, Id } from "../../_generated/dataModel";
-import type { RoleplayScenario } from "./model";
+import type { RoleplayScenario } from "../../../shared/roleplay/model";
 import type { RoleplayRuntimeMessage } from "./prompts/turn.prompt";
 import { LANGUAGES } from "../../../shared/learning-profile/languages";
 import {

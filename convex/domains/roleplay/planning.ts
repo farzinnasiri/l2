@@ -1,5 +1,5 @@
-import type { RoleplayLaunchSpec } from "./model";
-import { planRoleplaySituation } from "./surprise_situations";
+import type { RoleplayLaunchSpec } from "../../../shared/roleplay/model";
+import { planRoleplaySituation } from "../../../shared/roleplay/surprise_situations";
 
 export type PlannedRoleplayLaunch = {
   activityId: string;

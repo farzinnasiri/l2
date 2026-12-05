@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildExamReport } from "./policy";
-import { EXAM_SECTIONS, type ExamTaskResult } from "./model";
+import { EXAM_SECTIONS, type ExamTaskResult } from "../../../shared/assessment/model";
 
 function sitting(currentScore: number, targetScore: number, level = 2) {
   return EXAM_SECTIONS.flatMap(({ id: section }) =>

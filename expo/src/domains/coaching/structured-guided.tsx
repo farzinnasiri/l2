@@ -11,7 +11,7 @@ import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { uiLayout } from '@/theme/layout';
 import { FEATURES } from '@backend/platform/features';
-import type { GuidedLearningAssistance } from '@backend/domains/guided_learning/topic';
+import type { GuidedLearningAssistance } from '@shared/guided-learning/topic';
 import { LANGUAGES } from '@shared/learning-profile/languages';
 import { CoachComposer, type ComposerHandle, type ComposerTemplate } from './coach-composer';
 import { CoachTurns, LatestCoachTurn, coachLayout, useCoachTranscript } from './coach-transcript';

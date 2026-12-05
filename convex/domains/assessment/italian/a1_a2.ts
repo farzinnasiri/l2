@@ -1,4 +1,4 @@
-import type { ItalianExamTask } from "../model";
+import type { ItalianExamTask } from "../../../../shared/assessment/model";
 
 // Original prototype material. Sources inform capabilities, never exam text.
 export const A1_A2_BANK: ItalianExamTask[] = [

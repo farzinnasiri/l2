@@ -8,7 +8,7 @@ import Animated, { FadeIn, FadeInRight, useReducedMotion } from 'react-native-re
 import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { LANGUAGES } from '@shared/learning-profile/languages';
-import { EVERYDAY_BANDS, EVERYDAY_JOURNEY_POLICY } from '@backend/domains/vocabulary/everyday_bands';
+import { EVERYDAY_BANDS, EVERYDAY_JOURNEY_POLICY } from '@shared/vocabulary/everyday_bands';
 import { captureEverydayJourneyFailure, captureEverydayJourneyInteraction } from '@/domains/vocabulary/everyday-journey-observability';
 import { Sheet } from '@/components/sheet';
 import { Button, Label, useColors } from '@/components/ui';

@@ -1,4 +1,4 @@
-import type { RoleplayStatus } from "./model";
+import type { RoleplayStatus } from "../../../shared/roleplay/model";
 
 const ROLEPLAY_TRANSITIONS: Record<RoleplayStatus, readonly RoleplayStatus[]> = {
   draft: ["ready", "failed"],

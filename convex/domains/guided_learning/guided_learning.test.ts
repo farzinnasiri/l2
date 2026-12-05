@@ -13,7 +13,7 @@ import {
 } from "./policy";
 import type { CoachProfile } from "../coaching/model_runtime";
 import { buildGuidedLearningPrompt } from "../../platform/ai/guided_learning";
-import type { LearningTarget } from "./learning_target";
+import type { LearningTarget } from "../../../shared/guided-learning/learning_target";
 
 function customLearningTarget(label: string): LearningTarget {
   return {
@@ -26,12 +26,12 @@ function customLearningTarget(label: string): LearningTarget {
 }
 import { buildGuidedLearningReviewInstructions } from "./prompts/review.prompt";
 import { findLanguageEssentialTopic, LANGUAGE_ESSENTIAL_TOPICS } from "./essentials_catalog";
-import type { GuidedLearningRequest } from "./model";
+import type { GuidedLearningRequest } from "../../../shared/guided-learning/model";
 import {
   assertValidGuidedLearningTopic,
   guidedLearningTopicRequiresAudio,
   resolveGuidedLearningTopicEvidence,
-} from "./topic";
+} from "../../../shared/guided-learning/topic";
 import { computePracticeReviewDecision } from "./scoped_review";
 
 const modules = import.meta.glob("/convex/**/*.*s");

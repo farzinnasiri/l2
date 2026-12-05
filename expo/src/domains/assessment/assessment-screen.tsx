@@ -6,7 +6,7 @@ import { useAction, useMutation, usePaginatedQuery, useQuery } from "convex/reac
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Clock3, Headphones, Pause, X } from "lucide-react-native";
 import { api } from "@backend/_generated/api";
 import type { Id } from "@backend/_generated/dataModel";
-import { EXAM_SECTIONS, type ExamResponse } from "@backend/domains/assessment/model";
+import { EXAM_SECTIONS, type ExamResponse } from "@shared/assessment/model";
 import { proficiencyDefinition } from "@shared/learning-profile/proficiency";
 import { FEATURES } from "@backend/platform/features";
 import { Button, Label, Screen, Waiting, useColors } from "@/components/ui";

@@ -8,7 +8,7 @@ import type { Id } from '@backend/_generated/dataModel';
 import type { CardLaunch } from '@backend/domains/coaching/cards';
 import { Button, Card, Label, useColors } from '@/components/ui';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
-import type { ChatMessageCardV2, PhrasePackItem } from '@backend/domains/vocabulary/phrase_pack';
+import type { ChatMessageCardV2, PhrasePackItem } from '@shared/vocabulary/phrase_pack';
 
 type ActivityLaunch = FunctionReturnType<typeof api.domains.learning_plan.interface.openActivity>;
 type ChallengeSnapshot = { challengeKey: string; edition: number; outcome?: string; summary: string; steps: { stepKey: string; title: string }[] };

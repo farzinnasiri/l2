@@ -3,7 +3,7 @@ import { textOutput } from "../../../platform/ai/service";
 import type { CoachProfile } from "../../coaching/model_runtime";
 import { proficiencyDefinition } from "../../../../shared/learning-profile/proficiency";
 import type { RoleplayGenerationInput } from "./scenario.prompt";
-import type { RoleplayScenario } from "../model";
+import type { RoleplayScenario } from "../../../../shared/roleplay/model";
 import { roleplayParticipantIdentity } from "./participant.prompt";
 
 export type CompiledRoleplayPrompt = {

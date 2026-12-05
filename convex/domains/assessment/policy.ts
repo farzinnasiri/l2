@@ -1,4 +1,4 @@
-import { EXAM_SECTIONS, type ExamReport, type ExamTaskResult } from "./model";
+import { EXAM_SECTIONS, type ExamReport, type ExamTaskResult } from "../../../shared/assessment/model";
 
 export const ASSESSMENT_POLICY = {
   version: "italian-1",

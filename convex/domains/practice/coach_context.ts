@@ -6,9 +6,9 @@ import {
   type CoachSurfaceContextDraft,
   type CoachSurfaceRef,
 } from "../coaching/presence/model";
-import { generateTasks } from "./logic";
-import { createRecallPrompt } from "./recall";
-import { termId, type Term } from "../vocabulary/model";
+import { generateTasks } from "../../../shared/practice/logic";
+import { createRecallPrompt } from "../../../shared/practice/recall";
+import { termId, type Term } from "../../../shared/vocabulary/model";
 
 type PracticeSurfaceRef = Extract<CoachSurfaceRef, { kind: "practice" }>;
 

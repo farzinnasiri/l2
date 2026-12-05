@@ -5,7 +5,7 @@ import type {
   GuidedLearningRequirementAssessment,
   GuidedLearningTask,
   GuidedLearningTopic,
-} from "./topic";
+} from "../../../shared/guided-learning/topic";
 
 type ReviewTranscriptMessage = {
   id: string;

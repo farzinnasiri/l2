@@ -6,7 +6,7 @@ import { v } from "convex/values";
 import { internalAction } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import type { Id } from "../../_generated/dataModel";
-import { READING_IMPORT_LIMITS } from "./import_config";
+import { READING_IMPORT_LIMITS } from "../../../shared/reading/import_config";
 import { aiModelRoute } from "../../platform/ai/models";
 import { languageValidator } from "../../schemaValidators";
 import { extractCanonicalReading } from "../../platform/ai/reading_import";

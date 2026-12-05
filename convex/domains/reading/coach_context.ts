@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { Doc } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
-import { CONVERSATION_FOCUS_LIMITS } from "../coaching/policy";
+import { CONVERSATION_FOCUS_LIMITS } from "../../../shared/coaching/policy";
 import {
   L2_SURFACE_LIMITS,
   type CoachSurfaceContextDraft,

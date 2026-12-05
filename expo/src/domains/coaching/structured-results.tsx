@@ -10,8 +10,8 @@ import { getReviewScoreBand, normalizeReviewScore, reviewGaugeArc, reviewGaugeGe
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { useL2 } from '@/shell/l2-provider';
 import { Button, Card, IconButton, Label, useColors } from '@/components/ui';
-import type { GuidedLearningReview } from '@backend/domains/guided_learning/model';
-import type { RoleplayReview } from '@backend/domains/roleplay/model';
+import type { GuidedLearningReview } from '@shared/guided-learning/model';
+import type { RoleplayReview } from '@shared/roleplay/model';
 import type { SceneDescriptionReview } from '@backend/domains/scene_description/model';
 import { useStructuredOperation } from './structured-session-state';
 import { StructuredError, styles } from './structured-ui';

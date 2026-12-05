@@ -1,4 +1,4 @@
-import type { ExamResponse } from '@backend/domains/assessment/model';
+import type { ExamResponse } from '@shared/assessment/model';
 
 type DraftStorage = { get(key: string): string | null; set(key: string, value: string): void; remove(key: string): void };
 

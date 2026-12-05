@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { structuredOutput } from "../../../platform/ai/service";
-import type { RoleplayDifficulty, RoleplayScenario } from "../model";
+import type { RoleplayDifficulty, RoleplayScenario } from "../../../../shared/roleplay/model";
 import { proficiencyDefinition } from "../../../../shared/learning-profile/proficiency";
 import type { Doc } from "../../../_generated/dataModel";
 import { roleplayParticipantIdentity } from "./participant.prompt";

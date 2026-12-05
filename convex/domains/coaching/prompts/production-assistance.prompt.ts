@@ -9,7 +9,7 @@ import {
   type ExpressMeaningAssistance,
   type NextStepAssistance,
   type ProductionAssistanceSurface,
-} from "../production_assistance";
+} from "../../../../shared/coaching/production_assistance";
 import type { CoachProfile } from "../model_runtime";
 
 const suggestionBaseSchema = z.object({

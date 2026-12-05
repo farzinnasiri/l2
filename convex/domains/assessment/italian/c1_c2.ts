@@ -1,4 +1,4 @@
-import type { ItalianExamTask } from "../model";
+import type { ItalianExamTask } from "../../../../shared/assessment/model";
 
 // Original placement material. These short tasks sample advanced abilities;
 // they do not reproduce or replace a certification examination.

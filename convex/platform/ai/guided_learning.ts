@@ -23,7 +23,7 @@ import type {
   GuidedLearningRequest,
   GuidedLearningSupport,
   GuidedLearningTurn,
-} from "../../domains/guided_learning/model";
+} from "../../../shared/guided-learning/model";
 
 export const guidedLearningTurnSchema = z.object({
   message: z.string().min(1),

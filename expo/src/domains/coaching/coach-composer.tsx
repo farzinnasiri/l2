@@ -12,7 +12,7 @@ import { motionTiming } from '@/theme/motion';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';
 import { CoachDictation } from './coach-dictation';
 import { MAX_COACH_ATTACHMENTS } from './coach-attachments';
-import { composeProductionTemplateDraft } from '@backend/domains/coaching/production_assistance';
+import { composeProductionTemplateDraft } from '@shared/coaching/production_assistance';
 import { MAX_MESSAGE_LENGTH } from './use-coach-conversation';
 
 export type ComposerHandle = {

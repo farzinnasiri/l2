@@ -16,7 +16,7 @@ import {
   ensureEverydayJourneyActivity,
   EVERYDAY_1000_ACTIVITY_ID,
 } from "./everyday_activity";
-import { EVERYDAY_JOURNEY_POLICY } from "../vocabulary/everyday_bands";
+import { EVERYDAY_JOURNEY_POLICY } from "../../../shared/vocabulary/everyday_bands";
 import { learningActivityAvailability } from "./availability";
 import type { Id } from "../../_generated/dataModel";
 import { evidenceLaunchKind } from "./activity_identity";

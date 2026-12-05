@@ -3,7 +3,7 @@ import { api } from '@backend/_generated/api';
 import type { Id } from '@backend/_generated/dataModel';
 import { FEATURES } from '@backend/platform/features';
 import type { CoachLearningActivityLaunch } from '@/domains/coaching/learning-activity-entry';
-import type { LearningTarget } from '@backend/domains/guided_learning/learning_target';
+import type { LearningTarget } from '@shared/guided-learning/learning_target';
 
 export type Availability = FunctionReturnType<typeof api.domains.coach_access.availability_interface.getStatus>;
 export type SpeakingAvailability = FunctionReturnType<typeof api.domains.speaking.interface.availability>;

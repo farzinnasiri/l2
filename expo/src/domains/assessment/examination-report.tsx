@@ -5,7 +5,7 @@ import Slider from "@expo/ui/community/slider";
 import { Sheet } from "@/components/sheet";
 import { Button, Card, Label, Screen, useColors } from "@/components/ui";
 import { proficiencyDefinition } from "@shared/learning-profile/proficiency";
-import type { ExamReport, ExamResponse, ExaminationApplication, PublicExamTask } from "@backend/domains/assessment/model";
+import type { ExamReport, ExamResponse, ExaminationApplication, PublicExamTask } from "@shared/assessment/model";
 import { useExaminationPlayback } from "./examination-playback";
 import { displayDate, sectionIcons, sectionLabel } from "./examination-model";
 

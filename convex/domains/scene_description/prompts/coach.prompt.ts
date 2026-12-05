@@ -3,7 +3,7 @@ import type { Doc } from "../../../_generated/dataModel";
 import {
   SCENE_DESCRIPTION_MAXIMUM_TURNS,
   SCENE_DESCRIPTION_MINIMUM_TURNS,
-} from "../policy";
+} from "../../../../shared/scene-description/policy";
 
 export const SCENE_DESCRIPTION_COACH_PROMPT_VERSION = 2;
 
