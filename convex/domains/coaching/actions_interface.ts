@@ -241,7 +241,7 @@ const sendTurn = action({
         })
       : null;
     const timeZone = capability === "general_conversation"
-      ? await ctx.runQuery(internal.domains.learning_plan.learner_clock.getTimeZone, {
+      ? await ctx.runQuery(internal.domains.learning_profile.clock_interface.getTimeZone, {
           learningProfileId: learningProfile._id,
         })
       : undefined;
@@ -680,7 +680,7 @@ const openFocusedGeneral = action({
       const dailyMood = await ctx.runQuery(internal.domains.learner_state.mood_interface.getCurrentForPrompt, {
         learningProfileId: profile.learningProfileId,
       });
-      const timeZone = await ctx.runQuery(internal.domains.learning_plan.learner_clock.getTimeZone, {
+      const timeZone = await ctx.runQuery(internal.domains.learning_profile.clock_interface.getTimeZone, {
         learningProfileId: profile.learningProfileId,
       });
       event

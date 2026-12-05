@@ -1,12 +1,6 @@
 import type { ChatHomeGreetingCopyId } from "@/domains/coaching/chat-home-greeting-copy";
 import type { LanguageCode } from "@shared/learning-profile/languages";
 
-export type ConsistencyMessageInput = {
-  activeDaysThisWeek: number;
-  battery: number;
-  daysSinceActivity: number | null;
-};
-
 export type HomeGreetingInput = {
   firstName: string | null;
   language: LanguageCode;
@@ -145,14 +139,4 @@ export function selectHomeCompanionExpression(input: HomeCompanionStateInput) {
 
   if (input.unreadDelivered > 0) return "wideEyed";
   return input.localHour >= 21 ? "sleepy" : "neutral";
-}
-
-export function selectConsistencyMessage(input: ConsistencyMessageInput) {
-  if (input.activeDaysThisWeek >= 6) return "You’ve kept me busy all week. I like this rhythm.";
-  if (input.activeDaysThisWeek >= 4) return `We’ve met ${input.activeDaysThisWeek} days this week. That’s real momentum.`;
-  if (input.activeDaysThisWeek >= 2) return `I’ve seen you ${input.activeDaysThisWeek} days this week. Let’s keep the thread alive.`;
-  if (input.activeDaysThisWeek === 1) return "I saw you show up this week. One more visit and we have a rhythm.";
-  if (input.daysSinceActivity !== null && input.daysSinceActivity >= 7) return "I kept your place. A small session is enough to start again.";
-  if (input.battery < 35) return "I’m a little sleepy too. Five useful minutes will wake us both up.";
-  return "Nothing to protect yet. Let’s make today the first square.";
 }

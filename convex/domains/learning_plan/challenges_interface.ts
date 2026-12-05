@@ -1,5 +1,5 @@
 import { ConvexError, type Infer, v } from "convex/values";
-import type { Doc } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type QueryCtx } from "../../_generated/server";
 import { isFinalStep, type AuthoredChallenge } from "../../../shared/challenges/model";
 import {
@@ -20,6 +20,7 @@ import {
   customChallengeRow,
   isCustomChallengeKey,
   keepGoing,
+  keepGoingFits,
   latestChallenge,
   lockInChallenges,
   metStepKeys,
@@ -71,6 +72,7 @@ const challengeSummary = v.object({
 const finaleView = v.union(v.object({ title: v.string(), detail: v.string(), done: v.boolean() }), v.null());
 
 const lockInView = v.object({
+  agreementId: v.id("planAgreements"),
   challengeKey: v.string(),
   title: v.string(),
   outcome: v.string(),
@@ -117,10 +119,9 @@ async function view(
     .withIndex("by_learningProfileId_and_localDate", (q) =>
       q.eq("learningProfileId", agreement.learningProfileId).eq("localDate", localDate))
     .unique();
-  const block = plan && effective === "active"
-    ? (await liveLearningPlanActivities(ctx, plan._id)).filter((activity) =>
-      isLockInActivity(activity.activityId) && activity.createdAt >= agreement.startedAt)
-    : [];
+  const live = plan && effective === "active" ? await liveLearningPlanActivities(ctx, plan._id) : [];
+  const block = live.filter((activity) =>
+    isLockInActivity(activity.activityId) && activity.createdAt >= agreement.startedAt);
   const done = block.filter((activity) => activity.status === "completed");
   const minutes = (items: typeof block) => items.reduce((total, activity) => total + (activity.estimatedMinutes ?? 0), 0);
   const mood = effective === "active" ? await ctx.db.query("dailyMoodCheckIns")
@@ -128,6 +129,7 @@ async function view(
       q.eq("learningProfileId", agreement.learningProfileId).eq("localDate", localDate))
     .unique() : null;
   return {
+    agreementId: agreement._id,
     challengeKey: challenge.challengeKey,
     title: challenge.title,
     outcome: challenge.outcome,
@@ -155,7 +157,7 @@ async function view(
       minutesLeft: minutes(block) - minutes(done),
       parts: block.length,
       partsDone: done.length,
-      canKeepGoing: block.length > 0 && done.length === block.length,
+      canKeepGoing: block.length > 0 && done.length === block.length && keepGoingFits(live.length),
     },
     needsMood: effective === "active" && !mood && done.length === 0,
   };
@@ -251,6 +253,16 @@ export async function currentLockIn(ctx: QueryCtx, learningProfile: Doc<"learnin
     return null;
 }
 
+async function shownAgreement(
+  ctx: QueryCtx,
+  learningProfileId: Id<"learningProfiles">,
+  args: { challengeKey: string; agreementId?: Id<"planAgreements"> },
+) {
+  const latest = await latestAgreementFor(ctx, learningProfileId, args.challengeKey);
+  if (args.agreementId && latest?._id !== args.agreementId) throw new ConvexError("This challenge changed on another device");
+  return latest;
+}
+
 /** Start (or restart) a lock-in. Another active lock-in stops. */
 export const start = mutation({
   args: { ...dateArgs, challengeKey: v.string() },
@@ -272,11 +284,11 @@ export const start = mutation({
 
 /** Three more days, once per attempt. */
 export const extend = mutation({
-  args: { ...dateArgs, challengeKey: v.string() },
+  args: { ...dateArgs, challengeKey: v.string(), agreementId: v.optional(v.id("planAgreements")) },
   returns: v.object({ endsOn: v.string() }),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const agreement = await latestAgreementFor(ctx, learningProfile._id, args.challengeKey);
+    const agreement = await shownAgreement(ctx, learningProfile._id, args);
     if (!agreement) throw new ConvexError("This challenge isn't running");
     const { deadline: endsOn } = await extendAgreement(ctx, agreement, Date.now());
     await emitSuccess(ctx, "lock_in_extend", String(userId), {
@@ -288,12 +300,12 @@ export const extend = mutation({
 
 /** End the attempt now. Its results and Library phrases stay. */
 export const stop = mutation({
-  args: { ...dateArgs, challengeKey: v.string() },
+  args: { ...dateArgs, challengeKey: v.string(), agreementId: v.optional(v.id("planAgreements")) },
   returns: v.null(),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
     const { localDate } = await advanceLearnerDay(ctx, learningProfile);
-    const agreement = await latestAgreementFor(ctx, learningProfile._id, args.challengeKey);
+    const agreement = await shownAgreement(ctx, learningProfile._id, args);
     if (!agreement || agreement.status !== "active") return null;
     const now = Date.now();
     await endAgreement(ctx, agreement, "ended_by_learner", now);
@@ -340,11 +352,11 @@ export const keepGoingToday = mutation({
 
 /** The learner did the finale for real during this attempt (or takes it back). */
 export const setFinaleDone = mutation({
-  args: { ...dateArgs, challengeKey: v.string(), done: v.boolean() },
+  args: { ...dateArgs, challengeKey: v.string(), agreementId: v.optional(v.id("planAgreements")), done: v.boolean() },
   returns: v.null(),
   handler: async (ctx, args) => {
     const { userId, learningProfile } = await requireCompletedLearningProfile(ctx, args.learningProfileId);
-    const agreement = await latestAgreementFor(ctx, learningProfile._id, args.challengeKey);
+    const agreement = await shownAgreement(ctx, learningProfile._id, args);
     const challenge = agreement && await agreementChallenge(ctx, agreement);
     if (!agreement || !challenge?.finale) throw new ConvexError("This challenge has no finale");
     const effective = agreementStatusNow(agreement);

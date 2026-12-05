@@ -70,7 +70,7 @@ async function runRefresh(
   try {
     const [context, timeZone] = await Promise.all([
       ctx.runQuery(internal.domains.coaching.portrait.interface.getWriterContext, { learningProfileId: args.learningProfileId }),
-      ctx.runQuery(internal.domains.learning_plan.learner_clock.getTimeZone, { learningProfileId: args.learningProfileId }),
+      ctx.runQuery(internal.domains.learning_profile.clock_interface.getTimeZone, { learningProfileId: args.learningProfileId }),
     ]);
     if (!context) throw new Error("Learning profile not found");
     const conversationNumbers = new Map<string, number>();

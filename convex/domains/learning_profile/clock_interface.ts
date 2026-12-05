@@ -1,9 +1,18 @@
 import { v } from "convex/values";
-import { internalMutation } from "../../_generated/server";
+import { internalMutation, internalQuery } from "../../_generated/server";
 import { internal } from "../../_generated/api";
-import { advanceLearnerDay } from "./clock";
+import { advanceLearnerDay, learnerTimeZone } from "./clock";
 
 const BATCH = 200;
+
+export const getTimeZone = internalQuery({
+  args: { learningProfileId: v.id("learningProfiles") },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const profile = await ctx.db.get(args.learningProfileId);
+    return profile ? learnerTimeZone(profile) : "UTC";
+  },
+});
 
 const advanceEndedDays = internalMutation({
   args: {},

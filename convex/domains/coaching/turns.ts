@@ -7,12 +7,23 @@ import { proposeChallengeCard } from "./cards";
 import type { CoachQuickAction } from "./model_runtime";
 import type { ChatMessageUi, PhrasePackRequest } from "../../../shared/vocabulary/phrase_pack";
 
+async function replyByPositionForTurnsBeforeReplyIds(
+  ctx: QueryCtx | MutationCtx,
+  generalConversation: Doc<"chatSessions">,
+  learnerSequence: number,
+) {
+  return await ctx.db.query("chatMessages")
+    .withIndex("by_sessionId_and_sequence", (q) => q
+      .eq("sessionId", generalConversation._id)
+      .gt("sequence", learnerSequence))
+    .first();
+}
+
 export async function getCoachTurnByClientId(
   ctx: QueryCtx | MutationCtx,
   generalConversation: Doc<"chatSessions">,
   clientTurnId: string,
 ) {
-  // The learner message and its first coach reply share the turn's client id.
   const turnMessages = await ctx.db.query("chatMessages")
     .withIndex("by_sessionId_and_clientTurnId", (q) => q
       .eq("sessionId", generalConversation._id)
@@ -20,11 +31,8 @@ export async function getCoachTurnByClientId(
     .take(2);
   const learnerMessage = turnMessages.find((message) => message.role === "user");
   if (!learnerMessage || learnerMessage.sequence === undefined) return null;
-  const coachMessage = await ctx.db.query("chatMessages")
-    .withIndex("by_sessionId_and_sequence", (q) => q
-      .eq("sessionId", generalConversation._id)
-      .gt("sequence", learnerMessage.sequence!))
-    .first();
+  const coachMessage = turnMessages.find((message) => message.role === "assistant")
+    ?? await replyByPositionForTurnsBeforeReplyIds(ctx, generalConversation, learnerMessage.sequence);
   return { userMessage: learnerMessage, assistantMessage: coachMessage, turnCount: generalConversation.turnCount };
 }
 

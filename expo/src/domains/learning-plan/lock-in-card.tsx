@@ -87,7 +87,7 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
   function toggleFinale() {
     const done = !lockIn.finale?.done;
     return act('finale', async () => {
-      await setFinaleDone({ ...args, challengeKey: lockIn.challengeKey, done });
+      await setFinaleDone({ ...args, challengeKey: lockIn.challengeKey, agreementId: lockIn.agreementId, done });
       if (done) play('notification.success');
     });
   }
@@ -204,12 +204,12 @@ export function LockInCard({ learningProfileId, lockIn, onChooseChallenge, compa
       <Label variant="caption">Your phrases stay in your Library. Today goes back to your usual plan.</Label>
       <View style={styles.actions}>
         <Button label={busy === 'stop' ? 'Stopping…' : 'Stop challenge'} variant="secondary" disabled={!!busy}
-          onPress={() => void act('stop', () => stop({ ...args, challengeKey: lockIn.challengeKey }))} />
+          onPress={() => void act('stop', () => stop({ ...args, challengeKey: lockIn.challengeKey, agreementId: lockIn.agreementId }))} />
         <Button label="Keep going" variant="ghost" disabled={!!busy} onPress={() => setConfirmStop(false)} />
       </View>
     </View> : <View style={styles.actions}>
       {lockIn.canExtend && lockIn.daysLeft <= 2 && <Button label={busy === 'extend' ? 'Extending…' : `Add ${LOCK_IN_EXTENSION_DAYS} days`}
-        variant="secondary" disabled={!!busy} onPress={() => void act('extend', () => extend({ ...args, challengeKey: lockIn.challengeKey }))} />}
+        variant="secondary" disabled={!!busy} onPress={() => void act('extend', () => extend({ ...args, challengeKey: lockIn.challengeKey, agreementId: lockIn.agreementId }))} />}
       {onChooseChallenge && <Button label="Other challenges" variant="ghost" disabled={!!busy} onPress={onChooseChallenge} />}
       <Button label="Stop" variant="ghost" disabled={!!busy} onPress={() => setConfirmStop(true)} />
       {compact && <Button label="Less" variant="ghost" onPress={() => setExpanded(false)} />}

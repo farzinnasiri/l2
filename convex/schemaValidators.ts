@@ -581,26 +581,6 @@ export const coachCapabilityValidator = v.union(
   v.literal("structured_finalize"),
 );
 
-// Storage adapter for claims created before General Conversation became the
-// canonical capability name. Registered interfaces use coachCapabilityValidator.
-export const storedCoachCapabilityValidator = v.union(
-  v.literal("general_chat"),
-  v.literal("conversation_focus"),
-  v.literal("reading_lab_start"),
-  v.literal("reading_lab_discuss"),
-  v.literal("roleplay_start"),
-  v.literal("roleplay_suggestion"),
-  v.literal("roleplay_turn"),
-  v.literal("life_episode_turn"),
-  v.literal("roleplay_coach_help"),
-  v.literal("roleplay_situation_read"),
-  v.literal("guided_learning_start"),
-  v.literal("guided_learning_turn"),
-  v.literal("scene_description_start"),
-  v.literal("scene_description_turn"),
-  v.literal("structured_resume"),
-  v.literal("structured_finalize"),
-);
 
 export const coachStructuredFlowValidator = v.union(
   v.literal("reading_lab"),

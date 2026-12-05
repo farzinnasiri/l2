@@ -197,6 +197,36 @@ it("hides a completed attempt once the Challenge was restarted and stopped", asy
   expect(await lockIn()).toBeNull();
 });
 
+it("refuses to stop or extend a restarted Challenge from a card that showed the earlier attempt", async () => {
+  const { t, learner, dated, start, ensureToday } = await lockInFixture();
+  await ensureToday();
+  await start();
+  const shown = (await t.run((ctx) => ctx.db.query("planAgreements").unique()))!;
+  await learner.mutation(challenges.stop, { ...dated, challengeKey, agreementId: shown._id });
+  vi.setSystemTime(now + 60_000);
+  await start();
+  await expect(learner.mutation(challenges.stop, { ...dated, challengeKey, agreementId: shown._id })).rejects.toThrow("changed");
+  await expect(learner.mutation(challenges.extend, { ...dated, challengeKey, agreementId: shown._id })).rejects.toThrow("changed");
+});
+
+it("keeps every Keep Going block visible until the day is full", async () => {
+  const { t, learner, dated, start, ensureToday, todayActivities, lockIn } = await lockInFixture();
+  await ensureToday();
+  await start();
+  for (let round = 0; round < 20; round += 1) {
+    await t.run(async (ctx) => {
+      for (const activity of await todayActivities()) {
+        if (activity.status !== "completed") await ctx.db.patch(activity.id, { status: "completed", completedAt: now });
+      }
+    });
+    if (!(await lockIn())?.today.canKeepGoing) break;
+    await learner.mutation(challenges.keepGoingToday, dated);
+    expect((await todayActivities()).some((activity) => activity.status === "pending")).toBe(true);
+  }
+  expect((await lockIn())?.today.canKeepGoing).toBe(false);
+  await expect(learner.mutation(challenges.keepGoingToday, dated)).rejects.toThrow();
+});
+
 it("lightens a low day, keeps going after the block, and extends once", async () => {
   const { t, learner, dated, start, ensureToday, todayActivities, lockIn } = await lockInFixture();
   await ensureToday();

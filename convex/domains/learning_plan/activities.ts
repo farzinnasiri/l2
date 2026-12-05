@@ -1,6 +1,6 @@
 import type { Doc } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { LEARNING_PLAN_MAX_DAILY_ACTIVITIES } from "./policy";
+import { LEARNING_PLAN_MAX_DAY_ROWS } from "./policy";
 
 const LIVE_ACTIVITY_STATUSES = [
   "pending",
@@ -20,13 +20,12 @@ export async function liveLearningPlanActivities(
         .withIndex("by_planId_and_status_and_ordinal", (q) =>
           q.eq("planId", planId).eq("status", status),
         )
-        .take(LEARNING_PLAN_MAX_DAILY_ACTIVITIES),
+        .take(LEARNING_PLAN_MAX_DAY_ROWS),
     ),
   );
   return byStatus
     .flat()
     .sort((left, right) =>
       left.ordinal - right.ordinal || left._creationTime - right._creationTime
-    )
-    .slice(0, LEARNING_PLAN_MAX_DAILY_ACTIVITIES);
+    );
 }

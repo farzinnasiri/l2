@@ -67,10 +67,6 @@ function coachProfile(
   };
 }
 
-function storedCapability(capability: CoachCapability): Doc<"coachAccessClaims">["capability"] {
-  return capability === "general_conversation" ? "general_chat" : capability;
-}
-
 const reserve = internalMutation({
   args: {
     learningProfileId: v.id("learningProfiles"),
@@ -138,7 +134,7 @@ const reserve = internalMutation({
           ctx.db.query("coachAccessClaims")
             .withIndex("by_generalChatSessionId_and_localDate_and_status", (q) =>
               q.eq("generalChatSessionId", generalConversation._id).eq("localDate", localDate).eq("status", status))
-            .filter((q) => q.and(q.eq(q.field("accessMode"), "limited"), q.eq(q.field("capability"), "general_chat")))
+            .filter((q) => q.and(q.eq(q.field("accessMode"), "limited"), q.eq(q.field("capability"), "general_conversation")))
             .take(sessionTurnLimit),
         ));
         inFlightTurns = pending[0].length + pending[1].length;
@@ -208,7 +204,7 @@ const reserve = internalMutation({
     }
     const claim = {
       learningProfileId: learningProfile._id,
-      capability: storedCapability(args.capability),
+      capability: args.capability,
       aiKind: capability.ai?.kind,
       aiReservationActive: capability.ai ? true : undefined,
       accessKey: args.accessKey,

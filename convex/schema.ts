@@ -91,7 +91,7 @@ import {
   planAssignmentSourceValidator,
   userRoleValidator,
   coachAccessModeValidator,
-  storedCoachCapabilityValidator,
+  coachCapabilityValidator,
   coachPolicySettingsValidator,
   learningActivityAvailabilityValidator,
   learningActivitySlotKindValidator,
@@ -522,7 +522,7 @@ export default defineSchema({
 
   coachAccessClaims: defineTable({
     learningProfileId: v.id("learningProfiles"),
-    capability: storedCoachCapabilityValidator,
+    capability: coachCapabilityValidator,
     aiKind: v.optional(v.string()),
     aiReservationActive: v.optional(v.boolean()),
     accessKey: v.string(),

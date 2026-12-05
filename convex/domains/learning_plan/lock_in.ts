@@ -41,6 +41,8 @@ import {
  * daily block that becomes today's plan. See docs/product/lock-in-challenges.md.
  */
 
+import { LEARNING_PLAN_MAX_DAY_ROWS } from "./policy";
+
 type DbCtx = Pick<QueryCtx, "db">;
 type RoleplayExerciseRef = Infer<typeof roleplayExerciseRefValidator>;
 
@@ -385,6 +387,12 @@ export async function ensureLockInDay(ctx: MutationCtx, plan: Doc<"masteryPlans"
   return true;
 }
 
+const MOST_PARTS_IN_A_BLOCK = 3;
+
+export function keepGoingFits(liveRows: number) {
+  return liveRows + MOST_PARTS_IN_A_BLOCK <= LEARNING_PLAN_MAX_DAY_ROWS;
+}
+
 /** Add the current step's block again after today's is done: lock in harder. */
 export async function keepGoing(ctx: MutationCtx, learningProfileId: Id<"learningProfiles">, localDate: string) {
   const active = await activeLockIn(ctx, learningProfileId);
@@ -394,6 +402,7 @@ export async function keepGoing(ctx: MutationCtx, learningProfileId: Id<"learnin
   if (live.some((activity) => isLockInActivity(activity.activityId) && activity.status !== "completed")) {
     throw new ConvexError("Finish today's block first");
   }
+  if (!keepGoingFits(live.length)) throw new ConvexError("That's plenty for today");
   const step = active.challenge.steps.find((item) => item.stepKey === active.agreement.currentStepKey);
   if (!step) throw new ConvexError("This challenge is finished");
   await insertStepBlock(ctx, plan, { agreementId: active.agreement._id, challenge: active.challenge, step, cycle: 1, lightDay: false });

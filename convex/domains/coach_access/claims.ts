@@ -6,10 +6,6 @@ import type { CoachCapability } from "./model";
 
 type Claim = Doc<"coachAccessClaims">;
 
-function canonicalCapability(capability: Claim["capability"]): CoachCapability {
-  return capability === "general_chat" ? "general_conversation" : capability;
-}
-
 async function restoreAiCharge(ctx: MutationCtx, claim: Claim, now: number) {
   if (!claim.aiKind || claim.aiReservationActive !== false) return;
   const profile = await ctx.db.get(claim.learningProfileId);
@@ -54,7 +50,7 @@ async function applyConsumedAccounting(
   claim: Claim,
   now: number,
 ) {
-  if (claim.accessMode === "limited" && claim.capability === "general_chat") {
+  if (claim.accessMode === "limited" && claim.capability === "general_conversation") {
     const usage = await ctx.db.query("coachUsageDays")
       .withIndex("by_learningProfileId_and_localDate", (q) =>
         q.eq("learningProfileId", claim.learningProfileId).eq("localDate", claim.localDate),
@@ -87,7 +83,7 @@ async function restoreReleasedSessionAccounting(
   if (
     claim.reservationReleasedAt === undefined
     || claim.accessMode !== "limited"
-    || claim.capability !== "general_chat"
+    || claim.capability !== "general_conversation"
     || !claim.generalChatSessionId
   ) {
     return;
@@ -123,7 +119,7 @@ export async function consumeCoachAccessClaim(
   now = Date.now(),
 ) {
   if (claim.status === "consumed") return;
-  const definition = coachCapabilityDefinition(canonicalCapability(claim.capability));
+  const definition = coachCapabilityDefinition(claim.capability);
   if (claim.status === "released") {
     throw new ConvexError("Coach access claim was released");
   }
@@ -151,7 +147,7 @@ export async function releaseCoachAccessClaim(
 ) {
   if (claim.status !== "reserved") return;
   await refundAiCharge(ctx, claim, now);
-  if (claim.accessMode === "limited" && claim.capability === "general_chat") {
+  if (claim.accessMode === "limited" && claim.capability === "general_conversation") {
     const usage = await ctx.db.query("coachUsageDays")
       .withIndex("by_learningProfileId_and_localDate", (q) =>
         q.eq("learningProfileId", claim.learningProfileId).eq("localDate", claim.localDate),
@@ -224,7 +220,7 @@ export async function markCoachResultPersisted(
   if (
     !claim
     || claim.learningProfileId !== expected.learningProfileId
-    || !expected.capabilities.includes(canonicalCapability(claim.capability))
+    || !expected.capabilities.includes(claim.capability)
     || claim.accessKey !== expected.accessKey
   ) {
     throw new ConvexError("Coach access claim does not match this result");

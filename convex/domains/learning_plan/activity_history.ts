@@ -10,7 +10,7 @@ import {
   type ActivityCredit,
 } from "../learner_state/battery";
 import { evidenceLaunchKind, learningActivityKey } from "./activity_identity";
-import { LEARNING_PLAN_MAX_DAILY_ACTIVITIES } from "./policy";
+import { LEARNING_PLAN_MAX_DAY_ROWS } from "./policy";
 import { localDateAt, recentLocalDates } from "../../platform/time/local_calendar";
 
 type ReadCtx = QueryCtx | MutationCtx;
@@ -279,7 +279,7 @@ export async function collectActivityHistory(ctx: ReadCtx, input: {
   for (const plan of recentPlans) {
     const activities = await ctx.db.query("masteryMissions")
       .withIndex("by_planId_and_ordinal", (q) => q.eq("planId", plan._id))
-      .take(LEARNING_PLAN_MAX_DAILY_ACTIVITIES);
+      .take(LEARNING_PLAN_MAX_DAY_ROWS);
     recentActivityIds.push(...activities
       .filter((activity) => activity.status === "completed")
       .map((activity) => activity.activityId));
