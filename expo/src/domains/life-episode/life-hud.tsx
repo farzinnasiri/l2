@@ -3,9 +3,9 @@ import { ArrowLeft, ArrowRight, BatteryCharging, Check, Compass, ListTodo, MapPi
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { formatGameClock, timeSlotForMinutes, timeSlotLabel, venueOpenAtMinutes } from '@backend/domains/life_episode/clock';
-import { interpolateLifeText } from '@backend/domains/life_episode/game_engine';
-import type { LifeAvatar, LifeGameState } from '@backend/domains/life_episode/game_model';
+import { formatGameClock, timeSlotForMinutes, timeSlotLabel, venueOpenAtMinutes } from '@shared/life-episode/clock';
+import { interpolateLifeText } from '@shared/life-episode/game_engine';
+import type { LifeAvatar, LifeGameState } from '@shared/life-episode/game_model';
 import { Button, Card, Field, IconButton, Label, useColors } from '@/components/ui';
 import { Sheet } from '@/components/sheet';
 import { useInteractionSound } from '@/platform/audio/interaction-sound';

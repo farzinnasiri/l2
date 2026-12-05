@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { View } from 'react-native';
-import type { LifeAvatar } from '@backend/domains/life_episode/game_model';
-import type { LifeRect, LifeVenue, LifeWorldPack } from '@backend/domains/life_episode/world_pack';
+import type { LifeAvatar } from '@shared/life-episode/game_model';
+import type { LifeRect, LifeVenue, LifeWorldPack } from '@shared/life-episode/world_pack';
 import { atlasCrop } from './life-world-model';
 
 export const travertine = require('../../../assets/life/tessere/travertine.webp') as number;

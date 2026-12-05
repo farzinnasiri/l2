@@ -7,8 +7,8 @@ import { requireCompletedLearningProfile } from "../learning_profile/ownership";
 import { recordLearnerOutcome } from "../learner_state/outcomes";
 import { recordActivityEvidence } from "../learning_plan/activity_evidence";
 import { FEATURES } from "../../platform/features";
-import { createLifeGame, learnerDaySeed, lifeGameReducer, missionPermissionsFor } from "./game_engine";
-import type { LifeDialogueSession, LifeGameState, LifeTurnResult } from "./game_model";
+import { createLifeGame, learnerDaySeed, lifeGameReducer, missionPermissionsFor } from "../../../shared/life-episode/game_engine";
+import type { LifeDialogueSession, LifeGameState, LifeTurnResult } from "../../../shared/life-episode/game_model";
 import {
   checkpointEvents, creditedCheckpointSeconds, findSave, lifeLanguageBattery, readSave,
   recordEngagement, replayCheckpoint, requireLifePack, requireVersion, todayEngagement,

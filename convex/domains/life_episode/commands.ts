@@ -6,10 +6,10 @@ import { addLocalDays } from "../../platform/time/local_calendar";
 import { collectActivityHistory } from "../learning_plan/activity_history";
 import { emitSuccess } from "../../platform/observability/wide_events";
 import { calculateLanguageBattery } from "../learner_state/battery";
-import { lifeGameReducer } from "./game_engine";
-import type { LifeGameState } from "./game_model";
-import { LIFE_WORLD_PACKS, lifeWorldPackById } from "./packs";
-import type { LifeWorldPack } from "./world_pack";
+import { lifeGameReducer } from "../../../shared/life-episode/game_engine";
+import type { LifeGameState } from "../../../shared/life-episode/game_model";
+import { LIFE_WORLD_PACKS, lifeWorldPackById } from "../../../shared/life-episode/packs";
+import type { LifeWorldPack } from "../../../shared/life-episode/world_pack";
 
 type ReadCtx = QueryCtx | MutationCtx;
 const MAX_TICK_MS = 60_000;

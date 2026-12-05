@@ -2,8 +2,8 @@ import { makeFunctionReference } from "convex/server";
 import { v, type Infer } from "convex/values";
 import type { Doc, Id } from "../../_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../../_generated/server";
-import type { LifeDialogueSession, LifeGameState } from "./game_model";
-import type { LifeWorldPack } from "./world_pack";
+import type { LifeDialogueSession, LifeGameState } from "../../../shared/life-episode/game_model";
+import type { LifeWorldPack } from "../../../shared/life-episode/world_pack";
 import { memoryFactValidator } from "./tables";
 
 type ReadCtx = QueryCtx | MutationCtx;

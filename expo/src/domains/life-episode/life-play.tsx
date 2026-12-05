@@ -4,11 +4,11 @@ import { useMemo, useRef, useState, type ComponentRef, type ComponentType } from
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView } from '@/platform/keyboard/keyboard';
 import { FEATURES } from '@backend/platform/features';
-import { characterVenueAtTime, formatGameClock, timeSlotForMinutes } from '@backend/domains/life_episode/clock';
-import type { LifeGameState } from '@backend/domains/life_episode/game_model';
-import { createWorldNavigation, findVenueApproachPoint, type LifeWorldNavigation } from '@backend/domains/life_episode/navigation';
-import { lifeWorldPackForLanguage } from '@backend/domains/life_episode/packs';
-import type { LifeCharacter, LifePoint, LifeWorldPack } from '@backend/domains/life_episode/world_pack';
+import { characterVenueAtTime, formatGameClock, timeSlotForMinutes } from '@shared/life-episode/clock';
+import type { LifeGameState } from '@shared/life-episode/game_model';
+import { createWorldNavigation, findVenueApproachPoint, type LifeWorldNavigation } from '@shared/life-episode/navigation';
+import { lifeWorldPackForLanguage } from '@shared/life-episode/packs';
+import type { LifeCharacter, LifePoint, LifeWorldPack } from '@shared/life-episode/world_pack';
 import type { Id } from '@backend/_generated/dataModel';
 import { Button, Label, Screen, Waiting, useColors } from '@/components/ui';
 import { ContextualCoachPanel } from '@/domains/coaching/surface-coach';

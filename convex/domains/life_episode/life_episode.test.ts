@@ -5,9 +5,9 @@ import { structuredOutput } from "../../platform/ai/service";
 import { TEST_LOCAL_DATE, TEST_NOW } from "../../platform/testing/test_clock.fixture";
 import { createCoachAccessFixture } from "../coach_access/access_claims.fixture";
 import { resolveCoachSurfaceContext } from "../coaching/surface_context";
-import { createWorldNavigation } from "./navigation";
-import { italianWorld as pack } from "./packs/italian_world";
-import type { LifeGameEvent, LifeGameState, LifeTurnResult } from "./game_model";
+import { createWorldNavigation } from "../../../shared/life-episode/navigation";
+import { italianWorld as pack } from "../../../shared/life-episode/packs/italian_world";
+import type { LifeGameEvent, LifeGameState, LifeTurnResult } from "../../../shared/life-episode/game_model";
 
 vi.mock("../../platform/ai/service", () => ({ structuredOutput: vi.fn() }));
 

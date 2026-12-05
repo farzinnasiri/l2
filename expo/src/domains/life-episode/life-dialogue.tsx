@@ -1,9 +1,9 @@
 import { ArrowRight, Check, ChevronDown, Languages, Mic, Plus, Send, Square, Volume2, X } from 'lucide-react-native';
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
-import { interpolateLifeText } from '@backend/domains/life_episode/game_engine';
-import type { LifeDialogueSession, LifeGameState } from '@backend/domains/life_episode/game_model';
-import type { LifeText } from '@backend/domains/life_episode/world_pack';
+import { interpolateLifeText } from '@shared/life-episode/game_engine';
+import type { LifeDialogueSession, LifeGameState } from '@shared/life-episode/game_model';
+import type { LifeText } from '@shared/life-episode/world_pack';
 import { Button, IconButton, Label, useColors } from '@/components/ui';
 import { familiarity, missionAt, regionLabel } from './life-world-model';
 import type { LifeGame } from './use-life-game';

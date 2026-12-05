@@ -11,8 +11,8 @@ import { encounterTurnPrompt, encounterTurnSchema } from "./prompts/encounter-tu
 import { FEATURES } from "../../platform/features";
 import { turnPermissions } from "./content";
 import type { TurnResult } from "./model";
-import type { LifeGameState } from "./game_model";
-import { lifeWorldPackById } from "./packs";
+import type { LifeGameState } from "../../../shared/life-episode/game_model";
+import { lifeWorldPackById } from "../../../shared/life-episode/packs";
 import { lifeTurnPrompt, lifeTurnSchema } from "./prompts/life-turn.prompt";
 import { lifeMemoryPrompt, lifeMemorySchema } from "./prompts/life-memory.prompt";
 import { talkArgs, talkResultValidator } from "./tables";

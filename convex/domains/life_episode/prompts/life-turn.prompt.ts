@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { characterVenueAtTime, formatGameClock, timeSlotForMinutes, venueOpenAtMinutes } from "../clock";
-import { activeMissionFor, interpolateLifeText } from "../game_engine";
-import type { LifeDialogueSession, LifeGameState } from "../game_model";
-import type { LifeCharacter, LifeWorldPack } from "../world_pack";
+import { characterVenueAtTime, formatGameClock, timeSlotForMinutes, venueOpenAtMinutes } from "../../../../shared/life-episode/clock";
+import { activeMissionFor, interpolateLifeText } from "../../../../shared/life-episode/game_engine";
+import type { LifeDialogueSession, LifeGameState } from "../../../../shared/life-episode/game_model";
+import type { LifeCharacter, LifeWorldPack } from "../../../../shared/life-episode/world_pack";
 
 export const lifeTurnSchema = z.object({
   npcLines: z.array(z.object({ speakerId: z.string(), text: z.string(), translation: z.string() })),

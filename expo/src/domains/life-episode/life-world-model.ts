@@ -1,6 +1,6 @@
-import { characterVenueAtTime, timeSlotForMinutes, venueOpenAtMinutes } from '@backend/domains/life_episode/clock';
-import type { LifeGameState } from '@backend/domains/life_episode/game_model';
-import type { LifeCharacter, LifePoint, LifeRect, LifeVenue, LifeWorldPack } from '@backend/domains/life_episode/world_pack';
+import { characterVenueAtTime, timeSlotForMinutes, venueOpenAtMinutes } from '@shared/life-episode/clock';
+import type { LifeGameState } from '@shared/life-episode/game_model';
+import type { LifeCharacter, LifePoint, LifeRect, LifeVenue, LifeWorldPack } from '@shared/life-episode/world_pack';
 
 export type LifeDestination = { venueId: string; characterId?: string; missionId?: string; interact?: boolean };
 
