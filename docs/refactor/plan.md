@@ -209,6 +209,16 @@ Fixed the same night: L2 now says the Challenge end date the server computes, de
 - `coachSessions.readingLabSessionId` and its index are gone. A Coach session finds its reading as the conversation's latest Reading Lab piece; no live row still carried the field.
 - Reloading during a reply no longer hides the sent message: the in-flight turn is kept on the device until its reply lands, Send stays blocked, and after 150 s it becomes a Retry with the same `clientTurnId`.
 
+## Open findings from the 2026-12-06 code audit
+
+Fixed the same night: a daily AI limit removing Conversation Focus for good, a late checkpoint undoing a completed Reading, an older send clearing a newer turn's reload record, `/chat?sessionId=` losing its session through sign-in, and a restored Reading Lab message hidden behind a collapsed discussion. Still open, by harm:
+
+- Reload can still lose the first message sent from Home, if it happens while the Coach session is being created or a photo is uploading: the composer is already cleared and the turn isn't saved yet. Save the accepted draft under the Learning Profile before either step.
+- Contextual Coach starts with no session after a reload, so it can't find a saved in-flight turn.
+- On Android, the shared Sheet calls `onClosed` before the native dismissal finishes, so follow-up navigation (such as starting Everyday 1000 Practice) can run under the closing sheet.
+- Structure: General Conversation and the structured modes each own their own turn lifecycle (pending, retry, acknowledgment), and Coach session transitions are coordinated in several handlers of `coaching-workspace.tsx`. One owner for each would remove a class of wrong-conversation bugs. Route builders, sign-in return and screen entry should share one parameter contract.
+- eslint still reports three `react-hooks/refs` errors (Sheet, contextual companion face, Library).
+
 ## Order of the remaining stops
 
 Decided 2026-12-05, working unattended: quality before new surfaces. QA and audits of the current product come first, then their fixes, then the comment sweep. Stops 3 to 5 add visible parts (reactions, change notes with Undo, proposal cards, check-ins, "What L2 knows") and start after Farzin has seen the current product.
