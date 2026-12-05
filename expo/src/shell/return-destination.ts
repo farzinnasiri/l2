@@ -19,6 +19,9 @@ export function appDestination(path: string, params: Params = {}): Href {
 
   if (path === '/chat' || path === '/home') {
     copy('coachSessionId', value => id.test(value));
+    if (!query.has('coachSessionId') && typeof params.sessionId === 'string' && id.test(params.sessionId)) {
+      query.set('coachSessionId', params.sessionId);
+    }
     copy('readingLab', value => value === '1');
     copy('readingFocus', value => value === '1');
     copy('fromHome', value => value === '1');

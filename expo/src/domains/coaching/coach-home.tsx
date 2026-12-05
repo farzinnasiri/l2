@@ -32,7 +32,6 @@ import { HomeFace } from './home-art';
 import { LanguageGlyphs } from '@/components/language-glyphs';
 import { goToTab } from '@/shell/navigation';
 
-export const FACE = require('../../../assets/l2-face.png');
 const VILLAGES = {
   it: require('./assets/it-village.webp'),
   de: require('./assets/de-village.webp'),
