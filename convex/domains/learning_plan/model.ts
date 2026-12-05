@@ -85,7 +85,6 @@ export type SpeakingActivityLaunch = {
 };
 
 export type LearningActivityLaunch =
-  | { kind: "catch_up"; journeyId: string } // retired Catch-up Journey rows
   | { kind: "challenge_exam"; challengeKey: string; edition: number; stepKey: string }
   | PracticeActivityLaunch
   | DailyDeliveryActivityLaunch

@@ -58,7 +58,7 @@ function contextFit(input: LearningPlanState, family: ActivityFamily) {
 
 function levelFit(level: number, launchKind: ActivityEvidenceLaunchKind) {
   if (level <= 2) {
-    return {
+    return ({
       practice: 1,
       reading: 0.85,
       reading_lab: 0.8,
@@ -68,12 +68,12 @@ function levelFit(level: number, launchKind: ActivityEvidenceLaunchKind) {
       capture: 1,
       exposure: 0.9,
       speaking: 0.95,
-      catch_up: 0.95,
       challenge_exam: 1,
-    }[launchKind];
+      life: 0.95,
+    } satisfies Record<ActivityEvidenceLaunchKind, number>)[launchKind];
   }
   if (level >= 4) {
-    return {
+    return ({
       practice: 0.85,
       reading: 0.9,
       reading_lab: 1,
@@ -83,9 +83,9 @@ function levelFit(level: number, launchKind: ActivityEvidenceLaunchKind) {
       capture: 0.8,
       exposure: 0.9,
       speaking: 1,
-      catch_up: 1,
       challenge_exam: 1,
-    }[launchKind];
+      life: 0.95,
+    } satisfies Record<ActivityEvidenceLaunchKind, number>)[launchKind];
   }
   return 0.95;
 }

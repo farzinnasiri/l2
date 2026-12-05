@@ -47,7 +47,6 @@ type ClerkProfileSync = {
   email?: string;
   imageUrl?: string;
   displayName?: string;
-  timezoneOffsetMinutes?: number;
 };
 
 function cleanProfileSync(profile?: ClerkProfileSync) {
@@ -55,7 +54,6 @@ function cleanProfileSync(profile?: ClerkProfileSync) {
     email: profile?.email || undefined,
     imageUrl: profile?.imageUrl || undefined,
     displayName: profile?.displayName || undefined,
-    timezoneOffsetMinutes: profile?.timezoneOffsetMinutes,
   };
 }
 
@@ -78,13 +76,11 @@ export async function getOrCreateUserId(
       email,
       imageUrl,
       displayName: existing.displayName || displayName,
-      timezoneOffsetMinutes: syncedProfile.timezoneOffsetMinutes ?? existing.timezoneOffsetMinutes,
     };
     const identityChanged = existing.clerkUserId !== identityFields.clerkUserId
       || existing.email !== identityFields.email
       || existing.imageUrl !== identityFields.imageUrl
-      || existing.displayName !== identityFields.displayName
-      || existing.timezoneOffsetMinutes !== identityFields.timezoneOffsetMinutes;
+      || existing.displayName !== identityFields.displayName;
     if (identityChanged) {
       await ctx.db.patch("users", existing._id, { ...identityFields, updatedAt: Date.now() });
     }
@@ -99,7 +95,6 @@ export async function getOrCreateUserId(
     email,
     imageUrl,
     displayName,
-    timezoneOffsetMinutes: syncedProfile.timezoneOffsetMinutes,
     role: "learner",
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -132,8 +127,8 @@ const ensureCurrentUser = mutation({
     displayName: v.optional(v.string()),
     timezoneOffsetMinutes: v.optional(v.number()),
   },
-  handler: async (ctx, args) => {
-    const userId = await getOrCreateUserId(ctx, args);
+  handler: async (ctx, { email, imageUrl, displayName }) => {
+    const userId = await getOrCreateUserId(ctx, { email, imageUrl, displayName });
     return await ctx.db.get(userId);
   },
 });

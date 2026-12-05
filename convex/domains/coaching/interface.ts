@@ -492,7 +492,7 @@ export const l2ListOpenActivities = internalQuery({
     const groups = await Promise.all((["pending", "in_progress"] as const).map((status) =>
       ctx.db.query("masteryMissions").withIndex("by_learningProfileId_and_status", (q) =>
         q.eq("learningProfileId", learningProfileId).eq("status", status)).order("desc").take(3)));
-    return groups.flat().filter(({ launch }) => launch.kind !== "catch_up" && launch.kind !== "capture")
+    return groups.flat().filter(({ launch }) => launch.kind !== "capture")
       .sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 3)
       .map((activity) => ({
         id: activity._id, title: activity.title, kind: activity.launch.kind, revision: activity.updatedAt,

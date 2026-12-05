@@ -27,7 +27,7 @@ type Activity = DayPlan['activities'][number];
 type CompletionSnapshot = { planId: string; ids: string[]; dayComplete: boolean };
 const lastSeenPlan = new Map<Id<'learningProfiles'>, CompletionSnapshot>();
 export const activityIcons = {
-  practice: Brain, reading: BookOpenText, reading_lab: BookOpenText, catch_up: MessageCircle, roleplay: MessageCircle,
+  practice: Brain, reading: BookOpenText, reading_lab: BookOpenText, roleplay: MessageCircle,
   guided_learning: LibraryBig, scene_description: Image, capture: ScanText, speaking: Mic, challenge_exam: GraduationCap,
 };
 
@@ -41,7 +41,7 @@ export function activityLocked(item: Activity, availability: Availability) {
 /** The activity L2 would start now: the lock-in block first, then anytime work, then work with L2, skipping what is locked. */
 export function nextPlannedActivity(plan: LearningOverview['plan'], availability: Availability) {
   if (!plan || plan.needsPublish) return undefined;
-  const activities = plan.activities.filter(activity => activity.launchKind !== 'catch_up');
+  const activities = plan.activities;
   return [...activities.filter(item => item.lockIn), ...activities.filter(item => !item.lockIn && item.availability === 'anytime'),
     ...activities.filter(item => !item.lockIn && item.availability === 'coach_window')]
     .find(item => (item.status === 'pending' || item.status === 'in_progress') && !activityLocked(item, availability));
@@ -179,7 +179,7 @@ export function TodayActivities({ learningProfileId, overview, presentation = 'i
   const addTime = onAddTime ?? (() => navigate(() => goToTab({
     pathname: '/plan', params: { view: 'activity', planProfile: learningProfileId },
   })));
-  const activities = plan?.activities.filter(activity => activity.launchKind !== 'catch_up') ?? [];
+  const activities = plan?.activities ?? [];
   const locked = (item: Activity) => activityLocked(item, availability);
   const block = activities.filter(item => item.lockIn);
   const groups = [

@@ -138,7 +138,6 @@ export const readingMetadataValidator = v.object({
   contentFocusId: v.optional(v.string()),
   contentFocusSource: v.optional(v.union(
     v.literal("interest"),
-    v.literal("legacy_domain"),
     v.literal("fallback"),
   )),
   isExploration: v.boolean(),
@@ -247,7 +246,6 @@ export const learningActivitySlotKindValidator = v.union(
 
 export const activityEvidenceLaunchKindValidator = v.union(
   v.literal("life"),
-  v.literal("catch_up"),
   v.literal("challenge_exam"),
   v.literal("practice"),
   v.literal("reading"),
@@ -262,7 +260,6 @@ export const activityEvidenceLaunchKindValidator = v.union(
 
 export const activityEvidenceSourceKindValidator = v.union(
   v.literal("life_session"),
-  v.literal("catch_up_session"),
   v.literal("practice_session"),
   v.literal("reading"),
   v.literal("reading_lab_session"),
@@ -451,8 +448,6 @@ export const challengeExamValidator = v.object({
 });
 
 export const learningActivityLaunchValidator = v.union(
-  // Retired Catch-up Journey activities; the journey table is gone, so keep the id as text.
-  v.object({ kind: v.literal("catch_up"), journeyId: v.string() }),
   /** The talk with L2 that decides a prep Challenge. */
   v.object({ kind: v.literal("challenge_exam"), challengeKey: v.string(), edition: v.number(), stepKey: v.string() }),
   v.object({
@@ -632,8 +627,6 @@ export const coachProfileValidator = v.object({
   imageUrl: v.optional(v.string()),
   displayName: v.optional(v.string()),
   birthYear: v.optional(v.number()),
-  timezoneOffsetMinutes: v.optional(v.number()),
-  introWalkthroughStatus: v.optional(v.union(v.literal("completed"), v.literal("skipped"), v.null())),
   activeLearningProfileId: v.optional(v.id("learningProfiles")),
   role: v.optional(userRoleValidator),
   createdAt: v.number(),
@@ -1175,7 +1168,6 @@ export const guidedLearningSessionValidator = v.object({
     v.literal("evidence_ready"),
     v.literal("learner_ended"),
     v.literal("segment_checkpoint"),
-    v.literal("legacy_turn_limit"),
   )),
 });
 
@@ -1301,11 +1293,6 @@ export const roleplayCoachToolTypeValidator = v.union(
   v.literal("draft"),
   v.literal("review_summary"),
   v.literal("retry_plan"),
-  // Legacy values remain valid for persisted coach messages.
-  v.literal("next_move"),
-  v.literal("check_draft"),
-  v.literal("repair"),
-  v.literal("tone"),
 );
 
 export const roleplayCharacterValidator = v.object({
@@ -1416,9 +1403,6 @@ export const roleplayReviewTermCandidateValidator = v.object({
   term: v.string(),
   meaning: v.string(),
   contextPhrase: v.optional(v.string()),
-  // Legacy review records may still contain reviewer-generated enrichment.
-  contextTranslation: v.optional(v.string()),
-  grammaticalContext: v.optional(v.string()),
 });
 
 export const roleplayReviewNextActionValidator = v.object({

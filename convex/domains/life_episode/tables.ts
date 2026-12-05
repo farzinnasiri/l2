@@ -76,12 +76,6 @@ export const lifeTables = {
     receipts: v.array(receiptValidator),
     memoryStatus: v.union(v.literal("pending"), v.literal("writing"), v.literal("done"), v.literal("error")),
     accessPlanKey: v.optional(v.string()),
-    // Legacy italian-neighborhood run fields preserved for existing dev rows.
-    complication: v.optional(v.string()),
-    phrases: v.optional(v.array(v.string())),
-    spentCents: v.optional(v.number()),
-    memoryLatencyMs: v.optional(v.number()),
-    memoryUsageJson: v.optional(v.string()),
     startedAt: v.number(),
     endedAt: v.optional(v.number()),
   }).index("by_profile_pack_run", ["learningProfileId", "packId", "runKey"]),

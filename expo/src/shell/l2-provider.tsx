@@ -67,7 +67,7 @@ export function L2Provider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isAuthenticated || !accountReady || !bootstrapKey || synced === bootstrapKey || failed === bootstrapKey) return;
     let active = true;
-    void ensureAccount({ email, displayName, imageUrl, timezoneOffsetMinutes: new Date().getTimezoneOffset() })
+    void ensureAccount({ email, displayName, imageUrl })
       .then(() => { if (active) setSynced(bootstrapKey); })
       .catch(() => { if (active) setFailed(bootstrapKey); });
     return () => { active = false; };

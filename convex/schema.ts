@@ -129,11 +129,6 @@ export default defineSchema({
 
     displayName: v.optional(v.string()),
     birthYear: v.optional(v.number()),
-    timezoneOffsetMinutes: v.optional(v.number()),
-    // Compatibility-only until existing user documents are migrated.
-    introWalkthroughStatus: v.optional(
-      v.union(v.literal("completed"), v.literal("skipped"), v.null()),
-    ),
     activeLearningProfileId: v.optional(v.id("learningProfiles")),
     role: v.optional(userRoleValidator),
 
@@ -1079,7 +1074,6 @@ export default defineSchema({
       v.literal("evidence_ready"),
       v.literal("learner_ended"),
       v.literal("segment_checkpoint"),
-      v.literal("legacy_turn_limit"),
     )),
   })
     .index("by_learningProfileId_and_status_and_updatedAt", [
