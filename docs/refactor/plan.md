@@ -108,20 +108,19 @@ Each fact has one owner: corrections and inferences are Portrait entries, transc
 ## Decisions
 
 - Daily Delivery and calendar-gated access, including Coach Schedule and appointment reminders: delete, after the learner clock moves.
-- Practice partners: code deleted. The dev backend still holds partner conversations (the newest from November 2026); clearing them needs the owner's go.
+- Practice partners: deleted, code and dev data.
 - Comments: none. The comment sweep is its own change.
 
 ## Stop 0 status
 
-Done: `src/` is gone, every live module lives in `convex/`, `expo/` or `shared/`, practice partners are gone, and `make check` runs the boundary lint.
+Done:
 
-Next, the learner clock. Chat's time zone comes from `coachSchedules.timeZone` (falling back to UTC), speaking budgets prefer the profile's `budgetTimeZone`, and activity evidence prefers an explicit zone or the plan's zone. In order:
+- `src/` is gone; every live module lives in `convex/`, `expo/` or `shared/`, and `make check` runs the boundary lint.
+- Practice partners are gone, code and dev data.
+- One learner clock: every reader takes the Learning Profile's time zone (`learnerTimeZone`, stored as `budgetTimeZone`). Profiles without one were backfilled from their Coach Schedule or latest plan.
+- Daily Delivery, calendar-gated access, Coach Schedule, appointments and their reminders, `coachBriefs` and the idle crons are deleted, with their tables, fields and flags. `coachAccess.getStatus` keeps its shape for one release and returns nulls for the schedule fields.
 
-1. Count profiles whose zones are missing or disagree.
-2. Add an optional learner time zone to the Learning Profile and backfill it with today's chat result.
-3. Compare old and new results for schedule-less profiles, conflicting zones, local midnight and DST.
-4. Switch the readers. Stop the reminder producers and drain or cancel pending work.
-5. Retire public schedule functions after their one-release window, then remove the storage.
+Left for later stops: the comment sweep (its own change), and the coach policy settings that still carry schedule-era knobs (`appointmentMissionCounts`, slot and reminder limits) because they are stored in `coachPolicyDefinitions`.
 
 ## Decisions still in the wrong place
 

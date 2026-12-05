@@ -643,26 +643,6 @@ export const coachPolicySettingsValidator = v.object({
   notificationsEnabled: v.boolean(),
 });
 
-export const coachScheduleSlotValidator = v.object({ weekday: v.number(), startMinute: v.number() });
-
-export const coachScheduleDraftValidator = v.object({
-  timeZone: v.string(),
-  weeklySlots: v.array(coachScheduleSlotValidator),
-  notificationsEnabled: v.boolean(),
-  reminderOffsetMinutes: v.number(),
-});
-
-
-export const coachAppointmentStatusValidator = v.union(
-  v.literal("scheduled"),
-  v.literal("attended"),
-  v.literal("missed"),
-  v.literal("cancelled"),
-  v.literal("superseded"),
-);
-
-export const coachAppointmentSourceValidator = v.union(v.literal("recurring"), v.literal("rescheduled"));
-
 export const coachExceptionStatusValidator = v.union(
   v.literal("active"),
   v.literal("reverted"),

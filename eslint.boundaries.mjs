@@ -4,8 +4,6 @@ import reactHooks from "eslint-plugin-react-hooks";
 
 const expoBackendImportsToRemove = new Set([
   "@backend/domains/assessment/model",
-  "@backend/domains/coach_access/coach_policy",
-  "@backend/domains/coach_access/model",
   "@backend/domains/coaching/cards",
   "@backend/domains/coaching/chat_suggestions",
   "@backend/domains/coaching/model_focus",
